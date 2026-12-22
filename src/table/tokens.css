@@ -1,0 +1,36 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: custom, Forma · signature: live price tags and suede trays · v2.0.0 */
+/* Critique: the tabletop carries the work. Controls use the neutral ledger palette. */
+:root {
+  --ground: #f4f5f4;
+  --paper: #fefefd;
+  --ink: #1e2827;
+  --muted: #545e59;
+  --rule: #d8dad3;
+  --dark: #192823;
+  --light: #fbfcfb;
+  --shade: #efefe9;
+  --hover: #e7e9e4;
+  --disabled: #636b67;
+  --accent: #124f43;
+  --error: #9c331f;
+  --warn: #f9e8df;
+  --on-dark: #f4f5f3;
+  --over: rgba(17, 24, 22, 0.82);
+  --flag: rgba(255, 255, 254, 0.97);
+  --veil: rgba(12, 18, 16, 0.29);
+  --float: 0 5px 26px rgba(22, 28, 23, 0.18);
+  --tag: 0 2px 6px rgba(19, 20, 17, 0.21);
+  --stroke: #12735e;
+  --positive: #e1eee7;
+  --face: 'Geist Variable', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+  --code: 'SFMono-Regular', Menlo, Consolas, 'PingFang SC', monospace;
+  --bar: 56px;
+  --gutter: 22px;
+  --round: 8px;
+  --mid: 14px;
+  --small: 13px;
+  --tiny: 12px;
+  --btn: 37px;
+  --bottom: max(22px, env(safe-area-inset-bottom));
+  --trans: 145ms ease;
+}

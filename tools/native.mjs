@@ -1,0 +1,40 @@
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
+
+process.chdir(fileURLToPath(new URL('../', import.meta.url)))
+if (process.platform !== 'darwin') {
+  console.log('此平台可使用离线指令和公开 SDK。')
+  process.exit(0)
+}
+mkdirSync('.local', { recursive: true })
+for (const [src, target] of [
+  ['native/places/Planner.swift', 'places-planner'],
+  ['native/Planner.swift', 'forma-planner'],
+]) {
+  if (!existsSync(src)) continue
+  const path = '.local/' + target
+  const digest = createHash('sha256').update(readFileSync(src)).digest('hex')
+  if (
+    existsSync(path) &&
+    existsSync(path + '.source') &&
+    readFileSync(path + '.source', 'utf8') === digest
+  )
+    continue
+  if (spawnSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore', timeout: 3000 }).status !== 0) {
+    console.warn('没有可用的 Swift 开发工具。继续使用快捷工具和开发台。')
+    break
+  }
+  const temp = path + '.' + process.pid
+  const result = spawnSync('/usr/bin/swiftc', ['-O', '-parse-as-library', src, '-o', temp], {
+    stdio: 'inherit',
+    timeout: 90000,
+  })
+  if (result.status !== 0) {
+    console.warn('未能编译 ' + src + '，快捷工具和开发台仍可工作。')
+    continue
+  }
+  renameSync(temp, path)
+  writeFileSync(path + '.source', digest)
+}

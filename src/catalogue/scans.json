@@ -1,0 +1,242 @@
+{
+  "vase": {
+    "size": [
+      0.25502997636795044,
+      0.43955305218696594,
+      0.25502994656562805
+    ],
+    "radius": 0.12751500267199353,
+    "triangles": 9408,
+    "vertices": 5024,
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/antique_ceramic_vase_01"
+  },
+  "elephant": {
+    "size": [
+      0.10918296873569489,
+      0.09615053236484528,
+      0.057556506246328354
+    ],
+    "radius": 0.057953016571671234,
+    "triangles": 2752,
+    "vertices": 1664,
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/carved_wooden_elephant"
+  },
+  "shell": {
+    "size": [
+      0.1394822895526886,
+      0.04651167243719101,
+      0.07454298436641693
+    ],
+    "radius": 0.07042125455016175,
+    "triangles": 12498,
+    "vertices": 7361,
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/lambis_shell"
+  },
+  "brass": {
+    "size": [
+      0.21023856103420258,
+      0.5286411046981812,
+      0.2102375626564026
+    ],
+    "radius": 0.10511933665686071,
+    "triangles": 6890,
+    "vertices": 3849,
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/brass_vase_02"
+  },
+  "whale": {
+    "size": [
+      0.9320032000541687,
+      1.0729193687438965,
+      1.3658502101898193
+    ],
+    "radius": 0.7480780962507673,
+    "triangles": 3816,
+    "vertices": 2483,
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/bronze_whale_statue"
+  },
+  "jug": {
+    "size": [
+      0.2753216624259949,
+      0.21131345629692078,
+      0.1675262302160263
+    ],
+    "radius": 0.13766083121299744,
+    "triangles": 5770,
+    "vertices": 3202,
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/jug_01"
+  },
+  "slender": {
+    "size": [
+      0.1122405156493187,
+      0.4143718183040619,
+      0.11223961412906647
+    ],
+    "radius": 0.07577292157000615,
+    "triangles": 11136,
+    "vertices": 7263,
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/ceramic_vase_03"
+  },
+  "ceramic": {
+    "size": [
+      0.20363447070121765,
+      0.4002682864665985,
+      0.20363633334636688
+    ],
+    "radius": 0.10181819320240827,
+    "triangles": 10296,
+    "vertices": 6590,
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/ceramic_vase_01"
+  },
+  "bust": {
+    "size": [
+      0.2717496156692505,
+      0.5149431824684143,
+      0.299713671207428
+    ],
+    "radius": 0.1584484131816563,
+    "triangles": 17456,
+    "vertices": 9746,
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/marble_bust_01"
+  },
+  "bowl": {
+    "size": [
+      0.31308162212371826,
+      0.09369255602359772,
+      0.3091423809528351
+    ],
+    "radius": 0.16360242313145137,
+    "triangles": 14122,
+    "vertices": 7385,
+    "metallicFactor": 0,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/wooden_bowl_01"
+  },
+  "compass": {
+    "size": [
+      0.08129258453845978,
+      0.08662976324558258,
+      0.14413371682167053
+    ],
+    "radius": 0.07236527924996869,
+    "triangles": 11645,
+    "vertices": 9864,
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/seadogs_compass"
+  },
+  "basket": {
+    "size": [
+      0.3832242488861084,
+      0.1174229308962822,
+      0.29501521587371826
+    ],
+    "radius": 0.22573885789201723,
+    "triangles": 18000,
+    "vertices": 12678,
+    "metallicFactor": 1,
+    "roughnessFactor": 1,
+    "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "occlusion": false,
+    "source": "https://polyhaven.com/a/wicker_basket_01"
+  }
+}

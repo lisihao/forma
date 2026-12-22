@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f4ef">
+  <meta name="description" content="在 Forma 的三维空间里拉坯、选购、借阅，或为一件物品生成新功能。">
+  <title>Forma · 生活空间</title>
+  <link rel="icon" href="/forma.svg" type="image/svg+xml">
+  <style>
+  /* Hallmark · shape: app screen · genre: playful · theme: Overprint (Forma Places)
+ * navigation: room, object, person · signature: handles projected onto the vessel contour
+ * axes: warm/light/compact · posture: full-palette · v2.0.0
+ * Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 · focus: keep controls clear of faces and text. */
+  :root{--font-body:'Geist Variable',-apple-system,'PingFang SC',sans-serif;--canvas-paper:#f4f5f2;--canvas-focus:#21775d}
+  html,body,#places{margin:0;height:100%;height:100dvh;background:var(--canvas-paper);overflow:clip}
+  body{font-family:var(--font-body)}
+  #places{display:block}
+  #places:focus-visible,#places[data-navigation=keyboard]:focus-within{outline:2px solid var(--canvas-focus);outline-offset:-2px}
+  h1{font:650 19px/1.2 'Geist Variable',system-ui,sans-serif;text-wrap:balance;margin:0}
+  </style>
+</head>
+<body>
+  <main id="places" aria-label="Forma 生活空间"><h1 slot="brand">Forma</h1></main>
+  <script type="module" src="/src/places/demo.ts"></script>
+</body>
+</html>

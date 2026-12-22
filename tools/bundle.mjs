@@ -1,0 +1,186 @@
+/**
+ * Standalone HTML and a no-install Node kit. Only source-controlled assets,
+ * the Vite build and an explicit list of support files are distributed.
+ */
+import { build } from 'esbuild'
+import { verifyWasm } from './verify-wasm.mjs'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, extname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+process.chdir(fileURLToPath(new URL('..', import.meta.url)))
+verifyWasm()
+const out = resolve('deliverables/Forma')
+mkdirSync(out, { recursive: true })
+const work = mkdtempSync(join(out, '.pack-'))
+const text = (p) => readFileSync(p, 'utf8')
+const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
+const sources = [
+  'docs/assets.md',
+  'docs/places/characters.md',
+  'docs/places/scenery.md',
+  'docs/places/wood.md',
+]
+const credits = ['public/NOTICES.txt', ...sources].map(text).join('\n\n')
+const skies = ['coast', 'studio', 'sunset', 'wood'].map((k) => '/places/' + k + '.jpg')
+const scans = Object.keys(JSON.parse(text('src/catalogue/scans.json')))
+const products = scans.flatMap((k) =>
+  ['.mesh', '.jpg', '-arm.jpg', '-normal.jpg'].map((s) => '/objects/' + k + s),
+)
+const entries = ['/forma.svg', '/forma.wasm', ...skies, ...products]
+const types = {
+  '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.jpg': 'image/jpeg',
+  '.mesh': 'application/octet-stream',
+}
+const escapeScript = (s) => s.replace(/<\/script/gi, '<\\/script')
+const opts = {
+  bundle: true,
+  write: false,
+  platform: 'browser',
+  target: 'es2022',
+  minify: true,
+  legalComments: 'inline',
+  outdir: 'memory',
+  loader: { '.woff2': 'dataurl' },
+}
+const cssPlugin = {
+  name: 'shadow-css',
+  setup(builder) {
+    builder.onResolve({ filter: /\.css\?inline$/ }, (req) => ({
+      path: resolve(req.resolveDir, req.path.split('?')[0]),
+      namespace: 'style',
+    }))
+    builder.onLoad({ filter: /.*/, namespace: 'style' }, (req) => ({
+      contents: text(req.path),
+      loader: 'text',
+    }))
+  },
+}
+try {
+  for (const f of [
+    ...products,
+    ...readdirSync('public/places')
+      .filter((n) => !n.startsWith('.'))
+      .map((n) => '/places/' + n),
+  ]) {
+    const hash = sha('public' + f)
+    if (!credits.includes(hash)) throw Error('缺少素材来源摘要 ' + f)
+    if (hash !== sha('dist' + f)) throw Error('请用最新素材重新构建 ' + f)
+  }
+  if (sha('dist/forma.wasm') !== sha('public/forma.wasm')) throw Error('需要重新构建渲染器')
+  const worker = (await build({ ...opts, format: 'iife', entryPoints: ['src/places/tile-worker.ts'] }))
+    .outputFiles[0].text
+  const app = await build({
+    ...opts,
+    format: 'esm',
+    stdin: {
+      contents: "import './src/table/app.ts';import './src/table/table.css'",
+      resolveDir: process.cwd(),
+      loader: 'js',
+    },
+    plugins: [cssPlugin],
+  })
+  const js = app.outputFiles.find((f) => f.path.endsWith('.js')).text,
+    css = app.outputFiles.find((f) => f.path.endsWith('.css')).text
+  const files = Object.fromEntries(
+    entries.map((n) => [
+      n,
+      'data:' + types[extname(n)] + ';base64,' + readFileSync('public' + n).toString('base64'),
+    ]),
+  )
+  const bootstrap =
+    'globalThis.__formaWorkers={places:URL.createObjectURL(new Blob([' +
+    JSON.stringify(worker) +
+    '],{type:"text/javascript"}))};\n' +
+    'globalThis.__formaFiles=' +
+    JSON.stringify(files) +
+    ';\n'
+  const policy =
+    "default-src 'none'; img-src data: blob:; worker-src blob:; connect-src data: blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+  const page = text('index.html')
+    .replace(
+      /<meta charset="utf-8"\s*\/?>/i,
+      () =>
+        '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">',
+    )
+    .replace(/<link\s+rel="stylesheet"[^>]*>/i, () => '<style>' + css + '</style>')
+    .replaceAll('"/forma.svg"', '"' + files['/forma.svg'] + '"')
+    .replace(
+      /<script type="module"[^>]*><\/script>/i,
+      () =>
+        '<script type="application/json" id="credits">' +
+        escapeScript(JSON.stringify(credits)) +
+        '</script>\n<script type="module">' +
+        escapeScript(bootstrap + js) +
+        '</script>',
+    )
+  if (
+    page.includes('/src/table/') ||
+    !page.includes('globalThis.__formaWorkers=') ||
+    !page.includes('Content-Security-Policy')
+  )
+    throw Error('单文件入口不完整')
+  writeFileSync(join(out, 'Forma.html'), page)
+  if (!process.argv.includes('--html')) {
+    const kit = join(work, 'Forma-SDK')
+    cpSync('dist', join(kit, 'dist'), { recursive: true, filter: (p) => !p.includes('.DS_Store') })
+    for (const file of [
+      'start.mjs',
+      'native/Planner.swift',
+      'native/places/Planner.swift',
+      'tools/native.mjs',
+      'tools/serve.mjs',
+      'tools/planner.mjs',
+      'tools/local.mjs',
+      'docs/architecture.md',
+      'docs/sdk.md',
+      'docs/verification.md',
+      'docs/places/energy.md',
+      'examples/scale.mjs',
+      ...sources,
+    ]) {
+      const dst = join(kit, file)
+      mkdirSync(dirname(dst), { recursive: true })
+      copyFileSync(file, dst)
+    }
+    writeFileSync(
+      join(kit, 'README.md'),
+      `# Forma 开发体验包
+
+需要 Node.js 22.14 或更高版本。在解压后的目录运行以下命令，无需安装依赖。
+
+    node start.mjs
+
+用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
+
+- 主应用在 / 。输入一句话，先核对试算再应用。所有金额和重量都是演示数据。
+- 最小发货台在 /scale.html 。修改 dist/scale.mjs 里的 mass 和 budget 后刷新页面，就能看到称重约束改变。
+- 陶坊、书房和人物示例在 /places.html 。开发说明在 docs/sdk.md 。
+- 在支持 Apple Intelligence 的 Mac 上可使用本机适配器，首次运行会尝试用本机 Swift 工具链编译。使用 node start.mjs --offline 可跳过编译与模型推理。未提供云端模型和权重。
+- 只在本机提供静态文件与本机规划服务。独立示例共享 dist/ 下的 SDK、渲染器和素材。第三方许可在 dist/NOTICES.txt 及 docs/ 下。
+
+源码和复现说明见 https://github.com/lisihao/forma 。
+`,
+    )
+    execFileSync('zip', ['-q', '-X', '-r', join(work, 'Forma-SDK.zip'), 'Forma-SDK'], { cwd: work })
+    copyFileSync(join(work, 'Forma-SDK.zip'), join(out, 'Forma-SDK.zip'))
+  }
+  const names = process.argv.includes('--html') ? ['Forma.html'] : ['Forma.html', 'Forma-SDK.zip']
+  const list = names.map((f) => sha(join(out, f)) + '  ' + f).join('\n') + '\n'
+  if (!process.argv.includes('--html')) writeFileSync(join(out, 'SHA256SUMS'), list)
+  console.log(list.trim())
+} finally {
+  rmSync(work, { recursive: true, force: true })
+}

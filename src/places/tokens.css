@@ -1,0 +1,43 @@
+/* Hallmark · shape: app screen · genre: playful · theme: Overprint (Forma Places)
+ * navigation: room, object, person · signature: handles projected onto the vessel contour
+ * axes: warm/light/compact · posture: full-palette · v2.0.0
+ * Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 · focus: keep controls clear of faces and text. */
+:host,
+.fp {
+  --ink: #192923;
+  --muted: #58665f;
+  --deep: #1c4538;
+  --ink-2: #35443c;
+  --paper: #f4f5f2;
+  --sheet: #fffefa;
+  --rule: #dedfd7;
+  --soft: #eeefe9;
+  --bark: #976234;
+  --error: #974129;
+  --focus: #21775d;
+  --success: #478063;
+  --selected: #e4ebe3;
+  --shadow: #27362b1c;
+  --border: #26362336;
+  --strong: #263a2f5e;
+  --outline: #2b3f32b0;
+  --glass: #fffdf7f7;
+  --scrim: #0d1e172b;
+  --plate: #162e25ef;
+  --white-edge: #fffef7df;
+  --white-wash: #fffef780;
+  --white-tint: #fffef74d;
+  --loading: #e9ebe3;
+  --ground: #dfded3;
+  --hover: #e6e8e0;
+  --pressed: #dce0d7;
+  --disabled: #a2aaa2;
+  --highlight: #c2a378;
+  --outlineGreen: #3d6c57;
+  --active: #2b5c49;
+  --profound: #143327;
+  --quiet: #cdd8ce;
+  --line: 1px solid var(--rule);
+  --radius: 14px;
+  --ease: cubic-bezier(0.18, 0.7, 0.21, 1);
+}

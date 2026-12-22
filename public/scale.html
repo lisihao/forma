@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Forma 开发示例 | 工作室发货台</title>
+    <style>
+      /* Hallmark · shape: app screen · theme: Forma Places · signature: the green weighing surface */
+      /* Critique: the host is intentionally kept to a single handoff and one instruction. */
+      :root {
+        --bg: #f5f4ef;
+        --ink: #172b27;
+        --link: #184e42;
+        --font: system-ui, 'PingFang SC', sans-serif;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        height: 100dvh;
+        color: var(--ink);
+        background: var(--bg);
+        font: 14px/1.55 var(--font);
+      }
+      aside {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        padding: 12px 16px;
+        justify-content: space-between;
+      }
+      a {
+        color: var(--link);
+        white-space: nowrap;
+      }
+      a:focus-visible {
+        outline: 3px solid var(--link);
+      }
+      main {
+        min-height: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <span>把茶样或样册移到左边的绿色区域。称重上限为 1,000 克。</span><a href="./">返回旧物店</a>
+    </aside>
+    <main></main>
+    <script type="module" src="./scale.mjs"></script>
+  </body>
+</html>

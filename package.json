@@ -1,0 +1,47 @@
+{
+  "name": "forma-spatial",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/native.mjs && vite --host 127.0.0.1",
+    "check": "tsc --noEmit",
+    "build": "node tools/verify-wasm.mjs && npm run check && vite build",
+    "start": "node start.mjs",
+    "native": "node tools/native.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "wasm": "sh tools/wasm.sh",
+    "test:render": "cargo test --manifest-path renderer/Cargo.toml --offline",
+    "verify": "npm run test:render && npm run wasm && npm test && npm run build",
+    "test:browser": "node tools/check.mjs && node tools/intent-check.mjs && npm run test:sdk && npm run test:places",
+    "test:contracts": "tsx --test tests/table-intent.test.ts tests/zone-contract.test.ts tests/places-frame.test.ts tests/places-shelf.test.ts",
+    "test:sdk": "node tools/lifecycle-check.mjs && node tools/sdk-check.mjs && node tools/scale-check.mjs",
+    "test:places": "node tools/places-check.mjs && node tools/places-life-check.mjs && node tools/places-raster-check.mjs && node tools/preview-check.mjs",
+    "test:local": "node tools/model-check.mjs",
+    "bench:table": "FORMA_BENCH_MODE=table node tools/places-bench.mjs",
+    "record": "node tools/record.mjs",
+    "bundle": "node tools/bundle.mjs",
+    "test:file": "node tools/check.mjs --file"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "lucide": "1.94.0",
+    "three": "0.187.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/three": "0.187.0",
+    "esbuild": "0.28.2",
+    "meshoptimizer": "1.1.1",
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vite": "8.4.5"
+  },
+  "description": "A spatial application prototype with a software renderer and live, composable behaviors."
+}
