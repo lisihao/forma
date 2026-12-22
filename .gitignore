@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.local/
+.taste-skill/
+.hallmark/
+test-results/
+deliverables/
+.DS_Store
+.env*
+*.log
+renderer/target/
+*.tsbuildinfo
+
