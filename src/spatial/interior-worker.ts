@@ -17,6 +17,7 @@ type Input =
   | { type: 'init'; module: WebAssembly.Module }
   | { type: 'photo'; pixels: Uint8ClampedArray; width: number; height: number }
   | { type: 'tile'; id: number; config: number[]; from: number; to: number }
+const capacityFloats = 30 + 220 * 18 + 512 * 2 + 2 // includes the source lens
 let kernel: Kernel,
   params = 0,
   scene = 0,
@@ -27,7 +28,7 @@ self.onmessage = async ({ data }: MessageEvent<Input>) => {
   try {
     if (data.type === 'init') {
       kernel = (await WebAssembly.instantiate(data.module, {})).exports as unknown as Kernel
-      params = kernel.reserve((30 + 220 * 18 + 512 * 2) * 4)
+      params = kernel.reserve(capacityFloats * 4)
       send({ type: 'ready' })
     } else if (data.type === 'photo') {
       const { width, height, pixels } = data
@@ -69,7 +70,7 @@ self.onmessage = async ({ data }: MessageEvent<Input>) => {
         from >= to ||
         to > h ||
         config.length < 30 ||
-        config.length > 30 + 220 * 18 + 512 * 2 ||
+        config.length > capacityFloats ||
         !config.every(Number.isFinite)
       )
         throw new Error('无效的空间帧参数')

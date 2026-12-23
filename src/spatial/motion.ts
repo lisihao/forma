@@ -4,7 +4,7 @@ import type { Actor, Point3 } from './interior'
 import { restPose, type Articulation } from './gnm'
 import type { Pose } from './footprint'
 import { gait, stride, type Stride } from './stride'
-import { worldPiece } from './soft-parts'
+import { planObstruction } from './guide-action'
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const ease = (v: number) => {
@@ -17,7 +17,7 @@ const between = (a: Point, b: Point, t: number) => ({ x: mix(a.x, b.x, t), z: mi
 const heading = (a: Point, b: Point) => Math.atan2(b.x - a.x, a.z - b.z)
 const shortest = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 export type Affect = 'warm' | 'delighted' | 'curious' | 'concerned' | 'explain'
-export type GuideAction = 'sit' | 'stand' | 'come' | 'point' | 'aside' | 'stop'
+export type GuideAction = 'sit' | 'stand' | 'come' | 'point' | `point-part:${number}` | 'aside' | 'stop'
 export type GuideDestination = { kind: 'floor'; at: Point } | { kind: 'seat'; owner: number }
 export type MotionScene = { room: Room; actors: Actor[]; eye: Point3; revision: number }
 type Standing = { kind: 'standing'; pose: Pose }
@@ -287,6 +287,29 @@ export class GuideMotion {
       this.awake = time + 0.3
       return
     }
+    if (action === 'point' || action.startsWith('point-part:')) {
+      const part = action === 'point' ? undefined : Number(action.slice('point-part:'.length))
+      if (part !== undefined && (!Number.isInteger(part) || part < 0)) throw Error('部件无效')
+      const s = this.stage
+      if (s.kind !== 'standing' && s.kind !== 'seated') throw Error('请等待动作完成，或先停止')
+      const from = s.kind === 'standing' ? s.pose : { ...s.seat.front, yaw: s.seat.yaw }
+      const plan = planObstruction(room, actors, from, owner, part)
+      if (!plan) throw Error('无法安全走到挡路处，请先移开障碍，或检查通道设置')
+      const next = travel(
+        from,
+        { ...plan.at, yaw: heading(plan.at, plan.point) },
+        plan.path,
+        undefined,
+        plan.point,
+      )
+      this.stage =
+        s.kind === 'seated'
+          ? { kind: 'rising', seat: s.seat, duration: 1.17, cause: 'command', next }
+          : next
+      this.start = time
+      this.awake = time + 6
+      return
+    }
     if (this.stage.kind === 'seated') {
       if (action !== 'stand') throw Error('请先让导购站起来')
       this.stage = { kind: 'rising', seat: this.stage.seat, duration: 1.17, cause: 'command' }
@@ -299,16 +322,6 @@ export class GuideMotion {
       else {
         let point: Point3 | undefined
         let target = this.home
-        if (action === 'point') {
-          const a = actors.find((a) => a.owner === owner)
-          if (!a) throw Error('请先选择物件')
-          const ref =
-            a.model.pieces.find((t) => t.alert) ?? a.model.pieces.find((t) => t.role === 'seat')
-          const piece = ref ? worldPiece(ref, a.pose) : { ...a.pose, y: 0.4 }
-          point = { x: piece.x, z: piece.z, y: piece.y }
-          const offset = Math.sign(this.home.x - a.pose.x) || 1
-          target = { x: a.pose.x + offset * (a.model.shape.w * 0.5 + 0.43), z: a.pose.z - 0.21 }
-        }
         if (action === 'come') {
           const near = between(from, eye, 0.28)
           target = { x: clamp(near.x, 0.27, room.w - 0.27), z: clamp(near.z, 0.46, room.d - 0.27) }

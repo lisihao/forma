@@ -1,0 +1,6 @@
+{
+  "variables":{"width":{"unit":"m","min":1,"max":5,"step":1},"height":{"unit":"m","min":1,"max":5,"step":1}},
+  "inputs":{"perimeter":{"unit":"m","value":12},"two":{"unit":"1","value":2}},
+  "objective":{"direction":"max","formula":"width * height","unit":"m^2"},
+  "constraints":["two * (width + height) <= perimeter"]
+}

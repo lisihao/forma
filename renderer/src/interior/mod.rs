@@ -9,7 +9,10 @@ use solid::{Piece, STRIDE};
 const HEADER: usize = 30;
 const MAX_PARTS: usize = 220;
 const MAX_ROUTE: usize = 512;
-const MAX_PARAMS: usize = HEADER + MAX_PARTS * STRIDE + MAX_ROUTE * 2;
+// Format -2 appends the original photograph's yaw and aspect after the path.
+// Legacy -1 callers keep using the viewer yaw and the decoded image size.
+const SOURCE_LENS: usize = 2;
+const MAX_PARAMS: usize = HEADER + MAX_PARTS * STRIDE + MAX_ROUTE * 2 + SOURCE_LENS;
 
 // Header slots 24 and 25 are route-point and piece counts. Pieces precede
 // route x/z pairs, so part indices remain independent of the route length.
@@ -27,10 +30,18 @@ fn layout(q: &[f32]) -> Option<(usize, &[f32])> {
     let points = count(q[24], MAX_ROUTE)?;
     let pieces = count(q[25], MAX_PARTS)?;
     let end = HEADER + pieces * STRIDE;
-    if q.len() != end + points * 2 {
+    let stop = end + points * 2;
+    if q[2] == -2. {
+        if q.len() != stop + SOURCE_LENS
+            || !q[stop].is_finite()
+            || !(0.01..=100.).contains(&q[stop + 1])
+        {
+            return None;
+        }
+    } else if q.len() != stop {
         return None;
     }
-    let route = &q[end..];
+    let route = &q[end..stop];
     if route.iter().any(|v| !v.is_finite() || v.abs() > 1_000_000.) {
         return None;
     }
@@ -233,6 +244,8 @@ struct View {
     room_w: f32,
     room_d: f32,
     src: V,
+    source_forward: V,
+    source_right: V,
     px: f32,
     py: f32,
     f: f32,
@@ -251,15 +264,24 @@ struct View {
 impl View {
     fn decode(q: &[f32], image: &Interior, route: &[f32]) -> Self {
         let side = if q[14] < 0. { 1. } else { -1. };
+        let cam = Camera::new(q);
+        let (source_forward, source_right, ratio) = if q[2] == -2. {
+            let (sy, cy) = q[q.len() - 2].sin_cos();
+            (v(-sy, 0., cy), v(cy, 0., sy), q[q.len() - 1])
+        } else {
+            (cam.forward, cam.right, image.w as f32 / image.h as f32)
+        };
         Self {
-            cam: Camera::new(q),
+            cam,
+            source_forward,
+            source_right,
             room_w: q[15],
             room_d: q[16],
             src: v(q[17], q[18], q[19]),
             px: q[20],
             py: q[21],
             f: q[22],
-            ratio: image.w as f32 / image.h as f32,
+            ratio,
             studio: q[8] == 2.,
             fast: q[12] > 0.,
             debug: q[10] == 1.,
@@ -401,11 +423,15 @@ impl View {
             .min(if side_t > 0. { side_t } else { 10000. });
         let p = ro + rd * t;
         let d = p - self.src;
-        let f = self.f / d.dot(self.cam.forward).max(0.0001);
-        let u = self.px + f * d.dot(self.cam.right);
+        let f = self.f / d.dot(self.source_forward).max(0.0001);
+        let u = self.px + f * d.dot(self.source_right);
         // The sample interior extends beyond the photo on ultrawide screens.
         // Mirror the margin instead of stretching the outermost texel.
-        let u = if self.rug { 1. - (1. - u.abs()).abs() } else { u };
+        let u = if self.rug {
+            1. - (1. - u.abs()).abs()
+        } else {
+            u
+        };
         let g = self.py - f * d.y * self.ratio;
         if !self.rug && !self.debug && (!(0.0..=1.).contains(&u) || !(0.0..=1.).contains(&g)) {
             return (v(0.895, 0.899, 0.874), t);
@@ -693,6 +719,33 @@ mod tests {
             3.4,
         ]
     }
+    #[test]
+    fn source_lens_is_fixed_while_viewer_orbits_the_same_wall_point() {
+        let image = sample();
+        let mut q = params();
+        let point = v(2.22, 1.04, q[16]);
+        let eye = v(2.5, 1.46, -3.1);
+        let base = View::decode(&q, &image, &[]);
+        let (expected, _) = base.background(&image, eye, point - eye, &[]);
+        q[2] = -2.;
+        q.extend([0., 1.5]);
+        for yaw in [-0.49, 0.49] {
+            q[23] = yaw;
+            let shifted = v(2.5 + yaw, 1.34, -2.1);
+            let orbit = View::decode(&q, &image, &[]);
+            let (actual, _) = orbit.background(&image, shifted, point - shifted, &[]);
+            assert!(
+                (expected.x - actual.x).abs() < 0.0001 && (expected.z - actual.z).abs() < 0.0001,
+                "the same wall point must retain its source texel"
+            );
+        }
+        assert_eq!(layout(&q).unwrap().1.len(), 4);
+        let old = q.len() - 1;
+        q[old] = 0.;
+        assert!(layout(&q).is_none());
+        q.pop();
+        assert!(layout(&q).is_none());
+    }
     fn render_all(q: &[f32]) -> (u32, Vec<u32>, Vec<u32>) {
         let mut color = vec![0; 92 * 66];
         let mut depth = vec![0; 92 * 66];
@@ -898,6 +951,9 @@ mod tests {
         for i in 0..512 {
             full.extend([i as f32 / 150., 1.]);
         }
+        assert_eq!(full.len(), MAX_PARAMS - SOURCE_LENS);
+        full[2] = -2.;
+        full.extend([0.2, 1.5]);
         assert_eq!(full.len(), MAX_PARAMS);
         let mut out = vec![0u32; 9];
         assert!(

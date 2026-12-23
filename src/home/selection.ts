@@ -1,3 +1,4 @@
+import { sourcePriceFen } from '../spatial/source-coverage'
 import catalogue from './catalogue.json'
 import type { FurnitureItem } from '../spatial/furniture-page'
 import { assemble, renderable, type Assembly, type Upholstery } from '../spatial/upholstery'
@@ -148,7 +149,9 @@ export const priceOf = (item: Entry) =>
   item.price == null
     ? '价格待核'
     : item.currency === 'CNY'
-      ? yuan(item.price)
+      ? sourcePriceFen(item) === undefined
+        ? '价格待核'
+        : yuan(item.price)
       : [item.price, item.currency || '币种待核'].join(' ')
 export const centimetres = (v: number) => Math.round(v * 100)
 export const sizeOf = (item: Entry) =>

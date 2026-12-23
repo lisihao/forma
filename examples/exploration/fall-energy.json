@@ -1,0 +1,6 @@
+{
+  "variables":{"height":{"unit":"m","min":0,"max":4,"step":0.5}},
+  "inputs":{"mass":{"unit":"kg","value":2},"gravity":{"unit":"m/s^2","value":10},"energyLimit":{"unit":"kg*m^2/s^2","value":55}},
+  "objective":{"direction":"max","formula":"mass * gravity * height","unit":"kg*m^2/s^2"},
+  "constraints":["mass * gravity * height <= energyLimit"]
+}

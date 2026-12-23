@@ -1,0 +1,143 @@
+{
+  "kind": "experiment",
+  "plan": {
+    "title": "混水实验台",
+    "labels": {
+      "hot": "热水",
+      "cold": "冷水",
+      "hotTemp": "热水温度 80 °C",
+      "coldTemp": "冷水温度 20 °C",
+      "vesselTemp": "容器初温",
+      "vesselMass": "容器等效水质量",
+      "target": "目标温度",
+      "one": "每种水最低质量",
+      "minimum": "总质量下限",
+      "maximum": "总质量上限"
+    },
+    "plan": {
+      "variables": {
+        "hot": {
+          "unit": "kg",
+          "min": 0,
+          "max": 8,
+          "step": 1
+        },
+        "cold": {
+          "unit": "kg",
+          "min": 0,
+          "max": 8,
+          "step": 1
+        }
+      },
+      "inputs": {
+        "hotTemp": {
+          "unit": "C",
+          "value": 80
+        },
+        "coldTemp": {
+          "unit": "C",
+          "value": 20
+        },
+        "vesselTemp": {
+          "unit": "C",
+          "value": 20
+        },
+        "vesselMass": {
+          "unit": "kg",
+          "value": 2
+        },
+        "target": {
+          "unit": "C",
+          "value": 45
+        },
+        "one": {
+          "unit": "kg",
+          "value": 1
+        },
+        "minimum": {
+          "unit": "kg",
+          "value": 6
+        },
+        "maximum": {
+          "unit": "kg",
+          "value": 8
+        }
+      },
+      "objective": {
+        "direction": "min",
+        "formula": "abs((hot * hotTemp + cold * coldTemp + vesselMass * vesselTemp) / (hot + cold + vesselMass) - target)",
+        "unit": "C"
+      },
+      "constraints": [
+        "hot >= one",
+        "cold >= one",
+        "hot + cold >= minimum",
+        "hot + cold <= maximum"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "values": {
+        "hot": 0,
+        "cold": 0
+      },
+      "score": 25,
+      "feasible": false
+    },
+    {
+      "values": {
+        "hot": 3,
+        "cold": 3
+      },
+      "score": 2.5,
+      "feasible": true
+    },
+    {
+      "values": {
+        "hot": 4,
+        "cold": 4
+      },
+      "score": 1,
+      "feasible": true
+    },
+    {
+      "values": {
+        "hot": 8,
+        "cold": 1
+      },
+      "score": 18.636363636363633,
+      "feasible": false
+    }
+  ],
+  "instruments": {
+    "objectiveLabel": "目标偏差",
+    "controls": {
+      "hot": {
+        "style": "gauge",
+        "color": 12605757
+      },
+      "cold": {
+        "style": "gauge",
+        "color": 2653601
+      }
+    },
+    "editable": {
+      "vesselTemp": {
+        "min": 0,
+        "max": 90
+      }
+    },
+    "outputs": [
+      {
+        "name": "混合容器",
+        "unit": "C",
+        "formula": "(hot*hotTemp+cold*coldTemp+vesselMass*vesselTemp)/(hot+cold+vesselMass)",
+        "style": "gauge",
+        "min": 0,
+        "max": 90,
+        "color": 3373420
+      }
+    ]
+  }
+}

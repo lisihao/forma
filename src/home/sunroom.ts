@@ -1,3 +1,4 @@
+import { sourcePriceFen } from '../spatial/source-coverage'
 import { sampleLens, type Calibration } from '../spatial/interior'
 import type { Definition } from '../spatial/space-contract'
 import type { Room } from '../spatial/floor'
@@ -37,10 +38,7 @@ export function shopping(home: Home, list: Choice[], budgetFen = 2000000): Defin
       key: item.id,
       name: item.name,
       model,
-      priceFen:
-        item.price !== undefined && item.price > 0 && item.currency === 'CNY'
-          ? Math.round(item.price * 100)
-          : undefined,
+      priceFen: sourcePriceFen(item),
     })),
   }
 }

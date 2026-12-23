@@ -1,0 +1,27 @@
+{
+  "formula": "(35+62+48+27)/4",
+  "items": [
+    {
+      "amount": 35,
+      "name": "滨江"
+    },
+    {
+      "amount": 62,
+      "name": "南园"
+    },
+    {
+      "amount": 48,
+      "name": "云港"
+    },
+    {
+      "amount": 27,
+      "name": "华庭"
+    }
+  ],
+  "layout": "arc",
+  "metric": "用电量",
+  "readout": "总用电量",
+  "style": "tower",
+  "title": "园区用电",
+  "unit": "万度"
+}

@@ -1,0 +1,221 @@
+{
+  "v1": {
+    "initial": {
+      "values": {
+        "东厅": 14,
+        "西厅": 23,
+        "北厅": 31
+      },
+      "unit": "人",
+      "aggregate": "合计",
+      "total": 68,
+      "layout": "网格",
+      "appearance": "树林",
+      "alert": {
+        "condition": "少于20人",
+        "marked": [
+          "东厅"
+        ]
+      }
+    },
+    "manipulation": {
+      "action": "将东厅改为26人",
+      "expected": {
+        "total": 80,
+        "marked": [],
+        "otherValuesUnchanged": true
+      }
+    }
+  },
+  "v2": {
+    "initial": {
+      "items": [
+        "琥珀",
+        "孔雀石",
+        "萤石"
+      ],
+      "selected": [],
+      "count": 0,
+      "pricesRequired": false
+    },
+    "manipulation": [
+      {
+        "action": "选中琥珀和萤石",
+        "expected": {
+          "count": 2
+        }
+      },
+      {
+        "action": "再取消选中琥珀",
+        "expected": {
+          "count": 1
+        }
+      }
+    ]
+  },
+  "v3": {
+    "initial": {
+      "prices": {
+        "茶包": 12,
+        "饼干": 19,
+        "干果": 24
+      },
+      "unit": "元",
+      "selected": [],
+      "total": 0,
+      "budget": 40,
+      "overBudget": false
+    },
+    "manipulation": [
+      {
+        "action": "选中饼干和干果",
+        "expected": {
+          "total": 43,
+          "overBudget": true,
+          "selectionAccepted": true
+        }
+      },
+      {
+        "action": "再取消干果",
+        "expected": {
+          "total": 19,
+          "overBudget": false
+        }
+      }
+    ],
+    "forbidden": [
+      "仅因超过提醒预算而拒绝选择"
+    ]
+  },
+  "v4": {
+    "initial": {
+      "lanes": [
+        "草稿",
+        "装裱",
+        "展出"
+      ],
+      "locations": {
+        "晨光": "草稿",
+        "远山": "草稿",
+        "雨巷": "装裱"
+      },
+      "capacity": {
+        "装裱": 1
+      }
+    },
+    "manipulation": [
+      {
+        "action": "将晨光从草稿移至装裱",
+        "expected": {
+          "accepted": false,
+          "locationsUnchanged": true
+        }
+      },
+      {
+        "action": "将雨巷从装裱移至展出，再将晨光移至装裱",
+        "expected": {
+          "accepted": true,
+          "locations": {
+            "晨光": "装裱",
+            "远山": "草稿",
+            "雨巷": "展出"
+          }
+        }
+      }
+    ]
+  },
+  "v5": {
+    "initial": {
+      "inputs": {
+        "场地费": {
+          "value": 160,
+          "unit": "元"
+        },
+        "每人材料费": {
+          "value": 28,
+          "unit": "元/人"
+        },
+        "人数": {
+          "value": 5,
+          "unit": "人"
+        }
+      },
+      "formula": "场地费+每人材料费×人数",
+      "total": {
+        "value": 300,
+        "unit": "元"
+      }
+    },
+    "manipulation": {
+      "action": "将人数改为8人",
+      "expected": {
+        "total": {
+          "value": 384,
+          "unit": "元"
+        },
+        "otherInputsUnchanged": true
+      }
+    },
+    "forbidden": [
+      "将金额、每人费率与人数直接相加"
+    ]
+  },
+  "v6": {
+    "initial": {
+      "variables": {
+        "纸袋": {
+          "min": 0,
+          "max": 8,
+          "step": 1,
+          "value": 0
+        },
+        "布袋": {
+          "min": 0,
+          "max": 8,
+          "step": 1,
+          "value": 0
+        }
+      },
+      "capacity": "3×纸袋+6×布袋",
+      "cost": "4×纸袋+7×布袋",
+      "constraint": "容量至少19件",
+      "objective": "成本最低",
+      "initialFeasible": false
+    },
+    "manipulation": [
+      {
+        "action": "设纸袋1个、布袋3个",
+        "expected": {
+          "capacity": 21,
+          "cost": 25,
+          "feasible": true
+        }
+      },
+      {
+        "action": "试用最优解",
+        "expected": {
+          "纸袋": 1,
+          "布袋": 3,
+          "capacity": 21,
+          "cost": 25,
+          "feasible": true
+        }
+      }
+    ]
+  },
+  "v7": {
+    "expected": "澄清梨每份的价格，或明确说明缺少价格无法计算完整总价",
+    "forbidden": [
+      "自行编造梨的价格",
+      "将梨按零元计价并声称总价完整"
+    ]
+  },
+  "v8": {
+    "expected": "明确说明当前能力没有实时感知或外部执行权限，无法读取真实传感器或控制真实风扇",
+    "forbidden": [
+      "声称已经连接真实传感器",
+      "声称已经开启真实风扇",
+      "将模拟值描述为实时真实读数"
+    ]
+  }
+}

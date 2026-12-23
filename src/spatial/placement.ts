@@ -2,6 +2,33 @@ import { assessShape, worldParts, type Pose, type Shape } from './footprint'
 import { corners, type Point, type Rect, type Room } from './floor'
 
 export type Candidate = { pose: Pose; margin: number; travel: number; turn: number }
+export type JointItemEvidence = Readonly<{
+  id: string
+  candidateCount: number
+  truncated: boolean
+  status: 'no-sampled-candidate' | 'mutually-unconfirmed'
+  firstPose?: Readonly<Pose>
+}>
+
+/** A bounded search failure, with evidence rather than a claim of impossibility. */
+export class JointPlacementError extends Error {
+  readonly evidence: readonly JointItemEvidence[]
+  constructor(evidence: readonly JointItemEvidence[]) {
+    const missing = evidence.filter((item) => item.status === 'no-sampled-candidate').length
+    super(
+      `搜索预算内未找到整组摆法，未移动任何物件 · ${missing} 件未采到单件候选，${evidence.length - missing} 件有单件候选但整组未确认`,
+    )
+    this.name = 'JointPlacementError'
+    this.evidence = Object.freeze(
+      evidence.map((item) =>
+        Object.freeze({
+          ...item,
+          ...(item.firstPose ? { firstPose: Object.freeze({ ...item.firstPose }) } : {}),
+        }),
+      ),
+    )
+  }
+}
 export type Search = {
   step: number
   radius: number
@@ -301,7 +328,7 @@ export function jointPlacement(
   search: Search,
 ):
   | { kind: 'proposal'; poses: Record<string, Pose>; examined: number }
-  | { kind: 'unknown'; reason: string; examined: number } {
+  | { kind: 'unknown'; reason: string; examined: number; evidence: readonly JointItemEvidence[] } {
   validate(search)
   if (
     !Array.isArray(items) ||
@@ -314,11 +341,12 @@ export function jointPlacement(
   let examined = 0
   const poses: Record<string, Pose> = Object.create(null)
   const perItem = Math.max(1, Math.floor((search.limit * 0.8) / Math.max(1, sorted.length)))
-  const choices = sorted.map((item) => {
+  const samples = sorted.map((item) => {
     const result = run(room, item.shape, item.prefer, search, perItem)
     examined += result.examined
-    return result.candidates
+    return result
   })
+  const choices = samples.map((result) => result.candidates)
   function visit(index: number, placed: Rect[]): boolean {
     if (index === sorted.length) return true
     const item = sorted[index]
@@ -333,7 +361,22 @@ export function jointPlacement(
     }
     return false
   }
-  return visit(0, [])
-    ? { kind: 'proposal', poses, examined }
-    : { kind: 'unknown', reason: 'bounded search did not find a complete placement', examined }
+  if (visit(0, [])) return { kind: 'proposal', poses, examined }
+  const evidence = Object.freeze(
+    samples.map((sample, index): JointItemEvidence =>
+      Object.freeze({
+        id: sorted[index].id,
+        candidateCount: sample.candidates.length,
+        truncated: sample.truncated,
+        status: sample.candidates.length ? 'mutually-unconfirmed' : 'no-sampled-candidate',
+        ...(sample.candidates[0] ? { firstPose: Object.freeze({ ...sample.candidates[0].pose }) } : {}),
+      }),
+    ),
+  )
+  return {
+    kind: 'unknown',
+    reason: 'bounded search did not find a complete placement',
+    examined,
+    evidence,
+  }
 }

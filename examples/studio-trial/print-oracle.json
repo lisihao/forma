@@ -1,0 +1,209 @@
+{
+  "grid": {
+    "x": "小幅拓印份数",
+    "y": "双层套印份数",
+    "ranges": {
+      "x": [
+        0,
+        20,
+        1
+      ],
+      "y": [
+        0,
+        20,
+        1
+      ]
+    },
+    "tested": 441
+  },
+  "independent_model": {
+    "time_minutes": "3*x+5*y",
+    "paper_sheets": "2*x+y",
+    "score": "4*x+p*y",
+    "constraints": [
+      "3*x+5*y<=70",
+      "2*x+y<=28"
+    ]
+  },
+  "cases": [
+    {
+      "p": 5,
+      "feasible": 144,
+      "best_score": 80,
+      "best_points": [
+        {
+          "x": 10,
+          "y": 8,
+          "score": 80,
+          "time": 70,
+          "paper": 28
+        }
+      ]
+    },
+    {
+      "p": 7,
+      "feasible": 144,
+      "best_score": 98,
+      "best_points": [
+        {
+          "x": 0,
+          "y": 14,
+          "score": 98,
+          "time": 70,
+          "paper": 14
+        }
+      ]
+    }
+  ],
+  "boundary_points": [
+    {
+      "x": 0,
+      "y": 14,
+      "time": 70,
+      "paper": 14,
+      "scores": {
+        "5": 70,
+        "7": 98
+      }
+    },
+    {
+      "x": 5,
+      "y": 11,
+      "time": 70,
+      "paper": 21,
+      "scores": {
+        "5": 75,
+        "7": 97
+      }
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "time": 70,
+      "paper": 28,
+      "scores": {
+        "5": 80,
+        "7": 96
+      }
+    },
+    {
+      "x": 11,
+      "y": 6,
+      "time": 63,
+      "paper": 28,
+      "scores": {
+        "5": 74,
+        "7": 86
+      }
+    },
+    {
+      "x": 12,
+      "y": 4,
+      "time": 56,
+      "paper": 28,
+      "scores": {
+        "5": 68,
+        "7": 76
+      }
+    },
+    {
+      "x": 13,
+      "y": 2,
+      "time": 49,
+      "paper": 28,
+      "scores": {
+        "5": 62,
+        "7": 66
+      }
+    },
+    {
+      "x": 14,
+      "y": 0,
+      "time": 42,
+      "paper": 28,
+      "scores": {
+        "5": 56,
+        "7": 56
+      }
+    }
+  ],
+  "spot_checks": [
+    {
+      "x": 0,
+      "y": 0,
+      "time": 0,
+      "paper": 0,
+      "feasible": true,
+      "scores": {
+        "5": 0,
+        "7": 0
+      }
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "time": 70,
+      "paper": 28,
+      "feasible": true,
+      "scores": {
+        "5": 80,
+        "7": 96
+      }
+    },
+    {
+      "x": 0,
+      "y": 14,
+      "time": 70,
+      "paper": 14,
+      "feasible": true,
+      "scores": {
+        "5": 70,
+        "7": 98
+      }
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "time": 75,
+      "paper": 29,
+      "feasible": false,
+      "scores": {
+        "5": 85,
+        "7": 103
+      }
+    },
+    {
+      "x": 14,
+      "y": 0,
+      "time": 42,
+      "paper": 28,
+      "feasible": true,
+      "scores": {
+        "5": 56,
+        "7": 56
+      }
+    },
+    {
+      "x": 15,
+      "y": 0,
+      "time": 45,
+      "paper": 30,
+      "feasible": false,
+      "scores": {
+        "5": 60,
+        "7": 60
+      }
+    },
+    {
+      "x": 20,
+      "y": 20,
+      "time": 160,
+      "paper": 60,
+      "feasible": false,
+      "scores": {
+        "5": 180,
+        "7": 220
+      }
+    }
+  ]
+}

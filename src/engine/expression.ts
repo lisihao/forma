@@ -1,6 +1,6 @@
 /**
  * 有限 IEEE 754 数值；表达式最多 1024 字符、256 个节点、嵌套 32 层。
- * 支持 abs/round/ceil/floor（一参）、min/max（至少一参）。不支持指数或取模。
+ * 支持 abs/round/ceil/floor（一参）、min/max（至少一参）、hypot（二维或三维）。不支持指数或取模。
  * 语法、缺失字段、非有限值、除零、禁用名称及超限均以中文错误拒绝。
  */
 export type Dimension = Readonly<Record<string, number>>
@@ -45,6 +45,7 @@ export function compileExpression(
     round: { min: 1, max: 1, run: Math.round },
     ceil: { min: 1, max: 1, run: Math.ceil },
     floor: { min: 1, max: 1, run: Math.floor },
+    hypot: { min: 2, max: 3, run: Math.hypot },
     min: { min: 1, max: 256, run: Math.min },
     max: { min: 1, max: 256, run: Math.max },
   }

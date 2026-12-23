@@ -461,6 +461,10 @@ function roomMenu() {
   lab.href = './lab.html'
   lab.target = '_blank'
   lab.rel = 'noopener'
+  const studio = create('a', '打开空间创作台 · 描述并生成应用')
+  studio.href = './studio.html'
+  studio.target = '_blank'
+  studio.rel = 'noopener'
   show(
     '桌上的应用',
     block('同一批物件，换一种用途', a, b, note('仅替换业务规则，物件留在原位。')),
@@ -507,7 +511,9 @@ function roomMenu() {
     ),
     block(
       '同一框架的其他示例',
-      ...(embedded ? [note('下载开发包可打开客厅试摆、画廊、摆钟、步道和其他示例。')] : [home, lab, link]),
+      ...(embedded
+        ? [note('下载开发包可打开客厅试摆、画廊、摆钟、步道和其他示例。')]
+        : [studio, home, lab, link]),
       button('查看使用方法', help),
     ),
   )

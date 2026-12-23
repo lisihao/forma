@@ -394,6 +394,13 @@ export class SpatialStage {
       figure.renderer.draw(view.frame.camera, view.depth, {
         center: body.hips,
         right: !!view.spec.rightLight,
+        detail:
+          (sample.phase === 'standing' || sample.phase === 'seated') &&
+          Math.hypot(
+            view.frame.camera.x - body.head.x,
+            view.frame.camera.y - body.head.y,
+            view.frame.camera.z - body.head.z,
+          ) < 2.5,
       })
       this.paint++
       this.elapsed += performance.now() - now

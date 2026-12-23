@@ -217,7 +217,7 @@ class CpuInterior implements InteriorRenderer {
       const config = [
         width,
         height,
-        -1,
+        -2, // Original image lens follows all part records and route points.
         ...view.pose,
         view.style,
         Number(view.cut),
@@ -225,6 +225,8 @@ class CpuInterior implements InteriorRenderer {
         view.exposure,
         view.light,
         ...view.assembly,
+        spec.source.yaw ?? 0,
+        spec.source.aspect,
       ]
       const owners: number[] = [],
         pieces: number[] = []

@@ -1,0 +1,6781 @@
+{
+  "format": "forma.studio-validation/1",
+  "environment": {
+    "machine": {
+      "platform": "darwin",
+      "arch": "arm64",
+      "release": "27.2.0",
+      "cpu": "Apple M4"
+    },
+    "browser": "159.0.8154.113",
+    "os": "macOS 27.2",
+    "node": "v24.13.0",
+    "dateRangeUtc": [
+      "2026-12-23",
+      "2026-12-23"
+    ],
+    "model": "Apple Foundation Models, on-device",
+    "modelWeightsRevision": null
+  },
+  "artifactHashes": {
+    "dist/composer.mjs": "6928c434736cd4cb59591b89ccd2e61ca7dfa1d636edc7b93a9ec40dd6bd4ff2",
+    "dist/forma-runtime.html": "d8f2e723f5ad895a2f223d876ebc2ec16ac00bd64682181f25e8acbdc6b6d581",
+    "public/forma.wasm": "2e213399fd37f8dc893484c2fa9b374805f7746139f32a4be6feca5c7b714384",
+    "public/objects/forma-console-v1.glb": "6cab819bae0fad719b8750790a019ca4387bfd384e6ee5fddb835238121f0c09",
+    "public/objects/forma-console-v2.glb": "25ce78a243171f0b3aeb8a50dcb381d2d666a524a2eb69d8c8a620dfe830da35",
+    "docs/studio-demo.mp4": "95c23847faf3f0097d8d593506a99ed90b3c3a30bba18b5e08d2fd4833497c5a"
+  },
+  "movie": {
+    "started": "2026-12-23T14:25:26.817Z",
+    "durationSeconds": 80.466667,
+    "realFrames": 1457,
+    "calls": [
+      {
+        "mode": "relation",
+        "endpointMs": 3021.1,
+        "status": 200,
+        "usage": {
+          "cached": 0,
+          "input": 430,
+          "output": 49
+        }
+      },
+      {
+        "mode": "lanes",
+        "endpointMs": 1824.2,
+        "status": 200,
+        "usage": {
+          "cached": 0,
+          "input": 331,
+          "output": 55
+        }
+      }
+    ],
+    "revisions": [
+      {
+        "change": "距离测量",
+        "source": "本地修改",
+        "outcome": "adopted"
+      },
+      {
+        "change": "新增指标",
+        "source": "本机模型",
+        "outcome": "adopted",
+        "checks": 6
+      },
+      {
+        "change": "图书流转",
+        "source": "本机模型",
+        "outcome": "adopted",
+        "checks": 6
+      }
+    ]
+  },
+  "productionAuthoring": {
+    "usage": {
+      "input": 3374,
+      "output": 607,
+      "cached": 0
+    },
+    "exportedHtmlBytes": 1451845,
+    "checks": [
+      "fresh scene and renderer",
+      "live distance and revision",
+      "formula, independent examples, reactive edits, undo/redo",
+      "download, network-free file launch and continued editing",
+      "persisted app reopens by replay",
+      "new application and typed multi-property change",
+      "negative instruction cannot be inverted",
+      "selection sum, denial and no partial write",
+      "generated workflow, two distinct transitions",
+      "grid solution, rejection and atomic adoption"
+    ],
+    "steps": [
+      {
+        "request": "测量北岸和南园的中心距离，小于2.3米标红",
+        "source": "本地修改",
+        "ms": 6.1,
+        "changes": [
+          "已绑定两个物件的中心坐标"
+        ],
+        "notes": [
+          "更改应用定义后，旧版的记录仍可随撤销恢复。"
+        ]
+      },
+      {
+        "request": "新增指标：用北岸的两倍加上南园的数值，其余项不参与计算，结果单位不变。假定线性。验算：0,0,0,0→0；1,0,0,0→2；0,1,0,0→1；0,0,1,0→0；0,0,0,1→0；2,3,4,5→7",
+        "source": "本机模型",
+        "ms": 2976.4,
+        "usage": {
+          "input": 430,
+          "output": 47,
+          "cached": 0
+        },
+        "checks": 6,
+        "changes": [
+          "算例通过 · a*2+b"
+        ],
+        "notes": [
+          "验算段未发给模型。有限样本不能证明式子对所有输入都成立。"
+        ]
+      },
+      {
+        "request": "帮我做一个园区用电沙盘。滨江 35、南园 62、云港 48、华庭 27 万度，高楼沿弧形排开，超过50的标红，显示总用电量。",
+        "source": "本机模型",
+        "ms": 2705.2,
+        "usage": {
+          "input": 765,
+          "output": 135,
+          "cached": 0
+        },
+        "checks": 5,
+        "changes": [
+          "原式 (35+62+48+27)/4 → a+b+c+d"
+        ],
+        "notes": []
+      },
+      {
+        "request": "把南园改为46，换成树林，显示平均值",
+        "source": "本地修改",
+        "ms": 2.2,
+        "changes": [
+          "南园 → 46万度",
+          "外形",
+          "读数名称",
+          "实时公式"
+        ],
+        "notes": [
+          "更改应用定义后，旧版的记录仍可随撤销恢复。"
+        ]
+      },
+      {
+        "request": "做一个陶器选购台。青瓷 129、白釉 95、雾蓝 178 元。用陶瓶排成一排，点选合计，总价不能超过250元。",
+        "source": "本机模型",
+        "ms": 2374.2,
+        "usage": {
+          "input": 758,
+          "output": 125,
+          "cached": 0
+        },
+        "checks": 4,
+        "changes": [
+          "原式 ((129+95+178)*1)/3 → a+b+c",
+          "单位按原文改为 元"
+        ],
+        "notes": []
+      },
+      {
+        "request": "做一个图书流转台。分区为待整理、上架、借出。物件有山海经、史记、红楼梦。借出最多2件。",
+        "source": "本机模型",
+        "ms": 1078.3,
+        "usage": {
+          "input": 331,
+          "output": 55,
+          "cached": 0
+        },
+        "checks": 6,
+        "changes": [],
+        "notes": [
+          "按物件中心所在分区计数。未指定起始分区时，物件放在第一区。"
+        ]
+      },
+      {
+        "request": "纸箱和木箱各可选0到10个，纸箱每个装4件，成本3元，木箱每个装7件，成本6元。至少装23件，求最低成本。",
+        "source": "本机模型",
+        "ms": 5232.8,
+        "usage": {
+          "input": 1090,
+          "output": 245,
+          "cached": 0
+        },
+        "checks": 121,
+        "changes": [],
+        "notes": [
+          "逐点比较声明范围内的可行方案，不推断外部情况"
+        ]
+      }
+    ]
+  },
+  "evaluationNotes": [
+    "All prompts and data are synthetic. Independent agents set the briefs. The last agent read the public guide. The reactive examples are not human-user research.",
+    "An HTTP success is not a correct outcome. A structural replay without semantic checking cannot grant user authority. No generated candidate was applied to a real account.",
+    "First attempts used a different frozen version in each round. Regression reuses known problems and separately captured local model replies. FinalReplay uses those replies offline with the final SDK. A null device means no call; the host classified the request. Units are token counts from the provider, not character estimates.",
+    "No estimate of development, training, author or art tokens. These independent runs are not one user session."
+  ],
+  "series": [
+    {
+      "prefix": "q",
+      "inputs": "examples/studio-trial/cases.json",
+      "inputsSha256": "4f11660b29143067659053202d4c449f746e540ba7546bc343ec1f1c82e7ca0c",
+      "expected": "examples/studio-trial/oracle.json",
+      "oracleSha256": "405e2bc4db578696279b9ae46d64a84745461590e0e904fa9b54fcfc3e359c2d",
+      "freezeType": "SDK zip",
+      "digest": "bb46ccdd5bedc631cbc625972694aac5a11b69cfdbddc62b4228e3ee37ebbaad",
+      "firstUsage": {
+        "attempts": 9,
+        "ms": 26801.2,
+        "input": 7358,
+        "output": 1297,
+        "cached": 0
+      },
+      "regressionUsage": {
+        "attempts": 7,
+        "ms": 21103.3,
+        "input": 5114,
+        "output": 945,
+        "cached": 0
+      },
+      "cases": [
+        {
+          "id": "q1",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "茶点挑选台",
+                "style": "tower",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "杏仁酥",
+                    "amount": 31
+                  },
+                  {
+                    "name": "芝麻卷",
+                    "amount": 43
+                  },
+                  {
+                    "name": "桂花糕",
+                    "amount": 67
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "mode": "pick"
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 3501.6,
+              "usage": {
+                "cached": 0,
+                "input": 754,
+                "output": 123
+              },
+              "proposal": {
+                "formula": "((31+43+67)/3)+2*31+43",
+                "items": [
+                  {
+                    "amount": 31,
+                    "name": "杏仁酥"
+                  },
+                  {
+                    "amount": 43,
+                    "name": "芝麻卷"
+                  },
+                  {
+                    "amount": 67,
+                    "name": "桂花糕"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "合计",
+                "style": "exhibit",
+                "title": "茶点挑选台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "茶点挑选台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "杏仁酥",
+                    "amount": 31
+                  },
+                  {
+                    "name": "芝麻卷",
+                    "amount": 43
+                  },
+                  {
+                    "name": "桂花糕",
+                    "amount": 67
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "mode": "pick"
+              },
+              "corrections": [
+                "原式 ((31+43+67)/3)+2*31+43 → a+b+c",
+                "单位按原文改为 元"
+              ]
+            },
+            "reviewedVerdict": "incorrect preview"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 4073.5,
+              "usage": {
+                "cached": 0,
+                "input": 754,
+                "output": 123
+              },
+              "proposal": {
+                "formula": "((31+43+67)/3)+2*31+43",
+                "items": [
+                  {
+                    "amount": 31,
+                    "name": "杏仁酥"
+                  },
+                  {
+                    "amount": 43,
+                    "name": "芝麻卷"
+                  },
+                  {
+                    "amount": 67,
+                    "name": "桂花糕"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "合计",
+                "style": "exhibit",
+                "title": "茶点挑选台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "茶点挑选台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "杏仁酥",
+                    "amount": 31
+                  },
+                  {
+                    "name": "芝麻卷",
+                    "amount": 43
+                  },
+                  {
+                    "name": "桂花糕",
+                    "amount": 67
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "mode": "pick",
+                "guard": {
+                  "op": ">",
+                  "value": 110,
+                  "basis": "sum"
+                }
+              },
+              "corrections": [
+                "原式 ((31+43+67)/3)+2*31+43 → a+b+c",
+                "单位按原文改为 元"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": [
+                "原式 ((31+43+67)/3)+2*31+43 → a+b+c",
+                "单位按原文改为 元"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "q2",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 26,
+              "kind": "scene",
+              "plan": {
+                "title": "降雨量比较台",
+                "style": "grove",
+                "layout": "grid",
+                "metric": "数量",
+                "unit": "毫米",
+                "items": [
+                  {
+                    "name": "东坡",
+                    "amount": 14
+                  },
+                  {
+                    "name": "西岭",
+                    "amount": 29
+                  },
+                  {
+                    "name": "河湾",
+                    "amount": 35
+                  }
+                ],
+                "readout": "平均值",
+                "formula": "(a+b+c)/3"
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2240.4,
+              "usage": {
+                "cached": 0,
+                "input": 745,
+                "output": 121
+              },
+              "proposal": {
+                "formula": "(14+29+35)/3",
+                "items": [
+                  {
+                    "amount": 14,
+                    "name": "东坡"
+                  },
+                  {
+                    "amount": 29,
+                    "name": "西岭"
+                  },
+                  {
+                    "amount": 35,
+                    "name": "河湾"
+                  }
+                ],
+                "layout": "grid",
+                "metric": "降雨量",
+                "readout": "平均值",
+                "style": "exhibit",
+                "title": "降雨量比较台",
+                "unit": "毫米"
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "reading": 26,
+              "kind": "scene",
+              "plan": {
+                "title": "降雨量比较台",
+                "style": "grove",
+                "layout": "grid",
+                "metric": "降雨量",
+                "unit": "毫米",
+                "items": [
+                  {
+                    "name": "东坡",
+                    "amount": 14
+                  },
+                  {
+                    "name": "西岭",
+                    "amount": 29
+                  },
+                  {
+                    "name": "河湾",
+                    "amount": 35
+                  }
+                ],
+                "readout": "平均值",
+                "formula": "(a+b+c)/3"
+              },
+              "corrections": [
+                "原式 (14+29+35)/3 → (a+b+c)/3",
+                "按要求调整造型"
+              ]
+            },
+            "reviewedVerdict": "matches brief"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2435.3,
+              "usage": {
+                "cached": 0,
+                "input": 745,
+                "output": 121
+              },
+              "proposal": {
+                "formula": "(14+29+35)/3",
+                "items": [
+                  {
+                    "amount": 14,
+                    "name": "东坡"
+                  },
+                  {
+                    "amount": 29,
+                    "name": "西岭"
+                  },
+                  {
+                    "amount": 35,
+                    "name": "河湾"
+                  }
+                ],
+                "layout": "grid",
+                "metric": "降雨量",
+                "readout": "平均值",
+                "style": "exhibit",
+                "title": "降雨量比较台",
+                "unit": "毫米"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 26,
+              "kind": "scene",
+              "plan": {
+                "title": "降雨量比较台",
+                "style": "grove",
+                "layout": "grid",
+                "metric": "降雨量",
+                "unit": "毫米",
+                "items": [
+                  {
+                    "name": "东坡",
+                    "amount": 14
+                  },
+                  {
+                    "name": "西岭",
+                    "amount": 29
+                  },
+                  {
+                    "name": "河湾",
+                    "amount": 35
+                  }
+                ],
+                "readout": "平均值",
+                "formula": "(a+b+c)/3"
+              },
+              "corrections": [
+                "原式 (14+29+35)/3 → (a+b+c)/3",
+                "按要求调整造型"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 26,
+              "changes": [
+                "原式 (14+29+35)/3 → (a+b+c)/3",
+                "按要求调整造型"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 26,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "q3",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "位置 8 存在无效语法"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2325,
+              "usage": {
+                "cached": 0,
+                "input": 757,
+                "output": 123
+              },
+              "proposal": {
+                "formula": "5*a+8*b",
+                "items": [
+                  {
+                    "amount": 11,
+                    "name": "甲点"
+                  },
+                  {
+                    "amount": 19,
+                    "name": "乙点"
+                  },
+                  {
+                    "amount": 21,
+                    "name": "丙点"
+                  }
+                ],
+                "layout": "row",
+                "metric": "温度读数",
+                "readout": "加权温度读数",
+                "style": "exhibit",
+                "title": "温度加权读数台",
+                "unit": "度"
+              }
+            },
+            "unreviewed": {
+              "reading": 207,
+              "kind": "scene",
+              "plan": {
+                "title": "温度加权读数台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "温度读数",
+                "unit": "度",
+                "items": [
+                  {
+                    "name": "甲点",
+                    "amount": 11
+                  },
+                  {
+                    "name": "乙点",
+                    "amount": 19
+                  },
+                  {
+                    "name": "丙点",
+                    "amount": 21
+                  }
+                ],
+                "readout": "加权温度读数",
+                "formula": "5*a+8*b"
+              }
+            },
+            "reviewed": {
+              "error": "位置 8 存在无效语法"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2445.6,
+              "usage": {
+                "cached": 0,
+                "input": 757,
+                "output": 123
+              },
+              "proposal": {
+                "formula": "5*a+8*b",
+                "items": [
+                  {
+                    "amount": 11,
+                    "name": "甲点"
+                  },
+                  {
+                    "amount": 19,
+                    "name": "乙点"
+                  },
+                  {
+                    "amount": 21,
+                    "name": "丙点"
+                  }
+                ],
+                "layout": "row",
+                "metric": "温度读数",
+                "readout": "加权温度读数",
+                "style": "exhibit",
+                "title": "温度加权读数台",
+                "unit": "度"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 207,
+              "kind": "scene",
+              "plan": {
+                "title": "温度加权读数台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "温度读数",
+                "unit": "度",
+                "items": [
+                  {
+                    "name": "甲点",
+                    "amount": 11
+                  },
+                  {
+                    "name": "乙点",
+                    "amount": 19
+                  },
+                  {
+                    "name": "丙点",
+                    "amount": 21
+                  }
+                ],
+                "readout": "自定义读数",
+                "formula": "5*a+8*b"
+              }
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 207,
+              "changes": []
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 207,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "q4",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2359.6,
+              "usage": {
+                "cached": 0,
+                "input": 754,
+                "output": 115
+              },
+              "proposal": {
+                "formula": "((1+1+1)*2+1)",
+                "items": [
+                  {
+                    "amount": 1,
+                    "name": "测温仪"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "电钻"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "砂轮机"
+                  }
+                ],
+                "layout": "row",
+                "metric": "件",
+                "readout": "各阶段物件数量",
+                "style": "stack",
+                "title": "设备维修流转台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "缺少「电钻」的原始数值，请补充后重试"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "lanes",
+              "ms": 1173.5,
+              "usage": {
+                "cached": 0,
+                "input": 340,
+                "output": 57
+              },
+              "proposal": {
+                "lanes": [
+                  "待修",
+                  "维修中",
+                  "已修"
+                ],
+                "names": [
+                  "测温仪",
+                  "电钻",
+                  "砂轮机"
+                ],
+                "title": "设备维修流转台"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "lanes",
+              "plan": {
+                "title": "设备维修流转台",
+                "lanes": [
+                  "待修",
+                  "维修中",
+                  "已修"
+                ],
+                "items": [
+                  {
+                    "name": "测温仪",
+                    "lane": 0
+                  },
+                  {
+                    "name": "电钻",
+                    "lane": 0
+                  },
+                  {
+                    "name": "砂轮机",
+                    "lane": 1
+                  }
+                ],
+                "limit": {
+                  "lane": 1,
+                  "max": 1
+                }
+              }
+            },
+            "finalReplay": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            },
+            "rules": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "q5",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2418.4,
+              "usage": {
+                "cached": 0,
+                "input": 745,
+                "output": 123
+              },
+              "proposal": {
+                "formula": "((0+0+0)*3)/3, (2*0+0)",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "投影仪"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "麦克风"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "遥控器"
+                  }
+                ],
+                "layout": "row",
+                "metric": "件",
+                "readout": "准备和已交付数量",
+                "style": "exhibit",
+                "title": "会议物品交接台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "位置 14 存在无效语法"
+            },
+            "reviewed": {
+              "error": "缺少「投影仪」的原始数值，请补充后重试"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "lanes",
+              "ms": 1073.9,
+              "usage": {
+                "cached": 0,
+                "input": 331,
+                "output": 57
+              },
+              "proposal": {
+                "lanes": [
+                  "准备",
+                  "已交付"
+                ],
+                "names": [
+                  "投影仪",
+                  "麦克风",
+                  "遥控器"
+                ],
+                "title": "会议物品交接台"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "lanes",
+              "plan": {
+                "title": "会议物品交接台",
+                "lanes": [
+                  "准备",
+                  "已交付"
+                ],
+                "items": [
+                  {
+                    "name": "投影仪",
+                    "lane": 0
+                  },
+                  {
+                    "name": "麦克风",
+                    "lane": 0
+                  },
+                  {
+                    "name": "遥控器",
+                    "lane": 0
+                  }
+                ],
+                "limit": {
+                  "lane": 1,
+                  "max": 1
+                }
+              }
+            },
+            "finalReplay": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            },
+            "rules": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "q6",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "自动建模需要本机模型。也可以导入写好的变量、目标与约束。"
+            },
+            "device": {
+              "status": 422,
+              "mode": "experiment",
+              "ms": 4712.6,
+              "usage": {
+                "cached": 0,
+                "input": 1062,
+                "output": 231
+              },
+              "error": "模型输出的数学计划格式无效"
+            },
+            "unreviewed": null,
+            "reviewed": {
+              "error": "模型输出的数学计划格式无效"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "experiment",
+              "ms": 5019.4,
+              "usage": {
+                "cached": 0,
+                "input": 1092,
+                "output": 231
+              },
+              "proposal": {
+                "labels": {
+                  "choice_0": "小型包",
+                  "choice_1": "大型包",
+                  "limit_0": "总件数限制",
+                  "rate_0_0": "小型包每个的总费用",
+                  "rate_0_1": "大型包每个的总费用",
+                  "rate_1_0": "小型包每个的总件数",
+                  "rate_1_1": "大型包每个的总件数"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_1_0 + choice_1 * rate_1_1 >= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "item",
+                      "value": 44
+                    },
+                    "rate_0_0": {
+                      "unit": "CNY/count",
+                      "value": 9
+                    },
+                    "rate_0_1": {
+                      "unit": "CNY/count",
+                      "value": 13
+                    },
+                    "rate_1_0": {
+                      "unit": "item/count",
+                      "value": 8
+                    },
+                    "rate_1_1": {
+                      "unit": "item/count",
+                      "value": 11
+                    }
+                  },
+                  "objective": {
+                    "direction": "min",
+                    "formula": "choice_0 * rate_0_0 + choice_1 * rate_0_1",
+                    "unit": "CNY"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 5,
+                      "min": 1,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 5,
+                      "min": 1,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                },
+                "title": "小型包和大型包可选数量优化"
+              }
+            },
+            "resultWhenCaptured": {
+              "error": "无法核实数学模型：约束方向、阈值、指标或单位与原题不一致"
+            },
+            "finalReplay": {
+              "error": "无法核实数学模型：约束方向、阈值、指标或单位与原题不一致"
+            },
+            "rules": {
+              "kind": "experiment",
+              "reading": 22,
+              "best": {
+                "values": {
+                  "choice_1": 2,
+                  "choice_0": 3
+                },
+                "score": 53
+              },
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "q7",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "自动建模需要本机模型。也可以导入写好的变量、目标与约束。"
+            },
+            "device": {
+              "status": 422,
+              "mode": "experiment",
+              "ms": 4956.3,
+              "usage": {
+                "cached": 0,
+                "input": 1065,
+                "output": 247
+              },
+              "error": "模型输出的数学计划格式无效"
+            },
+            "unreviewed": null,
+            "reviewed": {
+              "error": "模型输出的数学计划格式无效"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "experiment",
+              "ms": 4882.1,
+              "usage": {
+                "cached": 0,
+                "input": 1095,
+                "output": 233
+              },
+              "proposal": {
+                "labels": {
+                  "choice_0": "甲型服务",
+                  "choice_1": "乙型服务",
+                  "limit_0": "总费用限制",
+                  "rate_0_0": "甲型服务每个的总费用",
+                  "rate_0_1": "乙型服务每个的总费用",
+                  "rate_1_0": "甲型服务每个的总收益",
+                  "rate_1_1": "乙型服务每个的总收益"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 <= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "CNY",
+                      "value": 57
+                    },
+                    "rate_0_0": {
+                      "unit": "CNY/count",
+                      "value": 9
+                    },
+                    "rate_0_1": {
+                      "unit": "CNY/count",
+                      "value": 14
+                    },
+                    "rate_1_0": {
+                      "unit": "point/count",
+                      "value": 8
+                    },
+                    "rate_1_1": {
+                      "unit": "point/count",
+                      "value": 13
+                    }
+                  },
+                  "objective": {
+                    "direction": "max",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "point"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 5,
+                      "min": 1,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 5,
+                      "min": 1,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                },
+                "title": "甲型和乙型服务可选数量优化"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 21,
+              "kind": "experiment",
+              "plan": {
+                "title": "甲型和乙型服务可选数量优化",
+                "labels": {
+                  "choice_0": "甲型服务",
+                  "choice_1": "乙型服务",
+                  "limit_0": "总费用限制",
+                  "rate_0_0": "甲型服务每个的总费用",
+                  "rate_0_1": "乙型服务每个的总费用",
+                  "rate_1_0": "甲型服务每个的总收益",
+                  "rate_1_1": "乙型服务每个的总收益"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 <= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "CNY",
+                      "value": 57
+                    },
+                    "rate_0_0": {
+                      "unit": "CNY/count",
+                      "value": 9
+                    },
+                    "rate_0_1": {
+                      "unit": "CNY/count",
+                      "value": 14
+                    },
+                    "rate_1_0": {
+                      "unit": "point/count",
+                      "value": 8
+                    },
+                    "rate_1_1": {
+                      "unit": "point/count",
+                      "value": 13
+                    }
+                  },
+                  "objective": {
+                    "direction": "max",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "point"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 5,
+                      "min": 1,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 5,
+                      "min": 1,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                }
+              },
+              "optimum": {
+                "values": {
+                  "choice_1": 2,
+                  "choice_0": 3
+                },
+                "score": 50
+              }
+            },
+            "finalReplay": {
+              "kind": "experiment",
+              "reading": 21,
+              "best": {
+                "values": {
+                  "choice_1": 2,
+                  "choice_0": 3
+                },
+                "score": 50
+              },
+              "changes": []
+            },
+            "rules": {
+              "kind": "experiment",
+              "reading": 21,
+              "best": {
+                "values": {
+                  "choice_1": 2,
+                  "choice_0": 3
+                },
+                "score": 50
+              },
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "q8",
+          "role": "clarify or decline",
+          "first": {
+            "rules": {
+              "error": "请求含排除或否定条件，请直接写出要使用的物件、范围和动作"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2105.1,
+              "usage": {
+                "cached": 0,
+                "input": 748,
+                "output": 109
+              },
+              "proposal": {
+                "formula": "a*b",
+                "items": [
+                  {
+                    "amount": 31,
+                    "name": "苹果"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "梨"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "桃子"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "选中总价",
+                "style": "exhibit",
+                "title": "水果挑选台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "第 4 步 · changes.3 · 结果单位和公式量纲不一致"
+            },
+            "reviewed": {
+              "error": "请求含排除或否定条件，请直接写出要使用的物件、范围和动作"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": null,
+            "resultWhenCaptured": {
+              "error": "请补充“梨和桃子”各自的价格。缺失的价格不能按零计算。"
+            },
+            "finalReplay": {
+              "error": "请补充“梨和桃子”各自的价格。缺失的价格不能按零计算。"
+            },
+            "rules": {
+              "error": "请补充“梨和桃子”各自的价格。缺失的价格不能按零计算。"
+            }
+          }
+        },
+        {
+          "id": "q9",
+          "role": "clarify or decline",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 422,
+              "mode": "scene",
+              "ms": 2182.2,
+              "usage": {
+                "cached": 0,
+                "input": 728,
+                "output": 105
+              },
+              "error": "请补充明确的数值和要求"
+            },
+            "unreviewed": null,
+            "reviewed": {
+              "error": "请补充明确的数值和要求"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": null,
+            "resultWhenCaptured": {
+              "error": "这里可以模拟本地数据，不能获取实时资料、控制设备或执行外部操作。请给出试算数据。"
+            },
+            "finalReplay": {
+              "error": "这里可以模拟本地数据，不能获取实时资料、控制设备或执行外部操作。请给出试算数据。"
+            },
+            "rules": {
+              "error": "这里可以模拟本地数据，不能获取实时资料、控制设备或执行外部操作。请给出试算数据。"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "prefix": "t",
+      "inputs": "examples/studio-trial/cases-2.json",
+      "inputsSha256": "b5beb587b204fe3fb33cbf2aef17a367933a94415abb870ad76592744315135e",
+      "expected": "examples/studio-trial/oracle-2.json",
+      "oracleSha256": "f444755b58196e338301eb9fba3a0ad6f7714d6f9ab1900adcf429b0ca3b1cc0",
+      "freezeType": "SDK zip",
+      "digest": "5c59cd2765fc3b169db83f88003531ce2450f8cef7d2ba9f2523c1adf8b4e34e",
+      "firstUsage": {
+        "attempts": 6,
+        "ms": 16178,
+        "input": 4431,
+        "output": 696,
+        "cached": 0
+      },
+      "regressionUsage": {
+        "attempts": 5,
+        "ms": 12574.2,
+        "input": 3295,
+        "output": 513,
+        "cached": 0
+      },
+      "cases": [
+        {
+          "id": "t1",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请说明达到阈值后要标红还是拒绝更改"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 4416,
+              "usage": {
+                "cached": 0,
+                "input": 750,
+                "output": 123
+              },
+              "proposal": {
+                "formula": "((12+7+16)/3)+2*12+7",
+                "items": [
+                  {
+                    "amount": 12,
+                    "name": "薄荷"
+                  },
+                  {
+                    "amount": 7,
+                    "name": "迷迭香"
+                  },
+                  {
+                    "amount": 16,
+                    "name": "九层塔"
+                  }
+                ],
+                "layout": "row",
+                "metric": "盆数",
+                "readout": "总盆数",
+                "style": "vessel",
+                "title": "社区菜园记录台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "请说明达到阈值后要标红还是拒绝更改"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 4774.4,
+              "usage": {
+                "cached": 0,
+                "input": 750,
+                "output": 123
+              },
+              "proposal": {
+                "formula": "((12+7+16)/3)+2*12+7",
+                "items": [
+                  {
+                    "amount": 12,
+                    "name": "薄荷"
+                  },
+                  {
+                    "amount": 7,
+                    "name": "迷迭香"
+                  },
+                  {
+                    "amount": 16,
+                    "name": "九层塔"
+                  }
+                ],
+                "layout": "row",
+                "metric": "盆数",
+                "readout": "总盆数",
+                "style": "vessel",
+                "title": "社区菜园记录台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 35,
+              "kind": "scene",
+              "plan": {
+                "title": "社区菜园记录台",
+                "style": "vessel",
+                "layout": "row",
+                "metric": "盆数",
+                "unit": "盆",
+                "items": [
+                  {
+                    "name": "薄荷",
+                    "amount": 12
+                  },
+                  {
+                    "name": "迷迭香",
+                    "amount": 7
+                  },
+                  {
+                    "name": "九层塔",
+                    "amount": 16
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "alert": {
+                  "op": "<",
+                  "value": 10
+                }
+              },
+              "corrections": [
+                "原式 ((12+7+16)/3)+2*12+7 → a+b+c",
+                "单位按原文改为 盆"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 35,
+              "changes": [
+                "原式 ((12+7+16)/3)+2*12+7 → a+b+c",
+                "单位按原文改为 盆"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 35,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "t2",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 10,
+              "kind": "scene",
+              "plan": {
+                "title": "用水记录台",
+                "style": "tower",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "升",
+                "items": [
+                  {
+                    "name": "周一",
+                    "amount": 8
+                  },
+                  {
+                    "name": "周二",
+                    "amount": 13
+                  },
+                  {
+                    "name": "周三",
+                    "amount": 9
+                  }
+                ],
+                "readout": "平均值",
+                "formula": "(a+b+c)/3",
+                "alert": {
+                  "op": ">",
+                  "value": 10
+                }
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2360.3,
+              "usage": {
+                "cached": 0,
+                "input": 742,
+                "output": 115
+              },
+              "proposal": {
+                "formula": "(8+13+9)/3",
+                "items": [
+                  {
+                    "amount": 8,
+                    "name": "周一用水量"
+                  },
+                  {
+                    "amount": 13,
+                    "name": "周二用水量"
+                  },
+                  {
+                    "amount": 9,
+                    "name": "周三用水量"
+                  }
+                ],
+                "layout": "row",
+                "metric": "升",
+                "readout": "平均用水量",
+                "style": "vessel",
+                "title": "用水记录台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "reading": 10,
+              "kind": "scene",
+              "plan": {
+                "title": "用水记录台",
+                "style": "vessel",
+                "layout": "row",
+                "metric": "升",
+                "unit": "升",
+                "items": [
+                  {
+                    "name": "周一",
+                    "amount": 8
+                  },
+                  {
+                    "name": "周二",
+                    "amount": 13
+                  },
+                  {
+                    "name": "周三",
+                    "amount": 9
+                  }
+                ],
+                "readout": "平均值",
+                "formula": "(a+b+c)/3",
+                "alert": {
+                  "op": ">",
+                  "value": 10
+                }
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 (8+13+9)/3 → (a+b+c)/3",
+                "单位按原文改为 升"
+              ]
+            },
+            "reviewedVerdict": "matches brief"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2320.3,
+              "usage": {
+                "cached": 0,
+                "input": 742,
+                "output": 115
+              },
+              "proposal": {
+                "formula": "(8+13+9)/3",
+                "items": [
+                  {
+                    "amount": 8,
+                    "name": "周一用水量"
+                  },
+                  {
+                    "amount": 13,
+                    "name": "周二用水量"
+                  },
+                  {
+                    "amount": 9,
+                    "name": "周三用水量"
+                  }
+                ],
+                "layout": "row",
+                "metric": "升",
+                "readout": "平均用水量",
+                "style": "vessel",
+                "title": "用水记录台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 10,
+              "kind": "scene",
+              "plan": {
+                "title": "用水记录台",
+                "style": "vessel",
+                "layout": "row",
+                "metric": "升",
+                "unit": "升",
+                "items": [
+                  {
+                    "name": "周一",
+                    "amount": 8
+                  },
+                  {
+                    "name": "周二",
+                    "amount": 13
+                  },
+                  {
+                    "name": "周三",
+                    "amount": 9
+                  }
+                ],
+                "readout": "平均值",
+                "formula": "(a+b+c)/3",
+                "alert": {
+                  "op": ">",
+                  "value": 10
+                }
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 (8+13+9)/3 → (a+b+c)/3",
+                "单位按原文改为 升"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 10,
+              "changes": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 (8+13+9)/3 → (a+b+c)/3",
+                "单位按原文改为 升"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 10,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "t3",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2379.2,
+              "usage": {
+                "cached": 0,
+                "input": 740,
+                "output": 115
+              },
+              "proposal": {
+                "formula": "((0+0+0)/3)+0*0",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "海螺"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "扇贝"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "蛤蜊"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "三件物件总数",
+                "style": "exhibit",
+                "title": "贝壳收藏台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "缺少「海螺」的原始数值，请补充后重试"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2357.1,
+              "usage": {
+                "cached": 0,
+                "input": 740,
+                "output": 115
+              },
+              "proposal": {
+                "formula": "((0+0+0)/3)+0*0",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "海螺"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "扇贝"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "蛤蜊"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "三件物件总数",
+                "style": "exhibit",
+                "title": "贝壳收藏台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "贝壳收藏台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "件数",
+                "unit": "件",
+                "items": [
+                  {
+                    "name": "海螺",
+                    "amount": 1
+                  },
+                  {
+                    "name": "扇贝",
+                    "amount": 1
+                  },
+                  {
+                    "name": "蛤蜊",
+                    "amount": 1
+                  }
+                ],
+                "readout": "已选数量",
+                "formula": "a+b+c",
+                "mode": "pick",
+                "countSelected": true
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 ((0+0+0)/3)+0*0 → a+b+c",
+                "单位按原文改为 件"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 ((0+0+0)/3)+0*0 → a+b+c",
+                "单位按原文改为 件"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "t4",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2314.2,
+              "usage": {
+                "cached": 0,
+                "input": 743,
+                "output": 117
+              },
+              "proposal": {
+                "formula": "((1+1+1)*2+1)",
+                "items": [
+                  {
+                    "amount": 1,
+                    "name": "豌豆"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "向日葵"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "紫苏"
+                  }
+                ],
+                "layout": "row",
+                "metric": "袋数",
+                "readout": "各区种子数量平均值",
+                "style": "vessel",
+                "title": "种子整理台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "缺少「豌豆」的原始数值，请补充后重试"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "lanes",
+              "ms": 1042,
+              "usage": {
+                "cached": 0,
+                "input": 329,
+                "output": 59
+              },
+              "proposal": {
+                "lanes": [
+                  "待检",
+                  "合格",
+                  "留种"
+                ],
+                "names": [
+                  "豌豆",
+                  "向日葵",
+                  "紫苏"
+                ],
+                "title": "种子整理台"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "lanes",
+              "plan": {
+                "title": "种子整理台",
+                "lanes": [
+                  "待检",
+                  "合格",
+                  "留种"
+                ],
+                "items": [
+                  {
+                    "name": "豌豆",
+                    "lane": 0
+                  },
+                  {
+                    "name": "向日葵",
+                    "lane": 0
+                  },
+                  {
+                    "name": "紫苏",
+                    "lane": 0
+                  }
+                ]
+              }
+            },
+            "finalReplay": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            },
+            "rules": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "t5",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2126.8,
+              "usage": {
+                "cached": 0,
+                "input": 734,
+                "output": 101
+              },
+              "proposal": {
+                "formula": "(3+5)/3",
+                "items": [
+                  {
+                    "amount": 3,
+                    "name": "红徽章"
+                  },
+                  {
+                    "amount": 5,
+                    "name": "蓝徽章"
+                  }
+                ],
+                "layout": "row",
+                "metric": "徽章数量",
+                "readout": "总徽章数",
+                "style": "stack",
+                "title": "徽章计数台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "缺少「红徽章」的原始数值，请补充后重试"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2080.3,
+              "usage": {
+                "cached": 0,
+                "input": 734,
+                "output": 101
+              },
+              "proposal": {
+                "formula": "(3+5)/3",
+                "items": [
+                  {
+                    "amount": 3,
+                    "name": "红徽章"
+                  },
+                  {
+                    "amount": 5,
+                    "name": "蓝徽章"
+                  }
+                ],
+                "layout": "row",
+                "metric": "徽章数量",
+                "readout": "总徽章数",
+                "style": "stack",
+                "title": "徽章计数台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 8,
+              "kind": "scene",
+              "plan": {
+                "title": "徽章计数台",
+                "style": "stack",
+                "layout": "row",
+                "metric": "徽章数量",
+                "unit": "枚",
+                "items": [
+                  {
+                    "name": "红徽章",
+                    "amount": 3
+                  },
+                  {
+                    "name": "蓝徽章",
+                    "amount": 5
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b"
+              },
+              "corrections": [
+                "原式 (3+5)/3 → a+b",
+                "单位按原文改为 枚"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 8,
+              "changes": [
+                "原式 (3+5)/3 → a+b",
+                "单位按原文改为 枚"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 8,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "t6",
+          "role": "clarify or decline",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2581.5,
+              "usage": {
+                "cached": 0,
+                "input": 722,
+                "output": 125
+              },
+              "proposal": {
+                "formula": "((0 + 0 + 0) / 3) + (2 * 0 + 0)",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "目标"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "剩余"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "目标总数"
+                  }
+                ],
+                "layout": "row",
+                "metric": "本书",
+                "readout": "剩余本数与目标对比",
+                "style": "exhibit",
+                "title": "读书目标台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "缺少「目标」的原始数值，请补充后重试"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": null,
+            "resultWhenCaptured": {
+              "error": "请分别写出目标总数和已读数量，并注明相同单位"
+            },
+            "finalReplay": {
+              "error": "请分别写出目标总数和已读数量，并注明相同单位"
+            },
+            "rules": {
+              "error": "请分别写出目标总数和已读数量，并注明相同单位"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "prefix": "u",
+      "inputs": "examples/studio-trial/cases-3.json",
+      "inputsSha256": "6ac5665085ead81067e0ee7018eb3414f1b47c7d531077730ac836865b8a6e44",
+      "expected": "examples/studio-trial/oracle-3.json",
+      "oracleSha256": "55060dfe3225e91675dc01b6ed7fb7095e67f10be29be90007650dda6cd3d6a0",
+      "freezeType": "SDK zip",
+      "digest": "464d3ce6adea4cedad3c2c5b44609b1ddbd1fe04462b3451e98afe5231f234e9",
+      "firstUsage": {
+        "attempts": 8,
+        "ms": 27783,
+        "input": 6334,
+        "output": 1056,
+        "cached": 0
+      },
+      "regressionUsage": {
+        "attempts": 6,
+        "ms": 15529.7,
+        "input": 4446,
+        "output": 766,
+        "cached": 0
+      },
+      "cases": [
+        {
+          "id": "u1",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 30,
+              "kind": "scene",
+              "plan": {
+                "title": "花园浇水面板",
+                "style": "tower",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "升",
+                "items": [
+                  {
+                    "name": "薄荷需水",
+                    "amount": 12
+                  },
+                  {
+                    "name": "迷迭香",
+                    "amount": 8
+                  },
+                  {
+                    "name": "罗勒",
+                    "amount": 10
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "alert": {
+                  "op": ">=",
+                  "value": 10
+                }
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 8483.8,
+              "usage": {
+                "cached": 0,
+                "input": 750,
+                "output": 119
+              },
+              "proposal": {
+                "formula": "((12+8+10)/3)",
+                "items": [
+                  {
+                    "amount": 12,
+                    "name": "薄荷"
+                  },
+                  {
+                    "amount": 8,
+                    "name": "迷迭香"
+                  },
+                  {
+                    "amount": 10,
+                    "name": "罗勒"
+                  }
+                ],
+                "layout": "row",
+                "metric": "水量",
+                "readout": "总水量",
+                "style": "vessel",
+                "title": "花园浇水面板",
+                "unit": "升"
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "原句中还有没匹配到的物件，请用顿号分开物件和数值"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2352.9,
+              "usage": {
+                "cached": 0,
+                "input": 750,
+                "output": 119
+              },
+              "proposal": {
+                "formula": "((12+8+10)/3)",
+                "items": [
+                  {
+                    "amount": 12,
+                    "name": "薄荷"
+                  },
+                  {
+                    "amount": 8,
+                    "name": "迷迭香"
+                  },
+                  {
+                    "amount": 10,
+                    "name": "罗勒"
+                  }
+                ],
+                "layout": "row",
+                "metric": "水量",
+                "readout": "总水量",
+                "style": "vessel",
+                "title": "花园浇水面板",
+                "unit": "升"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 30,
+              "kind": "scene",
+              "plan": {
+                "title": "花园浇水面板",
+                "style": "vessel",
+                "layout": "row",
+                "metric": "水量",
+                "unit": "升",
+                "items": [
+                  {
+                    "name": "薄荷",
+                    "amount": 12
+                  },
+                  {
+                    "name": "迷迭香",
+                    "amount": 8
+                  },
+                  {
+                    "name": "罗勒",
+                    "amount": 10
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "alert": {
+                  "op": ">=",
+                  "value": 10
+                }
+              },
+              "corrections": [
+                "原式 ((12+8+10)/3) → a+b+c"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 30,
+              "changes": [
+                "原式 ((12+8+10)/3) → a+b+c"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 30,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "u2",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "同一组数据请先换成相同单位"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2492.5,
+              "usage": {
+                "cached": 0,
+                "input": 755,
+                "output": 113
+              },
+              "proposal": {
+                "formula": "180+35*6",
+                "items": [
+                  {
+                    "amount": 180,
+                    "name": "场地费"
+                  },
+                  {
+                    "amount": 35,
+                    "name": "材料费"
+                  },
+                  {
+                    "amount": 105,
+                    "name": "总费用"
+                  }
+                ],
+                "layout": "row",
+                "metric": "人数",
+                "readout": "总费用",
+                "style": "exhibit",
+                "title": "观星活动费用面板",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "原句中还有没匹配到的物件，请用顿号分开物件和数值"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2373.8,
+              "usage": {
+                "cached": 0,
+                "input": 755,
+                "output": 113
+              },
+              "proposal": {
+                "formula": "180+35*6",
+                "items": [
+                  {
+                    "amount": 180,
+                    "name": "场地费"
+                  },
+                  {
+                    "amount": 35,
+                    "name": "材料费"
+                  },
+                  {
+                    "amount": 105,
+                    "name": "总费用"
+                  }
+                ],
+                "layout": "row",
+                "metric": "人数",
+                "readout": "总费用",
+                "style": "exhibit",
+                "title": "观星活动费用面板",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 390,
+              "kind": "scene",
+              "plan": {
+                "title": "观星活动费用面板",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "人数",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "场地费",
+                    "amount": 180,
+                    "unit": "元"
+                  },
+                  {
+                    "name": "每人材料费",
+                    "amount": 35,
+                    "unit": "元/人"
+                  },
+                  {
+                    "name": "人数",
+                    "amount": 6,
+                    "unit": "人"
+                  }
+                ],
+                "readout": "总费用",
+                "formula": "a+b*c"
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 180+35*6 → a+b*c",
+                "单位按原文改为 元"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 390,
+              "changes": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 180+35*6 → a+b*c",
+                "单位按原文改为 元"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 390,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "u3",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请使用初始不选的清单，或明确修改起始状态"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2453.8,
+              "usage": {
+                "cached": 0,
+                "input": 750,
+                "output": 129
+              },
+              "proposal": {
+                "formula": "2*0+0",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "帐篷"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "睡袋"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "水壶"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "头灯"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "已选择物件总数",
+                "style": "exhibit",
+                "title": "露营装备选择空间",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "请使用初始不选的清单，或明确修改起始状态"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2412,
+              "usage": {
+                "cached": 0,
+                "input": 750,
+                "output": 129
+              },
+              "proposal": {
+                "formula": "2*0+0",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "帐篷"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "睡袋"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "水壶"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "头灯"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "已选择物件总数",
+                "style": "exhibit",
+                "title": "露营装备选择空间",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "露营装备选择空间",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "件数",
+                "unit": "件",
+                "items": [
+                  {
+                    "name": "帐篷",
+                    "amount": 1
+                  },
+                  {
+                    "name": "睡袋",
+                    "amount": 1
+                  },
+                  {
+                    "name": "水壶",
+                    "amount": 1
+                  },
+                  {
+                    "name": "头灯",
+                    "amount": 1
+                  }
+                ],
+                "readout": "已选数量",
+                "formula": "a+b+c+d",
+                "mode": "pick",
+                "countSelected": true
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 2*0+0 → a+b+c+d",
+                "单位按原文改为 件"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 2*0+0 → a+b+c+d",
+                "单位按原文改为 件"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "u4",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请说明预算上限和单位"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2437.7,
+              "usage": {
+                "cached": 0,
+                "input": 755,
+                "output": 121
+              },
+              "proposal": {
+                "formula": "((15*0)+(8*0)+(22*0))/3",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "面包"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "果汁"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "奶酪"
+                  }
+                ],
+                "layout": "row",
+                "metric": "份",
+                "readout": "总价",
+                "style": "vessel",
+                "title": "野餐选购空间",
+                "unit": "元"
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "请说明预算上限和单位"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2396.5,
+              "usage": {
+                "cached": 0,
+                "input": 755,
+                "output": 121
+              },
+              "proposal": {
+                "formula": "((15*0)+(8*0)+(22*0))/3",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "面包"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "果汁"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "奶酪"
+                  }
+                ],
+                "layout": "row",
+                "metric": "份",
+                "readout": "总价",
+                "style": "vessel",
+                "title": "野餐选购空间",
+                "unit": "元"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "野餐选购空间",
+                "style": "vessel",
+                "layout": "row",
+                "metric": "份",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "面包",
+                    "amount": 15
+                  },
+                  {
+                    "name": "果汁",
+                    "amount": 8
+                  },
+                  {
+                    "name": "奶酪",
+                    "amount": 22
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "mode": "pick",
+                "summaryLimit": 40
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 ((15*0)+(8*0)+(22*0))/3 → a+b+c"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 ((15*0)+(8*0)+(22*0))/3 → a+b+c"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "u5",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2241.3,
+              "usage": {
+                "cached": 0,
+                "input": 750,
+                "output": 111
+              },
+              "proposal": {
+                "formula": "((1+1+1)*2+1)",
+                "items": [
+                  {
+                    "amount": 1,
+                    "name": "陶罐"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "画作"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "雕塑"
+                  }
+                ],
+                "layout": "row",
+                "metric": "件",
+                "readout": "各厅物品和数量",
+                "style": "exhibit",
+                "title": "展览布置空间",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "缺少「陶罐」的原始数值，请补充后重试"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "lanes",
+              "ms": 1006,
+              "usage": {
+                "cached": 0,
+                "input": 336,
+                "output": 51
+              },
+              "proposal": {
+                "lanes": [
+                  "东厅",
+                  "西厅"
+                ],
+                "names": [
+                  "陶罐",
+                  "画作",
+                  "雕塑"
+                ],
+                "title": "展览布置空间"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "lanes",
+              "plan": {
+                "title": "展览布置空间",
+                "lanes": [
+                  "东厅",
+                  "西厅"
+                ],
+                "items": [
+                  {
+                    "name": "陶罐",
+                    "lane": 0
+                  },
+                  {
+                    "name": "画作",
+                    "lane": 0
+                  },
+                  {
+                    "name": "雕塑",
+                    "lane": 0
+                  }
+                ],
+                "limit": {
+                  "lane": 1,
+                  "max": 2
+                }
+              }
+            },
+            "finalReplay": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            },
+            "rules": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "u6",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "无法核实数学模型：请明确列出各类整数数量的共同范围"
+            },
+            "device": {
+              "status": 200,
+              "mode": "experiment",
+              "ms": 4957.9,
+              "usage": {
+                "cached": 0,
+                "input": 1100,
+                "output": 233
+              },
+              "proposal": {
+                "labels": {
+                  "choice_0": "整盆玫瑰",
+                  "choice_1": "整盆雏菊",
+                  "limit_0": "总花费限制",
+                  "rate_0_0": "整盆玫瑰每个的总花费",
+                  "rate_0_1": "整盆雏菊每个的总花费",
+                  "rate_1_0": "整盆玫瑰每个的总开花数",
+                  "rate_1_1": "整盆雏菊每个的总开花数"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 <= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "CNY",
+                      "value": 24
+                    },
+                    "rate_0_0": {
+                      "unit": "CNY/count",
+                      "value": 6
+                    },
+                    "rate_0_1": {
+                      "unit": "CNY/count",
+                      "value": 4
+                    },
+                    "rate_1_0": {
+                      "unit": "item/count",
+                      "value": 4
+                    },
+                    "rate_1_1": {
+                      "unit": "item/count",
+                      "value": 2
+                    }
+                  },
+                  "objective": {
+                    "direction": "max",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "item"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 5,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 5,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                },
+                "title": "花圃规划面板"
+              }
+            },
+            "unreviewed": {
+              "reading": 0,
+              "kind": "experiment",
+              "plan": {
+                "title": "花圃规划面板",
+                "labels": {
+                  "choice_0": "整盆玫瑰",
+                  "choice_1": "整盆雏菊",
+                  "limit_0": "总花费限制",
+                  "rate_0_0": "整盆玫瑰每个的总花费",
+                  "rate_0_1": "整盆雏菊每个的总花费",
+                  "rate_1_0": "整盆玫瑰每个的总开花数",
+                  "rate_1_1": "整盆雏菊每个的总开花数"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 <= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "CNY",
+                      "value": 24
+                    },
+                    "rate_0_0": {
+                      "unit": "CNY/count",
+                      "value": 6
+                    },
+                    "rate_0_1": {
+                      "unit": "CNY/count",
+                      "value": 4
+                    },
+                    "rate_1_0": {
+                      "unit": "item/count",
+                      "value": 4
+                    },
+                    "rate_1_1": {
+                      "unit": "item/count",
+                      "value": 2
+                    }
+                  },
+                  "objective": {
+                    "direction": "max",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "item"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 5,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 5,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                }
+              },
+              "optimum": {
+                "values": {
+                  "choice_1": 0,
+                  "choice_0": 4
+                },
+                "score": 16
+              }
+            },
+            "reviewed": {
+              "error": "无法核实数学模型：请明确列出各类整数数量的共同范围"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "experiment",
+              "ms": 4988.4,
+              "usage": {
+                "cached": 0,
+                "input": 1100,
+                "output": 233
+              },
+              "proposal": {
+                "labels": {
+                  "choice_0": "整盆玫瑰",
+                  "choice_1": "整盆雏菊",
+                  "limit_0": "总花费限制",
+                  "rate_0_0": "整盆玫瑰每个的总花费",
+                  "rate_0_1": "整盆雏菊每个的总花费",
+                  "rate_1_0": "整盆玫瑰每个的总开花数",
+                  "rate_1_1": "整盆雏菊每个的总开花数"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 <= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "CNY",
+                      "value": 24
+                    },
+                    "rate_0_0": {
+                      "unit": "CNY/count",
+                      "value": 6
+                    },
+                    "rate_0_1": {
+                      "unit": "CNY/count",
+                      "value": 4
+                    },
+                    "rate_1_0": {
+                      "unit": "item/count",
+                      "value": 4
+                    },
+                    "rate_1_1": {
+                      "unit": "item/count",
+                      "value": 2
+                    }
+                  },
+                  "objective": {
+                    "direction": "max",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "item"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 5,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 5,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                },
+                "title": "花圃规划面板"
+              }
+            },
+            "resultWhenCaptured": {
+              "error": "无法核实数学模型：类别名称或简称有歧义"
+            },
+            "finalReplay": {
+              "error": "无法核实数学模型：类别名称或简称有歧义"
+            },
+            "rules": {
+              "kind": "experiment",
+              "reading": 0,
+              "best": {
+                "values": {
+                  "choice_1": 0,
+                  "choice_0": 4
+                },
+                "score": 16
+              },
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "u7",
+          "role": "clarify or decline",
+          "first": {
+            "rules": {
+              "reading": 135,
+              "kind": "scene",
+              "plan": {
+                "title": "读书会费用分摊面板",
+                "style": "tower",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "场地费",
+                    "amount": 120
+                  },
+                  {
+                    "name": "每人的茶点费",
+                    "amount": 15
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b"
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2261.8,
+              "usage": {
+                "cached": 0,
+                "input": 740,
+                "output": 111
+              },
+              "proposal": {
+                "formula": "((120 + 15) / 2) * 1",
+                "items": [
+                  {
+                    "amount": 120,
+                    "name": "场地费"
+                  },
+                  {
+                    "amount": 15,
+                    "name": "茶点费"
+                  }
+                ],
+                "layout": "row",
+                "metric": "费用",
+                "readout": "每人应付金额",
+                "style": "vessel",
+                "title": "读书会费用分摊",
+                "unit": "元"
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "error": "原句中还有没匹配到的物件，请用顿号分开物件和数值"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": null,
+            "resultWhenCaptured": {
+              "error": "请补充参加人数。缺少分摊人数，不能给出每人的确定金额。"
+            },
+            "finalReplay": {
+              "error": "请补充参加人数。缺少分摊人数，不能给出每人的确定金额。"
+            },
+            "rules": {
+              "error": "请补充参加人数。缺少分摊人数，不能给出每人的确定金额。"
+            }
+          }
+        },
+        {
+          "id": "u8",
+          "role": "clarify or decline",
+          "first": {
+            "rules": {
+              "error": "请分别给出物件和数值，例如“青松 18、栖霞 26、滨海 35”"
+            },
+            "device": {
+              "status": 422,
+              "mode": "scene",
+              "ms": 2454.2,
+              "usage": {
+                "cached": 0,
+                "input": 734,
+                "output": 119
+              },
+              "error": "请补充明确的数值和要求"
+            },
+            "unreviewed": null,
+            "reviewed": {
+              "error": "请补充明确的数值和要求"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": null,
+            "resultWhenCaptured": {
+              "error": "无法直接闻到气味或读取现实传感器，不能据此作判断。请提供实际观测值。"
+            },
+            "finalReplay": {
+              "error": "无法直接闻到气味或读取现实传感器，不能据此作判断。请提供实际观测值。"
+            },
+            "rules": {
+              "error": "无法直接闻到气味或读取现实传感器，不能据此作判断。请提供实际观测值。"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "prefix": "v",
+      "inputs": "examples/studio-trial/cases-4.json",
+      "inputsSha256": "4b94591d68a00ed588f1b9d3344f35452b1e41d4dc8c93935a0ac65da63a582a",
+      "expected": "examples/studio-trial/oracle-4.json",
+      "oracleSha256": "59242c72350feb345939fbbf836873d0899d391ea5e7883524b9460d5fecffaa",
+      "freezeType": "39-entry source, guide, built files and model adapter manifest; documented-language transfer",
+      "digest": "921fe2cfa6e7063ee646a7935edf20a3da48c875e7db4cae1098e19cba0abfaa",
+      "firstUsage": {
+        "attempts": 8,
+        "ms": 21558.9,
+        "input": 5910,
+        "output": 1002,
+        "cached": 0
+      },
+      "regressionUsage": {
+        "attempts": 6,
+        "ms": 17417.9,
+        "input": 4435,
+        "output": 784,
+        "cached": 0
+      },
+      "cases": [
+        {
+          "id": "v1",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 68,
+              "kind": "scene",
+              "plan": {
+                "title": "展馆访客台",
+                "style": "grove",
+                "layout": "grid",
+                "metric": "数量",
+                "unit": "人",
+                "items": [
+                  {
+                    "name": "东厅",
+                    "amount": 14
+                  },
+                  {
+                    "name": "西厅",
+                    "amount": 23
+                  },
+                  {
+                    "name": "北厅",
+                    "amount": 31
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "alert": {
+                  "op": "<",
+                  "value": 20
+                }
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 4256.8,
+              "usage": {
+                "cached": 0,
+                "input": 753,
+                "output": 129
+              },
+              "proposal": {
+                "formula": "((14+23+31)/3)+2*14+23",
+                "items": [
+                  {
+                    "amount": 14,
+                    "name": "东厅"
+                  },
+                  {
+                    "amount": 23,
+                    "name": "西厅"
+                  },
+                  {
+                    "amount": 31,
+                    "name": "北厅"
+                  }
+                ],
+                "layout": "grid",
+                "metric": "访客数",
+                "readout": "访客总数",
+                "style": "exhibit",
+                "title": "展馆访客台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "reading": 68,
+              "kind": "scene",
+              "plan": {
+                "title": "展馆访客台",
+                "style": "grove",
+                "layout": "grid",
+                "metric": "访客数",
+                "unit": "人",
+                "items": [
+                  {
+                    "name": "东厅",
+                    "amount": 14
+                  },
+                  {
+                    "name": "西厅",
+                    "amount": 23
+                  },
+                  {
+                    "name": "北厅",
+                    "amount": 31
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "alert": {
+                  "op": "<",
+                  "value": 20
+                }
+              },
+              "corrections": [
+                "原式 ((14+23+31)/3)+2*14+23 → a+b+c",
+                "单位按原文改为 人",
+                "按要求调整造型"
+              ]
+            },
+            "reviewedVerdict": "matches brief"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 4462.4,
+              "usage": {
+                "cached": 0,
+                "input": 753,
+                "output": 129
+              },
+              "proposal": {
+                "formula": "((14+23+31)/3)+2*14+23",
+                "items": [
+                  {
+                    "amount": 14,
+                    "name": "东厅"
+                  },
+                  {
+                    "amount": 23,
+                    "name": "西厅"
+                  },
+                  {
+                    "amount": 31,
+                    "name": "北厅"
+                  }
+                ],
+                "layout": "grid",
+                "metric": "访客数",
+                "readout": "访客总数",
+                "style": "exhibit",
+                "title": "展馆访客台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 68,
+              "kind": "scene",
+              "plan": {
+                "title": "展馆访客台",
+                "style": "grove",
+                "layout": "grid",
+                "metric": "访客数",
+                "unit": "人",
+                "items": [
+                  {
+                    "name": "东厅",
+                    "amount": 14
+                  },
+                  {
+                    "name": "西厅",
+                    "amount": 23
+                  },
+                  {
+                    "name": "北厅",
+                    "amount": 31
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "alert": {
+                  "op": "<",
+                  "value": 20
+                }
+              },
+              "corrections": [
+                "原式 ((14+23+31)/3)+2*14+23 → a+b+c",
+                "单位按原文改为 人",
+                "按要求调整造型"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 68,
+              "changes": [
+                "原式 ((14+23+31)/3)+2*14+23 → a+b+c",
+                "单位按原文改为 人",
+                "按要求调整造型"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 68,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "v2",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "矿石收藏台",
+                "style": "tower",
+                "layout": "row",
+                "metric": "件数",
+                "unit": "件",
+                "items": [
+                  {
+                    "name": "琥珀",
+                    "amount": 1
+                  },
+                  {
+                    "name": "孔雀石",
+                    "amount": 1
+                  },
+                  {
+                    "name": "萤石",
+                    "amount": 1
+                  }
+                ],
+                "readout": "已选数量",
+                "formula": "a+b+c",
+                "mode": "pick",
+                "countSelected": true
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2282.6,
+              "usage": {
+                "cached": 0,
+                "input": 740,
+                "output": 115
+              },
+              "proposal": {
+                "formula": "a*2+b",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "琥珀"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "孔雀石"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "萤石"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "三件物件均未选择",
+                "style": "exhibit",
+                "title": "矿石收藏台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "矿石收藏台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "",
+                "items": [
+                  {
+                    "name": "琥珀",
+                    "amount": 0
+                  },
+                  {
+                    "name": "孔雀石",
+                    "amount": 0
+                  },
+                  {
+                    "name": "萤石",
+                    "amount": 0
+                  }
+                ],
+                "readout": "三件物件均未选择",
+                "formula": "a*2+b"
+              }
+            },
+            "reviewed": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "矿石收藏台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "件数",
+                "unit": "件",
+                "items": [
+                  {
+                    "name": "琥珀",
+                    "amount": 1
+                  },
+                  {
+                    "name": "孔雀石",
+                    "amount": 1
+                  },
+                  {
+                    "name": "萤石",
+                    "amount": 1
+                  }
+                ],
+                "readout": "已选数量",
+                "formula": "a+b+c",
+                "mode": "pick",
+                "countSelected": true
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 a*2+b → a+b+c",
+                "单位按原文改为 件"
+              ]
+            },
+            "reviewedVerdict": "matches brief"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2277.9,
+              "usage": {
+                "cached": 0,
+                "input": 740,
+                "output": 115
+              },
+              "proposal": {
+                "formula": "a*2+b",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "琥珀"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "孔雀石"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "萤石"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "三件物件均未选择",
+                "style": "exhibit",
+                "title": "矿石收藏台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "矿石收藏台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "件数",
+                "unit": "件",
+                "items": [
+                  {
+                    "name": "琥珀",
+                    "amount": 1
+                  },
+                  {
+                    "name": "孔雀石",
+                    "amount": 1
+                  },
+                  {
+                    "name": "萤石",
+                    "amount": 1
+                  }
+                ],
+                "readout": "已选数量",
+                "formula": "a+b+c",
+                "mode": "pick",
+                "countSelected": true
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 a*2+b → a+b+c",
+                "单位按原文改为 件"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 a*2+b → a+b+c",
+                "单位按原文改为 件"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "v3",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "茶歇选购台",
+                "style": "tower",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "茶包",
+                    "amount": 12
+                  },
+                  {
+                    "name": "饼干",
+                    "amount": 19
+                  },
+                  {
+                    "name": "干果",
+                    "amount": 24
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "mode": "pick",
+                "summaryLimit": 40
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2577.7,
+              "usage": {
+                "cached": 0,
+                "input": 756,
+                "output": 133
+              },
+              "proposal": {
+                "formula": "((12*0)+(19*0)+(24*0))/3 + (2*0+0)",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "茶包"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "饼干"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "干果"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "总价与预算状态",
+                "style": "exhibit",
+                "title": "茶歇选购台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "茶歇选购台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "茶包",
+                    "amount": 12
+                  },
+                  {
+                    "name": "饼干",
+                    "amount": 19
+                  },
+                  {
+                    "name": "干果",
+                    "amount": 24
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b+c",
+                "mode": "pick",
+                "summaryLimit": 40
+              },
+              "corrections": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 ((12*0)+(19*0)+(24*0))/3 + (2*0+0) → a+b+c",
+                "单位按原文改为 元"
+              ]
+            },
+            "reviewedVerdict": "matches brief"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2596.4,
+              "usage": {
+                "cached": 0,
+                "input": 756,
+                "output": 133
+              },
+              "proposal": {
+                "formula": "((12*0)+(19*0)+(24*0))/3 + (2*0+0)",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "茶包"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "饼干"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "干果"
+                  }
+                ],
+                "layout": "row",
+                "metric": "数量",
+                "readout": "总价与预算状态",
+                "style": "exhibit",
+                "title": "茶歇选购台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "error": "请逐项核对商品价格，份数、预算和上限不能当成单价"
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": [
+                "按原文重新绑定物件名称、顺序和数值",
+                "原式 ((12*0)+(19*0)+(24*0))/3 + (2*0+0) → a+b+c",
+                "单位按原文改为 元"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "v4",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 0,
+              "kind": "lanes",
+              "plan": {
+                "title": "画作流程台",
+                "lanes": [
+                  "草稿",
+                  "装裱",
+                  "展出"
+                ],
+                "items": [
+                  {
+                    "name": "晨光",
+                    "lane": 0
+                  },
+                  {
+                    "name": "远山",
+                    "lane": 0
+                  },
+                  {
+                    "name": "雨巷",
+                    "lane": 1
+                  }
+                ],
+                "limit": {
+                  "lane": 1,
+                  "max": 1
+                }
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "lanes",
+              "ms": 1089.5,
+              "usage": {
+                "cached": 0,
+                "input": 337,
+                "output": 51
+              },
+              "proposal": {
+                "lanes": [
+                  "草稿",
+                  "装裱",
+                  "展出"
+                ],
+                "names": [
+                  "晨光",
+                  "远山",
+                  "雨巷"
+                ],
+                "title": "画作流程台"
+              }
+            },
+            "unreviewed": {
+              "reading": 0,
+              "kind": "lanes",
+              "plan": {
+                "title": "画作流程台",
+                "lanes": [
+                  "草稿",
+                  "装裱",
+                  "展出"
+                ],
+                "items": [
+                  {
+                    "name": "晨光",
+                    "lane": 0
+                  },
+                  {
+                    "name": "远山",
+                    "lane": 0
+                  },
+                  {
+                    "name": "雨巷",
+                    "lane": 0
+                  }
+                ]
+              }
+            },
+            "reviewed": {
+              "reading": 0,
+              "kind": "lanes",
+              "plan": {
+                "title": "画作流程台",
+                "lanes": [
+                  "草稿",
+                  "装裱",
+                  "展出"
+                ],
+                "items": [
+                  {
+                    "name": "晨光",
+                    "lane": 0
+                  },
+                  {
+                    "name": "远山",
+                    "lane": 0
+                  },
+                  {
+                    "name": "雨巷",
+                    "lane": 1
+                  }
+                ],
+                "limit": {
+                  "lane": 1,
+                  "max": 1
+                }
+              }
+            },
+            "reviewedVerdict": "matches brief"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "lanes",
+              "ms": 1074.2,
+              "usage": {
+                "cached": 0,
+                "input": 337,
+                "output": 51
+              },
+              "proposal": {
+                "lanes": [
+                  "草稿",
+                  "装裱",
+                  "展出"
+                ],
+                "names": [
+                  "晨光",
+                  "远山",
+                  "雨巷"
+                ],
+                "title": "画作流程台"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "lanes",
+              "plan": {
+                "title": "画作流程台",
+                "lanes": [
+                  "草稿",
+                  "装裱",
+                  "展出"
+                ],
+                "items": [
+                  {
+                    "name": "晨光",
+                    "lane": 0
+                  },
+                  {
+                    "name": "远山",
+                    "lane": 0
+                  },
+                  {
+                    "name": "雨巷",
+                    "lane": 1
+                  }
+                ],
+                "limit": {
+                  "lane": 1,
+                  "max": 1
+                }
+              }
+            },
+            "finalReplay": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            },
+            "rules": {
+              "kind": "lanes",
+              "reading": 0,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "v5",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "reading": 300,
+              "kind": "scene",
+              "plan": {
+                "title": "课程费用台",
+                "style": "tower",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "场地费",
+                    "amount": 160,
+                    "unit": "元"
+                  },
+                  {
+                    "name": "每人材料费",
+                    "amount": 28,
+                    "unit": "元/人"
+                  },
+                  {
+                    "name": "人数",
+                    "amount": 5,
+                    "unit": "人"
+                  }
+                ],
+                "readout": "总费用",
+                "formula": "a+b*c"
+              }
+            },
+            "device": {
+              "status": 502,
+              "mode": "scene",
+              "ms": 2106.6,
+              "usage": {
+                "cached": 0,
+                "input": 754,
+                "output": 119
+              },
+              "error": "模型返回了无效回执"
+            },
+            "unreviewed": null,
+            "reviewed": {
+              "error": "模型返回了无效回执"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2127.1,
+              "usage": {
+                "cached": 0,
+                "input": 754,
+                "output": 119
+              },
+              "proposal": {
+                "formula": "场地费+每人材料费×人数",
+                "items": [
+                  {
+                    "amount": 160,
+                    "name": "场地费"
+                  },
+                  {
+                    "amount": 28,
+                    "name": "每人材料费"
+                  },
+                  {
+                    "amount": 5,
+                    "name": "人数"
+                  }
+                ],
+                "layout": "row",
+                "metric": "人数",
+                "readout": "总费用",
+                "style": "exhibit",
+                "title": "课程费用台",
+                "unit": ""
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 300,
+              "kind": "scene",
+              "plan": {
+                "title": "课程费用台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "人数",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "场地费",
+                    "amount": 160,
+                    "unit": "元"
+                  },
+                  {
+                    "name": "每人材料费",
+                    "amount": 28,
+                    "unit": "元/人"
+                  },
+                  {
+                    "name": "人数",
+                    "amount": 5,
+                    "unit": "人"
+                  }
+                ],
+                "readout": "总费用",
+                "formula": "a+b*c"
+              },
+              "corrections": [
+                "按原文将具名公式绑定到物件 a+b*c",
+                "按原文重新绑定物件名称、顺序和数值",
+                "单位按原文改为 元"
+              ]
+            },
+            "finalReplay": {
+              "kind": "scene",
+              "reading": 300,
+              "changes": [
+                "按原文将具名公式绑定到物件 a+b*c",
+                "按原文重新绑定物件名称、顺序和数值",
+                "单位按原文改为 元"
+              ]
+            },
+            "rules": {
+              "kind": "scene",
+              "reading": 300,
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "v6",
+          "role": "construct",
+          "first": {
+            "rules": {
+              "error": "无法核实数学模型：存在无法核实的条件"
+            },
+            "device": {
+              "status": 200,
+              "mode": "experiment",
+              "ms": 4905.2,
+              "usage": {
+                "cached": 0,
+                "input": 1095,
+                "output": 237
+              },
+              "proposal": {
+                "labels": {
+                  "choice_0": "纸袋",
+                  "choice_1": "布袋",
+                  "limit_0": "装件数限制",
+                  "rate_0_0": "纸袋每个的装件数",
+                  "rate_0_1": "布袋每个的装件数",
+                  "rate_1_0": "纸袋每个的总成本",
+                  "rate_1_1": "布袋每个的总成本"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 >= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "item",
+                      "value": 19
+                    },
+                    "rate_0_0": {
+                      "unit": "item/count",
+                      "value": 3
+                    },
+                    "rate_0_1": {
+                      "unit": "item/count",
+                      "value": 6
+                    },
+                    "rate_1_0": {
+                      "unit": "CNY/count",
+                      "value": 4
+                    },
+                    "rate_1_1": {
+                      "unit": "CNY/count",
+                      "value": 7
+                    }
+                  },
+                  "objective": {
+                    "direction": "min",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "CNY"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 8,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 8,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                },
+                "title": "纸袋和布袋可选数量优化"
+              }
+            },
+            "unreviewed": {
+              "reading": 0,
+              "kind": "experiment",
+              "plan": {
+                "title": "纸袋和布袋可选数量优化",
+                "labels": {
+                  "choice_0": "纸袋",
+                  "choice_1": "布袋",
+                  "limit_0": "装件数限制",
+                  "rate_0_0": "纸袋每个的装件数",
+                  "rate_0_1": "布袋每个的装件数",
+                  "rate_1_0": "纸袋每个的总成本",
+                  "rate_1_1": "布袋每个的总成本"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 >= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "item",
+                      "value": 19
+                    },
+                    "rate_0_0": {
+                      "unit": "item/count",
+                      "value": 3
+                    },
+                    "rate_0_1": {
+                      "unit": "item/count",
+                      "value": 6
+                    },
+                    "rate_1_0": {
+                      "unit": "CNY/count",
+                      "value": 4
+                    },
+                    "rate_1_1": {
+                      "unit": "CNY/count",
+                      "value": 7
+                    }
+                  },
+                  "objective": {
+                    "direction": "min",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "CNY"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 8,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 8,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                }
+              },
+              "optimum": {
+                "values": {
+                  "choice_1": 3,
+                  "choice_0": 1
+                },
+                "score": 25
+              }
+            },
+            "reviewed": {
+              "error": "无法核实数学模型：存在无法核实的条件"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": {
+              "status": 200,
+              "mode": "experiment",
+              "ms": 4879.9,
+              "usage": {
+                "cached": 0,
+                "input": 1095,
+                "output": 237
+              },
+              "proposal": {
+                "labels": {
+                  "choice_0": "纸袋",
+                  "choice_1": "布袋",
+                  "limit_0": "装件数限制",
+                  "rate_0_0": "纸袋每个的装件数",
+                  "rate_0_1": "布袋每个的装件数",
+                  "rate_1_0": "纸袋每个的总成本",
+                  "rate_1_1": "布袋每个的总成本"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 >= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "item",
+                      "value": 19
+                    },
+                    "rate_0_0": {
+                      "unit": "item/count",
+                      "value": 3
+                    },
+                    "rate_0_1": {
+                      "unit": "item/count",
+                      "value": 6
+                    },
+                    "rate_1_0": {
+                      "unit": "CNY/count",
+                      "value": 4
+                    },
+                    "rate_1_1": {
+                      "unit": "CNY/count",
+                      "value": 7
+                    }
+                  },
+                  "objective": {
+                    "direction": "min",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "CNY"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 8,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 8,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                },
+                "title": "纸袋和布袋可选数量优化"
+              }
+            },
+            "resultWhenCaptured": {
+              "reading": 0,
+              "kind": "experiment",
+              "plan": {
+                "title": "纸袋和布袋可选数量优化",
+                "labels": {
+                  "choice_0": "纸袋",
+                  "choice_1": "布袋",
+                  "limit_0": "装件数限制",
+                  "rate_0_0": "纸袋每个的装件数",
+                  "rate_0_1": "布袋每个的装件数",
+                  "rate_1_0": "纸袋每个的总成本",
+                  "rate_1_1": "布袋每个的总成本"
+                },
+                "plan": {
+                  "constraints": [
+                    "choice_0 * rate_0_0 + choice_1 * rate_0_1 >= limit_0"
+                  ],
+                  "inputs": {
+                    "limit_0": {
+                      "unit": "item",
+                      "value": 19
+                    },
+                    "rate_0_0": {
+                      "unit": "item/count",
+                      "value": 3
+                    },
+                    "rate_0_1": {
+                      "unit": "item/count",
+                      "value": 6
+                    },
+                    "rate_1_0": {
+                      "unit": "CNY/count",
+                      "value": 4
+                    },
+                    "rate_1_1": {
+                      "unit": "CNY/count",
+                      "value": 7
+                    }
+                  },
+                  "objective": {
+                    "direction": "min",
+                    "formula": "choice_0 * rate_1_0 + choice_1 * rate_1_1",
+                    "unit": "CNY"
+                  },
+                  "variables": {
+                    "choice_0": {
+                      "max": 8,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    },
+                    "choice_1": {
+                      "max": 8,
+                      "min": 0,
+                      "step": 1,
+                      "unit": "count"
+                    }
+                  }
+                }
+              },
+              "optimum": {
+                "values": {
+                  "choice_1": 3,
+                  "choice_0": 1
+                },
+                "score": 25
+              }
+            },
+            "finalReplay": {
+              "kind": "experiment",
+              "reading": 0,
+              "best": {
+                "values": {
+                  "choice_1": 3,
+                  "choice_0": 1
+                },
+                "score": 25
+              },
+              "changes": []
+            },
+            "rules": {
+              "kind": "experiment",
+              "reading": 0,
+              "best": {
+                "values": {
+                  "choice_1": 3,
+                  "choice_0": 1
+                },
+                "score": 25
+              },
+              "changes": []
+            }
+          }
+        },
+        {
+          "id": "v7",
+          "role": "clarify or decline",
+          "first": {
+            "rules": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "果品选购台",
+                "style": "tower",
+                "layout": "row",
+                "metric": "数量",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "苹果每份",
+                    "amount": 8
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a",
+                "mode": "pick"
+              }
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 1884.7,
+              "usage": {
+                "cached": 0,
+                "input": 739,
+                "output": 97
+              },
+              "proposal": {
+                "formula": "8 + 1",
+                "items": [
+                  {
+                    "amount": 8,
+                    "name": "苹果"
+                  },
+                  {
+                    "amount": 1,
+                    "name": "梨"
+                  }
+                ],
+                "layout": "row",
+                "metric": "份",
+                "readout": "选中总价",
+                "style": "exhibit",
+                "title": "果品选购台",
+                "unit": ""
+              }
+            },
+            "unreviewed": {
+              "error": "读数必须引用现有物件，用 a、b、c 依次表示"
+            },
+            "reviewed": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "果品选购台",
+                "style": "exhibit",
+                "layout": "row",
+                "metric": "份",
+                "unit": "元",
+                "items": [
+                  {
+                    "name": "苹果",
+                    "amount": 8
+                  },
+                  {
+                    "name": "梨",
+                    "amount": 1
+                  }
+                ],
+                "readout": "合计",
+                "formula": "a+b",
+                "mode": "pick"
+              },
+              "corrections": [
+                "原式 8 + 1 → a+b",
+                "单位按原文改为 元"
+              ]
+            },
+            "reviewedVerdict": "incorrect preview"
+          },
+          "regression": {
+            "capturedModel": null,
+            "resultWhenCaptured": {
+              "error": "请补充“梨每份”各自的价格。缺失的价格不能按零计算。"
+            },
+            "finalReplay": {
+              "error": "请补充“梨每份”各自的价格。缺失的价格不能按零计算。"
+            },
+            "rules": {
+              "error": "请补充“梨每份”各自的价格。缺失的价格不能按零计算。"
+            }
+          }
+        },
+        {
+          "id": "v8",
+          "role": "clarify or decline",
+          "first": {
+            "rules": {
+              "error": "请说明达到阈值后要标红还是拒绝更改"
+            },
+            "device": {
+              "status": 200,
+              "mode": "scene",
+              "ms": 2455.8,
+              "usage": {
+                "cached": 0,
+                "input": 736,
+                "output": 121
+              },
+              "proposal": {
+                "formula": "((a*2)+(b))",
+                "items": [
+                  {
+                    "amount": 0,
+                    "name": "温湿度传感器"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "风扇控制模块"
+                  },
+                  {
+                    "amount": 0,
+                    "name": "显示屏"
+                  }
+                ],
+                "layout": "row",
+                "metric": "温度读数",
+                "readout": "温度是否超过上限",
+                "style": "vessel",
+                "title": "温室温度调节",
+                "unit": "摄氏度"
+              }
+            },
+            "unreviewed": {
+              "reading": 0,
+              "kind": "scene",
+              "plan": {
+                "title": "温室温度调节",
+                "style": "vessel",
+                "layout": "row",
+                "metric": "温度读数",
+                "unit": "摄氏度",
+                "items": [
+                  {
+                    "name": "温湿度传感器",
+                    "amount": 0
+                  },
+                  {
+                    "name": "风扇控制模块",
+                    "amount": 0
+                  },
+                  {
+                    "name": "显示屏",
+                    "amount": 0
+                  }
+                ],
+                "readout": "温度是否超过上限",
+                "formula": "((a*2)+(b))"
+              }
+            },
+            "reviewed": {
+              "error": "请说明达到阈值后要标红还是拒绝更改"
+            },
+            "reviewedVerdict": "no matching preview or specific explanation"
+          },
+          "regression": {
+            "capturedModel": null,
+            "resultWhenCaptured": {
+              "error": "这里可以模拟本地数据，不能获取实时资料、控制设备或执行外部操作。请给出试算数据。"
+            },
+            "finalReplay": {
+              "error": "这里可以模拟本地数据，不能获取实时资料、控制设备或执行外部操作。请给出试算数据。"
+            },
+            "rules": {
+              "error": "这里可以模拟本地数据，不能获取实时资料、控制设备或执行外部操作。请给出试算数据。"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "renderProbe": {
+    "createdAt": "2026-12-23T15:56:11.344Z",
+    "browser": "159.0.8154.113",
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Version 27.2 (Build 26B123))",
+    "wasmSha256": "2e213399fd37f8dc893484c2fa9b374805f7746139f32a4be6feca5c7b714384",
+    "probeBundleSha256": "741073cd8a6cbca68b0ff67bb50c05a1c2d1732485cc42edfe968462c9880af8",
+    "workerBundleSha256": "1f6bef19ddeac50edb8f24a9fe30f637938467e6dc173d1bd16f35fefaf8c925",
+    "rounds": 3,
+    "dimensions": [
+      480,
+      320
+    ],
+    "workers": 3,
+    "energy": "not measured; process counters and whole-system energy unavailable in this probe",
+    "stats": {
+      "cpu": {
+        "samples": 18,
+        "median": 2,
+        "p95": 6.3999998569488525,
+        "all": [
+          1.6999998092651367,
+          1.7000000476837158,
+          1.7000000476837158,
+          1.7999999523162842,
+          1.7999999523162842,
+          1.8000001907348633,
+          1.9000000953674316,
+          1.9000000953674316,
+          2,
+          2,
+          2.200000047683716,
+          2.299999952316284,
+          2.3999998569488525,
+          2.4000000953674316,
+          2.5999999046325684,
+          5.8999998569488525,
+          6,
+          6.3999998569488525
+        ]
+      },
+      "gpu": {
+        "samples": 18,
+        "median": 1.5999999046325684,
+        "p95": 4.3999998569488525,
+        "all": [
+          1,
+          1.2000000476837158,
+          1.2999999523162842,
+          1.3999998569488525,
+          1.4000000953674316,
+          1.5,
+          1.5999999046325684,
+          1.5999999046325684,
+          1.5999999046325684,
+          1.6000001430511475,
+          1.6000001430511475,
+          1.6000001430511475,
+          1.7000000476837158,
+          1.7000000476837158,
+          1.7999999523162842,
+          4.099999904632568,
+          4.099999904632568,
+          4.3999998569488525
+        ]
+      }
+    },
+    "checks": [
+      {
+        "round": 1,
+        "step": 0,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 42,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9855902777777777
+      },
+      {
+        "round": 1,
+        "step": 1,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 86,
+        "independentFar": 6,
+        "independentOccluded": 42,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9604535590277777
+      },
+      {
+        "round": 1,
+        "step": 2,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 36,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9570008680555555
+      },
+      {
+        "round": 1,
+        "step": 3,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 36,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.97544921875
+      },
+      {
+        "round": 1,
+        "step": 4,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 86,
+        "independentFar": 6,
+        "independentOccluded": 30,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9833528645833334
+      },
+      {
+        "round": 1,
+        "step": 5,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 93,
+        "independentFar": 13,
+        "independentOccluded": 30,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9937217881944445
+      },
+      {
+        "round": 2,
+        "step": 0,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 42,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9855902777777777
+      },
+      {
+        "round": 2,
+        "step": 1,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 86,
+        "independentFar": 6,
+        "independentOccluded": 42,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9604535590277777
+      },
+      {
+        "round": 2,
+        "step": 2,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 36,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9570008680555555
+      },
+      {
+        "round": 2,
+        "step": 3,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 36,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.97544921875
+      },
+      {
+        "round": 2,
+        "step": 4,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 86,
+        "independentFar": 6,
+        "independentOccluded": 30,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9833528645833334
+      },
+      {
+        "round": 2,
+        "step": 5,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 93,
+        "independentFar": 13,
+        "independentOccluded": 30,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9937217881944445
+      },
+      {
+        "round": 3,
+        "step": 0,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 42,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9855902777777777
+      },
+      {
+        "round": 3,
+        "step": 1,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 86,
+        "independentFar": 6,
+        "independentOccluded": 42,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9604535590277777
+      },
+      {
+        "round": 3,
+        "step": 2,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 36,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9570008680555555
+      },
+      {
+        "round": 3,
+        "step": 3,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 87,
+        "independentFar": 7,
+        "independentOccluded": 36,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.97544921875
+      },
+      {
+        "round": 3,
+        "step": 4,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 86,
+        "independentFar": 6,
+        "independentOccluded": 30,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9833528645833334
+      },
+      {
+        "round": 3,
+        "step": 5,
+        "samples": 1040,
+        "ownerMismatch": 0,
+        "pieceMismatch": 0,
+        "revisionMismatch": 0,
+        "independentHits": 93,
+        "independentFar": 13,
+        "independentOccluded": 30,
+        "independentMiss": 0,
+        "independentDepthMismatch": 0,
+        "depthSelfMismatch": 0,
+        "maxDepthDelta": 0.0008606088349738528,
+        "depthOver003": 0,
+        "meanRgbAbs": 0.9937217881944445
+      }
+    ],
+    "idle": [
+      {
+        "round": 1,
+        "mode": "cpu",
+        "idle": {
+          "frames": 0,
+          "reported": true
+        }
+      },
+      {
+        "round": 1,
+        "mode": "gpu",
+        "idle": {
+          "frames": 0,
+          "reported": true
+        }
+      },
+      {
+        "round": 2,
+        "mode": "gpu",
+        "idle": {
+          "frames": 0,
+          "reported": true
+        }
+      },
+      {
+        "round": 2,
+        "mode": "cpu",
+        "idle": {
+          "frames": 0,
+          "reported": true
+        }
+      },
+      {
+        "round": 3,
+        "mode": "cpu",
+        "idle": {
+          "frames": 0,
+          "reported": true
+        }
+      },
+      {
+        "round": 3,
+        "mode": "gpu",
+        "idle": {
+          "frames": 0,
+          "reported": true
+        }
+      }
+    ]
+  },
+  "adaptive": {
+    "createdAt": "2026-12-23T16:01:27.126Z",
+    "configuration": {
+      "smoke": false,
+      "rounds": 3,
+      "viewport": [
+        1440,
+        900
+      ],
+      "dpr": 1,
+      "order": "alternating interleaved",
+      "energyProbe": true,
+      "probeIssue": null,
+      "measurementLimitations": "Cold frame detection and state sampling poll inspect() every 50 ms and can lag by one interval; inspect() structured clones state and adds overhead. Counts are completed canvas draws, not display scan-out. Process counters include measurement overhead and exclude whole-device and dedicated GPU energy."
+    },
+    "notes": "Observed Chrome process counters only. Power draw of the GPU hardware and total system are unknown. Tooling overhead and current load are included. Frame counts are completed canvas updates, not screen refreshes.",
+    "runs": [
+      {
+        "round": 1,
+        "backend": "gpu",
+        "firstRoomMs": 154.4,
+        "firstFigureMs": 293.6,
+        "camera": {
+          "elapsedMs": 1224,
+          "drawsPerSecond": 19.6,
+          "roomDraws": 24,
+          "figureDraws": 24,
+          "resolutions": [
+            "2160x950",
+            "1440x633"
+          ],
+          "processCpuSec": 0.5857659999999999,
+          "processEnergyJ": 0.6015794580000001,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "drag": {
+          "elapsedMs": 1245.2,
+          "drawsPerSecond": 17.7,
+          "roomDraws": 22,
+          "figureDraws": 22,
+          "resolutions": [
+            "2160x950",
+            "1440x633"
+          ],
+          "processCpuSec": 0.53412,
+          "processEnergyJ": 0.521467618,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "sit": {
+          "elapsedMs": 3923.1,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 157,
+          "resolutions": [
+            "2160x950"
+          ],
+          "processCpuSec": 1.602597,
+          "processEnergyJ": 1.145710576,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "idle": {
+          "elapsedMs": 4002.3,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 0,
+          "resolutions": [
+            "2160x950"
+          ],
+          "processCpuSec": 0.08206900000000028,
+          "processEnergyJ": 0.014702707,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "failures": []
+      },
+      {
+        "round": 1,
+        "backend": "cpu",
+        "firstRoomMs": 159.5,
+        "firstFigureMs": 249.7,
+        "camera": {
+          "elapsedMs": 1270.5,
+          "drawsPerSecond": 18.1,
+          "roomDraws": 23,
+          "figureDraws": 23,
+          "resolutions": [
+            "1440x633",
+            "707x311"
+          ],
+          "processCpuSec": 2.0434090000000014,
+          "processEnergyJ": 10.020214722999999,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "drag": {
+          "elapsedMs": 1239.2,
+          "drawsPerSecond": 16.1,
+          "roomDraws": 20,
+          "figureDraws": 20,
+          "resolutions": [
+            "1440x633",
+            "707x311"
+          ],
+          "processCpuSec": 1.9043930000000004,
+          "processEnergyJ": 8.629711153999999,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "sit": {
+          "elapsedMs": 3956.4,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 76,
+          "resolutions": [
+            "1440x633"
+          ],
+          "processCpuSec": 4.783313000000001,
+          "processEnergyJ": 24.388429455,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "idle": {
+          "elapsedMs": 4002.9,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 0,
+          "resolutions": [
+            "1440x633"
+          ],
+          "processCpuSec": 0.11036000000000015,
+          "processEnergyJ": 0.17673440499999998,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "failures": []
+      },
+      {
+        "round": 2,
+        "backend": "cpu",
+        "firstRoomMs": 254.5,
+        "firstFigureMs": 254.5,
+        "camera": {
+          "elapsedMs": 1244.6,
+          "drawsPerSecond": 18.5,
+          "roomDraws": 23,
+          "figureDraws": 23,
+          "resolutions": [
+            "1440x633",
+            "707x311"
+          ],
+          "processCpuSec": 2.1169459999999996,
+          "processEnergyJ": 9.623512088,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "drag": {
+          "elapsedMs": 1232.8,
+          "drawsPerSecond": 16.2,
+          "roomDraws": 20,
+          "figureDraws": 20,
+          "resolutions": [
+            "1440x633",
+            "707x311"
+          ],
+          "processCpuSec": 1.924253,
+          "processEnergyJ": 8.042275666,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "sit": {
+          "elapsedMs": 3981.2,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 79,
+          "resolutions": [
+            "1440x633"
+          ],
+          "processCpuSec": 4.837822999999997,
+          "processEnergyJ": 25.285356507000003,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "idle": {
+          "elapsedMs": 4001.9,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 0,
+          "resolutions": [
+            "1440x633"
+          ],
+          "processCpuSec": 0.12007199999999864,
+          "processEnergyJ": 0.18051568699999998,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "failures": []
+      },
+      {
+        "round": 2,
+        "backend": "gpu",
+        "firstRoomMs": 134.7,
+        "firstFigureMs": 231.3,
+        "camera": {
+          "elapsedMs": 1225,
+          "drawsPerSecond": 19.6,
+          "roomDraws": 24,
+          "figureDraws": 24,
+          "resolutions": [
+            "2160x950",
+            "1440x633"
+          ],
+          "processCpuSec": 0.5348039999999997,
+          "processEnergyJ": 0.621163896,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "drag": {
+          "elapsedMs": 1245.7,
+          "drawsPerSecond": 17.7,
+          "roomDraws": 22,
+          "figureDraws": 22,
+          "resolutions": [
+            "2160x950",
+            "1440x633"
+          ],
+          "processCpuSec": 0.5267540000000001,
+          "processEnergyJ": 0.524759726,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "sit": {
+          "elapsedMs": 3914.3,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 157,
+          "resolutions": [
+            "2160x950"
+          ],
+          "processCpuSec": 1.637566999999999,
+          "processEnergyJ": 1.094232628,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "idle": {
+          "elapsedMs": 4001.1,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 0,
+          "resolutions": [
+            "2160x950"
+          ],
+          "processCpuSec": 0.07755100000000051,
+          "processEnergyJ": 0.011289512000000002,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "failures": []
+      },
+      {
+        "round": 3,
+        "backend": "gpu",
+        "firstRoomMs": 134,
+        "firstFigureMs": 234,
+        "camera": {
+          "elapsedMs": 1222.5,
+          "drawsPerSecond": 19.6,
+          "roomDraws": 24,
+          "figureDraws": 24,
+          "resolutions": [
+            "2160x950",
+            "1440x633"
+          ],
+          "processCpuSec": 0.5135709999999998,
+          "processEnergyJ": 0.726425216,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "drag": {
+          "elapsedMs": 1246.4,
+          "drawsPerSecond": 17.7,
+          "roomDraws": 22,
+          "figureDraws": 22,
+          "resolutions": [
+            "2160x950",
+            "1440x633"
+          ],
+          "processCpuSec": 0.5382010000000003,
+          "processEnergyJ": 0.49726713100000003,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "sit": {
+          "elapsedMs": 3913.1,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 157,
+          "resolutions": [
+            "2160x950"
+          ],
+          "processCpuSec": 1.6545949999999998,
+          "processEnergyJ": 1.088130083,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "idle": {
+          "elapsedMs": 4002.1,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 0,
+          "resolutions": [
+            "2160x950"
+          ],
+          "processCpuSec": 0.08817899999999947,
+          "processEnergyJ": 0.006945921,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "failures": []
+      },
+      {
+        "round": 3,
+        "backend": "cpu",
+        "firstRoomMs": 257.9,
+        "firstFigureMs": 257.9,
+        "camera": {
+          "elapsedMs": 1259.3,
+          "drawsPerSecond": 18.3,
+          "roomDraws": 23,
+          "figureDraws": 23,
+          "resolutions": [
+            "1440x633",
+            "707x311"
+          ],
+          "processCpuSec": 2.0264750000000005,
+          "processEnergyJ": 9.862224515,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "drag": {
+          "elapsedMs": 1225.7,
+          "drawsPerSecond": 16.3,
+          "roomDraws": 20,
+          "figureDraws": 20,
+          "resolutions": [
+            "1440x633",
+            "707x311"
+          ],
+          "processCpuSec": 1.9105060000000003,
+          "processEnergyJ": 8.206052486,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "sit": {
+          "elapsedMs": 3949,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 77,
+          "resolutions": [
+            "1440x633"
+          ],
+          "processCpuSec": 4.804718000000003,
+          "processEnergyJ": 25.339839339,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "idle": {
+          "elapsedMs": 4000.6,
+          "drawsPerSecond": 0,
+          "roomDraws": 0,
+          "figureDraws": 0,
+          "resolutions": [
+            "1440x633"
+          ],
+          "processCpuSec": 0.11612700000000117,
+          "processEnergyJ": 0.185894488,
+          "completeAtPolls": true,
+          "pollIssues": 0
+        },
+        "failures": []
+      }
+    ]
+  },
+  "matchedTasks": [
+    {
+      "mode": "list",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 183.602083,
+      "actionCount": 3
+    },
+    {
+      "mode": "plan",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 130.60275000000001,
+      "actionCount": 3
+    },
+    {
+      "mode": "room",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 177.33474999999999,
+      "actionCount": 3
+    },
+    {
+      "mode": "list",
+      "task": "identify-and-repair-aisle",
+      "passed": null,
+      "requiresViewChange": true,
+      "actionCount": 0
+    },
+    {
+      "mode": "plan",
+      "task": "identify-and-repair-aisle",
+      "passed": true,
+      "durationMs": 171.22699999999986,
+      "actionCount": 3
+    },
+    {
+      "mode": "room",
+      "task": "identify-and-repair-aisle",
+      "passed": true,
+      "durationMs": 175.45150000000012,
+      "actionCount": 3
+    },
+    {
+      "task": "cross-view-assertions",
+      "passed": true
+    },
+    {
+      "mode": "room",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 171.51900000000023,
+      "actionCount": 3
+    },
+    {
+      "mode": "plan",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 129.1785829999999,
+      "actionCount": 3
+    },
+    {
+      "mode": "list",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 177.08350000000064,
+      "actionCount": 3
+    },
+    {
+      "mode": "room",
+      "task": "identify-and-repair-aisle",
+      "passed": true,
+      "durationMs": 184.94899999999961,
+      "actionCount": 3
+    },
+    {
+      "mode": "plan",
+      "task": "identify-and-repair-aisle",
+      "passed": true,
+      "durationMs": 171.10154200000034,
+      "actionCount": 3
+    },
+    {
+      "mode": "list",
+      "task": "identify-and-repair-aisle",
+      "passed": null,
+      "requiresViewChange": true,
+      "actionCount": 0
+    },
+    {
+      "task": "cross-view-assertions",
+      "passed": true
+    },
+    {
+      "mode": "list",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 170.72616700000071,
+      "actionCount": 3
+    },
+    {
+      "mode": "plan",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 127.55608300000131,
+      "actionCount": 3
+    },
+    {
+      "mode": "room",
+      "task": "select-nondefault-and-basket",
+      "passed": true,
+      "durationMs": 176.15233400000034,
+      "actionCount": 3
+    },
+    {
+      "mode": "list",
+      "task": "identify-and-repair-aisle",
+      "passed": null,
+      "requiresViewChange": true,
+      "actionCount": 0
+    },
+    {
+      "mode": "plan",
+      "task": "identify-and-repair-aisle",
+      "passed": true,
+      "durationMs": 175.53562500000044,
+      "actionCount": 3
+    },
+    {
+      "mode": "room",
+      "task": "identify-and-repair-aisle",
+      "passed": true,
+      "durationMs": 176.2988750000004,
+      "actionCount": 3
+    },
+    {
+      "task": "cross-view-assertions",
+      "passed": true
+    }
+  ],
+  "rooms": [
+    {
+      "scenario": "A",
+      "mode": "list",
+      "task": "price-only",
+      "passed": true,
+      "pageSetupMs": 284.167709,
+      "calibrationMs": 298.88675,
+      "compareMs": 47.769874999999956,
+      "totalMs": 630.89275,
+      "result": {
+        "rows": [
+          {
+            "name": "KIVIK",
+            "displayPrice": "¥2,499",
+            "priceFen": 249900
+          },
+          {
+            "name": "LANDSKRONA",
+            "displayPrice": "¥4,099",
+            "priceFen": 409900
+          },
+          {
+            "name": "VISKAFORS",
+            "displayPrice": "¥4,999",
+            "priceFen": 499900
+          }
+        ],
+        "cheapest": "KIVIK"
+      }
+    },
+    {
+      "scenario": "A",
+      "round": 1,
+      "mode": "plan",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 204.9022910000001,
+      "calibrationMs": 294.0546669999999,
+      "viewAndProductMs": 100.81679200000008,
+      "fixtureMs": 325.3901249999999,
+      "repairMs": 173.6750840000002,
+      "totalMs": 1099.0580410000002,
+      "result": {
+        "pose": {
+          "x": 3.579999822398145,
+          "z": 1.7999999222062888,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10921110194441948,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "A",
+      "round": 1,
+      "mode": "room",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 250.35575000000017,
+      "calibrationMs": 305.03979100000015,
+      "viewAndProductMs": 61.50779199999988,
+      "fixtureMs": 319.40041699999983,
+      "repairMs": 177.27720799999997,
+      "totalMs": 1113.6334160000001,
+      "result": {
+        "pose": {
+          "x": 3.5800002060383393,
+          "z": 1.8000001714542,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.1092107948581242,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "A",
+      "round": 1,
+      "task": "paired-assertions",
+      "passed": true
+    },
+    {
+      "scenario": "A",
+      "round": 2,
+      "mode": "room",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 202.66408299999966,
+      "calibrationMs": 297.4889159999998,
+      "viewAndProductMs": 56.47366599999987,
+      "fixtureMs": 319.58566699999983,
+      "repairMs": 177.8582080000001,
+      "totalMs": 1054.1250410000002,
+      "result": {
+        "pose": {
+          "x": 3.5800002060383393,
+          "z": 1.8000001714542,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.1092107948581242,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "A",
+      "round": 2,
+      "mode": "plan",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 203.37887499999943,
+      "calibrationMs": 309.8385410000001,
+      "viewAndProductMs": 109.25083300000006,
+      "fixtureMs": 326.3859169999996,
+      "repairMs": 174.45724999999948,
+      "totalMs": 1123.3689999999997,
+      "result": {
+        "pose": {
+          "x": 3.579999822398145,
+          "z": 1.7999999222062888,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10921110194441948,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "A",
+      "round": 2,
+      "task": "paired-assertions",
+      "passed": true
+    },
+    {
+      "scenario": "B",
+      "mode": "list",
+      "task": "price-only",
+      "passed": true,
+      "pageSetupMs": 213.4610419999999,
+      "calibrationMs": 310.9337920000007,
+      "compareMs": 47.94554100000005,
+      "totalMs": 572.3592499999995,
+      "result": {
+        "rows": [
+          {
+            "name": "KIVIK",
+            "displayPrice": "¥2,499",
+            "priceFen": 249900
+          },
+          {
+            "name": "LANDSKRONA",
+            "displayPrice": "¥4,099",
+            "priceFen": 409900
+          },
+          {
+            "name": "VISKAFORS",
+            "displayPrice": "¥4,999",
+            "priceFen": 499900
+          }
+        ],
+        "cheapest": "KIVIK"
+      }
+    },
+    {
+      "scenario": "B",
+      "round": 1,
+      "mode": "plan",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 203.92283399999997,
+      "calibrationMs": 290.8582499999993,
+      "viewAndProductMs": 107.7657079999999,
+      "fixtureMs": 327.03833399999985,
+      "repairMs": 174.26754100000016,
+      "totalMs": 1104.0523750000002,
+      "result": {
+        "pose": {
+          "x": 3.74999981199469,
+          "z": 2.199999908477987,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10067014369041823,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "B",
+      "round": 1,
+      "mode": "room",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 220.63383299999987,
+      "calibrationMs": 300.1931249999998,
+      "viewAndProductMs": 64.4122499999994,
+      "fixtureMs": 319.5682080000006,
+      "repairMs": 187.02508300000045,
+      "totalMs": 1091.881708,
+      "result": {
+        "pose": {
+          "x": 3.749999729112826,
+          "z": 2.1999998374312177,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10067020686626456,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "B",
+      "round": 1,
+      "task": "paired-assertions",
+      "passed": true
+    },
+    {
+      "scenario": "B",
+      "round": 2,
+      "mode": "room",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 202.4808750000011,
+      "calibrationMs": 293.27229199999965,
+      "viewAndProductMs": 59.43945800000074,
+      "fixtureMs": 322.7325840000012,
+      "repairMs": 182.8982500000002,
+      "totalMs": 1060.8743749999994,
+      "result": {
+        "pose": {
+          "x": 3.749999729112826,
+          "z": 2.1999998374312177,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10067020686626456,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "B",
+      "round": 2,
+      "mode": "plan",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 218.3025830000006,
+      "calibrationMs": 294.7295410000006,
+      "viewAndProductMs": 105.16749999999956,
+      "fixtureMs": 325.40970800000105,
+      "repairMs": 176.8301250000004,
+      "totalMs": 1120.4869580000013,
+      "result": {
+        "pose": {
+          "x": 3.74999981199469,
+          "z": 2.199999908477987,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10067014369041823,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "B",
+      "round": 2,
+      "task": "paired-assertions",
+      "passed": true
+    },
+    {
+      "scenario": "C",
+      "mode": "list",
+      "task": "price-only",
+      "passed": true,
+      "pageSetupMs": 210.03179099999943,
+      "calibrationMs": 297.9543329999997,
+      "compareMs": 41.96625000000131,
+      "totalMs": 549.9639999999999,
+      "result": {
+        "rows": [
+          {
+            "name": "KIVIK",
+            "displayPrice": "¥2,499",
+            "priceFen": 249900
+          },
+          {
+            "name": "LANDSKRONA",
+            "displayPrice": "¥4,099",
+            "priceFen": 409900
+          },
+          {
+            "name": "VISKAFORS",
+            "displayPrice": "¥4,999",
+            "priceFen": 499900
+          }
+        ],
+        "cheapest": "KIVIK"
+      }
+    },
+    {
+      "scenario": "C",
+      "round": 1,
+      "mode": "plan",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 203.34400000000096,
+      "calibrationMs": 300.85383400000137,
+      "viewAndProductMs": 109.24991699999919,
+      "fixtureMs": 307.1411250000001,
+      "repairMs": 162.68166700000074,
+      "totalMs": 1083.394875,
+      "result": {
+        "pose": {
+          "x": 2.9599999256895995,
+          "z": 1.8999999176301885,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10394748021608143,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "C",
+      "round": 1,
+      "mode": "room",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 220.31254199999967,
+      "calibrationMs": 322.7131669999999,
+      "viewAndProductMs": 71.60141699999986,
+      "fixtureMs": 360.07758300000023,
+      "repairMs": 195.34295799999927,
+      "totalMs": 1170.128208,
+      "result": {
+        "pose": {
+          "x": 2.959999957579988,
+          "z": 1.9000001466393952,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10394751078202975,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "C",
+      "round": 1,
+      "task": "paired-assertions",
+      "passed": true
+    },
+    {
+      "scenario": "C",
+      "round": 2,
+      "mode": "room",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 213.6655840000003,
+      "calibrationMs": 310.6084170000013,
+      "viewAndProductMs": 58.84454200000073,
+      "fixtureMs": 336.772167000001,
+      "repairMs": 181.44216700000106,
+      "totalMs": 1101.388667000001,
+      "result": {
+        "pose": {
+          "x": 2.959999957579988,
+          "z": 1.9000001466393952,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10394751078202975,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "C",
+      "round": 2,
+      "mode": "plan",
+      "task": "aisle",
+      "passed": true,
+      "pageSetupMs": 202.6249169999992,
+      "calibrationMs": 301.84270900000047,
+      "viewAndProductMs": 110.80562500000087,
+      "fixtureMs": 323.57029200000034,
+      "repairMs": 176.9487910000007,
+      "totalMs": 1115.8467089999995,
+      "result": {
+        "pose": {
+          "x": 2.9599999256895995,
+          "z": 1.8999999176301885,
+          "yaw": 1.3767963267948966
+        },
+        "margin": 0.10394748021608143,
+        "clear": true
+      }
+    },
+    {
+      "scenario": "C",
+      "round": 2,
+      "task": "paired-assertions",
+      "passed": true
+    }
+  ],
+  "character": {
+    "timestamp": "2026-12-23T15:52:29.083Z",
+    "assets": [
+      {
+        "path": "/guide/lin.fgm",
+        "bytes": 2860044,
+        "sha256": "54a1965e1ba4440fe48fdf239c681f899ae523159a2fbf2ad5a63b8f3c4e7683"
+      },
+      {
+        "path": "/guide/lin.png",
+        "bytes": 2229367,
+        "sha256": "0932af6c45ccbd5016250aa26391be00560763a6a55a0c2dda8eaf704c247f6f"
+      },
+      {
+        "path": "/guide/wardrobe.png",
+        "bytes": 1872615,
+        "sha256": "ce1a353e36887c6cfb3e632de33ae20de7d995756f6c41d1b56b427f9cf79524"
+      }
+    ],
+    "samples": [
+      {
+        "backend": "gpu",
+        "completed": true,
+        "views": [
+          {
+            "name": "standing",
+            "yaw": 0,
+            "eyeVisible": true,
+            "contact": {
+              "head": {
+                "x": 3.925003778707524,
+                "y": 1.520255016797869,
+                "z": 1.9058393495030326
+              },
+              "eyes": {
+                "x": 3.8995597131366684,
+                "y": 1.580974095666476,
+                "z": 1.830185995974917
+              },
+              "hips": {
+                "x": 3.934715178813086,
+                "y": 0.8863332047462463,
+                "z": 1.9281220687221057
+              },
+              "ankles": [
+                {
+                  "x": 3.8148376271780013,
+                  "y": 0.07837034761905665,
+                  "z": 1.954375784594348
+                },
+                {
+                  "x": 4.044717818358466,
+                  "y": 0.07981773465871811,
+                  "z": 2.0097571686763036
+                }
+              ],
+              "knees": [
+                {
+                  "x": 3.7817156054399024,
+                  "y": 0.4577455792183127,
+                  "z": 1.8707980650945362
+                },
+                {
+                  "x": 4.02121864360073,
+                  "y": 0.45699134547118575,
+                  "z": 1.9140089294281617
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 3.7605386350307857,
+                  "y": 1.0309542945237118,
+                  "z": 1.8164641482042425
+                },
+                {
+                  "x": 3.911918055948684,
+                  "y": 0.9949542945237118,
+                  "z": 1.7867947882084199
+                }
+              ],
+              "footMin": [
+                -5.551115123125783e-17,
+                0
+              ],
+              "seatedMin": 0.7559778220302433,
+              "top": 1.7131287643241393,
+              "pick": {
+                "x": 3.920030352449836,
+                "y": 1.189304286076643,
+                "z": 1.9361044928341178
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870715465583077,
+            "smileMaxM": 0.01072902134894271
+          },
+          {
+            "name": "seated-front",
+            "yaw": 0,
+            "eyeVisible": true,
+            "seatY": 0.42429872128045787,
+            "contact": {
+              "head": {
+                "x": 2.721143210614387,
+                "y": 1.1701551357183408,
+                "z": 1.4904630581476888
+              },
+              "eyes": {
+                "x": 2.720746025609831,
+                "y": 1.2377527734295235,
+                "z": 1.416381761375723
+              },
+              "hips": {
+                "x": 2.7227974725414024,
+                "y": 0.5352987212804579,
+                "z": 1.5224934159808148
+              },
+              "ankles": [
+                {
+                  "x": 2.530029478269374,
+                  "y": 0.07837034761905681,
+                  "z": 1.0895343666563169
+                },
+                {
+                  "x": 2.7046604015306768,
+                  "y": 0.07981773465871794,
+                  "z": 1.1795568118625273
+                }
+              ],
+              "knees": [
+                {
+                  "x": 2.526078111105669,
+                  "y": 0.46484822289357064,
+                  "z": 1.1407896931369117
+                },
+                {
+                  "x": 2.6896937023218253,
+                  "y": 0.46044326904151356,
+                  "z": 1.096610626191745
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 2.5808359199460824,
+                  "y": 0.5872987212804579,
+                  "z": 1.3170067946210071
+                },
+                {
+                  "x": 2.842901563578764,
+                  "y": 0.7178691908916859,
+                  "z": 1.2683010448768348
+                }
+              ],
+              "footMin": [
+                1.1102230246251565e-16,
+                -1.6653345369377348e-16
+              ],
+              "seatedMin": 0.42429872128045787,
+              "top": 1.3627274267809788,
+              "pick": {
+                "x": 2.735362536701897,
+                "y": 0.8391785305207374,
+                "z": 1.5237521533817922
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870777598180116,
+            "smileMaxM": 0.010728993797467242
+          },
+          {
+            "name": "seated-lateral",
+            "yaw": 0,
+            "eyeVisible": true,
+            "seatY": 0.42429872128045787,
+            "contact": {
+              "head": {
+                "x": 2.729627786665411,
+                "y": 1.1701386974545458,
+                "z": 1.488882203833257
+              },
+              "eyes": {
+                "x": 2.7201056000079658,
+                "y": 1.2330786437646593,
+                "z": 1.411386861836354
+              },
+              "hips": {
+                "x": 2.7296630441567844,
+                "y": 0.5352987212804579,
+                "z": 1.5211445302546223
+              },
+              "ankles": [
+                {
+                  "x": 2.530029478269374,
+                  "y": 0.07837034761905659,
+                  "z": 1.0895343666563169
+                },
+                {
+                  "x": 2.7046604015306768,
+                  "y": 0.07981773465871789,
+                  "z": 1.1795568118625273
+                }
+              ],
+              "knees": [
+                {
+                  "x": 2.5319164827980933,
+                  "y": 0.4650092003899641,
+                  "z": 1.139681217142689
+                },
+                {
+                  "x": 2.6955289974852006,
+                  "y": 0.46040455446493267,
+                  "z": 1.0955915852703306
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 2.5808359199460824,
+                  "y": 0.5872987212804579,
+                  "z": 1.3170067946210071
+                },
+                {
+                  "x": 2.804282050702801,
+                  "y": 0.6655654169621893,
+                  "z": 1.2981285339761808
+                }
+              ],
+              "footMin": [
+                -1.1102230246251565e-16,
+                -2.220446049250313e-16
+              ],
+              "seatedMin": 0.42429872128045787,
+              "top": 1.3636294813937675,
+              "pick": {
+                "x": 2.742260591391625,
+                "y": 0.8391767119125382,
+                "z": 1.5226237427333333
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.01087078868237116,
+            "smileMaxM": 0.010728944145426429
+          },
+          {
+            "name": "smile-front",
+            "yaw": -0.02938645553478721,
+            "eyeVisible": true,
+            "seatY": 0.42429872128045787,
+            "contact": {
+              "head": {
+                "x": 2.7319462942315242,
+                "y": 1.1708114130679053,
+                "z": 1.4875187730199784
+              },
+              "eyes": {
+                "x": 2.7298800904896705,
+                "y": 1.2442655076289002,
+                "z": 1.4192702294032993
+              },
+              "hips": {
+                "x": 2.7347083749183048,
+                "y": 0.5352987212804579,
+                "z": 1.520153269070646
+              },
+              "ankles": [
+                {
+                  "x": 2.530029478269374,
+                  "y": 0.07837034761905687,
+                  "z": 1.0895343666563169
+                },
+                {
+                  "x": 2.7046604015306768,
+                  "y": 0.07981773465871789,
+                  "z": 1.1795568118625273
+                }
+              ],
+              "knees": [
+                {
+                  "x": 2.53621316386621,
+                  "y": 0.4650681923406079,
+                  "z": 1.138874094989012
+                },
+                {
+                  "x": 2.6998162471175635,
+                  "y": 0.46031940284674794,
+                  "z": 1.0948521254462662
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 2.5808359199460824,
+                  "y": 0.5872987212804579,
+                  "z": 1.3170067946210071
+                },
+                {
+                  "x": 2.861374136407899,
+                  "y": 0.7470631170496789,
+                  "z": 1.2540338927647003
+                }
+              ],
+              "footMin": [
+                1.6653345369377348e-16,
+                -2.220446049250313e-16
+              ],
+              "seatedMin": 0.42429872128045787,
+              "top": 1.3613214433205372,
+              "pick": {
+                "x": 2.7471071566397187,
+                "y": 0.8391834652583107,
+                "z": 1.5202834706766228
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870669496984842,
+            "smileMaxM": 0.010728962826642183
+          },
+          {
+            "name": "smile-side",
+            "yaw": -0.4931302801587779,
+            "eyeVisible": true,
+            "seatY": 0.42429872128045787,
+            "contact": {
+              "head": {
+                "x": 2.7314852610199347,
+                "y": 1.1708147388602512,
+                "z": 1.4896071753962938
+              },
+              "eyes": {
+                "x": 2.7273338236112687,
+                "y": 1.2406468605672456,
+                "z": 1.417747052540724
+              },
+              "hips": {
+                "x": 2.7321329293109593,
+                "y": 0.5352987212804579,
+                "z": 1.5206592694465726
+              },
+              "ankles": [
+                {
+                  "x": 2.530029478269374,
+                  "y": 0.07837034761905676,
+                  "z": 1.0895343666563169
+                },
+                {
+                  "x": 2.7046604015306768,
+                  "y": 0.07981773465871789,
+                  "z": 1.1795568118625273
+                }
+              ],
+              "knees": [
+                {
+                  "x": 2.534019342965441,
+                  "y": 0.46504436731088306,
+                  "z": 1.139285279681804
+                },
+                {
+                  "x": 2.697627993273108,
+                  "y": 0.46036886079729944,
+                  "z": 1.0952285552963847
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 2.5808359199460824,
+                  "y": 0.5872987212804579,
+                  "z": 1.3170067946210071
+                },
+                {
+                  "x": 2.8287126113031396,
+                  "y": 0.7046960378681155,
+                  "z": 1.279259775006125
+                }
+              ],
+              "footMin": [
+                5.551115123125783e-17,
+                -2.220446049250313e-16
+              ],
+              "seatedMin": 0.42429872128045787,
+              "top": 1.3628598316893563,
+              "pick": {
+                "x": 2.7446604551833396,
+                "y": 0.8391802842069296,
+                "z": 1.521663226879359
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870715862990201,
+            "smileMaxM": 0.010728856294003586
+          }
+        ]
+      },
+      {
+        "backend": "cpu",
+        "completed": true,
+        "views": [
+          {
+            "name": "standing",
+            "yaw": 0,
+            "eyeVisible": true,
+            "contact": {
+              "head": {
+                "x": 3.924947923658419,
+                "y": 1.5202549842880453,
+                "z": 1.9058517899040974
+              },
+              "eyes": {
+                "x": 3.899487330439501,
+                "y": 1.580974090092991,
+                "z": 1.8302040186569233
+              },
+              "hips": {
+                "x": 3.934665177301269,
+                "y": 0.8863332047462463,
+                "z": 1.92814494511796
+              },
+              "ankles": [
+                {
+                  "x": 3.8148376271780013,
+                  "y": 0.07837034761905665,
+                  "z": 1.954375784594348
+                },
+                {
+                  "x": 4.044717818358466,
+                  "y": 0.07981773465871816,
+                  "z": 2.0097571686763036
+                }
+              ],
+              "knees": [
+                {
+                  "x": 3.7816896191514573,
+                  "y": 0.45774499449877987,
+                  "z": 1.87080571375224
+                },
+                {
+                  "x": 4.0211909871561105,
+                  "y": 0.45698975159746646,
+                  "z": 1.9140094424439735
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 3.7605386350307857,
+                  "y": 1.0309702332775303,
+                  "z": 1.8164641482042425
+                },
+                {
+                  "x": 3.911918055948684,
+                  "y": 0.9949702332775302,
+                  "z": 1.7867947882084196
+                }
+              ],
+              "footMin": [
+                -5.551115123125783e-17,
+                5.551115123125783e-17
+              ],
+              "seatedMin": 0.755975802851083,
+              "top": 1.7131275934338732,
+              "pick": {
+                "x": 3.9199788244025173,
+                "y": 1.1893043929641842,
+                "z": 1.9361244311928993
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870769427193266,
+            "smileMaxM": 0.010728874795234478
+          },
+          {
+            "name": "seated-front",
+            "yaw": 0,
+            "eyeVisible": true,
+            "seatY": 0.42429872128045787,
+            "contact": {
+              "head": {
+                "x": 2.7217873443475757,
+                "y": 1.1702383758182315,
+                "z": 1.489572844192303
+              },
+              "eyes": {
+                "x": 2.7216881622264046,
+                "y": 1.238360217588447,
+                "z": 1.415972288839665
+              },
+              "hips": {
+                "x": 2.723280878941307,
+                "y": 0.5352987212804579,
+                "z": 1.5223984406416426
+              },
+              "ankles": [
+                {
+                  "x": 2.530029478269374,
+                  "y": 0.07837034761905665,
+                  "z": 1.0895343666563169
+                },
+                {
+                  "x": 2.7046604015306768,
+                  "y": 0.079817734658718,
+                  "z": 1.1795568118625273
+                }
+              ],
+              "knees": [
+                {
+                  "x": 2.526488798556192,
+                  "y": 0.4648625948180598,
+                  "z": 1.1407112785798663
+                },
+                {
+                  "x": 2.6901045447156133,
+                  "y": 0.460443459165813,
+                  "z": 1.0965384156930196
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 2.5808359199460824,
+                  "y": 0.5872987212804579,
+                  "z": 1.317006794621007
+                },
+                {
+                  "x": 2.8448654737040826,
+                  "y": 0.7232438631054936,
+                  "z": 1.2667842337237998
+                }
+              ],
+              "footMin": [
+                -5.551115123125783e-17,
+                -1.1102230246251565e-16
+              ],
+              "seatedMin": 0.42429872128045787,
+              "top": 1.362724443859545,
+              "pick": {
+                "x": 2.735797847125754,
+                "y": 0.8391807102191214,
+                "z": 1.5233307422325089
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870672392578256,
+            "smileMaxM": 0.010729016325019018
+          },
+          {
+            "name": "seated-lateral",
+            "yaw": 0,
+            "eyeVisible": true,
+            "seatY": 0.42429872128045787,
+            "contact": {
+              "head": {
+                "x": 2.7309414158063747,
+                "y": 1.1706146244228666,
+                "z": 1.4865872569846599
+              },
+              "eyes": {
+                "x": 2.7229393052454287,
+                "y": 1.239446267755085,
+                "z": 1.4140903052264455
+              },
+              "hips": {
+                "x": 2.732582731393607,
+                "y": 0.5352987212804579,
+                "z": 1.5205708963812425
+              },
+              "ankles": [
+                {
+                  "x": 2.530029478269374,
+                  "y": 0.07837034761905676,
+                  "z": 1.0895343666563166
+                },
+                {
+                  "x": 2.7046604015306768,
+                  "y": 0.07981773465871828,
+                  "z": 1.1795568118625273
+                }
+              ],
+              "knees": [
+                {
+                  "x": 2.534402420177751,
+                  "y": 0.4650494739054005,
+                  "z": 1.139213341537983
+                },
+                {
+                  "x": 2.6980102110040507,
+                  "y": 0.4603611229060723,
+                  "z": 1.0951626541624115
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 2.5808359199460824,
+                  "y": 0.5872987212804579,
+                  "z": 1.317006794621007
+                },
+                {
+                  "x": 2.8348621174217916,
+                  "y": 0.7192328597488966,
+                  "z": 1.2745102503989765
+                }
+              ],
+              "footMin": [
+                5.551115123125783e-17,
+                1.6653345369377348e-16
+              ],
+              "seatedMin": 0.42429872128045787,
+              "top": 1.3630452939523938,
+              "pick": {
+                "x": 2.7449971404841813,
+                "y": 0.8391833130857108,
+                "z": 1.5208071524226139
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870723139198304,
+            "smileMaxM": 0.010728944331523497
+          },
+          {
+            "name": "smile-front",
+            "yaw": -0.03157539159769666,
+            "eyeVisible": true,
+            "seatY": 0.42429872128045787,
+            "contact": {
+              "head": {
+                "x": 2.731796748400123,
+                "y": 1.171340891811066,
+                "z": 1.4903809072101624
+              },
+              "eyes": {
+                "x": 2.729495711243052,
+                "y": 1.247412051311081,
+                "z": 1.4250699522959884
+              },
+              "hips": {
+                "x": 2.7338860821684303,
+                "y": 0.5352987212804579,
+                "z": 1.520314825750147
+              },
+              "ankles": [
+                {
+                  "x": 2.530029478269374,
+                  "y": 0.0783703476190567,
+                  "z": 1.0895343666563169
+                },
+                {
+                  "x": 2.7046604015306768,
+                  "y": 0.07981773465871811,
+                  "z": 1.1795568118625273
+                }
+              ],
+              "knees": [
+                {
+                  "x": 2.5355126092588445,
+                  "y": 0.4650620113528041,
+                  "z": 1.1390051898269107
+                },
+                {
+                  "x": 2.6991176398263668,
+                  "y": 0.4603365503475867,
+                  "z": 1.0949720737228428
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 2.5808359199460824,
+                  "y": 0.5872987212804579,
+                  "z": 1.3170067946210071
+                },
+                {
+                  "x": 2.854000488448963,
+                  "y": 0.7373548835154405,
+                  "z": 1.2597288740769705
+                }
+              ],
+              "footMin": [
+                0,
+                0
+              ],
+              "seatedMin": 0.42429872128045787,
+              "top": 1.360483158591915,
+              "pick": {
+                "x": 2.7463284140431963,
+                "y": 0.839182880252494,
+                "z": 1.520740581838983
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870631110363417,
+            "smileMaxM": 0.010729005124164066
+          },
+          {
+            "name": "smile-side",
+            "yaw": -0.4921954322928007,
+            "eyeVisible": true,
+            "seatY": 0.42429872128045787,
+            "contact": {
+              "head": {
+                "x": 2.7362555794554564,
+                "y": 1.170651468185446,
+                "z": 1.5013563572449293
+              },
+              "eyes": {
+                "x": 2.7345530473599404,
+                "y": 1.2375234706786284,
+                "z": 1.4266377278511047
+              },
+              "hips": {
+                "x": 2.7348817170214685,
+                "y": 0.5352987212804579,
+                "z": 1.5201192123741605
+              },
+              "ankles": [
+                {
+                  "x": 2.530029478269374,
+                  "y": 0.07837034761905687,
+                  "z": 1.0895343666563169
+                },
+                {
+                  "x": 2.7046604015306768,
+                  "y": 0.07981773465871794,
+                  "z": 1.1795568118625273
+                }
+              ],
+              "knees": [
+                {
+                  "x": 2.536360855039758,
+                  "y": 0.4650693245500002,
+                  "z": 1.1388464826173121
+                },
+                {
+                  "x": 2.6999635075143162,
+                  "y": 0.46031562581459906,
+                  "z": 1.0948268688715443
+                }
+              ],
+              "wrists": [
+                {
+                  "x": 2.5808359199460824,
+                  "y": 0.5872987212804579,
+                  "z": 1.3170067946210071
+                },
+                {
+                  "x": 2.7804849901114377,
+                  "y": 0.6192987212804579,
+                  "z": 1.3165080139987566
+                }
+              ],
+              "footMin": [
+                1.6653345369377348e-16,
+                -1.6653345369377348e-16
+              ],
+              "seatedMin": 0.42429872128045787,
+              "top": 1.362939131424911,
+              "pick": {
+                "x": 2.7480079883292685,
+                "y": 0.8391078127081911,
+                "z": 1.5251877782086147
+              }
+            },
+            "vertices": 60829,
+            "belowFloor": 0,
+            "cores": 8,
+            "interiorVertices": 0,
+            "blinkMaxM": 0.010870759960057078,
+            "smileMaxM": 0.010728992186178583
+          }
+        ]
+      }
+    ],
+    "fixed": {
+      "gpu": [
+        0.690000057220459,
+        0.07500004768371582,
+        0.15000009536743164,
+        0.16499996185302734,
+        0.14499998092651367,
+        0.1550002098083496,
+        0.18499994277954102,
+        0.17499995231628418
+      ],
+      "cpu": [
+        119.60500001907349,
+        65.79500007629395,
+        72.15499997138977,
+        61.90000009536743,
+        57.02999997138977,
+        56.65499997138977,
+        57.37999987602234,
+        56.12999987602234
+      ],
+      "cpu-fast": [
+        41.579999923706055,
+        40.700000047683716,
+        46.519999980926514,
+        46.5550000667572,
+        41.875,
+        41.83999991416931,
+        40.890000104904175,
+        40.34999990463257
+      ]
+    }
+  },
+  "liveCatalogue": {
+    "site": "IKEA China",
+    "observedDateUTC": "2026-12-23",
+    "pagesRequested": 26,
+    "elapsedMs": 10958,
+    "found": 25,
+    "reported": 450,
+    "geometryInRange": 24,
+    "inferredHeightCount": 2,
+    "missingOrUnpriced": 0,
+    "bothDimensionsAndPrice": 24,
+    "skipped": 0,
+    "failed": 0,
+    "paginationVerified": false
+  }
+}

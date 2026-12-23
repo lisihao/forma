@@ -5,7 +5,8 @@ import { roomPanel, sourcePanel, limits } from './imports'
 import { priceOf, label, sizeOf, yuan } from './selection'
 import { button, close, el, group, help, notice, open, para, row, sub } from './ui'
 import { partLabel } from '../spatial/upholstery'
-import { worldPiece } from '../spatial/soft-parts'
+import { partRect, worldPiece } from '../spatial/soft-parts'
+import { assess } from '../spatial/floor'
 import { movable } from '../spatial/layout'
 import { readTrialIntent } from '../spatial/trial-intent'
 import { type GuideAction } from '../spatial/motion'
@@ -107,6 +108,24 @@ export function restorePiece(ui: UI) {
   ui.part = undefined
   ui.commit({ op: 'return', ...change })
 }
+/** Use the kernel's resolved world part and the same clearance margin as layout projection. */
+export function looseObstructions(ui: UI) {
+  const world = ui.session.world,
+    layout = world.state.layout,
+    room = ui.view.room
+  if (!room.route.length) return []
+  return layout.parts.flatMap((binding) => {
+    if (binding.host !== null) return []
+    const row = ui.view.rows.find((r) => r.id === binding.id)
+    if (!row) return []
+    const piece = world.kernel.piece(layout, binding)
+    const gap = assess({ ...room, obstacles: [] }, partRect(piece)).gap
+    const margin = gap - room.clearance / 2 - world.kernel.definition.uncertainty
+    return margin < -1e-9
+      ? [{ row, binding, margin, label: partLabel(world.kernel.model(row.item.key), binding.index) }]
+      : []
+  })
+}
 export function layoutPanel(ui: UI) {
   const focus = ui.focus(),
     room = ui.view.room,
@@ -160,6 +179,18 @@ export function layoutPanel(ui: UI) {
       ),
     ),
     help('拖动可以直接试错。自动建议仅在有限候选中搜索，采纳前复核占地、障碍和通道。'),
+    ...looseObstructions(ui)
+      .filter((v) => v.row.id === focus.id)
+      .map((v) =>
+        button(
+          '归位' + v.label,
+          () => {
+            ui.commit({ op: 'return', id: v.binding.id, index: v.binding.index })
+            close()
+          },
+          'choice',
+        ),
+      ),
     ...ui.view.rows.map((r) =>
       button(
         (r === focus ? '当前 · ' : '') + r.item.name + ' · ' + (r.fits && !r.loose ? '合规' : '有冲突'),
@@ -183,7 +214,7 @@ export function layoutPanel(ui: UI) {
   )
 }
 export function inspectAisle(ui: UI) {
-  const conflict = ui.view.rows.find((e) => !e.fits || e.loose)
+  const conflict = looseObstructions(ui)[0]?.row ?? ui.view.rows.find((e) => !e.fits || e.loose)
   if (conflict && conflict !== ui.view.focus) ui.commit({ op: 'focus', id: conflict.id })
   if (!ui.view.focus) return limits(ui)
   layoutPanel(ui)
@@ -267,7 +298,7 @@ export function guidePanel(ui: UI) {
         button('走近一点', () => invoke('come'), 'action', 'Footprints'),
         button('回到旁边', () => invoke('aside')),
       ),
-      ...(ui.view.focus ? [button('帮我看看哪里挡路', () => invoke('point'), 'choice')] : []),
+      button('帮我看看哪里挡路', () => invoke('point'), 'choice'),
     )
   nodes.push(
     sub('看看她的反应'),
@@ -347,7 +378,7 @@ export function prompts(ui: UI) {
     '告诉 Forma 你想做什么',
     ask(brief),
     ask('请林岚坐到这张沙发上'),
-    ask('找出挡路的地方'),
+    ask('请带我看看哪里挡路'),
     ask('把沙发往左移 25 厘米'),
     button('做一个能记住布局的新工具', () => toolPanel(ui), 'choice', 'Sparkles'),
     button('从网页带来新的商品', () => sourcePanel(ui), 'choice', 'Globe2'),
@@ -412,7 +443,11 @@ export function request(ui: UI, raw: string) {
     return
   }
   if (/^(?:介绍一下|介绍这款|看价格|多少钱)[？。！]?$/.test(text)) return speakProduct(ui)
-  if (/^(?:找出挡路的地方|指出挡路的地方|挡路了吗|通道怎么样)[？。！]?$/.test(text))
+  if (
+    /^(?:请)?(?:带我|帮我)?(?:看看|看一下|找出|指出)?(?:哪里挡路|挡路的地方|挡路了吗|通道怎么样)[？。！]?$/.test(
+      text,
+    )
+  )
     return ui.agent('point')
   if (/^(?:购物车|购物篮|清单)$/.test(text)) return basket(ui)
   if (/^(?:放入|加入|添加到)(?:购物篮|购物车)$/.test(text))

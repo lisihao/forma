@@ -36,7 +36,12 @@ const events = {
   change: '每次场景变更后',
 }
 const anchors = { wall: '墙上', floor: '地上', object: '物件旁' }
-const operations = { remember: '保存不同布局', propose: '建议可行位置', show: '显示计算结果' }
+const operations = {
+  remember: '保存不同布局',
+  propose: '建议可行位置',
+  show: '显示计算结果',
+  deny: '阻止不符合条件的操作',
+}
 export const samples = [
   '每次移动家具后，如果通道通畅，把最近三个不同布局保存在墙上，点击可恢复',
   '移动后如果挡路，在地上建议额外让出10厘米的最近位置',
@@ -75,7 +80,9 @@ const describe = (tool: Tool) => [
   row('显示在', anchors[tool.anchor]),
   tool.action === 'remember'
     ? row('保留上限', tool.limit + ' 个不同布局')
-    : row('计算', tool.value + ' ' + tool.unit),
+    : tool.action === 'deny'
+      ? row('拒绝原因', tool.reason!)
+      : row('计算', tool.value + ' ' + tool.unit),
 ]
 function metadata(receipt: Receipt) {
   const u = receipt.usage
@@ -259,7 +266,9 @@ export async function author(ui: UI, prompt: string, source: 'rule' | 'model' | 
           ? fmt(example, tool)
           : tool.action === 'remember'
             ? '下一次匹配时记录'
-            : '额外预留 ' + example + ' cm'
+            : tool.action === 'deny'
+              ? tool.reason!
+              : '额外预留 ' + example + ' cm'
     const approve = button(
       '安装到房间',
       () => {
@@ -388,7 +397,8 @@ export function toolsOnStage(ui: UI) {
         b.append(thumbnail(ui, layout))
         node.append(b)
       })
-    } else if (inst.reading !== undefined) {
+    } else if (t.action === 'deny') node.append(help(t.reason!))
+    else if (inst.reading !== undefined) {
       if (t.action === 'propose' && inst.subject) {
         node.append(
           button(
@@ -456,10 +466,16 @@ export function ledger(ui: UI) {
   jump.href = './workshop.html'
   jump.target = '_blank'
   jump.rel = 'noopener'
+  const studio = el('a', '用一句话创建新的三维应用 ↗')
+  studio.href = './studio.html'
+  studio.target = '_blank'
+  studio.rel = 'noopener'
   open(
     '框架与开销',
     el('p', stats.backend === 'gpu' ? 'WebGL 2 · SDF' : 'CPU / Wasm · SDF', 'lead'),
-    ...(location.protocol === 'file:' ? [help('开发体验包提供独立的空间应用开发台。')] : [jump]),
+    ...(location.protocol === 'file:'
+      ? [help('开发体验包提供独立的空间应用开发台。')]
+      : [studio, jump]),
     help('这次打开页面以来的实际记录。移动、选取、换垫、求解和已安装工具都在框架里执行。'),
     row('房间首帧', round(ui.ready - ui.start) + ' ms'),
     row('最近一帧', round(stats.latestMs ?? 0) + ' ms'),

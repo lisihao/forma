@@ -1,0 +1,30 @@
+Forma 空间应用体验包
+
+先看 Forma-Studio.mp4，再用 Chrome 或 Edge 打开任意一份 HTML。
+无需安装、不联网、不访问账号。每份都是可操作的应用，关掉页面后重新打开会回到打包时的状态。
+可在右上角的文件菜单另存 JSON。
+
+01-Mixing.html · 从输入到求解
+拖动热水或冷水液面，右边的容器会重新计算温度。
+试用最优解并采用。把容器初温由 20 改为 60 °C，再试一次。
+两次热水和冷水的最优组合分别为 4 + 4 kg 和 2 + 4 kg。
+
+02-Print.html · 让两个约束同时生效
+点数量标签，试试小幅 15 份、套印 0 份，再换成 0 份和 15 份。观察哪一项资源超限。
+先试用 80 分的候选并采用。把套印积分改到 7 分，重新求解，再试用 98 分的候选。
+可以取消、撤销，或直接打开 03-Print-Revised.html 检查带有新验例的版本。
+
+04-Library.html · 在空间里办理流转
+把两本书移入“借出”。再拖第三本，查看容量如何限制移动。
+
+05-Energy.html · 将数据变成可操作的物件
+拖动建筑改变摆位，点击标签修改数值，观察合计与标红。试试重排与撤销。
+
+要用几句话创建新的应用，需要另一个开发包 Forma-SDK.zip。
+解压后在 Forma-SDK 目录运行 node start.mjs，用浏览器打开终端显示的 Studio 地址。
+需要 Node.js 22.14 或更高版本。本机模型是可选能力，使用 node start.mjs --offline 可只用规则。
+导入自己的静态 GLB 请选择 Objects。想做商品试摆、拆靠垫和让导购指出障碍，请选择 Home。
+实验输入和商品价格仅用于演示。
+
+公开源码 https://github.com/lisihao/forma
+开发和验证 https://github.com/lisihao/forma/blob/main/docs/studio-validation.md

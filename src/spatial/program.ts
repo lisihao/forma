@@ -10,7 +10,7 @@ export const toolSchema = z.strictObject({
     .regex(/^[^\x00-\x1f\x7f]+$/),
   event: z.enum(['move', 'drop', 'basket', 'change']),
   when: z.string().trim().min(1).max(256),
-  action: z.enum(['remember', 'show', 'propose']),
+  action: z.enum(['remember', 'show', 'propose', 'deny']),
   value: z.string().trim().min(1).max(256),
   unit: z
     .string()
@@ -21,6 +21,14 @@ export const toolSchema = z.strictObject({
   includeInitial: z.boolean().optional(),
   distinctBy: z.enum(['layout', 'positions']).optional(),
   capture: z.enum(['layout', 'placement']).optional(),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .regex(/^[^\x00-\x1f\x7f]+$/)
+    .optional(),
+  scope: z.strictObject({ key: z.string().min(1).max(4096) }).optional(),
 })
 export type Tool = z.infer<typeof toolSchema>
 export type Facts = Readonly<Record<string, number>>
@@ -73,6 +81,10 @@ export function compileTool(input: unknown, custom: Units = {}) {
   if (!draft.success)
     throw Error('工具缺少必要字段或超出限制 · ' + draft.error.issues[0].path.join('.'))
   const t = draft.data
+  if (t.action === 'deny' && (!t.reason || t.value !== '0' || t.unit !== '' || t.limit !== 1))
+    throw Error('拒绝规则需要原因，且 value 为 0、unit 为空、limit 为 1')
+  if (t.action !== 'deny' && (t.reason !== undefined || t.scope !== undefined))
+    throw Error('只有拒绝规则可以指定原因和作用对象')
   const vars = { ...units, ...custom }
   for (const key of Object.keys(custom)) {
     if (

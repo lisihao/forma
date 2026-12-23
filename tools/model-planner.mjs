@@ -17,17 +17,31 @@ const variableName = (s) =>
   !Object.hasOwn(Object.prototype, s) &&
   !['constructor', 'prototype'].includes(s)
 const lx = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 800
-const toolVariables = new Set(['clear', 'margin', 'width', 'depth', 'price', 'budget', 'total', 'count', 'items', 'x', 'z'])
+const toolVariables = new Set([
+  'clear',
+  'margin',
+  'width',
+  'depth',
+  'price',
+  'budget',
+  'total',
+  'count',
+  'items',
+  'x',
+  'z',
+])
 const toolExpression = (text, comparison = false) => {
   if (!clean(text, 256)) return false
   const tokens = text.match(/(?:\d+(?:\.\d+)?|[A-Za-z][A-Za-z0-9_]*|>=|<=|==|!=|[()+*/<>-])/g) || []
   if (tokens.join('') !== text.replace(/\s/g, '')) return false
-  return tokens.every((token) => !/^[A-Za-z]/.test(token) || toolVariables.has(token)) &&
+  return (
+    tokens.every((token) => !/^[A-Za-z]/.test(token) || toolVariables.has(token)) &&
     (comparison || !tokens.some((token) => /^(?:>=|<=|==|!=|>|<)$/.test(token)))
+  )
 }
 export function validateModelInput(v) {
   if (!record(v) || !clean(v.prompt, 500)) throw Error('请求格式无效')
-  if (v.mode === 'tool' && only(v, ['mode', 'prompt'])) return v
+  if (['tool', 'scene', 'experiment', 'lanes'].includes(v.mode) && only(v, ['mode', 'prompt'])) return v
   if (v.mode === 'targets' && only(v, ['mode', 'prompt', 'left', 'right']) && lx(v.left) && lx(v.right))
     return v
   if (
@@ -49,6 +63,19 @@ export function validateModelInput(v) {
     return v
   throw Error('请求格式无效')
 }
+// An echoed named equation is still untrusted data. The composer resolves
+// names from measured inputs and checks dimensions before compiling it.
+function sceneFormulaAllowed(value, prompt) {
+  if (/^[a-zA-Z0-9_+*/().,\s-]+$/.test(value)) return true
+  if (!/^[\p{Script=Han}a-zA-Z0-9_+*/×÷().\s-]+$/u.test(value) || typeof prompt !== 'string')
+    return false
+  const original = prompt
+    .normalize('NFKC')
+    .match(/(?:公式|表达式|算式)(?:改成|改为|为|是)?\s*[:=]?\s*([^,;。!?]+)/u)?.[1]
+  const normalized = (s) => s.replace(/\s+/g, '').replaceAll('×', '*').replaceAll('÷', '/')
+  return !!original && /\p{Script=Han}/u.test(original) && normalized(original) === normalized(value)
+}
+
 export function validateModelResult(v, input) {
   if (!record(v) || typeof v.available !== 'boolean') throw Error('模型回执无效')
   if ('error' in v) {
@@ -65,7 +92,67 @@ export function validateModelResult(v, input) {
     return v
   }
   if (!v.available || !usageValid(v.usage)) throw Error('模型用量无效')
-  if (input.mode === 'targets') {
+  if (input.mode === 'lanes') {
+    const l = v.lanes
+    if (
+      !only(v, ['available', 'usage', 'lanes']) ||
+      !record(l) ||
+      !only(l, ['title', 'lanes', 'names']) ||
+      !clean(l.title, 48) ||
+      !Array.isArray(l.lanes) ||
+      l.lanes.length < 2 ||
+      l.lanes.length > 4 ||
+      !Array.isArray(l.names) ||
+      !l.names.length ||
+      l.names.length > 6 ||
+      !l.lanes.concat(l.names).every((name) => clean(name, 48))
+    )
+      throw Error('分区应用草案无效')
+  } else if (input.mode === 'scene' || input.mode === 'experiment') {
+    const result = v[input.mode]
+    if (!only(v, ['available', 'usage', input.mode]) || !record(result) || !clean(result.title, 64))
+      throw Error('缺少可预览的应用名称')
+    if (input.mode === 'scene') {
+      if (
+        !only(result, ['title', 'style', 'layout', 'metric', 'unit', 'items', 'readout', 'formula']) ||
+        !['row', 'arc', 'grid'].includes(result.layout) ||
+        !['tower', 'vessel', 'stack', 'grove', 'exhibit'].includes(result.style) ||
+        !clean(result.metric, 40) ||
+        !clean(result.unit, 12, true) ||
+        !clean(result.readout, 48) ||
+        !clean(result.formula, 256) ||
+        !sceneFormulaAllowed(result.formula, input.prompt) ||
+        !Array.isArray(result.items) ||
+        !result.items.length ||
+        result.items.length > 8 ||
+        !result.items.every(
+          (item) =>
+            record(item) &&
+            only(item, ['name', 'amount']) &&
+            clean(item.name, 48) &&
+            Number.isFinite(item.amount) &&
+            Math.abs(item.amount) <= 1e9,
+        )
+      )
+        throw Error('场景物件或公式无效')
+    } else if (
+      !only(result, ['title', 'plan', 'labels']) ||
+      !record(result.labels) ||
+      !record(result.plan) ||
+      !only(result.plan, ['variables', 'inputs', 'objective', 'constraints']) ||
+      !record(result.plan.variables) ||
+      !record(result.plan.inputs) ||
+      !record(result.plan.objective) ||
+      !Array.isArray(result.plan.constraints) ||
+      result.plan.constraints.length > 16 ||
+      Object.keys(result.plan.variables).length < 1 ||
+      Object.keys(result.plan.variables).length > 3 ||
+      Object.keys(result.plan.inputs).length > 32 ||
+      Object.entries(result.labels).some(([k, s]) => !variableName(k) || !clean(s, 48))
+    )
+      throw Error('建模草案格式无效')
+    // Deep dimensional and expression checks are shared with the offline SDK before preview.
+  } else if (input.mode === 'targets') {
     if (
       !only(v, ['available', 'usage', 'targets']) ||
       !record(v.targets) ||
@@ -77,17 +164,26 @@ export function validateModelResult(v, input) {
   } else if (input.mode === 'tool') {
     const t = v.tool
     if (
-      !only(v, ['available', 'usage', 'tool']) || !record(t) ||
+      !only(v, ['available', 'usage', 'tool']) ||
+      !record(t) ||
       !only(t, ['title', 'event', 'when', 'action', 'value', 'unit', 'limit', 'anchor']) ||
-      !clean(t.title, 48) || !['move', 'drop', 'basket', 'change'].includes(t.event) ||
-      !toolExpression(t.when, true) || !['remember', 'show', 'propose'].includes(t.action) ||
-      !clean(t.value, 256) || !clean(t.unit, 12, true) ||
-      !Number.isInteger(t.limit) || t.limit < 1 || t.limit > 6 ||
+      !clean(t.title, 48) ||
+      !['move', 'drop', 'basket', 'change'].includes(t.event) ||
+      !toolExpression(t.when, true) ||
+      !['remember', 'show', 'propose'].includes(t.action) ||
+      !clean(t.value, 256) ||
+      !clean(t.unit, 12, true) ||
+      !Number.isInteger(t.limit) ||
+      t.limit < 1 ||
+      t.limit > 6 ||
       !['wall', 'object', 'floor'].includes(t.anchor)
-    ) throw Error('模型工具草案无效')
-    if ((t.action === 'remember' && (t.value !== '0' || t.unit !== '')) ||
-        (t.action === 'show' && (t.limit !== 1 || !toolExpression(t.value))) ||
-        (t.action === 'propose' && (t.unit !== 'cm' || t.limit !== 1 || !/^\d+(?:\.\d+)?$/.test(t.value))))
+    )
+      throw Error('模型工具草案无效')
+    if (
+      (t.action === 'remember' && (t.value !== '0' || t.unit !== '')) ||
+      (t.action === 'show' && (t.limit !== 1 || !toolExpression(t.value))) ||
+      (t.action === 'propose' && (t.unit !== 'cm' || t.limit !== 1 || !/^\d+(?:\.\d+)?$/.test(t.value)))
+    )
       throw Error('模型工具动作无效')
   } else {
     const r = v.relation

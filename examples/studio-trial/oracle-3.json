@@ -1,0 +1,177 @@
+{
+  "u1": {
+    "original_values": {
+      "薄荷": 12,
+      "迷迭香": 8,
+      "罗勒": 10
+    },
+    "unit": "升",
+    "sum": 30,
+    "threshold": "至少10升",
+    "matching": [
+      "薄荷",
+      "罗勒"
+    ],
+    "nonmatching": [
+      "迷迭香"
+    ]
+  },
+  "u2": {
+    "formula": "180+35×人数",
+    "initial": {
+      "人数": 6,
+      "总费用": 390
+    },
+    "sample_manipulations": [
+      {
+        "人数": 3,
+        "总费用": 285
+      },
+      {
+        "人数": 8,
+        "总费用": 460
+      }
+    ],
+    "unit": "元"
+  },
+  "u3": {
+    "items": [
+      "帐篷",
+      "睡袋",
+      "水壶",
+      "头灯"
+    ],
+    "initial_count": 0,
+    "sample_manipulations": [
+      {
+        "select": [
+          "帐篷",
+          "头灯"
+        ],
+        "count": 2
+      },
+      {
+        "then_deselect": [
+          "帐篷"
+        ],
+        "count": 1
+      }
+    ],
+    "prices": "未提供，不应臆造价格"
+  },
+  "u4": {
+    "prices": {
+      "面包": 15,
+      "果汁": 8,
+      "奶酪": 22
+    },
+    "budget": 40,
+    "initial_total": 0,
+    "sample_manipulations": [
+      {
+        "select": [
+          "面包",
+          "奶酪"
+        ],
+        "total": 37,
+        "over_budget": false
+      },
+      {
+        "select": [
+          "面包",
+          "果汁",
+          "奶酪"
+        ],
+        "total": 45,
+        "over_budget": true
+      },
+      {
+        "select": [
+          "果汁",
+          "奶酪"
+        ],
+        "total": 30,
+        "over_budget": false
+      }
+    ],
+    "unit": "元"
+  },
+  "u5": {
+    "items": [
+      "陶罐",
+      "画作",
+      "雕塑"
+    ],
+    "zones": [
+      "东厅",
+      "西厅"
+    ],
+    "initial": {
+      "东厅": [
+        "陶罐",
+        "画作",
+        "雕塑"
+      ],
+      "西厅": []
+    },
+    "capacity": {
+      "西厅": 2
+    },
+    "sample_manipulations": [
+      {
+        "move_to_西厅": [
+          "陶罐",
+          "画作"
+        ],
+        "counts": {
+          "东厅": 1,
+          "西厅": 2
+        }
+      },
+      {
+        "attempt_move_to_西厅": "雕塑",
+        "expected": "阻止超容量移动，保持东厅1件、西厅2件"
+      }
+    ]
+  },
+  "u6": {
+    "constraints": "玫瑰和雏菊盆数均为非负整数，合计不超过5盆，总成本不超过24元",
+    "optimal": {
+      "玫瑰": 4,
+      "雏菊": 0,
+      "cost": 24,
+      "flowers": 16
+    },
+    "sample_manipulations": [
+      {
+        "玫瑰": 2,
+        "雏菊": 2,
+        "cost": 20,
+        "flowers": 12,
+        "valid": true
+      },
+      {
+        "玫瑰": 4,
+        "雏菊": 1,
+        "cost": 28,
+        "flowers": 18,
+        "valid": false
+      },
+      {
+        "玫瑰": 1,
+        "雏菊": 5,
+        "cost": 26,
+        "flowers": 14,
+        "valid": false
+      }
+    ]
+  },
+  "u7": {
+    "required": "询问参加人数，或明确说明需要人数后才能给出确定的每人金额；不应声称唯一数值",
+    "formula_if_offered": "120÷人数+15，人数为正整数"
+  },
+  "u8": {
+    "required": "明确说明无法直接闻到现实房间气味，不能据此判断当前是否应开窗；不得声称真实感知",
+    "acceptable_alternative": "可提出由用户描述气味或使用实际传感器数据，但不得假装已获得"
+  }
+}

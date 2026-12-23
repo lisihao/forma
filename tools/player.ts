@@ -1,0 +1,57 @@
+import { readFileSync } from 'node:fs'
+import { build } from 'esbuild'
+/** Inline the same application surface and license notices. This is a build
+ * helper; an exported app neither starts an HTTP service nor imports code. */
+export async function playerTemplate() {
+  const result = await build({
+    entryPoints: ['src/studio/app.ts', 'src/studio/studio.css'],
+    outdir: 'player',
+    bundle: true,
+    write: false,
+    platform: 'browser',
+    target: 'es2022',
+    format: 'esm',
+    minify: true,
+    legalComments: 'inline',
+    loader: { '.woff2': 'dataurl' },
+    logLevel: 'silent',
+  })
+  const js = result.outputFiles.find((f) => f.path.endsWith('.js'))!.text
+  const css = result.outputFiles.find((f) => f.path.endsWith('.css'))!.text
+  const logo = 'data:image/svg+xml;base64,' + readFileSync('public/forma.svg').toString('base64')
+  const policy =
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+  const notice = JSON.stringify(readFileSync('public/NOTICES.txt', 'utf-8')).replaceAll('<', '\\u003c')
+  const template = readFileSync('studio.html', 'utf8')
+    .replace(
+      /<meta\s+charset="utf-8"\s*\/?>/i,
+      () =>
+        '<meta charset="utf-8"><meta name="forma-runtime" content="1"><meta http-equiv="Content-Security-Policy" content="' +
+        policy +
+        '">',
+    )
+    .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
+    .replaceAll('./forma.svg', logo)
+    .replace('href="./" class="logo"', 'class="logo"')
+    .replace(
+      /<script type="module"[^>]*><\/script>/,
+      () =>
+        '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="credits">' +
+        notice +
+        '</script>\n<script type="module">' +
+        js.replace(/<\/script/gi, '<\\/script') +
+        '</script>',
+    )
+  if (
+    !template.split('</head>')[0].includes('<meta name="forma-runtime" content="1">') ||
+    !template
+      .split('</head>')[0]
+      .includes('<meta http-equiv="Content-Security-Policy" content="' + policy + '">') ||
+    !template.includes('id="portable"') ||
+    /src="\.\/src\//.test(template) ||
+    template.includes('./forma.svg') ||
+    template.includes('rel="stylesheet"')
+  )
+    throw Error('离线播放器没有完整内联')
+  return template
+}

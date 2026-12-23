@@ -34,6 +34,7 @@ import {
   guidePanel,
   inspectAisle,
   layoutPanel,
+  looseObstructions,
   more,
   onFloor,
   parts,
@@ -62,6 +63,7 @@ let dialogueTimer = 0
 let order = 0
 let drawId = 0
 let lastPhase = ''
+let guidance: { revision: number; message: string; spoken: boolean } | undefined
 let firstPerson = true
 type Entrance = {
   stage: SpatialStage
@@ -91,6 +93,7 @@ const quiet = () => {
   narrator.cancel()
   ui?.stage?.hush()
   hide('dialogue')
+  if (guidance?.spoken && ui?.stage?.motion?.phase === 'standing') guidance = undefined
 }
 function draw(motion = false) {
   if (ui.mode === 'list') return
@@ -107,11 +110,14 @@ function syncGeometry() {
   const geometry = JSON.stringify([
     l.objects.map((o) => [o.id, o.pose]),
     l.parts,
+    ui.view.room,
+    ui.session.home.error,
     ui.session.home.photo,
   ])
   if (geometry !== lastGeometry) {
     if (lastGeometry) {
       quiet()
+      guidance = undefined
       cancelEntrance()
     }
     lastGeometry = geometry
@@ -251,6 +257,11 @@ function cancelPreview() {
 }
 function commit(c: Change | Review) {
   const world = current()
+  if (guidance) {
+    guidance = undefined
+    quiet()
+    layoutRevision++ // invalidate the guide timeline even when non-geometric facts change
+  }
   const review = 'after' in c ? c : world.preview(c)
   world.adopt(review)
   clearNotice()
@@ -266,6 +277,8 @@ function show(mode: SiteView) {
   if (mode === 'face' && !ui.stage.person) throw Error('导购还没有准备好')
   if (mode === 'inspect' && !ui.view.focus) throw Error('请先试摆一件商品')
   cancelEntrance()
+  if (guidance) layoutRevision++
+  guidance = undefined
   clearNotice()
   pending = undefined
   panelLocked(false)
@@ -299,6 +312,11 @@ function choose(key: string) {
   if (f.status === 'unpriced') notice('这款商品价格或币种待核实，不能加入购物篮')
 }
 function confirm(review: Review) {
+  if (guidance) {
+    guidance = undefined
+    quiet()
+    layoutRevision++
+  }
   if (ui.mode !== 'room' && ui.mode !== 'plan') ui.show('room')
   ui.part = undefined
   pending = review
@@ -347,6 +365,19 @@ function motionUpdate(frame: MotionFrame) {
   if (lastPhase !== frame.phase) {
     const prev = lastPhase
     lastPhase = frame.phase
+    if (frame.phase === 'pointing' && guidance && !guidance.spoken) {
+      const known = guidance
+      known.spoken = true
+      queueMicrotask(() => {
+        if (
+          guidance === known &&
+          current().revision === known.revision &&
+          ui.stage.motion?.phase === 'pointing'
+        )
+          speak(known.message, 'concerned')
+      })
+    }
+    if (frame.phase === 'standing' && guidance?.spoken && $('dialogue').hidden) guidance = undefined
     if (prev === 'sitting' && frame.phase === 'seated' && frame.target) {
       const known = frame.target
       queueMicrotask(() => {
@@ -377,14 +408,22 @@ function resumeEntrance() {
 }
 function guideAct(action: Parameters<UI['agent']>[0], owner?: number) {
   cancelEntrance()
+  guidance = undefined
   if (ui.mode !== 'room') ui.show('room')
   if (!ui.visible) ui.present(true)
   quiet()
-  const conflict = ui.view.rows.find((r) => !r.fits || r.loose)
-  const subject = action === 'point' && conflict ? conflict : ui.view.focus
+  const loose = action === 'point' ? looseObstructions(ui)[0] : undefined
+  const conflict = ui.view.rows.find((r) => r.blocked)
+  if (action === 'point' && !loose && !conflict) {
+    speak('当前家具和地上部件没有发现侵入预留通道。房间的固定障碍仍需另外检查。', 'explain')
+    return
+  }
+  const subject = action === 'point' ? (loose?.row ?? conflict) : ui.view.focus
+  const plannedAction = loose ? (`point-part:${loose.binding.index}` as const) : action
   if (!subject && action === 'sit') throw Error('房间里还没有可试坐的沙发')
   const target = owner ?? subject?.actor.owner ?? 1
-  if (ui.stage.frame?.revision === drawId && ui.stage.motion) return performAction(action, target)
+  if (ui.stage.frame?.revision === drawId && ui.stage.motion)
+    return performAction(plannedAction, target)
   // CPU frames and the first skinned asset can arrive independently. A
   // single intent survives their order, but never a scene change or a retry.
   const timer = window.setTimeout(() => {
@@ -392,7 +431,7 @@ function guideAct(action: Parameters<UI['agent']>[0], owner?: number) {
     notice('导购还没有就绪，这次指令未执行', true)
   }, 12000)
   entrance = {
-    action,
+    action: plannedAction,
     owner: target,
     stage: ui.stage,
     frame: drawId,
@@ -401,20 +440,42 @@ function guideAct(action: Parameters<UI['agent']>[0], owner?: number) {
   }
 }
 function performAction(action: Parameters<UI['agent']>[0], owner: number) {
-  ui.stage.act(action, owner)
-  if (action === 'point') {
-    const conflict = ui.view.rows.find((r) => !r.fits || r.loose)
-    const subject = conflict ?? ui.view.focus
-    const msg = conflict
-      ? itemName(ui.choice(conflict.item.key).item) +
-        (conflict.blocked
-          ? ' 侵入通道约 ' + Math.max(1, -cm(conflict.margin)) + ' 厘米。'
-          : ' 的占地或部件有冲突。') +
-        '点通道标记可以看调整建议。'
-      : '目前没有发现占地冲突。' +
-        (subject ? '这件离通道边线还有约 ' + cm(subject.margin) + ' 厘米的余量。' : '')
-    speak(msg, conflict ? 'concerned' : 'explain')
+  if (action === 'point' || action.startsWith('point-part:')) {
+    const part = action === 'point' ? undefined : Number(action.slice('point-part:'.length))
+    const loose =
+      part === undefined
+        ? undefined
+        : looseObstructions(ui).find((v) => v.row.actor.owner === owner && v.binding.index === part)
+    const conflict =
+      part === undefined ? ui.view.rows.find((r) => r.actor.owner === owner && r.blocked) : loose?.row
+    if (!conflict) return speak('布局已变化，请重新检查通道。', 'explain')
+    const item = itemName(ui.choice(conflict.item.key).item)
+    const matches = ui.view.rows.filter((r) => r.item.key === conflict.item.key)
+    const name = matches.length > 1 ? '第 ' + (matches.indexOf(conflict) + 1) + ' 件 ' + item : item
+    const label = loose ? name + '的' + loose.label : name
+    const margin = loose?.margin ?? conflict.margin
+    const message =
+      label +
+      ' 侵入预留通道约 ' +
+      Math.max(1, -cm(margin)) +
+      ' 厘米（含测量误差）。' +
+      (loose ? '点通道标记，可以手动将这件部件归位。' : '点通道标记可以查看摆位建议，采纳前由你确认。')
+    try {
+      ui.stage.act(action, owner)
+    } catch (error) {
+      return speak(
+        label +
+          '侵入预留通道，暂时无法指示：' +
+          errorText(error) +
+          '。' +
+          (loose ? '点通道标记可以手动归位。' : ''),
+        'concerned',
+      )
+    }
+    guidance = { revision: current().revision, message, spoken: false }
+    return
   }
+  ui.stage.act(action, owner)
 }
 async function startPerson(s: SpatialStage) {
   try {
@@ -486,6 +547,12 @@ async function mount(session: RoomSession) {
     show,
     preview(review) {
       if (pending) return
+      if (guidance) {
+        guidance = undefined
+        quiet()
+        layoutRevision++
+        if (ui.stage.motion) safely(() => ui.stage.act('stop', 0))
+      }
       ui.view = current().project(review?.after)
       priceTag(ui)
       draw(!!review)
@@ -512,7 +579,10 @@ async function mount(session: RoomSession) {
       else quiet()
     },
     present(visible) {
-      if (!visible) cancelEntrance()
+      if (!visible) {
+        cancelEntrance()
+        guidance = undefined
+      }
       ui.visible = visible
       if (!visible && ui.mode === 'face') ui.show('room')
       if (visible && !stage.assets) void startPerson(stage)

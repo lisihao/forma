@@ -1,0 +1,6 @@
+{
+  "variables": {"panels":{"unit":"1","min":0,"max":5,"step":1},"batteries":{"unit":"1","min":0,"max":4,"step":1}},
+  "inputs": {"yieldPerPanel":{"unit":"kWh","value":2},"capacityPerBattery":{"unit":"kWh","value":3},"demand":{"unit":"kWh","value":6},"panelCost":{"unit":"USD","value":4},"batteryCost":{"unit":"USD","value":5}},
+  "objective":{"direction":"min","formula":"panels * panelCost + batteries * batteryCost","unit":"USD"},
+  "constraints":["panels * yieldPerPanel >= demand","batteries * capacityPerBattery >= demand"]
+}

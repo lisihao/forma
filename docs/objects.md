@@ -1,0 +1,18 @@
+# Forma Objects
+
+`objects.html` is a browser-based assembly scene built on `importGlb`, `AssetSession`, and `mountAssetView`. It loads the two same-origin, generated sample GLBs and displays two instances of one article. Their price is an explicitly labelled demonstration price of ¥1,299 each, not a merchant offer. The three position helpers first put the second instance's left speaker on the floor, then attach the first instance's left speaker to the vacant position, and finally move the supporting instance. The interface shows the owner and current support separately; attachment does not transfer ownership or price. Direct pointer dragging and Shift-dragging the root use the same session changes.
+
+Version 2 has reordered nodes and materials and retains the stable part identities and proxy specifications. The preview is a separately validated Workspace copy, and does not commit any change. The user can adopt or reject it; adoption participates in undo and redo. `AssetSession.previewWorkspace` checks that the preview is current and returns an isolated copy; changing that copy cannot write to the session. The page disables edits while an import or revision preview is pending and discards stale asynchronous results.
+
+The local-file control reads chosen files locally; it does not upload them. A supported GLB can preview an update to the current article or replace the whole in-memory scene with a new single article using the entered price. New scene replaces current history. A reload discards the current scene and local data. Static GLB restrictions, stable identifiers, resource limits and conservative box-proxy limitations are described in [asset-import.md](asset-import.md). Missing identity, unsupported features, and incompatible stable part specifications are reported and preserve the current scene. A file missing unique identities offers an explicit **仅此文件新建** action. This creates a new isolated session whose part keys contain the exact file SHA-256 digest and node index; existing authored keys are not inherited. A missing role is treated as a fixed frame in this mode, while an invalid declared role is rejected. Isolated sessions do not permit asset updates, including from the same filename or a modified or reordered file. Choosing a different file invalidates an in-flight read or isolated creation. Normal updates still require explicit persistent source identities and compatible proxies. Resources are not downloaded from arbitrary URLs.
+
+For development, start Vite with `npx vite --host 127.0.0.1 --port 5527 --strictPort`, then run `FORMA_URL=http://127.0.0.1:5527/ node tools/objects-check.mjs`. The check uses local Chrome through Playwright at desktop and phone sizes and with GPU disabled. It covers the sample assembly and owner/support display, move-follow, revision reject/adopt/undo/redo, file failures, explicit file-only creation, concurrent file replacement, stale completion, and local creation. The desktop path also performs an actual pointer drag. `npx tsx --test tests/asset-preview.test.ts tests/asset-revisions.test.ts tests/asset-glb.test.ts tests/asset-view.test.ts` checks the underlying session, importer and geometry. Browser screenshots are written to the system temporary directory. These checks do not prove support for arbitrary GLB features or browser/GPU combinations.
+
+
+## 现场验收
+
+![两台带投影标识的唱机，分别标为甲、乙](studio-assembly.jpg)
+
+运行 `npm run test:objects` 会执行普通装配和部件身份两套检查。第二套在同一显示版本里，用镜头掠过两个同名音箱，点击后方音箱中心的投影坐标，确认前方音箱收到点击。随后检查触摸取消、借用、宿主移动、旧操作迟到、换序、撤销、恢复与价格。只读诊断入口由 `?diagnostics` 显式打开。
+
+两版原创建模文件约 181 KB。每台由 27 个图元批次组成，共 5,180 个三角形。桌面上拖动空白处旋转，按住 Shift 移动整机。使用“导入 GLB”可以让键盘焦点直接进入本地文件选择。新建和换版的价格与身份规则不同，先检查提示再确认。

@@ -1,0 +1,150 @@
+{
+  "kind": "experiment",
+  "plan": {
+    "title": "版画工作室 · 活动安排",
+    "labels": {
+      "small": "小幅拓印（份）",
+      "double": "双层套印（份）",
+      "smallTime": "小幅每份工时 3 分钟",
+      "doubleTime": "双层每份工时 5 分钟",
+      "smallPaper": "小幅每份纸张 2 张",
+      "doublePaper": "双层每份纸张 1 张",
+      "smallScore": "小幅每份 4 积分",
+      "doubleScore": "双层每份积分（原 5，新 7）",
+      "timeLimit": "工时上限 70 分钟",
+      "paperLimit": "纸张上限 28 张"
+    },
+    "plan": {
+      "variables": {
+        "small": {
+          "unit": "count",
+          "min": 0,
+          "max": 20,
+          "step": 1
+        },
+        "double": {
+          "unit": "count",
+          "min": 0,
+          "max": 20,
+          "step": 1
+        }
+      },
+      "inputs": {
+        "smallTime": {
+          "unit": "min/count",
+          "value": 3
+        },
+        "doubleTime": {
+          "unit": "min/count",
+          "value": 5
+        },
+        "smallPaper": {
+          "unit": "sheet/count",
+          "value": 2
+        },
+        "doublePaper": {
+          "unit": "sheet/count",
+          "value": 1
+        },
+        "smallScore": {
+          "unit": "point/count",
+          "value": 4
+        },
+        "doubleScore": {
+          "unit": "point/count",
+          "value": 7
+        },
+        "timeLimit": {
+          "unit": "min",
+          "value": 70
+        },
+        "paperLimit": {
+          "unit": "sheet",
+          "value": 28
+        }
+      },
+      "objective": {
+        "direction": "max",
+        "formula": "small*smallScore+double*doubleScore",
+        "unit": "point"
+      },
+      "constraints": [
+        "small*smallTime+double*doubleTime <= timeLimit",
+        "small*smallPaper+double*doublePaper <= paperLimit"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "values": {
+        "small": 0,
+        "double": 0
+      },
+      "score": 0,
+      "feasible": true
+    },
+    {
+      "values": {
+        "small": 10,
+        "double": 8
+      },
+      "score": 96,
+      "feasible": true
+    },
+    {
+      "values": {
+        "small": 15,
+        "double": 0
+      },
+      "score": 60,
+      "feasible": false
+    },
+    {
+      "values": {
+        "small": 0,
+        "double": 15
+      },
+      "score": 105,
+      "feasible": false
+    }
+  ],
+  "instruments": {
+    "objectiveLabel": "活动参与积分（非收入）",
+    "controls": {
+      "small": {
+        "style": "stack",
+        "color": 13382474
+      },
+      "double": {
+        "style": "stack",
+        "color": 3375061
+      }
+    },
+    "editable": {
+      "doubleScore": {
+        "min": 5,
+        "max": 7
+      }
+    },
+    "outputs": [
+      {
+        "name": "总纸张消耗（上限 28 张）",
+        "unit": "sheet",
+        "formula": "small*smallPaper+double*doublePaper",
+        "style": "gauge",
+        "min": 0,
+        "max": 60,
+        "color": 13865788
+      },
+      {
+        "name": "总工时（上限 70 分钟）",
+        "unit": "min",
+        "formula": "small*smallTime+double*doubleTime",
+        "style": "gauge",
+        "min": 0,
+        "max": 160,
+        "color": 4356770
+      }
+    ]
+  }
+}

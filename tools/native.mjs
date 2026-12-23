@@ -16,7 +16,13 @@ for (const [src, target] of [
 ]) {
   if (!existsSync(src)) continue
   const path = '.local/' + target
-  const digest = createHash('sha256').update(readFileSync(src)).digest('hex')
+  const sources =
+    target === 'model-planner'
+      ? [src, 'native/SceneSchema.swift', 'native/ExperimentSchema.swift']
+      : [src]
+  const fingerprint = createHash('sha256')
+  for (const file of sources) fingerprint.update(readFileSync(file))
+  const digest = fingerprint.digest('hex')
   if (
     existsSync(path) &&
     existsSync(path + '.source') &&
@@ -28,7 +34,7 @@ for (const [src, target] of [
     break
   }
   const temp = path + '.' + process.pid
-  const result = spawnSync('/usr/bin/swiftc', ['-O', '-parse-as-library', src, '-o', temp], {
+  const result = spawnSync('/usr/bin/swiftc', ['-O', '-parse-as-library', ...sources, '-o', temp], {
     stdio: 'inherit',
     timeout: 90000,
   })

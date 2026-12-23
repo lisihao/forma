@@ -175,15 +175,79 @@ try {
     'interior',
   )
   if (!process.argv.includes('--html')) {
+    // The compact handout uses the very same player and project compiler
+    // as user exports. Only the selected JSON, media and guide are included.
+    const demo = join(work, 'Forma-Studio')
+    mkdirSync(demo)
+    for (const [input, file] of [
+      ['mixing', '01-Mixing.html'],
+      ['print-5', '02-Print.html'],
+      ['print-7', '03-Print-Revised.html'],
+      ['books', '04-Library.html'],
+      ['energy', '05-Energy.html'],
+    ]) {
+      const html = execFileSync(
+        process.execPath,
+        ['tools/pack-app.mjs', 'examples/studio/' + input + '.json'],
+        { maxBuffer: 5_000_000 },
+      )
+      writeFileSync(join(demo, file), html)
+    }
+    copyFileSync('docs/studio-demo.txt', join(demo, '00-README.txt'))
+    copyFileSync('docs/studio-demo.mp4', join(demo, 'Forma-Studio.mp4'))
+    copyFileSync('docs/studio-metrics.json', join(demo, 'measurements.json'))
+    const demoList =
+      readdirSync(demo)
+        .sort()
+        .map((f) => sha(join(demo, f)) + '  ' + f)
+        .join('\n') + '\n'
+    writeFileSync(join(demo, 'SHA256SUMS'), demoList)
+    execFileSync('zip', ['-q', '-X', '-r', join(work, 'Forma-Studio-Demo.zip'), 'Forma-Studio'], {
+      cwd: work,
+    })
+    copyFileSync(join(work, 'Forma-Studio-Demo.zip'), join(out, 'Forma-Studio-Demo.zip'))
+    mkdirSync(join(out, 'Forma-Studio'), { recursive: true })
+    for (const f of readdirSync(demo)) copyFileSync(join(demo, f), join(out, 'Forma-Studio', f))
+    copyFileSync('docs/studio-demo.mp4', join(out, 'Forma-Studio.mp4'))
     const kit = join(work, 'Forma-SDK')
     cpSync('dist', join(kit, 'dist'), { recursive: true, filter: (p) => !p.includes('.DS_Store') })
     for (const file of [
       'start.mjs',
       'native/Planner.swift',
       'native/ModelPlanner.swift',
+      'native/SceneSchema.swift',
+      'native/ExperimentSchema.swift',
       'tools/model-planner.mjs',
       'tools/model.mjs',
       'tools/space.mjs',
+      'tools/create.mjs',
+      'tools/pack-app.mjs',
+      'tools/author-trial.mjs',
+      ...['src/composer', 'examples/studio', 'examples/exploration', 'examples/studio-trial'].flatMap(
+        (folder) =>
+          readdirSync(folder)
+            .filter((f) => /\.(ts|json|txt)$/.test(f))
+            .map((f) => folder + '/' + f),
+      ),
+      ...[
+        'studio',
+        'studio-validation',
+        'avatar-acceptance',
+        'matched-views',
+        'asset-import',
+        'asset-revisions',
+        'asset-view',
+        'behavior-batches',
+        'create-cli',
+        'experiment-intent',
+        'experiment-plan',
+        'formula-examples',
+        'guide-action',
+        'lanes',
+        'miniatures',
+        'level-gauge',
+        'objects',
+      ].map((n) => 'docs/' + n + '.md'),
       'tools/room-source.mjs',
       'examples/workcell.json',
       'examples/products.html',
@@ -197,6 +261,13 @@ try {
       'examples/route/first.json',
       'examples/route/moves.json',
       'docs/spatial-sdk.md',
+      'docs/studio-metrics.json',
+      'docs/guide-gpu.jpg',
+      'docs/guide-cpu.jpg',
+      'docs/studio-print.jpg',
+      'docs/studio-assembly.jpg',
+      'docs/studio-mix-updated.jpg',
+      'docs/studio-linked.jpg',
       'docs/home-validation.md',
       'docs/home-metrics.json',
       'src/home/catalogue.json',
@@ -249,6 +320,10 @@ try {
 
 用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
 
+- 空间创作台位于 /studio.html。输入自己的需求，核对预览后采用。文件菜单可将当前应用导出为离线 HTML。
+- 资产装配位于 /objects.html。试试把一台唱机的音箱移到另一台上，再切换模型版本。
+- 编程代理可从 node tools/create.mjs describe 开始。使用 node tools/pack-app.mjs examples/studio/energy.json > energy.html 创建首个离线应用。见 docs/studio.md。
+
 - 客厅试摆在 /home.html 。拖动沙发，长按取垫，点击林岚试坐。点击“新工具”检查和安装自动记录布局的规则。购物篮仅保存在浏览器，不下单。读取网页需要本机服务和网络，也可以离线粘贴 examples/products.html 试用。
 - 空间应用开发台在 /workshop.html 。修改应用声明并运行，或用 node tools/space.mjs describe 查看接口，再用 node tools/space.mjs patch examples/pair/stations.json examples/pair/moves.json 重放双测点示例。详见 docs/spatial-sdk.md 。
 - 空间建模实验室在 /lab.html 。试试移动画廊的灯、改变摆角和规划步道。用 node tools/model.mjs list 查看三个问题，node tools/model-audit.mjs 运行数值审计。详见 docs/modeling.md 。体验包使用已构建的浏览器模块，指南中的 npm 命令用于源码仓库。
@@ -265,7 +340,8 @@ try {
     copyFileSync(join(work, 'Forma-SDK.zip'), join(out, 'Forma-SDK.zip'))
   }
   const names = ['Forma.html', 'Forma-Lab.html', 'Forma-Home.html']
-  if (!process.argv.includes('--html')) names.push('Forma-SDK.zip')
+  if (!process.argv.includes('--html'))
+    names.push('Forma-SDK.zip', 'Forma-Studio-Demo.zip', 'Forma-Studio.mp4')
   const list = names.map((f) => sha(join(out, f)) + '  ' + f).join('\n') + '\n'
   if (!process.argv.includes('--html')) writeFileSync(join(out, 'SHA256SUMS'), list)
   console.log(list.trim())

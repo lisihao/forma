@@ -52,13 +52,25 @@ func output(_ value: [String: Any]) {
       }
       guard available else { throw Invalid(reason: "本机模型不可用：\(model.availability)") }
       guard let prompt = input.prompt, !prompt.isEmpty,
-        ["targets", "relation", "tool"].contains(input.mode)
+        ["targets", "relation", "tool", "scene", "lanes", "experiment"].contains(input.mode)
       else { throw Invalid(reason: "请求无效") }
       typealias S = DynamicGenerationSchema
       let schema: GenerationSchema
       let instructions: String
       let request: String
-      if input.mode == "targets" {
+      if input.mode == "scene" {
+        schema = try SceneSchema.make()
+        instructions = SceneSchema.instructions
+        request = prompt
+      } else if input.mode == "lanes" {
+        schema = try SceneSchema.lanes()
+        instructions = "提取物件流转应用的数据。title 是‘做一个’之后的应用名，lanes 为用户逐项列举的分区，names 为逐项列举的物件。保持顺序、原字、专名，不缩写。不要把约束和上限当物件。"
+        request = prompt
+      } else if input.mode == "experiment" {
+        schema = try ExperimentSchema.make()
+        instructions = ExperimentSchema.instructions
+        request = prompt
+      } else if input.mode == "targets" {
         guard let left = input.left, let right = input.right, (0...800).contains(left),
           (0...800).contains(right)
         else { throw Invalid(reason: "照度无效") }
@@ -127,7 +139,7 @@ func output(_ value: [String: Any]) {
       let session = LanguageModelSession(model: model, instructions: instructions)
       let response = try await session.respond(
         to: request, schema: schema,
-        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: input.mode == "tool" ? 300 : 160))
+        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: input.mode == "experiment" ? 768 : input.mode == "scene" ? 520 : input.mode == "tool" ? 300 : 160))
       usage = [
         "input": response.usage.input.totalTokenCount,
         "output": response.usage.output.totalTokenCount,
@@ -150,10 +162,8 @@ func output(_ value: [String: Any]) {
           throw Invalid(reason: "照度须在 0 到 800 lx 之间，请调整数值")
         }
       }
-      output([
-        "available": true, input.mode == "targets" ? "targets" : (input.mode == "tool" ? "tool" : "relation"): result,
-        "usage": usage!,
-      ])
+      if input.mode == "experiment" { result = try ExperimentSchema.plan(result) }
+      output(["available": true, input.mode: result, "usage": usage!])
     } catch {
       var result: [String: Any] = ["available": available, "error": error.localizedDescription]
       if let usage { result["usage"] = usage }

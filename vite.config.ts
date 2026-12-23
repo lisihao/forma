@@ -4,7 +4,16 @@ import { planner } from './tools/planner.mjs'
 import { local } from './tools/local.mjs'
 import { modelPlanner } from './tools/model-planner.mjs'
 import { roomSource } from './tools/room-source.mjs'
+import { playerTemplate } from './tools/player.ts'
 function connect(server: ViteDevServer | PreviewServer) {
+  if ('transformRequest' in server)
+    server.middlewares.use((req, res, next) => {
+      if (req.url?.split('?')[0] !== '/forma-runtime.html') return next()
+      playerTemplate().then((body) => {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(body)
+      }, next)
+    })
   server.middlewares.use((req, res, next) => {
     if (!('transformRequest' in server) || req.url?.split('?')[0] !== '/scale.mjs') return next()
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
@@ -37,7 +46,8 @@ export default defineConfig({
       name: 'forma-local',
       configureServer: connect,
       configurePreviewServer: connect,
-      generateBundle() {
+      async generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'forma-runtime.html', source: await playerTemplate() })
         this.emitFile({
           type: 'asset',
           fileName: 'scale.mjs',
@@ -55,6 +65,9 @@ export default defineConfig({
         lab: 'lab.html',
         home: 'home.html',
         workshop: 'workshop.html',
+        studio: 'studio.html',
+        objects: 'objects.html',
+        composer: 'src/composer/index.ts',
         spatial: 'src/spatial/index.ts',
         models: 'src/modeling/index.ts',
         fields: 'src/fields/index.ts',
@@ -65,7 +78,7 @@ export default defineConfig({
       preserveEntrySignatures: 'strict',
       output: {
         entryFileNames: (info) =>
-          ['forma', 'zones', 'models', 'fields', 'lab-tasks', 'spatial'].includes(info.name)
+          ['forma', 'zones', 'models', 'fields', 'lab-tasks', 'spatial', 'composer'].includes(info.name)
             ? '[name].mjs'
             : 'assets/[name]-[hash].js',
       },

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f8f9f6" />
+    <meta name="description" content="把一句需求变成可直接操作的三维应用，查看生成、计算与核验过程。" />
+    <link rel="icon" href="./forma.svg" />
+    <link rel="stylesheet" href="./src/studio/studio.css" />
+    <title>Forma · 空间创作台</title>
+  </head>
+  <body>
+    <header>
+      <a href="./" class="logo" aria-label="Forma 首页"
+        ><img src="./forma.svg" alt="" width="28" height="28" />Forma</a
+      >
+      <span class="bar"></span>
+      <button id="nav" title="切换应用">空间创作台</button>
+      <div class="actions">
+        <button id="undo" title="撤销" aria-label="撤销"></button>
+        <button id="redo" title="重做" aria-label="重做"></button>
+        <span class="bar"></span>
+        <button id="log" aria-label="生成记录" title="生成记录"><span>生成记录</span></button>
+        <button id="file" aria-label="文件与开发工具" title="文件与开发工具"></button>
+      </div>
+    </header>
+    <main>
+      <div id="space"></div>
+      <div id="pins"></div>
+      <section id="summary" aria-labelledby="title">
+        <div id="context"></div>
+        <h1 id="title"></h1>
+        <button id="indicator" title="查看计算依据">
+          <span id="metric"></span><strong id="value"></strong><span id="unit"></span>
+        </button>
+        <p id="explain"></p>
+      </section>
+      <div id="related" aria-label="场景工具"></div>
+      <aside id="camera" aria-label="镜头">
+        <button id="plan" title="俯视" aria-label="俯视" aria-pressed="false"></button>
+        <button id="fit" title="回到全景" aria-label="回到全景"></button>
+        <button id="in" title="放大" aria-label="放大"></button>
+        <button id="out" title="缩小" aria-label="缩小"></button>
+      </aside>
+      <div id="bottom">
+        <section id="selection" hidden aria-label="调整物件"></section>
+        <div id="feedback" hidden role="status" aria-live="polite"></div>
+        <div id="confirm" hidden aria-label="预览结果">
+          <div>
+            <strong id="previewTitle"></strong>
+            <div id="proof"></div>
+          </div>
+          <button id="details">查看依据</button>
+          <button id="discard">取消</button>
+          <button id="adopt" class="primary">采用</button>
+        </div>
+        <form id="composer">
+          <button type="button" id="examples" title="试试其他需求" aria-label="需求示例"></button>
+          <textarea
+            id="ask"
+            rows="1"
+            maxlength="500"
+            placeholder="描述一个新应用，或说说要改哪里"
+            aria-label="描述应用或修改"
+          ></textarea>
+          <button type="button" id="source" title="选择生成方式" aria-label="选择生成方式"></button>
+          <button type="submit" id="go" title="生成预览" aria-label="生成预览" class="primary"></button>
+        </form>
+        <div id="shortcuts" aria-label="可编辑的示例"></div>
+      </div>
+      <div id="hint"></div>
+    </main>
+    <dialog id="sheet" aria-labelledby="dialogTitle">
+      <div class="sheet-head">
+        <h2 id="dialogTitle"></h2>
+        <button id="close" aria-label="关闭"></button>
+      </div>
+      <section id="panel"></section>
+    </dialog>
+    <input id="load" type="file" accept=".json,application/json" hidden />
+    <noscript>请启用 JavaScript 以打开本地三维应用。</noscript>
+    <script type="module" src="./src/studio/app.ts"></script>
+  </body>
+</html>

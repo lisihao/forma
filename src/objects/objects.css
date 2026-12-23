@@ -1,0 +1,596 @@
+/* Hallmark · shape: app screen · theme: Forma · signature: live assembled objects */
+/* Critique: the objects remain the center; the controls form a quiet ledger. */
+@import '../table/tokens.css';
+:root {
+  --stage: #e6e4de;
+  --panel-shadow: 0 3px 14px rgba(31, 40, 36, 0.07);
+  --shade: #eff2ef;
+  --paper: #fcfdfd;
+  --olive: #315f50;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  overflow-x: clip;
+  font-family: var(--face);
+  color: var(--ink);
+  background: var(--ground);
+}
+button,
+input {
+  font: inherit;
+}
+button,
+a,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  cursor: pointer;
+  color: inherit;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--stroke);
+  outline-offset: 3px;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+[hidden] {
+  display: none !important;
+}
+.bar {
+  height: 64px;
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+  z-index: 2;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.brand img {
+  width: 29px;
+  height: 29px;
+}
+.bar strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+.divider {
+  width: 1px;
+  height: 23px;
+  background: var(--rule);
+}
+nav {
+  display: flex;
+  margin-left: auto;
+  gap: 24px;
+  align-items: center;
+}
+nav a {
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+#showImport {
+  color: var(--accent);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  min-height: 44px;
+  padding: 0 4px;
+}
+#showImport:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+nav a:hover {
+  color: var(--accent);
+}
+main {
+  height: calc(100dvh - 64px);
+  min-height: 620px;
+  position: relative;
+  overflow: hidden;
+}
+#stage {
+  position: absolute;
+  inset: 0;
+  background: var(--stage);
+}
+#viewport {
+  position: absolute;
+  inset: 0;
+}
+.intro {
+  position: absolute;
+  top: 49px;
+  left: 46px;
+  width: 245px;
+  pointer-events: none;
+}
+h1 {
+  font-size: clamp(24px, 2.2vw, 32px);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  margin: 20px 0 12px;
+  font-weight: 560;
+}
+h1 {
+  color: var(--accent);
+  text-wrap: balance;
+}
+.intro > p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+  max-width: 215px;
+}
+.hint {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.hint span {
+  color: var(--accent);
+  font-size: 18px;
+  margin-right: 4px;
+}
+.panel {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  bottom: 80px;
+  width: 330px;
+  overflow: auto;
+  padding: 24px;
+  background: var(--paper);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: var(--panel-shadow);
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+}
+.small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.badge {
+  background: var(--positive);
+  color: var(--accent);
+  font-size: 13px;
+  padding: 8px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.price {
+  margin: 24px 0 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--rule);
+}
+.price > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.price span,
+.price p,
+.selection p:not(.small),
+.revision p:not(.small),
+.preview p,
+details p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.price strong {
+  color: var(--accent);
+  font-size: 21px;
+  white-space: nowrap;
+}
+.price p,
+.selection p:not(.small),
+.revision p:not(.small) {
+  margin: 8px 0 0;
+}
+.selection,
+.workflow,
+.revision {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.selection strong,
+.revision strong {
+  display: block;
+  font-size: 14px;
+  margin-top: 8px;
+}
+.workflow-buttons {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.workflow-buttons button {
+  text-align: left;
+  padding: 8px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--shade);
+  color: var(--accent);
+  font-size: 13px;
+}
+.workflow-buttons button span {
+  color: var(--ink);
+  padding-left: 8px;
+  font-size: 13px;
+}
+.workflow-buttons button:hover,
+.secondary:hover {
+  background: var(--hover);
+}
+.secondary,
+.primary {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: var(--paper);
+  font-size: 13px;
+  text-align: center;
+}
+.primary {
+  background: var(--accent);
+  color: var(--on-dark);
+  border-color: var(--accent);
+}
+.revision button {
+  margin-top: 12px;
+  width: 100%;
+}
+.preview {
+  background: var(--positive);
+  padding: 16px;
+  margin-top: 16px;
+  border-radius: 7px;
+}
+.preview strong {
+  color: var(--accent);
+  font-size: 13px;
+}
+.preview p {
+  margin: 8px 0 8px;
+}
+.preview > div {
+  display: flex;
+  gap: 8px;
+}
+.file-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 16px;
+}
+.file-label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.file-label input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.file-tools > span {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.amount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.amount input {
+  width: 110px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 4px;
+}
+details {
+  border-top: 1px solid var(--rule);
+  margin-top: 16px;
+  padding-top: 16px;
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+code {
+  overflow-wrap: anywhere;
+}
+.stage-tools,
+.history {
+  display: flex;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  box-shadow: none;
+}
+.stage-tools {
+  position: absolute;
+  right: 380px;
+  bottom: 28px;
+}
+.stage-tools button,
+.history button {
+  border: 0;
+  background: transparent;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.stage-tools button[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 700;
+}
+.stage-tools span {
+  width: 1px;
+  background: var(--rule);
+  margin: 8px 0;
+}
+.bottom {
+  position: absolute;
+  left: 28px;
+  right: auto;
+  width: max-content;
+  max-width: calc(100% - 400px);
+  bottom: 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.history {
+  pointer-events: auto;
+}
+.history button {
+  font-size: 19px;
+  line-height: 1;
+}
+#status {
+  padding: 8px 8px;
+  background: var(--flag);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 420px;
+  margin: 0;
+}
+#backend {
+  color: var(--muted);
+  font-size: 13px;
+}
+#instances span {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  background: var(--flag);
+  color: var(--accent);
+  font-weight: 600;
+  border: 1px solid var(--rule);
+  padding: 4px 8px;
+  line-height: 1.25;
+  border-radius: 6px;
+  font-size: 14px;
+}
+#instances span::before {
+  position: absolute;
+  content: '';
+  left: 50%;
+  bottom: 100%;
+  width: 1px;
+  height: 14px;
+  background: var(--olive);
+}
+#tag {
+  position: absolute;
+  transform: translate(-50%, -130%);
+  padding: 8px 12px;
+  color: var(--accent);
+  background: var(--flag);
+  border-radius: 5px;
+  box-shadow: none;
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (max-width: 1050px) {
+  .bar {
+    height: 56px;
+    padding: 0 16px;
+    gap: 12px;
+  }
+  nav {
+    gap: 16px;
+  }
+  nav a {
+    font-size: 13px;
+  }
+  nav a:first-child {
+    display: none;
+  }
+  main {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+  }
+  #stage {
+    position: relative;
+    height: 56dvh;
+    min-height: 385px;
+  }
+  .intro {
+    top: 22px;
+    left: 20px;
+    width: 175px;
+  }
+  h1 {
+    font-size: 23px;
+    margin: 16px 0 8px;
+  }
+  .intro > p {
+    font-size: 13px;
+    line-height: 1.5;
+    max-width: 170px;
+    margin: 0;
+  }
+  .hint {
+    display: none;
+  }
+  .panel {
+    position: relative;
+    inset: auto;
+    width: auto;
+    margin: 0;
+    padding: 24px 20px 32px;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    border-inline: 0;
+  }
+  .stage-tools {
+    top: calc(max(56dvh, 385px) - 58px);
+    right: 12px;
+    bottom: auto;
+    z-index: 1;
+  }
+  .history button,
+  .stage-tools button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+  }
+  .workflow-buttons button,
+  .secondary,
+  .primary {
+    min-height: 44px;
+  }
+  .file-label {
+    display: inline-flex;
+    align-items: center;
+  }
+  .bottom {
+    position: absolute;
+    top: calc(max(56dvh, 385px) - 58px);
+    bottom: auto;
+    left: 12px;
+    right: auto;
+    max-width: none;
+    z-index: 1;
+  }
+  #status {
+    position: absolute;
+    left: 0;
+    bottom: 56px;
+    width: 230px;
+    font-size: 13px;
+  }
+  #backend {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  nav a {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .bottom {
+    left: 2px;
+  }
+  .stage-tools {
+    right: 2px;
+  }
+  .stage-tools span {
+    display: none;
+  }
+  #status {
+    max-width: 190px;
+  }
+}
+@media (max-width: 390px) {
+  .stage-tools button {
+    padding: 4px;
+  }
+  .history button {
+    padding-inline: 8px;
+  }
+}
+
+#feedback {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 8px 0 0;
+}
+
+#viewport canvas:focus-visible,
+.file-label:focus-within {
+  outline: 3px solid var(--stroke) !important;
+  outline-offset: -3px;
+}
+.amount input {
+  min-height: 32px;
+  border-color: var(--muted);
+}
+.bottom {
+  z-index: 1;
+}
+button:active:not(:disabled) {
+  background: var(--hover);
+}
+.primary:active:not(:disabled) {
+  background: var(--dark);
+}

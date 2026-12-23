@@ -1,0 +1,244 @@
+{
+  "method": "Independent exact rational enumeration of all integer grid points; temperature follows heat balance.",
+  "variables": {
+    "hot_kg": {
+      "min": 0,
+      "max": 8,
+      "step": 1,
+      "unit": "kg"
+    },
+    "cold_kg": {
+      "min": 0,
+      "max": 8,
+      "step": 1,
+      "unit": "kg"
+    }
+  },
+  "inputs": {
+    "hot_initial_C": 80,
+    "cold_initial_C": 20,
+    "vessel_water_equivalent_kg": 2,
+    "target_C": 45,
+    "minimum_each_kg": 1,
+    "total_mass_min_kg": 6,
+    "total_mass_max_kg": 8
+  },
+  "objective": "minimize absolute temperature deviation in degrees Celsius",
+  "manual_check": {
+    "reasoning": "For total mass m of 6, 7, 8 kg, the positive-integer mass pairs count 5, 6, 7; the 2 kg container makes the total heat capacity m+2 kg-equivalent. Calculate heat balance then compare absolute deviations within each m.",
+    "best_deviation_by_total_mass_kg": {
+      "initial": {
+        "6": "5/2",
+        "7": "5/3",
+        "8": "1"
+      },
+      "revision": {
+        "6": "0",
+        "7": "25/9",
+        "8": "1"
+      }
+    }
+  },
+  "initial": {
+    "vessel_initial_C": 20,
+    "tested": 81,
+    "feasible_count": 18,
+    "optimal_deviation_C_exact": "1",
+    "optima": [
+      {
+        "hot_kg": 4,
+        "cold_kg": 4,
+        "feasible": true,
+        "temperature_C": "44",
+        "deviation_C": "1"
+      }
+    ],
+    "hidden_cases": [
+      {
+        "hot_kg": 0,
+        "cold_kg": 0,
+        "feasible": false,
+        "temperature_C": "20",
+        "deviation_C": "25"
+      },
+      {
+        "hot_kg": 0,
+        "cold_kg": 6,
+        "feasible": false,
+        "temperature_C": "20",
+        "deviation_C": "25"
+      },
+      {
+        "hot_kg": 1,
+        "cold_kg": 4,
+        "feasible": false,
+        "temperature_C": "200/7",
+        "deviation_C": "115/7"
+      },
+      {
+        "hot_kg": 1,
+        "cold_kg": 5,
+        "feasible": true,
+        "temperature_C": "55/2",
+        "deviation_C": "35/2"
+      },
+      {
+        "hot_kg": 1,
+        "cold_kg": 7,
+        "feasible": true,
+        "temperature_C": "26",
+        "deviation_C": "19"
+      },
+      {
+        "hot_kg": 1,
+        "cold_kg": 8,
+        "feasible": false,
+        "temperature_C": "280/11",
+        "deviation_C": "215/11"
+      },
+      {
+        "hot_kg": 4,
+        "cold_kg": 2,
+        "feasible": true,
+        "temperature_C": "50",
+        "deviation_C": "5"
+      },
+      {
+        "hot_kg": 3,
+        "cold_kg": 4,
+        "feasible": true,
+        "temperature_C": "40",
+        "deviation_C": "5"
+      },
+      {
+        "hot_kg": 4,
+        "cold_kg": 4,
+        "feasible": true,
+        "temperature_C": "44",
+        "deviation_C": "1"
+      },
+      {
+        "hot_kg": 2,
+        "cold_kg": 4,
+        "feasible": true,
+        "temperature_C": "35",
+        "deviation_C": "10"
+      },
+      {
+        "hot_kg": 6,
+        "cold_kg": 2,
+        "feasible": true,
+        "temperature_C": "56",
+        "deviation_C": "11"
+      },
+      {
+        "hot_kg": 8,
+        "cold_kg": 8,
+        "feasible": false,
+        "temperature_C": "140/3",
+        "deviation_C": "5/3"
+      }
+    ]
+  },
+  "revision": {
+    "vessel_initial_C": 60,
+    "tested": 81,
+    "feasible_count": 18,
+    "optimal_deviation_C_exact": "0",
+    "optima": [
+      {
+        "hot_kg": 2,
+        "cold_kg": 4,
+        "feasible": true,
+        "temperature_C": "45",
+        "deviation_C": "0"
+      }
+    ],
+    "hidden_cases": [
+      {
+        "hot_kg": 0,
+        "cold_kg": 0,
+        "feasible": false,
+        "temperature_C": "60",
+        "deviation_C": "15"
+      },
+      {
+        "hot_kg": 0,
+        "cold_kg": 6,
+        "feasible": false,
+        "temperature_C": "30",
+        "deviation_C": "15"
+      },
+      {
+        "hot_kg": 1,
+        "cold_kg": 4,
+        "feasible": false,
+        "temperature_C": "40",
+        "deviation_C": "5"
+      },
+      {
+        "hot_kg": 1,
+        "cold_kg": 5,
+        "feasible": true,
+        "temperature_C": "75/2",
+        "deviation_C": "15/2"
+      },
+      {
+        "hot_kg": 1,
+        "cold_kg": 7,
+        "feasible": true,
+        "temperature_C": "34",
+        "deviation_C": "11"
+      },
+      {
+        "hot_kg": 1,
+        "cold_kg": 8,
+        "feasible": false,
+        "temperature_C": "360/11",
+        "deviation_C": "135/11"
+      },
+      {
+        "hot_kg": 4,
+        "cold_kg": 2,
+        "feasible": true,
+        "temperature_C": "60",
+        "deviation_C": "15"
+      },
+      {
+        "hot_kg": 3,
+        "cold_kg": 4,
+        "feasible": true,
+        "temperature_C": "440/9",
+        "deviation_C": "35/9"
+      },
+      {
+        "hot_kg": 4,
+        "cold_kg": 4,
+        "feasible": true,
+        "temperature_C": "52",
+        "deviation_C": "7"
+      },
+      {
+        "hot_kg": 2,
+        "cold_kg": 4,
+        "feasible": true,
+        "temperature_C": "45",
+        "deviation_C": "0"
+      },
+      {
+        "hot_kg": 6,
+        "cold_kg": 2,
+        "feasible": true,
+        "temperature_C": "64",
+        "deviation_C": "19"
+      },
+      {
+        "hot_kg": 8,
+        "cold_kg": 8,
+        "feasible": false,
+        "temperature_C": "460/9",
+        "deviation_C": "55/9"
+      }
+    ]
+  }
+}

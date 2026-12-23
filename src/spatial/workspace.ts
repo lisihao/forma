@@ -1,6 +1,12 @@
 import { LayoutKernel } from './layout'
 import { compileTool } from './program'
-import { defaultSearch, jointPlacement, searchPoses, verifyPlacement } from './placement'
+import {
+  defaultSearch,
+  jointPlacement,
+  JointPlacementError,
+  searchPoses,
+  verifyPlacement,
+} from './placement'
 import {
   operation,
   customUnits,
@@ -14,6 +20,7 @@ import {
   type World,
 } from './space-contract'
 import { clampPose, type Pose } from './footprint'
+import { bindBatch, type BatchMacro, type BatchBindings } from './batch'
 
 /** No mutable references across the preview boundary. */
 function immutable<T>(x: T): T {
@@ -65,7 +72,14 @@ function capture(layout: Layout, placementOnly: boolean) {
 }
 export type OptionStatus = 'ready' | 'aside' | 'unknown' | 'unpriced' | 'unmeasured'
 export type Fit = { key: string; status: OptionStatus; spot?: Pose }
-type Pending = { after: World; sequence: number; change: Change }
+export type BatchReview = {
+  revision: number
+  changes: Change[]
+  after: World
+  summary: string
+  examined: number
+}
+type Pending = { after: World; sequence: number; focusOnly: boolean }
 export class Workspace {
   readonly kernel: LayoutKernel
   readonly definition: Definition
@@ -73,7 +87,8 @@ export class Workspace {
   private value: World
   private sequence = 0
   private epoch = 0
-  private proposals = new WeakMap<Review, Pending>()
+  private proposals = new WeakMap<Review | BatchReview, Pending>()
+  private stagingBatch = false
   private past: World[] = []
   private future: World[] = []
   constructor(definition: Definition, save?: unknown) {
@@ -152,6 +167,11 @@ export class Workspace {
   }
   private compile(input: unknown) {
     const program = compileTool(input, customUnits(this.definition))
+    if (
+      program.definition.scope &&
+      !this.definition.catalogue.some((a) => a.key === program.definition.scope!.key)
+    )
+      throw Error('拒绝规则作用的物件不存在')
     if (program.metric?.names.some((name) => this.definition.references?.[name]?.field === 'margin'))
       throw Error('布局读数不能引用随通道设置变化的余量')
     return program
@@ -182,6 +202,7 @@ export class Workspace {
       if (
         t.memory.length > (t.def.action === 'remember' ? t.def.limit : 0) ||
         (t.def.action === 'remember' && t.reading !== undefined) ||
+        (t.def.action === 'deny' && (t.reading !== undefined || t.subject !== undefined)) ||
         (t.previous !== undefined && t.def.action !== 'show') ||
         (t.def.action === 'propose' && t.reading !== undefined && (t.reading < 0 || t.reading > 1000))
       )
@@ -210,17 +231,21 @@ export class Workspace {
       }
     }
   }
-  private run(w: World, change: Change) {
+  private run(w: World, change: Change, batch?: Change[]) {
     if (change.op === 'focus' || change.op === 'forget') return
-    const event =
-      change.op === 'move' || change.op === 'place'
-        ? 'move'
-        : change.op === 'drop' || change.op === 'return'
-          ? 'drop'
-          : change.op === 'basket'
-            ? 'basket'
-            : 'change'
+    const events = new Set(
+      (batch ?? [change]).map((c) =>
+        c.op === 'move' || c.op === 'place'
+          ? 'move'
+          : c.op === 'drop' || c.op === 'return'
+            ? 'drop'
+            : c.op === 'basket'
+              ? 'basket'
+              : 'change',
+      ),
+    )
     for (const t of w.tools) {
+      if (t.def.action === 'deny') continue
       if (t.subject && !w.layout.objects.some((o) => o.id === t.subject)) {
         delete t.subject
         delete t.reading
@@ -245,7 +270,7 @@ export class Workspace {
       }
       if (change.op === 'install' && t !== w.tools.at(-1)) continue
       const setup = change.op === 'install'
-      if (!setup && t.def.event !== 'change' && t.def.event !== event) {
+      if (!setup && t.def.event !== 'change' && !events.has(t.def.event)) {
         if (t.def.action === 'propose') {
           delete t.reading
           delete t.subject
@@ -274,6 +299,43 @@ export class Workspace {
         if (t.def.action === 'show' && t.reading !== undefined) t.previous = t.reading
         t.reading = result
         t.subject = w.layout.focus ?? undefined
+      }
+    }
+  }
+  private guard(w: World, changes: Change[]) {
+    for (const change of changes) {
+      const event =
+        change.op === 'move' || change.op === 'place'
+          ? 'move'
+          : change.op === 'drop' || change.op === 'return'
+            ? 'drop'
+            : change.op === 'basket'
+              ? 'basket'
+              : change.op === 'set'
+                ? 'change'
+                : undefined
+      if (!event) continue
+      const ids = change.op === 'place' ? change.ids : 'id' in change ? [change.id] : []
+      for (const id of ids) {
+        const object = w.layout.objects.find((o) => o.id === id)
+        const key = object?.key ?? this.value.basket.find((line) => line.id === id)?.key
+        for (const tool of w.tools) {
+          if (tool.def.action !== 'deny' || (tool.def.event !== 'change' && tool.def.event !== event))
+            continue
+          if (tool.def.scope && key !== tool.def.scope.key) continue
+          try {
+            if (this.compile(tool.def).evaluate(this.kernel.facts(w, id)) !== undefined)
+              throw Error('操作被拒绝 · ' + tool.def.reason)
+          } catch (error) {
+            if (error instanceof Error && error.message.startsWith('操作被拒绝 · ')) throw error
+            throw Error(
+              '无法核验拒绝规则「' +
+                tool.def.title +
+                '」：' +
+                (error instanceof Error ? error.message : String(error)),
+            )
+          }
+        }
       }
     }
   }
@@ -353,7 +415,7 @@ export class Workspace {
           k.get(l, item.id).pose = best.pose
         } else {
           const plan = jointPlacement(env, items, search)
-          if (plan.kind === 'unknown') throw Error('搜索预算内未找到整组摆法，未移动任何物件')
+          if (plan.kind === 'unknown') throw new JointPlacementError(plan.evidence)
           examined = plan.examined
           for (const item of items) k.get(l, item.id).pose = plan.poses[item.id]
         }
@@ -435,7 +497,10 @@ export class Workspace {
         break
       }
     }
-    if (canonical(w) !== canonical(this.value)) this.run(w, c)
+    if (!this.stagingBatch && canonical(w) !== canonical(this.value)) {
+      this.guard(w, [c])
+      this.run(w, c)
+    }
     this.validate(w, sequence)
     const review = immutable({
       revision: this.epoch,
@@ -444,15 +509,38 @@ export class Workspace {
       summary: labels[c.op],
       examined,
     })
-    this.proposals.set(review, { after: w, sequence, change: c })
+    this.proposals.set(review, { after: w, sequence, focusOnly: c.op === 'focus' })
     return review
   }
-  adopt(review: Review) {
+  /** A batch is simulated entirely on a disposable workspace and committed once. */
+  previewBatch(macro: BatchMacro, bindings: BatchBindings): BatchReview {
+    const changes = bindBatch(macro, bindings, this.definition, this.value)
+    const scratch = new Workspace(this.definition, this.save())
+    scratch.stagingBatch = true
+    let examined = 0
+    for (const change of changes) {
+      const step = scratch.preview(change)
+      examined += step.examined
+      scratch.adopt(step)
+    }
+    const final = structuredClone(scratch.value)
+    // A partial layout must never leak through a remembered scene or previous reading.
+    if (canonical(final) !== canonical(this.value)) {
+      this.guard(final, changes)
+      this.run(final, changes[changes.length - 1], changes)
+    }
+    this.validate(final, scratch.sequence)
+    const after = immutable(final)
+    const review = immutable({ revision: this.epoch, changes, after, summary: '批量操作', examined })
+    this.proposals.set(review, { after, sequence: scratch.sequence, focusOnly: false })
+    return review
+  }
+  adopt(review: Review | BatchReview) {
     const pending = this.proposals.get(review)
     if (!pending || review.revision !== this.epoch) throw Error('场景已更新，原提议失效，请重新预览')
     this.proposals.delete(review)
     if (canonical(this.value) === canonical(pending.after)) return this.value
-    if (pending.change.op !== 'focus') {
+    if (!pending.focusOnly) {
       this.past.push(this.value)
       if (this.past.length > 64) this.past.shift()
       this.future = []

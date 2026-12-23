@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 export type ModelInput =
-  | { mode: 'tool'; prompt: string }
+  | { mode: 'tool' | 'scene' | 'experiment' | 'lanes'; prompt: string }
   | { mode: 'targets'; prompt: string; left: number; right: number }
   | { mode: 'relation'; prompt: string; variables: { name: string; unit: string; label: string }[] }
 export function validateModelInput(value: unknown): ModelInput

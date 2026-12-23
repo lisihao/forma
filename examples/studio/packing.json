@@ -1,0 +1,87 @@
+{
+  "kind": "experiment",
+  "plan": {
+    "labels": {
+      "limit_0": "总物件数限制",
+      "paper_boxes": "纸箱",
+      "rate_0_0": "纸箱每个的总成本",
+      "rate_0_1": "木箱每个的总成本",
+      "rate_1_0": "纸箱每个的总物件数",
+      "rate_1_1": "木箱每个的总物件数",
+      "wooden_boxes": "木箱"
+    },
+    "plan": {
+      "constraints": [
+        "paper_boxes * rate_1_0 + wooden_boxes * rate_1_1 >= limit_0"
+      ],
+      "inputs": {
+        "limit_0": {
+          "unit": "item",
+          "value": 23
+        },
+        "rate_0_0": {
+          "unit": "CNY/count",
+          "value": 3
+        },
+        "rate_0_1": {
+          "unit": "CNY/count",
+          "value": 6
+        },
+        "rate_1_0": {
+          "unit": "item/count",
+          "value": 4
+        },
+        "rate_1_1": {
+          "unit": "item/count",
+          "value": 7
+        }
+      },
+      "objective": {
+        "direction": "min",
+        "formula": "paper_boxes * rate_0_0 + wooden_boxes * rate_0_1",
+        "unit": "CNY"
+      },
+      "variables": {
+        "paper_boxes": {
+          "max": 10,
+          "min": 0,
+          "step": 1,
+          "unit": "count"
+        },
+        "wooden_boxes": {
+          "max": 10,
+          "min": 0,
+          "step": 1,
+          "unit": "count"
+        }
+      }
+    },
+    "title": "纸箱和木箱装箱方案"
+  },
+  "examples": [
+    {
+      "values": {
+        "paper_boxes": 4,
+        "wooden_boxes": 1
+      },
+      "score": 18,
+      "feasible": true
+    },
+    {
+      "values": {
+        "paper_boxes": 2,
+        "wooden_boxes": 2
+      },
+      "score": 18,
+      "feasible": false
+    },
+    {
+      "values": {
+        "paper_boxes": 0,
+        "wooden_boxes": 4
+      },
+      "score": 24,
+      "feasible": true
+    }
+  ]
+}

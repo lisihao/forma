@@ -100,6 +100,6 @@ server.on('error', (e) => {
 })
 server.listen(port, '127.0.0.1', () => {
   const url = 'http://127.0.0.1:' + port + '/'
-  console.log('Forma   ' + url + '\nHome    ' + url + 'home.html\nLab     ' + url + 'lab.html\nPlaces  ' + url + 'places.html')
+  console.log('Studio  ' + url + 'studio.html\nObjects ' + url + 'objects.html\nForma   ' + url + '\nHome    ' + url + 'home.html\nLab     ' + url + 'lab.html\nPlaces  ' + url + 'places.html')
   if (process.platform === 'darwin' && process.argv.includes('--open')) execFile('/usr/bin/open', [url])
 })

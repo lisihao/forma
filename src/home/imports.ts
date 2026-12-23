@@ -1,4 +1,5 @@
 import { calibrate, pixelsOf, type Calibration } from '../spatial/interior'
+import { sourceCoverage } from '../spatial/source-coverage'
 import { wallHint } from '../spatial/wall-hint'
 import { loadFurniture } from '../spatial/furniture-source'
 import { prepare, snapshot, webpage, samplePhoto, photoId, type Source } from './session'
@@ -95,7 +96,7 @@ export function sourcePanel(ui: UI) {
         )
         if (controller.signal.aborted || run !== controller) return
         const source = webpage(data, !imported)
-        const measured = source.entries.filter((e) => e.width && e.depth)
+        const audit = sourceCoverage(data)
         const saved = ui.session
         const confirm = button(
           '用这批商品试摆',
@@ -109,10 +110,22 @@ export function sourcePanel(ui: UI) {
           '核对读取结果',
           el('p', source.title || source.name, 'lead'),
           row('本次识别', String(source.entries.length) + ' 款'),
-          row('同时有宽度和进深', measured.length + ' 款'),
+          row('尺寸可用于试摆', audit.dimensions + ' 款'),
+          row('其中高度需估算', audit.inferredHeights + ' 款'),
+          row('价格或币种待核', audit.unpriced + ' 款'),
+          row('尺寸和人民币价格均可用', audit.measuredAndPriced + ' 款'),
           row('页面报告总数', String(source.total ?? '未知')),
           row('未读链接 / 请求失败', data.skipped + ' / ' + data.failed),
-          help('只处理当前页发现的商品，未翻页。触及读取上限或页面未加载的项目无法参与筛选。'),
+          help(
+            (audit.coverage === 'unknown'
+              ? '页面未给总数。'
+              : audit.coverage === 'partial'
+                ? '只识别了其中一部分。'
+                : audit.coverage === 'inconsistent'
+                  ? '识别数量与网页总数矛盾，请核对。'
+                  : '本页数量与页面报告一致。') +
+              '仅处理本页，未核对其他分页。试摆还要检查尺寸、通道和预算。',
+          ),
           details('本次识别的商品', ...source.entries.map((item) => row(label(item), priceOf(item)))),
           ...(data.errors?.length
             ? [

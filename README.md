@@ -1,12 +1,45 @@
 # Forma
 
-**3D video game is app.** 在客厅里试沙发、在画廊里移灯、在山间规划行程。开发者提供物体、动作和检验方法。模型提出一段新关系，Forma 在本地试算。你决定是否采用，之后可以撤销。
+**3D video game is app.** 写下你想做的事，Forma 把数据、物件和操作组合成能直接使用的三维应用。你可以拖动物件改变数值、在空间里看见约束，也可以现场增加一条原来没有的计算关系。先看预览，再决定是否采用。
 
-![在 Forma 客厅中用真实商品尺寸试摆沙发，价签、人物与通道在同一个视角中](docs/home.jpg)
+[观看 80 秒实录](https://raw.githubusercontent.com/lisihao/forma/main/docs/studio-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [盲测、失败和成本](docs/studio-validation.md)
 
-[观看客厅实录](https://raw.githubusercontent.com/lisihao/forma/main/docs/home-demo.mp4) · [开发者入口](docs/spatial-sdk.md) · [性能、用量与失败记录](docs/home-validation.md)
+![移动园区模型，实时测量中心间距。用电量和距离来自两条独立规则。](docs/studio-linked.jpg)
+
+## 用两句话做一个应用
+
+安装 Node.js 22.14 或更高版本，安装仓库依赖并启动本机服务。已解压 SDK 体验包的用户可直接运行 `node start.mjs`。使用 `node start.mjs --offline` 可跳过本机模型的准备工作。
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+打开[空间创作台](http://127.0.0.1:5350/studio.html)，输入下面这段话。选择“本地规则”可以离线复现。
+
+> 做一个野餐选购空间。面包15元、果汁8元、奶酪22元，每样可选一份，预算40元，实时显示总价和是否超预算，初始未选。
+
+1. 采用预览。点面包和奶酪，合计 37 元。加上果汁后可以试选，界面提示超预算 5 元。
+2. 输入“总价不能超过40元”前，先移除果汁。采用新的上限后再加果汁，这一次整笔修改被拒绝。检查金额与已选物件，撤销后恢复提醒模式。
+3. 打开生成记录，核对模型给了什么、框架纠正了什么、用了多少 token。打开文件菜单，导出独立应用。离线 HTML 内含场景、动作、当前状态与渲染器。
+
+## 换一份数据，还是同一套运行时
+
+| 想试什么 | 从哪里开始 | 怎么判断 |
+| --- | --- | --- |
+| 把物件当作输入 | [混水实验](examples/studio/mixing.json) · [版画工作室](examples/studio/print-5.json) | 在创作台打开声明。调整水量或作品数量，观察派生仪表和约束，再改变假设并重新求解。 |
+| 把现成模型做成有行为的商品 | [资产装配](http://127.0.0.1:5350/objects.html) · [GLB 子集](docs/asset-import.md) | 将甲的音箱移到乙，移动乙。音箱随乙走，价格仍归甲。再预演换版、撤销和重做。 |
+| 把表达式变成新工具 | [创作台指南](docs/studio.md) · [独立算例](docs/formula-examples.md) | 给出一句计算需求和独立算例，检查原式、试算和拒绝原因。 |
+| 把网站商品带进房间 | [客厅](http://127.0.0.1:5350/home.html) · [客厅实录](https://raw.githubusercontent.com/lisihao/forma/main/docs/home-demo.mp4) | 核对商品覆盖、预算和占地，问导购哪里挡路，在本地篮核价。 |
+
+![用同一个实验声明重新求解，调整容器初温后，最优热水和冷水分别为 2 kg 和 4 kg。](docs/studio-mix-updated.jpg)
+
+这里验证的是概念原型。程序化微缩模型、SDF 家具、照片投影和骨骼网格各有用途。自然语言、模型导入和求解都有明确边界。对未见口语请求的首测表现、修复后回归结果及用户研究缺口，见[验收记录](docs/studio-validation.md)。
 
 ## A5 在客厅里试摆
+
+![客厅中的沙发、人物、价格和通道](docs/home.jpg)
 
 运行下方启动命令，打开[客厅](http://127.0.0.1:5350/home.html)。默认使用 10 款宜家中国商品的本地快照。也可以点“宜家中国”读取一个公开商品页，或从其他网站粘贴带商品结构化数据的 HTML。点房间名可换成自己的空房照片。设置实测尺寸、核对墙线，确认后开始试摆。
 
@@ -81,6 +114,8 @@ npm start
 旧物店用 12 件已准备的三维物件、三处全景环境和四种摆法进行组合。Rust / WebAssembly 在 CPU 上绘制解析几何、SDF 和带材质的网格。全景只提供远景。物件细节、镜头范围和分辨率都有上限。尚未实现任意照片或网页到完整三维世界的转换。价格、照度和行程为演示数据，没有真实交易或设备控制。
 
 ## 开发与复现
+
+创作台和资产装配的测试命令见[本轮复现](docs/studio-validation.md#复现)。
 
 - [空间 SDK 和编程代理契约](docs/spatial-sdk.md) · [客厅实测](docs/home-validation.md) · [人物与商品素材](docs/home-assets.md)
 

@@ -7,7 +7,7 @@ export type PortraitMesh = {
   normals: Float32Array // dynamic world unit xyz
 }
 export type RoomDepth = { width: number; height: number; depth: Float32Array }
-export type FigureLight = { center: Point3; right: boolean }
+export type FigureLight = { center: Point3; right: boolean; detail?: boolean }
 export interface PortraitRenderer {
   readonly kind: 'cpu' | 'gpu'
   /** Canvas dimensions are set by the caller before drawing. */

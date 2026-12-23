@@ -18,6 +18,7 @@ export { splitExamples, checkReadout, type ReadoutCheck } from './readout-proof'
 export { type Projection, movable } from './layout'
 export { assemble, partLabel, renderable, type Assembly, type Piece } from './upholstery'
 export { readFurniture, type FurnitureItem } from './furniture-page'
+export { sourceCoverage, sourcePriceFen } from './source-coverage'
 export { loadFurniture } from './furniture-source'
 export {
   calibrate,
@@ -34,7 +35,14 @@ export {
 export { wallHint } from './wall-hint'
 export { assess, corners, type Room, type Point } from './floor'
 export { worldParts, assessShape, type Shape, type Pose } from './footprint'
-export { searchPoses, jointPlacement, verifyPlacement, defaultSearch } from './placement'
+export {
+  searchPoses,
+  jointPlacement,
+  verifyPlacement,
+  defaultSearch,
+  JointPlacementError,
+  type JointItemEvidence,
+} from './placement'
 export { worldPiece, localPiece, partRect } from './soft-parts'
 export { walk, standingSpot, findSeat } from './approach'
 export { GnmActor, restPose, type Articulation } from './gnm'
@@ -45,3 +53,8 @@ export { createCpuInterior } from './interior-cpu'
 export { createGpuInterior } from './interior-gpu'
 export { productPreviews } from './previews'
 export { mountScript, type MountedOptions } from './mount'
+export { importGlb, type GlbAsset, type GlbPrimitive, type GlbImportOptions } from './glb'
+export { AssetSession, type AssetBinding, type AssetPreview } from './asset-session'
+export { mountAssetView, type ViewAsset } from './asset-view'
+export { batchSchema, batchArticleVersion, type BatchMacro, type BatchBindings } from './batch'
+export { type BatchReview } from './workspace'

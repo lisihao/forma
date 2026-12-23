@@ -1,0 +1,36 @@
+{
+  "kind": "scene",
+  "plan": {
+    "title": "海湾园区用电",
+    "metric": "用电量",
+    "unit": "万度",
+    "style": "tower",
+    "layout": "arc",
+    "items": [
+      {
+        "name": "北岸",
+        "amount": 35
+      },
+      {
+        "name": "南园",
+        "amount": 62
+      },
+      {
+        "name": "云港",
+        "amount": 48
+      },
+      {
+        "name": "华庭",
+        "amount": 27
+      }
+    ],
+    "formula": "a+b+c+d",
+    "readout": "合计",
+    "alert": {
+      "op": ">",
+      "value": 50
+    },
+    "memory": 3,
+    "preventOverlap": true
+  }
+}

@@ -1,5 +1,9 @@
 # 验证记录
 
+## 跨阶段原型验收
+
+[验收与盲测](studio-validation.md)记录冻结 SDK 后的新题首测、回归与三维浏览器操作。[人物与遮挡](avatar-acceptance.md)和[等分辨率与同任务对照](matched-views.md)分别说明测量方法及限制。
+
 ## A5 客厅与空间 SDK
 
 [客厅验收报告](home-validation.md)把小模型生成、算例与本地求解、素材准备、CPU 和 GPU、不同视图的同任务结果分开记录。[开发者指南](spatial-sdk.md)保留跨领域试用中的首次失败，以及复现修正的方法。

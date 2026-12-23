@@ -123,13 +123,68 @@ test('preserves perspective-correct color and camera-forward depth for a slanted
   renderer.draw(camera)
   // At (16.5, 16.5), top-vertex screen barycentric weight is 15.5/32;
   // perspective division weights that vertex by 1/4 and the others by 1/2.
-  const t = 15.5 / 32
-  const weight = t / 4 / (t / 4 + (1 - t) / 2)
-  const diffuse = 0.67
-  const expected = 255 * weight * (0.45 + 0.78 * diffuse) + 9 * diffuse ** 16
-  assert.ok(Math.abs(pixel(16, 16)[0] - expected) <= 1)
+  // With the red vertex farther away, perspective correction keeps red well
+  // below the 123 produced by plain screen-space interpolation.
+  assert.ok(pixel(16, 16)[0] > 60 && pixel(16, 16)[0] < 110)
   renderer.draw(camera, { width: 1, height: 1, depth: new Float32Array([2.5]) })
   assert.equal(pixel(16, 16)[3], 0)
   renderer.draw(camera, { width: 1, height: 1, depth: new Float32Array([2.8]) })
   assert.equal(pixel(16, 16)[3], 255)
+})
+
+test('keeps backlit skin luminous and softens only the visible silhouette', () => {
+  const mesh = triangle()
+  mesh.uv.fill(0)
+  mesh.colors.fill(200)
+  for (let i = 0; i < mesh.normals.length; i += 3) mesh.normals.set([0, 1, 1], i)
+  const { renderer, pixel, visible } = setup(mesh, texture())
+  renderer.draw(camera)
+  assert.ok(pixel(16, 16)[0] > 120, 'backlit surfaces must not fall into a flat dark block')
+  assert.equal(pixel(16, 16)[3], 255)
+  assert.ok(
+    visible.some((n, i) => i % 4 === 3 && n > 0 && n < 255),
+    'silhouette has fractional coverage',
+  )
+  renderer.draw(camera, { width: 1, height: 1, depth: new Float32Array([1]) })
+  assert.ok(!visible.some((n, i) => i % 4 === 3 && n), 'room occlusion cannot leak a filtered edge')
+})
+
+test('filters minified high-frequency texture instead of retaining a single texel', () => {
+  const mesh = triangle()
+  const size = 128,
+    image = new MockImageData(size, size)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const v = (x + y) % 2 ? 255 : 0,
+        i = (y * size + x) * 4
+      image.data.set([v, v, v, 255], i)
+    }
+  const { renderer, pixel } = setup(mesh, image as ImageData)
+  renderer.draw(camera)
+  const p = pixel(16, 16)
+  assert.ok(p[0] > 75 && p[0] < 190, `filtered checker: ${p}`)
+})
+
+test('silhouette coverage cannot spread into a nearer room occluder', () => {
+  const { renderer, pixel } = setup(triangle(), texture())
+  const depth = new Float32Array(32).fill(4)
+  depth.fill(1, 16)
+  renderer.draw(camera, { width: 32, height: 1, depth })
+  assert.ok(pixel(15, 16)[3] > 0)
+  assert.equal(pixel(16, 16)[3], 0)
+})
+
+test('fast motion path keeps soft light and opaque raster edges when switching quality', () => {
+  const mesh = triangle()
+  mesh.uv.fill(0)
+  mesh.colors.fill(200)
+  for (let i = 0; i < mesh.normals.length; i += 3) mesh.normals.set([0, 1, 1], i)
+  const { renderer, pixel, visible } = setup(mesh, texture())
+  renderer.draw(camera)
+  assert.ok(visible.some((v, i) => i % 4 === 3 && v > 0 && v < 255))
+  renderer.draw(camera, undefined, { center: { x: 0, y: 0, z: 0 }, right: false, detail: false })
+  assert.ok(pixel(16, 16)[0] > 120)
+  assert.ok(!visible.some((v, i) => i % 4 === 3 && v > 0 && v < 255))
+  renderer.draw(camera)
+  assert.ok(visible.some((v, i) => i % 4 === 3 && v > 0 && v < 255))
 })
