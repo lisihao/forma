@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, type ViteDevServer, type PreviewServer } from 'vite'
 import { planner } from './tools/planner.mjs'
 import { local } from './tools/local.mjs'
+import { modelPlanner } from './tools/model-planner.mjs'
 function connect(server: ViteDevServer | PreviewServer) {
   server.middlewares.use((req, res, next) => {
     if (!('transformRequest' in server) || req.url?.split('?')[0] !== '/scale.mjs') return next()
@@ -14,6 +15,7 @@ function connect(server: ViteDevServer | PreviewServer) {
   })
   server.middlewares.use(local)
   server.middlewares.use(planner)
+  server.middlewares.use(modelPlanner)
 }
 const headers = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -48,13 +50,19 @@ export default defineConfig({
       input: {
         index: 'index.html',
         places: 'places.html',
+        lab: 'lab.html',
+        models: 'src/modeling/index.ts',
+        fields: 'src/fields/index.ts',
+        'lab-tasks': 'examples/lab-tasks.ts',
         forma: 'src/places/index.ts',
         zones: 'src/capabilities/zones.ts',
       },
       preserveEntrySignatures: 'strict',
       output: {
         entryFileNames: (info) =>
-          info.name === 'forma' || info.name === 'zones' ? '[name].mjs' : 'assets/[name]-[hash].js',
+          ['forma', 'zones', 'models', 'fields', 'lab-tasks'].includes(info.name)
+            ? '[name].mjs'
+            : 'assets/[name]-[hash].js',
       },
     },
   },

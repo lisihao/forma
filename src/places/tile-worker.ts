@@ -24,6 +24,7 @@ type Engine = {
   make_places: () => number
   places_clip: (handle: number, ptr: number, count: number) => number
   places_view: (handle: number, ptr: number) => number
+  places_view_lit: (handle: number, ptr: number, len: number) => number
   places_band: (handle: number, output: number, from: number, to: number) => number
   places_scene: (handle: number, buffer: number, n: number) => number
   places_map: (handle: number, id: number, w: number, h: number) => number
@@ -43,8 +44,10 @@ self.onmessage = ({ data: m }: MessageEvent<Work>) => {
   try {
     if (m.type === 'init') {
       api = new WebAssembly.Instance(m.module, {}).exports as unknown as Engine
-      configPtr = api.reserve(14 * 4)
+      configPtr = api.reserve(48 * 4)
+      if (!configPtr) throw Error('相机内存分配失败')
       handle = api.make_places()
+      if (!handle) throw Error('渲染器内存分配失败')
       send({ type: 'ready' })
       return
     }
@@ -62,6 +65,7 @@ self.onmessage = ({ data: m }: MessageEvent<Work>) => {
     if (m.type === 'scene') {
       const bytes = m.data.byteLength
       const buffer = api.reserve(bytes || 4)
+      if (!buffer) throw Error('场景内存分配失败')
       try {
         new Uint8Array(api.memory.buffer, buffer, bytes).set(
           new Uint8Array(m.data.buffer, m.data.byteOffset, bytes),
@@ -73,12 +77,22 @@ self.onmessage = ({ data: m }: MessageEvent<Work>) => {
       return
     }
     if (m.config) {
-      if (m.config.length !== 14 || m.config[0] !== m.w) throw Error('相机数据不完整')
-      new Float32Array(api.memory.buffer, configPtr, 14).set(m.config)
-      if (!api.places_view(handle, configPtr)) throw Error('无法投影当前视角')
+      if (
+        (m.config.length !== 14 &&
+          (m.config.length < 16 || m.config.length > 48 || (m.config.length - 16) % 8)) ||
+        m.config[0] !== m.w
+      )
+        throw Error('相机数据不完整')
+      new Float32Array(api.memory.buffer, configPtr, m.config.length).set(m.config)
+      const ok =
+        m.config.length === 14
+          ? api.places_view(handle, configPtr)
+          : api.places_view_lit(handle, configPtr, m.config.length)
+      if (!ok) throw Error('无法投影当前视角')
       if (m.spans) {
         if (m.spans.length !== 2 * m.config[1] || m.spans.length > 8192) throw Error('局部更新范围无效')
         if (!spanPtr) spanPtr = api.reserve(16384)
+        if (!spanPtr) throw Error('更新范围内存分配失败')
         new Uint16Array(api.memory.buffer, spanPtr, m.spans.length).set(m.spans)
         if (!api.places_clip(handle, spanPtr, m.spans.length)) throw Error('局部更新越界')
       }
@@ -91,6 +105,10 @@ self.onmessage = ({ data: m }: MessageEvent<Work>) => {
       if (capacity) api.release(output, capacity)
       capacity = Math.max(bytes, 512 * 1024)
       output = api.reserve(capacity)
+      if (!output) {
+        capacity = 0
+        throw Error('画面内存分配失败')
+      }
     }
     const tests = api.places_band(handle, output, m.from, m.to)
     const data = (api.memory.buffer as ArrayBuffer).slice(output, output + bytes)

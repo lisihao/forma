@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "task": "trail-water-daylight@1",
+  "units": {
+    "lapMeters": "m",
+    "pace": "min/km",
+    "daylight": "min",
+    "carried": "mL",
+    "reserve": "mL",
+    "consumption": "mL/km",
+    "laps": "圈",
+    "distance": "km",
+    "waterLeft": "mL",
+    "daylightLeft": "min"
+  },
+  "assumes": ["route", "pace", "water", "zero"],
+  "hypothesis": "储备满足时，最多圈数由日照和可用饮水分别允许的完整圈数中的较小值决定；改变运算顺序可避免部分十进制圈数边界的浮点误差。",
+  "falsifier": "存在满足两项条件的更大整数圈数，或所计算的圈数不能满足其中一项条件。",
+  "program": {
+    "valid": "carried >= reserve",
+    "outputs": {
+      "laps": "max(0, min(floor(daylight * 1000 / (lapMeters * pace)), floor((carried - reserve) * 1000 / (lapMeters * consumption))))",
+      "distance": "max(0, min(floor(daylight * 1000 / (lapMeters * pace)), floor((carried - reserve) * 1000 / (lapMeters * consumption)))) * lapMeters / 1000",
+      "waterLeft": "max(0, carried - max(0, min(floor(daylight * 1000 / (lapMeters * pace)), floor((carried - reserve) * 1000 / (lapMeters * consumption)))) * lapMeters * consumption / 1000)",
+      "daylightLeft": "max(0, daylight - max(0, min(floor(daylight * 1000 / (lapMeters * pace)), floor((carried - reserve) * 1000 / (lapMeters * consumption)))) * lapMeters * pace / 1000)"
+    }
+  }
+}

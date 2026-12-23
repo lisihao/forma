@@ -12,6 +12,63 @@ use crate::math::*;
 use solid::Primitive;
 use std::slice;
 
+#[derive(Clone, Copy, Debug, Default)]
+struct Spot {
+    at: V,
+    direction: V,
+    target_distance2: f32,
+    lux: f32,
+    inner: f32,
+    outer: f32,
+}
+#[derive(Clone, Copy, Debug)]
+struct VirtualLights {
+    ambient: f32,
+    spots: [Spot; 4],
+    count: usize,
+}
+impl VirtualLights {
+    fn parse(cfg: &[f32]) -> Option<Self> {
+        if cfg.len() < 2
+            || cfg.iter().any(|x| !x.is_finite())
+            || !(0. ..=10000.).contains(&cfg[0])
+            || cfg[1] < 0.
+            || cfg[1] > 4.
+            || cfg[1].fract() != 0.
+            || cfg.len() != 2 + cfg[1] as usize * 8
+        {
+            return None;
+        }
+        let mut lights = Self {
+            ambient: cfg[0],
+            spots: [Spot::default(); 4],
+            count: cfg[1] as usize,
+        };
+        for (i, s) in cfg[2..].chunks_exact(8).enumerate() {
+            if s[..6].iter().any(|x| x.abs() > 128.)
+                || !(0. ..=10000.).contains(&s[6])
+                || !(1. ..=89.).contains(&s[7])
+            {
+                return None;
+            }
+            let at = v(s[0], s[1], s[2]);
+            let delta = v(s[3], s[4], s[5]) - at;
+            let distance2 = delta.dot(delta);
+            if distance2 < 0.0001 {
+                return None;
+            }
+            lights.spots[i] = Spot {
+                at,
+                direction: delta / distance2.sqrt(),
+                target_distance2: distance2,
+                lux: s[6],
+                inner: (s[7] * 0.68).to_radians().cos(),
+                outer: s[7].to_radians().cos(),
+            };
+        }
+        Some(lights)
+    }
+}
 #[derive(Clone, Copy, Debug)]
 struct View {
     w: usize,
@@ -29,6 +86,7 @@ struct View {
     studio: bool,
     // In the intermediate mesh pass only, alpha carries key-light visibility.
     receiver_mask: bool,
+    virtual_lights: Option<VirtualLights>,
 }
 impl View {
     fn parse(cfg: &[f32]) -> Option<Self> {
@@ -67,6 +125,7 @@ impl View {
             debug: cfg[12] != 0.,
             studio: cfg[13] as u8 & 1 != 0,
             receiver_mask: cfg[13] as u8 & 2 != 0,
+            virtual_lights: None,
         })
     }
     #[inline]
@@ -281,9 +340,18 @@ impl Space {
         true
     }
     fn prepare(&mut self, q: &[f32]) -> bool {
-        let Some(view) = View::parse(q) else {
+        let Some(mut view) = View::parse(q.get(..14).unwrap_or(q)) else {
             return false;
         };
+        if q.len() != 14 {
+            let Some(lights) = VirtualLights::parse(&q[14..]) else {
+                return false;
+            };
+            if view.receiver_mask {
+                return false;
+            }
+            view.virtual_lights = Some(lights);
+        }
         if !self.light.ready(view.palette) {
             self.light = light::Lighting::make(&self.parts, view.palette)
         }
@@ -459,10 +527,18 @@ pub unsafe extern "C" fn places_scene(p: *mut Space, records: *const f32, len: u
 }
 #[no_mangle]
 pub unsafe extern "C" fn places_view(p: *mut Space, params: *const f32) -> u32 {
-    if p.is_null() || params.is_null() {
+    if p.is_null() || !mesh::valid_range(params as usize, 14 * 4) {
         return 0;
     }
     (*p).prepare(slice::from_raw_parts(params, 14)) as u32
+}
+/// Extended camera ABI: 14 legacy values, ambient, count, then up to four 8-float spots.
+#[no_mangle]
+pub unsafe extern "C" fn places_view_lit(p: *mut Space, params: *const f32, len: usize) -> u32 {
+    if p.is_null() || !(16..=48).contains(&len) || !mesh::valid_range(params as usize, len * 4) {
+        return 0;
+    }
+    (*p).prepare(slice::from_raw_parts(params, len)) as u32
 }
 /// A stripe contains n RGBA words, then n forward depths in mm, then n u16 IDs.
 #[no_mangle]

@@ -403,3 +403,52 @@ fn no_reuse_for_unrelated_materials_camera_modes_or_invalid_ranges() {
     }
     assert!(s.spans.is_empty())
 }
+
+#[test]
+fn virtual_spots_light_their_target_and_honor_occlusion_and_updates() {
+    let mut wall = object(0, [0., 0., -2.], [8., 6., 0.1], 1);
+    wall[10] = 0xffffff as f32;
+    wall[11] = 15.;
+    wall[13] = 0.;
+    let mut room = Space::default();
+    assert!(room.set(&wall));
+    let mut cfg = view(32, 24).to_vec();
+    cfg[12] = 0.;
+    cfg.extend_from_slice(&[20., 1., 0., 1., 0., 0., 0., -1.95, 280., 33.]);
+    assert!(room.prepare(&cfg));
+    let point = v(0., 0., -1.95);
+    let sample = |room: &Space| {
+        room.finish(
+            &room.view.unwrap(),
+            0,
+            point,
+            room.parts[0].local(point),
+            v(0., 0., 1.),
+            v(0., 0., -1.),
+            0.001,
+        )
+        .0
+        .x
+    };
+    let lit = sample(&room);
+    cfg[22] = 0.;
+    assert!(room.prepare(&cfg));
+    let dark = sample(&room);
+    assert!(lit > dark + 0.25, "lit={lit} dark={dark}");
+    cfg[22] = 280.;
+    let blocker = object(0, [0., 0.5, -0.975], [0.6, 0.6, 0.6], 2);
+    let mut scene = wall.to_vec();
+    scene.extend_from_slice(&blocker);
+    assert!(room.set(&scene));
+    assert!(room.prepare(&cfg));
+    let shaded = sample(&room);
+    assert!(shaded < lit - 0.2, "lit={lit} shaded={shaded}");
+    cfg[20] = 1.; // move the aim away from the target
+    assert!(room.prepare(&cfg));
+    assert!(sample(&room) <= shaded + 0.001);
+    cfg[15] = 2.; // wrong count must fail atomically
+    assert!(!room.prepare(&cfg));
+    assert!(room.view.unwrap().virtual_lights.is_some());
+    assert!(room.prepare(&view(32, 24)));
+    assert!(room.view.unwrap().virtual_lights.is_none());
+}

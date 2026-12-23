@@ -214,6 +214,7 @@ export class Renderer implements RenderBackend {
   private lanes: Lane[] = []
   private composer?: MeshComposer
   private shot?: Shot
+  private lightKey?: string
   private active?: Pass
   private displayed?: Pass
   private revision = 0
@@ -357,6 +358,12 @@ export class Renderer implements RenderBackend {
   }
   show(shot: Shot, motion = false) {
     if (this.stopped) return
+    if (shot.lens.lights && shot.actors?.length) throw Error('自定义灯光暂不支持角色网格')
+    const lightKey = JSON.stringify(shot.lens.lights ?? null)
+    if (this.lightKey !== lightKey) {
+      this.epoch++
+      this.lightKey = lightKey
+    }
     if (this.shot?.lens.sky !== shot.lens.sky || !!this.shot?.lens.studio !== !!shot.lens.studio) {
       this.epoch++
     }
@@ -494,6 +501,8 @@ export class Renderer implements RenderBackend {
   private reuse(f: Pass) {
     const prior = this.displayed
     if (
+      !!f.shot.lens.lights ||
+      !!prior?.shot.lens.lights ||
       !prior?.quick ||
       !f.quick ||
       !prior.shot.detail ||
@@ -509,6 +518,7 @@ export class Renderer implements RenderBackend {
       Object.keys(f.shot.prints ?? empty).length ||
       prior.names.length !== f.names.length ||
       !prior.names.every((key, k) => key === f.names[k]) ||
+      prior.cam.length !== f.cam.length ||
       !prior.cam.every((n, i) => n === f.cam[i])
     )
       return

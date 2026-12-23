@@ -1,0 +1,218 @@
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const defaultPlanner = fileURLToPath(new URL('../.local/model-planner', import.meta.url))
+const record = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
+const only = (x, keys) => Object.keys(x).every((k) => keys.includes(k))
+const clean = (s, max, empty = false) =>
+  typeof s === 'string' && (empty || !!s.trim()) && s.length <= max && !/[\x00-\x1f\x7f]/.test(s)
+const usageValid = (u) =>
+  record(u) &&
+  only(u, ['input', 'output', 'cached']) &&
+  ['input', 'output', 'cached'].every((k) => Number.isSafeInteger(u[k]) && u[k] >= 0) &&
+  u.cached <= u.input
+const variableName = (s) =>
+  typeof s === 'string' &&
+  /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(s) &&
+  !Object.hasOwn(Object.prototype, s) &&
+  !['constructor', 'prototype'].includes(s)
+const lx = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 800
+export function validateModelInput(v) {
+  if (!record(v) || !clean(v.prompt, 500)) throw Error('请求格式无效')
+  if (v.mode === 'targets' && only(v, ['mode', 'prompt', 'left', 'right']) && lx(v.left) && lx(v.right))
+    return v
+  if (
+    v.mode === 'relation' &&
+    only(v, ['mode', 'prompt', 'variables']) &&
+    Array.isArray(v.variables) &&
+    v.variables.length >= 1 &&
+    v.variables.length <= 12 &&
+    v.variables.every(
+      (x) =>
+        record(x) &&
+        only(x, ['name', 'unit', 'label']) &&
+        variableName(x.name) &&
+        clean(x.unit, 12, true) &&
+        clean(x.label, 32),
+    ) &&
+    new Set(v.variables.map((x) => x.name)).size === v.variables.length
+  )
+    return v
+  throw Error('请求格式无效')
+}
+export function validateModelResult(v, input) {
+  if (!record(v) || typeof v.available !== 'boolean') throw Error('模型回执无效')
+  if ('error' in v) {
+    if (
+      !only(v, ['available', 'error', 'usage']) ||
+      !clean(v.error, 1000) ||
+      ('usage' in v && !usageValid(v.usage))
+    )
+      throw Error('模型回执无效')
+    return v
+  }
+  if (input.mode === 'status') {
+    if (!only(v, ['available'])) throw Error('模型回执无效')
+    return v
+  }
+  if (!v.available || !usageValid(v.usage)) throw Error('模型用量无效')
+  if (input.mode === 'targets') {
+    if (
+      !only(v, ['available', 'usage', 'targets']) ||
+      !record(v.targets) ||
+      !only(v.targets, ['left', 'right']) ||
+      !lx(v.targets.left) ||
+      !lx(v.targets.right)
+    )
+      throw Error('模型照度无效')
+  } else {
+    const r = v.relation
+    if (
+      !only(v, ['available', 'usage', 'relation']) ||
+      !record(r) ||
+      !only(r, ['label', 'unit', 'expression']) ||
+      !clean(r.label, 32) ||
+      !clean(r.unit, 12, true) ||
+      !clean(r.expression, 512) ||
+      !/^[A-Za-z0-9_+*/().\s-]+$/.test(r.expression)
+    )
+      throw Error('模型公式无效')
+    const names = r.expression.match(/[A-Za-z][A-Za-z0-9_]*/g) || []
+    if (!names.length || names.some((n) => !input.variables.some((x) => x.name === n)))
+      throw Error('模型公式变量无效')
+  }
+  return v
+}
+const loopback = (s) => s === '127.0.0.1' || s === '::1' || s === '::ffff:127.0.0.1'
+export function createModelPlanner({
+  plannerPath = defaultPlanner,
+  timeoutMs = 90000,
+  spawnProcess = spawn,
+} = {}) {
+  let active = false
+  return function modelPlanner(req, res, next) {
+    const path = (req.url || '').split('?')[0]
+    if (path !== '/api/models/status' && path !== '/api/models/author') return next()
+    let done = false,
+      child,
+      timer
+    const finish = (status, result) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      if (child && child.exitCode === null && child.signalCode === null) child.kill()
+      if (!res.destroyed && !res.writableEnded) {
+        res.writeHead(status, {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        })
+        res.end(JSON.stringify(result))
+      }
+    }
+    const fail = (status, error, usage) =>
+      finish(status, { available: false, error, ...(usageValid(usage) ? { usage } : {}) })
+    const host = req.headers.host
+    try {
+      if (
+        typeof host !== 'string' ||
+        !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(host) ||
+        !loopback(req.socket.remoteAddress)
+      )
+        throw Error()
+      const origin = new URL(`http://${host}`).origin
+      if (
+        (req.headers.origin && req.headers.origin !== origin) ||
+        (path.endsWith('/author') && req.headers.origin !== origin) ||
+        (req.headers['sec-fetch-site'] &&
+          !['same-origin', 'none'].includes(req.headers['sec-fetch-site']))
+      )
+        throw Error()
+    } catch {
+      return fail(403, '仅允许本机同源请求')
+    }
+    const status = path.endsWith('/status')
+    if (req.method !== (status ? 'GET' : 'POST')) return fail(405, '请求方法无效')
+    if (status && active) return fail(200, '本机模型正在处理另一个请求')
+    const run = (input) => {
+      if (done) return
+      if (active) return fail(429, '本机模型正在处理其他请求')
+      active = true
+      try {
+        child = spawnProcess(plannerPath, [], { stdio: ['pipe', 'pipe', 'pipe'] })
+      } catch (error) {
+        active = false
+        return fail(503, `启动本机模型失败: ${error.message}`)
+      }
+      let stdout = '',
+        stderr = ''
+      clearTimeout(timer)
+      timer = setTimeout(() => fail(504, '本机模型请求超时'), timeoutMs)
+      res.once('close', () => {
+        if (!res.writableEnded) {
+          done = true
+          clearTimeout(timer)
+          child.kill()
+        }
+      })
+      child.once('error', (error) => fail(503, `启动本机模型失败: ${error.message}`))
+      child.stdin.on('error', (error) => {
+        if (error.code !== 'EPIPE') fail(502, `写入模型失败: ${error.message}`)
+      })
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk
+        if (Buffer.byteLength(stdout) > 65536) fail(502, '模型输出过长')
+      })
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk
+        if (Buffer.byteLength(stderr) > 65536) fail(502, '模型错误输出过长')
+      })
+      child.once('close', (code) => {
+        active = false
+        if (done) return
+        if (code !== 0) return fail(502, `模型进程退出 (${code}): ${stderr.slice(0, 512)}`)
+        let result
+        try {
+          result = JSON.parse(stdout)
+          validateModelResult(result, input)
+          finish(
+            input.mode === 'status' ? 200 : result.error ? (result.available ? 422 : 503) : 200,
+            result,
+          )
+        } catch {
+          fail(502, '模型返回了无效回执', result?.usage)
+        }
+      })
+      child.stdin.end(JSON.stringify(input))
+    }
+    if (status) return run({ mode: 'status' })
+    if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || ''))
+      return fail(415, '请求必须为 JSON')
+    timer = setTimeout(() => fail(408, '读取请求超时'), timeoutMs)
+    // A chunk boundary may split a multi-byte character in the prompt.
+    const chunks = []
+    let bytes = 0
+    req.on('data', (chunk) => {
+      bytes += chunk.length
+      if (bytes > 8192) {
+        fail(413, '请求过长')
+        req.resume()
+      } else chunks.push(chunk)
+    })
+    req.once('error', (error) => fail(400, `读取请求失败: ${error.message}`))
+    req.once('aborted', () => {
+      done = true
+      clearTimeout(timer)
+    })
+    req.once('end', () => {
+      if (done) return
+      try {
+        const body = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
+        run(validateModelInput(JSON.parse(body)))
+      } catch {
+        fail(400, '请求格式无效')
+      }
+    })
+  }
+}
+export const modelPlanner = createModelPlanner()

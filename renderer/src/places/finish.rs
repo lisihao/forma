@@ -108,6 +108,45 @@ impl Space {
         };
         mix(outside, haze, if c.palette == 2 { 0.045 } else { 0.085 })
     }
+    // Three visibility samples soften frame and object shadows without a GPU.
+    fn spot_shadow(&self, id: usize, world: V, normal: V, light: V, fast: bool) -> f32 {
+        let samples = if fast { 1 } else { 3 };
+        let offsets = [v(0., 0., 0.), v(0.045, 0., 0.), v(-0.045, 0., 0.)];
+        let mut visible = 0.;
+        for offset in offsets.iter().take(samples) {
+            let start = world + normal * 0.002;
+            let ray = light + *offset - start;
+            let distance = ray.dot(ray).sqrt();
+            if distance < 0.004 {
+                visible += 1.;
+                continue;
+            }
+            let dir = ray / distance;
+            let mut blocked = false;
+            for (j, p) in self.parts.iter().enumerate() {
+                if j == id || p.no_shadow {
+                    continue;
+                }
+                let delta = p.center - start;
+                let along = delta.dot(dir).clamp(0., distance);
+                let radius2 = p.half.dot(p.half);
+                let closest = delta - dir * along;
+                if closest.dot(closest) > radius2 {
+                    continue;
+                }
+                if p.trace_unit(start, dir, distance - 0.003, 0.0004, true)
+                    .is_some()
+                {
+                    blocked = true;
+                    break;
+                }
+            }
+            if !blocked {
+                visible += 1.;
+            }
+        }
+        visible / samples as f32
+    }
     pub(super) fn finish(
         &self,
         c: &View,
@@ -298,6 +337,50 @@ impl Space {
                     g += grain(u * 801., vv * 992.) * 0.052
                 }
             }
+        }
+        if let Some(lights) = c.virtual_lights {
+            // The input lux is calibrated at the aim point in this virtual exposure model.
+            // The cone has a soft shoulder and each emitter has a small finite aperture.
+            let ao = self.light.contact(&self.parts, idx, world, n, fast);
+            let ambient = (lights.ambient / 73.).min(3.);
+            let mut illumination = v(1., 0.97, 0.92) * ambient;
+            let mut specular = 0.;
+            for spot in &lights.spots[..lights.count] {
+                if spot.lux == 0. {
+                    continue;
+                }
+                // A modest diffuse return from illuminated walls reaches upward-facing surfaces.
+                let floor_bounce = sat(n.y) * 0.082 * (spot.lux / 300.)
+                    / (1. + 0.16 * (world.x - spot.at.x).powi(2) + 0.12 * world.z.powi(2));
+                illumination = illumination + v(1., 0.91, 0.80) * floor_bounce;
+                let to_light = spot.at - world;
+                let d2 = to_light.dot(to_light).max(0.01);
+                let direction = to_light / d2.sqrt();
+                let cone = smooth(spot.outer, spot.inner, (-direction).dot(spot.direction));
+                let facing = sat(n.dot(direction));
+                if cone <= 0. || facing <= 0. {
+                    continue;
+                }
+                let strength =
+                    spot.lux / 300. * (spot.target_distance2 / d2).min(3.) * cone * facing;
+                let shadow = self.spot_shadow(idx, world, n, spot.at, fast);
+                illumination = illumination + v(1., 0.962, 0.90) * (strength * shadow);
+                let reflection = rx.reflect(n);
+                specular +=
+                    pow16(sat(reflection.dot(direction))) * strength * shadow * polish * 0.12;
+            }
+            let color = (base * illumination * (1. + g) + v(1., 0.96, 0.9) * specular) * ao;
+            let shoulder = |x: f32| {
+                if x > 0.87 {
+                    0.87 + 0.13 * (x - 0.87) / (0.13 + x - 0.87)
+                } else {
+                    x
+                }
+            };
+            return (
+                v(shoulder(color.x), shoulder(color.y), shoulder(color.z)),
+                1.,
+            );
         }
         let sun = self.light.sun;
         let diffuse = sat(n.dot(sun));

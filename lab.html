@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f5f4" />
+    <meta
+      name="description"
+      content="在展厅移动灯具，给摆钟定速，在三维步道上计划行程。看模型提出的数学关系如何在本机接受验算。"
+    />
+    <link rel="icon" type="image/svg+xml" href="/forma.svg" />
+    <link rel="stylesheet" href="./src/lab/lab.css" />
+    <title>Forma · 空间建模实验室</title>
+  </head>
+  <body>
+    <main id="lab">
+      <header>
+        <div class="brand">
+          <img src="/forma.svg" alt="" width="25" height="25" />
+          <h1>Forma <span>实验室</span></h1>
+        </div>
+        <nav aria-label="切换场景">
+          <button data-scene="gallery" aria-pressed="true">画廊</button>
+          <button data-scene="clock" aria-pressed="false">摆钟</button>
+          <button data-scene="trail" aria-pressed="false">步道</button>
+        </nav>
+        <div class="tools">
+          <button id="help" data-icon="CircleHelp" aria-label="操作指南"></button
+          ><button id="openDesk" data-icon="SquareCode" aria-label="建模台"><span>建模台</span></button>
+        </div>
+      </header>
+      <section id="stage" aria-label="三维应用" tabindex="0">
+        <div id="surface"></div>
+        <canvas id="overlay" aria-hidden="true" hidden></canvas>
+        <section id="labels" aria-label="物体读数"></section>
+        <div class="stage-group history">
+          <button id="undo" data-icon="Undo2" aria-label="撤销" disabled></button>
+          <button id="redo" data-icon="Redo2" aria-label="重做" disabled></button>
+        </div>
+        <div class="stage-group camera">
+          <button id="reset" data-icon="Scan" aria-label="回到全景"></button>
+          <button id="plus" data-icon="Plus" aria-label="放大"></button>
+          <button id="minus" data-icon="Minus" aria-label="缩小"></button>
+          <button id="tags" data-icon="Eye" aria-label="开关标注" aria-pressed="true"></button>
+        </div>
+        <div id="busy" role="status">正在布置展厅…</div>
+        <p id="toast" role="status" hidden></p>
+        <div id="lensInfo" aria-hidden="true"></div>
+        <div class="stage-group viewbuttons">
+          <button id="turnLeft" data-icon="ChevronLeft" aria-label="从左侧看"></button>
+          <button id="turnRight" data-icon="ChevronRight" aria-label="从右侧看"></button>
+        </div>
+      </section>
+      <section id="console" aria-label="应用操作">
+        <div class="summary">
+          <div id="key">
+            <span id="state"></span><strong id="reading"></strong><span id="measure"></span>
+          </div>
+          <div class="details">
+            <p id="caption"></p>
+            <p id="detail"></p>
+          </div>
+          <button id="action" class="primary">应用灯光</button>
+        </div>
+        <div class="strip">
+          <button id="samples" data-icon="Workflow" aria-label="试试其他要求">
+            <span>试一试</span>
+          </button>
+          <div class="prompt">
+            <input
+              id="prompt"
+              autocomplete="off"
+              maxlength="300"
+              aria-label="描述你的要求"
+              enterkeyhint="send"
+            />
+            <button id="device" aria-label="切换本机模型" aria-pressed="false">本地指令</button>
+            <button id="send" data-icon="ArrowUp" aria-label="生成预览"></button>
+          </div>
+          <button id="conditions" data-icon="SlidersHorizontal" aria-label="调整条件">
+            <span>条件</span>
+          </button>
+        </div>
+      </section>
+    </main>
+    <dialog id="panel" aria-labelledby="panelTitle">
+      <div class="heading">
+        <h2 id="panelTitle"></h2>
+        <button id="close" data-icon="X" aria-label="关闭"></button>
+      </div>
+      <section id="body"></section>
+    </dialog>
+    <script type="module" src="./src/lab/app.ts"></script>
+  </body>
+</html>

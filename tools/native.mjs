@@ -12,6 +12,7 @@ mkdirSync('.local', { recursive: true })
 for (const [src, target] of [
   ['native/places/Planner.swift', 'places-planner'],
   ['native/Planner.swift', 'forma-planner'],
+  ['native/ModelPlanner.swift', 'model-planner'],
 ]) {
   if (!existsSync(src)) continue
   const path = '.local/' + target

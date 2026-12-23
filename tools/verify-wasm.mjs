@@ -13,7 +13,13 @@ export function verifyWasm(path = 'public/forma.wasm') {
     throw Error('Renderer includes a local build path. Rebuild using npm run wasm.')
   const module = new WebAssembly.Module(bytes)
   const names = new Set(WebAssembly.Module.exports(module).map((x) => x.name))
-  for (const key of ['places_band', 'places_mesh', 'places_ground', 'places_contact_ground']) {
+  for (const key of [
+    'places_band',
+    'places_mesh',
+    'places_ground',
+    'places_contact_ground',
+    'places_view_lit',
+  ]) {
     if (!names.has(key)) throw Error('Missing renderer export ' + key)
   }
   return bytes.length

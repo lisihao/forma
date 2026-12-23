@@ -27,6 +27,7 @@ const text = (p) => readFileSync(p, 'utf8')
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
 const sources = [
   'docs/assets.md',
+  'docs/lab-assets.md',
   'docs/places/characters.md',
   'docs/places/scenery.md',
   'docs/places/wood.md',
@@ -38,6 +39,7 @@ const products = scans.flatMap((k) =>
   ['.mesh', '.jpg', '-arm.jpg', '-normal.jpg'].map((s) => '/objects/' + k + s),
 )
 const entries = ['/forma.svg', '/forma.wasm', ...skies, ...products]
+const art = ['/lab/wheat.jpg', '/lab/irises.jpg']
 const types = {
   '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
@@ -71,6 +73,7 @@ const cssPlugin = {
 try {
   for (const f of [
     ...products,
+    ...art,
     ...readdirSync('public/places')
       .filter((n) => !n.startsWith('.'))
       .map((n) => '/places/' + n),
@@ -82,63 +85,96 @@ try {
   if (sha('dist/forma.wasm') !== sha('public/forma.wasm')) throw Error('需要重新构建渲染器')
   const worker = (await build({ ...opts, format: 'iife', entryPoints: ['src/places/tile-worker.ts'] }))
     .outputFiles[0].text
-  const app = await build({
-    ...opts,
-    format: 'esm',
-    stdin: {
-      contents: "import './src/table/app.ts';import './src/table/table.css'",
-      resolveDir: process.cwd(),
-      loader: 'js',
-    },
-    plugins: [cssPlugin],
-  })
-  const js = app.outputFiles.find((f) => f.path.endsWith('.js')).text,
-    css = app.outputFiles.find((f) => f.path.endsWith('.css')).text
-  const files = Object.fromEntries(
-    entries.map((n) => [
-      n,
-      'data:' + types[extname(n)] + ';base64,' + readFileSync('public' + n).toString('base64'),
-    ]),
-  )
-  const bootstrap =
-    'globalThis.__formaWorkers={places:URL.createObjectURL(new Blob([' +
-    JSON.stringify(worker) +
-    '],{type:"text/javascript"}))};\n' +
-    'globalThis.__formaFiles=' +
-    JSON.stringify(files) +
-    ';\n'
-  const policy =
-    "default-src 'none'; img-src data: blob:; worker-src blob:; connect-src data: blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
-  const page = text('index.html')
-    .replace(
-      /<meta charset="utf-8"\s*\/?>/i,
-      () =>
-        '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">',
+  async function standalone(name, template, source, resources) {
+    const app = await build({
+      ...opts,
+      format: 'esm',
+      stdin: {
+        contents: source,
+        resolveDir: process.cwd(),
+        loader: 'js',
+      },
+      plugins: [cssPlugin],
+    })
+    const js = app.outputFiles.find((f) => f.path.endsWith('.js')).text,
+      css = app.outputFiles.find((f) => f.path.endsWith('.css')).text
+    const files = Object.fromEntries(
+      resources.map((n) => [
+        n,
+        'data:' + types[extname(n)] + ';base64,' + readFileSync('public' + n).toString('base64'),
+      ]),
     )
-    .replace(/<link\s+rel="stylesheet"[^>]*>/i, () => '<style>' + css + '</style>')
-    .replaceAll('"/forma.svg"', '"' + files['/forma.svg'] + '"')
-    .replace(
-      /<script type="module"[^>]*><\/script>/i,
-      () =>
-        '<script type="application/json" id="credits">' +
-        escapeScript(JSON.stringify(credits)) +
-        '</script>\n<script type="module">' +
-        escapeScript(bootstrap + js) +
-        '</script>',
+    const bootstrap =
+      'globalThis.__formaWorkers={places:URL.createObjectURL(new Blob([' +
+      JSON.stringify(worker) +
+      '],{type:"text/javascript"}))};\n' +
+      'globalThis.__formaFiles=' +
+      JSON.stringify(files) +
+      ';\n'
+    const policy =
+      "default-src 'none'; img-src data: blob:; worker-src blob:; connect-src data: blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    const page = text(template)
+      .replace(
+        /<meta charset="utf-8"\s*\/?>/i,
+        () =>
+          '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">',
+      )
+      .replace(/<link\s+rel="stylesheet"[^>]*>/i, () => '<style>' + css + '</style>')
+      .replaceAll('"/forma.svg"', '"' + files['/forma.svg'] + '"')
+      .replace(
+        /<script type="module"[^>]*><\/script>/i,
+        () =>
+          '<script type="application/json" id="credits">' +
+          escapeScript(JSON.stringify(credits)) +
+          '</script>\n<script type="module">' +
+          escapeScript(bootstrap + js) +
+          '</script>',
+      )
+    if (
+      /src="\.\/src\//.test(page) ||
+      !page.includes('globalThis.__formaWorkers=') ||
+      !page.includes('Content-Security-Policy')
     )
-  if (
-    page.includes('/src/table/') ||
-    !page.includes('globalThis.__formaWorkers=') ||
-    !page.includes('Content-Security-Policy')
+      throw Error('单文件入口不完整')
+    writeFileSync(join(out, name), page)
+  }
+  await standalone(
+    'Forma.html',
+    'index.html',
+    "import './src/table/app.ts';import './src/table/table.css'",
+    entries,
   )
-    throw Error('单文件入口不完整')
-  writeFileSync(join(out, 'Forma.html'), page)
+  await standalone(
+    'Forma-Lab.html',
+    'lab.html',
+    "import './src/lab/app.ts';import './src/lab/lab.css'",
+    ['/forma.svg', '/forma.wasm', '/places/wood.jpg', ...art],
+  )
   if (!process.argv.includes('--html')) {
     const kit = join(work, 'Forma-SDK')
     cpSync('dist', join(kit, 'dist'), { recursive: true, filter: (p) => !p.includes('.DS_Store') })
     for (const file of [
       'start.mjs',
       'native/Planner.swift',
+      'native/ModelPlanner.swift',
+      'tools/model-planner.mjs',
+      'tools/model.mjs',
+      'tools/model-audit.mjs',
+      'src/engine/expression.ts',
+      ...readdirSync('src/modeling')
+        .filter((f) => f.endsWith('.ts'))
+        .map((f) => 'src/modeling/' + f),
+      'examples/lab-tasks.ts',
+      'examples/trail/check.ts',
+      'examples/trail/problem.ts',
+      'examples/trail/first.json',
+      'examples/trail/repaired.json',
+      'examples/trail/verified.json',
+      'tests/model-challenge.test.ts',
+      'tests/model-contract.test.ts',
+      'src/lab/intent.ts',
+      'docs/modeling.md',
+      'docs/mote.md',
       'native/places/Planner.swift',
       'tools/native.mjs',
       'tools/serve.mjs',
@@ -165,6 +201,7 @@ try {
 
 用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
 
+- 空间建模实验室在 /lab.html 。试试移动画廊的灯、改变摆角和规划步道。用 node tools/model.mjs list 查看三个问题，node tools/model-audit.mjs 运行数值审计。详见 docs/modeling.md 。体验包使用已构建的浏览器模块，指南中的 npm 命令用于源码仓库。
 - 主应用在 / 。输入一句话，先核对试算再应用。所有金额和重量都是演示数据。
 - 最小发货台在 /scale.html 。修改 dist/scale.mjs 里的 mass 和 budget 后刷新页面，就能看到称重约束改变。
 - 陶坊、书房和人物示例在 /places.html 。开发说明在 docs/sdk.md 。
@@ -177,7 +214,9 @@ try {
     execFileSync('zip', ['-q', '-X', '-r', join(work, 'Forma-SDK.zip'), 'Forma-SDK'], { cwd: work })
     copyFileSync(join(work, 'Forma-SDK.zip'), join(out, 'Forma-SDK.zip'))
   }
-  const names = process.argv.includes('--html') ? ['Forma.html'] : ['Forma.html', 'Forma-SDK.zip']
+  const names = process.argv.includes('--html')
+    ? ['Forma.html', 'Forma-Lab.html']
+    : ['Forma.html', 'Forma-Lab.html', 'Forma-SDK.zip']
   const list = names.map((f) => sha(join(out, f)) + '  ' + f).join('\n') + '\n'
   if (!process.argv.includes('--html')) writeFileSync(join(out, 'SHA256SUMS'), list)
   console.log(list.trim())

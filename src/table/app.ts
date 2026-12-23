@@ -453,6 +453,10 @@ function roomMenu() {
   link.href = './places.html'
   link.target = '_blank'
   link.rel = 'noopener'
+  const lab = create('a', '打开空间建模实验室 · 画廊、摆钟与步道')
+  lab.href = './lab.html'
+  lab.target = '_blank'
+  lab.rel = 'noopener'
   show(
     '桌上的应用',
     block('同一批物件，换一种用途', a, b, note('仅替换业务规则，物件留在原位。')),
@@ -499,7 +503,7 @@ function roomMenu() {
     ),
     block(
       '同一框架的其他示例',
-      embedded ? note('下载开发包可打开陶坊、书房、发货台和人物交互示例。') : link,
+      ...(embedded ? [note('下载开发包可打开画廊、摆钟、步道和其他示例。')] : [lab, link]),
       button('查看使用方法', help),
     ),
   )

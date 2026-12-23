@@ -1,4 +1,5 @@
 import type { Vec, Palette } from './solid'
+export type Spot = { at: Vec; aim: Vec; lux: number; angle: number }
 export type Eye = { at: Vec; yaw: number; pitch: number; fov: number }
 export type Lens = Eye & {
   sky: Palette
@@ -6,6 +7,8 @@ export type Lens = Eye & {
   debug?: boolean
   studio?: boolean
   exposure?: number
+  /** Virtual illuminance at each spot’s aim point; angle is the cone half-angle in degrees. */
+  lights?: { ambient: number; spots: Spot[] }
 }
 export type Screen = { x: number; y: number }
 export function lookAt(at: Vec, look: Vec, fov = 42): Eye {
@@ -64,6 +67,33 @@ export function config(lens: Lens, w: number, h: number, fast: boolean, meshShad
     lens.fov > 110
   )
     throw Error('相机参数无效')
+  const lights = lens.lights
+  if (lights) {
+    if (
+      !Number.isFinite(lights.ambient) ||
+      lights.ambient < 0 ||
+      lights.ambient > 10000 ||
+      !Array.isArray(lights.spots) ||
+      lights.spots.length > 4
+    )
+      throw Error('灯光参数无效')
+    for (const spot of lights.spots) {
+      if (
+        !spot.at ||
+        !spot.aim ||
+        spot.at.length !== 3 ||
+        spot.aim.length !== 3 ||
+        ![...spot.at, ...spot.aim, spot.lux, spot.angle].every(Number.isFinite) ||
+        [...spot.at, ...spot.aim].some((n) => Math.abs(n) > 128) ||
+        spot.lux < 0 ||
+        spot.lux > 10000 ||
+        spot.angle < 1 ||
+        spot.angle > 89 ||
+        Math.hypot(...spot.at.map((n, i) => n - spot.aim[i])) < 0.01
+      )
+        throw Error('灯光参数无效')
+    }
+  }
   return Float32Array.from([
     w,
     h,
@@ -79,5 +109,12 @@ export function config(lens: Lens, w: number, h: number, fast: boolean, meshShad
     // Bit 0 selects the studio. Bit 1 asks the analytic pass to preserve
     // direct illumination in alpha until mesh shadows are composited.
     Number(!!lens.studio) | (meshShadows ? 2 : 0),
+    ...(lights
+      ? [
+          lights.ambient,
+          lights.spots.length,
+          ...lights.spots.flatMap((s) => [...s.at, ...s.aim, s.lux, s.angle]),
+        ]
+      : []),
   ])
 }
