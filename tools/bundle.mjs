@@ -27,6 +27,7 @@ const text = (p) => readFileSync(p, 'utf8')
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
 const sources = [
   'docs/assets.md',
+  'docs/home-assets.md',
   'docs/lab-assets.md',
   'docs/places/characters.md',
   'docs/places/scenery.md',
@@ -40,11 +41,21 @@ const products = scans.flatMap((k) =>
 )
 const entries = ['/forma.svg', '/forma.wasm', ...skies, ...products]
 const art = ['/lab/wheat.jpg', '/lab/irises.jpg']
+const homeAssets = [
+  '/home/sunroom.png',
+  '/guide/lin.fgm',
+  '/guide/lin.png',
+  '/guide/wardrobe.png',
+  ...JSON.parse(text('src/home/catalogue.json')).map((item) => '/home/views/' + item.id + '.webp'),
+]
 const types = {
   '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
   '.jpg': 'image/jpeg',
   '.mesh': 'application/octet-stream',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.fgm': 'application/octet-stream',
 }
 const escapeScript = (s) => s.replace(/<\/script/gi, '<\\/script')
 const opts = {
@@ -74,6 +85,7 @@ try {
   for (const f of [
     ...products,
     ...art,
+    ...homeAssets,
     ...readdirSync('public/places')
       .filter((n) => !n.startsWith('.'))
       .map((n) => '/places/' + n),
@@ -85,7 +97,10 @@ try {
   if (sha('dist/forma.wasm') !== sha('public/forma.wasm')) throw Error('需要重新构建渲染器')
   const worker = (await build({ ...opts, format: 'iife', entryPoints: ['src/places/tile-worker.ts'] }))
     .outputFiles[0].text
-  async function standalone(name, template, source, resources) {
+  const roomWorker = (
+    await build({ ...opts, format: 'iife', entryPoints: ['src/spatial/interior-worker.ts'] })
+  ).outputFiles[0].text
+  async function standalone(name, template, source, resources, workerName = 'places') {
     const app = await build({
       ...opts,
       format: 'esm',
@@ -105,8 +120,10 @@ try {
       ]),
     )
     const bootstrap =
-      'globalThis.__formaWorkers={places:URL.createObjectURL(new Blob([' +
-      JSON.stringify(worker) +
+      'globalThis.__formaWorkers={' +
+      workerName +
+      ':URL.createObjectURL(new Blob([' +
+      JSON.stringify(workerName === 'interior' ? roomWorker : worker) +
       '],{type:"text/javascript"}))};\n' +
       'globalThis.__formaFiles=' +
       JSON.stringify(files) +
@@ -120,7 +137,7 @@ try {
           '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">',
       )
       .replace(/<link\s+rel="stylesheet"[^>]*>/i, () => '<style>' + css + '</style>')
-      .replaceAll('"/forma.svg"', '"' + files['/forma.svg'] + '"')
+      .replace(/"\.?\/forma\.svg"/g, () => '"' + files['/forma.svg'] + '"')
       .replace(
         /<script type="module"[^>]*><\/script>/i,
         () =>
@@ -150,6 +167,13 @@ try {
     "import './src/lab/app.ts';import './src/lab/lab.css'",
     ['/forma.svg', '/forma.wasm', '/places/wood.jpg', ...art],
   )
+  await standalone(
+    'Forma-Home.html',
+    'home.html',
+    "import './src/home/app.ts';import './src/home/home.css'",
+    ['/forma.svg', '/forma.wasm', ...homeAssets],
+    'interior',
+  )
   if (!process.argv.includes('--html')) {
     const kit = join(work, 'Forma-SDK')
     cpSync('dist', join(kit, 'dist'), { recursive: true, filter: (p) => !p.includes('.DS_Store') })
@@ -159,6 +183,30 @@ try {
       'native/ModelPlanner.swift',
       'tools/model-planner.mjs',
       'tools/model.mjs',
+      'tools/space.mjs',
+      'tools/room-source.mjs',
+      'examples/workcell.json',
+      'examples/products.html',
+      'examples/readout.json',
+      'examples/board/first.json',
+      'examples/board/cards.json',
+      'examples/board/moves.json',
+      'examples/board/revise.json',
+      'examples/pair/stations.json',
+      'examples/pair/moves.json',
+      'examples/route/first.json',
+      'examples/route/moves.json',
+      'docs/spatial-sdk.md',
+      'docs/home-validation.md',
+      'docs/home-metrics.json',
+      'src/home/catalogue.json',
+      ...readdirSync('src/spatial')
+        .filter((f) => f.endsWith('.ts'))
+        .map((f) => 'src/spatial/' + f),
+      'tools/gnm/bake.py',
+      'tools/gnm/style.py',
+      'tools/gnm/LICENSE',
+      'examples/pair/first.json',
       'tools/model-audit.mjs',
       'src/engine/expression.ts',
       ...readdirSync('src/modeling')
@@ -201,12 +249,14 @@ try {
 
 用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
 
+- 客厅试摆在 /home.html 。拖动沙发，长按取垫，点击林岚试坐。点击“新工具”检查和安装自动记录布局的规则。购物篮仅保存在浏览器，不下单。读取网页需要本机服务和网络，也可以离线粘贴 examples/products.html 试用。
+- 空间应用开发台在 /workshop.html 。修改应用声明并运行，或用 node tools/space.mjs describe 查看接口，再用 node tools/space.mjs patch examples/pair/stations.json examples/pair/moves.json 重放双测点示例。详见 docs/spatial-sdk.md 。
 - 空间建模实验室在 /lab.html 。试试移动画廊的灯、改变摆角和规划步道。用 node tools/model.mjs list 查看三个问题，node tools/model-audit.mjs 运行数值审计。详见 docs/modeling.md 。体验包使用已构建的浏览器模块，指南中的 npm 命令用于源码仓库。
 - 主应用在 / 。输入一句话，先核对试算再应用。所有金额和重量都是演示数据。
 - 最小发货台在 /scale.html 。修改 dist/scale.mjs 里的 mass 和 budget 后刷新页面，就能看到称重约束改变。
 - 陶坊、书房和人物示例在 /places.html 。开发说明在 docs/sdk.md 。
 - 在支持 Apple Intelligence 的 Mac 上可使用本机适配器，首次运行会尝试用本机 Swift 工具链编译。使用 node start.mjs --offline 可跳过编译与模型推理。未提供云端模型和权重。
-- 只在本机提供静态文件与本机规划服务。独立示例共享 dist/ 下的 SDK、渲染器和素材。第三方许可在 dist/NOTICES.txt 及 docs/ 下。
+- 服务仅监听本机。需要联网读取宜家公开网页时，用普通启动模式并主动选择网页。独立示例共享 dist/ 下的 SDK、渲染器和素材。src/spatial 提供阅读用 TypeScript 源码，开发构建请使用完整源码仓库。第三方许可在 dist/NOTICES.txt 及 docs/ 下。
 
 源码和复现说明见 https://github.com/lisihao/forma 。
 `,
@@ -214,9 +264,8 @@ try {
     execFileSync('zip', ['-q', '-X', '-r', join(work, 'Forma-SDK.zip'), 'Forma-SDK'], { cwd: work })
     copyFileSync(join(work, 'Forma-SDK.zip'), join(out, 'Forma-SDK.zip'))
   }
-  const names = process.argv.includes('--html')
-    ? ['Forma.html', 'Forma-Lab.html']
-    : ['Forma.html', 'Forma-Lab.html', 'Forma-SDK.zip']
+  const names = ['Forma.html', 'Forma-Lab.html', 'Forma-Home.html']
+  if (!process.argv.includes('--html')) names.push('Forma-SDK.zip')
   const list = names.map((f) => sha(join(out, f)) + '  ' + f).join('\n') + '\n'
   if (!process.argv.includes('--html')) writeFileSync(join(out, 'SHA256SUMS'), list)
   console.log(list.trim())

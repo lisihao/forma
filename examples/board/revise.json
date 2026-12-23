@@ -1,0 +1,4 @@
+[
+  {"op": "forget", "tool": "t3"},
+  {"op": "install", "tool": {"title": "含卡片间距的偏离分数", "event": "change", "when": "1", "action": "show", "value": "perCm * (wa * abs(ax - a0) + wb * abs(bx - b0) + 2 * abs(ay - by)) + perCm * abs((bx - ax) - 4)", "unit": "", "limit": 1, "anchor": "wall"}}
+]

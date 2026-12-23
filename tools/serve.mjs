@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process'
 import { local } from './local.mjs'
 import { planner } from './planner.mjs'
 import { modelPlanner } from './model-planner.mjs'
+import { roomSource } from './room-source.mjs'
 const port = Number(process.env.FORMA_PORT || 5350)
 if (!Number.isInteger(port) || port < 1024 || port > 65535)
   throw Error('需要 1024 到 65535 之间的端口号')
@@ -19,6 +20,9 @@ const mimes = {
   '.txt': 'text/plain; charset=utf-8',
   '.mesh': 'application/octet-stream',
   '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.fgm': 'application/octet-stream',
   '.svg': 'image/svg+xml',
   '.html': 'text/html; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -46,6 +50,11 @@ const server = createServer({ maxHeaderSize: 12000, requestTimeout: 35000 }, asy
   res.setHeader('referrer-policy', 'no-referrer')
   try {
     const u = new URL(req.url, 'http://' + host)
+    if (u.pathname === '/api/home/read') {
+      if (ai) return await roomSource(req, res, () => fail(404, '未知接口'))
+      res.writeHead(503, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({error:'离线模式支持粘贴商品页 HTML'}))
+    }
     if (u.pathname.startsWith('/api/models/')) {
       if (ai) return await modelPlanner(req, res, () => fail(404, '未知接口'))
       res.writeHead(u.pathname.endsWith('/status') ? 200 : 503, { 'content-type': 'application/json' })
@@ -91,6 +100,6 @@ server.on('error', (e) => {
 })
 server.listen(port, '127.0.0.1', () => {
   const url = 'http://127.0.0.1:' + port + '/'
-  console.log('Forma   ' + url + '\nLab     ' + url + 'lab.html\nPlaces  ' + url + 'places.html')
+  console.log('Forma   ' + url + '\nHome    ' + url + 'home.html\nLab     ' + url + 'lab.html\nPlaces  ' + url + 'places.html')
   if (process.platform === 'darwin' && process.argv.includes('--open')) execFile('/usr/bin/open', [url])
 })

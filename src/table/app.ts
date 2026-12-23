@@ -454,6 +454,10 @@ function roomMenu() {
   link.target = '_blank'
   link.rel = 'noopener'
   const lab = create('a', '打开空间建模实验室 · 画廊、摆钟与步道')
+  const home = create('a', '打开客厅试摆 · 宜家家具、导购与现场工具')
+  home.href = './home.html'
+  home.target = '_blank'
+  home.rel = 'noopener'
   lab.href = './lab.html'
   lab.target = '_blank'
   lab.rel = 'noopener'
@@ -503,7 +507,7 @@ function roomMenu() {
     ),
     block(
       '同一框架的其他示例',
-      ...(embedded ? [note('下载开发包可打开画廊、摆钟、步道和其他示例。')] : [lab, link]),
+      ...(embedded ? [note('下载开发包可打开客厅试摆、画廊、摆钟、步道和其他示例。')] : [home, lab, link]),
       button('查看使用方法', help),
     ),
   )

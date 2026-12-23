@@ -1,0 +1,6 @@
+[
+  {"op": "move", "id": "i1", "pose": {"x": 0.03, "z": 0.03, "yaw": 0}},
+  {"op": "move", "id": "i1", "pose": {"x": 0.05, "z": 0.03, "yaw": 0}},
+  {"op": "set", "id": "i2", "fields": {"weight": 4}},
+  {"op": "restore", "tool": "t4", "at": "different"}
+]

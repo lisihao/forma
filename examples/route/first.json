@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "definition": {
+    "space": "outdoor-trail-budget",
+    "room": {"w": 12, "d": 12, "clearance": 0, "route": [], "obstacles": []},
+    "budgetFen": 0,
+    "uncertainty": 0,
+    "measurements": {"difficulty": {"unit": "points", "min": 0, "max": 100}},
+    "constants": {"rate": {"value": 0.02, "unit": "points/cm"}},
+    "references": {
+      "ax": {"key": "A", "field": "x"}, "az": {"key": "A", "field": "z"},
+      "bx": {"key": "B", "field": "x"}, "bz": {"key": "B", "field": "z"},
+      "clue": {"key": "B", "field": "difficulty"}
+    },
+    "catalogue": [
+      {"key":"A","name":"起点 A","parts":[{"role":"frame","x":0,"y":0.05,"z":0,"w":0.1,"h":0.1,"d":0.1,"color":2293367}]},
+      {"key":"B","name":"线索点 B","fields":{"difficulty":2},"parts":[{"role":"frame","x":0,"y":0.05,"z":0,"w":0.1,"h":0.1,"d":0.1,"color":13782105}]}
+    ]
+  },
+  "changes": [
+    {"op":"add","key":"A","pose":{"x":1,"z":1,"yaw":0}},
+    {"op":"add","key":"B","pose":{"x":4,"z":5,"yaw":0}},
+    {"op":"install","tool":{"title":"路线积分","event":"change","when":"1","action":"show","value":"rate * (abs(bx - ax) + abs(bz - az)) + clue","unit":"points","limit":1,"anchor":"wall"}},
+    {"op":"install","tool":{"title":"最近达标布局","event":"move","when":"rate * (abs(bx - ax) + abs(bz - az)) + clue <= 18","action":"remember","value":"rate * (abs(bx - ax) + abs(bz - az)) + clue","unit":"points","limit":1,"includeInitial":true,"anchor":"wall"}}
+  ]
+}

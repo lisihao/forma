@@ -17,8 +17,17 @@ const variableName = (s) =>
   !Object.hasOwn(Object.prototype, s) &&
   !['constructor', 'prototype'].includes(s)
 const lx = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 800
+const toolVariables = new Set(['clear', 'margin', 'width', 'depth', 'price', 'budget', 'total', 'count', 'items', 'x', 'z'])
+const toolExpression = (text, comparison = false) => {
+  if (!clean(text, 256)) return false
+  const tokens = text.match(/(?:\d+(?:\.\d+)?|[A-Za-z][A-Za-z0-9_]*|>=|<=|==|!=|[()+*/<>-])/g) || []
+  if (tokens.join('') !== text.replace(/\s/g, '')) return false
+  return tokens.every((token) => !/^[A-Za-z]/.test(token) || toolVariables.has(token)) &&
+    (comparison || !tokens.some((token) => /^(?:>=|<=|==|!=|>|<)$/.test(token)))
+}
 export function validateModelInput(v) {
   if (!record(v) || !clean(v.prompt, 500)) throw Error('请求格式无效')
+  if (v.mode === 'tool' && only(v, ['mode', 'prompt'])) return v
   if (v.mode === 'targets' && only(v, ['mode', 'prompt', 'left', 'right']) && lx(v.left) && lx(v.right))
     return v
   if (
@@ -65,6 +74,21 @@ export function validateModelResult(v, input) {
       !lx(v.targets.right)
     )
       throw Error('模型照度无效')
+  } else if (input.mode === 'tool') {
+    const t = v.tool
+    if (
+      !only(v, ['available', 'usage', 'tool']) || !record(t) ||
+      !only(t, ['title', 'event', 'when', 'action', 'value', 'unit', 'limit', 'anchor']) ||
+      !clean(t.title, 48) || !['move', 'drop', 'basket', 'change'].includes(t.event) ||
+      !toolExpression(t.when, true) || !['remember', 'show', 'propose'].includes(t.action) ||
+      !clean(t.value, 256) || !clean(t.unit, 12, true) ||
+      !Number.isInteger(t.limit) || t.limit < 1 || t.limit > 6 ||
+      !['wall', 'object', 'floor'].includes(t.anchor)
+    ) throw Error('模型工具草案无效')
+    if ((t.action === 'remember' && (t.value !== '0' || t.unit !== '')) ||
+        (t.action === 'show' && (t.limit !== 1 || !toolExpression(t.value))) ||
+        (t.action === 'propose' && (t.unit !== 'cm' || t.limit !== 1 || !/^\d+(?:\.\d+)?$/.test(t.value))))
+      throw Error('模型工具动作无效')
   } else {
     const r = v.relation
     if (

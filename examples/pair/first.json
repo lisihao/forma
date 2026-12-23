@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "definition": {
+    "space": "tunnel-air-monitoring-demo",
+    "room": {"w":12,"d":8,"clearance":2,"route":[{"x":0,"z":2},{"x":12,"z":2}],"obstacles":[]},
+    "uncertainty":0,"budgetFen":0,
+    "measurements":{"reading":{"unit":"ppm","min":0,"max":1000}},
+    "catalogue":[
+      {"key":"A","name":"Monitor A","fields":{"reading":34},"parts":[{"role":"frame","x":0,"y":0.5,"z":0,"w":1,"h":1,"d":1,"color":3381759}]},
+      {"key":"B","name":"Monitor B","fields":{"reading":32},"parts":[{"role":"frame","x":0,"y":0.5,"z":0,"w":1,"h":1,"d":1,"color":16755200}]}
+    ]
+  },
+  "changes":[
+    {"op":"add","key":"A","pose":{"x":3,"z":4,"yaw":0}},
+    {"op":"add","key":"B","pose":{"x":9,"z":4.2,"yaw":0}},
+    {"op":"install","tool":{"title":"Combined reading","event":"move","when":"1","action":"show","value":"A.reading + B.reading - (A.x - B.x) * (A.x - B.x) / 10000","unit":"ppm","limit":1,"anchor":"wall"}},
+    {"op":"install","tool":{"title":"Qualifying layouts","event":"move","when":"A.reading + B.reading - (A.x - B.x) * (A.x - B.x) / 10000 >= 50","action":"remember","value":"1","unit":"ppm","limit":2,"anchor":"wall"}},
+    {"op":"move","id":"i2","pose":{"x":6,"z":4.2,"yaw":0}},
+    {"op":"move","id":"i1","pose":{"x":4,"z":4,"yaw":0}},
+    {"op":"move","id":"i2","pose":{"x":10,"z":4.2,"yaw":0}},
+    {"op":"move","id":"i2","pose":{"x":10,"z":3.4,"yaw":0}}
+  ]
+}

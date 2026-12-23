@@ -10,4 +10,6 @@ deliverables/
 *.log
 renderer/target/
 *.tsbuildinfo
+__pycache__/
+*.pyc
 

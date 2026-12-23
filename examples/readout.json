@@ -1,0 +1,23 @@
+{
+  "prompt": "购物篮变化时，在墙上显示三人均摊金额。总价加上120元运费后除以3，单位元。",
+  "candidate": {
+    "action": "show",
+    "anchor": "wall",
+    "event": "basket",
+    "limit": 1,
+    "title": "购物篮金额计算",
+    "unit": "元",
+    "value": "total / 3 + 120",
+    "when": "1"
+  },
+  "checks": "验算：总价→元，0→40，180→100，900→340",
+  "observed": {
+    "model": "Apple Foundation Models",
+    "usage": {
+      "cached": 0,
+      "input": 915,
+      "output": 79
+    },
+    "elapsedMs": 4126.421
+  }
+}

@@ -1,6 +1,25 @@
 # Forma
 
-**3D video game is app.** 在画廊里移灯、在桌上给物品定价、在山间规划行程。开发者提供可交互的物体和检验方法，模型可以提出一段新关系，Forma 在本地执行、验算和撤销。
+**3D video game is app.** 在客厅里试沙发、在画廊里移灯、在山间规划行程。开发者提供物体、动作和检验方法。模型提出一段新关系，Forma 在本地试算。你决定是否采用，之后可以撤销。
+
+![在 Forma 客厅中用真实商品尺寸试摆沙发，价签、人物与通道在同一个视角中](docs/home.jpg)
+
+[观看客厅实录](https://raw.githubusercontent.com/lisihao/forma/main/docs/home-demo.mp4) · [开发者入口](docs/spatial-sdk.md) · [性能、用量与失败记录](docs/home-validation.md)
+
+## A5 在客厅里试摆
+
+运行下方启动命令，打开[客厅](http://127.0.0.1:5350/home.html)。默认使用 10 款宜家中国商品的本地快照。也可以点“宜家中国”读取一个公开商品页，或从其他网站粘贴带商品结构化数据的 HTML。点房间名可换成自己的空房照片。设置实测尺寸、核对墙线，确认后开始试摆。
+
+1. 拖动沙发，观察越过通道的部分变红。点“挡住通道”试试再留 10 厘米。每次建议先显示预览。长按靠垫，把它放到地上或另一张沙发，整件商品只计一次。
+2. 把林岚拖到沙发上。她会寻找完整坐垫、绕开家具、转身坐下。把她拖回空地，她会先站起再走过去。点击姓名可看[人物近景](docs/home-guide.jpg)，左右拖动视角，观察讲解时的表情。人物使用 [Google GNM Body 的离线衍生网格](docs/home-assets.md)，姿态、交互与渲染由本机完成。
+3. 点“新工具”，要求“每次移动家具后，如果通道通畅，把最近三个不同布局保存在墙上，点击可恢复”。查看草案，安装后拖动沙发三次，再点墙上的缩影。已安装的程序在本地处理这些动作。
+4. 选“重放一次算错的模型草案”。小模型把运费算了三份。框架只用原有数字和运算符，找到了通过三组独立算例的写法。核对后把它装到房间，清单变化时人均金额跟着变。
+
+| 试坐时核对坐面高度 | 拖入通道时检查侵入 |
+| --- | --- |
+| ![导购在选定的坐面上试坐](docs/home-sit.jpg) | ![红色标出发生通道冲突的范围](docs/home-aisle.jpg) |
+
+打开[空间应用开发台](http://127.0.0.1:5350/workshop.html)，试试工位、双测点和厘米级展板。它们使用同一套拾取、测量、约束、状态与恢复接口。开发者也可以用 `node tools/space.mjs new` 创建第一个 JSON 应用，修改字段和公式后运行 `check`、`patch` 和 `replay`。
 
 ![Forma 画廊。两幅画分别要求 300 和 260 lx，预览功率 11.49 W。](docs/gallery.jpg)
 
@@ -45,7 +64,7 @@ npm start
 - [发货台](http://127.0.0.1:5350/scale.html) 从 [一个浏览器模块](examples/scale.mjs) 挂载。把茶样和样册放到秤上，再修改限重重新试一次。
 - [Places](http://127.0.0.1:5350/places.html) 包含陶坊、书房、展廊、可交互角色与可携带的计数工具。可以改变器形、导出 STL，或导入文本阅读。
 
-`npm start -- --offline` 跳过本机模型。`npm run dev` 启动开发服务器，地址以终端输出为准。开发包用 `node start.mjs` 启动，端口可用 `FORMA_PORT` 修改。
+`npm start -- --offline` 跳过本机模型并关闭直接读取商家网址的服务。仍可打开快照、粘贴 HTML、使用规则或编辑 JSON。`npm run dev` 启动开发服务器，地址以终端输出为准。开发包用 `node start.mjs` 启动，端口可用 `FORMA_PORT` 修改。
 
 ## 框架与模型的分工
 
@@ -62,6 +81,8 @@ npm start
 旧物店用 12 件已准备的三维物件、三处全景环境和四种摆法进行组合。Rust / WebAssembly 在 CPU 上绘制解析几何、SDF 和带材质的网格。全景只提供远景。物件细节、镜头范围和分辨率都有上限。尚未实现任意照片或网页到完整三维世界的转换。价格、照度和行程为演示数据，没有真实交易或设备控制。
 
 ## 开发与复现
+
+- [空间 SDK 和编程代理契约](docs/spatial-sdk.md) · [客厅实测](docs/home-validation.md) · [人物与商品素材](docs/home-assets.md)
 
 - [架构与设计取舍](docs/architecture.md) · [SDK 入门](docs/sdk.md) · [测试和实测数据](docs/verification.md)
 - [建模与独立验算](src/modeling) · [表面采样与绘制](src/fields) · [画廊与步道的素材来源](docs/lab-assets.md)
@@ -90,3 +111,5 @@ npm run bench:table
 `npm run bundle` 同时生成实验室单文件 `deliverables/Forma/Forma-Lab.html`。通过 `npm run test:lab -- --file` 验证离线交互。用 `npm run record:lab` 录制实际操作，加上 `-- --device` 会请求一次兼容 Mac 的本机模型。
 
 当前仓库以概念验证为目标，接口可能调整。素材与依赖适用各自的许可。
+
+`npm run bundle` 也会生成可直接双击的 `deliverables/Forma/Forma-Home.html` 和带服务器、开发台、CLI 的 `Forma-SDK.zip`。实景版使用 WebGL 2 绘制 SDF 家具，浏览器禁用 GPU 时切换到 Rust / Wasm 和软件人物绘制。底图来自单张照片，未拍到的房间细节不可恢复。商品背面、靠垫划分和材料表观有估计成分。购物篮只在本机保存，不会向商家提交订单。

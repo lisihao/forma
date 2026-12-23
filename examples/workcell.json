@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "definition": {
+    "space": "workcell-example",
+    "room": {"w": 5, "d": 4, "clearance": 0.2, "route": [{"x": 0.5, "z": 3.5}, {"x": 4.5, "z": 3.5}], "obstacles": []},
+    "budgetFen": 0,
+    "uncertainty": 0.01,
+    "measurements": {"load": {"unit": "loadunit", "min": -100, "max": 100}},
+    "catalogue": [{
+      "key": "station", "name": "Processing station", "fields": {"load": -2},
+      "parts": [
+        {"role": "platform", "x": 0, "y": 0.35, "z": 0, "w": 1.2, "h": 0.7, "d": 0.8, "color": 8947848},
+        {"role": "module", "x": 0, "y": 0.8, "z": 0, "w": 0.25, "h": 0.2, "d": 0.25, "color": 3394815}
+      ]
+    }]
+  },
+  "changes": [
+    {"op": "add", "key": "station", "pose": {"x": 2, "z": 1.5, "yaw": 0}},
+    {"op": "install", "tool": {"title": "Cumulative load", "event": "change", "when": "1", "action": "show", "value": "previous + load", "unit": "loadunit", "limit": 1, "anchor": "wall"}},
+    {"op": "set", "id": "i1", "fields": {"load": 0}},
+    {"op": "set", "id": "i1", "fields": {"load": 3.5}},
+    {"op": "drop", "id": "i1", "index": 1, "x": 3.2, "z": 1.5, "yaw": 0, "flat": false, "host": null}
+  ]
+}

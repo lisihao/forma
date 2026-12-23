@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#fafaf8" />
+    <meta
+      name="description"
+      content="在客厅里试摆宜家沙发，挪动坐垫，请导购试坐，或现场生成记住摆法的小工具。"
+    />
+    <link rel="stylesheet" href="./src/home/home.css" />
+    <link rel="icon" href="./forma.svg" />
+    <title>Forma · 客厅试摆</title>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <a href="./" id="brand" aria-label="Forma 首页"
+          ><img src="./forma.svg" alt="" width="30" height="30" />Forma</a
+        >
+        <h1>客厅试摆</h1>
+        <form id="request" autocomplete="off">
+          <button
+            type="button"
+            id="prompts"
+            data-icon="Sparkles"
+            aria-label="指令示例"
+            title="指令示例"
+          ></button>
+          <input
+            id="intent"
+            aria-label="告诉 Forma 你想做什么"
+            maxlength="500"
+            placeholder="让林岚试坐，或现场生成新工具"
+          />
+          <button
+            type="submit"
+            id="send"
+            data-icon="ArrowUp"
+            aria-label="执行指令"
+            title="执行指令"
+          ></button>
+        </form>
+        <nav aria-label="应用">
+          <button id="ledger" data-icon="SquareCode" title="框架与开销"><span>生成记录</span></button>
+          <button id="basket" data-icon="ShoppingBag" aria-label="购物篮">
+            <span>购物篮</span><b id="count">0</b>
+          </button>
+        </nav>
+      </header>
+      <main id="stage" aria-label="交互式试摆房间" tabindex="0">
+        <div id="viewport"></div>
+        <div id="guideTarget" hidden></div>
+        <div id="waiting" role="status">正在准备客厅</div>
+        <div id="comparison" hidden></div>
+        <div id="pins">
+          <svg id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div id="tools"></div>
+          <div id="tag" class="float">
+            <button id="details"><span id="name"></span><strong id="price"></strong></button>
+            <button id="buy" class="circle" data-icon="ShoppingBag" aria-label="加入购物篮"></button>
+          </div>
+          <div id="guidePin" class="float">
+            <button id="talk"><span class="dot"></span>林岚</button>
+            <button id="sit" data-icon="Armchair">试坐</button>
+          </div>
+          <button id="status" class="label" title="查看通道及可行位置"></button>
+          <button id="part" class="label" hidden></button>
+          <div id="dialogue" hidden>
+            <p id="sentence" aria-live="polite"></p>
+            <button id="quiet" data-icon="X" aria-label="收起对话"></button>
+          </div>
+        </div>
+        <div id="views">
+          <div class="float">
+            <button id="room" data-icon="Box">实景</button>
+            <button id="plan" data-icon="Scan">俯视</button>
+            <button id="list" data-icon="Rows3">列表</button>
+          </div>
+          <button id="photo" class="float" data-icon="ImagePlus" title="更换房间">
+            <span>日光客厅</span>
+          </button>
+        </div>
+        <div id="history" class="float">
+          <button id="undo" data-icon="Undo2" aria-label="撤销" title="撤销 ⌘Z"></button>
+          <button id="redo" data-icon="Redo2" aria-label="重做" title="重做 ⌘⇧Z"></button>
+          <button id="more" data-icon="Ellipsis" aria-label="更多操作" title="更多操作"></button>
+        </div>
+        <div id="touchHint"></div>
+        <div id="quick" class="float"></div>
+        <div id="zoom" class="float">
+          <button id="out" data-icon="Minus" aria-label="缩小"></button>
+          <button id="resetView" title="恢复默认视角">100%</button>
+          <button id="in" data-icon="Plus" aria-label="放大"></button>
+          <button id="clean" data-icon="Maximize" title="沉浸浏览" aria-label="沉浸浏览"></button>
+        </div>
+        <button class="float" id="exitClean" data-icon="Minimize" hidden>退出</button>
+        <div id="notice" aria-live="polite" role="status" hidden></div>
+      </main>
+      <section id="shelf" aria-label="备选商品">
+        <div class="shelf-head">
+          <button id="source" data-icon="Globe2"><span id="vendor">宜家中国</span></button>
+          <button id="coverage" aria-controls="catalogue"><span></span></button>
+          <div class="spacer"></div>
+          <button id="pair" data-icon="Layers">一起摆</button>
+          <button id="rules" data-icon="SlidersHorizontal"></button>
+        </div>
+        <div id="catalogue">
+          <div id="rack"></div>
+          <div id="aside"></div>
+        </div>
+      </section>
+      <dialog id="panel" aria-labelledby="panelTitle">
+        <div class="cap">
+          <h2 id="panelTitle"></h2>
+          <button id="close" data-icon="X" aria-label="关闭面板"></button>
+        </div>
+        <div id="contents"></div>
+      </dialog>
+    </div>
+    <script type="module" src="./src/home/app.ts"></script>
+  </body>
+</html>

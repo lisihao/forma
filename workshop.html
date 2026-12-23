@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="./forma.svg" />
+    <meta
+      name="description"
+      content="运行并编辑空间应用声明，试用 Forma 的三维拾取、计算和约束求解。"
+    />
+    <link rel="stylesheet" href="./src/workshop/workshop.css" />
+    <title>Forma · 空间应用开发台</title>
+  </head>
+  <body>
+    <header>
+      <a href="./home.html"><img src="./forma.svg" alt="" width="25" height="25" /> Forma</a>
+      <h1>空间应用开发台</h1>
+      <a class="back" href="./home.html">返回客厅</a>
+    </header>
+    <main>
+      <section class="sheet">
+        <div class="top">
+          <h2>应用声明</h2>
+          <span id="size"></span>
+        </div>
+        <textarea id="script" aria-label="应用 JSON" spellcheck="false"></textarea>
+        <div class="controls">
+          <button id="example">工位</button>
+          <button id="pair">双测点</button>
+          <button id="board">展板</button>
+          <button id="open">打开 JSON</button>
+          <input hidden type="file" accept="application/json,.json" id="input" />
+          <button class="strong" id="run">检查并运行</button>
+        </div>
+        <p id="result" role="status"></p>
+      </section>
+      <section class="runtime">
+        <div class="top">
+          <h2>运行中的应用</h2>
+          <div id="modes" class="controls">
+            <button data-mode="room">实景</button>
+            <button data-mode="plan">俯视</button>
+            <button data-mode="inspect">细看</button>
+          </div>
+        </div>
+        <div id="stage">
+          <div id="scene"></div>
+          <div id="meter"></div>
+          <span id="chip"></span>
+        </div>
+        <div class="controls">
+          <button id="undo">撤销</button>
+          <button id="redo">重做</button>
+          <button id="restore">部件归位</button>
+          <button id="fit">找到空位</button>
+          <button id="save">保存存档</button>
+        </div>
+        <p id="tip">拖动底座移动整个物件。拖动独立部件换位置，按住 Shift 可连底座一起移动。</p>
+        <div id="fields"></div>
+        <details>
+          <summary>如何嵌入自己的应用</summary>
+          <pre><code>import { mountScript } from './spatial.mjs'
+const app = await mountScript(container, script)
+const snapshot = app.inspect()
+app.switchView('plan')</code></pre>
+          <p>
+            把左侧声明作为 JSON
+            数据传入。框架负责检查、摆放、拾取、条件计算和撤销。页面布局、照片和测量输入由宿主提供。
+          </p>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="./src/workshop/app.ts"></script>
+  </body>
+</html>

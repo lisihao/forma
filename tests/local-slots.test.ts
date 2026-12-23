@@ -11,10 +11,12 @@ test('local API validates origin and input, exposes receipts and enforces concur
   const bin = join(dir, 'model')
   await writeFile(
     bin,
-    `#!/usr/bin/env node\nlet s=''; process.stdin.on('data',x=>s+=x); process.stdin.on('end',()=>{const d=JSON.parse(s); if(d.prompt==='broken') console.log(JSON.stringify({available:true,draft:{side:'other'},usage:{input:1,output:2,cached:0},ms:1})); else if(d.prompt==='slow') setTimeout(()=>console.log(JSON.stringify({available:true})),2500); else console.log(JSON.stringify(d.mode==='status'?{available:true}:{available:true,draft:{side:'left',label:'寄存',percent:15,limit:2,extra:0},usage:{input:1,output:2,cached:0},ms:1}));});\n`,
+    `#!/usr/bin/env node\nlet s=''; process.stdin.on('data',x=>s+=x); process.stdin.on('end',()=>{const d=JSON.parse(s); if(d.prompt==='broken') console.log(JSON.stringify({available:true,draft:{side:'other'},usage:{input:1,output:2,cached:0},ms:1})); else if(d.prompt==='slow') setTimeout(()=>console.log(JSON.stringify({available:true})),9000); else console.log(JSON.stringify(d.mode==='status'?{available:true}:{available:true,draft:{side:'left',label:'寄存',percent:15,limit:2,extra:0},usage:{input:1,output:2,cached:0},ms:1}));});\n`,
   )
   await chmod(bin, 0o755)
-  const handler = createLocal({ plannerPath: bin, timeoutMs: 800 })
+  // Allow a real Node process to start alongside the rendering suites. The
+  // slow fixture still outlives this deadline and must get a 504, never a 200.
+  const handler = createLocal({ plannerPath: bin, timeoutMs: 4000 })
   const server = createServer((req, res) =>
     handler(req, res, () => {
       res.statusCode = 404

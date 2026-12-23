@@ -19,6 +19,9 @@ export function verifyWasm(path = 'public/forma.wasm') {
     'places_ground',
     'places_contact_ground',
     'places_view_lit',
+    'make_interior',
+    'drop_interior',
+    'draw_interior',
   ]) {
     if (!names.has(key)) throw Error('Missing renderer export ' + key)
   }

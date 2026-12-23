@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "definition": {
+    "space": "two-stations",
+    "room": {
+      "w": 12,
+      "d": 8,
+      "clearance": 2,
+      "route": [
+        {
+          "x": 0,
+          "z": 2
+        },
+        {
+          "x": 12,
+          "z": 2
+        }
+      ],
+      "obstacles": []
+    },
+    "budgetFen": 0,
+    "uncertainty": 0,
+    "measurements": {
+      "reading": {
+        "unit": "ppm",
+        "min": 0,
+        "max": 1000
+      }
+    },
+    "constants": {
+      "sensitivity": {
+        "value": 0.0001,
+        "unit": "ppm/cm2"
+      }
+    },
+    "references": {
+      "a": {
+        "key": "A",
+        "field": "reading"
+      },
+      "b": {
+        "key": "B",
+        "field": "reading"
+      },
+      "ax": {
+        "key": "A",
+        "field": "x"
+      },
+      "bx": {
+        "key": "B",
+        "field": "x"
+      },
+      "aGap": {
+        "key": "A",
+        "field": "margin"
+      },
+      "bGap": {
+        "key": "B",
+        "field": "margin"
+      }
+    },
+    "catalogue": [
+      {
+        "key": "A",
+        "name": "测点 A",
+        "fixedYaw": 0,
+        "fields": {
+          "reading": 34
+        },
+        "parts": [
+          {
+            "role": "platform",
+            "x": 0,
+            "y": 0.055,
+            "z": 0,
+            "w": 1,
+            "h": 0.11,
+            "d": 1,
+            "color": 4540487,
+            "r": 0.046,
+            "finish": 2
+          },
+          {
+            "role": "frame",
+            "x": 0,
+            "y": 0.15,
+            "z": 0,
+            "w": 0.76,
+            "h": 0.12,
+            "d": 0.76,
+            "color": 2650742,
+            "r": 0.048,
+            "finish": 1
+          },
+          {
+            "role": "frame",
+            "x": 0,
+            "y": 0.52,
+            "z": 0,
+            "w": 0.41,
+            "h": 0.73,
+            "d": 0.41,
+            "color": 13878442,
+            "r": 0.083,
+            "finish": 2
+          },
+          {
+            "role": "frame",
+            "x": 0,
+            "y": 0.81,
+            "z": 0,
+            "w": 0.57,
+            "h": 0.2,
+            "d": 0.56,
+            "color": 3225655,
+            "r": 0.04,
+            "finish": 1
+          },
+          {
+            "role": "frame",
+            "x": 0,
+            "y": 1,
+            "z": 0,
+            "w": 0.55,
+            "h": 0.19,
+            "d": 0.53,
+            "color": 4757909,
+            "r": 0.055,
+            "finish": 1
+          }
+        ]
+      },
+      {
+        "key": "B",
+        "name": "测点 B",
+        "fixedYaw": 0,
+        "fields": {
+          "reading": 32
+        },
+        "parts": [
+          {
+            "role": "platform",
+            "x": 0,
+            "y": 0.055,
+            "z": 0,
+            "w": 1,
+            "h": 0.11,
+            "d": 1,
+            "color": 4540487,
+            "r": 0.046,
+            "finish": 2
+          },
+          {
+            "role": "frame",
+            "x": 0,
+            "y": 0.15,
+            "z": 0,
+            "w": 0.76,
+            "h": 0.12,
+            "d": 0.76,
+            "color": 11620398,
+            "r": 0.048,
+            "finish": 1
+          },
+          {
+            "role": "frame",
+            "x": 0,
+            "y": 0.52,
+            "z": 0,
+            "w": 0.41,
+            "h": 0.73,
+            "d": 0.41,
+            "color": 13878442,
+            "r": 0.083,
+            "finish": 2
+          },
+          {
+            "role": "frame",
+            "x": 0,
+            "y": 0.81,
+            "z": 0,
+            "w": 0.57,
+            "h": 0.2,
+            "d": 0.56,
+            "color": 3225655,
+            "r": 0.04,
+            "finish": 1
+          },
+          {
+            "role": "frame",
+            "x": 0,
+            "y": 1,
+            "z": 0,
+            "w": 0.55,
+            "h": 0.19,
+            "d": 0.53,
+            "color": 14578758,
+            "r": 0.055,
+            "finish": 1
+          }
+        ]
+      }
+    ]
+  },
+  "changes": [
+    {
+      "op": "add",
+      "key": "A",
+      "pose": {
+        "x": 3,
+        "z": 4,
+        "yaw": 0
+      }
+    },
+    {
+      "op": "add",
+      "key": "B",
+      "pose": {
+        "x": 9,
+        "z": 4.2,
+        "yaw": 0
+      }
+    },
+    {
+      "op": "install",
+      "tool": {
+        "title": "模拟综合值",
+        "event": "change",
+        "when": "1",
+        "action": "show",
+        "value": "a + b - sensitivity * (ax - bx) * (ax - bx)",
+        "unit": "ppm",
+        "limit": 1,
+        "anchor": "object"
+      }
+    },
+    {
+      "op": "install",
+      "tool": {
+        "title": "A 余量",
+        "event": "change",
+        "when": "1",
+        "action": "show",
+        "value": "aGap",
+        "unit": "cm",
+        "limit": 1,
+        "anchor": "object"
+      }
+    },
+    {
+      "op": "install",
+      "tool": {
+        "title": "B 余量",
+        "event": "change",
+        "when": "1",
+        "action": "show",
+        "value": "bGap",
+        "unit": "cm",
+        "limit": 1,
+        "anchor": "object"
+      }
+    },
+    {
+      "op": "install",
+      "tool": {
+        "title": "达标布局",
+        "event": "change",
+        "when": "a + b - sensitivity * (ax - bx) * (ax - bx) >= 50",
+        "action": "remember",
+        "value": "0",
+        "unit": "",
+        "limit": 2,
+        "includeInitial": true,
+        "anchor": "wall"
+      }
+    }
+  ]
+}

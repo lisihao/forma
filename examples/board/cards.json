@@ -1,0 +1,22 @@
+{
+ "version":1,
+ "definition":{
+  "space":"双语科普展板 / Bilingual exhibit board",
+  "room":{"w":0.12,"d":0.10,"clearance":0,"route":[],"obstacles":[{"x":0.05,"z":0.05,"yaw":0,"w":0.02,"d":0.10}]},
+  "budgetFen":0,"uncertainty":0,
+  "dragStep":0.001,"boundsPolicy":"report",
+  "measurements":{"weight":{"unit":"scalar","min":1,"max":9,"integer":true}},
+  "references":{"ax":{"key":"A","field":"x"},"ay":{"key":"A","field":"z"},"bx":{"key":"B","field":"x"},"by":{"key":"B","field":"z"},"wa":{"key":"A","field":"weight"},"wb":{"key":"B","field":"weight"}},
+  "constants":{"a0":{"value":2,"unit":"cm"},"b0":{"value":8,"unit":"cm"},"perCm":{"value":1,"unit":"scalar/cm"}},
+  "catalogue":[
+   {"key":"A","name":"卡片 A / Card A","fixedYaw":0,"fields":{"weight":3},"parts":[{"role":"platform","x":0,"y":0.001,"z":0,"w":0.02,"h":0.002,"d":0.02,"color":3058872}]},
+   {"key":"B","name":"卡片 B / Card B","fixedYaw":0,"fields":{"weight":5},"parts":[{"role":"platform","x":0,"y":0.001,"z":0,"w":0.02,"h":0.002,"d":0.02,"color":14766367}]}
+  ]
+ },
+ "changes":[
+  {"op":"add","key":"A","pose":{"x":0.02,"z":0.02,"yaw":0}},
+  {"op":"add","key":"B","pose":{"x":0.08,"z":0.02,"yaw":0}},
+  {"op":"install","tool":{"title":"偏离分数 / Deviation","event":"change","when":"1","action":"show","value":"perCm * (wa * abs(ax - a0) + wb * abs(bx - b0) + 2 * abs(ay - by))","unit":"","limit":1,"anchor":"wall"}},
+  {"op":"install","tool":{"title":"可用布局 / Saved layouts","event":"change","when":"clear","action":"remember","value":"0","unit":"","limit":6,"includeInitial":true,"distinctBy":"positions","capture":"placement","anchor":"wall"}}
+ ]
+}

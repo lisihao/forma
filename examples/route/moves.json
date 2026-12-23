@@ -1,0 +1,5 @@
+[
+  {"op":"move","id":"i2","pose":{"x":5,"z":5,"yaw":0}},
+  {"op":"set","id":"i2","fields":{"difficulty":4}},
+  {"op":"move","id":"i2","pose":{"x":5,"z":3,"yaw":0}}
+]

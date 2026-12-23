@@ -1,0 +1,409 @@
+{
+  "browser": "159.0.8154.113",
+  "performanceUTC": "2026-12-23T07:50:58.715Z",
+  "viewport": [
+    1440,
+    900
+  ],
+  "dpr": 1,
+  "configuration": "alternating interleaved",
+  "limitations": "Draws are completed app paints, not display refreshes. Process counters are not whole-machine energy. Views use scripted actions and the same solver; no human study.",
+  "coverage": [
+    {
+      "backend": "gpu",
+      "dimensions": [
+        "2160x950",
+        "1440x633"
+      ],
+      "medians": {
+        "firstRoomMs": 168.41,
+        "firstFigureMs": 315.76,
+        "occlusionFront": 167,
+        "occlusionBehind": 46,
+        "occlusionMismatch": 0,
+        "cameraMs": 1242.4937,
+        "cameraCPUSeconds": 0.4885,
+        "cameraProcessEnergyJ": 0.9207,
+        "cameraRoomHz": 20.0087,
+        "cameraFigureHz": 20.0087,
+        "sofaMs": 1241.9451,
+        "sofaCPUSeconds": 0.5172,
+        "sofaProcessEnergyJ": 0.7466,
+        "sofaRoomHz": 17.7141,
+        "sofaFigureHz": 17.7141,
+        "seatMs": 3910.8233,
+        "seatCPUSeconds": 1.5897,
+        "seatProcessEnergyJ": 1.5363,
+        "seatRoomHz": 0,
+        "seatFigureHz": 40.145,
+        "idleMs": 4001.1273,
+        "idleCPUSeconds": 0.0818,
+        "idleProcessEnergyJ": 0.0143,
+        "idleRoomHz": 0,
+        "idleFigureHz": 0
+      },
+      "series": [
+        {
+          "firstRoomMs": 250.29,
+          "firstFigureMs": 350.385,
+          "occlusionFront": 167,
+          "occlusionBehind": 46,
+          "occlusionMismatch": 0,
+          "cameraMs": 1233.0849,
+          "cameraCPUSeconds": 0.4885,
+          "cameraProcessEnergyJ": 0.9207,
+          "cameraRoomHz": 19.4634,
+          "cameraFigureHz": 19.4634,
+          "sofaMs": 1227.065,
+          "sofaCPUSeconds": 0.5172,
+          "sofaProcessEnergyJ": 0.6651,
+          "sofaRoomHz": 17.929,
+          "sofaFigureHz": 17.929,
+          "seatMs": 3921.4166,
+          "seatCPUSeconds": 1.6166,
+          "seatProcessEnergyJ": 1.4731,
+          "seatRoomHz": 0,
+          "seatFigureHz": 40.0366,
+          "idleMs": 4000.6338,
+          "idleCPUSeconds": 0.0749,
+          "idleProcessEnergyJ": 0.0095,
+          "idleRoomHz": 0,
+          "idleFigureHz": 0
+        },
+        {
+          "firstRoomMs": 168.41,
+          "firstFigureMs": 315.76,
+          "occlusionFront": 167,
+          "occlusionBehind": 46,
+          "occlusionMismatch": 0,
+          "cameraMs": 1242.4937,
+          "cameraCPUSeconds": 0.4353,
+          "cameraProcessEnergyJ": 1.2512,
+          "cameraRoomHz": 20.1208,
+          "cameraFigureHz": 20.1208,
+          "sofaMs": 1241.9451,
+          "sofaCPUSeconds": 0.3618,
+          "sofaProcessEnergyJ": 1.0647,
+          "sofaRoomHz": 17.7141,
+          "sofaFigureHz": 17.7141,
+          "seatMs": 3910.8233,
+          "seatCPUSeconds": 1.5897,
+          "seatProcessEnergyJ": 1.5363,
+          "seatRoomHz": 0,
+          "seatFigureHz": 40.145,
+          "idleMs": 4001.1273,
+          "idleCPUSeconds": 0.0902,
+          "idleProcessEnergyJ": 0.0143,
+          "idleRoomHz": 0,
+          "idleFigureHz": 0
+        },
+        {
+          "firstRoomMs": 165.265,
+          "firstFigureMs": 306.045,
+          "occlusionFront": 167,
+          "occlusionBehind": 46,
+          "occlusionMismatch": 0,
+          "cameraMs": 1249.4584,
+          "cameraCPUSeconds": 0.5812,
+          "cameraProcessEnergyJ": 0.7554,
+          "cameraRoomHz": 20.0087,
+          "cameraFigureHz": 20.0087,
+          "sofaMs": 1247.0168,
+          "sofaCPUSeconds": 0.5262,
+          "sofaProcessEnergyJ": 0.7466,
+          "sofaRoomHz": 17.6421,
+          "sofaFigureHz": 17.6421,
+          "seatMs": 3905.9726,
+          "seatCPUSeconds": 1.5067,
+          "seatProcessEnergyJ": 1.6566,
+          "seatRoomHz": 0,
+          "seatFigureHz": 40.1949,
+          "idleMs": 4001.9803,
+          "idleCPUSeconds": 0.0818,
+          "idleProcessEnergyJ": 0.0149,
+          "idleRoomHz": 0,
+          "idleFigureHz": 0
+        }
+      ]
+    },
+    {
+      "backend": "cpu",
+      "dimensions": [
+        "1440x633",
+        "707x311"
+      ],
+      "medians": {
+        "firstRoomMs": 213.775,
+        "firstFigureMs": 350.3,
+        "occlusionFront": 167,
+        "occlusionBehind": 45,
+        "occlusionMismatch": 0,
+        "cameraMs": 1260.8037,
+        "cameraCPUSeconds": 2.1408,
+        "cameraProcessEnergyJ": 9.6896,
+        "cameraRoomHz": 18.2423,
+        "cameraFigureHz": 18.2423,
+        "sofaMs": 1229.9602,
+        "sofaCPUSeconds": 1.9124,
+        "sofaProcessEnergyJ": 8.2687,
+        "sofaRoomHz": 16.2607,
+        "sofaFigureHz": 16.2607,
+        "seatMs": 3979.1097,
+        "seatCPUSeconds": 4.8179,
+        "seatProcessEnergyJ": 24.8012,
+        "seatRoomHz": 0,
+        "seatFigureHz": 19.3542,
+        "idleMs": 4001.2438,
+        "idleCPUSeconds": 0.1138,
+        "idleProcessEnergyJ": 0.2174,
+        "idleRoomHz": 0,
+        "idleFigureHz": 0
+      },
+      "series": [
+        {
+          "firstRoomMs": 213.775,
+          "firstFigureMs": 338.08,
+          "occlusionFront": 167,
+          "occlusionBehind": 45,
+          "occlusionMismatch": 0,
+          "cameraMs": 1249.554,
+          "cameraCPUSeconds": 2.1084,
+          "cameraProcessEnergyJ": 9.4116,
+          "cameraRoomHz": 18.4066,
+          "cameraFigureHz": 18.4066,
+          "sofaMs": 1223.454,
+          "sofaCPUSeconds": 1.8897,
+          "sofaProcessEnergyJ": 8.1607,
+          "sofaRoomHz": 16.3472,
+          "sofaFigureHz": 16.3472,
+          "seatMs": 3979.1097,
+          "seatCPUSeconds": 4.8179,
+          "seatProcessEnergyJ": 25.4373,
+          "seatRoomHz": 0,
+          "seatFigureHz": 19.6024,
+          "idleMs": 4001.2438,
+          "idleCPUSeconds": 0.1108,
+          "idleProcessEnergyJ": 0.2174,
+          "idleRoomHz": 0,
+          "idleFigureHz": 0
+        },
+        {
+          "firstRoomMs": 267.33,
+          "firstFigureMs": 376.08,
+          "occlusionFront": 167,
+          "occlusionBehind": 45,
+          "occlusionMismatch": 0,
+          "cameraMs": 1260.8037,
+          "cameraCPUSeconds": 2.1408,
+          "cameraProcessEnergyJ": 9.6896,
+          "cameraRoomHz": 18.2423,
+          "cameraFigureHz": 18.2423,
+          "sofaMs": 1229.9602,
+          "sofaCPUSeconds": 1.9124,
+          "sofaProcessEnergyJ": 8.2928,
+          "sofaRoomHz": 16.2607,
+          "sofaFigureHz": 16.2607,
+          "seatMs": 3978.4688,
+          "seatCPUSeconds": 4.8431,
+          "seatProcessEnergyJ": 24.8012,
+          "seatRoomHz": 0,
+          "seatFigureHz": 19.3542,
+          "idleMs": 4001.3664,
+          "idleCPUSeconds": 0.205,
+          "idleProcessEnergyJ": 0.4252,
+          "idleRoomHz": 0,
+          "idleFigureHz": 0
+        },
+        {
+          "firstRoomMs": 211.175,
+          "firstFigureMs": 350.3,
+          "occlusionFront": 167,
+          "occlusionBehind": 45,
+          "occlusionMismatch": 0,
+          "cameraMs": 1279.5561,
+          "cameraCPUSeconds": 2.1639,
+          "cameraProcessEnergyJ": 9.6945,
+          "cameraRoomHz": 17.975,
+          "cameraFigureHz": 17.975,
+          "sofaMs": 1240.0887,
+          "sofaCPUSeconds": 1.9393,
+          "sofaProcessEnergyJ": 8.2687,
+          "sofaRoomHz": 16.1279,
+          "sofaFigureHz": 16.1279,
+          "seatMs": 3993.2579,
+          "seatCPUSeconds": 4.8094,
+          "seatProcessEnergyJ": 23.8821,
+          "seatRoomHz": 0,
+          "seatFigureHz": 18.5312,
+          "idleMs": 4000.5503,
+          "idleCPUSeconds": 0.1138,
+          "idleProcessEnergyJ": 0.2132,
+          "idleRoomHz": 0,
+          "idleFigureHz": 0
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "mode": "list",
+      "task": "select-nondefault-and-basket",
+      "clicks": 3,
+      "medianMs": 171.7328,
+      "durationsMs": [
+        171.7328,
+        160.9392,
+        194.5823
+      ]
+    },
+    {
+      "mode": "list",
+      "task": "identify-and-repair-aisle",
+      "requiresViewChange": true
+    },
+    {
+      "mode": "plan",
+      "task": "select-nondefault-and-basket",
+      "clicks": 3,
+      "medianMs": 137.3452,
+      "durationsMs": [
+        137.3452,
+        125.9268,
+        139.5562
+      ]
+    },
+    {
+      "mode": "plan",
+      "task": "identify-and-repair-aisle",
+      "clicks": 3,
+      "medianMs": 205.8937,
+      "durationsMs": [
+        195.867,
+        210.3118,
+        205.8937
+      ]
+    },
+    {
+      "mode": "room",
+      "task": "select-nondefault-and-basket",
+      "clicks": 3,
+      "medianMs": 238.3612,
+      "durationsMs": [
+        238.3612,
+        248.0824,
+        236.7859
+      ]
+    },
+    {
+      "mode": "room",
+      "task": "identify-and-repair-aisle",
+      "clicks": 3,
+      "medianMs": 191.1735,
+      "durationsMs": [
+        189.1376,
+        191.593,
+        191.1735
+      ]
+    }
+  ],
+  "toolSession": {
+    "at": "2026-12-23T05:45:30.104Z",
+    "calls": [
+      {
+        "outcome": "已安装 · 家具布局记忆工具",
+        "ms": 4194.715,
+        "bytes": 139,
+        "usage": {
+          "input": 907,
+          "output": 65,
+          "cached": 0
+        }
+      },
+      {
+        "outcome": "已安装 · 购物篮总价计算",
+        "ms": 2013.715,
+        "bytes": 139,
+        "usage": {
+          "input": 904,
+          "output": 77,
+          "cached": 0
+        }
+      },
+      {
+        "outcome": "已安装 · 最近安全位置建议",
+        "ms": 1790.785,
+        "bytes": 142,
+        "usage": {
+          "input": 902,
+          "output": 73,
+          "cached": 0
+        }
+      },
+      {
+        "outcome": "拒绝 · 请求中未明确支持下单购买，仅涉及购物篮变化，无法执行下单操作。",
+        "ms": 1985.085,
+        "bytes": 0,
+        "usage": {
+          "input": 894,
+          "output": 89,
+          "cached": 0
+        }
+      },
+      {
+        "outcome": "已安装 · 购物篮金额计算",
+        "ms": 1820.235,
+        "bytes": 142,
+        "usage": {
+          "input": 915,
+          "output": 79,
+          "cached": 0
+        },
+        "verification": {
+          "original": "total / 3 + 120",
+          "approved": "(total + 120) / 3",
+          "examined": 24,
+          "examples": 3,
+          "ms": 1.36
+        }
+      }
+    ]
+  },
+  "recording": {
+    "seconds": 82.8575,
+    "framesReceived": 1981,
+    "calls": [
+      {
+        "outcome": "已安装 · 家具布局记忆工具",
+        "ms": 6443.32,
+        "bytes": 139,
+        "usage": {
+          "input": 907,
+          "output": 65,
+          "cached": 0
+        }
+      },
+      {
+        "outcome": "已安装 · 购物篮金额计算",
+        "ms": 3689.035,
+        "bytes": 142,
+        "usage": {
+          "input": 915,
+          "output": 79,
+          "cached": 0
+        },
+        "verification": {
+          "original": "total / 3 + 120",
+          "approved": "(total + 120) / 3",
+          "examined": 24,
+          "examples": 3,
+          "ms": 1.385
+        }
+      }
+    ]
+  },
+  "assets": {
+    "wasm": "249e1f1d8b76d082250e46c466f769a6c59d090722b12313d3d0be7d69e706ff",
+    "actor": "54a1965e1ba4440fe48fdf239c681f899ae523159a2fbf2ad5a63b8f3c4e7683",
+    "video": "e03a6b8b0e2b7970622be97f673b9871d8a34d18a0042c2d349f6a60a81a5654"
+  }
+}

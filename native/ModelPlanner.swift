@@ -52,7 +52,7 @@ func output(_ value: [String: Any]) {
       }
       guard available else { throw Invalid(reason: "本机模型不可用：\(model.availability)") }
       guard let prompt = input.prompt, !prompt.isEmpty,
-        ["targets", "relation"].contains(input.mode)
+        ["targets", "relation", "tool"].contains(input.mode)
       else { throw Invalid(reason: "请求无效") }
       typealias S = DynamicGenerationSchema
       let schema: GenerationSchema
@@ -78,6 +78,26 @@ func output(_ value: [String: Any]) {
         instructions =
           "把用户请求转换为左右画的绝对照度 lx。未提及的一侧保持当前数值。两幅都增加或减少时以各自当前值计算。不能猜测含糊请求或缺少的数值：error 填简短澄清问题，数值保持当前值。结果须在0到800之间，越界时也要求澄清。例如“调亮一些”没有明确数值，必须 decision=clarify、error=请提供要调整的照度；“左画调到380”只改左侧，右侧保持原值。明确可执行时 decision=apply、error 为空。只生成数据，不执行操作。"
         request = "当前左画 \(left) lx，右画 \(right) lx。请求：\(prompt)"
+      } else if input.mode == "tool" {
+        schema = try GenerationSchema(
+          root: S(name: "Result", properties: [
+            .init(name: "decision", description: "明确且支持则 apply，否则 clarify", schema: S(name: "ToolDecision", anyOf: ["apply", "clarify"])),
+            .init(name: "error", description: "clarify 时的简短原因，apply 时为空", schema: S(type: String.self)),
+            .init(name: "title", description: "简短中文工具名称", schema: S(type: String.self)),
+            .init(name: "event", description: "触发事件", schema: S(name: "Event", anyOf: ["move", "drop", "basket", "change"])),
+            .init(name: "when", description: "无明确条件必须填字符串 1；事件变化不是条件。只有明确说通道通畅才填 clear == 1，说挡路才填 clear == 0。禁止 && 和附加条件；布局保存数量不属于条件", schema: S(type: String.self)),
+            .init(name: "action", description: "工具动作", schema: S(name: "Action", anyOf: ["remember", "show", "propose"])),
+            .init(name: "value", description: "remember 固定为字符串 0；show 为公式；propose 为额外厘米数", schema: S(type: String.self)),
+            .init(name: "unit", description: "remember 必须为空字符串；show 为实际单位；propose 为 cm", schema: S(type: String.self)),
+            .init(name: "limit", description: "记住的布局数，其余动作填 1", schema: S(type: Int.self)),
+            .init(name: "anchor", description: "工具位置", schema: S(name: "Anchor", anyOf: ["wall", "object", "floor"])),
+          ]), dependencies: [])
+        instructions = """
+        把用户请求转换为响应式空间工具数据，不执行操作。仅支持记住布局、显示实时计算、提出最近安全位置三种动作，不支持下单、链接、访问网页或猜测；含糊、缺少必要数字、超出能力时 decision=clarify 并给出简短 error。明确时 decision=apply、error 为空。
+        event：家具移动或旋转 move，移动部件 drop，购物篮变化 basket，任意变化 change。when 是条件表达式，无条件为 1。变量：clear 整体通道通畅为1否则0；margin 选中物体到通道边线净余量厘米；width/depth 选中物体宽深厘米；price 单价元；budget 单件预算元；total 购物篮总价元；count 篮内件数；items 房间物件数；x/z 选中物体坐标厘米。表达式仅允许这些变量、数字、括号、+ - * / > >= < <= == !=，禁止 &&、||、代码及未列出变量。只写用户明确给出的条件，不添加其他条件；没有条件时必须填 1。事件如购物篮变化、家具移动不是条件；未提到通道时绝不能添加 clear 条件。用 clear == 1 表示通畅，clear == 0 表示挡路。折扣为原价乘以折数除以10：九五折乘以0.95，八五折乘以0.85，七折乘以0.7。
+        action：remember 记住最近不同布局并可恢复：limit 是用户指定的 1 到 6 的整数，value 固定字符串 "0"，unit 固定空字符串 ""。数量只放 limit，不放进 when 或 value；例如记住最近4个布局，limit=4，而 when 不包含 items 或 4。show 持续计算，value 为计算公式，unit 是用户要求的实际单位，limit 为 1；propose 提议最近安全位置，value 是额外留出厘米数（未指定时 0），unit 为 cm，limit 为 1。anchor 根据请求选 wall 墙、object 物体、floor 地面；未指定位置需澄清。只输出数据。
+        """
+        request = "请求：\(prompt)"
       } else {
         guard let variables = input.variables, (1...12).contains(variables.count) else {
           throw Invalid(reason: "变量无效")
@@ -107,7 +127,7 @@ func output(_ value: [String: Any]) {
       let session = LanguageModelSession(model: model, instructions: instructions)
       let response = try await session.respond(
         to: request, schema: schema,
-        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 160))
+        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: input.mode == "tool" ? 300 : 160))
       usage = [
         "input": response.usage.input.totalTokenCount,
         "output": response.usage.output.totalTokenCount,
@@ -131,7 +151,7 @@ func output(_ value: [String: Any]) {
         }
       }
       output([
-        "available": true, input.mode == "targets" ? "targets" : "relation": result,
+        "available": true, input.mode == "targets" ? "targets" : (input.mode == "tool" ? "tool" : "relation"): result,
         "usage": usage!,
       ])
     } catch {

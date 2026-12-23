@@ -3,6 +3,7 @@ import { defineConfig, type ViteDevServer, type PreviewServer } from 'vite'
 import { planner } from './tools/planner.mjs'
 import { local } from './tools/local.mjs'
 import { modelPlanner } from './tools/model-planner.mjs'
+import { roomSource } from './tools/room-source.mjs'
 function connect(server: ViteDevServer | PreviewServer) {
   server.middlewares.use((req, res, next) => {
     if (!('transformRequest' in server) || req.url?.split('?')[0] !== '/scale.mjs') return next()
@@ -16,6 +17,7 @@ function connect(server: ViteDevServer | PreviewServer) {
   server.middlewares.use(local)
   server.middlewares.use(planner)
   server.middlewares.use(modelPlanner)
+  server.middlewares.use(roomSource)
 }
 const headers = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -51,6 +53,9 @@ export default defineConfig({
         index: 'index.html',
         places: 'places.html',
         lab: 'lab.html',
+        home: 'home.html',
+        workshop: 'workshop.html',
+        spatial: 'src/spatial/index.ts',
         models: 'src/modeling/index.ts',
         fields: 'src/fields/index.ts',
         'lab-tasks': 'examples/lab-tasks.ts',
@@ -60,7 +65,7 @@ export default defineConfig({
       preserveEntrySignatures: 'strict',
       output: {
         entryFileNames: (info) =>
-          ['forma', 'zones', 'models', 'fields', 'lab-tasks'].includes(info.name)
+          ['forma', 'zones', 'models', 'fields', 'lab-tasks', 'spatial'].includes(info.name)
             ? '[name].mjs'
             : 'assets/[name]-[hash].js',
       },
