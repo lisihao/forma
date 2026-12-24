@@ -1,0 +1,15 @@
+{
+  "id": "F",
+  "mode": "framework",
+  "success": false,
+  "stage": "derive",
+  "modelCalls": 0,
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cached": 0
+  },
+  "modelMs": 0,
+  "error": "候选预算已用尽，无法确认最短关系",
+  "wallMs": 11.37
+}

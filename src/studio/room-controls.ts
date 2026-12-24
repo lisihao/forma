@@ -179,12 +179,15 @@ export function roomControls(o: Callbacks) {
         }),
       RotateCw,
     )
-    div.append(rotate)
+    const fixed = !!row.item.fixedPose
+    if (fixed) div.append(el('span', '位置固定', 'note'))
+    else if (row.item.fixedYaw === undefined) div.append(rotate)
+    else div.append(el('span', '朝向固定', 'note'))
     const displaced = app.state.layout.parts.filter((p) => p.id === id)
     const model = row.item.model!
     if (displaced.length)
       div.append(button('归位 ' + displaced.length + ' 件', () => o.apply({ op: 'return', id }), Undo2))
-    if (model.pieces.some(movable))
+    if (!fixed && app.definition.movement?.allowParts !== false && model.pieces.some(movable))
       div.append(
         button('部件', () => {
           sheet(

@@ -1,0 +1,172 @@
+/* Forma studio · catalogue review · uses the existing dialog and tokens. */
+.cataloguePanel {
+  display: grid;
+  gap: 16px;
+}
+
+.catalogueField {
+  display: grid;
+  gap: 4px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.catalogueField :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--field-edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+#panel .catalogueField textarea {
+  min-height: 100px;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+
+.cataloguePaste summary {
+  width: fit-content;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.cataloguePaste[open] {
+  display: grid;
+  gap: 8px;
+}
+
+.catalogueReadActions,
+.catalogueActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.catalogueReadActions button,
+.catalogueActions button {
+  min-height: 44px;
+}
+
+.catalogueReadActions button {
+  border: 1px solid var(--rule);
+}
+
+.catalogueSettings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+#panel .catalogueNotice,
+#panel .catalogueSummary,
+#panel .catalogueError {
+  margin: 0;
+  min-height: 1px;
+  line-height: 1.5;
+}
+
+#panel .catalogueError {
+  color: var(--error);
+}
+
+#panel .catalogueSummary {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.catalogueGroups {
+  display: grid;
+  gap: 16px;
+}
+
+.catalogueList {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.catalogueList legend {
+  padding: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.catalogueItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 55px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  cursor: pointer;
+}
+
+.catalogueItem:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.catalogueItem input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.catalogueItemBody {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.catalogueItemDetail,
+.catalogueItemIssue {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.catalogueItemIssue {
+  color: var(--error);
+}
+
+.catalogueActions {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  justify-content: flex-end;
+  padding: 12px 0 24px;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.catalogueActions .primary {
+  min-width: 150px;
+}
+
+@media (max-width: 390px) {
+  .catalogueReadActions button,
+  .catalogueActions button {
+    flex: 1;
+  }
+  .catalogueActions .primary {
+    min-width: 0;
+  }
+}

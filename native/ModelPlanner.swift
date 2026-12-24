@@ -6,12 +6,19 @@ struct Variable: Decodable {
   let unit: String
   let label: String
 }
+struct Candidate: Decodable, Encodable {
+  let id: String
+  let label: String
+}
 struct Input: Decodable {
   let mode: String
   let prompt: String?
   let left: Double?
   let right: Double?
   let variables: [Variable]?
+  let inputs: [Variable]?
+  let objectiveUnit: String?
+  let options: [Candidate]?
 }
 struct Invalid: LocalizedError {
   let reason: String
@@ -52,7 +59,7 @@ func output(_ value: [String: Any]) {
       }
       guard available else { throw Invalid(reason: "本机模型不可用：\(model.availability)") }
       guard let prompt = input.prompt, !prompt.isEmpty,
-        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack"].contains(input.mode)
+        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack", "optimize", "choose"].contains(input.mode)
       else { throw Invalid(reason: "请求无效") }
       typealias S = DynamicGenerationSchema
       var selectedMode = input.mode
@@ -76,7 +83,40 @@ func output(_ value: [String: Any]) {
       let schema: GenerationSchema
       let instructions: String
       let request: String
-      if selectedMode == "stack" {
+      if selectedMode == "choose" {
+        guard let options = input.options, (2...12).contains(options.count),
+          Set(options.map(\.id)).count == options.count,
+          options.allSatisfy({ option in
+            option.id.range(of: "^c[0-9]{1,2}$", options: .regularExpression) != nil &&
+            !option.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            option.label.utf16.count <= 112 &&
+            option.label.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil
+          })
+        else { throw Invalid(reason: "候选选项无效") }
+        let encoded = try JSONEncoder().encode(options)
+        schema = try OptimizeSchema.choice(options.map(\.id))
+        instructions = OptimizeSchema.choiceInstructions
+        request = "需求：\(prompt)\n选项：\(String(decoding: encoded, as: UTF8.self))"
+      } else if selectedMode == "optimize" {
+        guard let variables = input.variables, (1...3).contains(variables.count),
+          let inputs = input.inputs, inputs.count <= 12,
+          let objectiveUnit = input.objectiveUnit, objectiveUnit.count <= 48, !objectiveUnit.isEmpty
+        else { throw Invalid(reason: "模型符号无效") }
+        let symbols = variables + inputs
+        guard symbols.allSatisfy({ symbol in
+          !symbol.name.isEmpty && symbol.name.count <= 32 &&
+          !symbol.label.isEmpty && symbol.label.count <= 48 &&
+          !symbol.unit.isEmpty && symbol.unit.count <= 48
+        }), Set(symbols.map(\.name)).count == symbols.count
+        else { throw Invalid(reason: "模型符号无效") }
+        let encoded = try JSONEncoder().encode([
+          "variables": variables.map { ["name": $0.name, "unit": $0.unit, "label": $0.label] },
+          "inputs": inputs.map { ["name": $0.name, "unit": $0.unit, "label": $0.label] },
+        ])
+        schema = try OptimizeSchema.make()
+        instructions = OptimizeSchema.instructions
+        request = "符号：\(String(decoding: encoded, as: UTF8.self))\n目标单位：\(objectiveUnit)\n请求：\(prompt)"
+      } else if selectedMode == "stack" {
         schema = try StackSchema.make()
         instructions = StackSchema.instructions
         request = prompt
@@ -165,7 +205,7 @@ func output(_ value: [String: Any]) {
       let session = LanguageModelSession(model: model, instructions: instructions)
       let response = try await session.respond(
         to: request, schema: schema,
-        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "tool" ? 300 : 160))
+        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "choose" ? 80 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
       usage = [
         "input": (usage?["input"] ?? 0) + response.usage.input.totalTokenCount,
         "output": (usage?["output"] ?? 0) + response.usage.output.totalTokenCount,
@@ -174,6 +214,19 @@ func output(_ value: [String: Any]) {
       if selectedMode == "stack" {
         let policy = try JSONSerialization.jsonObject(with: Data(response.content.jsonString.utf8))
         output(["available": true, "usage": usage!, "stack": policy])
+        return
+      }
+      if selectedMode == "choose" {
+        guard let result = try JSONSerialization.jsonObject(with: Data(response.content.jsonString.utf8))
+          as? [String: Any], Set(result.keys) == Set(["id"]), let id = result["id"] as? String
+        else { throw Invalid(reason: "候选选择回执无效") }
+        if id == "unknown" {
+          output(["available": true, "error": "无法确定目标，请补充说明。", "usage": usage!])
+          return
+        }
+        guard input.options?.contains(where: { $0.id == id }) == true
+        else { throw Invalid(reason: "模型选择了未提供的选项") }
+        output(["available": true, "choose": ["id": id], "usage": usage!])
         return
       }
       guard

@@ -2,6 +2,7 @@ import { mountAssetView, type GroundRegion, type ViewAsset } from '../spatial/as
 import { createWorldAssetLoader, modelAsset } from './world-assets'
 import { placeAnnotation, type Box2 } from '../spatial/annotation'
 import type { ApplicationView } from '../composer/studio'
+import { readModelFrame } from '../composer/spatial-model'
 import { laneAt, laneGeometry } from '../composer/lanes'
 import { isAlert, palette, slot, type Appearance } from '../composer/scene'
 import { miniature, quantityModel } from '../composer/miniatures'
@@ -11,6 +12,11 @@ import type { Change } from '../spatial/space-contract'
 export const number = (n: number) =>
   new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 }).format(n)
 export function displayUnit(u: string, name = ''): string {
+  if (u.includes('*'))
+    return u
+      .split('*')
+      .map((part) => displayUnit(part))
+      .join('·')
   const suffix = u === 'count' && name.match(/[（(]([份张本袋支盆只套盒件台个枚颗])[）)]$/u)
   if (suffix) return suffix[1]
   if (u.includes('/'))
@@ -25,6 +31,8 @@ export function displayUnit(u: string, name = ''): string {
   const units: Record<string, string> = {
     CNY: '元',
     item: '件',
+    batch: '批',
+    piece: '件',
     count: '个',
     sheet: '张',
     min: '分钟',
@@ -392,12 +400,15 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
       const states = app.state.characters ?? []
       const objects = view.rows.map(async (row) => {
         const url = row.item.appearance?.assetUrl
+        const reference = row.item.appearance?.fitAsset
         const model = row.item.model
         if (!model) throw Error('物件缺少模型：' + row.item.name)
         let asset: ViewAsset
         if (url) asset = await worldAssets.object(url)
         else {
-          asset = modelCache.get(model) ?? modelAsset(model)
+          asset =
+            modelCache.get(model) ??
+            (reference ? await worldAssets.fit(reference, model) : modelAsset(model))
           modelCache.set(model, asset)
         }
         if (asset.parts.length !== row.item.model?.pieces.length)
@@ -417,6 +428,7 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
         .then(async ([pairs, characterAssets, interiorFinish]) => {
           if (disposed || generation !== worldGeneration) return
           const assets = Object.fromEntries(pairs)
+          const frame = p.model && readModelFrame(p.model, app)
           for (const row of view.rows) {
             const node = document.createElement('button')
             const wire = document.createElement('div')
@@ -424,13 +436,30 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
             node.className =
               'pin worldPin' +
               (row.id === selected ? ' active' : '') +
-              (row.blocked || row.overlap || !row.inside ? ' hot' : '')
+              (row.blocked || row.overlap || !row.inside || row.loose ? ' hot' : '')
             const activeField = row.item.appearance?.activeField
             if (activeField) node.setAttribute('aria-pressed', String(!!row.object.fields[activeField]))
             node.dataset.instance = row.id
             const name = document.createElement('span')
             name.textContent = row.item.name
             node.append(name)
+            if (frame && p.model) {
+              const readout = (value: number, unit: string, label: string) => {
+                const line = document.createElement('b')
+                line.textContent =
+                  number(Math.round(value * 10) / 10) + (unit === '1' ? '' : ' ' + displayUnit(unit))
+                line.title = label
+                node.append(line)
+              }
+              for (const field of Object.values(frame.controls))
+                if (field.id === row.id) readout(field.value, field.unit, field.label)
+              if (frame.current)
+                for (const [i, limit] of p.model.limits.entries()) {
+                  if (limit.key !== row.item.key) continue
+                  readout(frame.current.terms[i].left, limit.unit, limit.label)
+                  if (!frame.current.checks[i]) node.classList.add('hot')
+                }
+            }
             if (row.item.priceFen !== undefined) {
               const price = document.createElement('b')
               price.textContent = '¥' + number(row.item.priceFen / 100)

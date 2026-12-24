@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { checkStack, stackMove, type StackSpec } from '../spatial/stacks'
+import { placeProjectedAnnotation, type Box2 } from '../spatial/annotation'
 import { makeContainer } from './container-art'
 import { makeDeck } from './deck-art'
 import { makeSetting } from './setting-art'
@@ -188,6 +189,8 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
     end: T.Vector3
     line: SVGLineElement
     slot: number
+    width: number
+    height: number
   }
   const pins: Marker[] = []
   const ns = 'http://www.w3.org/2000/svg'
@@ -201,6 +204,37 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
   const homePosition = new T.Vector3()
   let width = 0,
     height = 0
+  const markerResize = new ResizeObserver((entries) => {
+    let changed = false
+    for (const entry of entries) {
+      const marker = pins.find((m) => m.pin === entry.target)
+      if (!marker || marker.pin.hidden) continue
+      const box = marker.pin.getBoundingClientRect()
+      if (
+        box.width > 0 &&
+        box.height > 0 &&
+        (Math.abs(marker.width - box.width) > 0.1 || Math.abs(marker.height - box.height) > 0.1)
+      ) {
+        marker.width = box.width
+        marker.height = box.height
+        changed = true
+      }
+    }
+    if (changed) queue()
+  })
+  // Reconsider hidden labels after content or viewport changes. Measure in a
+  // batch only at those boundaries, never during camera animation frames.
+  function measureMarkers() {
+    if (layer.hidden || host.hidden) return
+    for (const m of pins) m.pin.hidden = false
+    for (const m of pins) {
+      const box = m.pin.getBoundingClientRect()
+      if (box.width > 0 && box.height > 0) {
+        m.width = box.width
+        m.height = box.height
+      }
+    }
+  }
   function pose() {
     orbitEye(target, yaw, pitch, fitDistance / zoom, camera.position)
     camera.lookAt(target)
@@ -216,32 +250,28 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
   }
   function annotate() {
     if (layer.hidden) return
-    const occupied: { x: number; y: number }[] = []
-    const markerWidth = width < 560 ? 42 : innerWidth <= 1000 ? 55 : 92
+    const occupied: Box2[] = []
+    const viewport = { x: 0, y: 0, w: width, h: height }
     for (const m of pins) {
       const end = project(m.end),
         box = project(m.point)
       const dir = m.slot < cols ? -1 : 1
-      let x = limit(box.x, markerWidth / 2 + 5, width - markerWidth / 2 - 5)
-      let y = box.y + dir * (width < 560 ? 10 : 17)
-      const check = () =>
-        occupied.some((p) => Math.abs(p.x - x) < markerWidth && Math.abs(p.y - y) < 31)
-      for (let k = 0; k < 6 && check(); k++) y += dir * 32
-      const visible =
-        !check() &&
-        end.near &&
-        end.x >= -3 &&
-        end.x <= width + 3 &&
-        end.y >= 0 &&
-        end.y <= height &&
-        y > 18 &&
-        y < height - 20
-      m.pin.hidden = !visible
-      m.line.style.display = visible ? '' : 'none'
-      if (!visible) continue
-      occupied.push({ x, y })
-      m.pin.style.transform =
-        'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%,-50%)'
+      const placed = placeProjectedAnnotation(
+        viewport,
+        { ...box, visible: box.near },
+        { ...end, visible: end.near },
+        { w: m.width, h: m.height },
+        dir,
+        width < 560 ? 10 : 17,
+        occupied,
+      )
+      m.pin.hidden = !placed
+      m.line.style.display = placed ? '' : 'none'
+      if (!placed) continue
+      occupied.push(placed)
+      const x = placed.x + placed.w / 2,
+        y = placed.y + placed.h / 2
+      m.pin.style.transform = 'translate(' + placed.x + 'px,' + placed.y + 'px)'
       m.line.setAttribute('x1', String(x))
       m.line.setAttribute('y1', String(y))
       m.line.setAttribute('x2', String(end.x))
@@ -274,6 +304,7 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
   }
   function resize() {
     fit()
+    measureMarkers()
     draw()
   }
   const observer = new ResizeObserver(resize)
@@ -327,6 +358,7 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
     const placed = checkStack(spec)
     geometry = deckGeometry(spec, selected)
     if (pins.length !== cols * 2) {
+      markerResize.disconnect()
       pins.length = 0
       layer.replaceChildren(leads)
       leads.replaceChildren()
@@ -336,9 +368,18 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
         pin.type = 'button'
         pin.dataset.slot = String(i)
         const line = document.createElementNS(ns, 'line')
-        pins.push({ slot: i, pin, line, point: new T.Vector3(), end: new T.Vector3() })
+        pins.push({
+          slot: i,
+          pin,
+          line,
+          point: new T.Vector3(),
+          end: new T.Vector3(),
+          width: width < 560 ? 42 : innerWidth <= 1000 ? 55 : 92,
+          height: 30,
+        })
         leads.append(line)
         layer.append(pin)
+        markerResize.observe(pin)
       })
     }
     edge.visible = false
@@ -408,6 +449,7 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
         }
       })
     })
+    measureMarkers()
     guides.paint(spec, selected)
     renderer.shadowMap.needsUpdate = true
     if (change || width !== host.clientWidth || height !== host.clientHeight) fit()
@@ -490,7 +532,10 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
     },
     markersVisible(value: boolean) {
       layer.hidden = !value
-      if (value) annotate()
+      if (value) {
+        measureMarkers()
+        annotate()
+      }
     },
     orbit(dx: number, dy: number) {
       yaw -= dx * 0.007
@@ -517,6 +562,7 @@ export function createDeckView(host: HTMLElement, onFail: () => void) {
       disposed = true
       active = false
       observer.disconnect()
+      markerResize.disconnect()
       if (raf !== undefined) cancelAnimationFrame(raf)
       canvas.removeEventListener('webglcontextlost', lost)
       disposeScene(scene)

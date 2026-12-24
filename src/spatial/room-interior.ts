@@ -36,6 +36,20 @@ export function createInterior(
   const h = enc.height
   const windowSide = enc.windowWall ?? 'left'
   const doorwaySide = enc.doorwayWall ?? 'right'
+  const daylight = enc.finish === 'daylight' && !!finish
+  // Bounded, static vertex sampling: no per-frame lighting work or room-size assumptions.
+  const segments = (size: number) => Math.min(48, Math.max(1, Math.ceil(size / 0.3)))
+  function windowLight(x: number, z: number) {
+    const distance =
+      windowSide === 'left'
+        ? x / w
+        : windowSide === 'right'
+          ? 1 - x / w
+          : windowSide === 'back'
+            ? z / d
+            : 0.5
+    return 1 - 0.06 * THREE.MathUtils.clamp(distance, 0, 1)
+  }
   const group = new THREE.Group()
   group.name = 'room-interior'
   const geometries = new Set<THREE.BufferGeometry>()
@@ -113,6 +127,7 @@ export function createInterior(
           const warp = x % 4 < 2,
             weft = y % 4 < 2
           v = (warp === weft ? 0.82 : 0.99) + Math.sin(x * 1.7 + y * 2.1) * 0.025
+          if (daylight) v += Math.sin(y * 0.23) * 0.004 + Math.sin(x * 0.42 + y * 0.1) * 0.002
         } else v = 0.965 + (((x * 71 + y * 37 + x * y * 13) % 17) / 17) * 0.035
         const k = (y * size + x) * 4
         const tint =
@@ -136,8 +151,28 @@ export function createInterior(
   wood.repeat.set(Math.max(1, w / 2.2), Math.max(1, d / 2.2))
   const floorColor = new THREE.Color(enc.floorColor ?? 0xe4d1b6)
   if (finish) floorColor.lerp(new THREE.Color(0xffffff), 0.75)
-  const floorMat = material({ color: floorColor, map: wood, roughness: 0.84 })
-  const floor = mesh(group, new THREE.PlaneGeometry(w, d), floorMat, 'floor')
+  const floorMat = material({ color: floorColor, map: wood, roughness: 0.84, vertexColors: daylight })
+  const floorGeometry = new THREE.PlaneGeometry(
+    w,
+    d,
+    daylight ? segments(w) : 1,
+    daylight ? segments(d) : 1,
+  )
+  if (daylight) {
+    const points = floorGeometry.getAttribute('position'),
+      colors: number[] = []
+    for (let k = 0; k < points.count; k++) {
+      const x = points.getX(k) + w / 2,
+        z = d / 2 - points.getY(k)
+      const shade =
+        windowLight(x, z) -
+        0.055 * Math.exp(-Math.min(x, w - x) / 0.34) -
+        0.055 * Math.exp(-Math.min(z, d - z) / 0.34)
+      colors.push(shade, shade, shade)
+    }
+    floorGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  }
+  const floor = mesh(group, floorGeometry, floorMat, 'floor')
   floor.rotation.x = -Math.PI / 2
   floor.position.set(w / 2, -0.002, d / 2)
   if (enc.rug) {
@@ -149,10 +184,17 @@ export function createInterior(
     if (x1 > x0 && z1 > z0) {
       const weave = texture('weave')
       weave.repeat.set(Math.max(1, (x1 - x0) * 3), Math.max(1, (z1 - z0) * 3))
-      const rugMat = material({ color: rug.color ?? 0xddd4c4, map: weave, roughness: 1 })
+      const rugMat = material({
+        color: rug.color ?? 0xddd4c4,
+        map: weave,
+        roughness: 1,
+        ...(daylight ? { bumpMap: weave, bumpScale: 0.008 } : {}),
+      })
+      if (daylight)
+        box(group, 'rug-body', rugMat, x1 - x0, 0.008, z1 - z0, (x0 + x1) / 2, 0.004, (z0 + z1) / 2)
       const rugMesh = mesh(group, new THREE.PlaneGeometry(x1 - x0, z1 - z0), rugMat, 'rug')
       rugMesh.rotation.x = -Math.PI / 2
-      rugMesh.position.set((x0 + x1) / 2, 0.001, (z0 + z1) / 2)
+      rugMesh.position.set((x0 + x1) / 2, daylight ? 0.009 : 0.001, (z0 + z1) / 2)
       if (finish) {
         const edge = Math.min(0.025, (x1 - x0) / 8, (z1 - z0) / 8)
         const edgeMat = material({
@@ -162,7 +204,7 @@ export function createInterior(
         function binding(width: number, depth: number, x: number, z: number) {
           const edgeMesh = mesh(group, new THREE.PlaneGeometry(width, depth), edgeMat, 'rug-binding')
           edgeMesh.rotation.x = -Math.PI / 2
-          edgeMesh.position.set(x, 0.002, z)
+          edgeMesh.position.set(x, daylight ? 0.01 : 0.002, z)
         }
         binding(x1 - x0, edge, (x0 + x1) / 2, z0 + edge / 2)
         binding(x1 - x0, edge, (x0 + x1) / 2, z1 - edge / 2)
@@ -293,15 +335,25 @@ export function createInterior(
         const cx = (xs[i] + xs[i + 1]) / 2,
           cy = (ys[j] + ys[j + 1]) / 2
         if (openings.some((o) => cx > o.x0 && cx < o.x1 && cy > o.y0 && cy < o.y1)) continue
-        const geometry = new THREE.PlaneGeometry(xs[i + 1] - xs[i], ys[j + 1] - ys[j])
+        const tileW = xs[i + 1] - xs[i],
+          tileH = ys[j + 1] - ys[j]
+        const geometry = new THREE.PlaneGeometry(
+          tileW,
+          tileH,
+          daylight ? segments(tileW) : 1,
+          daylight ? segments(tileH) : 1,
+        )
         if (finish) {
           const points = geometry.getAttribute('position'),
             colors: number[] = []
           for (let k = 0; k < points.count; k++) {
             const px = cx + points.getX(k),
               py = cy + points.getY(k)
-            const shade =
-              1 - 0.08 * Math.exp(-py / 0.4) - 0.025 * Math.exp(-Math.min(px, length - px) / 0.3)
+            const shade = daylight
+              ? windowLight(x + px * Math.cos(angle), z - px * Math.sin(angle)) -
+                0.065 * Math.exp(-py / 0.3) -
+                0.045 * Math.exp(-Math.min(px, length - px) / 0.35)
+              : 1 - 0.08 * Math.exp(-py / 0.4) - 0.025 * Math.exp(-Math.min(px, length - px) / 0.3)
             colors.push(shade, shade, shade)
           }
           geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
@@ -324,7 +376,7 @@ export function createInterior(
         Math.min(0.0375, h * 0.02),
         0.01,
       )
-      if (finish) {
+      if (finish && !daylight) {
         const depth = Math.min(0.24, (side === 'back' || side === 'front' ? d : w) * 0.08)
         const geometry = new THREE.BufferGeometry()
         geometry.setAttribute(

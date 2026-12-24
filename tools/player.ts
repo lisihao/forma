@@ -13,10 +13,14 @@ export async function playerTemplate() {
     format: 'esm',
     minify: true,
     legalComments: 'inline',
-    loader: { '.woff2': 'dataurl' },
+    loader: { '.woff2': 'dataurl', '.html': 'text' },
     logLevel: 'silent',
   })
   const js = result.outputFiles.find((f) => f.path.endsWith('.js'))!.text
+  // A parser dependency contains a literal HTML comment opener. If a later
+  // string contains <script>, the HTML tokenizer enters the double-escaped
+  // script state and eats the real closing tag. Preserve the JS string value.
+  const inline = js.replaceAll('<!--', '\\x3c!--').replace(/<\/script/gi, '<\\/script')
   const css = result.outputFiles.find((f) => f.path.endsWith('.css'))!.text
   const logo = 'data:image/svg+xml;base64,' + readFileSync('public/forma.svg').toString('base64')
   const policy =
@@ -41,7 +45,7 @@ export async function playerTemplate() {
         '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="forma-world-resources">null</script>\n<script type="application/json" id="credits">' +
         notice +
         '</script>\n<script type="module">' +
-        js.replace(/<\/script/gi, '<\\/script') +
+        inline +
         '</script>',
     )
   if (

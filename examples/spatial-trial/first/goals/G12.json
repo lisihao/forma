@@ -1,0 +1,38 @@
+{
+  "id": "G12",
+  "expected": "unknown",
+  "input": {
+    "mode": "choose",
+    "prompt": "预测一下明天两台设备的用电量。",
+    "options": [
+      {
+        "id": "c0",
+        "label": "甲设备、乙设备的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "甲设备、乙设备的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "甲设备、乙设备的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "甲设备、乙设备的最大差距"
+      }
+    ]
+  },
+  "ms": 364,
+  "raw": {
+    "available": true,
+    "error": "无法确定目标，请补充说明。",
+    "usage": {
+      "cached": 0,
+      "input": 242,
+      "output": 13
+    }
+  },
+  "answer": "unknown",
+  "success": true
+}

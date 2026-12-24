@@ -1,0 +1,68 @@
+{
+  "id": "A",
+  "mode": "full",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 672,
+    "output": 89
+  },
+  "modelMs": 7927,
+  "input": {
+    "mode": "optimize",
+    "prompt": "请最大化甲箱配发包数与乙箱配发包数之和；两箱包数之和，加上每米两包乘甲箱中心到发放点的米数，再加上每米两包乘乙箱中心到发放点的米数，不得超过可调整的单轮作业余量阈值，阈值初始为二十二包。",
+    "objectiveUnit": "pack",
+    "variables": [
+      {
+        "name": "a",
+        "unit": "pack",
+        "label": "甲箱包数"
+      },
+      {
+        "name": "b",
+        "unit": "pack",
+        "label": "乙箱包数"
+      }
+    ],
+    "inputs": [
+      {
+        "name": "k",
+        "unit": "pack/m",
+        "label": "每米占用"
+      },
+      {
+        "name": "u",
+        "unit": "m",
+        "label": "甲箱距离"
+      },
+      {
+        "name": "v",
+        "unit": "m",
+        "label": "乙箱距离"
+      },
+      {
+        "name": "t",
+        "unit": "pack",
+        "label": "单轮余量"
+      },
+      {
+        "name": "n",
+        "unit": "pack",
+        "label": "最低目标"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "error": "无法构造目标和约束，因单位、符号组合不符合要求",
+    "usage": {
+      "cached": 0,
+      "input": 672,
+      "output": 89
+    }
+  },
+  "error": "无法构造目标和约束，因单位、符号组合不符合要求",
+  "wallMs": 7941.13
+}

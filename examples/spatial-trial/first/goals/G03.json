@@ -1,0 +1,40 @@
+{
+  "id": "G03",
+  "expected": "spread",
+  "input": {
+    "mode": "choose",
+    "prompt": "两条线的产量相差多少件？",
+    "options": [
+      {
+        "id": "c0",
+        "label": "甲产线、乙产线的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "甲产线、乙产线的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "甲产线、乙产线的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "甲产线、乙产线的最大差距"
+      }
+    ]
+  },
+  "ms": 350,
+  "raw": {
+    "available": true,
+    "choose": {
+      "id": "c3"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 248,
+      "output": 15
+    }
+  },
+  "answer": "spread",
+  "success": true
+}

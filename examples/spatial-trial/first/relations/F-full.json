@@ -1,0 +1,71 @@
+{
+  "id": "F",
+  "mode": "full",
+  "success": false,
+  "stage": "review",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 581,
+    "output": 41
+  },
+  "modelMs": 1203,
+  "input": {
+    "mode": "optimize",
+    "prompt": "请让酸碱调节差尽可能小，并使预测酸度不超过上限。",
+    "objectiveUnit": "1",
+    "variables": [
+      {
+        "name": "acid",
+        "unit": "1",
+        "label": "酸度增量"
+      },
+      {
+        "name": "base",
+        "unit": "1",
+        "label": "碱度增量"
+      }
+    ],
+    "inputs": [
+      {
+        "name": "baseline",
+        "unit": "1",
+        "label": "初始酸度"
+      },
+      {
+        "name": "response",
+        "unit": "1",
+        "label": "响应系数"
+      },
+      {
+        "name": "maximum",
+        "unit": "1",
+        "label": "酸度上限"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "optimize": {
+      "constraints": [
+        "abs(acid) <= abs(base)"
+      ],
+      "direction": "min",
+      "objective": "abs(acid - base)"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 581,
+      "output": 41
+    }
+  },
+  "program": {
+    "constraints": [
+      "abs(acid) <= abs(base)"
+    ],
+    "direction": "min",
+    "objective": "abs(acid - base)"
+  },
+  "error": "约束的比较方向或参照量变化 · 预测酸度",
+  "wallMs": 1206.13
+}

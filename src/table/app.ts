@@ -465,6 +465,10 @@ function roomMenu() {
   studio.href = './studio.html'
   studio.target = '_blank'
   studio.rel = 'noopener'
+  const optics = create('a', '日光摄影棚 · 移动灯架，换目标，重新求解')
+  optics.href = './studio.html?optics'
+  optics.target = '_blank'
+  optics.rel = 'noopener'
   show(
     '桌上的应用',
     block('同一批物件，换一种用途', a, b, note('仅替换业务规则，物件留在原位。')),
@@ -513,7 +517,7 @@ function roomMenu() {
       '同一框架的其他示例',
       ...(embedded
         ? [note('下载开发包可打开客厅试摆、画廊、摆钟、步道和其他示例。')]
-        : [studio, home, lab, link]),
+        : [studio, optics, home, lab, link]),
       button('查看使用方法', help),
     ),
   )

@@ -1,0 +1,213 @@
+{
+  "title": "堤坝防洪",
+  "assumption": "两处堤顶高度采用同一基准面。",
+  "shortRequest": "让较高堤顶尽可能低。",
+  "fullRequest": "请让较高堤顶尽可能低，并使水位加迎水堤顶高度不超过警戒线。",
+  "direction": "min",
+  "objectiveLabel": "较高堤顶",
+  "objectiveUnit": "m",
+  "variables": {
+    "front": {
+      "label": "迎水堤顶",
+      "unit": "m"
+    },
+    "rear": {
+      "label": "背水堤顶",
+      "unit": "m"
+    }
+  },
+  "inputs": {
+    "water": {
+      "label": "当前水位",
+      "unit": "m",
+      "value": 3,
+      "alternate": 4
+    },
+    "maximum": {
+      "label": "警戒线",
+      "unit": "m",
+      "value": 8,
+      "alternate": 12
+    }
+  },
+  "limit": {
+    "label": "水位与迎水堤顶之和",
+    "unit": "m",
+    "op": "<=",
+    "bound": "maximum"
+  },
+  "calibration": [
+    {
+      "values": {
+        "front": 0,
+        "rear": 0
+      },
+      "inputs": {
+        "water": 3,
+        "maximum": 8
+      },
+      "score": 0,
+      "readings": [
+        3
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "front": 1,
+        "rear": 2
+      },
+      "inputs": {
+        "water": 4,
+        "maximum": 12
+      },
+      "score": 2,
+      "readings": [
+        5
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "front": 2,
+        "rear": 5
+      },
+      "inputs": {
+        "water": 3,
+        "maximum": 8
+      },
+      "score": 5,
+      "readings": [
+        5
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "front": 3,
+        "rear": 1
+      },
+      "inputs": {
+        "water": 4,
+        "maximum": 12
+      },
+      "score": 3,
+      "readings": [
+        7
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "front": 4,
+        "rear": 7
+      },
+      "inputs": {
+        "water": 3,
+        "maximum": 8
+      },
+      "score": 7,
+      "readings": [
+        7
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "front": 5,
+        "rear": 4
+      },
+      "inputs": {
+        "water": 4,
+        "maximum": 12
+      },
+      "score": 5,
+      "readings": [
+        9
+      ],
+      "checks": [
+        true
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "values": {
+        "front": 6,
+        "rear": 9
+      },
+      "inputs": {
+        "water": 3,
+        "maximum": 8
+      },
+      "score": 9,
+      "readings": [
+        9
+      ],
+      "checks": [
+        false
+      ]
+    },
+    {
+      "values": {
+        "front": 7,
+        "rear": 3
+      },
+      "inputs": {
+        "water": 4,
+        "maximum": 12
+      },
+      "score": 7,
+      "readings": [
+        11
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "front": 8,
+        "rear": 8
+      },
+      "inputs": {
+        "water": 3,
+        "maximum": 8
+      },
+      "score": 8,
+      "readings": [
+        11
+      ],
+      "checks": [
+        false
+      ]
+    },
+    {
+      "values": {
+        "front": 10,
+        "rear": 6
+      },
+      "inputs": {
+        "water": 4,
+        "maximum": 12
+      },
+      "score": 10,
+      "readings": [
+        14
+      ],
+      "checks": [
+        false
+      ]
+    }
+  ]
+}

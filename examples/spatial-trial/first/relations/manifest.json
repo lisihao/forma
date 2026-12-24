@@ -1,0 +1,9 @@
+{
+  "createdUTC": "2026-12-24T14:19:54.153Z",
+  "kind": "first-device",
+  "sdkSha": "408a82c4cb1c49d5285d05d41e4d9de3b49eec369174ff6be1f550d6f89cf810",
+  "solverSha": "03fc50c683a70ac8b82419d1bd03d0d7a05a7b266993d13eb787a43a7b7f8626",
+  "adapterSha": "a1b5b0f6f1b7dcf223fcd93c7d16a83239822d0fb3e9403546392a9178ddb971",
+  "binarySha": "5636f8d39acbeacb49477fefcc608dc344fc6c517629487d5d726c0c98a01cd0",
+  "toolSha": "b46a0e037f0c3548d4696a7b5494eee095d29a2bdf8877f0c8822a10be8b68c7"
+}

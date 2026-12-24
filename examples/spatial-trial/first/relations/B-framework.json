@@ -1,0 +1,15 @@
+{
+  "id": "B",
+  "mode": "framework",
+  "success": false,
+  "stage": "derive",
+  "modelCalls": 0,
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cached": 0
+  },
+  "modelMs": 0,
+  "error": "未提供用于发现关系的标定数据，核对样例不能用于拟合",
+  "wallMs": 3.44
+}

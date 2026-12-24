@@ -5,7 +5,7 @@ import { createReadStream } from 'node:fs'
 const JSON_LIMIT = 2 * 1024 * 1024,
   GLB_LIMIT = 16 * 1024 * 1024
 const usage =
-  'Usage: node tools/create.mjs describe | describe-world | app <request> <draft.json|-> | compile <blueprint.json|-> | draft <request> [model.json|-] | solve <plan.json|-> [examples.json|-] | check-intent <request> <experiment.json|-> | inspect <asset.glb|-> | compile-glb <asset.glb|-> | scenario <request> [draft.json|-]'
+  'Usage: node tools/create.mjs describe | describe-world | describe-kit | room <kit.json|-> | discover <kit|project|archive|-> | model <kit|project|archive|-> <program.json|-> | optimum <kit|project|archive|-> | app <request> <draft.json|-> | compile <blueprint.json|-> | draft <request> [model.json|-] | solve <plan.json|-> [examples.json|-] | check-intent <request> <experiment.json|-> | inspect <asset.glb|-> | compile-glb <asset.glb|-> | scenario <request> [draft.json|-]'
 class Rejected extends Error {
   constructor(message, details) {
     super(message)
@@ -80,6 +80,11 @@ async function main(args) {
   const sizes = {
     describe: [0],
     'describe-world': [0],
+    'describe-kit': [0],
+    room: [1],
+    discover: [1],
+    model: [2],
+    optimum: [1],
     app: [2],
     compile: [1],
     draft: [1, 2],
@@ -96,6 +101,63 @@ async function main(args) {
   )
     throw Error(usage)
   if (op === 'describe-world') return (await api('composer', ['describeWorld'])).describeWorld()
+  if (op === 'describe-kit') return (await api('composer', ['describeRoomKit'])).describeRoomKit()
+  if (op === 'room')
+    return (await api('composer', ['compileRoomKit'])).compileRoomKit(await json(rest[0]))
+  if (op === 'discover' || op === 'model' || op === 'optimum') {
+    const composer = await api('composer', [
+      'compileRoomKit',
+      'StudioSession',
+      'SpatialApplication',
+      'discoverModel',
+      'readModelFrame',
+    ])
+    const raw = await json(rest[0])
+    let session
+    if (raw?.format === 'forma.room-kit/1') {
+      session = new composer.StudioSession(composer.compileRoomKit(raw).project)
+    } else if (raw?.format === 'forma.app/1' || raw?.format === 'forma.app/2') {
+      session = composer.StudioSession.reopen(raw)
+    } else if (raw?.kind === 'script') {
+      session = new composer.StudioSession(raw)
+    } else {
+      throw Error('请输入房间声明、空间应用或有效的应用存档')
+    }
+    const current = session.current
+    if (current.project.kind !== 'script' || !current.project.model)
+      throw Error('当前空间没有声明可建模的变量')
+    if (op === 'optimum') {
+      const { report, approval } = session.solveModel(session.begin())
+      return {
+        report,
+        requiresConfirmation: true,
+        ...(approval && report.result.best
+          ? { proposal: { op: 'tune', values: report.result.best.values } }
+          : {}),
+      }
+    }
+    const found = op === 'discover' ? composer.discoverModel(current.project.model, current) : undefined
+    const program = found?.program ?? (await json(rest[1]))
+    session.installModel(session.begin(), program)
+    const preview = session.shown
+    if (preview.project.kind !== 'script' || !preview.project.model) throw Error('模型预览无效')
+    const frame = composer.readModelFrame(preview.project.model, preview)
+    const reviewCount = preview.project.model.examples.length
+    const calibrationCount = preview.project.model.calibration?.length
+    const verification = {
+      independentExamples: { passed: reviewCount, total: reviewCount },
+      ...(calibrationCount !== undefined
+        ? { calibrationExamples: { passed: calibrationCount, total: calibrationCount } }
+        : {}),
+      scope: '量纲与给定样例，不能证明现实假设',
+    }
+    const archive = { ...session.save(), project: preview.project }
+    // Reopen the proposal against the original action history without adopting it.
+    composer.SpatialApplication.open(archive)
+    return op === 'discover'
+      ? { ...found, requiresConfirmation: true, verification, current: frame }
+      : { project: preview.project, archive, requiresConfirmation: true, verification, current: frame }
+  }
   if (op === 'app') {
     const composer = await api('composer', ['authorModelFirst', 'SpatialApplication'])
     const raw = await json(rest[1])

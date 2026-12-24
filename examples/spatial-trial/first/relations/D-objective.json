@@ -1,0 +1,40 @@
+{
+  "id": "D",
+  "mode": "objective",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 378,
+    "output": 41
+  },
+  "modelMs": 1083,
+  "input": {
+    "mode": "relation",
+    "prompt": "让总流量尽可能小。",
+    "variables": [
+      {
+        "name": "exhaust",
+        "unit": "L",
+        "label": "排放量"
+      },
+      {
+        "name": "recovery",
+        "unit": "L",
+        "label": "回收量"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "error": "缺少回收量的数值，无法计算总流量",
+    "usage": {
+      "cached": 0,
+      "input": 378,
+      "output": 41
+    }
+  },
+  "error": "缺少回收量的数值，无法计算总流量",
+  "wallMs": 1085.04
+}

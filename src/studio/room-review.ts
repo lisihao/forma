@@ -9,6 +9,7 @@ const surfaces = {
   bench: '长凳',
   console: '唱机和音箱',
   plinth: '展台',
+  lamp: '摄影灯',
 }
 const zones = {
   auto: '自动排列',

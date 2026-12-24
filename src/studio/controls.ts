@@ -123,6 +123,8 @@ export type Receipt = {
     | '打开文件'
     | '编辑声明'
     | '本地求解'
+    | '标定推导'
+    | '导入公式'
     | '批量重排'
     | '模型重放'
   request: string
@@ -143,16 +145,24 @@ export type Receipt = {
 }
 export async function model(
   prompt: string,
-  kind: Project['kind'] | 'relation' | 'app' | 'tool',
+  kind: Project['kind'] | 'relation' | 'app' | 'tool' | 'optimize' | 'choose',
   turn: AbortSignal,
   receipt: Receipt,
   variables?: { name: string; label: string; unit: string }[],
+  optimization?: { inputs: { name: string; label: string; unit: string }[]; objectiveUnit: string },
+  options?: { id: string; label: string }[],
 ) {
   const start = performance.now()
   const reply = await fetch('/api/models/author', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ mode: kind, prompt, ...(variables ? { variables } : {}) }),
+    body: JSON.stringify({
+      mode: kind,
+      prompt,
+      ...(variables ? { variables } : {}),
+      ...(kind === 'optimize' ? optimization : {}),
+      ...(kind === 'choose' ? { options } : {}),
+    }),
     signal: turn,
   })
   if (!reply.headers.get('content-type')?.includes('application/json'))

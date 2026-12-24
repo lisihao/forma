@@ -133,17 +133,33 @@ export class LayoutKernel {
       throw Error('布局内的实例或部件标识重复')
     if (l.focus !== null) this.get(l, l.focus)
     if ((l.focus === null) !== (l.objects.length === 0)) throw Error('布局选择与实例不匹配')
-    let size = 0,
+    let lights = 0,
+      size = 0,
       parts = 0
     for (const o of l.objects) {
       const model = this.model(o.key)
+      const light = this.item(o.key).appearance?.light
+      if (light && (++lights > 3 || !Object.hasOwn(o.fields, light.field)))
+        throw Error('场景最多支持三盏灯，且每盏灯须绑定有效读数')
       size += model.pieces.length
       parts += model.shape.parts?.length ?? 1
       checkFields(this.definition, o.fields)
       const locked = this.item(o.key).fixedYaw
       if (locked !== undefined && Math.abs(o.pose.yaw - locked) > 1e-8)
         throw Error('物件的朝向已锁定 · ' + o.key)
+      const fixed = this.item(o.key).fixedPose
+      if (
+        fixed &&
+        (Math.abs(o.pose.x - fixed.x) > 1e-8 ||
+          Math.abs(o.pose.z - fixed.z) > 1e-8 ||
+          Math.abs(o.pose.yaw - fixed.yaw) > 1e-8)
+      )
+        throw Error('物件已固定，不能移动或旋转 · ' + o.key)
+      if (fixed && l.parts.some((part) => part.id === o.id))
+        throw Error('物件已固定，不能拆装部件 · ' + o.key)
     }
+    if (this.definition.movement?.allowParts === false && l.parts.length)
+      throw Error('此房间不允许拆装部件')
     if (size > 220 || parts + l.parts.length + this.definition.room.obstacles.length > 252)
       throw Error('场景几何超出渲染或几何预算')
     for (const b of l.parts) {

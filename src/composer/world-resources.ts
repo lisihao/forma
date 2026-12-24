@@ -1,14 +1,25 @@
+/** Only these developer-registered meshes can be loaded into a portable app.
+ * Keep earlier revisions available to saved projects. */
+export const meshes = Object.freeze({
+  lamp: '/objects/forma-studio-lamp.glb',
+  sofa: '/objects/forma-sofa-pbr.glb',
+  console: '/objects/forma-console-v2.glb',
+} as const)
+export const registeredMeshPaths = Object.freeze([
+  meshes.lamp,
+  meshes.sofa,
+  '/objects/forma-console-v1.glb',
+  meshes.console,
+] as const)
 export const daylightPaths = Object.freeze({
-  oak: '/places/wood.jpg',
-  view: '/places/grove.jpg',
-  art: '/lab/wheat.jpg',
+  oak: '/room-textures/oak.webp',
+  view: '/room-textures/view.webp',
+  art: '/room-textures/art.webp',
 } as const)
 /** All resources accessible to a portable world are explicitly named here. */
 export const worldResourcePaths = Object.freeze([
   ...Object.values(daylightPaths),
-  '/objects/forma-sofa-pbr.glb',
-  '/objects/forma-console-v1.glb',
-  '/objects/forma-console-v2.glb',
+  ...registeredMeshPaths,
   '/guide/lin.fgm',
   '/guide/lin.png',
   '/guide/wardrobe.png',
@@ -20,22 +31,30 @@ export function assertWorldResource(path: string): void {
 }
 
 const embedded = new WeakMap<Element, unknown>()
+function embeddedFiles() {
+  const node = document.getElementById('forma-world-resources')
+  try {
+    if (node && embedded.has(node)) return embedded.get(node)
+    const data: unknown = JSON.parse(node?.textContent ?? 'null')
+    if (node) embedded.set(node, data)
+    return data
+  } catch {
+    throw Error('内嵌资源数据无效')
+  }
+}
+export function supportsWorldResource(path: string) {
+  assertWorldResource(path)
+  if (typeof location === 'undefined') return false
+  if (location.protocol !== 'file:') return ['http:', 'https:'].includes(location.protocol)
+  const data = embeddedFiles()
+  return !!data && typeof data === 'object' && !Array.isArray(data) && Object.hasOwn(data, path)
+}
 /** Development uses only same-origin paths; a file player reads only its embedded data. */
 export async function readWorldResource(path: string): Promise<Uint8Array> {
   assertWorldResource(path)
   if (typeof location === 'undefined') throw Error('当前环境无法读取本机资源：' + path)
   if (location.protocol === 'file:') {
-    const node = document.getElementById('forma-world-resources')
-    let data: unknown
-    try {
-      if (node && embedded.has(node)) data = embedded.get(node)
-      else {
-        data = JSON.parse(node?.textContent ?? 'null')
-        if (node) embedded.set(node, data)
-      }
-    } catch {
-      throw Error('内嵌资源数据无效')
-    }
+    const data = embeddedFiles()
     if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.hasOwn(data, path))
       throw Error('离线应用缺少资源：' + path)
     const encoded = (data as Record<string, unknown>)[path]

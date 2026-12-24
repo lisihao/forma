@@ -8,6 +8,8 @@ import type { Piece } from './upholstery'
 import type { Room } from './floor'
 import { createInterior, type InteriorFinish } from './room-interior'
 import { WorldFigures, type WorldCast } from './world-figure'
+import { createBoundLights, projectBoundLight } from './bound-lights'
+import { daylightProbe, contactFalloff } from './daylight'
 export type { WorldCast } from './world-figure'
 
 type Options = {
@@ -26,7 +28,13 @@ export type GroundRegion = { x: number; z: number; w: number; d: number; color: 
 export type ViewAsset = { parts: Pick<GlbAsset['parts'][number], 'key' | 'primitives'>[] }
 type Primitive = GlbAsset['parts'][number]['primitives'][number]
 type Hit = { id: string; partKey: string; index: number; point: { x: number; y: number; z: number } }
-type MeshInfo = { id: string; partKey: string; index: number; movable: boolean }
+type MeshInfo = {
+  id: string
+  partKey: string
+  index: number
+  movable: boolean
+  boundEmission?: boolean
+}
 
 /** The same basis as soft-parts.axes: yaw rotates x toward +z. */
 export function pieceMatrix(p: Pick<Piece, 'x' | 'y' | 'z' | 'yaw' | 'tilt' | 'roll'>): THREE.Matrix4 {
@@ -76,6 +84,11 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   const camera = new THREE.PerspectiveCamera(37, 1, 0.01, 10000)
   const model = new THREE.Group()
   scene.add(model)
+  const lamps = new THREE.Group()
+  scene.add(lamps)
+  // This daylight rig uses relative intensities (~2 for the sun). Convert the
+  // display contribution only. Measurements and snapshots stay in candela.
+  const boundLights = createBoundLights(lamps, 1 / 180)
   const figureGroup = new THREE.Group()
   scene.add(figureGroup)
   const figures = new WorldFigures(figureGroup, options.error)
@@ -109,6 +122,9 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   let interior: ReturnType<typeof createInterior> | undefined
   let roomSignature = ''
   let timber: THREE.Texture | undefined
+  let probe: ReturnType<typeof daylightProbe>
+  let probeBuilds = 0,
+    shadowPasses = 0
   const pbrTextureCache = new Map<string, THREE.Texture>()
   let regions: readonly GroundRegion[] = []
 
@@ -158,11 +174,14 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     }
     timber?.dispose()
     timber = undefined
+    scene.environment = null
+    probe?.dispose()
+    probe = undefined
     roomSignature = ''
   }
   function updateRoom(room?: Room, finish?: InteriorFinish) {
-    hemisphere.intensity = finish ? 1.7 : 2
-    fill.intensity = finish ? 0.65 : 0
+    hemisphere.intensity = finish ? 1.48 : 2
+    fill.intensity = finish ? 0.54 : 0
     light.intensity = finish ? 2.05 : 2.3
     if (!room?.enclosure) {
       if (interior) clearRoom()
@@ -175,6 +194,14 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     clearRoom()
     interior = createInterior(room, finish)
     if (finish) {
+      if (renderer) {
+        probe = daylightProbe(renderer, interior.group, room.w, room.d)
+        if (probe) {
+          scene.environment = probe.texture
+          scene.environmentIntensity = 0.27
+          probeBuilds++
+        }
+      }
       timber = new THREE.Texture(finish.oak)
       timber.colorSpace = THREE.SRGBColorSpace
       timber.wrapS = timber.wrapT = THREE.RepeatWrapping
@@ -236,9 +263,14 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   let renderer: THREE.WebGLRenderer | undefined
   if (options.backend !== 'cpu') {
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
+      // Probe this same canvas once. The software path is an expected backend
+      // on machines where WebGL2 is unavailable, not a renderer exception.
+      const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
+      if (!context) throw Error('WebGL2 不可用')
+      renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: false })
       renderer.shadowMap.enabled = true
       renderer.shadowMap.type = THREE.PCFShadowMap
+      renderer.shadowMap.autoUpdate = false
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     } catch (e) {
@@ -277,6 +309,15 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   let meshCache = new Map<string, { mesh: THREE.Mesh; primitive: Primitive }>()
   let shadows: { x: number; z: number; rx: number; rz: number }[] = []
   const shadowGroup = new THREE.Group()
+  const shadowTexture = renderer ? contactFalloff() : undefined
+  const shadowShape = new THREE.PlaneGeometry(2, 2)
+  const shadowInk = new THREE.MeshBasicMaterial({
+    map: shadowTexture ?? null,
+    color: 0x2e2419,
+    transparent: true,
+    opacity: 0.4,
+    depthWrite: false,
+  })
   scene.add(shadowGroup)
   const raycaster = new THREE.Raycaster(),
     pointer = new THREE.Vector2()
@@ -424,22 +465,14 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     meshes = []
     meshCache.clear()
     model.clear()
-    for (const child of shadowGroup.children.slice()) {
-      const shadow = child as THREE.Mesh
-      shadow.geometry.dispose()
-      ;(shadow.material as THREE.Material).dispose()
-      shadowGroup.remove(shadow)
-    }
-    shadows = []
+    clearShadows()
   }
   function clearShadows() {
-    for (const child of shadowGroup.children.slice()) {
-      const shadow = child as THREE.Mesh
-      shadow.geometry.dispose()
-      ;(shadow.material as THREE.Material).dispose()
-      shadowGroup.remove(shadow)
-    }
+    shadowGroup.clear()
     shadows = []
+  }
+  function invalidateShadows() {
+    if (renderer) renderer.shadowMap.needsUpdate = true
   }
   function resetCamera() {
     if (disposed) return
@@ -552,6 +585,13 @@ export function mountAssetView(element: HTMLElement, options: Options) {
         vertexColor = geom.getAttribute('color'),
         uv = geom.getAttribute('uv'),
         blend = geom.getAttribute('figureBlend')
+      // The software backend keeps the emitter visibly lit. It does not
+      // simulate point-light illumination on surrounding surfaces.
+      const emission = (mesh.userData as MeshInfo).boundEmission ? material.emissive : undefined
+      const strength = emission ? material.emissiveIntensity : 0
+      const er = (emission?.r ?? 0) * strength,
+        eg = (emission?.g ?? 0) * strength,
+        eb = (emission?.b ?? 0) * strength
       const version = 'version' in pos ? pos.version : pos.data.version
       const indexVersion = idx?.version ?? -1
       let cache = softwareMeshes.get(mesh)
@@ -629,9 +669,11 @@ export function mountAssetView(element: HTMLElement, options: Options) {
         }
         const shade = cache.shades[n / 3]
         const textured = pixels && vertexColor && uv && blend
-        const red = textured ? 0 : Math.round(Math.pow(color.r * shade, 1 / 2.2) * 255),
-          green = textured ? 0 : Math.round(Math.pow(color.g * shade, 1 / 2.2) * 255),
-          blue = textured ? 0 : Math.round(Math.pow(color.b * shade, 1 / 2.2) * 255)
+        const red = textured
+            ? 0
+            : Math.round(Math.pow(Math.min(1, color.r * shade + er), 1 / 2.2) * 255),
+          green = textured ? 0 : Math.round(Math.pow(Math.min(1, color.g * shade + eg), 1 / 2.2) * 255),
+          blue = textured ? 0 : Math.round(Math.pow(Math.min(1, color.b * shade + eb), 1 / 2.2) * 255)
         for (let y = y0; y <= y1; y++)
           for (let x = x0; x <= x1; x++) {
             const u = ((by - cy) * (x + 0.5 - cx) + (cx - bx) * (y + 0.5 - cy)) / den,
@@ -685,6 +727,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     figureRaf = undefined
     if (disposed) return
     const live = figures.tick(performance.now() / 1000, camera.position)
+    invalidateShadows()
     render()
     if (live && !disposed && figureRaf === undefined) figureRaf = requestAnimationFrame(tickFigures)
   }
@@ -699,8 +742,10 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     draws++
     interior?.update(camera)
     scene.updateMatrixWorld(true)
-    if (renderer) renderer.render(scene, camera)
-    else software()
+    if (renderer) {
+      if (renderer.shadowMap.needsUpdate) shadowPasses++
+      renderer.render(scene, camera)
+    } else software()
     if (ready) options.onRender?.()
   }
   function show(
@@ -711,6 +756,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     finish?: InteriorFinish,
   ) {
     if (disposed) return
+    boundLights.sync(next.rows)
     updateRoom(next.room, finish)
     updatePads()
     generation++
@@ -722,6 +768,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     const nextMeshes: THREE.Mesh[] = []
     clearShadows()
     for (const row of next.rows) {
+      const binding = projectBoundLight(row)
       const asset = assets[row.item.key]
       if (!asset) {
         options.error?.(`缺少资产：${row.item.name}`)
@@ -795,9 +842,15 @@ export function mountAssetView(element: HTMLElement, options: Options) {
               stdMat.needsUpdate = true
             }
           }
+          // A detached part has its own assessment. A cushion in the aisle
+          // should not tint a clear frame and all other cushions.
+          const blocked = projected[index].alert ?? (row.blocked || row.overlap || !row.inside)
+          if (!next.room.enclosure) {
+            stdMat.emissive.setHex(0)
+            stdMat.emissiveIntensity = 0
+          }
           if (next.room.enclosure) {
             const visual = row.item.appearance
-            const blocked = row.blocked || row.overlap || !row.inside || row.loose
             const active = visual?.activeField && row.object.fields[visual.activeField]
             stdMat.emissive.setHex(
               blocked
@@ -809,6 +862,11 @@ export function mountAssetView(element: HTMLElement, options: Options) {
             stdMat.emissiveIntensity = blocked ? 0.51 : 0.17
             if (blocked) stdMat.color.lerp(new THREE.Color(0xdd4830), 0.48)
           }
+          const boundEmission = binding?.part === index && !(next.room.enclosure && blocked)
+          if (boundEmission) {
+            stdMat.emissive.setHex(binding.color)
+            stdMat.emissiveIntensity = Math.min(0.8, Math.sqrt(binding.intensity / 300))
+          }
           mesh.matrix.copy(transform)
           mesh.matrixWorldNeedsUpdate = true
           mesh.userData = {
@@ -816,6 +874,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
             partKey: part.key,
             index,
             movable: movable(original[index]),
+            ...(boundEmission ? { boundEmission: true } : {}),
           } satisfies MeshInfo
           nextMeshes.push(mesh)
           meshCache.set(key, { mesh, primitive })
@@ -828,6 +887,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       ;(mesh.material as THREE.Material).dispose()
     }
     meshes = nextMeshes
+    invalidateShadows()
     scene.updateMatrixWorld(true)
     const sceneBounds = new THREE.Box3().setFromObject(model)
     if (!sceneBounds.isEmpty()) {
@@ -866,20 +926,19 @@ export function mountAssetView(element: HTMLElement, options: Options) {
         rz: Math.max(0.1, extent.z * 0.65),
       }
       shadows.push(shadow)
-      for (let i = 0; i < 5; i++) {
-        const disk = new THREE.Mesh(
-          new THREE.CircleGeometry(1, 40),
-          new THREE.MeshBasicMaterial({
-            color: 0x544c43,
-            transparent: true,
-            opacity: finish ? 0.047 : 0.028,
-            depthWrite: false,
-          }),
+      if (renderer) {
+        shadowInk.opacity = finish?.oak ? 0.45 : 0.22
+        const contact = new THREE.Mesh(shadowShape, shadowInk)
+        contact.rotation.x = -Math.PI / 2
+        // Place the overlay above the tallest floor covering, including its binding.
+        contact.position.set(
+          shadow.x,
+          finish && next.room.enclosure?.rug ? 0.011 : next.room.enclosure ? 0.003 : -0.006,
+          shadow.z,
         )
-        disk.rotation.x = -Math.PI / 2
-        disk.position.set(shadow.x, (next.room.enclosure ? 0.003 : -0.006) + i * 0.0001, shadow.z)
-        disk.scale.set(shadow.rx * (1 - i * 0.13), shadow.rz * (1 - i * 0.13), 1)
-        shadowGroup.add(disk)
+        contact.scale.set(shadow.rx * 1.18, shadow.rz * 1.18, 1)
+        contact.userData = { id: row.id, x: shadow.x, z: shadow.z }
+        shadowGroup.add(contact)
       }
     }
     figures.update(next, cast, camera.position, performance.now() / 1000)
@@ -901,13 +960,26 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     if (!point) return
     d.deltaX = point.x - d.anchor.x
     d.deltaZ = point.z - d.anchor.z
+    if (d.root) boundLights.preview(d.hit.id, d.deltaX, d.deltaZ)
+    if (d.root) moveContact(d.hit.id, d.deltaX, d.deltaZ)
+    invalidateShadows()
     const translation = new THREE.Matrix4().makeTranslation(d.deltaX, 0, d.deltaZ)
     for (const entry of d.matrices) {
       entry.mesh.matrix.copy(translation).multiply(entry.matrix)
       entry.mesh.matrixWorldNeedsUpdate = true
     }
   }
+  function moveContact(id: string, dx: number, dz: number) {
+    const contact = shadowGroup.children.find((child) => child.userData.id === id)
+    if (contact) {
+      contact.position.x = contact.userData.x + dx
+      contact.position.z = contact.userData.z + dz
+    }
+  }
   function restoreDrag(d: NonNullable<typeof drag>) {
+    if (d.hit && d.root) boundLights.preview(d.hit.id, 0, 0)
+    if (d.hit && d.root) moveContact(d.hit.id, 0, 0)
+    if (d.hit) invalidateShadows()
     for (const entry of d.matrices) {
       entry.mesh.matrix.copy(entry.matrix)
       entry.mesh.matrixWorldNeedsUpdate = true
@@ -1133,6 +1205,12 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     get draws() {
       return draws
     },
+    get boundLights() {
+      return boundLights.snapshot()
+    },
+    get lighting() {
+      return { probeBuilds, shadowPasses, environment: !!scene.environment }
+    },
     async materialsReady() {
       const ready = new Set<Promise<void>>()
       for (const mesh of meshes) {
@@ -1146,6 +1224,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       if (disposed) return
       figures.speak(id, performance.now() / 1000)
       figures.tick(performance.now() / 1000, camera.position)
+      invalidateShadows()
       render()
       scheduleFigures()
     },
@@ -1200,6 +1279,11 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       softwareDepth = undefined
       figures.clear()
       clearModel()
+      shadowShape.dispose()
+      shadowInk.dispose()
+      shadowTexture?.dispose()
+      light.shadow.dispose()
+      boundLights.dispose()
       clearPads()
       clearRoom()
       for (const tex of pbrTextureCache.values()) tex.dispose()

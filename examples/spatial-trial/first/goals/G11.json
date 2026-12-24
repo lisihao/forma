@@ -1,0 +1,40 @@
+{
+  "id": "G11",
+  "expected": "floor",
+  "input": {
+    "mode": "choose",
+    "prompt": "取两个工位里完成量较少的那个数。",
+    "options": [
+      {
+        "id": "c0",
+        "label": "东侧工位、西侧工位的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "东侧工位、西侧工位的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "东侧工位、西侧工位的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "东侧工位、西侧工位的最大差距"
+      }
+    ]
+  },
+  "ms": 370,
+  "raw": {
+    "available": true,
+    "choose": {
+      "id": "c2"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 260,
+      "output": 15
+    }
+  },
+  "answer": "floor",
+  "success": true
+}

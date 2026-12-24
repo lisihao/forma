@@ -1,0 +1,237 @@
+{
+  "format": "forma.room-kit/1",
+  "title": "维修间排程",
+  "widthM": 14,
+  "depthM": 7,
+  "measurements": {
+    "batches": {
+      "unit": "batch",
+      "min": 1,
+      "max": 10,
+      "integer": true
+    },
+    "pieces": {
+      "unit": "piece/batch",
+      "min": 1,
+      "max": 10,
+      "integer": true
+    }
+  },
+  "states": {
+    "cap": {
+      "unit": "piece*m",
+      "min": 0,
+      "max": 1000,
+      "value": 24
+    }
+  },
+  "objects": [
+    {
+      "key": "vent",
+      "name": "排风口台座",
+      "asset": "plinth",
+      "fixed": true,
+      "pose": {
+        "x": 2,
+        "z": 3,
+        "yaw": 0
+      }
+    },
+    {
+      "key": "bench",
+      "name": "清洁工作台",
+      "asset": "table",
+      "lockYaw": true,
+      "pose": {
+        "x": 4,
+        "z": 3,
+        "yaw": 0
+      },
+      "fields": {
+        "batches": 1,
+        "pieces": 1
+      }
+    }
+  ],
+  "model": {
+    "format": "forma.model/1",
+    "title": "工作台与计数",
+    "prompt": "最大化批次数乘每批件数，且该乘积乘距离不超过上限。",
+    "assumption": "课堂假设。件数与距离的乘积只用作算例，不能用于通风或作业安全判断。",
+    "variables": {
+      "a": {
+        "key": "bench",
+        "field": "batches",
+        "label": "批次数",
+        "step": 1
+      },
+      "b": {
+        "key": "bench",
+        "field": "pieces",
+        "label": "每批件数",
+        "step": 1
+      }
+    },
+    "inputs": {
+      "d": {
+        "label": "距离",
+        "source": "distance",
+        "from": {
+          "key": "bench"
+        },
+        "to": {
+          "key": "vent"
+        },
+        "minM": 1,
+        "maxM": 10
+      },
+      "t": {
+        "label": "指标上限",
+        "source": "state",
+        "state": "cap",
+        "step": 1
+      }
+    },
+    "goal": {
+      "label": "总清洁件数",
+      "unit": "piece",
+      "direction": "max"
+    },
+    "limits": [
+      {
+        "label": "作业指标",
+        "unit": "piece*m",
+        "bound": "t",
+        "op": "<="
+      }
+    ],
+    "calibration": [
+      {
+        "values": {
+          "a": 2,
+          "b": 3
+        },
+        "inputs": {
+          "d": 2,
+          "t": 12
+        },
+        "score": 6,
+        "readings": [
+          12
+        ],
+        "checks": [
+          true
+        ]
+      },
+      {
+        "values": {
+          "a": 4,
+          "b": 5
+        },
+        "inputs": {
+          "d": 3,
+          "t": 50
+        },
+        "score": 20,
+        "readings": [
+          60
+        ],
+        "checks": [
+          false
+        ]
+      },
+      {
+        "values": {
+          "a": 7,
+          "b": 3
+        },
+        "inputs": {
+          "d": 4,
+          "t": 100
+        },
+        "score": 21,
+        "readings": [
+          84
+        ],
+        "checks": [
+          true
+        ]
+      },
+      {
+        "values": {
+          "a": 5,
+          "b": 8
+        },
+        "inputs": {
+          "d": 1,
+          "t": 35
+        },
+        "score": 40,
+        "readings": [
+          40
+        ],
+        "checks": [
+          false
+        ]
+      }
+    ],
+    "examples": [
+      {
+        "values": {
+          "a": 3,
+          "b": 4
+        },
+        "inputs": {
+          "d": 2,
+          "t": 24
+        },
+        "score": 12,
+        "readings": [
+          24
+        ],
+        "checks": [
+          true
+        ]
+      },
+      {
+        "values": {
+          "a": 2,
+          "b": 4
+        },
+        "inputs": {
+          "d": 3,
+          "t": 24
+        },
+        "score": 8,
+        "readings": [
+          24
+        ],
+        "checks": [
+          true
+        ]
+      },
+      {
+        "values": {
+          "a": 1,
+          "b": 1
+        },
+        "inputs": {
+          "d": 3,
+          "t": 0
+        },
+        "score": 1,
+        "readings": [
+          3
+        ],
+        "checks": [
+          false
+        ]
+      }
+    ],
+    "liveEstimate": true
+  },
+  "movement": {
+    "keepClear": true,
+    "allowParts": false
+  }
+}

@@ -6,6 +6,7 @@ import { standingSpot } from '../spatial/approach'
 import type { Room } from '../spatial/floor'
 import type { Tool } from '../spatial/program'
 import geometry from './world-geometry.json'
+import { meshes } from './world-resources'
 
 const name = z
   .string()
@@ -34,7 +35,7 @@ export const worldPlanSchema = z.strictObject({
     .array(
       z.strictObject({
         name: name.min(1),
-        asset: z.enum(['sofa', 'table', 'shelf', 'bench', 'console', 'plinth']),
+        asset: z.enum(['sofa', 'table', 'shelf', 'bench', 'console', 'plinth', 'lamp']),
         priceYuan: money,
         zone: z.enum(['auto', 'left', 'right', 'center', 'front', 'back']),
       }),
@@ -56,6 +57,7 @@ export function describeWorld() {
       bench: 'padded bench',
       console: 'record player and speakers',
       plinth: 'exhibition pedestal',
+      lamp: 'studio lamp on a tripod',
     },
     effects:
       'Local only. Prices and interaction choices require user review. All placement is approximate.',
@@ -71,19 +73,15 @@ type Options = {
   height?: number
   clearance?: number
   guideId?: string
-  entries?: { key?: string; size?: Size; pose?: Pose; parts?: Parts }[]
+  entries?: { key?: string; size?: Size; pose?: Pose; parts?: Parts; display?: 'geometry' | 'fit' }[]
 }
 const toFen = (n: number) => Math.round(n * 100)
-const meshes = {
-  sofa: '/objects/forma-sofa-pbr.glb',
-  console: '/objects/forma-console-v2.glb',
-} as const
 
 /** Geometry is selected by a declared asset, never by the user's title or names.
  * Proxies are baked once from GLB by tools/world-geometry.ts. */
 function shape(asset: Item['asset'], size?: Size): { parts: Parts; assetUrl?: string } {
-  if (asset === 'sofa' || asset === 'console') {
-    const assetUrl = meshes[asset]
+  if (Object.hasOwn(meshes, asset)) {
+    const assetUrl = meshes[asset as keyof typeof meshes]
     return { assetUrl, parts: structuredClone(geometry[assetUrl].parts) as Parts }
   }
   const parts: Parts = []
@@ -223,7 +221,11 @@ export function compileWorld(input: unknown, options: Options = {}) {
       ...(item.priceYuan > 0 ? { priceFen: toFen(item.priceYuan) } : {}),
       ...(clicking ? { fields: { chosen: 0 } } : {}),
       appearance: {
-        ...(assetUrl ? { shape: 'mesh', assetUrl } : { shape: 'exhibit' }),
+        ...(assetUrl && override?.display === 'fit'
+          ? { shape: 'exhibit', fitAsset: assetUrl }
+          : assetUrl && override?.display !== 'geometry'
+            ? { shape: 'mesh', assetUrl }
+            : { shape: 'exhibit' }),
         ...(clicking ? { activeField: 'chosen', activeColor: 0x187749 } : {}),
       },
       parts: override?.parts ?? parts,

@@ -4,8 +4,27 @@ import type { Room } from './floor'
 import { packAssembly, type Assembly, type Piece } from './upholstery'
 import { worldParts } from './footprint'
 import type { Units } from '../engine/expression'
+import { symbolicDimension } from '../engine/symbolic-unit'
 
 const coord = z.number().min(-48).max(48)
+const measurementUnit = z
+  .string()
+  .min(1)
+  .max(48)
+  .refine((text) => {
+    if (
+      !/^[A-Za-z][A-Za-z0-9]{0,11}(?:\^-?[1-9][0-9]?)?(?:[*/][A-Za-z][A-Za-z0-9]{0,11}(?:\^-?[1-9][0-9]?)?)*$/.test(
+        text,
+      )
+    )
+      return false
+    try {
+      symbolicDimension(text)
+      return true
+    } catch {
+      return false
+    }
+  })
 const theta = z.number().min(-100000).max(100000)
 const size = z.number().min(0.002).max(24)
 const position = { x: coord, z: coord }
@@ -49,7 +68,23 @@ const charId = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/)
 const actionName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/)
 const colorInt = z.number().int().min(0).max(0xffffff)
 
+export const lightBindingSchema = z.strictObject({
+  field: stateName,
+  x: coord,
+  y: z.number().min(0).max(24),
+  z: coord,
+  color: colorInt,
+  cdPerUnit: z.number().positive().max(1e6),
+  rangeM: z.number().min(0.01).max(200),
+  part: slot.optional(),
+})
 export const appearanceBindingSchema = z.strictObject({
+  light: lightBindingSchema.optional(),
+  fitAsset: z
+    .string()
+    .max(256)
+    .regex(/^\/objects\/[a-zA-Z0-9_-]+\.glb$/)
+    .optional(),
   shape: z.enum(['tower', 'vessel', 'stack', 'grove', 'exhibit', 'gauge', 'mesh']).optional(),
   variant: z.enum(['unit', 'crate', 'carton']).optional(),
   heightField: stateName.optional(),
@@ -192,6 +227,7 @@ export type Article = {
   model?: Assembly
   fields?: Record<string, number>
   fixedYaw?: number
+  fixedPose?: { x: number; z: number; yaw: number }
   appearance?: AppearanceBinding
 }
 export type StateSpec = { value: number; min: number; max: number; unit?: string }
@@ -204,6 +240,7 @@ export type Definition = {
   /** Optional pointer grid in metres. Explicit API poses are never rounded. */
   dragStep?: number
   boundsPolicy?: 'clamp' | 'report'
+  movement?: { keepClear?: boolean; allowParts?: boolean }
   measurements?: Record<string, { unit: string; min: number; max: number; integer?: boolean }>
   references?: Record<string, { key: string; field: string }>
   constants?: Record<string, { unit: string; value: number }>
@@ -257,6 +294,9 @@ export const manifest = z.strictObject({
   space: z.string().min(1).max(1024),
   dragStep: z.number().min(0.0001).max(24).optional(),
   boundsPolicy: z.enum(['clamp', 'report']).optional(),
+  movement: z
+    .strictObject({ keepClear: z.boolean().optional(), allowParts: z.boolean().optional() })
+    .optional(),
   budgetFen: money,
   uncertainty: nonnegative,
   room: z.strictObject({
@@ -276,6 +316,7 @@ export const manifest = z.strictObject({
         model: modelSchema.optional(),
         fields: fields.optional(),
         fixedYaw: theta.optional(),
+        fixedPose: pose.optional(),
         appearance: appearanceBindingSchema.optional(),
       }),
     )
@@ -285,7 +326,7 @@ export const manifest = z.strictObject({
     .record(
       z.string().regex(/^[A-Za-z]\w{0,30}$/),
       z.strictObject({
-        unit: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,11}$/),
+        unit: measurementUnit,
         min: reading,
         max: reading,
         integer: z.boolean().optional(),
@@ -317,10 +358,7 @@ export const manifest = z.strictObject({
         value: reading,
         min: reading,
         max: reading,
-        unit: z
-          .string()
-          .regex(/^[A-Za-z][A-Za-z0-9]{0,11}$/)
-          .optional(),
+        unit: measurementUnit.optional(),
       }),
     )
     .optional(),
@@ -366,9 +404,19 @@ export function customUnits(def: Definition): Units {
     }
     return dimension
   }
-  for (const [name, m] of Object.entries(def.measurements ?? {})) result[name] = unit(m.unit)
+  const measured = (text: string) => {
+    const signature: Record<string, number> = Object.create(null)
+    for (const [symbol, exponent] of Object.entries(symbolicDimension(text))) {
+      for (const [d, power] of Object.entries(unit(symbol))) {
+        signature[d] = (signature[d] ?? 0) + power * exponent
+        if (!signature[d]) delete signature[d]
+      }
+    }
+    return signature
+  }
+  for (const [name, m] of Object.entries(def.measurements ?? {})) result[name] = measured(m.unit)
   for (const [name, m] of Object.entries(def.constants ?? {})) result[name] = unit(m.unit)
-  for (const [name, s] of Object.entries(def.states ?? {})) result[name] = unit(s.unit ?? 'scalar')
+  for (const [name, s] of Object.entries(def.states ?? {})) result[name] = measured(s.unit ?? 'scalar')
   for (const [alias, ref] of Object.entries(def.references ?? {})) {
     const dim = Object.hasOwn(def.measurements ?? {}, ref.field)
       ? result[ref.field]
@@ -440,6 +488,24 @@ export function validateDefinition(def: Definition) {
       throw Error('无效的测量字段 · ' + name)
   }
   for (const item of def.catalogue) {
+    if (
+      item.fixedPose &&
+      item.fixedYaw !== undefined &&
+      Math.abs(item.fixedPose.yaw - item.fixedYaw) > 1e-8
+    )
+      throw Error('固定位置与锁定朝向不一致 · ' + item.key)
+    if (item.appearance?.fitAsset && item.appearance.assetUrl)
+      throw Error('请选择原始网格或部件适配中的一种')
+    const light = item.appearance?.light
+    if (light) {
+      if (
+        !Object.hasOwn(item.fields ?? {}, light.field) ||
+        !def.measurements?.[light.field] ||
+        def.measurements[light.field].min < 0
+      )
+        throw Error('灯光需要绑定物件上已有的非负测量字段')
+      if (light.part !== undefined && !item.model?.pieces[light.part]) throw Error('发光部件不存在')
+    }
     if (item.model) {
       const origin = { x: 0, z: 0, yaw: 0 }
       packAssembly(item.model, origin, 1, false)

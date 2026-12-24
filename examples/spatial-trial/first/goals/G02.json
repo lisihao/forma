@@ -1,0 +1,40 @@
+{
+  "id": "G02",
+  "expected": "peak",
+  "input": {
+    "mode": "choose",
+    "prompt": "这两台里哪台现在耗电更厉害？我关注那个读数。",
+    "options": [
+      {
+        "id": "c0",
+        "label": "东侧设备、西侧设备的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "东侧设备、西侧设备的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "东侧设备、西侧设备的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "东侧设备、西侧设备的最大差距"
+      }
+    ]
+  },
+  "ms": 382,
+  "raw": {
+    "available": true,
+    "choose": {
+      "id": "c1"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 257,
+      "output": 15
+    }
+  },
+  "answer": "peak",
+  "success": true
+}

@@ -1,3 +1,4 @@
+import { symbolicDimension as unit } from '../engine/symbolic-unit'
 import { compileExpression, type Dimension, type Units } from '../engine/expression'
 
 /** A finite, explicitly discretized model. Units are symbolic: no conversion is performed. */
@@ -47,24 +48,9 @@ function name(x: string) {
   )
     throw new Error(`无效名称：${x}`)
 }
-function unit(x: unknown): Dimension {
-  if (typeof x !== 'string' || x.length > 128 || !x.length) throw new Error('无效单位')
-  if (x === '1') return {}
-  const parts = x.split(/([*/])/)
-  const result: Record<string, number> = Object.create(null)
-  let sign = 1
-  for (let i = 0; i < parts.length; i++) {
-    if (i % 2) {
-      sign = parts[i] === '/' ? -1 : 1
-      continue
-    }
-    const m = /^([A-Za-z][A-Za-z0-9]{0,31})(?:\^(-?[1-9][0-9]?))?$/.exec(parts[i])
-    if (!m || own(Object.prototype, m[1])) throw new Error(`无效单位：${x}`)
-    result[m[1]] = (result[m[1]] ?? 0) + sign * Number(m[2] ?? 1)
-    if (Math.abs(result[m[1]]) > 100) throw new Error('单位指数过大')
-    if (!result[m[1]]) delete result[m[1]]
-  }
-  return result
+/** Symbolic dimension used by bounded formula discovery and the grid evaluator. */
+export function experimentDimension(raw: unknown): Dimension {
+  return unit(raw)
 }
 function same(a: Dimension | undefined, b: Dimension | undefined): boolean {
   if (!a || !b) return false
@@ -157,13 +143,25 @@ function prepare(raw: unknown) {
     const a = formula(m[1], units),
       b = formula(m[3], units)
     if (!same(a.dimension, b.dimension)) throw new Error('约束单位不匹配')
-    return { a, b, op: m[2] }
+    return { a, b, op: m[2], right: m[3].trim() }
   })
   const expressionBudget =
     (o.formula as string).length +
     (p.constraints as string[]).reduce((sum, text) => sum + text.length, 0)
   if (expressionBudget * total > 20_000_000) throw new Error('表达式与网格的组合超过预算')
   return { names, grids, inputs, total, objective, constraints, direction: o.direction }
+}
+
+/** Syntactic references from the validated compiled plan, without exposing executable code. */
+export function describeExperimentRelations(plan: ExperimentPlan): {
+  objectiveNames: string[]
+  constraints: { op: string; right: string }[]
+} {
+  const p = prepare(plan)
+  return {
+    objectiveNames: [...p.objective.names],
+    constraints: p.constraints.map(({ op, right }) => ({ op, right })),
+  }
 }
 function point(p: Prepared, index: number) {
   const values: Record<string, number> = Object.create(null)
@@ -175,13 +173,18 @@ function point(p: Prepared, index: number) {
   }
   return values
 }
-function evaluate(p: Prepared, values: Record<string, number>) {
+function evaluate(
+  p: Prepared,
+  values: Record<string, number>,
+  terms?: { left: number; right: number; op: string }[],
+) {
   const env = { ...p.inputs, ...values }
   const score = p.objective.evaluate(env)
   const checks: boolean[] = []
   for (const { a, b, op } of p.constraints) {
     const x = a.evaluate(env),
       y = b.evaluate(env)
+    if (terms) terms.push({ left: x, right: y, op })
     if (
       x !== y &&
       Math.abs(x - y) <= 8 * Number.EPSILON * Math.max(Math.abs(x), Math.abs(y), Number.MIN_VALUE)
@@ -205,12 +208,8 @@ function evaluate(p: Prepared, values: Record<string, number>) {
 }
 
 /** Internal shared point validation for the public evidence module. */
-export function evaluateExperimentPoint(
-  plan: unknown,
-  rawValues: unknown,
-): { score: number; feasible: boolean; checks: boolean[] } {
-  const p = prepare(plan),
-    values = object(rawValues, '变量值')
+function validatePoint(p: Prepared, rawValues: unknown) {
+  const values = object(rawValues, '变量值')
   if (Object.keys(values).length !== p.names.length || p.names.some((k) => !own(values, k)))
     throw new Error('变量值必须恰好包含所有决策变量')
   const safe: Record<string, number> = Object.create(null)
@@ -223,7 +222,44 @@ export function evaluateExperimentPoint(
       throw new Error(`${k} 不在声明网格上`)
     safe[k] = value
   })
-  return evaluate(p, safe)
+  return safe
+}
+export function evaluateExperimentPoint(
+  plan: unknown,
+  rawValues: unknown,
+): { score: number; feasible: boolean; checks: boolean[] } {
+  const p = prepare(plan)
+  return evaluate(p, validatePoint(p, rawValues))
+}
+/** Same bounded point evaluation, with each compared value exposed for independent samples. */
+export function inspectExperimentPoint(plan: unknown, rawValues: unknown) {
+  const p = prepare(plan)
+  const terms: { left: number; right: number; op: string }[] = []
+  const result = evaluate(p, validatePoint(p, rawValues), terms)
+  return { ...result, terms }
+}
+/** Check the plan's structure and budgets without evaluating a particular point. */
+export function assertExperimentPlan(plan: unknown) {
+  prepare(plan)
+}
+/** Compare declared display units to the actual dimensions of each constraint side. */
+export function assertExperimentConstraintUnits(plan: unknown, declared: unknown) {
+  const p = prepare(plan)
+  if (
+    !Array.isArray(declared) ||
+    Object.getPrototypeOf(declared) !== Array.prototype ||
+    declared.length !== p.constraints.length ||
+    Object.keys(declared).length !== declared.length ||
+    Reflect.ownKeys(declared).length !== declared.length + 1
+  )
+    throw Error('约束单位数量不匹配')
+  for (let i = 0; i < declared.length; i++) {
+    const descriptor = Object.getOwnPropertyDescriptor(declared, String(i))
+    if (!descriptor || !descriptor.enumerable || !('value' in descriptor))
+      throw Error('约束单位格式无效')
+    if (!same(p.constraints[i].a.dimension, unit(descriptor.value)))
+      throw Error(`约束 ${i + 1} 单位不匹配`)
+  }
 }
 export function solveExperiment(plan: unknown): ExperimentResult {
   const p = prepare(plan)

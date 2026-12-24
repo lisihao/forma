@@ -1,0 +1,40 @@
+{
+  "id": "A",
+  "mode": "objective",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 391,
+    "output": 51
+  },
+  "modelMs": 1138,
+  "input": {
+    "mode": "relation",
+    "prompt": "请尽量增加两只箱子合计配发的护理用品包数。",
+    "variables": [
+      {
+        "name": "a",
+        "unit": "pack",
+        "label": "甲箱包数"
+      },
+      {
+        "name": "b",
+        "unit": "pack",
+        "label": "乙箱包数"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "error": "缺少增加两只箱子合计配发的护理用品包数的具体数值",
+    "usage": {
+      "cached": 0,
+      "input": 391,
+      "output": 51
+    }
+  },
+  "error": "缺少增加两只箱子合计配发的护理用品包数的具体数值",
+  "wallMs": 1143.03
+}

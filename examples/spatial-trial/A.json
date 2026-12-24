@@ -1,0 +1,229 @@
+{
+  "format": "forma.room-kit/1",
+  "title": "社区护理用品配发",
+  "widthM": 8,
+  "depthM": 6,
+  "measurements": {
+    "packs": {
+      "unit": "pack",
+      "min": 0,
+      "max": 12,
+      "integer": true
+    }
+  },
+  "states": {
+    "capacity": {
+      "unit": "pack",
+      "min": 0,
+      "max": 100,
+      "value": 22
+    },
+    "minimum": {
+      "unit": "pack",
+      "min": 0,
+      "max": 30,
+      "value": 0
+    }
+  },
+  "objects": [
+    {
+      "key": "station",
+      "name": "发放点",
+      "asset": "plinth",
+      "pose": {
+        "x": 4,
+        "z": 3,
+        "yaw": 0
+      },
+      "fixed": true,
+      "lockYaw": true
+    },
+    {
+      "key": "boxA",
+      "name": "甲储物箱",
+      "asset": "plinth",
+      "pose": {
+        "x": 2,
+        "z": 3,
+        "yaw": 0
+      },
+      "fields": {
+        "packs": 0
+      },
+      "lockYaw": true
+    },
+    {
+      "key": "boxB",
+      "name": "乙储物箱",
+      "asset": "plinth",
+      "pose": {
+        "x": 6,
+        "z": 3,
+        "yaw": 0
+      },
+      "fields": {
+        "packs": 0
+      },
+      "lockYaw": true
+    }
+  ],
+  "model": {
+    "format": "forma.model/1",
+    "title": "单轮配发",
+    "prompt": "最大化两箱包数之和，两箱包数之和加上每米2包乘两箱各自到发放点的距离，不超过可调余量。",
+    "assumption": "教学近似，不推断真实诊疗或人员行动结果。",
+    "variables": {
+      "a": {
+        "key": "boxA",
+        "field": "packs",
+        "label": "甲箱包数",
+        "step": 1
+      },
+      "b": {
+        "key": "boxB",
+        "field": "packs",
+        "label": "乙箱包数",
+        "step": 1
+      }
+    },
+    "inputs": {
+      "k": {
+        "label": "每米占用",
+        "source": "constant",
+        "unit": "pack/m",
+        "value": 2
+      },
+      "u": {
+        "label": "甲箱距离",
+        "source": "distance",
+        "from": {
+          "key": "boxA"
+        },
+        "to": {
+          "key": "station"
+        }
+      },
+      "v": {
+        "label": "乙箱距离",
+        "source": "distance",
+        "from": {
+          "key": "boxB"
+        },
+        "to": {
+          "key": "station"
+        }
+      },
+      "t": {
+        "label": "单轮余量",
+        "source": "state",
+        "state": "capacity",
+        "step": 1
+      },
+      "n": {
+        "label": "最低目标",
+        "source": "state",
+        "state": "minimum",
+        "step": 1
+      }
+    },
+    "goal": {
+      "label": "合计配发",
+      "unit": "pack",
+      "direction": "max"
+    },
+    "limits": [
+      {
+        "label": "作业余量占用",
+        "unit": "pack",
+        "bound": "t",
+        "op": "<="
+      },
+      {
+        "label": "最低目标",
+        "unit": "pack",
+        "bound": "n",
+        "op": ">="
+      }
+    ],
+    "examples": [
+      {
+        "values": {
+          "a": 3,
+          "b": 4
+        },
+        "inputs": {
+          "k": 2,
+          "u": 2,
+          "v": 2,
+          "t": 22,
+          "n": 0
+        },
+        "score": 7,
+        "readings": [
+          15,
+          7
+        ],
+        "checks": [
+          true,
+          true
+        ]
+      },
+      {
+        "values": {
+          "a": 12,
+          "b": 12
+        },
+        "inputs": {
+          "k": 2,
+          "u": 2,
+          "v": 2,
+          "t": 22,
+          "n": 25
+        },
+        "score": 24,
+        "readings": [
+          32,
+          24
+        ],
+        "checks": [
+          false,
+          false
+        ]
+      },
+      {
+        "values": {
+          "a": 10,
+          "b": 4
+        },
+        "inputs": {
+          "k": 2,
+          "u": 1,
+          "v": 2,
+          "t": 22,
+          "n": 10
+        },
+        "score": 14,
+        "readings": [
+          20,
+          14
+        ],
+        "checks": [
+          true,
+          true
+        ]
+      }
+    ],
+    "program": {
+      "direction": "max",
+      "objective": "a+b",
+      "constraints": [
+        "a+b+k*u+k*v <= t",
+        "a+b >= n"
+      ]
+    }
+  },
+  "movement": {
+    "keepClear": true,
+    "allowParts": false
+  }
+}

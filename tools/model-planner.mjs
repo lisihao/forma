@@ -6,6 +6,8 @@ const record = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 const only = (x, keys) => Object.keys(x).every((k) => keys.includes(k))
 const clean = (s, max, empty = false) =>
   typeof s === 'string' && (empty || !!s.trim()) && s.length <= max && !/[\x00-\x1f\x7f]/.test(s)
+const choiceId = (s) => typeof s === 'string' && /^c[0-9]{1,2}$/.test(s)
+const choiceLabel = (s) => clean(s, 112) && !/[\u2028\u2029]/u.test(s)
 const usageValid = (u) =>
   record(u) &&
   only(u, ['input', 'output', 'cached']) &&
@@ -16,6 +18,26 @@ const variableName = (s) =>
   /^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(s) &&
   !Object.hasOwn(Object.prototype, s) &&
   !['constructor', 'prototype'].includes(s)
+// Units follow experiment-plan's symbolic grammar. Parsing dimensions and
+// compiling generated expressions remain the domain compiler's responsibility.
+const symbolicUnit = (s) =>
+  clean(s, 48) &&
+  (s === '1' ||
+    /^[A-Za-z][A-Za-z0-9]{0,31}(?:\^-?[1-9][0-9]?)?(?:[*/][A-Za-z][A-Za-z0-9]{0,31}(?:\^-?[1-9][0-9]?)?)*$/.test(
+      s,
+    ))
+const optimizerSymbol = (x) =>
+  record(x) &&
+  Object.keys(x).length === 3 &&
+  only(x, ['name', 'label', 'unit']) &&
+  variableName(x.name) &&
+  !['abs', 'round', 'ceil', 'floor', 'min', 'max'].includes(x.name) &&
+  clean(x.label, 48) &&
+  symbolicUnit(x.unit)
+// Structural filter only: the canonical compiler checks syntax, identifiers,
+// dimensions, comparison count and all runtime arithmetic before acceptance.
+const optimizerExpression = (s) =>
+  clean(s, 256) && /^[A-Za-z0-9_+*/().,\s<>=!-]+$/.test(s) && !/(?:^|[^A-Za-z0-9_])(?:\d|\.\d)/.test(s)
 const lx = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 800
 const toolVariables = new Set([
   'clear',
@@ -47,6 +69,39 @@ export function validateModelInput(v) {
   )
     return v
   if (v.mode === 'targets' && only(v, ['mode', 'prompt', 'left', 'right']) && lx(v.left) && lx(v.right))
+    return v
+  if (
+    v.mode === 'choose' &&
+    Object.keys(v).length === 3 &&
+    only(v, ['mode', 'prompt', 'options']) &&
+    Array.isArray(v.options) &&
+    v.options.length >= 2 &&
+    v.options.length <= 12 &&
+    v.options.every(
+      (option) =>
+        record(option) &&
+        Object.keys(option).length === 2 &&
+        only(option, ['id', 'label']) &&
+        choiceId(option.id) &&
+        choiceLabel(option.label),
+    ) &&
+    new Set(v.options.map((option) => option.id)).size === v.options.length
+  )
+    return v
+  if (
+    v.mode === 'optimize' &&
+    Object.keys(v).length === 5 &&
+    only(v, ['mode', 'prompt', 'variables', 'inputs', 'objectiveUnit']) &&
+    Array.isArray(v.variables) &&
+    v.variables.length >= 1 &&
+    v.variables.length <= 3 &&
+    Array.isArray(v.inputs) &&
+    v.inputs.length <= 12 &&
+    v.variables.concat(v.inputs).every(optimizerSymbol) &&
+    new Set(v.variables.concat(v.inputs).map((x) => x.name)).size ===
+      v.variables.length + v.inputs.length &&
+    symbolicUnit(v.objectiveUnit)
+  )
     return v
   if (
     v.mode === 'relation' &&
@@ -333,7 +388,7 @@ function validateApp(app, input, usage) {
           record(v) &&
           only(v, ['name', 'asset', 'priceYuan', 'zone']) &&
           clean(v.name, 48) &&
-          ['sofa', 'table', 'shelf', 'bench', 'console', 'plinth'].includes(v.asset) &&
+          ['sofa', 'table', 'shelf', 'bench', 'console', 'plinth', 'lamp'].includes(v.asset) &&
           finiteRange(v.priceYuan, 0, 1e6) &&
           ['left', 'center', 'right', 'front', 'back', 'auto'].includes(v.zone),
       )
@@ -350,6 +405,7 @@ export function validateModelResult(v, input) {
     if (
       !only(v, ['available', 'error', 'usage']) ||
       !clean(v.error, 1000) ||
+      (['optimize', 'choose'].includes(input.mode) && v.available && !usageValid(v.usage)) ||
       ('usage' in v && !usageValid(v.usage))
     )
       throw Error('模型回执无效')
@@ -360,7 +416,34 @@ export function validateModelResult(v, input) {
     return v
   }
   if (!v.available || !usageValid(v.usage)) throw Error('模型用量无效')
-  if (input.mode === 'stack') {
+  if (input.mode === 'choose') {
+    const result = v.choose
+    if (
+      !only(v, ['available', 'usage', 'choose']) ||
+      !record(result) ||
+      Object.keys(result).length !== 1 ||
+      !only(result, ['id']) ||
+      !choiceId(result.id) ||
+      !Array.isArray(input.options) ||
+      !input.options.some((option) => option.id === result.id)
+    )
+      throw Error('候选选择回执无效')
+  } else if (input.mode === 'optimize') {
+    const result = v.optimize
+    if (
+      !only(v, ['available', 'usage', 'optimize']) ||
+      !record(result) ||
+      Object.keys(result).length !== 3 ||
+      !only(result, ['direction', 'objective', 'constraints']) ||
+      !['min', 'max'].includes(result.direction) ||
+      !optimizerExpression(result.objective) ||
+      /[<>=!]/.test(result.objective) ||
+      !Array.isArray(result.constraints) ||
+      result.constraints.length > 6 ||
+      !result.constraints.every((s) => optimizerExpression(s) && /[<>=]/.test(s))
+    )
+      throw Error('建模关系回执无效')
+  } else if (input.mode === 'stack') {
     const raw = v.stack
     const numeric = ['columns', 'tiers', 'cellLimitT', 'balanceT']
     if (
@@ -530,8 +613,18 @@ export function createModelPlanner({
       }
       let stdout = '',
         stderr = ''
+      // The child can terminate abnormally after it has printed a complete
+      // receipt. Retain only usage from a fully parsed, validated JSON object.
+      const reportedUsage = () => {
+        try {
+          const data = JSON.parse(stdout)
+          return record(data) && usageValid(data.usage) ? data.usage : undefined
+        } catch {
+          return undefined
+        }
+      }
       clearTimeout(timer)
-      timer = setTimeout(() => fail(504, '本机模型请求超时'), timeoutMs)
+      timer = setTimeout(() => fail(504, '本机模型请求超时', reportedUsage()), timeoutMs)
       res.once('close', () => {
         if (!res.writableEnded) {
           done = true
@@ -539,22 +632,23 @@ export function createModelPlanner({
           child.kill()
         }
       })
-      child.once('error', (error) => fail(503, `启动本机模型失败: ${error.message}`))
+      child.once('error', (error) => fail(503, `启动本机模型失败: ${error.message}`, reportedUsage()))
       child.stdin.on('error', (error) => {
-        if (error.code !== 'EPIPE') fail(502, `写入模型失败: ${error.message}`)
+        if (error.code !== 'EPIPE') fail(502, `写入模型失败: ${error.message}`, reportedUsage())
       })
       child.stdout.on('data', (chunk) => {
         stdout += chunk
-        if (Buffer.byteLength(stdout) > 65536) fail(502, '模型输出过长')
+        if (Buffer.byteLength(stdout) > 65536) fail(502, '模型输出过长', reportedUsage())
       })
       child.stderr.on('data', (chunk) => {
         stderr += chunk
-        if (Buffer.byteLength(stderr) > 65536) fail(502, '模型错误输出过长')
+        if (Buffer.byteLength(stderr) > 65536) fail(502, '模型错误输出过长', reportedUsage())
       })
       child.once('close', (code) => {
         active = false
         if (done) return
-        if (code !== 0) return fail(502, `模型进程退出 (${code}): ${stderr.slice(0, 512)}`)
+        if (code !== 0)
+          return fail(502, `模型进程退出 (${code}): ${stderr.slice(0, 512)}`, reportedUsage())
         let result
         try {
           result = JSON.parse(stdout)

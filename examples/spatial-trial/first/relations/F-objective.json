@@ -1,0 +1,40 @@
+{
+  "id": "F",
+  "mode": "objective",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 384,
+    "output": 43
+  },
+  "modelMs": 1054,
+  "input": {
+    "mode": "relation",
+    "prompt": "让酸碱调节差尽可能小。",
+    "variables": [
+      {
+        "name": "acid",
+        "unit": "1",
+        "label": "酸度增量"
+      },
+      {
+        "name": "base",
+        "unit": "1",
+        "label": "碱度增量"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "error": "缺少碱度增量的数值",
+    "usage": {
+      "cached": 0,
+      "input": 384,
+      "output": 43
+    }
+  },
+  "error": "缺少碱度增量的数值",
+  "wallMs": 1055.45
+}

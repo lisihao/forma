@@ -1,0 +1,40 @@
+{
+  "id": "G09",
+  "expected": "peak",
+  "input": {
+    "mode": "choose",
+    "prompt": "看看两个诊室中接诊人数最多的那个数。",
+    "options": [
+      {
+        "id": "c0",
+        "label": "甲诊室、乙诊室的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "甲诊室、乙诊室的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "甲诊室、乙诊室的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "甲诊室、乙诊室的最大差距"
+      }
+    ]
+  },
+  "ms": 403,
+  "raw": {
+    "available": true,
+    "choose": {
+      "id": "c1"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 255,
+      "output": 15
+    }
+  },
+  "answer": "peak",
+  "success": true
+}

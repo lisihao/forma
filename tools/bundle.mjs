@@ -27,6 +27,7 @@ const text = (p) => readFileSync(p, 'utf8')
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
 const sources = [
   'docs/assets.md',
+  'docs/room-textures.md',
   'docs/home-assets.md',
   'docs/lab-assets.md',
   'docs/places/characters.md',
@@ -35,11 +36,7 @@ const sources = [
   'docs/asset-import.md',
 ]
 const credits = ['LICENSE', 'public/NOTICES.txt', ...sources].map(text).join('\n\n')
-const worldAssets = [
-  '/objects/forma-sofa-pbr.glb',
-  '/objects/forma-console-v1.glb',
-  '/objects/forma-console-v2.glb',
-]
+const worldAssets = Object.keys(JSON.parse(text('src/composer/world-geometry.json')))
 const skies = ['coast', 'studio', 'sunset', 'wood'].map((k) => '/places/' + k + '.jpg')
 const scans = Object.keys(JSON.parse(text('src/catalogue/scans.json')))
 const products = scans.flatMap((k) =>
@@ -98,6 +95,7 @@ const cssPlugin = {
 }
 try {
   for (const f of [
+    ...['oak', 'view', 'art'].map((key) => '/room-textures/' + key + '.webp'),
     ...products,
     ...art,
     ...homeAssets,
@@ -205,19 +203,41 @@ try {
     'solver',
   )
   const roomReply = JSON.parse(text('examples/studio/room-replay.json'))
-  const { authorModelFirst } = await import('../dist/composer.mjs')
+  const { authorModelFirst, compileRoomKit, StudioSession, discoverModel } =
+    await import('../dist/composer.mjs')
   const room = authorModelFirst(roomReply.prompt, roomReply.app).project
   const portableRoom = execFileSync(process.execPath, ['tools/pack-app.mjs', '-'], {
     input: JSON.stringify(room),
     maxBuffer: 64 * 1024 * 1024,
   })
   writeFileSync(join(out, 'Forma-World.html'), portableRoom)
+  function measuredExample(path) {
+    const { project } = compileRoomKit(JSON.parse(text(path)))
+    const studio = new StudioSession(project)
+    const inferred = discoverModel(project.model, studio.current)
+    const ticket = studio.installModel(studio.begin(), inferred.program)
+    // The shipped examples have been reviewed. No local inference is needed at startup.
+    studio.adopt(ticket)
+    return execFileSync(process.execPath, ['tools/pack-app.mjs', '-'], {
+      input: JSON.stringify(studio.save()),
+      maxBuffer: 64 * 1024 * 1024,
+    })
+  }
+  const portableOptics = measuredExample('examples/optics/studio.json')
+  const portableProduct = measuredExample('examples/spatial-trial/Z.json')
+  writeFileSync(join(out, 'Forma-Optics.html'), portableOptics)
+  writeFileSync(join(out, 'Forma-Workshop.html'), portableProduct)
   if (!process.argv.includes('--html')) {
     // The compact handout uses the very same player and project compiler
     // as user exports. Only the selected JSON, media and guide are included.
     const demo = join(work, 'Forma-Studio')
     mkdirSync(demo)
     writeFileSync(join(demo, '00-Room.html'), portableRoom)
+    writeFileSync(join(demo, '06-Optics.html'), portableOptics)
+    writeFileSync(join(demo, '07-Workshop.html'), portableProduct)
+    copyFileSync('docs/spatial-studio.mp4', join(out, 'Forma-Spatial.mp4'))
+    copyFileSync('docs/spatial-studio.mp4', join(demo, 'Forma-Spatial.mp4'))
+    copyFileSync('docs/spatial-measurements.json', join(demo, 'spatial-measurements.json'))
     for (const [input, file] of [
       ['mixing', '01-Mixing.html'],
       ['print-5', '02-Print.html'],
@@ -286,6 +306,10 @@ try {
     copyFileSync(join(work, 'Forma-Field-Demo.zip'), join(out, 'Forma-Field-Demo.zip'))
     const kit = join(work, 'Forma-SDK')
     cpSync('dist', join(kit, 'dist'), { recursive: true, filter: (p) => !p.includes('.DS_Store') })
+    cpSync('examples/spatial-trial', join(kit, 'examples/spatial-trial'), {
+      recursive: true,
+      filter: (p) => !p.includes('.DS_Store') && !p.endsWith('.html'),
+    })
     for (const file of [
       'start.mjs',
       'LICENSE',
@@ -295,6 +319,7 @@ try {
       'native/ExperimentSchema.swift',
       'native/AppSchema.swift',
       'native/StackSchema.swift',
+      'native/OptimizeSchema.swift',
       'native/LaneSchema.swift',
       'tools/model-planner.mjs',
       'tools/model.mjs',
@@ -312,6 +337,16 @@ try {
       'docs/field-festival.jpg',
       'docs/field-demo.mp4',
       'examples/field/brief.json',
+      'examples/optics/lamp.json',
+      'examples/optics/studio.json',
+      'docs/spatial-models.md',
+      'docs/spatial-model-protocol.md',
+      'docs/spatial-measurements.json',
+      'docs/spatial-results.md',
+      'docs/spatial-lighting.jpg',
+      'docs/spatial-product.jpg',
+      'docs/spatial-catalogue.jpg',
+      'docs/spatial-studio.mp4',
       'examples/field/replay.json',
       'examples/field/festival/request.txt',
       'examples/field/festival/inventory.json',
@@ -391,6 +426,7 @@ try {
       'examples/pair/first.json',
       'tools/model-audit.mjs',
       'src/engine/expression.ts',
+      'src/engine/symbolic-unit.ts',
       ...readdirSync('src/modeling')
         .filter((f) => f.endsWith('.ts'))
         .map((f) => 'src/modeling/' + f),
@@ -436,6 +472,7 @@ try {
 - 空间创作台位于 /studio.html。支持本机模型时可输入自己的房间需求，核对预览后采用。文件菜单可将当前应用导出为离线 HTML。
 - 资产装配位于 /objects.html。试试把一台唱机的音箱移到另一台上，再切换模型版本。
 - 编程代理可从 node tools/create.mjs describe 开始。使用 node tools/pack-app.mjs examples/studio/energy.json > energy.html 创建首个离线应用。见 docs/studio.md。
+- 用 /studio.html?optics 打开布光示例，点灯具调功率，移动灯架后重新求解。开发者可用 node tools/create.mjs describe-kit 查看房间声明，见 docs/spatial-models.md。
 
 - 客厅试摆在 /home.html 。拖动沙发，长按取垫，点击林岚试坐。点击“新工具”检查和安装自动记录布局的规则。购物篮仅保存在浏览器，不下单。读取网页需要本机服务和网络，也可以离线粘贴 examples/products.html 试用。
 - 空间应用开发台在 /workshop.html 。修改应用声明并运行，或用 node tools/space.mjs describe 查看接口，再用 node tools/space.mjs patch examples/pair/stations.json examples/pair/moves.json 重放双测点示例。详见 docs/spatial-sdk.md 。
@@ -457,6 +494,8 @@ try {
     'Forma-Lab.html',
     'Forma-Home.html',
     'Forma-World.html',
+    'Forma-Optics.html',
+    'Forma-Workshop.html',
     'Forma-Field.html',
   ]
   if (!process.argv.includes('--html'))
@@ -466,6 +505,7 @@ try {
       'Forma-Field-Demo.zip',
       'Forma-Studio.mp4',
       'Forma-World.mp4',
+      'Forma-Spatial.mp4',
     )
   const list = names.map((f) => sha(join(out, f)) + '  ' + f).join('\n') + '\n'
   if (!process.argv.includes('--html')) writeFileSync(join(out, 'SHA256SUMS'), list)

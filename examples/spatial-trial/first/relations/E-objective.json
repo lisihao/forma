@@ -1,0 +1,31 @@
+{
+  "id": "E",
+  "mode": "objective",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": null,
+  "modelMs": 216,
+  "input": {
+    "mode": "relation",
+    "prompt": "让较高堤顶尽可能低。",
+    "variables": [
+      {
+        "name": "front",
+        "unit": "m",
+        "label": "迎水堤顶"
+      },
+      {
+        "name": "rear",
+        "unit": "m",
+        "label": "背水堤顶"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "error": "The model's safety guardrails were triggered."
+  },
+  "error": "The model's safety guardrails were triggered.",
+  "wallMs": 217.44
+}

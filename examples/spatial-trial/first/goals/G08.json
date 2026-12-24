@@ -1,0 +1,40 @@
+{
+  "id": "G08",
+  "expected": "spread",
+  "input": {
+    "mode": "choose",
+    "prompt": "这两台机组温度隔了多少度？",
+    "options": [
+      {
+        "id": "c0",
+        "label": "南区机组、北区机组的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "南区机组、北区机组的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "南区机组、北区机组的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "南区机组、北区机组的最大差距"
+      }
+    ]
+  },
+  "ms": 390,
+  "raw": {
+    "available": true,
+    "choose": {
+      "id": "c3"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 261,
+      "output": 15
+    }
+  },
+  "answer": "spread",
+  "success": true
+}

@@ -1,0 +1,40 @@
+{
+  "id": "C",
+  "mode": "objective",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 380,
+    "output": 49
+  },
+  "modelMs": 1197,
+  "input": {
+    "mode": "relation",
+    "prompt": "让声程积尽可能大。",
+    "variables": [
+      {
+        "name": "distance",
+        "unit": "m",
+        "label": "传播距离"
+      },
+      {
+        "name": "repeats",
+        "unit": "1",
+        "label": "反射次数"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "error": "传播距离与反射次数的单位是否统一？",
+    "usage": {
+      "cached": 0,
+      "input": 380,
+      "output": 49
+    }
+  },
+  "error": "传播距离与反射次数的单位是否统一？",
+  "wallMs": 1199.18
+}

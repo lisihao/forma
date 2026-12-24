@@ -1,0 +1,40 @@
+{
+  "format": "forma.room-kit/1",
+  "title": "日光摄影棚",
+  "widthM": 6.4, "depthM": 4.6,
+  "measurements": {"power": {"unit":"W","min":0,"max":80,"integer":true}},
+  "states": {"target":{"unit":"lx","min":50,"max":1500,"value":460}},
+  "objects": [
+    {"key":"subject","name":"亚麻沙发","asset":"sofa","pose":{"x":2.92,"z":1.19,"yaw":3.141592653589793}},
+    {"key":"keyLight","name":"主灯","asset":"lamp","pose":{"x":1.28,"z":2.74,"yaw":-2.33},"fields":{"power":30},"light":{"field":"power","color":16765891,"cdPerUnit":24,"rangeM":14}},
+    {"key":"fillLight","name":"辅灯","asset":"lamp","pose":{"x":4.88,"z":2.89,"yaw":2.29},"fields":{"power":15},"light":{"field":"power","color":13560319,"cdPerUnit":24,"rangeM":14}}
+  ],
+  "model": {
+    "format":"forma.model/1",
+    "title":"两灯布光",
+    "prompt":"两盏灯照着同一件展品，每盏灯贡献的照度等于光效乘这盏灯的功率，再除以这盏灯到展品的距离的平方。总照度至少达到目标。请让两盏灯的总功率最小。",
+    "assumption":"按两盏理想点光源估计主体中心的补光量。忽略日光、入射角和遮挡，标定与核对数据为教学算例，画面不等于实测照度。",
+    "goal":{"label":"总功率","unit":"W","direction":"min","request":"我想看到两盏灯的总功率。","compare":{"request":"尽量降低功率最高的那盏灯的负担。"}},
+    "variables":{"a":{"key":"keyLight","field":"power","label":"主灯功率","step":5},"b":{"key":"fillLight","field":"power","label":"辅灯功率","step":5}},
+    "inputs":{
+      "k":{"label":"光效","source":"constant","unit":"lx*m^2/W","value":24},
+      "u":{"label":"主灯到展品的距离","source":"distance","from":{"key":"keyLight","emitter":true},"to":{"key":"subject","heightM":0.76}},
+      "v":{"label":"辅灯到展品的距离","source":"distance","from":{"key":"fillLight","emitter":true},"to":{"key":"subject","heightM":0.76}},
+      "t":{"label":"目标照度","source":"state","state":"target","step":10}
+    },
+    "limits":[{"key":"subject","label":"主体补光","unit":"lx","bound":"t","op":">="}],
+    "calibration":[
+      {"values":{"a":30,"b":45},"inputs":{"k":24,"u":2,"v":3,"t":200},"score":75,"checks":[true],"readings":[300]},
+      {"values":{"a":35,"b":50},"inputs":{"k":18,"u":3,"v":2,"t":360},"score":85,"checks":[false],"readings":[295]},
+      {"values":{"a":80,"b":35},"inputs":{"k":16,"u":4,"v":1,"t":400},"score":115,"checks":[true],"readings":[640]},
+      {"values":{"a":50,"b":30},"inputs":{"k":32,"u":2,"v":4,"t":450},"score":80,"checks":[true],"readings":[460]},
+      {"values":{"a":40,"b":40},"inputs":{"k":36,"u":3,"v":4,"t":430},"score":80,"checks":[false],"readings":[250]}
+    ],
+    "examples":[
+      {"values":{"a":0,"b":0},"inputs":{"k":24,"u":2,"v":3,"t":250},"score":0,"checks":[false],"readings":[0]},
+      {"values":{"a":60,"b":30},"inputs":{"k":24,"u":2,"v":3,"t":350},"score":90,"checks":[true],"readings":[440]},
+      {"values":{"a":30,"b":70},"inputs":{"k":16,"u":4,"v":2,"t":310},"score":100,"checks":[true],"readings":[310]},
+      {"values":{"a":25,"b":80},"inputs":{"k":36,"u":3,"v":4,"t":281},"score":105,"checks":[false],"readings":[280]}
+    ]
+  }
+}

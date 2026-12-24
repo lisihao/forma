@@ -24,6 +24,7 @@ for (const [src, target] of [
           'native/ExperimentSchema.swift',
           'native/AppSchema.swift',
           'native/StackSchema.swift',
+          'native/OptimizeSchema.swift',
           'native/LaneSchema.swift',
         ]
       : [src]

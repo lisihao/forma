@@ -14,12 +14,14 @@ try {
     chunks.push(chunk)
   }
   const raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
-  const { SpatialApplication, packageApplication, requiredWorldResources } =
+  const { SpatialApplication, packageApplication, requiredWorldResources, compileRoomKit } =
     await import('../dist/composer.mjs')
   const archive =
-    raw?.format !== undefined
-      ? raw
-      : new SpatialApplication(raw?.kind ? raw : { kind: 'scene', plan: raw }).save()
+    raw?.format === 'forma.room-kit/1'
+      ? new SpatialApplication(compileRoomKit(raw).project).save()
+      : raw?.format !== undefined
+        ? raw
+        : new SpatialApplication(raw?.kind ? raw : { kind: 'scene', plan: raw }).save()
   const shell = await readFile(new URL('../dist/forma-runtime.html', import.meta.url), 'utf8')
   const paths = requiredWorldResources(archive)
   const resources = Object.fromEntries(

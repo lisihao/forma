@@ -1,0 +1,15 @@
+{
+  "id": "E",
+  "mode": "framework",
+  "success": false,
+  "stage": "derive",
+  "modelCalls": 0,
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cached": 0
+  },
+  "modelMs": 0,
+  "error": "已穷尽约定范围，未找到符合标定样例的候选",
+  "wallMs": 2.06
+}

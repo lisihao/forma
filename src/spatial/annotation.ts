@@ -45,3 +45,66 @@ export function placeAnnotation(bounds: Box2, aim: Box2, occupied: readonly Box2
     }
   return result
 }
+
+/** Position a projected label in a clipped viewport. Its attachment point must
+ * be visible. The preferred side remains available when labels overlap; if it
+ * is full, search the complete viewport. Sizes are supplied by the caller so
+ * camera movement does not require repeated DOM measurements. */
+export function placeProjectedAnnotation(
+  viewport: Box2,
+  anchor: { x: number; y: number; visible: boolean },
+  attachment: { x: number; y: number; visible: boolean },
+  size: { w: number; h: number },
+  direction: -1 | 1,
+  offset: number,
+  occupied: readonly Box2[],
+) {
+  if (
+    ![
+      viewport.x,
+      viewport.y,
+      viewport.w,
+      viewport.h,
+      anchor.x,
+      anchor.y,
+      attachment.x,
+      attachment.y,
+      size.w,
+      size.h,
+      offset,
+    ].every(Number.isFinite) ||
+    viewport.w < 0 ||
+    viewport.h < 0 ||
+    size.w <= 0 ||
+    size.h <= 0 ||
+    offset < 0 ||
+    (direction !== -1 && direction !== 1)
+  )
+    throw Error('投影标注参数无效')
+  if (
+    !anchor.visible ||
+    !attachment.visible ||
+    attachment.x < viewport.x ||
+    attachment.x > viewport.x + viewport.w ||
+    attachment.y < viewport.y ||
+    attachment.y > viewport.y + viewport.h
+  )
+    return
+  const w = Math.ceil(size.w),
+    h = Math.ceil(size.h)
+  if (w > viewport.w || h > viewport.h) return
+  // Rounding before reservation makes actual integer CSS transforms respect
+  // the same non-overlap test as the returned geometry.
+  const minX = viewport.x,
+    minY = viewport.y
+  const maxX = viewport.x + viewport.w - w,
+    maxY = viewport.y + viewport.h - h
+  const x = Math.round(Math.max(minX, Math.min(maxX, anchor.x - w / 2)))
+  const y = Math.round(Math.max(minY, Math.min(maxY, anchor.y + direction * offset - h / 2)))
+  const aim = { x, y, w, h }
+  const preferred =
+    direction < 0
+      ? { x: viewport.x, y: viewport.y, w: viewport.w, h: y + h - viewport.y }
+      : { x: viewport.x, y, w: viewport.w, h: viewport.y + viewport.h - y }
+  return placeAnnotation(preferred, aim, occupied, 0) ?? placeAnnotation(viewport, aim, occupied, 0)
+}

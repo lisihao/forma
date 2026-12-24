@@ -2,10 +2,10 @@
  * Run with node --import tsx tools/world-geometry.ts after changing a catalogue mesh. */
 import { readFile, writeFile } from 'node:fs/promises'
 import { importGlb } from '../src/spatial/glb'
-import { worldResourcePaths } from '../src/composer/world-resources'
+import { registeredMeshPaths } from '../src/composer/world-resources'
 
 const manifest: Record<string, unknown> = {}
-for (const path of worldResourcePaths.filter((p) => p.endsWith('.glb'))) {
+for (const path of registeredMeshPaths) {
   const bytes = await readFile(new URL('../public' + path, import.meta.url))
   const asset = await importGlb(new Uint8Array(bytes))
   manifest[path] = { digest: asset.digest, parts: asset.parts.map((p) => p.proxy) }

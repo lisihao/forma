@@ -11,7 +11,7 @@ export function requiredWorldResources(value: unknown): readonly string[] {
   if (app.definition.room.enclosure?.finish === 'daylight')
     for (const path of Object.values(daylightPaths)) paths.add(path)
   for (const item of app.script.definition.catalogue) {
-    const path = item.appearance?.assetUrl
+    const path = item.appearance?.assetUrl ?? item.appearance?.fitAsset
     if (path) {
       assertWorldResource(path)
       if (!path.endsWith('.glb')) throw Error('物件需要 GLB 资源')

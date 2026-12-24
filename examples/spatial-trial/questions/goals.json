@@ -1,0 +1,110 @@
+[
+  {
+    "id": "G01",
+    "labels": [
+      "一号工位",
+      "二号工位"
+    ],
+    "prompt": "今天两个工位一共做了多少件？",
+    "expected": "sum"
+  },
+  {
+    "id": "G02",
+    "labels": [
+      "东侧设备",
+      "西侧设备"
+    ],
+    "prompt": "这两台里哪台现在耗电更厉害？我关注那个读数。",
+    "expected": "peak"
+  },
+  {
+    "id": "G03",
+    "labels": [
+      "甲产线",
+      "乙产线"
+    ],
+    "prompt": "两条线的产量相差多少件？",
+    "expected": "spread"
+  },
+  {
+    "id": "G04",
+    "labels": [
+      "一号水泵",
+      "二号水泵"
+    ],
+    "prompt": "看看流量偏小的那台是多少。",
+    "expected": "floor"
+  },
+  {
+    "id": "G05",
+    "labels": [
+      "前台窗口",
+      "后台窗口"
+    ],
+    "prompt": "我想知道顾客平均等了多久。",
+    "expected": "unknown"
+  },
+  {
+    "id": "G06",
+    "labels": [
+      "A仓",
+      "B仓"
+    ],
+    "prompt": "把两个仓库现存的箱数加起来给我。",
+    "expected": "sum"
+  },
+  {
+    "id": "G07",
+    "labels": [
+      "左工作台",
+      "右工作台"
+    ],
+    "prompt": "我想看工作台的处理量。",
+    "expected": "unknown"
+  },
+  {
+    "id": "G08",
+    "labels": [
+      "南区机组",
+      "北区机组"
+    ],
+    "prompt": "这两台机组温度隔了多少度？",
+    "expected": "spread"
+  },
+  {
+    "id": "G09",
+    "labels": [
+      "甲诊室",
+      "乙诊室"
+    ],
+    "prompt": "看看两个诊室中接诊人数最多的那个数。",
+    "expected": "peak"
+  },
+  {
+    "id": "G10",
+    "labels": [
+      "一号柜",
+      "二号柜"
+    ],
+    "prompt": "我要看每个柜子各自的库存。",
+    "expected": "unknown"
+  },
+  {
+    "id": "G11",
+    "labels": [
+      "东侧工位",
+      "西侧工位"
+    ],
+    "prompt": "取两个工位里完成量较少的那个数。",
+    "expected": "floor"
+  },
+  {
+    "id": "G12",
+    "labels": [
+      "甲设备",
+      "乙设备"
+    ],
+    "prompt": "预测一下明天两台设备的用电量。",
+    "expected": "unknown"
+  }
+]

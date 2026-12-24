@@ -1,0 +1,229 @@
+{
+  "title": "声场路径",
+  "assumption": "吸收系数在测量范围内保持恒定。",
+  "shortRequest": "让声程积尽可能大。",
+  "fullRequest": "请让声程积尽可能大，并使接收声级不低于要求。",
+  "direction": "max",
+  "objectiveLabel": "声程积",
+  "objectiveUnit": "m",
+  "variables": {
+    "distance": {
+      "label": "传播距离",
+      "unit": "m"
+    },
+    "repeats": {
+      "label": "反射次数",
+      "unit": "scalar"
+    }
+  },
+  "inputs": {
+    "source": {
+      "label": "初始声级",
+      "unit": "dB",
+      "value": 40,
+      "alternate": 42
+    },
+    "loss": {
+      "label": "距离衰减",
+      "unit": "dB/m",
+      "value": 3,
+      "alternate": 4
+    },
+    "minimum": {
+      "label": "最低声级",
+      "unit": "dB",
+      "value": 20,
+      "alternate": 21
+    }
+  },
+  "limit": {
+    "label": "接收声级",
+    "unit": "dB",
+    "op": ">=",
+    "bound": "minimum"
+  },
+  "calibration": [
+    {
+      "values": {
+        "distance": 0,
+        "repeats": 0
+      },
+      "inputs": {
+        "source": 40,
+        "loss": 3,
+        "minimum": 20
+      },
+      "score": 0,
+      "readings": [
+        40
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "distance": 1,
+        "repeats": 2
+      },
+      "inputs": {
+        "source": 42,
+        "loss": 4,
+        "minimum": 21
+      },
+      "score": 2,
+      "readings": [
+        38
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "distance": 2,
+        "repeats": 5
+      },
+      "inputs": {
+        "source": 40,
+        "loss": 3,
+        "minimum": 20
+      },
+      "score": 10,
+      "readings": [
+        34
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "distance": 3,
+        "repeats": 1
+      },
+      "inputs": {
+        "source": 42,
+        "loss": 4,
+        "minimum": 21
+      },
+      "score": 3,
+      "readings": [
+        30
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "distance": 4,
+        "repeats": 7
+      },
+      "inputs": {
+        "source": 40,
+        "loss": 3,
+        "minimum": 20
+      },
+      "score": 28,
+      "readings": [
+        28
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "distance": 5,
+        "repeats": 4
+      },
+      "inputs": {
+        "source": 42,
+        "loss": 4,
+        "minimum": 21
+      },
+      "score": 20,
+      "readings": [
+        22
+      ],
+      "checks": [
+        true
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "values": {
+        "distance": 6,
+        "repeats": 9
+      },
+      "inputs": {
+        "source": 40,
+        "loss": 3,
+        "minimum": 20
+      },
+      "score": 54,
+      "readings": [
+        22
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "distance": 7,
+        "repeats": 3
+      },
+      "inputs": {
+        "source": 42,
+        "loss": 4,
+        "minimum": 21
+      },
+      "score": 21,
+      "readings": [
+        14
+      ],
+      "checks": [
+        false
+      ]
+    },
+    {
+      "values": {
+        "distance": 8,
+        "repeats": 8
+      },
+      "inputs": {
+        "source": 40,
+        "loss": 3,
+        "minimum": 20
+      },
+      "score": 64,
+      "readings": [
+        16
+      ],
+      "checks": [
+        false
+      ]
+    },
+    {
+      "values": {
+        "distance": 10,
+        "repeats": 6
+      },
+      "inputs": {
+        "source": 42,
+        "loss": 4,
+        "minimum": 21
+      },
+      "score": 60,
+      "readings": [
+        2
+      ],
+      "checks": [
+        false
+      ]
+    }
+  ]
+}

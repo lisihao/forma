@@ -12,3 +12,10 @@ export * from './experiment-plan'
 export * from './experiment-evidence'
 export * from './experiment-intent'
 export * from './formula-examples'
+export * from './model-proof'
+export {
+  induceFormula,
+  type FormulaResult,
+  type FormulaSearch,
+  type FormulaSample as CalibrationSample,
+} from './induce'

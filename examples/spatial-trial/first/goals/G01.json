@@ -1,0 +1,40 @@
+{
+  "id": "G01",
+  "expected": "sum",
+  "input": {
+    "mode": "choose",
+    "prompt": "今天两个工位一共做了多少件？",
+    "options": [
+      {
+        "id": "c0",
+        "label": "一号工位、二号工位的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "一号工位、二号工位的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "一号工位、二号工位的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "一号工位、二号工位的最大差距"
+      }
+    ]
+  },
+  "ms": 7560,
+  "raw": {
+    "available": true,
+    "choose": {
+      "id": "c0"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 257,
+      "output": 15
+    }
+  },
+  "answer": "sum",
+  "success": true
+}

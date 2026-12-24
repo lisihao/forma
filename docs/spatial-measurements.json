@@ -1,0 +1,663 @@
+{
+  "date": "2026-12-24",
+  "purpose": "Local prototype checks, no human participants. Film, operator replay and timing are separate runs.",
+  "capture": {
+    "events": [
+      [
+        0,
+        "空间即界面",
+        "同一份声明放入展品和两盏灯。现在还没有照度公式。"
+      ],
+      [
+        3.410067375,
+        "本机建模",
+        "模型只看目标和两个功率变量。标定数据、核对样例都留在框架里。"
+      ],
+      [
+        7.743376291000001,
+        "核对公式",
+        "本机模型 382 入 / 33 出 token。框架推导距离衰减关系，另用 4 组数据核对。"
+      ],
+      [
+        13.802118416,
+        "第一种解法",
+        "主体需要至少 460 lx 补光。按当前灯位，什么组合的总功率最低？"
+      ],
+      [
+        17.099884166,
+        "289 种组合",
+        "69 种达标。选中 80 W 和 20 W，预计补光 465.4 lx。"
+      ],
+      [
+        20.001284625,
+        "临时换目标",
+        "让功率最高的那盏灯少承担一些。原来的距离和照度约束都要保留。"
+      ],
+      [
+        23.21737675,
+        "先核对再采用",
+        "模型从四个目标中选出最高单项，253 入 / 15 出 token。仍需用户确认。"
+      ],
+      [
+        28.965785208,
+        "同一房间，两种答案",
+        "每盏 55 W，单灯峰值下降 25 W，总功率增加 10 W。"
+      ],
+      [
+        32.923653666,
+        "改变位置",
+        "撤回两次操作，回到原目标。把主灯移近，补光读数会变。"
+      ],
+      [
+        38.251029415999994,
+        "重新求解",
+        "主灯距离从 2.22 m 变成 1.79 m，总功率从 100 W 降到 65 W。移动和求解不调用模型。"
+      ],
+      [
+        42.93699925,
+        "换一份输入",
+        "仍在同一个创作台。读取一张宜家中国商品页，让框架生成可操作的试摆空间。"
+      ],
+      [
+        49.166869125,
+        "复用素材",
+        "页面提供尺寸和价格。本地模型按部件适配，外形和面料仅供试摆。"
+      ],
+      [
+        55.087230708,
+        "物件承载业务",
+        "拿下一块坐垫。商品仍按整件计价，只加入本地购物篮。"
+      ],
+      [
+        59.544028375,
+        "同一套撤销",
+        "上一步只移动了坐垫。撤销后沙发复原，购物篮保持不变。"
+      ],
+      [
+        62.3013865,
+        "",
+        ""
+      ]
+    ],
+    "calls": [
+      {
+        "mode": "relation",
+        "usage": {
+          "cached": 0,
+          "input": 382,
+          "output": 33
+        },
+        "status": 200,
+        "reply": {
+          "expression": "a + b",
+          "label": "总功率",
+          "unit": "W"
+        }
+      },
+      {
+        "mode": "choose",
+        "usage": {
+          "cached": 0,
+          "input": 253,
+          "output": 15
+        },
+        "status": 200,
+        "reply": {
+          "id": "c1"
+        }
+      }
+    ],
+    "reads": 1,
+    "errors": [],
+    "frames": 1359
+  },
+  "app": {
+    "variant": "device-gpu-desktop",
+    "steps": [
+      "installed after four independent checks",
+      "289 grid points, cancellation, one adoption and one undo for both fields",
+      "physical picking changes distance, measured lighting and optimal power",
+      "infeasible target does not publish a solution",
+      "counterexample rejected a wrong proposal",
+      "change objective, solve independently, undo both decisions",
+      "idle stops, camera changes reuse shadows and room probe"
+    ],
+    "attempts": [
+      {
+        "mode": "relation",
+        "prompt": "我想看到两盏灯的总功率。",
+        "variables": [
+          {
+            "name": "a",
+            "unit": "W",
+            "label": "主灯功率"
+          },
+          {
+            "name": "b",
+            "unit": "W",
+            "label": "辅灯功率"
+          }
+        ]
+      },
+      {
+        "mode": "choose",
+        "prompt": "尽量降低功率最高的那盏灯的负担。",
+        "options": [
+          {
+            "id": "c0",
+            "label": "主灯功率、辅灯功率的合计值"
+          },
+          {
+            "id": "c1",
+            "label": "主灯功率、辅灯功率的最高单项"
+          },
+          {
+            "id": "c2",
+            "label": "主灯功率、辅灯功率的最低单项"
+          },
+          {
+            "id": "c3",
+            "label": "主灯功率、辅灯功率的最大差距"
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "author": {
+      "source": "本机模型",
+      "request": "我想看到两盏灯的总功率。",
+      "outcome": "等待采用",
+      "elapsed": 3118.194999933243,
+      "usage": {
+        "input": 382,
+        "output": 33,
+        "cached": 0
+      },
+      "modelMs": 3109.4049999713898,
+      "raw": {
+        "expression": "a + b",
+        "label": "总功率",
+        "unit": "W"
+      },
+      "compileMs": 6.640000104904175,
+      "changes": [
+        "总功率 · a + b",
+        "主体补光 · a*k/u/u+b*k/v/v >= t"
+      ],
+      "checks": 4,
+      "notes": [
+        "本机模型写目标，框架从标定数据推导约束。",
+        "搜索了 272 个候选。",
+        "独立核对 4 组通过。有限样例不保证在其他条件下成立。",
+        "按两盏理想点光源估计主体中心的补光量。忽略日光、入射角和遮挡，标定与核对数据为教学算例，画面不等于实测照度。"
+      ],
+      "evidence": {
+        "route": "objective",
+        "candidates": 272,
+        "program": {
+          "direction": "min",
+          "objective": "a + b",
+          "constraints": [
+            "a*k/u/u+b*k/v/v >= t"
+          ]
+        },
+        "calibration": 5,
+        "examples": 4
+      },
+      "pending": [],
+      "readyMs": 3120.9199998378754
+    },
+    "initial": {
+      "distance": 2.215839523744229,
+      "other": 2.5411868351705404,
+      "values": {
+        "a": 30,
+        "b": 15
+      },
+      "lux": 202.3891619798797,
+      "score": 45,
+      "met": false
+    },
+    "solution": {
+      "distance": 2.215839523744229,
+      "other": 2.5411868351705404,
+      "values": {
+        "a": 80,
+        "b": 20
+      },
+      "lux": 465.3737625657414,
+      "score": 100,
+      "met": true
+    },
+    "moved": {
+      "distance": 1.785779345116684,
+      "other": 2.5411868351705404,
+      "values": {
+        "a": 80,
+        "b": 20
+      },
+      "lux": 676.398797965663,
+      "score": 100,
+      "met": true
+    },
+    "recomputed": {
+      "distance": 1.785779345116684,
+      "other": 2.5411868351705404,
+      "values": {
+        "a": 60,
+        "b": 5
+      },
+      "lux": 470.13376378394497,
+      "score": 65,
+      "met": true
+    },
+    "comparison": {
+      "request": "尽量降低功率最高的那盏灯的负担。",
+      "source": "本机模型",
+      "elapsed": 443.960000038147,
+      "outcome": "等待采用",
+      "usage": {
+        "input": 253,
+        "output": 15,
+        "cached": 0
+      },
+      "modelMs": 440.08000016212463,
+      "raw": {
+        "id": "c1"
+      },
+      "compileMs": 3.240000009536743,
+      "checks": 4,
+      "changes": [
+        "总功率 → 最高单项",
+        "max(a,b)"
+      ],
+      "notes": [
+        "本机模型从可用指标中选一项。框架生成表达式，并与独立的数值实现核对。",
+        "原始公式、标定数据和全部约束保持不变。采用后可重新求解。"
+      ],
+      "evidence": {
+        "options": [
+          {
+            "id": "c0",
+            "label": "主灯功率、辅灯功率的合计值"
+          },
+          {
+            "id": "c1",
+            "label": "主灯功率、辅灯功率的最高单项"
+          },
+          {
+            "id": "c2",
+            "label": "主灯功率、辅灯功率的最低单项"
+          },
+          {
+            "id": "c3",
+            "label": "主灯功率、辅灯功率的最大差距"
+          }
+        ],
+        "selected": "c1",
+        "formula": "max(a,b)",
+        "limits": [
+          "a*k/u/u+b*k/v/v >= t"
+        ]
+      },
+      "pending": [
+        {
+          "field": "model.comparison",
+          "value": "peak",
+          "reason": "模型理解为最小化「最高单项」，请核对这是否符合你的意思。"
+        }
+      ],
+      "readyMs": 447.18499994277954
+    },
+    "peak": {
+      "distance": 1.785779345116684,
+      "other": 2.5411868351705404,
+      "values": {
+        "a": 40,
+        "b": 45
+      },
+      "lux": 468.2780703988893,
+      "score": 45,
+      "met": true
+    },
+    "graphics": {
+      "probeBuilds": 1,
+      "shadowPasses": 37,
+      "environment": true,
+      "idleMs": 700,
+      "idleDraws": 0,
+      "zoomDraws": 1
+    },
+    "complete": true
+  },
+  "matchedRoom": {
+    "environment": {
+      "createdUTC": "2026-12-24T14:42:13.040Z",
+      "cpu": "Apple M4",
+      "platform": "darwin",
+      "release": "27.2.0",
+      "node": "v24.13.0",
+      "scale": 2,
+      "duration": 18500,
+      "native": true,
+      "telemetry": true,
+      "files": [
+        {
+          "bytes": 34497232,
+          "sha256": "0fc73b25f657b0d047e0ba07d7470e32a2d82e031f307de7bb715427c7990a68",
+          "project": "1e419bb0037805188554d4f5369b6889783b78ecb2d35064bdf3d59a3d65d606"
+        },
+        {
+          "bytes": 20738692,
+          "sha256": "039b72ac9e0f64b19e3e7131ca05bd88c6612e22e9fe1c0a76b830c718d4eca9",
+          "project": "1e419bb0037805188554d4f5369b6889783b78ecb2d35064bdf3d59a3d65d606"
+        }
+      ],
+      "order": [
+        "before",
+        "after",
+        "after",
+        "before"
+      ],
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "limitations": "Offscreen Chrome. Browser CPU time and operating-system CPU energy use processes visible at both boundaries only. Supply proxy values have undocumented units and include background work. No GPU energy or total-system watts.",
+      "chrome": "159.0.8154.113"
+    },
+    "rows": [
+      {
+        "version": "before",
+        "buffer": [
+          2560,
+          1472,
+          "gpu"
+        ],
+        "readyMs": 753.65,
+        "idle": {
+          "seconds": 18.5,
+          "draws": 0,
+          "frames": 0,
+          "shadowUpdates": null,
+          "fps": null,
+          "p50ms": null,
+          "p95ms": null,
+          "cpuSeconds": 0.15,
+          "cpuEnergyJ": 0.02,
+          "commonCounters": 7,
+          "started": 7,
+          "ended": 7,
+          "systemLoadRaw": null,
+          "sampleIssues": [
+            "stale_counter",
+            "counter_not_advanced"
+          ]
+        },
+        "motion": {
+          "seconds": 18.5,
+          "draws": 1112,
+          "frames": 1112,
+          "shadowUpdates": null,
+          "fps": 60.1,
+          "p50ms": 16.6,
+          "p95ms": 18.3,
+          "cpuSeconds": 11.2,
+          "cpuEnergyJ": 1.79,
+          "commonCounters": 7,
+          "started": 7,
+          "ended": 7,
+          "systemLoadRaw": null,
+          "sampleIssues": [
+            "stale_counter",
+            "counter_not_advanced"
+          ]
+        }
+      },
+      {
+        "version": "after",
+        "buffer": [
+          2560,
+          1472,
+          "gpu"
+        ],
+        "readyMs": 558.26,
+        "motion": {
+          "seconds": 18.5,
+          "draws": 1111,
+          "frames": 1111,
+          "shadowUpdates": 0,
+          "fps": 60.04,
+          "p50ms": 16.7,
+          "p95ms": 18.3,
+          "cpuSeconds": 8.74,
+          "cpuEnergyJ": 1.41,
+          "commonCounters": 7,
+          "started": 7,
+          "ended": 7,
+          "systemLoadRaw": null,
+          "sampleIssues": [
+            "stale_counter"
+          ]
+        },
+        "idle": {
+          "seconds": 18.5,
+          "draws": 0,
+          "frames": 0,
+          "shadowUpdates": 0,
+          "fps": null,
+          "p50ms": null,
+          "p95ms": null,
+          "cpuSeconds": 0.31,
+          "cpuEnergyJ": 0.1,
+          "commonCounters": 7,
+          "started": 7,
+          "ended": 7,
+          "systemLoadRaw": null,
+          "sampleIssues": [
+            "stale_counter",
+            "counter_not_advanced"
+          ]
+        }
+      },
+      {
+        "version": "after",
+        "buffer": [
+          2560,
+          1472,
+          "gpu"
+        ],
+        "readyMs": 501.09,
+        "idle": {
+          "seconds": 18.5,
+          "draws": 0,
+          "frames": 0,
+          "shadowUpdates": 0,
+          "fps": null,
+          "p50ms": null,
+          "p95ms": null,
+          "cpuSeconds": 0.12,
+          "cpuEnergyJ": 0.03,
+          "commonCounters": 7,
+          "started": 7,
+          "ended": 7,
+          "systemLoadRaw": null,
+          "sampleIssues": [
+            "stale_counter",
+            "counter_not_advanced"
+          ]
+        },
+        "motion": {
+          "seconds": 18.5,
+          "draws": 1111,
+          "frames": 1111,
+          "shadowUpdates": 0,
+          "fps": 60.05,
+          "p50ms": 16.7,
+          "p95ms": 18.4,
+          "cpuSeconds": 7.64,
+          "cpuEnergyJ": 1.93,
+          "commonCounters": 7,
+          "started": 7,
+          "ended": 7,
+          "systemLoadRaw": null,
+          "sampleIssues": [
+            "stale_counter"
+          ]
+        }
+      },
+      {
+        "version": "before",
+        "buffer": [
+          2560,
+          1472,
+          "gpu"
+        ],
+        "readyMs": 686.21,
+        "motion": {
+          "seconds": 18.51,
+          "draws": 1111,
+          "frames": 1111,
+          "shadowUpdates": null,
+          "fps": 60.03,
+          "p50ms": 16.7,
+          "p95ms": 18.3,
+          "cpuSeconds": 8.51,
+          "cpuEnergyJ": 2.26,
+          "commonCounters": 7,
+          "started": 7,
+          "ended": 7,
+          "systemLoadRaw": null,
+          "sampleIssues": [
+            "stale_counter",
+            "counter_not_advanced"
+          ]
+        },
+        "idle": {
+          "seconds": 18.5,
+          "draws": 0,
+          "frames": 0,
+          "shadowUpdates": null,
+          "fps": null,
+          "p50ms": null,
+          "p95ms": null,
+          "cpuSeconds": 0.24,
+          "cpuEnergyJ": 0.11,
+          "commonCounters": 7,
+          "started": 7,
+          "ended": 7,
+          "systemLoadRaw": null,
+          "sampleIssues": [
+            "stale_counter",
+            "counter_not_advanced"
+          ]
+        }
+      }
+    ]
+  },
+  "field": {
+    "environment": {
+      "createdUTC": "2026-12-24T14:38:46.348Z",
+      "chrome": "159.0.8154.113",
+      "mode": "server",
+      "headless": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "deviceScaleFactor": 1,
+      "system": [
+        "darwin",
+        "27.2.0",
+        "Apple M4"
+      ],
+      "version": 1
+    },
+    "inputs": {
+      "docs/field-protocol.md": "a66824c0d25ffca69bbf389b5c27ee895afb3b930826442b0e8b0c8057ecf9c7",
+      "docs/field-automation.md": "a8b39869ab8da1d943a9288f4f5e7116e25105f6b0236768e3c45608e517e7bb",
+      "examples/field/brief.json": "abc2ea18625baa58abeac09661a51e09563c1331a55394117e5887ddb0258459",
+      "tools/field-compare.mjs": "077b859ced80c11c2dadcda196e3109e9ae9191ee9c8116c40efbf2ee962cc99",
+      "src/field/study.ts": "c387dec60a6832c6fa712ecc838c504ac1d34249165671d55d047cc98487de5b",
+      "src/field/trial-controller.ts": "b193edf5fe6c42d49a83b4936da7ed997e95886f17bb929ba361a2e1c7a31464",
+      "src/spatial/stacks.ts": "ab8512ca6b6b7204ed8b1a3d81347ee969b8f7621951fa567b5559c2077ae32d",
+      "src/spatial/stack-solver.ts": "e6ebb05708e63dfe924ea111d1c658a9bfde7e32bfc804c461e3a7a542a0054f"
+    },
+    "data": [
+      {
+        "condition": "direct",
+        "metrics": [
+          {
+            "mode": "2d",
+            "n": 12,
+            "success": 12,
+            "ms": 2762,
+            "medianMs": 197,
+            "moves": 24,
+            "selections": 24,
+            "invalid": 0,
+            "submits": 12,
+            "undos": 0,
+            "redos": 0,
+            "overheadMoves": 0,
+            "observations": 0,
+            "inferenceRequests": 0
+          },
+          {
+            "mode": "3d",
+            "n": 12,
+            "success": 12,
+            "ms": 2486,
+            "medianMs": 235,
+            "moves": 24,
+            "selections": 24,
+            "invalid": 0,
+            "submits": 12,
+            "undos": 0,
+            "redos": 0,
+            "overheadMoves": 0,
+            "observations": 0,
+            "inferenceRequests": 0
+          }
+        ]
+      },
+      {
+        "condition": "recovery",
+        "metrics": [
+          {
+            "mode": "2d",
+            "n": 12,
+            "success": 12,
+            "ms": 3309,
+            "medianMs": 247,
+            "moves": 24,
+            "selections": 24,
+            "invalid": 12,
+            "submits": 12,
+            "undos": 0,
+            "redos": 0,
+            "overheadMoves": 0,
+            "observations": 0,
+            "inferenceRequests": 0
+          },
+          {
+            "mode": "3d",
+            "n": 12,
+            "success": 12,
+            "ms": 2941,
+            "medianMs": 266,
+            "moves": 24,
+            "selections": 24,
+            "invalid": 12,
+            "submits": 12,
+            "undos": 0,
+            "redos": 0,
+            "overheadMoves": 0,
+            "observations": 0,
+            "inferenceRequests": 0
+          }
+        ]
+      }
+    ]
+  }
+}

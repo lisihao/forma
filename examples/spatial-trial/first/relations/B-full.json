@@ -1,0 +1,68 @@
+{
+  "id": "B",
+  "mode": "full",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 677,
+    "output": 119
+  },
+  "modelMs": 2921,
+  "input": {
+    "mode": "optimize",
+    "prompt": "请最大化甲柜套件数与乙柜套件数之和；两柜套件数之和，加上每米两套乘甲柜中心到打包台的米数，再加上每米两套乘乙柜中心到打包台的米数，不得超过可调整的单轮准备余量阈值，阈值初始为二十二套。",
+    "objectiveUnit": "kit",
+    "variables": [
+      {
+        "name": "a",
+        "unit": "kit",
+        "label": "甲柜套数"
+      },
+      {
+        "name": "b",
+        "unit": "kit",
+        "label": "乙柜套数"
+      }
+    ],
+    "inputs": [
+      {
+        "name": "da",
+        "unit": "m",
+        "label": "甲柜距离"
+      },
+      {
+        "name": "db",
+        "unit": "m",
+        "label": "乙柜距离"
+      },
+      {
+        "name": "rate",
+        "unit": "kit/m",
+        "label": "每米占用"
+      },
+      {
+        "name": "cap",
+        "unit": "kit",
+        "label": "准备余量阈值"
+      },
+      {
+        "name": "lower",
+        "unit": "kit",
+        "label": "目标总套数至少"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "error": "无法构造目标和约束，因“可调整的单轮准备余量阈值”未明确符号表示，且“甲柜中心到打包台的米数”“乙柜中心到打包台的米数”未提供符号形式，无法应用符号进行建模。",
+    "usage": {
+      "cached": 0,
+      "input": 677,
+      "output": 119
+    }
+  },
+  "error": "无法构造目标和约束，因“可调整的单轮准备余量阈值”未明确符号表示，且“甲柜中心到打包台的米数”“乙柜中心到打包台的米数”未提供符号形式，无法应用符号进行建模。",
+  "wallMs": 2924.99
+}

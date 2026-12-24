@@ -221,6 +221,14 @@ export class Workspace {
       for (const o of layout.objects) check(o.id, o.key)
     }
     checkLayout(w.layout)
+    if (this.definition.movement?.keepClear && !this.kernel.project(w).clear)
+      throw Error('操作会造成重叠、越界或阻挡通道')
+    for (const item of this.definition.catalogue) {
+      if (!item.fixedPose) continue
+      const count = w.layout.objects.filter((object) => object.key === item.key).length
+      if (count > 1 || (fromDisk && count !== 1))
+        throw Error('存档中缺少固定物件或固定物件重复 · ' + item.key)
+    }
     if (new Set(w.basket.map((b) => b.id)).size !== w.basket.length) throw Error('购物篮中有重复实例')
     for (const line of w.basket) {
       check(line.id, line.key)
@@ -705,6 +713,13 @@ export class Workspace {
         if (condition.evaluate(k.facts(w)) === undefined) throw Error('该布局已不符合当前条件，未恢复')
         break
       }
+    }
+    for (const object of this.value.layout.objects) {
+      if (
+        k.item(object.key).fixedPose &&
+        !w.layout.objects.some((next) => next.id === object.id && next.key === object.key)
+      )
+        throw Error('物件已固定，不能移出房间 · ' + object.key)
     }
     // A seat reference is only valid while its host geometry remains unchanged.
     if (c.op !== 'action' && w.characters?.length) {

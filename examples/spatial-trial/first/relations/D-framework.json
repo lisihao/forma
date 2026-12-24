@@ -1,0 +1,35 @@
+{
+  "id": "D",
+  "mode": "framework",
+  "success": true,
+  "stage": "passed",
+  "modelCalls": 0,
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cached": 0
+  },
+  "modelMs": 0,
+  "candidates": 11,
+  "program": {
+    "direction": "min",
+    "objective": "exhaust+recovery",
+    "constraints": [
+      "concentration*exhaust/duration <= maximum"
+    ]
+  },
+  "check": {
+    "points": 242,
+    "grids": [
+      {
+        "feasible": 66,
+        "best": 0
+      },
+      {
+        "feasible": 99,
+        "best": 0
+      }
+    ]
+  },
+  "wallMs": 8.38
+}

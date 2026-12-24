@@ -1,0 +1,40 @@
+{
+  "id": "G05",
+  "expected": "unknown",
+  "input": {
+    "mode": "choose",
+    "prompt": "我想知道顾客平均等了多久。",
+    "options": [
+      {
+        "id": "c0",
+        "label": "前台窗口、后台窗口的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "前台窗口、后台窗口的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "前台窗口、后台窗口的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "前台窗口、后台窗口的最大差距"
+      }
+    ]
+  },
+  "ms": 350,
+  "raw": {
+    "available": true,
+    "choose": {
+      "id": "c0"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 247,
+      "output": 15
+    }
+  },
+  "answer": "sum",
+  "success": false
+}

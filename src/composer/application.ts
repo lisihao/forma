@@ -1,3 +1,4 @@
+import { assertPlainData } from '../modeling/plain-data'
 import { z } from 'zod'
 import { compileBlueprint, parseBlueprint, arrangement, locations, slot, type Blueprint } from './scene'
 import { cleanRequest, draftScene, editScene } from './intent'
@@ -16,12 +17,13 @@ import { solveExperiment, verifyExperiment, type ExperimentResult } from '../mod
 import { evaluateExperiment, checkExperiment } from '../modeling/experiment-evidence'
 import { authorModelFirst, isModelFirstDraft, type PendingConfirmation } from './model-first'
 import { listCharacters } from '../spatial/characters'
+import { readSpatialModel, previewTuning, readModelFrame, type SpatialModel } from './spatial-model'
 
 export type Project =
   | { kind: 'scene'; plan: Blueprint }
   | { kind: 'lanes'; plan: LanePlan }
   | { kind: 'experiment'; plan: ExperimentIntent; examples?: unknown; instruments?: Instruments }
-  | { kind: 'script'; plan: { title: string }; script: SceneScript }
+  | { kind: 'script'; plan: { title: string }; script: SceneScript; model?: SpatialModel }
 export type DraftInfo = {
   project: Project
   corrections: string[]
@@ -63,6 +65,7 @@ const recipe = z.discriminatedUnion('kind', [
     kind: z.literal('script'),
     plan: z.strictObject({ title: z.string().trim().min(1).max(128) }).optional(),
     script: z.unknown(),
+    model: z.unknown().optional(),
   }),
 ])
 const arrange = z.strictObject({ op: z.literal('arrange'), layout: z.enum(['row', 'arc', 'grid']) })
@@ -86,6 +89,10 @@ const moveStage = z.strictObject({
   lane: z.number().int().min(0).max(3),
 })
 const actionSchema = z.union([
+  z.strictObject({
+    op: z.literal('tune'),
+    values: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,30}$/), z.number().finite()),
+  }),
   arrange,
   solve,
   moveStage,
@@ -234,6 +241,7 @@ function parseProject(value: unknown): {
   script: SceneScript
   result?: ExperimentResult
 } {
+  assertPlainData(value)
   const v = recipe.parse(value)
   if (v.kind === 'scene') {
     const plan = parseBlueprint(v.plan)
@@ -245,9 +253,20 @@ function parseProject(value: unknown): {
   }
   if (v.kind === 'script') {
     const raw = clone(v.script) as SceneScript
-    openScript(raw)
+    const workspace = openScript(raw)
+    const model =
+      v.model === undefined
+        ? undefined
+        : readSpatialModel(v.model, {
+            definition: workspace.definition,
+            state: workspace.state,
+            view: () => workspace.project(),
+          })
     const title = v.plan?.title ?? raw.definition.space
-    return { project: { kind: 'script', plan: { title }, script: raw }, script: raw }
+    return {
+      project: { kind: 'script', plan: { title }, script: raw, ...(model ? { model } : {}) },
+      script: raw,
+    }
   }
   const model = clone(v.plan) as ExperimentIntent
   const result = solveExperiment(model.plan)
@@ -315,6 +334,7 @@ export class SpatialApplication {
     }
   }
   static open(raw: unknown) {
+    assertPlainData(raw)
     const input = archiveSchema.parse(raw)
     const app = new SpatialApplication(input.project)
     for (const action of input.actions) app.apply(action)
@@ -382,6 +402,10 @@ export class SpatialApplication {
   private review(action: ProjectAction) {
     const w = this.w,
       p = this.project
+    if (action.op === 'tune') {
+      if (p.kind !== 'script' || !p.model) throw Error('当前空间没有可调模型')
+      return previewTuning(w, p.model, action.values)
+    }
     if (action.op === 'best') {
       if (p.kind !== 'experiment' || !this.result) throw Error('当前没有求解模型')
       return previewOptimum(w, p.plan, this.result)
@@ -431,6 +455,13 @@ export class SpatialApplication {
       // Declarative click->set tools installed by compileBlueprint.
     } else if (action.op !== 'move' && action.op !== 'restore') throw Error('此应用没有授权该动作')
     const review = w.preview(action)
+    if (p.kind === 'script' && p.model) {
+      readModelFrame(p.model, {
+        definition: w.definition,
+        state: review.after,
+        view: () => w.project(review.after),
+      })
+    }
     if (p.kind === 'experiment') {
       const values = experimentValues(p.plan, review.after)
       evaluateExperiment(p.plan.plan, values)
@@ -439,6 +470,7 @@ export class SpatialApplication {
     return review
   }
   apply(input: ProjectAction) {
+    assertPlainData(input)
     const action = actionSchema.parse(input)
     const review = this.review(action)
     let compressed: ProjectAction | undefined

@@ -2,6 +2,8 @@
    The same input changes the app and its representation. */
 @import '@fontsource-variable/geist/index.css';
 @import '../table/tokens.css';
+@import './catalogue-panel.css';
+@import './model-controls.css';
 :root {
   --paper: #fdfefb;
   --ink: #192923;
@@ -355,7 +357,8 @@ main {
   font-weight: 600;
 }
 .pin.active:is(:hover, :focus) {
-  color: var(--ink);
+  background: var(--accent);
+  color: var(--paper);
 }
 .pin.active:is(:hover, :focus) span {
   color: inherit;

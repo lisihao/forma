@@ -1,0 +1,59 @@
+{
+  "id": "E",
+  "mode": "full",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 570,
+    "output": 57
+  },
+  "modelMs": 1419,
+  "input": {
+    "mode": "optimize",
+    "prompt": "请让较高堤顶尽可能低，并使水位加迎水堤顶高度不超过警戒线。",
+    "objectiveUnit": "m",
+    "variables": [
+      {
+        "name": "front",
+        "unit": "m",
+        "label": "迎水堤顶"
+      },
+      {
+        "name": "rear",
+        "unit": "m",
+        "label": "背水堤顶"
+      }
+    ],
+    "inputs": [
+      {
+        "name": "water",
+        "unit": "m",
+        "label": "当前水位"
+      },
+      {
+        "name": "maximum",
+        "unit": "m",
+        "label": "警戒线"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "optimize": {
+      "constraints": [
+        "front >= round(rear, 1)"
+      ],
+      "direction": "min",
+      "objective": "front - round(rear, 1) + water <= maximum"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 570,
+      "output": 57
+    }
+  },
+  "error": "建模关系回执无效",
+  "wallMs": 1420.48
+}

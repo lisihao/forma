@@ -1,6 +1,11 @@
+import { assertPlainData } from '../modeling/plain-data'
 import { SpatialApplication, type Archive, type ProjectAction } from './application'
 import { checkFormulaExamples } from '../modeling/formula-examples'
 import type { PendingConfirmation } from './model-first'
+import { solveSpatialModel, readModelFrame } from './spatial-model'
+import { goalOptions } from './goal-choice'
+import { modelProgramSchema } from '../modeling/model-proof'
+import type { ExperimentOracle } from '../modeling/experiment-plan'
 export type ApplicationView = Pick<
   SpatialApplication,
   | 'project'
@@ -157,6 +162,97 @@ export class StudioSession {
   }
   load(t: Turn, archive: unknown) {
     return this.prepare(t, () => SpatialApplication.open(archive))
+  }
+  /** Installation replaces only the mathematical program. The model may
+   * neither replace the host's observations nor grant itself new writes. */
+  installModel(t: Turn, raw: unknown) {
+    return this.prepare(
+      t,
+      () => {
+        const archive = this.world.save(),
+          p = archive.project
+        if (p.kind !== 'script' || !p.model) throw Error('当前空间没有声明可建模的变量')
+        assertPlainData(raw)
+        p.model.program = modelProgramSchema.parse(raw)
+        delete p.model.comparison
+        return SpatialApplication.open(archive)
+      },
+      [],
+      true,
+    )
+  }
+  /** A response can only select an offered aggregate. Original evidence,
+   * constraints, dimensions, bindings and the base program stay intact. */
+  compareGoal(t: Turn, id: string, source: 'manual' | 'model' = 'manual') {
+    const pending: PendingConfirmation[] = []
+    return this.prepare(
+      t,
+      () => {
+        const archive = this.world.save(),
+          p = archive.project
+        if (p.kind !== 'script' || !p.model?.program || !p.model.goal.compare)
+          throw Error('此应用未授权比较目标')
+        const { controls } = readModelFrame(p.model, this.current)
+        if (id === 'original' && source === 'manual') delete p.model.comparison
+        else {
+          const option = goalOptions(controls, p.model.goal.unit).find((o) => o.id === id)
+          if (!option) throw Error('请选择本次提供的目标')
+          p.model.comparison = option.key
+          if (source === 'model')
+            pending.push({
+              field: 'model.comparison',
+              value: option.key,
+              reason:
+                '模型理解为' +
+                (p.model.goal.direction === 'min' ? '最小化' : '最大化') +
+                '「' +
+                option.label +
+                '」，请核对这是否符合你的意思。',
+            })
+        }
+        return SpatialApplication.open(archive)
+      },
+      pending,
+      true,
+    )
+  }
+  /** Compute a proposal from the current world, never from a cached answer.
+   * The same approval identity used for every other edit protects adoption. */
+  solveModel(t: Turn, oracle?: ExperimentOracle) {
+    if (!this.awaiting(t)) throw Error('求解请求已过期')
+    try {
+      const p = this.world.project
+      if (p.kind !== 'script' || !p.model) throw Error('请先打开带有模型的空间')
+      const report = solveSpatialModel(p.model, this.world, oracle)
+      if (!this.awaiting(t)) throw Error('求解时应用发生变化')
+      if (!report.result.best) {
+        this.close()
+        return { report, approval: undefined }
+      }
+      const values = report.result.best.values
+      const model = p.model
+      const approval = this.prepare(
+        t,
+        () => {
+          const app = SpatialApplication.open(this.world.save())
+          app.apply({ op: 'tune', values })
+          const after = readModelFrame(model, app)
+          if (
+            !after.current?.feasible ||
+            after.current.score !== report.result.best!.score ||
+            Object.keys(report.inputs).some((k) => report.inputs[k].value !== after.inputs[k].value)
+          )
+            throw Error('应用方案改变了求解依据，请重新核对')
+          return app
+        },
+        [],
+        true,
+      )
+      return { report, approval }
+    } catch (e) {
+      if (this.awaiting(t)) this.close()
+      throw e
+    }
   }
   revise(t: Turn, request: string) {
     let changes: string[] = []

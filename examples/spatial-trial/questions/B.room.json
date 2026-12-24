@@ -1,0 +1,243 @@
+{
+  "format": "forma.room-kit/1",
+  "title": "手工教室材料准备",
+  "widthM": 8,
+  "depthM": 6,
+  "measurements": {
+    "kits": {
+      "unit": "kit",
+      "min": 0,
+      "max": 12,
+      "integer": true
+    }
+  },
+  "states": {
+    "capacity": {
+      "unit": "kit",
+      "min": 0,
+      "max": 100,
+      "value": 22
+    },
+    "minimum": {
+      "unit": "kit",
+      "min": 0,
+      "max": 100,
+      "value": 0
+    }
+  },
+  "objects": [
+    {
+      "key": "table",
+      "name": "固定打包台",
+      "asset": "plinth",
+      "pose": {
+        "x": 4,
+        "z": 3,
+        "yaw": 0
+      }
+    },
+    {
+      "key": "cabinetA",
+      "name": "甲材料柜",
+      "asset": "shelf",
+      "pose": {
+        "x": 2,
+        "z": 3,
+        "yaw": 0
+      },
+      "fields": {
+        "kits": 0
+      }
+    },
+    {
+      "key": "cabinetB",
+      "name": "乙材料柜",
+      "asset": "shelf",
+      "pose": {
+        "x": 6,
+        "z": 3,
+        "yaw": 0
+      },
+      "fields": {
+        "kits": 0
+      }
+    }
+  ],
+  "model": {
+    "format": "forma.model/1",
+    "title": "材料套件方案",
+    "prompt": "最大化两柜套件之和。套数加每米两套乘两柜到打包台的平面距离之和，不超过准备余量阈值；总套数至少达到用户设置的目标。",
+    "assumption": "教学近似，距离按柜中心到打包台中心的地面距离计算，不推断实际工时或安全效果。",
+    "variables": {
+      "a": {
+        "key": "cabinetA",
+        "field": "kits",
+        "label": "甲柜套数",
+        "step": 1
+      },
+      "b": {
+        "key": "cabinetB",
+        "field": "kits",
+        "label": "乙柜套数",
+        "step": 1
+      }
+    },
+    "inputs": {
+      "da": {
+        "label": "甲柜距离",
+        "source": "distance",
+        "from": {
+          "key": "cabinetA"
+        },
+        "to": {
+          "key": "table"
+        }
+      },
+      "db": {
+        "label": "乙柜距离",
+        "source": "distance",
+        "from": {
+          "key": "cabinetB"
+        },
+        "to": {
+          "key": "table"
+        }
+      },
+      "rate": {
+        "label": "每米占用",
+        "source": "constant",
+        "unit": "kit/m",
+        "value": 2
+      },
+      "cap": {
+        "label": "准备余量阈值",
+        "source": "state",
+        "state": "capacity",
+        "step": 1
+      },
+      "lower": {
+        "label": "目标总套数至少",
+        "source": "state",
+        "state": "minimum",
+        "step": 1
+      }
+    },
+    "goal": {
+      "label": "套件总数",
+      "unit": "kit",
+      "direction": "max"
+    },
+    "limits": [
+      {
+        "label": "单轮余量占用",
+        "unit": "kit",
+        "bound": "cap",
+        "op": "<="
+      },
+      {
+        "label": "目标总套数",
+        "unit": "kit",
+        "bound": "lower",
+        "op": ">="
+      }
+    ],
+    "examples": [
+      {
+        "values": {
+          "a": 0,
+          "b": 0
+        },
+        "inputs": {
+          "da": 2,
+          "db": 2,
+          "rate": 2,
+          "cap": 22,
+          "lower": 0
+        },
+        "score": 0,
+        "readings": [
+          8,
+          0
+        ],
+        "checks": [
+          true,
+          true
+        ]
+      },
+      {
+        "values": {
+          "a": 12,
+          "b": 12
+        },
+        "inputs": {
+          "da": 2,
+          "db": 2,
+          "rate": 2,
+          "cap": 22,
+          "lower": 25
+        },
+        "score": 24,
+        "readings": [
+          32,
+          24
+        ],
+        "checks": [
+          false,
+          false
+        ]
+      },
+      {
+        "values": {
+          "a": 5,
+          "b": 4
+        },
+        "inputs": {
+          "da": 1,
+          "db": 3,
+          "rate": 2,
+          "cap": 20,
+          "lower": 8
+        },
+        "score": 9,
+        "readings": [
+          17,
+          9
+        ],
+        "checks": [
+          true,
+          true
+        ]
+      },
+      {
+        "values": {
+          "a": 1,
+          "b": 3
+        },
+        "inputs": {
+          "da": 1,
+          "db": 2,
+          "rate": 2,
+          "cap": 8,
+          "lower": 5
+        },
+        "score": 4,
+        "readings": [
+          10,
+          4
+        ],
+        "checks": [
+          false,
+          false
+        ]
+      }
+    ],
+    "program": {
+      "direction": "max",
+      "objective": "a+b",
+      "constraints": [
+        "a+b+rate*da+rate*db <= cap",
+        "a+b >= lower"
+      ]
+    }
+  }
+}

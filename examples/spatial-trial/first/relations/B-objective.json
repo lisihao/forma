@@ -1,0 +1,40 @@
+{
+  "id": "B",
+  "mode": "objective",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 389,
+    "output": 45
+  },
+  "modelMs": 1096,
+  "input": {
+    "mode": "relation",
+    "prompt": "请尽量增加两个材料柜合计准备的套件数。",
+    "variables": [
+      {
+        "name": "a",
+        "unit": "kit",
+        "label": "甲柜套数"
+      },
+      {
+        "name": "b",
+        "unit": "kit",
+        "label": "乙柜套数"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "error": "缺少材料柜套数的信息",
+    "usage": {
+      "cached": 0,
+      "input": 389,
+      "output": 45
+    }
+  },
+  "error": "缺少材料柜套数的信息",
+  "wallMs": 1102.45
+}

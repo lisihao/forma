@@ -20,7 +20,7 @@ enum AppSchema {
     ])
     let item = S(name: "WorldItem", properties: [
       .init(name: "name", description: "原样复制完整名称，保留颜色、材料和形状修饰语", schema: S(type: String.self)),
-      .init(name: "asset", description: "几何资源。sofa 沙发，table 桌几，shelf 多层架，bench 长凳，console 音响设备，plinth 展台或陈列基座", schema: S(name: "Asset", anyOf: ["sofa", "table", "shelf", "bench", "console", "plinth"])),
+      .init(name: "asset", description: "几何资源。sofa 沙发，table 桌几，shelf 多层架，bench 长凳，console 音响设备，plinth 展台或陈列基座，lamp 摄影灯", schema: S(name: "Asset", anyOf: ["sofa", "table", "shelf", "bench", "console", "plinth", "lamp"])),
       .init(name: "priceYuan", description: "用户明确的单价，未指定为0", schema: S(type: Double.self)),
       .init(name: "zone", description: "没指定方向或交给系统安排用 auto，明确指定方位才选其它值", schema: S(name: "Zone", anyOf: ["auto", "left", "center", "right", "front", "back"])),
     ])

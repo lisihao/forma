@@ -1,0 +1,229 @@
+{
+  "title": "土壤酸度调节",
+  "assumption": "调节效应在给定范围内近似线性。",
+  "shortRequest": "让酸碱调节差尽可能小。",
+  "fullRequest": "请让酸碱调节差尽可能小，并使预测酸度不超过上限。",
+  "direction": "min",
+  "objectiveLabel": "酸碱调节差",
+  "objectiveUnit": "1",
+  "variables": {
+    "acid": {
+      "label": "酸度增量",
+      "unit": "scalar"
+    },
+    "base": {
+      "label": "碱度增量",
+      "unit": "scalar"
+    }
+  },
+  "inputs": {
+    "baseline": {
+      "label": "初始酸度",
+      "unit": "scalar",
+      "value": 5,
+      "alternate": 6
+    },
+    "response": {
+      "label": "响应系数",
+      "unit": "scalar",
+      "value": 2,
+      "alternate": 3
+    },
+    "maximum": {
+      "label": "酸度上限",
+      "unit": "scalar",
+      "value": 8,
+      "alternate": 9
+    }
+  },
+  "limit": {
+    "label": "预测酸度",
+    "unit": "scalar",
+    "op": "<=",
+    "bound": "maximum"
+  },
+  "calibration": [
+    {
+      "values": {
+        "acid": 0,
+        "base": 0
+      },
+      "inputs": {
+        "baseline": 5,
+        "response": 2,
+        "maximum": 8
+      },
+      "score": 0,
+      "readings": [
+        5
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "acid": 1,
+        "base": 2
+      },
+      "inputs": {
+        "baseline": 6,
+        "response": 3,
+        "maximum": 9
+      },
+      "score": -1,
+      "readings": [
+        3
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "acid": 2,
+        "base": 5
+      },
+      "inputs": {
+        "baseline": 5,
+        "response": 2,
+        "maximum": 8
+      },
+      "score": -3,
+      "readings": [
+        -1
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "acid": 3,
+        "base": 1
+      },
+      "inputs": {
+        "baseline": 6,
+        "response": 3,
+        "maximum": 9
+      },
+      "score": 2,
+      "readings": [
+        12
+      ],
+      "checks": [
+        false
+      ]
+    },
+    {
+      "values": {
+        "acid": 4,
+        "base": 7
+      },
+      "inputs": {
+        "baseline": 5,
+        "response": 2,
+        "maximum": 8
+      },
+      "score": -3,
+      "readings": [
+        -1
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "acid": 5,
+        "base": 4
+      },
+      "inputs": {
+        "baseline": 6,
+        "response": 3,
+        "maximum": 9
+      },
+      "score": 1,
+      "readings": [
+        9
+      ],
+      "checks": [
+        true
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "values": {
+        "acid": 6,
+        "base": 9
+      },
+      "inputs": {
+        "baseline": 5,
+        "response": 2,
+        "maximum": 8
+      },
+      "score": -3,
+      "readings": [
+        -1
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "acid": 7,
+        "base": 3
+      },
+      "inputs": {
+        "baseline": 6,
+        "response": 3,
+        "maximum": 9
+      },
+      "score": 4,
+      "readings": [
+        18
+      ],
+      "checks": [
+        false
+      ]
+    },
+    {
+      "values": {
+        "acid": 8,
+        "base": 8
+      },
+      "inputs": {
+        "baseline": 5,
+        "response": 2,
+        "maximum": 8
+      },
+      "score": 0,
+      "readings": [
+        5
+      ],
+      "checks": [
+        true
+      ]
+    },
+    {
+      "values": {
+        "acid": 10,
+        "base": 6
+      },
+      "inputs": {
+        "baseline": 6,
+        "response": 3,
+        "maximum": 9
+      },
+      "score": 4,
+      "readings": [
+        18
+      ],
+      "checks": [
+        false
+      ]
+    }
+  ]
+}

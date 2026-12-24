@@ -1,0 +1,64 @@
+{
+  "id": "C",
+  "mode": "full",
+  "success": false,
+  "stage": "adapter",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 581,
+    "output": 37
+  },
+  "modelMs": 1123,
+  "input": {
+    "mode": "optimize",
+    "prompt": "请让声程积尽可能大，并使接收声级不低于要求。",
+    "objectiveUnit": "m",
+    "variables": [
+      {
+        "name": "distance",
+        "unit": "m",
+        "label": "传播距离"
+      },
+      {
+        "name": "repeats",
+        "unit": "1",
+        "label": "反射次数"
+      }
+    ],
+    "inputs": [
+      {
+        "name": "source",
+        "unit": "dB",
+        "label": "初始声级"
+      },
+      {
+        "name": "loss",
+        "unit": "dB/m",
+        "label": "距离衰减"
+      },
+      {
+        "name": "minimum",
+        "unit": "dB",
+        "label": "最低声级"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "optimize": {
+      "constraints": [
+        "distance>=0"
+      ],
+      "direction": "max",
+      "objective": "distance*repeats"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 581,
+      "output": 37
+    }
+  },
+  "error": "建模关系回执无效",
+  "wallMs": 1125.51
+}

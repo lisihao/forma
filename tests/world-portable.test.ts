@@ -164,6 +164,10 @@ test('actual player template carries an empty resource marker, notices and allow
   assert.match(template, /id="forma-world-resources">null<\/script>/)
   assert.ok(template.includes('MIT License'))
   assert.ok(template.includes('img-src data: blob:'))
+  const module = template.split('<script type="module">')[1]
+  assert.match(module, /<\/script>\s*<\/body>\s*<\/html>\s*$/)
+  assert.ok(!module.includes('<!--'), 'literal comment openers can swallow the closing script tag')
+  assert.equal(module.match(/<\/script>/gi)?.length, 1)
   for (const path of worldResourcePaths) assert.ok((await readFile('public' + path)).length > 0)
 })
 

@@ -1,0 +1,71 @@
+{
+  "id": "D",
+  "mode": "full",
+  "success": false,
+  "stage": "review",
+  "modelCalls": 1,
+  "usage": {
+    "cached": 0,
+    "input": 577,
+    "output": 39
+  },
+  "modelMs": 1078,
+  "input": {
+    "mode": "optimize",
+    "prompt": "请让总流量尽可能小，并使排放速率不超过限值。",
+    "objectiveUnit": "L",
+    "variables": [
+      {
+        "name": "exhaust",
+        "unit": "L",
+        "label": "排放量"
+      },
+      {
+        "name": "recovery",
+        "unit": "L",
+        "label": "回收量"
+      }
+    ],
+    "inputs": [
+      {
+        "name": "concentration",
+        "unit": "mg/L",
+        "label": "排放浓度"
+      },
+      {
+        "name": "duration",
+        "unit": "h",
+        "label": "测量时长"
+      },
+      {
+        "name": "maximum",
+        "unit": "mg/h",
+        "label": "速率上限"
+      }
+    ]
+  },
+  "raw": {
+    "available": true,
+    "optimize": {
+      "constraints": [
+        "exhaust <= maximum * duration"
+      ],
+      "direction": "min",
+      "objective": "exhaust + recovery"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 577,
+      "output": 39
+    }
+  },
+  "program": {
+    "constraints": [
+      "exhaust <= maximum * duration"
+    ],
+    "direction": "min",
+    "objective": "exhaust + recovery"
+  },
+  "error": "约束单位不匹配",
+  "wallMs": 1081.96
+}

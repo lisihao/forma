@@ -1,0 +1,40 @@
+{
+  "id": "G04",
+  "expected": "floor",
+  "input": {
+    "mode": "choose",
+    "prompt": "看看流量偏小的那台是多少。",
+    "options": [
+      {
+        "id": "c0",
+        "label": "一号水泵、二号水泵的合计值"
+      },
+      {
+        "id": "c1",
+        "label": "一号水泵、二号水泵的最高单项"
+      },
+      {
+        "id": "c2",
+        "label": "一号水泵、二号水泵的最低单项"
+      },
+      {
+        "id": "c3",
+        "label": "一号水泵、二号水泵的最大差距"
+      }
+    ]
+  },
+  "ms": 373,
+  "raw": {
+    "available": true,
+    "choose": {
+      "id": "c2"
+    },
+    "usage": {
+      "cached": 0,
+      "input": 259,
+      "output": 15
+    }
+  },
+  "answer": "floor",
+  "success": true
+}

@@ -50,6 +50,11 @@ import { compileWorldTool } from '../composer/world-actions'
 import { splitExamples } from '../spatial/readout-proof'
 import { readToolIntent } from '../spatial/tool-intent'
 import { roomControls, sceneFacts, toolSummary } from './room-controls'
+import { openCataloguePanel } from './catalogue-panel'
+import { modelControls, modelFacts } from './model-controls'
+import { compileRoomKit } from '../composer/room-kit'
+import { discoverModel, readModelFrame } from '../composer/spatial-model'
+import opticsKit from '../../examples/optics/studio.json'
 import { reviewWorldPlan } from './room-review'
 import { worldPlanSchema } from '../composer/world-plan'
 import roomReplay from '../../examples/studio/room-replay.json'
@@ -100,16 +105,31 @@ const samples = [
 ]
 const savedKey = 'forma.studio/1'
 const embedded = document.getElementById('portable')
-const replayRoom = !embedded && q.has('world')
-const persist = !embedded && q.get('persist') !== 'off'
+const optics = !embedded && q.has('optics')
+function exampleStudio() {
+  const { project } = compileRoomKit(opticsKit)
+  const session = new StudioSession(project)
+  if (!q.has('blank') && project.model) {
+    const candidate = discoverModel(project.model, session.current)
+    project.model.program = candidate.program
+  }
+  return project
+}
+const replayRoom = !embedded && !optics && q.has('world')
+const persist = !embedded && !optics && q.get('persist') !== 'off'
 const journal: Receipt[] = []
 const starter =
   embedded && embedded.textContent !== 'null'
     ? StudioSession.reopen(JSON.parse(embedded.textContent!))
     : new StudioSession(
-        replayRoom ? authorModelFirst(roomReplay.prompt, roomReplay.app).project : energy,
+        optics
+          ? exampleStudio()
+          : replayRoom
+            ? authorModelFirst(roomReplay.prompt, roomReplay.app).project
+            : energy,
       )
 const openingReplay = replayRoom ? starter.current : undefined
+const openingOptics = optics && !q.has('blank') ? starter.current : undefined
 const demoPlan = JSON.stringify(new StudioSession(energy).current.project)
 let selection = '',
   conversation = '',
@@ -189,12 +209,22 @@ const roomControlsUI = roomControls({
     paint()
   },
 })
+const modeling = modelControls({
+  studio: starter,
+  paint,
+  present,
+  edit: apply,
+  record,
+  failed,
+  online: () => detected && !embedded,
+})
 const clock = activeWorldClock(
   starter,
   (layoutChanged) => {
     store()
     byId('space').dataset.revision = String(starter.revision)
-    if (layoutChanged) paint()
+    if (layoutChanged || (starter.current.project.kind === 'script' && starter.current.project.model))
+      paint()
     else {
       updateWorldStatus()
       if (conversation) controls()
@@ -358,6 +388,7 @@ function showMath() {
       ),
     )
   } else if (p.kind === 'script') {
+    if (p.model) rows.push(...modelFacts(app))
     rows.push(sceneFacts(app))
   } else {
     const { plan: m, labels } = p.plan,
@@ -464,6 +495,10 @@ function updateWorldStatus() {
   area.hidden = app.project.kind !== 'script'
   if (area.hidden) return
   const lines: string[] = []
+  if (app === openingOptics && app.project.kind === 'script' && app.project.model) {
+    const m = app.project.model
+    lines.push((m.calibration?.length ?? 0) + ' 组标定 · ' + m.examples.length + ' 组独立核对')
+  }
   const tick = app.state.tools.find((t) => t.def.event === 'tick' && t.def.targetState)
   if (tick?.def.targetState) {
     const count = app.state.states?.[tick.def.targetState] ?? 0
@@ -539,7 +574,7 @@ function paintSummary() {
     const over = a.state.budgetFen > 0 && projection.totalFen > a.state.budgetFen
     about(
       'context',
-      (a === openingReplay ? '本机生成回放' : sourceLabel) +
+      (a === openingReplay ? '本机生成回放' : a === openingOptics ? '标定推导' : sourceLabel) +
         ' · ' +
         number(room.w) +
         ' × ' +
@@ -584,6 +619,7 @@ function paintSummary() {
       if (!embedded) extra.append(button('新工具', addWorldTool, WandSparkles))
       if (a.state.tools.some((t) => t.memory.length)) extra.append(button('历史布局', memory, History))
     }
+    if (p.model) modeling.summary(a, extra)
   } else {
     const model = p.plan.plan,
       best = a.result?.best
@@ -848,6 +884,7 @@ function controls() {
       div.append(b)
     })
   } else if (p.kind === 'script') {
+    if (p.model) modeling.editObject(div, object.id)
     roomControlsUI.objectPanel(div, object.id)
   } else {
     const key = p.kind === 'scene' ? 'amount' : slot(i),
@@ -922,6 +959,8 @@ function paint(fit = false) {
   const world = starter.shown.project.kind === 'script'
   byId('shortcuts').hidden = preview || awaiting || !!selection || !!embedded || !!conversation || world
   document.body.classList.toggle('world', world)
+  const modeled = starter.shown.project.kind === 'script' && !!starter.shown.project.model
+  document.body.classList.toggle('modeled', modeled)
   byId('space').dataset.phase = starter.status
   byId('space').dataset.kind = starter.shown.project.kind
   byId('space').dataset.revision = String(starter.revision)
@@ -931,11 +970,13 @@ function paint(fit = false) {
   }
   about(
     'hint',
-    world
-      ? '拖动家具或靠垫 · 空白处环视 · 方向键移动'
-      : starter.shown.project.kind === 'lanes'
-        ? '拖动物件分区 · 空白处转动视角'
-        : '拖动物件摆放 · 空白处转动视角',
+    modeled
+      ? '拖动物件改变距离 · 点标签调参数 · 点读数看依据'
+      : world
+        ? '拖动家具或靠垫 · 空白处环视 · 方向键移动'
+        : starter.shown.project.kind === 'lanes'
+          ? '拖动物件分区 · 空白处转动视角'
+          : '拖动物件摆放 · 空白处转动视角',
   )
   paintSummary()
   controls()
@@ -1088,7 +1129,7 @@ function present(r: Receipt, t0: number, fit: boolean) {
       report(e)
     })
 }
-function failed(t: Turn, r: Receipt, e: unknown, time: number) {
+function failed(t: Turn, r: Receipt, e: unknown, time: number, retry = true) {
   const stale = !starter.awaiting(t) && t.signal.aborted
   if (starter.awaiting(t)) starter.cancel(t)
   r.outcome = stale ? '已取消，未采用' : '未采用 · ' + message(e)
@@ -1097,6 +1138,7 @@ function failed(t: Turn, r: Receipt, e: unknown, time: number) {
     report(e)
     paint()
     if (
+      retry &&
       r.source === '本机模型' &&
       !byId<HTMLDialogElement>('sheet').open &&
       !/新增指标|新指标|新读数|新增计算/.test(r.request)
@@ -1328,7 +1370,11 @@ function openData(v: unknown, from: Receipt['source'], name: string, ticket?: Tu
   const r: Receipt = { source: from, request: name, elapsed: 0, outcome: '' }
   try {
     if (!v || typeof v !== 'object') throw Error('请打开一份应用声明或存档')
-    if ('format' in v) starter.load(turn, v)
+    if ('format' in v && v.format === 'forma.room-kit/1') {
+      const room = compileRoomKit(v)
+      r.notes = room.assumptions
+      starter.preview(turn, room.project)
+    } else if ('format' in v) starter.load(turn, v)
     else if ('kind' in v) starter.preview(turn, v)
     else if ('variables' in v)
       starter.preview(turn, {
@@ -1436,6 +1482,43 @@ function choose() {
     ),
   )
 }
+function catalogueEntry() {
+  return entry('从网页布置房间', '用商品尺寸和价格生成可试摆、可核价的房间。', () => {
+    if (starter.status !== 'idle') throw Error('请先完成当前预览')
+    const revision = starter.revision
+    openCataloguePanel((result, source) => {
+      if (starter.status !== 'idle' || revision !== starter.revision)
+        throw Error('当前应用已改变，请重新打开清单')
+      const time = performance.now(),
+        turn = starter.begin()
+      try {
+        const project = result.project
+        starter.preview(turn, project)
+        present(
+          {
+            source: '本地修改',
+            request: '从网页布置房间',
+            outcome: '等待采用',
+            elapsed: 0,
+            notes: result.warnings,
+            evidence: source,
+            changes:
+              project.kind === 'script' ? project.script.definition.catalogue.map((c) => c.name) : [],
+          },
+          time,
+          true,
+        )
+      } catch (error) {
+        if (starter.awaiting(turn) || starter.approval) {
+          starter.cancel()
+          previewReceipt = undefined
+          paint()
+        }
+        throw error
+      }
+    })
+  })
+}
 function files() {
   // Capture partial timer periods when saving an active room. The modal
   // pauses the clock; its close notification restores the remaining delay.
@@ -1444,10 +1527,19 @@ function files() {
   if (embedded) {
     sheet(
       '离线应用',
+      ...(starter.status === 'idle' && a.project.kind === 'script' ? [catalogueEntry()] : []),
       entry('保存当前操作', '导出记录，可在 Forma 创作台继续打开。', () => {
         download(a.project.plan.title, starter.save())
         close()
       }),
+      ...(starter.status === 'idle'
+        ? [
+            entry('打开已保存的操作', '导入应用存档。离线时只能使用文件内已有的素材。', () => {
+              close()
+              field.click()
+            }),
+          ]
+        : []),
       entry('查看计算依据', '检查物件、公式和约束。', showMath),
       el('p', '当前页面离线运行。重新打开会回到导出时的状态。', 'note'),
     )
@@ -1471,6 +1563,10 @@ function files() {
     )
   if (starter.status === 'idle')
     rows.push(
+      catalogueEntry(),
+      entry('打开摄影棚', '用物件间的实际距离试算布光，也可以从标定数据重新建模。', () =>
+        openData(opticsKit, '打开文件', '摄影棚声明'),
+      ),
       entry('打开本地文件', '可读应用存档、蓝图、数理计划及独立算例。', () => {
         close()
         field.click()
@@ -1521,6 +1617,7 @@ async function exportApp() {
 function jump() {
   sheet(
     'Forma 应用',
+    entry('日光摄影棚', '移动灯架，按实际距离重新求解，试试不同的优化目标。', './studio.html?optics'),
     entry('配载工作台', '用一段话配置户外作业规则，在二维和三维中完成同一任务。', './field.html'),
     entry('资产装配', '导入三维物件、拆装部件，检查换版前后的绑定。', './objects.html'),
     entry('客厅试摆', '试坐真实尺寸的沙发，找出挡路的靠垫。', './home.html'),
@@ -1680,6 +1777,12 @@ function init() {
         assessment: starter.shown.assessment,
         reading: starter.shown.reading,
         result: starter.shown.result,
+        boundLights: view.stage.boundLights,
+        lighting: view.stage.lighting,
+        modelFrame:
+          starter.shown.project.kind === 'script' && starter.shown.project.model
+            ? readModelFrame(starter.shown.project.model, starter.shown)
+            : undefined,
         receipts: structuredClone(journal),
         pending: starter.approval?.pending,
         figures: view.stage.characters(),

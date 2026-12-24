@@ -1,0 +1,532 @@
+{
+  "sdkSHA256": {
+    "baseline": "b33eca6559dfa1723819d2a463db54635c7913476c43a59851a57c3f96272c8b",
+    "first": "eb3f288e0fc78125c478d5c62e8a8e4f664ab66ac7b31183357d310b936e2db7",
+    "third": "87a04c0596266c9047e31bf7291600bf055f0e43fc0cac7dfe40dfd49a18ef13"
+  },
+  "files": [
+    {
+      "task": "XA",
+      "seconds": 281,
+      "product": [
+        {
+          "file": "app.mjs",
+          "bytes": 9256,
+          "nonBlankLines": 26,
+          "sha256": "d3d7dfa95a02ba4a0d450c90d970b7c9791fc61b479953cd8c79c9af6406130d"
+        },
+        {
+          "file": "page.html",
+          "bytes": 4533,
+          "nonBlankLines": 3,
+          "sha256": "1545b2c684a6d148af2085e234eaaef8dd0f2bd3e224e1362895ee297b069415"
+        }
+      ],
+      "declarations": [
+        {
+          "file": "initial-plan.json",
+          "bytes": 693,
+          "nonBlankLines": 47,
+          "sha256": "b69d7ad1715961b15f00403b78fc8b5a59b55ddf77f0aaf6016f23742a16cdd3"
+        }
+      ],
+      "pack": [
+        {
+          "file": "pack.mjs",
+          "bytes": 944,
+          "nonBlankLines": 10,
+          "sha256": "6909244d6eafb2a135af3ecf018ba58582e7d4c7d70ecefd72808bdde49a8438"
+        }
+      ],
+      "verify": [
+        {
+          "file": "verify.mjs",
+          "bytes": 4869,
+          "nonBlankLines": 19,
+          "sha256": "310b59e8e29c4e98795d3f2fa5a652cfa95c7c7e3913104dc6ce6cf24f141376"
+        }
+      ],
+      "html": {
+        "bytes": 675698,
+        "sha256": "b67e5b7d4c586ea8f8c8aaf98462482991eb3c2c3027e882eb12c89c0c48027c"
+      }
+    },
+    {
+      "task": "YA",
+      "seconds": 204,
+      "product": [
+        {
+          "file": "build.mjs",
+          "bytes": 962,
+          "nonBlankLines": 12,
+          "sha256": "d9d509495a1b2d4466013f7708036990cbdc950ce3195c7f797a8e00d6bc720f"
+        },
+        {
+          "file": "offline-patch.mjs",
+          "bytes": 839,
+          "nonBlankLines": 8,
+          "sha256": "fd545f6bb5a4f94c7078ef7b352a31a803d3db56a0b9f63d25780cfd21527790"
+        }
+      ],
+      "declarations": [
+        {
+          "file": "room.json",
+          "bytes": 2131,
+          "nonBlankLines": 20,
+          "sha256": "a6012d5e31dedd2f647ef04b04fd1e010db0e93d113e21645e7d20794c233b27"
+        }
+      ],
+      "pack": [],
+      "verify": [
+        {
+          "file": "verify.mjs",
+          "bytes": 2857,
+          "nonBlankLines": 17,
+          "sha256": "baf76f5c37fa972de18a8cca41a780d49da3682a1698163ad3d56c4b87bab2ba"
+        }
+      ],
+      "html": {
+        "bytes": 9766531,
+        "sha256": "b42954cd795f03fa2bb2e8bbc4dfacdd71e3f1888edc977e0a5345b55027efb0"
+      }
+    },
+    {
+      "task": "XB",
+      "seconds": 309,
+      "product": [
+        {
+          "file": "build.mjs",
+          "bytes": 1251,
+          "nonBlankLines": 11,
+          "sha256": "8276ec8a44d3a611b30def52ae05cf52b428a21866e9217273811ad6bfa16a9f"
+        },
+        {
+          "file": "offline-import.js",
+          "bytes": 670,
+          "nonBlankLines": 14,
+          "sha256": "d1acadee5281bc8158380c9c970999d1c20ed2a9232bd45a1b3eece4a28b34ce"
+        }
+      ],
+      "declarations": [
+        {
+          "file": "room.json",
+          "bytes": 4526,
+          "nonBlankLines": 243,
+          "sha256": "061d9bb7f1d64ce848b94b2a0c27d746ff29175c53336aa440222543664590f9"
+        }
+      ],
+      "pack": [
+        {
+          "file": "pack-delivery.mjs",
+          "bytes": 767,
+          "nonBlankLines": 10,
+          "sha256": "a01bb1ba8e54363c99261f67802478acaebd3e09d192519c9f3fa7b4ade10b95"
+        }
+      ],
+      "verify": [
+        {
+          "file": "verify.mjs",
+          "bytes": 4823,
+          "nonBlankLines": 26,
+          "sha256": "bb9d0d21a2153590488be4485aeb17374e10c1550f3a78d2f69623243acdced9"
+        }
+      ],
+      "html": {
+        "bytes": 9768330,
+        "sha256": "aec0b55448691222f99e3247e7ca8413011cbbadd2597f6a0d2adba20f8f7223"
+      }
+    },
+    {
+      "task": "YB",
+      "seconds": 235,
+      "product": [
+        {
+          "file": "client.mjs",
+          "bytes": 5026,
+          "nonBlankLines": 24,
+          "sha256": "07771bc8473c01e34df6289dc77cf15ac2fec8eae341b3e78e6a91238536c864"
+        },
+        {
+          "file": "domain.mjs",
+          "bytes": 3609,
+          "nonBlankLines": 25,
+          "sha256": "86669c4ade5a995b81eeae8f35944f7a96cd8bbf31ac70c6b436a717b99c4a24"
+        },
+        {
+          "file": "shell.html",
+          "bytes": 3464,
+          "nonBlankLines": 3,
+          "sha256": "93a7beb1c27bfb3b5b12c22d88cc454c483f5c5f076eff1a4f0167b7fdd98b3b"
+        }
+      ],
+      "declarations": [],
+      "pack": [
+        {
+          "file": "pack.mjs",
+          "bytes": 2067,
+          "nonBlankLines": 8,
+          "sha256": "39ff1637a638938e7b08f2ddbbd8e0a7a678f8f6f30759511953e86fe3f2e472"
+        },
+        {
+          "file": "graph.mjs",
+          "bytes": 734,
+          "nonBlankLines": 4,
+          "sha256": "8876d7e694a264b27f15067f708ed0dbdf8270d624e0f884ecaaee61a104600c"
+        }
+      ],
+      "verify": [
+        {
+          "file": "verify.mjs",
+          "bytes": 2465,
+          "nonBlankLines": 8,
+          "sha256": "be13b107c0fdcf897fbd77a0cd3ead21fc9e3fbd2432ccf2e45069a6ee6c1c18"
+        }
+      ],
+      "html": {
+        "bytes": 1703373,
+        "sha256": "ebf70c1ee2e78c78d96b08943af2334288a4dc30ee450b748acb8e4f54962564"
+      }
+    },
+    {
+      "task": "Z",
+      "seconds": 244,
+      "product": [
+        {
+          "file": "build.mjs",
+          "bytes": 1258,
+          "nonBlankLines": 15,
+          "sha256": "943021ab71ff0e30fa2d84958e92850e860e947a1ecb2ee36cd5b500460e892d"
+        }
+      ],
+      "declarations": [
+        {
+          "file": "room.json",
+          "bytes": 4187,
+          "nonBlankLines": 241,
+          "sha256": "68257739870d6e4f75c9fe372f0a5915d2c367de1a63c057dcd2838039223619"
+        }
+      ],
+      "pack": [],
+      "verify": [
+        {
+          "file": "verify.mjs",
+          "bytes": 3488,
+          "nonBlankLines": 20,
+          "sha256": "519b306ba0dceaa486f72e7ea1cee1f4ca0e2e147cf5b969e44dede55c9696a0"
+        }
+      ],
+      "html": {
+        "bytes": 9782146,
+        "sha256": "d4be1f353b7c563542ce010a75618ab69cd8cae9a4e21cbf76938a9ea0e5e990"
+      }
+    }
+  ],
+  "firstOffline": {
+    "XA": "8/8, application supplied its own renderer",
+    "YB": "no canvas, JS parse error in application packaging",
+    "YA": "no canvas, inline HTML tokenizer issue",
+    "XB": "no canvas, inline HTML tokenizer issue",
+    "Z": {
+      "complete": true,
+      "frozen": true,
+      "checks": [
+        {
+          "distance": 2,
+          "limit": 24,
+          "feasible": 31,
+          "score": 12,
+          "auto": null,
+          "status": "preview",
+          "shown": 12
+        },
+        {
+          "distance": 2,
+          "limit": 24,
+          "feasible": 31,
+          "score": 12,
+          "auto": null,
+          "status": "preview",
+          "shown": 12
+        },
+        {
+          "distance": 2.989999769789046,
+          "limit": 24,
+          "feasible": 20,
+          "score": 8,
+          "auto": null,
+          "status": "preview",
+          "shown": 8
+        },
+        {
+          "distance": 2.989999769789046,
+          "limit": 0,
+          "feasible": 0,
+          "score": null,
+          "auto": null,
+          "status": "idle",
+          "shown": 1
+        },
+        {
+          "distance": 2.989999769789046,
+          "limit": 24,
+          "feasible": 20,
+          "score": 8,
+          "auto": null,
+          "status": "preview",
+          "shown": 8
+        }
+      ],
+      "errors": []
+    }
+  },
+  "regressions": {
+    "A": {
+      "id": "A",
+      "steps": [
+        "offline start, GPU canvas",
+        "initial optimum",
+        "cancel",
+        "two writes, one undo",
+        "move first physical object, recompute",
+        "move second physical object",
+        "no proposal at target 25 or available capacity 1",
+        "offline save, reload and reopen"
+      ],
+      "errors": [],
+      "network": [],
+      "observations": [
+        {
+          "expected": {
+            "distances": [
+              2,
+              2
+            ],
+            "cap": 22,
+            "lower": 0,
+            "best": 14,
+            "feasible": 114
+          },
+          "status": "preview",
+          "revision": 0,
+          "displayed": 14,
+          "feasible": 114
+        },
+        {
+          "expected": {
+            "distances": [
+              2,
+              2
+            ],
+            "cap": 22,
+            "lower": 0,
+            "best": 14,
+            "feasible": 114
+          },
+          "status": "preview",
+          "revision": 0,
+          "displayed": 14,
+          "feasible": 114
+        },
+        {
+          "expected": {
+            "distances": [
+              1.1800002694480902,
+              2
+            ],
+            "cap": 22,
+            "lower": 0,
+            "best": 15,
+            "feasible": 124
+          },
+          "status": "preview",
+          "revision": 3,
+          "displayed": 15,
+          "feasible": 124
+        },
+        {
+          "expected": {
+            "distances": [
+              1.1800002694480902,
+              1.279999639987207
+            ],
+            "cap": 22,
+            "lower": 25,
+            "best": null,
+            "feasible": 0
+          },
+          "status": "idle",
+          "revision": 6,
+          "displayed": 15,
+          "feasible": 0
+        },
+        {
+          "expected": {
+            "distances": [
+              1.1800002694480902,
+              1.279999639987207
+            ],
+            "cap": 1,
+            "lower": 0,
+            "best": null,
+            "feasible": 0
+          },
+          "status": "idle",
+          "revision": 8,
+          "displayed": 15,
+          "feasible": 0
+        }
+      ],
+      "complete": true
+    },
+    "B": {
+      "id": "B",
+      "steps": [
+        "offline start, GPU canvas",
+        "initial optimum",
+        "cancel",
+        "two writes, one undo",
+        "move first physical object, recompute",
+        "move second physical object",
+        "no proposal at target 25 or available capacity 1",
+        "offline save, reload and reopen"
+      ],
+      "errors": [],
+      "network": [],
+      "observations": [
+        {
+          "expected": {
+            "distances": [
+              2,
+              2
+            ],
+            "cap": 22,
+            "lower": 0,
+            "best": 14,
+            "feasible": 114
+          },
+          "status": "preview",
+          "revision": 0,
+          "displayed": 14,
+          "feasible": 114
+        },
+        {
+          "expected": {
+            "distances": [
+              2,
+              2
+            ],
+            "cap": 22,
+            "lower": 0,
+            "best": 14,
+            "feasible": 114
+          },
+          "status": "preview",
+          "revision": 0,
+          "displayed": 14,
+          "feasible": 114
+        },
+        {
+          "expected": {
+            "distances": [
+              1.1799999237920114,
+              2
+            ],
+            "cap": 22,
+            "lower": 0,
+            "best": 15,
+            "feasible": 124
+          },
+          "status": "preview",
+          "revision": 3,
+          "displayed": 15,
+          "feasible": 124
+        },
+        {
+          "expected": {
+            "distances": [
+              1.1799999237920114,
+              1.2799998816981122
+            ],
+            "cap": 22,
+            "lower": 25,
+            "best": null,
+            "feasible": 0
+          },
+          "status": "idle",
+          "revision": 6,
+          "displayed": 15,
+          "feasible": 0
+        },
+        {
+          "expected": {
+            "distances": [
+              1.1799999237920114,
+              1.2799998816981122
+            ],
+            "cap": 1,
+            "lower": 0,
+            "best": null,
+            "feasible": 0
+          },
+          "status": "idle",
+          "revision": 8,
+          "displayed": 15,
+          "feasible": 0
+        }
+      ],
+      "complete": true
+    },
+    "Z": {
+      "complete": true,
+      "frozen": false,
+      "checks": [
+        {
+          "distance": 2,
+          "limit": 24,
+          "feasible": 31,
+          "score": 12,
+          "auto": "最高可达 12 件",
+          "status": "preview",
+          "shown": 12
+        },
+        {
+          "distance": 2,
+          "limit": 24,
+          "feasible": 31,
+          "score": 12,
+          "auto": "最高可达 12 件",
+          "status": "preview",
+          "shown": 12
+        },
+        {
+          "distance": 2.989999769789046,
+          "limit": 24,
+          "feasible": 20,
+          "score": 8,
+          "auto": "最高可达 8 件",
+          "status": "preview",
+          "shown": 8
+        },
+        {
+          "distance": 2.989999769789046,
+          "limit": 0,
+          "feasible": 0,
+          "score": null,
+          "auto": "当前条件无解",
+          "status": "idle",
+          "shown": 1
+        },
+        {
+          "distance": 2.989999769789046,
+          "limit": 24,
+          "feasible": 20,
+          "score": 8,
+          "auto": "最高可达 8 件",
+          "status": "preview",
+          "shown": 8
+        }
+      ],
+      "errors": []
+    }
+  }
+}
