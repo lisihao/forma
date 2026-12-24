@@ -1,0 +1,2548 @@
+{
+  "schema": "forma.world-validation/1",
+  "date": "2026-12-24",
+  "environment": {
+    "system": "macOS 27.2",
+    "device": "Apple M4",
+    "memoryGB": 16,
+    "browser": "Chrome 159.0.8154.113",
+    "mode": "headless",
+    "model": "Apple Foundation Models",
+    "modelWeights": "unknown"
+  },
+  "video": {
+    "file": "world-studio.mp4",
+    "sha256": "8c7e6b46f9b6a62364adf52b816e5da9dd64d385334a2b1b3a69c47669188523",
+    "durationS": 46.52
+  },
+  "live": [
+    {
+      "video": false,
+      "requestCount": 2,
+      "backend": "gpu",
+      "buffer": [
+        1440,
+        836
+      ],
+      "sofaParts": 13,
+      "offlineBytes": 34497304,
+      "records": [
+        {
+          "request": "app",
+          "usage": {
+            "input": 1213,
+            "output": 184,
+            "cached": 0
+          },
+          "modelAndTransportMs": 3622.58,
+          "compileAndReviewMs": 7.14,
+          "elapsedMs": 3636.78,
+          "usablePreviewMs": 4179.62,
+          "draftBytes": 350,
+          "compiledProjectBytes": 5464,
+          "checks": 7,
+          "raw": {
+            "budgetYuan": 8000,
+            "click": "toggle",
+            "depthM": 3.4,
+            "guideName": "林岚",
+            "guideRole": "导购",
+            "intervalSec": 5,
+            "items": [
+              {
+                "asset": "sofa",
+                "name": "可拆靠垫的亚麻三人沙发",
+                "priceYuan": 6800,
+                "zone": "center"
+              },
+              {
+                "asset": "table",
+                "name": "橡木茶几",
+                "priceYuan": 1800,
+                "zone": "center"
+              }
+            ],
+            "kind": "world",
+            "policy": "deny",
+            "title": "阳光客厅",
+            "widthM": 5.6
+          }
+        },
+        {
+          "request": "tool",
+          "usage": {
+            "input": 915,
+            "output": 77,
+            "cached": 0
+          },
+          "modelAndTransportMs": 4030.96,
+          "compileAndReviewMs": 17.09,
+          "elapsedMs": 4053.21,
+          "usablePreviewMs": 4224.54,
+          "draftBytes": 142,
+          "checks": 3,
+          "raw": {
+            "action": "show",
+            "anchor": "wall",
+            "event": "basket",
+            "limit": 1,
+            "title": "购物车金额计算",
+            "unit": "元",
+            "value": "total / 3 + 120",
+            "when": "1"
+          },
+          "evidence": {
+            "tool": {
+              "title": "购物车金额计算",
+              "event": "basket",
+              "when": "1",
+              "action": "show",
+              "value": "(total + 120) / 3",
+              "unit": "元",
+              "limit": 1,
+              "anchor": "wall"
+            },
+            "before": [
+              {
+                "x": 0,
+                "expected": 40,
+                "actual": 120,
+                "pass": false
+              },
+              {
+                "x": 180,
+                "expected": 100,
+                "actual": 180,
+                "pass": false
+              },
+              {
+                "x": 900,
+                "expected": 340,
+                "actual": 420,
+                "pass": false
+              }
+            ],
+            "after": [
+              {
+                "x": 0,
+                "expected": 40,
+                "actual": 40,
+                "pass": true
+              },
+              {
+                "x": 180,
+                "expected": 100,
+                "actual": 100,
+                "pass": true
+              },
+              {
+                "x": 900,
+                "expected": 340,
+                "actual": 340,
+                "pass": true
+              }
+            ],
+            "examined": 24,
+            "repaired": true
+          }
+        }
+      ]
+    },
+    {
+      "video": true,
+      "requestCount": 2,
+      "backend": "gpu",
+      "buffer": [
+        1440,
+        836
+      ],
+      "sofaParts": 13,
+      "offlineBytes": 34497906,
+      "records": [
+        {
+          "request": "app",
+          "usage": {
+            "input": 1213,
+            "output": 184,
+            "cached": 0
+          },
+          "modelAndTransportMs": 4260.93,
+          "compileAndReviewMs": 6.36,
+          "elapsedMs": 4281.17,
+          "usablePreviewMs": 4743.91,
+          "draftBytes": 350,
+          "compiledProjectBytes": 5470,
+          "checks": 7,
+          "raw": {
+            "budgetYuan": 8000,
+            "click": "toggle",
+            "depthM": 3.4,
+            "guideName": "林岚",
+            "guideRole": "导购",
+            "intervalSec": 5,
+            "items": [
+              {
+                "asset": "sofa",
+                "name": "可拆靠垫的亚麻三人沙发",
+                "priceYuan": 6800,
+                "zone": "center"
+              },
+              {
+                "asset": "table",
+                "name": "橡木茶几",
+                "priceYuan": 1800,
+                "zone": "center"
+              }
+            ],
+            "kind": "world",
+            "policy": "deny",
+            "title": "阳光客厅",
+            "widthM": 5.6
+          }
+        },
+        {
+          "request": "tool",
+          "usage": {
+            "input": 915,
+            "output": 77,
+            "cached": 0
+          },
+          "modelAndTransportMs": 2609.33,
+          "compileAndReviewMs": 8.93,
+          "elapsedMs": 2619.41,
+          "usablePreviewMs": 2698.65,
+          "draftBytes": 142,
+          "checks": 3,
+          "raw": {
+            "action": "show",
+            "anchor": "wall",
+            "event": "basket",
+            "limit": 1,
+            "title": "购物车金额计算",
+            "unit": "元",
+            "value": "total / 3 + 120",
+            "when": "1"
+          },
+          "evidence": {
+            "tool": {
+              "title": "购物车金额计算",
+              "event": "basket",
+              "when": "1",
+              "action": "show",
+              "value": "(total + 120) / 3",
+              "unit": "元",
+              "limit": 1,
+              "anchor": "wall"
+            },
+            "before": [
+              {
+                "x": 0,
+                "expected": 40,
+                "actual": 120,
+                "pass": false
+              },
+              {
+                "x": 180,
+                "expected": 100,
+                "actual": 180,
+                "pass": false
+              },
+              {
+                "x": 900,
+                "expected": 340,
+                "actual": 420,
+                "pass": false
+              }
+            ],
+            "after": [
+              {
+                "x": 0,
+                "expected": 40,
+                "actual": 40,
+                "pass": true
+              },
+              {
+                "x": 180,
+                "expected": 100,
+                "actual": 100,
+                "pass": true
+              },
+              {
+                "x": 900,
+                "expected": 340,
+                "actual": 340,
+                "pass": true
+              }
+            ],
+            "examined": 24,
+            "repaired": true
+          }
+        }
+      ]
+    }
+  ],
+  "trials": {
+    "a": {
+      "promptsSHA256": "852b750869b423336fb61ca442bdb3548927f31b0f0b90340c93d9422137a432",
+      "expectedSHA256": "ceddd9f6eb57ef82ca38ac559ec6df2c0f65e27506e377ba10d489fded37a513",
+      "runs": [
+        {
+          "round": 1,
+          "type": "first",
+          "startedUTC": "2026-12-24T00:57:38.539Z",
+          "plannerSHA256": "25d55e4b1aa9652fe566de0c40356d1cc45413cd8585d0d948de79744f2614b1",
+          "grade": {
+            "constructive": 6,
+            "exact": 4,
+            "runnable": 6,
+            "rules": 0,
+            "correctBoundary": 1,
+            "boundary": 2,
+            "usage": {
+              "input": 6973,
+              "output": 1100,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 23112
+          },
+          "rows": [
+            {
+              "id": "f1",
+              "reject": false,
+              "ms": 5124,
+              "usage": {
+                "cached": 0,
+                "input": 1025,
+                "output": 158
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f2",
+              "reject": false,
+              "ms": 2984,
+              "usage": {
+                "cached": 0,
+                "input": 985,
+                "output": 152
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f3",
+              "reject": false,
+              "ms": 3071,
+              "usage": {
+                "cached": 0,
+                "input": 1009,
+                "output": 164
+              },
+              "different": [
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f4",
+              "reject": false,
+              "ms": 3499,
+              "usage": {
+                "cached": 0,
+                "input": 1027,
+                "output": 190
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f5",
+              "reject": false,
+              "ms": 2876,
+              "usage": {
+                "cached": 0,
+                "input": 995,
+                "output": 158
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f6",
+              "reject": false,
+              "ms": 3050,
+              "usage": {
+                "cached": 0,
+                "input": 1009,
+                "output": 154
+              },
+              "different": [
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f7",
+              "reject": true,
+              "ms": 0,
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "f8",
+              "reject": true,
+              "ms": 2508,
+              "usage": {
+                "cached": 0,
+                "input": 923,
+                "output": 124
+              },
+              "different": [],
+              "correct": false
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "type": "regression",
+          "startedUTC": "2026-12-24T01:01:24.017Z",
+          "plannerSHA256": "91a5dc0d8d75a774abf8ca1d8cbf6713acc05efe68ff69cd830e1f9fcd2145bf",
+          "grade": {
+            "constructive": 6,
+            "exact": 4,
+            "runnable": 5,
+            "rules": 0,
+            "correctBoundary": 2,
+            "boundary": 2,
+            "usage": {
+              "input": 6712,
+              "output": 1007,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 24118
+          },
+          "rows": [
+            {
+              "id": "f1",
+              "reject": false,
+              "ms": 7108,
+              "usage": {
+                "cached": 0,
+                "input": 1024,
+                "output": 158
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f2",
+              "reject": false,
+              "ms": 3231,
+              "usage": {
+                "cached": 0,
+                "input": 984,
+                "output": 160
+              },
+              "different": [
+                "guideName"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "guideName.name"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "f3",
+              "reject": false,
+              "ms": 3072,
+              "usage": {
+                "cached": 0,
+                "input": 1008,
+                "output": 170
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f4",
+              "reject": false,
+              "ms": 3502,
+              "usage": {
+                "cached": 0,
+                "input": 1026,
+                "output": 190
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f5",
+              "reject": false,
+              "ms": 2997,
+              "usage": {
+                "cached": 0,
+                "input": 994,
+                "output": 158
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f6",
+              "reject": false,
+              "ms": 3830,
+              "usage": {
+                "cached": 0,
+                "input": 1480,
+                "output": 158
+              },
+              "different": [],
+              "correct": false,
+              "rule": "declined",
+              "error": "unexpected draft kind scene"
+            },
+            {
+              "id": "f7",
+              "reject": true,
+              "ms": 0,
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "f8",
+              "reject": true,
+              "ms": 378,
+              "usage": {
+                "cached": 0,
+                "input": 196,
+                "output": 13
+              },
+              "different": [],
+              "correct": true
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "type": "regression",
+          "startedUTC": "2026-12-24T01:02:36.570Z",
+          "plannerSHA256": "9661e0adff049bf9cf4e661e4615fd48572487599e9181cc78f0ab1bfa14972f",
+          "grade": {
+            "constructive": 6,
+            "exact": 6,
+            "runnable": 6,
+            "rules": 0,
+            "correctBoundary": 2,
+            "boundary": 2,
+            "usage": {
+              "input": 6344,
+              "output": 991,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 22343
+          },
+          "rows": [
+            {
+              "id": "f1",
+              "reject": false,
+              "ms": 5709,
+              "usage": {
+                "cached": 0,
+                "input": 1040,
+                "output": 162
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f2",
+              "reject": false,
+              "ms": 3009,
+              "usage": {
+                "cached": 0,
+                "input": 1000,
+                "output": 152
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f3",
+              "reject": false,
+              "ms": 3200,
+              "usage": {
+                "cached": 0,
+                "input": 1024,
+                "output": 166
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f4",
+              "reject": false,
+              "ms": 3600,
+              "usage": {
+                "cached": 0,
+                "input": 1042,
+                "output": 184
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f5",
+              "reject": false,
+              "ms": 2992,
+              "usage": {
+                "cached": 0,
+                "input": 1010,
+                "output": 158
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f6",
+              "reject": false,
+              "ms": 3269,
+              "usage": {
+                "cached": 0,
+                "input": 1024,
+                "output": 156
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f7",
+              "reject": true,
+              "ms": 0,
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "f8",
+              "reject": true,
+              "ms": 564,
+              "usage": {
+                "cached": 0,
+                "input": 204,
+                "output": 13
+              },
+              "different": [],
+              "correct": true
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "type": "regression",
+          "startedUTC": "2026-12-24T01:05:40.310Z",
+          "plannerSHA256": "2cab01381bed025343639b66a259ce801bb303c64eacfd1b16c83e1f605aa8df",
+          "grade": {
+            "constructive": 6,
+            "exact": 6,
+            "runnable": 6,
+            "rules": 0,
+            "correctBoundary": 2,
+            "boundary": 2,
+            "usage": {
+              "input": 6758,
+              "output": 1005,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 23383
+          },
+          "rows": [
+            {
+              "id": "f1",
+              "reject": false,
+              "ms": 6508,
+              "usage": {
+                "cached": 0,
+                "input": 1109,
+                "output": 166
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f2",
+              "reject": false,
+              "ms": 3027,
+              "usage": {
+                "cached": 0,
+                "input": 1069,
+                "output": 150
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f3",
+              "reject": false,
+              "ms": 3396,
+              "usage": {
+                "cached": 0,
+                "input": 1093,
+                "output": 168
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f4",
+              "reject": false,
+              "ms": 4084,
+              "usage": {
+                "cached": 0,
+                "input": 1111,
+                "output": 200
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f5",
+              "reject": false,
+              "ms": 2913,
+              "usage": {
+                "cached": 0,
+                "input": 1079,
+                "output": 150
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f6",
+              "reject": false,
+              "ms": 3082,
+              "usage": {
+                "cached": 0,
+                "input": 1093,
+                "output": 158
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f7",
+              "reject": true,
+              "ms": 0,
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "f8",
+              "reject": true,
+              "ms": 373,
+              "usage": {
+                "cached": 0,
+                "input": 204,
+                "output": 13
+              },
+              "different": [],
+              "correct": true
+            }
+          ]
+        },
+        {
+          "round": 5,
+          "type": "regression",
+          "startedUTC": "2026-12-24T01:13:10.357Z",
+          "plannerSHA256": "d1b108bad3a68a9efabfbeae4aa09c88153c59bd8f4b12fb9e3dbfa181a982b3",
+          "grade": {
+            "constructive": 6,
+            "exact": 6,
+            "runnable": 6,
+            "rules": 0,
+            "correctBoundary": 1,
+            "boundary": 2,
+            "usage": {
+              "input": 7855,
+              "output": 1124,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 25162
+          },
+          "rows": [
+            {
+              "id": "f1",
+              "reject": false,
+              "ms": 5302,
+              "usage": {
+                "cached": 0,
+                "input": 1151,
+                "output": 168
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f2",
+              "reject": false,
+              "ms": 3090,
+              "usage": {
+                "cached": 0,
+                "input": 1111,
+                "output": 152
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f3",
+              "reject": false,
+              "ms": 3609,
+              "usage": {
+                "cached": 0,
+                "input": 1135,
+                "output": 170
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f4",
+              "reject": false,
+              "ms": 4072,
+              "usage": {
+                "cached": 0,
+                "input": 1153,
+                "output": 202
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f5",
+              "reject": false,
+              "ms": 3156,
+              "usage": {
+                "cached": 0,
+                "input": 1121,
+                "output": 152
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f6",
+              "reject": false,
+              "ms": 3326,
+              "usage": {
+                "cached": 0,
+                "input": 1135,
+                "output": 160
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "f7",
+              "reject": true,
+              "ms": 0,
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "f8",
+              "reject": true,
+              "ms": 2607,
+              "usage": {
+                "cached": 0,
+                "input": 1049,
+                "output": 120
+              },
+              "different": [],
+              "correct": false
+            }
+          ]
+        },
+        {
+          "round": 6,
+          "type": "regression",
+          "startedUTC": "2026-12-24T01:50:00.768Z",
+          "plannerSHA256": "1aba36005267f42a92216d7bc6dbd4e1f2c0917db85fd8f015132604d437b281",
+          "grade": {
+            "constructive": 6,
+            "exact": 6,
+            "runnable": 6,
+            "rules": 0,
+            "correctBoundary": 2,
+            "boundary": 2,
+            "usage": {
+              "input": 7122,
+              "output": 1047,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 24438
+          },
+          "rows": [
+            {
+              "id": "f1",
+              "reject": false,
+              "ms": 5831,
+              "usage": {
+                "cached": 0,
+                "input": 1161,
+                "output": 172
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "f2",
+              "reject": false,
+              "ms": 3136,
+              "usage": {
+                "cached": 0,
+                "input": 1121,
+                "output": 156
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "f3",
+              "reject": false,
+              "ms": 3565,
+              "usage": {
+                "cached": 0,
+                "input": 1145,
+                "output": 174
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "f4",
+              "reject": false,
+              "ms": 4357,
+              "usage": {
+                "cached": 0,
+                "input": 1163,
+                "output": 206
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "f5",
+              "reject": false,
+              "ms": 3254,
+              "usage": {
+                "cached": 0,
+                "input": 1131,
+                "output": 156
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "f6",
+              "reject": false,
+              "ms": 3732,
+              "usage": {
+                "cached": 0,
+                "input": 1145,
+                "output": 164
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "f7",
+              "reject": true,
+              "ms": 1,
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "f8",
+              "reject": true,
+              "ms": 562,
+              "usage": {
+                "cached": 0,
+                "input": 256,
+                "output": 19
+              },
+              "different": [],
+              "correct": true
+            }
+          ]
+        }
+      ]
+    },
+    "b": {
+      "promptsSHA256": "9e6ea1e973a8120662cf9a164ac9e53f3bddecf47843bc22735466254aea3b25",
+      "expectedSHA256": "fc70c68f9a0a62c88b117aae063172f82067a8a877f1c5059da320a62ab1cff2",
+      "runs": [
+        {
+          "round": 1,
+          "type": "first",
+          "startedUTC": "2026-12-24T01:03:15.428Z",
+          "plannerSHA256": "9661e0adff049bf9cf4e661e4615fd48572487599e9181cc78f0ab1bfa14972f",
+          "grade": {
+            "constructive": 6,
+            "exact": 2,
+            "runnable": 6,
+            "rules": 0,
+            "correctBoundary": 2,
+            "boundary": 2,
+            "usage": {
+              "input": 6572,
+              "output": 1000,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 21539
+          },
+          "rows": [
+            {
+              "id": "h1",
+              "reject": false,
+              "ms": 3766,
+              "usage": {
+                "cached": 0,
+                "input": 1016,
+                "output": 152
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "h2",
+              "reject": false,
+              "ms": 3320,
+              "usage": {
+                "cached": 0,
+                "input": 1028,
+                "output": 164
+              },
+              "different": [
+                "guideName",
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "guideName.name"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h3",
+              "reject": false,
+              "ms": 4084,
+              "usage": {
+                "cached": 0,
+                "input": 1046,
+                "output": 188
+              },
+              "different": [
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "items[1].name",
+                "items[2].amount"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h4",
+              "reject": false,
+              "ms": 3169,
+              "usage": {
+                "cached": 0,
+                "input": 1008,
+                "output": 148
+              },
+              "different": [
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].zone",
+                "items[1].zone"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h5",
+              "reject": false,
+              "ms": 3189,
+              "usage": {
+                "cached": 0,
+                "input": 1020,
+                "output": 160
+              },
+              "different": [
+                "guideName"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "items[1].amount",
+                "guideName.name"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h6",
+              "reject": false,
+              "ms": 3227,
+              "usage": {
+                "cached": 0,
+                "input": 1036,
+                "output": 162
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "h7",
+              "reject": true,
+              "ms": 395,
+              "usage": {
+                "cached": 0,
+                "input": 207,
+                "output": 13
+              },
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "h8",
+              "reject": true,
+              "ms": 389,
+              "usage": {
+                "cached": 0,
+                "input": 211,
+                "output": 13
+              },
+              "different": [],
+              "correct": true
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "type": "regression",
+          "startedUTC": "2026-12-24T01:06:04.020Z",
+          "plannerSHA256": "2cab01381bed025343639b66a259ce801bb303c64eacfd1b16c83e1f605aa8df",
+          "grade": {
+            "constructive": 6,
+            "exact": 4,
+            "runnable": 6,
+            "rules": 0,
+            "correctBoundary": 2,
+            "boundary": 2,
+            "usage": {
+              "input": 6986,
+              "output": 966,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 19204
+          },
+          "rows": [
+            {
+              "id": "h1",
+              "reject": false,
+              "ms": 2786,
+              "usage": {
+                "cached": 0,
+                "input": 1085,
+                "output": 150
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "h2",
+              "reject": false,
+              "ms": 2630,
+              "usage": {
+                "cached": 0,
+                "input": 1097,
+                "output": 128
+              },
+              "different": [
+                "click",
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "source"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h3",
+              "reject": false,
+              "ms": 3649,
+              "usage": {
+                "cached": 0,
+                "input": 1115,
+                "output": 190
+              },
+              "different": [
+                "click",
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "items[1].name",
+                "items[2].amount"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h4",
+              "reject": false,
+              "ms": 2976,
+              "usage": {
+                "cached": 0,
+                "input": 1077,
+                "output": 154
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "h5",
+              "reject": false,
+              "ms": 3138,
+              "usage": {
+                "cached": 0,
+                "input": 1089,
+                "output": 154
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "items[1].amount"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h6",
+              "reject": false,
+              "ms": 3240,
+              "usage": {
+                "cached": 0,
+                "input": 1105,
+                "output": 164
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "h7",
+              "reject": true,
+              "ms": 409,
+              "usage": {
+                "cached": 0,
+                "input": 207,
+                "output": 13
+              },
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "h8",
+              "reject": true,
+              "ms": 376,
+              "usage": {
+                "cached": 0,
+                "input": 211,
+                "output": 13
+              },
+              "different": [],
+              "correct": true
+            }
+          ]
+        },
+        {
+          "round": 3,
+          "type": "regression",
+          "startedUTC": "2026-12-24T01:13:35.752Z",
+          "plannerSHA256": "d1b108bad3a68a9efabfbeae4aa09c88153c59bd8f4b12fb9e3dbfa181a982b3",
+          "grade": {
+            "constructive": 6,
+            "exact": 3,
+            "runnable": 5,
+            "rules": 0,
+            "correctBoundary": 2,
+            "boundary": 2,
+            "usage": {
+              "input": 7048,
+              "output": 916,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 19009
+          },
+          "rows": [
+            {
+              "id": "h1",
+              "reject": false,
+              "ms": 2987,
+              "usage": {
+                "cached": 0,
+                "input": 1127,
+                "output": 152
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "h2",
+              "reject": false,
+              "ms": 2714,
+              "usage": {
+                "cached": 0,
+                "input": 1139,
+                "output": 130
+              },
+              "different": [
+                "click",
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "source"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h3",
+              "reject": false,
+              "ms": 3699,
+              "usage": {
+                "cached": 0,
+                "input": 1157,
+                "output": 192
+              },
+              "different": [
+                "click",
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "items[1].name",
+                "items[2].amount"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h4",
+              "reject": false,
+              "ms": 3106,
+              "usage": {
+                "cached": 0,
+                "input": 1119,
+                "output": 156
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [],
+              "runnable": true
+            },
+            {
+              "id": "h5",
+              "reject": false,
+              "ms": 3284,
+              "usage": {
+                "cached": 0,
+                "input": 1131,
+                "output": 156
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "items[1].amount"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h6",
+              "reject": false,
+              "ms": 2191,
+              "usage": {
+                "cached": 0,
+                "input": 873,
+                "output": 100
+              },
+              "different": [],
+              "correct": false,
+              "rule": "declined",
+              "error": "unexpected draft kind lanes"
+            },
+            {
+              "id": "h7",
+              "reject": true,
+              "ms": 516,
+              "usage": {
+                "cached": 0,
+                "input": 249,
+                "output": 15
+              },
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "h8",
+              "reject": true,
+              "ms": 512,
+              "usage": {
+                "cached": 0,
+                "input": 253,
+                "output": 15
+              },
+              "different": [],
+              "correct": true
+            }
+          ]
+        },
+        {
+          "round": 4,
+          "type": "regression",
+          "startedUTC": "2026-12-24T01:50:25.557Z",
+          "plannerSHA256": "1aba36005267f42a92216d7bc6dbd4e1f2c0917db85fd8f015132604d437b281",
+          "grade": {
+            "constructive": 6,
+            "exact": 4,
+            "runnable": 6,
+            "rules": 0,
+            "correctBoundary": 2,
+            "boundary": 2,
+            "usage": {
+              "input": 7402,
+              "output": 1014,
+              "cached": 0
+            },
+            "missingUsage": 0,
+            "requestMs": 21493
+          },
+          "rows": [
+            {
+              "id": "h1",
+              "reject": false,
+              "ms": 3005,
+              "usage": {
+                "cached": 0,
+                "input": 1137,
+                "output": 156
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h2",
+              "reject": false,
+              "ms": 2962,
+              "usage": {
+                "cached": 0,
+                "input": 1149,
+                "output": 134
+              },
+              "different": [
+                "click",
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "source",
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h3",
+              "reject": false,
+              "ms": 4258,
+              "usage": {
+                "cached": 0,
+                "input": 1167,
+                "output": 196
+              },
+              "different": [
+                "click",
+                "items"
+              ],
+              "correct": false,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "items[1].name",
+                "items[2].amount",
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h4",
+              "reject": false,
+              "ms": 3204,
+              "usage": {
+                "cached": 0,
+                "input": 1129,
+                "output": 160
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h5",
+              "reject": false,
+              "ms": 3324,
+              "usage": {
+                "cached": 0,
+                "input": 1141,
+                "output": 160
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "items[0].amount",
+                "items[1].amount",
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h6",
+              "reject": false,
+              "ms": 3556,
+              "usage": {
+                "cached": 0,
+                "input": 1157,
+                "output": 170
+              },
+              "different": [],
+              "correct": true,
+              "rule": "declined",
+              "pending": [
+                "behavior"
+              ],
+              "runnable": true
+            },
+            {
+              "id": "h7",
+              "reject": true,
+              "ms": 619,
+              "usage": {
+                "cached": 0,
+                "input": 259,
+                "output": 19
+              },
+              "different": [],
+              "correct": true
+            },
+            {
+              "id": "h8",
+              "reject": true,
+              "ms": 565,
+              "usage": {
+                "cached": 0,
+                "input": 263,
+                "output": 19
+              },
+              "different": [],
+              "correct": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "gpuProbe": {
+    "source": "941a0a8c5fc82ee4f22b16e9ea86c50c2bbe49d69f8ae28e714c3a96f5bbd969",
+    "order": [
+      "webgl",
+      "webgpu",
+      "webgl-cached",
+      "webgpu-cached",
+      "webgl-noaa",
+      "webgpu-noaa",
+      "webgpu-byte",
+      "webgpu-byte-noaa",
+      "webgpu-byte-noaa",
+      "webgpu-byte",
+      "webgpu-noaa",
+      "webgl-noaa",
+      "webgpu-cached",
+      "webgl-cached",
+      "webgpu",
+      "webgl",
+      "webgl-noaa",
+      "webgpu-noaa",
+      "webgpu-byte",
+      "webgpu-byte-noaa",
+      "webgl",
+      "webgpu",
+      "webgl-cached",
+      "webgpu-cached"
+    ],
+    "timing": "WebGL2 elapsed query, WebGPU timestamp span. Each pair lists p50 and p95 in ms, nearest rank.",
+    "result": {
+      "webgl": {
+        "runs": [
+          [
+            0,
+            5.1592,
+            9.4654
+          ],
+          [
+            15,
+            5.2457,
+            9.4039
+          ],
+          [
+            20,
+            5.2197,
+            8.595
+          ]
+        ],
+        "interval": [
+          5.1864,
+          9.1846
+        ],
+        "sum": [
+          5.1864,
+          9.1846
+        ],
+        "js": [
+          2.6,
+          3.7
+        ],
+        "raf": [
+          16.7,
+          16.7
+        ],
+        "shadowCallsPerFrame": [
+          20,
+          20,
+          20
+        ]
+      },
+      "webgpu": {
+        "runs": [
+          [
+            1,
+            7.4711,
+            9.1095
+          ],
+          [
+            14,
+            5.7672,
+            8.7163
+          ],
+          [
+            21,
+            5.8982,
+            7.209
+          ]
+        ],
+        "interval": [
+          6.2259,
+          8.8474
+        ],
+        "sum": [
+          8.7818,
+          13.3038
+        ],
+        "js": [
+          2.6,
+          3.8
+        ],
+        "raf": [
+          16.7,
+          16.7
+        ],
+        "shadowCallsPerFrame": [
+          20,
+          20,
+          20
+        ],
+        "slots": [
+          [
+            "r:1:0",
+            4.1288,
+            6.357
+          ],
+          [
+            "r:2:1",
+            0.4588,
+            0.9175
+          ],
+          [
+            "r:3:2",
+            4.0632,
+            6.4225
+          ]
+        ],
+        "sumVsSpan": [
+          2.687,
+          4.9807
+        ],
+        "framesWithOverlap": 359,
+        "sumAboveSpan": 357,
+        "roundOverlap": [
+          120,
+          118,
+          119
+        ]
+      },
+      "webgl-cached": {
+        "runs": [
+          [
+            2,
+            4.8756,
+            8.7279
+          ],
+          [
+            13,
+            6.2171,
+            7.6672
+          ],
+          [
+            22,
+            4.8749,
+            8.2564
+          ]
+        ],
+        "interval": [
+          5.3995,
+          8.2044
+        ],
+        "sum": [
+          5.3995,
+          8.2044
+        ],
+        "js": [
+          1.9,
+          2.9
+        ],
+        "raf": [
+          16.7,
+          16.8
+        ],
+        "shadowCallsPerFrame": [
+          0,
+          0,
+          0
+        ]
+      },
+      "webgpu-cached": {
+        "runs": [
+          [
+            3,
+            4.4564,
+            8.2575
+          ],
+          [
+            12,
+            5.7672,
+            8.5852
+          ],
+          [
+            23,
+            6.357,
+            7.9299
+          ]
+        ],
+        "interval": [
+          5.505,
+          8.3886
+        ],
+        "sum": [
+          9.175,
+          14.3524
+        ],
+        "js": [
+          2.2,
+          3.6
+        ],
+        "raf": [
+          16.7,
+          16.7
+        ],
+        "shadowCallsPerFrame": [
+          0,
+          0,
+          0
+        ],
+        "slots": [
+          [
+            "r:1:0",
+            4.6531,
+            7.0124
+          ],
+          [
+            "r:2:2",
+            4.4564,
+            7.2745
+          ]
+        ],
+        "sumVsSpan": [
+          3.6045,
+          5.9638
+        ],
+        "framesWithOverlap": 359,
+        "sumAboveSpan": 359,
+        "roundOverlap": [
+          120,
+          120,
+          119
+        ]
+      },
+      "webgl-noaa": {
+        "runs": [
+          [
+            4,
+            6.4899,
+            8.6525
+          ],
+          [
+            11,
+            5.8286,
+            8.2341
+          ],
+          [
+            16,
+            6.5304,
+            7.942
+          ]
+        ],
+        "interval": [
+          6.4641,
+          8.4509
+        ],
+        "sum": [
+          6.4641,
+          8.4509
+        ],
+        "js": [
+          3.1,
+          3.8
+        ],
+        "raf": [
+          16.7,
+          16.8
+        ],
+        "shadowCallsPerFrame": [
+          20,
+          20,
+          20
+        ]
+      },
+      "webgpu-noaa": {
+        "runs": [
+          [
+            5,
+            5.1118,
+            8.1265
+          ],
+          [
+            10,
+            5.7672,
+            7.4056
+          ],
+          [
+            17,
+            6.6847,
+            8.6508
+          ]
+        ],
+        "interval": [
+          5.9638,
+          8.2575
+        ],
+        "sum": [
+          8.192,
+          12.8451
+        ],
+        "js": [
+          3.1,
+          4
+        ],
+        "raf": [
+          16.7,
+          16.7
+        ],
+        "shadowCallsPerFrame": [
+          20,
+          20,
+          20
+        ],
+        "slots": [
+          [
+            "r:1:0",
+            3.67,
+            5.9638
+          ],
+          [
+            "r:2:1",
+            0.6554,
+            0.9175
+          ],
+          [
+            "r:3:2",
+            3.8011,
+            6.1604
+          ]
+        ],
+        "sumVsSpan": [
+          2.4904,
+          4.4564
+        ],
+        "framesWithOverlap": 360,
+        "sumAboveSpan": 345,
+        "roundOverlap": [
+          108,
+          117,
+          120
+        ]
+      },
+      "webgpu-byte": {
+        "runs": [
+          [
+            6,
+            6.0293,
+            7.209
+          ],
+          [
+            9,
+            6.9468,
+            9.5027
+          ],
+          [
+            18,
+            4.8497,
+            8.192
+          ]
+        ],
+        "interval": [
+          5.9638,
+          8.7163
+        ],
+        "sum": [
+          8.4541,
+          13.3693
+        ],
+        "js": [
+          2.2,
+          3.8
+        ],
+        "raf": [
+          16.7,
+          16.8
+        ],
+        "shadowCallsPerFrame": [
+          20,
+          20,
+          20
+        ],
+        "slots": [
+          [
+            "r:1:0",
+            3.9322,
+            6.357
+          ],
+          [
+            "r:2:1",
+            0.4588,
+            0.9175
+          ],
+          [
+            "r:3:2",
+            3.9977,
+            6.4881
+          ]
+        ],
+        "sumVsSpan": [
+          2.6214,
+          4.9807
+        ],
+        "framesWithOverlap": 360,
+        "sumAboveSpan": 357,
+        "roundOverlap": [
+          120,
+          118,
+          119
+        ]
+      },
+      "webgpu-byte-noaa": {
+        "runs": [
+          [
+            7,
+            5.2429,
+            8.7818
+          ],
+          [
+            8,
+            8.5852,
+            8.9784
+          ],
+          [
+            19,
+            6.9468,
+            9.175
+          ]
+        ],
+        "interval": [
+          7.6022,
+          8.9129
+        ],
+        "sum": [
+          11.0756,
+          13.1727
+        ],
+        "js": [
+          2.9,
+          4
+        ],
+        "raf": [
+          16.7,
+          16.8
+        ],
+        "shadowCallsPerFrame": [
+          20,
+          20,
+          20
+        ],
+        "slots": [
+          [
+            "r:1:0",
+            5.1773,
+            6.1604
+          ],
+          [
+            "r:2:1",
+            0.5243,
+            0.852
+          ],
+          [
+            "r:3:2",
+            5.2429,
+            6.2259
+          ]
+        ],
+        "sumVsSpan": [
+          3.3423,
+          4.5875
+        ],
+        "framesWithOverlap": 360,
+        "sumAboveSpan": 352,
+        "roundOverlap": [
+          114,
+          120,
+          118
+        ]
+      }
+    }
+  },
+  "interaction": {
+    "metric": "Animation callback intervals and full-scene render calls. Not display or power samples.",
+    "sequence": "three baseline runs then three coalesced runs",
+    "runs": {
+      "before": {
+        "fingerprint": {
+          "src/spatial/asset-view.ts": "bf541cc4f0561d14412181abf93b60a3f1b32b651c7b4d37f829ad4b55ac9deb",
+          "tools/world-living-room-check.mjs": "07d7fac8ed3b5bdd66de8672731c43a6593a5502d4b4cefc0bf63e01ecb4e43e",
+          "dist/studio.html": "433e4fbad94ae291055ac6e2db479a06d64deaedc3ddc4d4a7d0fc3f46c23730",
+          "dist/assets/studio-BSmBstvq.js": "a8b4580a288b9e30b21593e9c521412f49986987daee38e163cfc5a4d4d3ceeb"
+        },
+        "rows": [
+          [
+            {
+              "label": "camera",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 98,
+              "draws": 95,
+              "pointerMoves": 96,
+              "p50ms": 8.33,
+              "p95ms": 9.9,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "walk + drag",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 52,
+              "draws": 103,
+              "pointerMoves": 48,
+              "p50ms": 8.33,
+              "p95ms": 9.57,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "stand + walk",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 480,
+              "draws": 482,
+              "pointerMoves": 0,
+              "p50ms": 8.33,
+              "p95ms": 9.43,
+              "over20ms": 0,
+              "hidden": false
+            }
+          ],
+          [
+            {
+              "label": "camera",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 98,
+              "draws": 95,
+              "pointerMoves": 96,
+              "p50ms": 8.33,
+              "p95ms": 9.61,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "walk + drag",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 52,
+              "draws": 103,
+              "pointerMoves": 48,
+              "p50ms": 8.33,
+              "p95ms": 9.34,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "stand + walk",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 480,
+              "draws": 482,
+              "pointerMoves": 0,
+              "p50ms": 8.33,
+              "p95ms": 9.06,
+              "over20ms": 0,
+              "hidden": false
+            }
+          ],
+          [
+            {
+              "label": "camera",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 98,
+              "draws": 95,
+              "pointerMoves": 96,
+              "p50ms": 8.33,
+              "p95ms": 9.5,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "walk + drag",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 52,
+              "draws": 103,
+              "pointerMoves": 48,
+              "p50ms": 8.33,
+              "p95ms": 8.6,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "stand + walk",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 480,
+              "draws": 482,
+              "pointerMoves": 0,
+              "p50ms": 8.33,
+              "p95ms": 9.08,
+              "over20ms": 0,
+              "hidden": false
+            }
+          ]
+        ]
+      },
+      "after": {
+        "fingerprint": {
+          "src/spatial/asset-view.ts": "dcbc07448e902f9a69c9591328d96f147153c701b3b7a9b644712a17b8c76feb",
+          "tools/world-living-room-check.mjs": "4ec305b0a564240659ee5c3ad78f9a60e62a6bad2b327d748c172ac506f5a74b",
+          "dist/studio.html": "c2be2ae7076164d209c786bdff0c98a51a603ff913b2b8b3521635fc9c3d98a4",
+          "dist/assets/studio-DBb2SCnd.js": "fc544f361284684504db418069f4f312b1e10618a4ab317ae84e17067d81e3b2"
+        },
+        "rows": [
+          [
+            {
+              "label": "camera",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 98,
+              "draws": 95,
+              "pointerMoves": 96,
+              "p50ms": 8.33,
+              "p95ms": 9.06,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "walk + drag",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 52,
+              "draws": 55,
+              "pointerMoves": 48,
+              "p50ms": 8.33,
+              "p95ms": 9.09,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "stand + walk",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 480,
+              "draws": 482,
+              "pointerMoves": 0,
+              "p50ms": 8.33,
+              "p95ms": 9.08,
+              "over20ms": 0,
+              "hidden": false
+            }
+          ],
+          [
+            {
+              "label": "camera",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 98,
+              "draws": 95,
+              "pointerMoves": 96,
+              "p50ms": 8.33,
+              "p95ms": 9.29,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "walk + drag",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 52,
+              "draws": 55,
+              "pointerMoves": 48,
+              "p50ms": 8.33,
+              "p95ms": 8.91,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "stand + walk",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 480,
+              "draws": 482,
+              "pointerMoves": 0,
+              "p50ms": 8.33,
+              "p95ms": 9.1,
+              "over20ms": 0,
+              "hidden": false
+            }
+          ],
+          [
+            {
+              "label": "camera",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 98,
+              "draws": 95,
+              "pointerMoves": 96,
+              "p50ms": 8.33,
+              "p95ms": 10.14,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "walk + drag",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 51,
+              "draws": 54,
+              "pointerMoves": 48,
+              "p50ms": 8.26,
+              "p95ms": 10.01,
+              "over20ms": 0,
+              "hidden": false
+            },
+            {
+              "label": "stand + walk",
+              "chrome": "159.0.8154.113",
+              "headed": true,
+              "buffer": [
+                2880,
+                1672
+              ],
+              "intervals": 480,
+              "draws": 482,
+              "pointerMoves": 0,
+              "p50ms": 8.33,
+              "p95ms": 9.94,
+              "over20ms": 0,
+              "hidden": false
+            }
+          ]
+        ]
+      }
+    }
+  }
+}

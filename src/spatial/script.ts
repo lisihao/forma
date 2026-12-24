@@ -40,9 +40,9 @@ export function describeSpace() {
       'i1, i2, … for instances, t1, t2, … for tools. Same monotone counter per workspace. Pieces use zero-based indices.',
     variables: Object.keys(units).concat('previous'),
     extensions:
-      'measurements declares bounded numeric facts. Populate fields on an object, then use set.',
+      'measurements declares bounded numeric facts; states declares named world state; characters declares dialogue/interactive actors; actions declares atomic multi-step macros; catalogue[].appearance binds fields to visuals.',
     steps:
-      'trial replaces the layout. add keeps existing instances. move accepts a full pose. Each tool runs once per matching committed event.',
+      'trial replaces the layout. add keeps existing instances. move accepts a full pose. click triggers click→set/state tools. tick advances deterministic timers. action runs named custom actions atomically.',
     effects: ['in-memory only', 'no model calls', 'no network or merchant writes'],
     schema: z.toJSONSchema(script),
   }

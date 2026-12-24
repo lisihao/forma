@@ -6,7 +6,23 @@
  */
 export type Point = { x: number; z: number }
 export type Rect = Point & { w: number; d: number; yaw: number }
-export type Room = { w: number; d: number; obstacles: Rect[]; route: Point[]; clearance: number }
+export type RoomEnclosure = {
+  height: number
+  finish?: 'daylight'
+  floorColor?: number
+  wallColor?: number
+  windowWall?: 'left' | 'right' | 'back' | 'none'
+  doorwayWall?: 'left' | 'right' | 'back' | 'none'
+  rug?: { x: number; z: number; w: number; d: number; color?: number }
+}
+export type Room = {
+  w: number
+  d: number
+  obstacles: Rect[]
+  route: Point[]
+  clearance: number
+  enclosure?: RoomEnclosure
+}
 export type Placement = {
   inside: boolean
   overlap: boolean

@@ -44,12 +44,86 @@ const runtimeTool = z.strictObject({
   previous: reading.optional(),
   subject: id.optional(),
 })
+const stateName = z.string().regex(/^[A-Za-z]\w{0,30}$/)
+const charId = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/)
+const actionName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/)
+const colorInt = z.number().int().min(0).max(0xffffff)
+
+export const appearanceBindingSchema = z.strictObject({
+  shape: z.enum(['tower', 'vessel', 'stack', 'grove', 'exhibit', 'gauge', 'mesh']).optional(),
+  variant: z.enum(['unit', 'crate', 'carton']).optional(),
+  heightField: stateName.optional(),
+  heightMin: z.number().min(0.05).max(12).optional(),
+  heightMax: z.number().min(0.05).max(12).optional(),
+  color: colorInt.optional(),
+  alertColor: colorInt.optional(),
+  activeField: stateName.optional(),
+  activeColor: colorInt.optional(),
+  labelField: stateName.optional(),
+  labelUnit: z.string().max(16).optional(),
+  assetUrl: z
+    .string()
+    .max(256)
+    .regex(/^[a-zA-Z0-9_./-]+$/)
+    .optional(),
+})
+export type AppearanceBinding = z.infer<typeof appearanceBindingSchema>
+
+export const roomEnclosureSchema = z.strictObject({
+  height: z.number().min(2).max(8),
+  finish: z.literal('daylight').optional(),
+  floorColor: colorInt.optional(),
+  wallColor: colorInt.optional(),
+  windowWall: z.enum(['left', 'right', 'back', 'none']).optional(),
+  doorwayWall: z.enum(['left', 'right', 'back', 'none']).optional(),
+  rug: z
+    .strictObject({
+      x: coord,
+      z: coord,
+      w: size,
+      d: size,
+      color: colorInt.optional(),
+    })
+    .optional(),
+})
+
+export const characterSpecSchema = z.strictObject({
+  id: charId,
+  name: z.string().trim().min(1).max(48),
+  role: z.string().trim().min(1).max(48).optional(),
+  modelKey: z.string().min(1).max(128).optional(),
+  pose,
+  greeting: z.string().trim().min(1).max(200),
+  lines: z
+    .array(
+      z.strictObject({
+        when: z.string().trim().min(1).max(256),
+        say: z.string().trim().min(1).max(240),
+      }),
+    )
+    .max(16),
+  canSit: z.boolean().optional(),
+  canWalk: z.boolean().optional(),
+})
+export type CharacterSpec = z.infer<typeof characterSpecSchema>
+
+const characterRuntimeSchema = z.strictObject({
+  id: charId,
+  pose,
+  sittingOn: id.nullable().optional(),
+  lastLine: z.string().max(240).optional(),
+})
+export type CharacterState = z.infer<typeof characterRuntimeSchema>
+
 export const worldSchema = z.strictObject({
   layout: layoutSchema,
   budgetFen: money,
   clearance: z.number().min(0).max(10),
   basket: z.array(z.strictObject({ id, key })).max(120),
   tools: z.array(runtimeTool).max(8),
+  states: z.record(stateName, reading).optional(),
+  clockSec: z.number().min(0).max(1e9).optional(),
+  characters: z.array(characterRuntimeSchema).max(8).optional(),
 })
 export type World = z.infer<typeof worldSchema>
 export type Installed = World['tools'][number]
@@ -59,7 +133,7 @@ export const saveSchema = z.strictObject({
   sequence: z.number().int().min(0).max(999999999999),
   world: worldSchema,
 })
-export const operation = z.discriminatedUnion('op', [
+const baseOperation = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('trial'), key, pose: pose.optional() }),
   z.strictObject({ op: z.literal('add'), key, pose: pose.optional() }),
   z.strictObject({ op: z.literal('focus'), id }),
@@ -82,6 +156,15 @@ export const operation = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('basket'), id, include: z.boolean() }),
   z.strictObject({ op: z.literal('rules'), budgetFen: money, clearance: z.number().min(0).max(10) }),
   z.strictObject({ op: z.literal('set'), id, fields }),
+  z.strictObject({ op: z.literal('click'), id }),
+  z.strictObject({ op: z.literal('tick'), elapsedSec: z.number().positive().max(3600) }),
+  z.strictObject({ op: z.literal('setState'), name: stateName, value: reading }),
+  z.strictObject({
+    op: z.literal('moveCharacter'),
+    characterId: charId,
+    pose,
+    sittingOn: id.nullable().optional(),
+  }),
   z.strictObject({ op: z.literal('install'), tool: toolSchema }),
   z.strictObject({ op: z.literal('forget'), tool: z.string().max(24) }),
   z.strictObject({
@@ -89,6 +172,17 @@ export const operation = z.discriminatedUnion('op', [
     tool: z.string().max(24),
     at: z.union([z.number().int().min(0).max(5), z.literal('different')]),
   }),
+])
+export const customActionSchema = z.strictObject({
+  name: actionName,
+  label: z.string().trim().min(1).max(48),
+  description: z.string().trim().max(160).optional(),
+  steps: z.array(baseOperation).min(1).max(16),
+})
+export type CustomAction = z.infer<typeof customActionSchema>
+export const operation = z.discriminatedUnion('op', [
+  ...baseOperation.options,
+  z.strictObject({ op: z.literal('action'), name: actionName }),
 ])
 export type Change = z.infer<typeof operation>
 export type Article = {
@@ -98,7 +192,9 @@ export type Article = {
   model?: Assembly
   fields?: Record<string, number>
   fixedYaw?: number
+  appearance?: AppearanceBinding
 }
+export type StateSpec = { value: number; min: number; max: number; unit?: string }
 export type Definition = {
   space: string
   room: Room
@@ -111,6 +207,9 @@ export type Definition = {
   measurements?: Record<string, { unit: string; min: number; max: number; integer?: boolean }>
   references?: Record<string, { key: string; field: string }>
   constants?: Record<string, { unit: string; value: number }>
+  states?: Record<string, StateSpec>
+  characters?: CharacterSpec[]
+  actions?: CustomAction[]
 }
 const nonnegative = z.number().min(0).max(10)
 export const modelSchema = z.object({
@@ -166,6 +265,7 @@ export const manifest = z.strictObject({
     clearance: nonnegative,
     obstacles: z.array(rect).max(64),
     route: z.array(z.strictObject(position)).max(512),
+    enclosure: roomEnclosureSchema.optional(),
   }),
   catalogue: z
     .array(
@@ -176,6 +276,7 @@ export const manifest = z.strictObject({
         model: modelSchema.optional(),
         fields: fields.optional(),
         fixedYaw: theta.optional(),
+        appearance: appearanceBindingSchema.optional(),
       }),
     )
     .min(1)
@@ -209,6 +310,22 @@ export const manifest = z.strictObject({
       }),
     )
     .optional(),
+  states: z
+    .record(
+      stateName,
+      z.strictObject({
+        value: reading,
+        min: reading,
+        max: reading,
+        unit: z
+          .string()
+          .regex(/^[A-Za-z][A-Za-z0-9]{0,11}$/)
+          .optional(),
+      }),
+    )
+    .optional(),
+  characters: z.array(characterSpecSchema).max(8).optional(),
+  actions: z.array(customActionSchema).max(16).optional(),
 })
 
 export function checkFields(def: Definition, fields: Record<string, number>) {
@@ -251,6 +368,7 @@ export function customUnits(def: Definition): Units {
   }
   for (const [name, m] of Object.entries(def.measurements ?? {})) result[name] = unit(m.unit)
   for (const [name, m] of Object.entries(def.constants ?? {})) result[name] = unit(m.unit)
+  for (const [name, s] of Object.entries(def.states ?? {})) result[name] = unit(s.unit ?? 'scalar')
   for (const [alias, ref] of Object.entries(def.references ?? {})) {
     const dim = Object.hasOwn(def.measurements ?? {}, ref.field)
       ? result[ref.field]
@@ -275,6 +393,7 @@ export function validateDefinition(def: Definition) {
     ...Object.keys(def.measurements ?? {}),
     ...Object.keys(def.references ?? {}),
     ...Object.keys(def.constants ?? {}),
+    ...Object.keys(def.states ?? {}),
   ]
   if (names.length > 48 || Object.keys(def.measurements ?? {}).length > 24)
     throw Error('自定义字段超出容量')
@@ -287,8 +406,16 @@ export function validateDefinition(def: Definition) {
         ['previous', 'prototype'].includes(name),
     )
   )
-    throw Error('测量、常数和引用必须使用不同的有效字段名')
+    throw Error('测量、常数、状态和引用必须使用不同的有效字段名')
   customUnits(def)
+  for (const [name, state] of Object.entries(def.states ?? {})) {
+    if (state.min > state.max || state.value < state.min || state.value > state.max)
+      throw Error('命名状态初值超出声明范围 · ' + name)
+  }
+  if (def.characters && new Set(def.characters.map((c) => c.id)).size !== def.characters.length)
+    throw Error('人物标识重复')
+  if (def.actions && new Set(def.actions.map((a) => a.name)).size !== def.actions.length)
+    throw Error('自定义动作名称重复')
   for (const [name, field] of Object.entries(def.measurements ?? {})) {
     if (
       field.min > field.max ||

@@ -2,11 +2,11 @@
 
 **3D video game is app.** 写下你想做的事，Forma 把数据、物件和操作组合成能直接使用的三维应用。你可以拖动物件改变数值、在空间里看见约束，也可以现场增加一条原来没有的计算关系。先看预览，再决定是否采用。
 
-[观看 80 秒实录](https://raw.githubusercontent.com/lisihao/forma/main/docs/studio-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [盲测、失败和成本](docs/studio-validation.md)
+[看客厅生成实录](docs/world-studio.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [真实输入、失败与成本](docs/world-validation.md) · [A1–A5 记录](docs/studio-validation.md)
 
-![移动园区模型，实时测量中心间距。用电量和距离来自两条独立规则。](docs/studio-linked.jpg)
+![同一份应用描述生成有进深的房间、可拆沙发、价格标签、导购和通道检查。](docs/world-room-pbr.jpg)
 
-## 用两句话做一个应用
+## 先试房间里的应用
 
 安装 Node.js 22.14 或更高版本，安装仓库依赖并启动本机服务。已解压 SDK 体验包的用户可直接运行 `node start.mjs`。使用 `node start.mjs --offline` 可跳过本机模型的准备工作。
 
@@ -16,7 +16,21 @@ npm run build
 npm start
 ```
 
-打开[空间创作台](http://127.0.0.1:5350/studio.html)，输入下面这段话。选择“本地规则”可以离线复现。
+打开[客厅回放](http://127.0.0.1:5350/studio.html?world&fresh)可直接操作，启动时不调用模型。要看现场生成，在[空间创作台](http://127.0.0.1:5350/studio.html)选“本机模型”，输入这段话。在支持 Apple Foundation Models 的 Mac 上完成过实测。
+
+> 做一个阳光客厅，房间 5.6 米宽 3.4 米深，放一件可拆靠垫的亚麻三人沙发 6800 元、一张橡木茶几 1800 元，预算 8000 元，超过预算拒绝加入购物篮，加一位导购林岚在旁边，点击家具可切换选中，每 5 秒检查一次通道通畅并记录状态。
+
+1. 对照原文核对物件、价格和行为。点「核对空间」可以在本机修正草案。确认后采用，打开「生成记录」查看模型回复、token 和框架编译用时。
+2. 点沙发价格并放入购物篮，再加茶几。合计 8,600 元超出预算，购物篮保持原来的 6,800 元。拖出靠垫，商品依然只计一次。
+3. 把茶几拖进右侧通道。红色提示和林岚的答复会随布局变化。点「一键整理通道」，撤销，再重做。请林岚试坐。打开「新工具」，用[独立算例](examples/readout.json)核验人均费用，再把含新工具的应用导出为离线 HTML。
+
+![拖动靠垫后，沙发计价主体保持不变。](docs/world-sofa-closeup.jpg)
+
+模型可从六种资产类型中选取一到八件，房间与摆放由框架构建，网格和人物已预制。模型仍可能漏项或把价格配错。查看[两组新题的首测与回归](docs/world-validation.md)。
+
+## 不调用模型也可以试用
+
+回到[空间创作台](http://127.0.0.1:5350/studio.html)，选择“本地规则”，输入下面这段话。
 
 > 做一个野餐选购空间。面包15元、果汁8元、奶酪22元，每样可选一份，预算40元，实时显示总价和是否超预算，初始未选。
 
@@ -147,4 +161,4 @@ npm run bench:table
 
 当前仓库以概念验证为目标，接口可能调整。素材与依赖适用各自的许可。
 
-`npm run bundle` 也会生成可直接双击的 `deliverables/Forma/Forma-Home.html` 和带服务器、开发台、CLI 的 `Forma-SDK.zip`。实景版使用 WebGL 2 绘制 SDF 家具，浏览器禁用 GPU 时切换到 Rust / Wasm 和软件人物绘制。底图来自单张照片，未拍到的房间细节不可恢复。商品背面、靠垫划分和材料表观有估计成分。购物篮只在本机保存，不会向商家提交订单。
+`npm run bundle` 也会生成可直接双击的 `deliverables/Forma/Forma-World.html`（创作台的三维房间）、`Forma-Home.html`（原客厅试摆）和带服务器、开发台、CLI 的 `Forma-SDK.zip`。原客厅使用 WebGL 2 绘制 SDF 家具，浏览器禁用 GPU 时切换到 Rust / Wasm 和软件人物绘制。默认底图为[生成的空房图](docs/home-assets.md)，也可换成自己的照片。未拍到的细节不可恢复。商品背面、靠垫划分和材料表观有估计成分。购物篮只在本机保存，不会向商家提交订单。

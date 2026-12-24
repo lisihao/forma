@@ -1,6 +1,7 @@
 import { createElement as draw, type IconNode, X } from 'lucide'
 import { z } from 'zod'
 import type { Project } from '../composer/application'
+import type { WorldPlan } from '../composer/world-plan'
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
   const el = document.getElementById(id)
   if (!el) throw Error('缺少界面元素 ' + id)
@@ -23,9 +24,11 @@ export function icon(node: IconNode, size = 18) {
 export const message = (e: unknown) =>
   e instanceof z.ZodError
     ? '声明中有无效字段 · ' + e.issues[0].path.join('.') + ' ' + e.issues[0].message
-    : e instanceof Error
-      ? e.message
-      : '无法应用这次变更'
+    : typeof e === 'string'
+      ? e
+      : e instanceof Error
+        ? e.message
+        : '无法应用这次变更'
 export function button(s: string, cb: () => unknown, svg?: IconNode, css?: string) {
   const b = el('button', s, css)
   b.type = 'button'
@@ -126,6 +129,11 @@ export type Receipt = {
   outcome: string
   elapsed: number
   raw?: unknown
+  worldDraft?: WorldPlan
+  modelMs?: number
+  compileMs?: number
+  readyMs?: number
+  pending?: readonly { field: string; value: unknown; reason: string }[]
   usage?: z.infer<typeof usage>
   normalized?: Project
   checks?: number
@@ -135,11 +143,12 @@ export type Receipt = {
 }
 export async function model(
   prompt: string,
-  kind: Project['kind'] | 'relation',
+  kind: Project['kind'] | 'relation' | 'app' | 'tool',
   turn: AbortSignal,
   receipt: Receipt,
   variables?: { name: string; label: string; unit: string }[],
 ) {
+  const start = performance.now()
   const reply = await fetch('/api/models/author', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -153,9 +162,10 @@ export async function model(
     .passthrough()
     .parse(await reply.json())
   if (data.usage) receipt.usage = data.usage
+  receipt.modelMs = performance.now() - start
+  if (data.rawApp ?? data[kind]) receipt.raw = data.rawApp ?? data[kind]
   if (!reply.ok || !data.available || data.error || !data.usage || !data[kind])
     throw Error(data.error || '本机模型没有给出有效草案')
-  receipt.raw = data[kind]
   return data[kind]
 }
 export function showReceipt(r: Receipt) {
@@ -171,10 +181,14 @@ export function showReceipt(r: Receipt) {
     )
   else pairs.push(['推理', r.source === '本机模型' ? '用量未知' : '本次未调用模型'])
   if (r.raw) pairs.push(['模型草案', utf8(r.raw) + ' 字节'])
+  if (r.modelMs !== undefined) pairs.push(['本机生成与传输', Math.round(r.modelMs) + ' ms'])
+  if (r.compileMs !== undefined) pairs.push(['框架编译与复核', r.compileMs.toFixed(1) + ' ms'])
+  if (r.readyMs !== undefined) pairs.push(['从提交到预览可操作', Math.round(r.readyMs) + ' ms'])
   if (r.normalized) pairs.push(['应用声明', utf8(r.normalized) + ' 字节'])
   if (r.checks)
     pairs.push([r.normalized?.kind === 'experiment' ? '复核候选' : '核对数据与试算', r.checks])
   box.append(facts(pairs))
+  for (const p of r.pending ?? []) box.append(el('p', p.reason, 'note'))
   for (const note of [...(r.changes ?? []), ...(r.notes ?? [])]) box.append(el('p', note, 'note'))
   if (r.raw) box.append(source('模型返回的草案', r.raw))
   if (r.evidence) box.append(source('独立验算明细', r.evidence))

@@ -1,0 +1,160 @@
+[
+  {
+    "id": "h1",
+    "widthM": 5.2,
+    "depthM": 4.2,
+    "budgetYuan": 0,
+    "policy": "none",
+    "click": "none",
+    "intervalSec": 0,
+    "guideName": "",
+    "items": [
+      {
+        "name": "靠背长凳",
+        "asset": "bench",
+        "priceYuan": 0,
+        "zone": "auto"
+      },
+      {
+        "name": "小桌",
+        "asset": "table",
+        "priceYuan": 0,
+        "zone": "auto"
+      }
+    ]
+  },
+  {
+    "id": "h2",
+    "widthM": 6.8,
+    "depthM": 3.6,
+    "budgetYuan": 1000,
+    "policy": "warn",
+    "click": "none",
+    "intervalSec": 0,
+    "guideName": "",
+    "items": [
+      {
+        "name": "白色展台",
+        "asset": "plinth",
+        "priceYuan": 450,
+        "zone": "front"
+      },
+      {
+        "name": "陈列书架",
+        "asset": "shelf",
+        "priceYuan": 950,
+        "zone": "back"
+      }
+    ]
+  },
+  {
+    "id": "h3",
+    "widthM": 5.6,
+    "depthM": 4.6,
+    "budgetYuan": 3500,
+    "policy": "deny",
+    "click": "none",
+    "intervalSec": 0,
+    "guideName": "",
+    "items": [
+      {
+        "name": "音响设备柜",
+        "asset": "console",
+        "priceYuan": 1300,
+        "zone": "right"
+      },
+      {
+        "name": "长沙发",
+        "asset": "sofa",
+        "priceYuan": 2300,
+        "zone": "center"
+      },
+      {
+        "name": "圆桌",
+        "asset": "table",
+        "priceYuan": 400,
+        "zone": "left"
+      }
+    ]
+  },
+  {
+    "id": "h4",
+    "widthM": 6,
+    "depthM": 5,
+    "budgetYuan": 0,
+    "policy": "none",
+    "click": "toggle",
+    "intervalSec": 0,
+    "guideName": "叶舟",
+    "items": [
+      {
+        "name": "木桌",
+        "asset": "table",
+        "priceYuan": 0,
+        "zone": "auto"
+      },
+      {
+        "name": "长凳",
+        "asset": "bench",
+        "priceYuan": 0,
+        "zone": "auto"
+      }
+    ]
+  },
+  {
+    "id": "h5",
+    "widthM": 4.9,
+    "depthM": 3.9,
+    "budgetYuan": 0,
+    "policy": "none",
+    "click": "none",
+    "intervalSec": 20,
+    "guideName": "",
+    "items": [
+      {
+        "name": "黑色展台",
+        "asset": "plinth",
+        "priceYuan": 300,
+        "zone": "right"
+      },
+      {
+        "name": "矮书架",
+        "asset": "shelf",
+        "priceYuan": 600,
+        "zone": "right"
+      }
+    ]
+  },
+  {
+    "id": "h6",
+    "widthM": 7,
+    "depthM": 4,
+    "budgetYuan": 2500,
+    "policy": "warn",
+    "click": "toggle",
+    "intervalSec": 0,
+    "guideName": "许青",
+    "items": [
+      {
+        "name": "柔软沙发",
+        "asset": "sofa",
+        "priceYuan": 2100,
+        "zone": "left"
+      },
+      {
+        "name": "边桌",
+        "asset": "table",
+        "priceYuan": 550,
+        "zone": "front"
+      }
+    ]
+  },
+  {
+    "id": "h7",
+    "reject": true
+  },
+  {
+    "id": "h8",
+    "reject": true
+  }
+]

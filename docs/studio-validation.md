@@ -1,5 +1,7 @@
 # Forma 的 A1–A5 原型验证
 
+**2026 年 12 月 24 日补测**　[文字生成房间](world-validation.md)记录同一个应用中可操作的贴图家具、人物、约束、现场扩展和离线重放。下文保留此前数值、流转和建模题的原始结果，题型与评分不同，不合并统计。
+
 2026 年 12 月 23–24 日，上海时间。运行环境为 Apple M4、macOS 27.2、Chrome 159.0.8154.113、Node.js 24.13.0、Rust 1.99.1。原始试验发生于 12 月 23 日 UTC。所有本机模型测试使用系统 Apple Foundation Models，未提供独立的权重版本号。
 
 [实录](https://raw.githubusercontent.com/lisihao/forma/main/docs/studio-demo.mp4) · [运行指南](studio.md) · [架构](architecture.md) · [测量与逐题回执](studio-metrics.json)

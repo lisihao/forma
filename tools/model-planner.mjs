@@ -41,7 +41,8 @@ const toolExpression = (text, comparison = false) => {
 }
 export function validateModelInput(v) {
   if (!record(v) || !clean(v.prompt, 500)) throw Error('请求格式无效')
-  if (['tool', 'scene', 'experiment', 'lanes'].includes(v.mode) && only(v, ['mode', 'prompt'])) return v
+  if (['tool', 'scene', 'experiment', 'lanes', 'app'].includes(v.mode) && only(v, ['mode', 'prompt']))
+    return v
   if (v.mode === 'targets' && only(v, ['mode', 'prompt', 'left', 'right']) && lx(v.left) && lx(v.right))
     return v
   if (
@@ -76,6 +77,270 @@ function sceneFormulaAllowed(value, prompt) {
   return !!original && /\p{Script=Han}/u.test(original) && normalized(original) === normalized(value)
 }
 
+const finiteRange = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
+function validateScene(result, prompt, app = false) {
+  if (
+    !record(result) ||
+    !only(result, [
+      'kind',
+      'title',
+      'style',
+      'layout',
+      'metric',
+      'unit',
+      'items',
+      'readout',
+      'formula',
+      'formulaSlot',
+      'aggregation',
+      'weights',
+      'constant',
+      'include',
+      'mode',
+    ]) ||
+    (app && result.kind !== 'scene') ||
+    (!app && 'kind' in result) ||
+    ('mode' in result && !['measure', 'tally', 'pick'].includes(result.mode)) ||
+    !clean(result.title, 64) ||
+    !['row', 'arc', 'grid'].includes(result.layout) ||
+    !['tower', 'vessel', 'stack', 'grove', 'exhibit'].includes(result.style) ||
+    !clean(result.metric, 40) ||
+    !clean(result.unit, 12, true) ||
+    !clean(result.readout, 48) ||
+    !Array.isArray(result.items) ||
+    result.items.length < 1 ||
+    result.items.length > 8 ||
+    !result.items.every(
+      (item) =>
+        record(item) &&
+        only(item, ['name', 'amount']) &&
+        clean(item.name, 48) &&
+        finiteRange(item.amount, -1e9, 1e9),
+    )
+  )
+    throw Error('场景物件无效')
+  if (
+    app &&
+    (!Object.hasOwn(result, 'aggregation') ||
+      !Array.isArray(result.weights) ||
+      !finiteRange(result.constant, -1e9, 1e9) ||
+      'formula' in result ||
+      'formulaSlot' in result)
+  )
+    throw Error('应用场景槽位无效')
+  const slot =
+    result.formulaSlot ??
+    (result.aggregation !== undefined
+      ? {
+          aggregation: result.aggregation,
+          weights: result.weights,
+          constant: result.constant,
+          include: result.include,
+        }
+      : undefined)
+  if (slot !== undefined) {
+    if (
+      !record(slot) ||
+      !only(slot, ['aggregation', 'weights', 'constant', 'include']) ||
+      !['sum', 'avg', 'min', 'max', 'spread', 'linear'].includes(slot.aggregation) ||
+      (slot.weights !== undefined &&
+        (!Array.isArray(slot.weights) ||
+          slot.weights.length > 8 ||
+          !slot.weights.every((v) => finiteRange(v, -1e6, 1e6)))) ||
+      (slot.aggregation === 'linear' &&
+        (!slot.weights || slot.weights.length !== result.items.length)) ||
+      (slot.constant !== undefined && !finiteRange(slot.constant, -1e9, 1e9)) ||
+      (slot.include !== undefined &&
+        (!Array.isArray(slot.include) ||
+          !slot.include.length ||
+          slot.include.length > 8 ||
+          !slot.include.every((v) => Number.isInteger(v) && v >= 0 && v < result.items.length)))
+    )
+      throw Error('场景公式槽位无效')
+  } else if (!clean(result.formula, 256) || !sceneFormulaAllowed(result.formula, prompt))
+    throw Error('场景公式无效')
+  if (
+    result.formula !== undefined &&
+    (!clean(result.formula, 256) || !sceneFormulaAllowed(result.formula, prompt))
+  )
+    throw Error('场景公式无效')
+}
+// The model chooses a complete threshold behavior. The compiler owns the
+// direction of the rejection predicate; it never re-parses the user's words.
+const operators = new Map([
+  ['无限制', ['无条件', 'none']],
+  ['合计超出提醒', ['合计提醒', '>']],
+  ...['超过', '达到', '低于', '小于等于'].map((comparison, i) => [
+    '单项' + comparison + '标红',
+    ['单项标记', ['>', '>=', '<', '<='][i]],
+  ]),
+  ...['合计', '单项'].flatMap((basis) =>
+    ['不能超过', '必须低于', '不能少于', '必须高于'].map((limit, i) => [
+      basis + limit,
+      ['拒绝' + basis, ['>', '>=', '<', '<='][i]],
+    ]),
+  ),
+])
+const sceneModes = new Map([
+  ['点选', 'pick'],
+  ['计数', 'tally'],
+  ['数值', 'measure'],
+])
+const arrangements = new Map([
+  ['直排', 'row'],
+  ['弧形', 'arc'],
+  ['网格', 'grid'],
+])
+function interactionSlots(scene) {
+  if (Object.hasOwn(scene, 'condition')) {
+    const { condition, mode, layout, ...rest } = scene
+    if (
+      !operators.has(condition) ||
+      !sceneModes.has(mode) ||
+      !arrangements.has(layout) ||
+      'op' in rest ||
+      'rule' in rest
+    )
+      throw Error('未知或冲突的应用交互')
+    const [rule, op] = operators.get(condition)
+    if (op === 'none' && rest.value !== 0) throw Error('无阈值的应用不应包含限制值')
+    return interactionSlots({
+      ...rest,
+      mode: sceneModes.get(mode),
+      layout: arrangements.get(layout),
+      rule,
+      op,
+    })
+  }
+  if (!Object.hasOwn(scene, 'rule')) return scene
+  const rules = new Map([
+    ['无条件', ['none', 'none']],
+    ['单项标记', ['item', 'warn']],
+    ['合计提醒', ['sum', 'warn']],
+    ['拒绝单项', ['item', 'deny']],
+    ['拒绝合计', ['sum', 'deny']],
+  ])
+  const { rule, ...raw } = scene
+  if (!rules.has(rule) || 'effect' in raw || 'thresholdBasis' in raw) throw Error('应用规则槽位不一致')
+  const [thresholdBasis, effect] = rules.get(rule)
+  return { ...raw, thresholdBasis, effect }
+}
+function mapAppScene(raw) {
+  const scene = interactionSlots(raw)
+  const { thresholdBasis, effect, op, value, memory, ...plan } = scene
+  if (
+    !['measure', 'tally', 'pick'].includes(plan.mode) ||
+    !['item', 'sum', 'none'].includes(thresholdBasis) ||
+    !['warn', 'deny', 'none'].includes(effect) ||
+    !['>', '>=', '<', '<=', 'none'].includes(op) ||
+    !finiteRange(value, -1e9, 1e9) ||
+    !Number.isInteger(memory) ||
+    memory < 0 ||
+    memory > 6
+  )
+    throw Error('应用交互槽位无效')
+  if (effect === 'none') {
+    if (thresholdBasis !== 'none' || op !== 'none') throw Error('应用阈值槽位不一致')
+  } else {
+    if (thresholdBasis === 'none' || op === 'none') throw Error('应用阈值槽位不一致')
+    if (effect === 'deny') plan.guard = { basis: thresholdBasis, op, value }
+    else if (thresholdBasis === 'item') plan.alert = { op, value }
+    else if (op === '>') plan.summaryLimit = value
+    else throw Error('合计提醒暂不支持此比较条件')
+  }
+  if (memory) plan.memory = memory
+  return plan
+}
+function validateApp(app, input, usage) {
+  if (!record(app)) throw Error('应用草案无效')
+  if (app.kind === 'scene') {
+    const { thresholdBasis, effect, op, value, memory, ...base } = interactionSlots(app)
+    validateScene(base, input.prompt, true)
+    mapAppScene(app)
+    return
+  }
+  if (app.kind === 'experiment') {
+    if (!only(app, ['kind', 'plan'])) throw Error('应用草案无效')
+    return validateModelResult(
+      { available: true, usage, experiment: app.plan },
+      { mode: 'experiment', prompt: input.prompt },
+    )
+  }
+  if (app.kind === 'lanes') {
+    if (
+      !only(app, ['kind', 'title', 'lanes', 'items', 'limit']) ||
+      !clean(app.title, 48) ||
+      !Array.isArray(app.lanes) ||
+      app.lanes.length < 2 ||
+      app.lanes.length > 4 ||
+      !app.lanes.every((v) => clean(v, 46)) ||
+      !Array.isArray(app.items) ||
+      app.items.length < 1 ||
+      app.items.length > 6 ||
+      !app.items.every(
+        (v) =>
+          record(v) &&
+          only(v, ['name', 'lane']) &&
+          clean(v.name, 48) &&
+          Number.isInteger(v.lane) &&
+          v.lane >= 0 &&
+          v.lane < app.lanes.length,
+      ) ||
+      (app.limit !== undefined &&
+        (!record(app.limit) ||
+          !only(app.limit, ['lane', 'max']) ||
+          !Number.isInteger(app.limit.lane) ||
+          app.limit.lane < 0 ||
+          app.limit.lane >= app.lanes.length ||
+          !Number.isInteger(app.limit.max) ||
+          app.limit.max < 0 ||
+          app.limit.max > 1000))
+    )
+      throw Error('分区草案无效')
+    return
+  }
+  if (app.kind === 'world') {
+    if (
+      !only(app, [
+        'kind',
+        'title',
+        'widthM',
+        'depthM',
+        'budgetYuan',
+        'policy',
+        'click',
+        'intervalSec',
+        'guideName',
+        'guideRole',
+        'items',
+      ]) ||
+      !clean(app.title, 64) ||
+      !finiteRange(app.widthM, 0, 18) ||
+      !finiteRange(app.depthM, 0, 14) ||
+      !finiteRange(app.budgetYuan, 0, 1e7) ||
+      !['deny', 'warn', 'none'].includes(app.policy) ||
+      !['toggle', 'none'].includes(app.click) ||
+      !finiteRange(app.intervalSec, 0, 300) ||
+      !clean(app.guideName, 48, true) ||
+      !clean(app.guideRole, 48, true) ||
+      !Array.isArray(app.items) ||
+      app.items.length > 8 ||
+      !app.items.every(
+        (v) =>
+          record(v) &&
+          only(v, ['name', 'asset', 'priceYuan', 'zone']) &&
+          clean(v.name, 48) &&
+          ['sofa', 'table', 'shelf', 'bench', 'console', 'plinth'].includes(v.asset) &&
+          finiteRange(v.priceYuan, 0, 1e6) &&
+          ['left', 'center', 'right', 'front', 'back', 'auto'].includes(v.zone),
+      )
+    )
+      throw Error('空间草案无效')
+    return
+  }
+  throw Error('应用类型无效')
+}
+
 export function validateModelResult(v, input) {
   if (!record(v) || typeof v.available !== 'boolean') throw Error('模型回执无效')
   if ('error' in v) {
@@ -92,7 +357,10 @@ export function validateModelResult(v, input) {
     return v
   }
   if (!v.available || !usageValid(v.usage)) throw Error('模型用量无效')
-  if (input.mode === 'lanes') {
+  if (input.mode === 'app') {
+    if (!only(v, ['available', 'usage', 'app'])) throw Error('应用回执无效')
+    validateApp(v.app, input, v.usage)
+  } else if (input.mode === 'lanes') {
     const l = v.lanes
     if (
       !only(v, ['available', 'usage', 'lanes']) ||
@@ -113,28 +381,7 @@ export function validateModelResult(v, input) {
     if (!only(v, ['available', 'usage', input.mode]) || !record(result) || !clean(result.title, 64))
       throw Error('缺少可预览的应用名称')
     if (input.mode === 'scene') {
-      if (
-        !only(result, ['title', 'style', 'layout', 'metric', 'unit', 'items', 'readout', 'formula']) ||
-        !['row', 'arc', 'grid'].includes(result.layout) ||
-        !['tower', 'vessel', 'stack', 'grove', 'exhibit'].includes(result.style) ||
-        !clean(result.metric, 40) ||
-        !clean(result.unit, 12, true) ||
-        !clean(result.readout, 48) ||
-        !clean(result.formula, 256) ||
-        !sceneFormulaAllowed(result.formula, input.prompt) ||
-        !Array.isArray(result.items) ||
-        !result.items.length ||
-        result.items.length > 8 ||
-        !result.items.every(
-          (item) =>
-            record(item) &&
-            only(item, ['name', 'amount']) &&
-            clean(item.name, 48) &&
-            Number.isFinite(item.amount) &&
-            Math.abs(item.amount) <= 1e9,
-        )
-      )
-        throw Error('场景物件或公式无效')
+      validateScene(result, input.prompt)
     } else if (
       !only(result, ['title', 'plan', 'labels']) ||
       !record(result.labels) ||
@@ -295,6 +542,8 @@ export function createModelPlanner({
         try {
           result = JSON.parse(stdout)
           validateModelResult(result, input)
+          if (input.mode === 'app' && !result.error && result.app.kind === 'scene')
+            result = { ...result, rawApp: result.app, app: mapAppScene(result.app) }
           finish(
             input.mode === 'status' ? 200 : result.error ? (result.available ? 422 : 503) : 200,
             result,

@@ -81,6 +81,15 @@ const click = async (selector, page = p) =>
 const generate = async (text, kind, expectCall = false) => {
   const count = calls.length
   const prior = await state()
+  // Edits to the published numeric application explicitly select its offline
+  // editor. "本机模型" is model-first, even if the wording looks like an edit.
+  if (device) {
+    const source = expectCall ? '本机模型' : '本地规则'
+    if (!(await p.locator('#source').innerText()).includes(source)) {
+      await click('#source')
+      await p.locator('#panel').getByText(source, { exact: true }).click()
+    }
+  }
   await p.locator('#ask').fill(text)
   await click('#go')
   await p.waitForFunction(() => window.__studio.status !== 'awaiting', null, { timeout: 98000 })
@@ -94,6 +103,12 @@ const generate = async (text, kind, expectCall = false) => {
   if (expectCall) {
     assert.ok(r.usage?.input > 0 && r.usage.output > 0)
     assert.equal(r.source, '本机模型')
+    if (calls.at(-1).mode !== 'relation') assert.equal(calls.at(-1).mode, 'app')
+  }
+  if (await p.locator('#pending').isVisible()) {
+    assert.ok(await p.locator('#adopt').isDisabled())
+    assert.ok(r.pending?.length)
+    await p.locator('#acknowledge').check()
   }
   await click('#adopt')
   const now = await state()

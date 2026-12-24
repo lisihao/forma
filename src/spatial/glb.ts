@@ -1,13 +1,16 @@
-/** Bounded, offline static glTF 2.0 binary importer. See docs/asset-import.md. */
+/** Bounded, offline static glTF 2.0 binary importer with linear-space PBR materials. See docs/asset-import.md. */
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three'
 import type { SceneScript } from './script'
+import type { PbrMaterial, PbrTexture } from './pbr'
 
 type Proxy = SceneScript['definition']['catalogue'][number]['parts'][number]
 export type GlbPrimitive = {
   positions: Float32Array
   normals: Float32Array
+  uvs?: Float32Array
   indices: Uint32Array
   color: number
+  material?: PbrMaterial
   geometryKey: string
 }
 export type GlbAsset = {
@@ -32,7 +35,22 @@ export type GlbImportOptions = { identities?: Record<number, string>; identityMo
 const MAX_BYTES = 16 * 1024 * 1024,
   MAX_NODES = 512,
   MAX_VERTICES = 500_000,
-  MAX_INDICES = 1_500_000
+  MAX_INDICES = 1_500_000,
+  MAX_IMAGES = 16,
+  MAX_IMAGE_BYTES = 4 * 1024 * 1024
+const VALID_ROLES = new Set([
+  'seat',
+  'back',
+  'pillow',
+  'bolster',
+  'headrest',
+  'base',
+  'arm',
+  'frame',
+  'leg',
+  'module',
+  'platform',
+])
 function fail(message: string): never {
   throw new Error(`GLB: ${message}`)
 }
@@ -99,11 +117,9 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
     doc.extensionsRequired?.length ||
     doc.extensionsUsed?.length ||
     doc.animations?.length ||
-    doc.skins?.length ||
-    doc.images?.length ||
-    doc.textures?.length
+    doc.skins?.length
   )
-    fail('unsupported extensions, animation, skin or textures')
+    fail('unsupported extensions, animation or skin')
   const buffers = array(doc.buffers, 'buffers')
   if (buffers.length !== 1 || buffers[0]?.uri !== undefined)
     fail('external or multiple buffers unsupported')
@@ -123,11 +139,52 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
     fail('resource limit')
   const scene = scenes[integer(doc.scene ?? 0, 'scene index', scenes.length - 1)]
   if (!scene) fail('missing scene')
+  const rawImages = doc.images === undefined ? [] : array(doc.images, 'images')
+  const rawTextures = doc.textures === undefined ? [] : array(doc.textures, 'textures')
+  if (rawImages.length > MAX_IMAGES || rawTextures.length > MAX_IMAGES * 2)
+    fail('texture resource limit')
+  const imageCache = new Map<string, PbrTexture>()
+  function readTexture(texInfo: unknown, colorSpace: 'srgb' | 'linear'): PbrTexture | undefined {
+    if (texInfo === undefined) return undefined
+    if (!texInfo || typeof texInfo !== 'object') fail('invalid texture info')
+    const info = texInfo as Record<string, unknown>
+    if (info.texCoord !== undefined && info.texCoord !== 0) fail('unsupported texCoord')
+    if (info.extensions) fail('unsupported texture extension')
+    const texIndex = integer(info.index, 'texture index', rawTextures.length - 1)
+    const tex = rawTextures[texIndex]
+    if (!tex || typeof tex !== 'object' || tex.extensions) fail('invalid texture')
+    const imgIndex = integer(tex.source, 'image index', rawImages.length - 1)
+    const cacheKey = `${digest}:img:${imgIndex}:${colorSpace}`
+    const cached = imageCache.get(cacheKey)
+    if (cached) return cached
+    const img = rawImages[imgIndex]
+    if (!img || typeof img !== 'object' || img.uri !== undefined || img.extensions)
+      fail('external or invalid image')
+    if (img.mimeType !== 'image/png' && img.mimeType !== 'image/jpeg')
+      fail('unsupported image mimeType')
+    const viewIndex = integer(img.bufferView, 'image bufferView', views.length - 1)
+    const view = views[viewIndex]
+    if (!view || view.buffer !== 0) fail('invalid image bufferView')
+    const base = integer(view.byteOffset ?? 0, 'image offset', declared)
+    const length = integer(view.byteLength, 'image length', MAX_IMAGE_BYTES)
+    if (length < 16 || base + length > declared) fail('image outside bufferView')
+    const bytes = new Uint8Array(bin!.subarray(base, base + length))
+    const built: PbrTexture = { mimeType: img.mimeType, bytes, colorSpace, key: cacheKey }
+    imageCache.set(cacheKey, built)
+    return built
+  }
   let vertices = 0,
     indicesTotal = 0
   const decoded = new Map<
     string,
-    { positions: Float32Array; normals: Float32Array; indices: Uint32Array; color: number }
+    {
+      positions: Float32Array
+      normals: Float32Array
+      uvs?: Float32Array
+      indices: Uint32Array
+      color: number
+      material: PbrMaterial
+    }
   >()
   function readAccessor(index: unknown, type: string, components: number, allowed: number[]): number[] {
     const a = accessors[integer(index, 'accessor index', accessors.length - 1)]
@@ -183,12 +240,17 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
       (p.mode !== undefined && p.mode !== 4) ||
       p.targets?.length ||
       !p.attributes ||
-      Object.keys(p.attributes).some((k) => k !== 'POSITION' && k !== 'NORMAL')
+      Object.keys(p.attributes).some((k) => k !== 'POSITION' && k !== 'NORMAL' && k !== 'TEXCOORD_0')
     )
       fail('unsupported primitive')
     const pos = readAccessor(p.attributes.POSITION, 'VEC3', 3, [5126]),
       norm = readAccessor(p.attributes.NORMAL, 'VEC3', 3, [5126])
     if (!pos.length || pos.length !== norm.length) fail('position/normal mismatch')
+    const uv =
+      p.attributes.TEXCOORD_0 === undefined
+        ? undefined
+        : readAccessor(p.attributes.TEXCOORD_0, 'VEC2', 2, [5126])
+    if (uv && uv.length / 2 !== pos.length / 3) fail('uv count mismatch')
     vertices += pos.length / 3
     const ix =
       p.indices === undefined
@@ -207,23 +269,58 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
     if (
       !material ||
       material.extensions ||
-      material.normalTexture ||
       material.occlusionTexture ||
       material.emissiveTexture ||
-      (material.alphaMode && material.alphaMode !== 'OPAQUE') ||
-      material.pbrMetallicRoughness?.baseColorTexture ||
-      material.pbrMetallicRoughness?.metallicRoughnessTexture
+      (material.alphaMode && material.alphaMode !== 'OPAQUE')
     )
       fail('unsupported material')
-    const c = vec(material.pbrMetallicRoughness?.baseColorFactor, [1, 1, 1, 1], 4, 'base color')
+    const pbrRaw = material.pbrMetallicRoughness ?? {}
+    const c = vec(pbrRaw.baseColorFactor, [1, 1, 1, 1], 4, 'base color') as [
+      number,
+      number,
+      number,
+      number,
+    ]
     if (c.some((x) => x < 0 || x > 1) || c[3] !== 1) fail('unsupported base color')
+    const metallicFactor = pbrRaw.metallicFactor === undefined ? 0 : Number(pbrRaw.metallicFactor)
+    const roughnessFactor = pbrRaw.roughnessFactor === undefined ? 0.8 : Number(pbrRaw.roughnessFactor)
+    const normalScale =
+      material.normalTexture?.scale === undefined ? 1 : Number(material.normalTexture.scale)
+    if (
+      !Number.isFinite(metallicFactor) ||
+      metallicFactor < 0 ||
+      metallicFactor > 1 ||
+      !Number.isFinite(roughnessFactor) ||
+      roughnessFactor < 0 ||
+      roughnessFactor > 1 ||
+      !Number.isFinite(normalScale) ||
+      normalScale < 0 ||
+      normalScale > 4
+    )
+      fail('invalid PBR scalar factor')
+    const baseColorTexture = readTexture(pbrRaw.baseColorTexture, 'srgb')
+    const metallicRoughnessTexture = readTexture(pbrRaw.metallicRoughnessTexture, 'linear')
+    const normalTexture = readTexture(material.normalTexture, 'linear')
+    if ((baseColorTexture || metallicRoughnessTexture || normalTexture) && !uv)
+      fail('textured primitive requires TEXCOORD_0')
     const color =
       (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255)
+    const pbrMaterial: PbrMaterial = {
+      baseColorFactor: c,
+      metallicFactor,
+      roughnessFactor,
+      normalScale,
+      ...(baseColorTexture ? { baseColorTexture } : {}),
+      ...(normalTexture ? { normalTexture } : {}),
+      ...(metallicRoughnessTexture ? { metallicRoughnessTexture } : {}),
+    }
     const result = {
       positions: new Float32Array(pos),
       normals: new Float32Array(norm),
+      ...(uv ? { uvs: new Float32Array(uv) } : {}),
       indices: new Uint32Array(ix),
       color,
+      material: pbrMaterial,
     }
     decoded.set(key, result)
     return result
@@ -282,7 +379,7 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
         fail('missing or duplicate part identity')
       keys.add(key)
       const role = n.extras?.formaRole ?? (options.identityMode === 'file-only' ? 'frame' : undefined)
-      if (!['platform', 'module', 'frame'].includes(role)) fail('missing or invalid part role')
+      if (!VALID_ROLES.has(role)) fail('missing or invalid part role')
       const name = n.name === undefined ? key : n.name
       if (typeof name !== 'string' || !name.length || name.length > 500) fail('invalid part name')
       const primitives: GlbPrimitive[] = [],
@@ -328,8 +425,10 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
         primitives.push({
           positions,
           normals,
+          ...(source.uvs ? { uvs: source.uvs.slice() } : {}),
           indices,
           color: source.color,
+          material: source.material,
           geometryKey: `${meshIndex}:${pi}`,
         })
       }

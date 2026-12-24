@@ -5,7 +5,7 @@ import { createReadStream } from 'node:fs'
 const JSON_LIMIT = 2 * 1024 * 1024,
   GLB_LIMIT = 16 * 1024 * 1024
 const usage =
-  'Usage: node tools/create.mjs describe | compile <blueprint.json|-> | draft <request> [model.json|-] | solve <plan.json|-> [examples.json|-] | check-intent <request> <experiment.json|-> | inspect <asset.glb|-> | compile-glb <asset.glb|-> | scenario <request> [draft.json|-]'
+  'Usage: node tools/create.mjs describe | describe-world | app <request> <draft.json|-> | compile <blueprint.json|-> | draft <request> [model.json|-] | solve <plan.json|-> [examples.json|-] | check-intent <request> <experiment.json|-> | inspect <asset.glb|-> | compile-glb <asset.glb|-> | scenario <request> [draft.json|-]'
 class Rejected extends Error {
   constructor(message, details) {
     super(message)
@@ -79,6 +79,8 @@ async function main(args) {
   const [op, ...rest] = args
   const sizes = {
     describe: [0],
+    'describe-world': [0],
+    app: [2],
     compile: [1],
     draft: [1, 2],
     solve: [1, 2],
@@ -93,6 +95,23 @@ async function main(args) {
     rest.filter((x) => x === '-').length > 1
   )
     throw Error(usage)
+  if (op === 'describe-world') return (await api('composer', ['describeWorld'])).describeWorld()
+  if (op === 'app') {
+    const composer = await api('composer', ['authorModelFirst', 'SpatialApplication'])
+    const raw = await json(rest[1])
+    const draft = composer.authorModelFirst(rest[0], raw.app ?? raw)
+    const preview = new composer.SpatialApplication(draft.project)
+    return {
+      ...draft,
+      preview: {
+        title: preview.project.plan.title,
+        objects: preview.state.layout.objects.length,
+        characters: preview.characters.length,
+        tools: preview.state.tools.length,
+        clear: preview.view().clear,
+      },
+    }
+  }
   if (op === 'describe' || op === 'compile' || op === 'draft' || op === 'scenario') {
     const methods =
       op === 'describe'

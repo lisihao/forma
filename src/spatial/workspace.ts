@@ -8,6 +8,7 @@ import {
   verifyPlacement,
 } from './placement'
 import {
+  checkFields,
   operation,
   customUnits,
   saveSchema,
@@ -19,6 +20,8 @@ import {
   type Review,
   type World,
 } from './space-contract'
+import { compileExpression } from '../engine/expression'
+import { units } from './program'
 import { clampPose, type Pose } from './footprint'
 import { bindBatch, type BatchMacro, type BatchBindings } from './batch'
 
@@ -29,6 +32,9 @@ function immutable<T>(x: T): T {
     Object.freeze(x)
   }
   return x
+}
+export function sameWorld(left: World, right: World) {
+  return canonical(left) === canonical(right)
 }
 function canonical(value: unknown) {
   return JSON.stringify(value, (_key, v) =>
@@ -61,6 +67,11 @@ const labels: Record<Change['op'], string> = {
   basket: '更新购物篮',
   rules: '更新约束',
   set: '更新测量',
+  click: '点击交互',
+  tick: '定时更新',
+  setState: '更新状态',
+  moveCharacter: '移动人物',
+  action: '执行自定义动作',
   install: '启用工具',
   forget: '移除工具和记录',
   restore: '恢复场景',
@@ -103,12 +114,20 @@ export class Workspace {
         .slice()
         .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
     })
+    const initialStates = definition.states
+      ? Object.fromEntries(Object.entries(definition.states).map(([k, v]) => [k, v.value]))
+      : undefined
+    const initialChars = definition.characters?.length
+      ? definition.characters.map((c) => ({ id: c.id, pose: { ...c.pose }, lastLine: c.greeting }))
+      : undefined
     this.value = immutable({
       layout: { objects: [], parts: [], focus: null },
       tools: [],
       budgetFen: definition.budgetFen,
       clearance: definition.room.clearance,
       basket: [],
+      ...(initialStates ? { states: initialStates } : {}),
+      ...(initialChars ? { characters: initialChars } : {}),
     })
     if (save !== undefined) {
       const result = saveSchema.safeParse(save)
@@ -168,10 +187,22 @@ export class Workspace {
   private compile(input: unknown) {
     const program = compileTool(input, customUnits(this.definition))
     if (
+      program.definition.action === 'set' &&
+      (!program.definition.targetField ||
+        !Object.hasOwn(this.definition.measurements ?? {}, program.definition.targetField))
+    )
+      throw Error('写入动作的目标字段未在 measurements 中声明')
+    if (
+      program.definition.action === 'state' &&
+      (!program.definition.targetState ||
+        !Object.hasOwn(this.definition.states ?? {}, program.definition.targetState))
+    )
+      throw Error('状态写入动作的目标状态未在 states 中声明')
+    if (
       program.definition.scope &&
       !this.definition.catalogue.some((a) => a.key === program.definition.scope!.key)
     )
-      throw Error('拒绝规则作用的物件不存在')
+      throw Error('规则作用的物件不存在')
     if (program.metric?.names.some((name) => this.definition.references?.[name]?.field === 'margin'))
       throw Error('布局读数不能引用随通道设置变化的余量')
     return program
@@ -194,6 +225,32 @@ export class Workspace {
     for (const line of w.basket) {
       check(line.id, line.key)
       if (this.kernel.item(line.key).priceFen === undefined) throw Error('请核实币种和价格后再保存')
+    }
+    for (const [name, val] of Object.entries(w.states ?? {})) {
+      const spec = this.definition.states?.[name]
+      if (
+        !Object.hasOwn(this.definition.states ?? {}, name) ||
+        !spec ||
+        !Number.isFinite(val) ||
+        val < spec.min ||
+        val > spec.max
+      )
+        throw Error('命名状态超出范围 · ' + name)
+    }
+    if (new Set((w.characters ?? []).map((ch) => ch.id)).size !== (w.characters ?? []).length)
+      throw Error('人物实例重复')
+    for (const ch of w.characters ?? []) {
+      const spec = this.definition.characters?.find((c) => c.id === ch.id)
+      if (!spec) throw Error('未知的人物实例 · ' + ch.id)
+      if (
+        ch.pose.x < 0 ||
+        ch.pose.x > this.definition.room.w ||
+        ch.pose.z < 0 ||
+        ch.pose.z > this.definition.room.d
+      )
+        throw Error('人物位置超出房间范围 · ' + ch.id)
+      if (ch.sittingOn && (!spec.canSit || !w.layout.objects.some((o) => o.id === ch.sittingOn)))
+        throw Error('人物落座目标无效 · ' + ch.sittingOn)
     }
     if (new Set(w.tools.map((t) => t.id)).size !== w.tools.length) throw Error('工具编号重复')
     for (const t of w.tools) {
@@ -219,7 +276,13 @@ export class Workspace {
         if (new Set(t.memory.map((l) => fingerprint(l, t.def.distinctBy))).size !== t.memory.length)
           throw Error('工具含重复布局')
         for (const { metric, ...layout } of t.memory) {
-          if (compiled.metric?.evaluate(this.kernel.facts({ ...w, layout })) !== metric)
+          // Historical snapshots predate named state and do not contain its old value.
+          // Validate layout-only metrics, but never compare a historical state metric
+          // against today's unrelated state.
+          if (
+            !compiled.metric?.names.some((name) => Object.hasOwn(this.definition.states ?? {}, name)) &&
+            compiled.metric?.evaluate(this.kernel.facts({ ...w, layout })) !== metric
+          )
             throw Error('布局记录的读数与其现场数据不一致')
         }
         if (
@@ -241,11 +304,16 @@ export class Workspace {
             ? 'drop'
             : c.op === 'basket'
               ? 'basket'
-              : 'change',
+              : c.op === 'click'
+                ? 'click'
+                : c.op === 'tick'
+                  ? 'tick'
+                  : 'change',
       ),
     )
     for (const t of w.tools) {
       if (t.def.action === 'deny') continue
+      if (t.def.action === 'set' || t.def.action === 'state') continue
       if (t.subject && !w.layout.objects.some((o) => o.id === t.subject)) {
         delete t.subject
         delete t.reading
@@ -311,11 +379,21 @@ export class Workspace {
             ? 'drop'
             : change.op === 'basket'
               ? 'basket'
-              : change.op === 'set'
+              : change.op === 'set' ||
+                  change.op === 'click' ||
+                  change.op === 'setState' ||
+                  change.op === 'tick'
                 ? 'change'
                 : undefined
       if (!event) continue
-      const ids = change.op === 'place' ? change.ids : 'id' in change ? [change.id] : []
+      const ids =
+        change.op === 'place'
+          ? change.ids
+          : 'id' in change
+            ? [change.id]
+            : w.layout.focus
+              ? [w.layout.focus]
+              : w.layout.objects.map((o) => o.id)
       for (const id of ids) {
         const object = w.layout.objects.find((o) => o.id === id)
         const key = object?.key ?? this.value.basket.find((line) => line.id === id)?.key
@@ -456,6 +534,137 @@ export class Workspace {
         Object.assign(k.get(l, c.id).fields, c.fields)
         l.focus = c.id
         break
+      case 'click': {
+        const obj = k.get(l, c.id)
+        l.focus = obj.id
+        for (const t of w.tools) {
+          if (t.def.event !== 'click') continue
+          if (t.def.scope && t.def.scope.key !== obj.key) continue
+          const program = this.compile(t.def)
+          const nextVal = program.evaluate(k.facts(w, obj.id), t.reading)
+          if (nextVal === undefined) continue
+          if (t.def.action === 'set' && t.def.targetField) {
+            checkFields(this.definition, { [t.def.targetField]: nextVal })
+            obj.fields[t.def.targetField] = nextVal
+          } else if (t.def.action === 'state' && t.def.targetState) {
+            const spec = this.definition.states?.[t.def.targetState]
+            if (!spec || nextVal < spec.min || nextVal > spec.max)
+              throw Error('点击动作状态值超出声明范围 · ' + t.def.targetState)
+            w.states = { ...(w.states ?? {}), [t.def.targetState]: nextVal }
+          }
+        }
+        break
+      }
+      case 'tick': {
+        // Normalize additions at nanosecond precision so common fractional advances
+        // produce the same clock and boundaries irrespective of segmentation.
+        const normalize = (n: number) => Math.round(n * 1e9) / 1e9
+        const prevClock = w.clockSec ?? 0
+        const nextClock = normalize(prevClock + c.elapsedSec)
+        if (nextClock <= prevClock) throw Error('定时时间精度不足，无法推进')
+        const due: Array<{ at: number; order: number; t: World['tools'][number] }> = []
+        for (const [order, t] of w.tools.entries()) {
+          if (t.def.event !== 'tick' || (t.def.action !== 'state' && t.def.action !== 'set')) continue
+          const interval = t.def.intervalSec ?? 1
+          const stepsAt = (time: number) => {
+            const ratio = time / interval
+            return Math.floor(ratio + Number.EPSILON * 4 * Math.max(1, Math.abs(ratio)))
+          }
+          const prevSteps = stepsAt(prevClock)
+          const nextSteps = stepsAt(nextClock)
+          const count = Math.max(0, nextSteps - prevSteps)
+          if (due.length + count > 64) throw Error('定时触发次数超过单次上限')
+          for (let step = prevSteps + 1; step <= nextSteps; step++)
+            due.push({ at: normalize(step * interval), order, t })
+        }
+        due.sort((a, b) => a.at - b.at || a.order - b.order)
+        w.clockSec = nextClock
+        for (const { t } of due) {
+          if (t.def.scope && (!l.focus || k.get(l, l.focus).key !== t.def.scope.key)) continue
+          const program = this.compile(t.def)
+          const nextVal = program.evaluate(k.facts(w), t.reading)
+          if (nextVal === undefined) continue
+          if (t.def.action === 'state' && t.def.targetState) {
+            const spec = this.definition.states?.[t.def.targetState]
+            if (!spec) throw Error('定时状态未声明 · ' + t.def.targetState)
+            const clamped = Math.max(spec.min, Math.min(spec.max, nextVal))
+            w.states = { ...(w.states ?? {}), [t.def.targetState]: clamped }
+          } else if (t.def.action === 'set' && t.def.targetField && l.focus) {
+            const target = k.get(l, l.focus)
+            checkFields(this.definition, { [t.def.targetField]: nextVal })
+            target.fields[t.def.targetField] = nextVal
+          }
+        }
+        break
+      }
+      case 'setState': {
+        const spec = this.definition.states?.[c.name]
+        if (
+          !Object.hasOwn(this.definition.states ?? {}, c.name) ||
+          !spec ||
+          c.value < spec.min ||
+          c.value > spec.max
+        )
+          throw Error('命名状态不存在或超出范围 · ' + c.name)
+        w.states = { ...(w.states ?? {}), [c.name]: c.value }
+        break
+      }
+      case 'moveCharacter': {
+        const spec = this.definition.characters?.find((ch) => ch.id === c.characterId)
+        if (!spec) throw Error('人物不存在 · ' + c.characterId)
+        const old = w.characters?.find((ch) => ch.id === c.characterId)
+        const oldPose = old?.pose ?? spec.pose
+        if (spec.canWalk === false && (c.pose.x !== oldPose.x || c.pose.z !== oldPose.z))
+          throw Error('该人物不支持行走移动')
+        if (c.pose.x < 0 || c.pose.x > room.w || c.pose.z < 0 || c.pose.z > room.d)
+          throw Error('人物目标位置超出房间范围')
+        if (c.sittingOn) {
+          if (!spec.canSit) throw Error('该人物不支持落座')
+          k.get(l, c.sittingOn)
+        }
+        const facts = k.facts(w)
+        const allUnits = { ...units, ...customUnits(this.definition) }
+        let line = spec.greeting
+        for (const rule of spec.lines) {
+          if (compileExpression(rule.when, allUnits).evaluate(facts)) {
+            line = rule.say
+            break
+          }
+        }
+        const list = (w.characters ?? []).slice()
+        const idx = list.findIndex((ch) => ch.id === c.characterId)
+        const entry = {
+          id: c.characterId,
+          pose: { ...c.pose },
+          ...(c.sittingOn !== undefined ? { sittingOn: c.sittingOn } : {}),
+          lastLine: line,
+        }
+        if (idx >= 0) list[idx] = entry
+        else list.push(entry)
+        w.characters = list
+        break
+      }
+      case 'action': {
+        const actionDef = this.definition.actions?.find((a) => a.name === c.name)
+        if (!actionDef) throw Error('自定义动作不存在 · ' + c.name)
+        const scratch = new Workspace(this.definition, this.save())
+        for (const step of actionDef.steps) {
+          const r = scratch.preview(step)
+          examined += r.examined
+          scratch.adopt(r)
+        }
+        const nextWorld = structuredClone(scratch.value)
+        sequence = scratch.sequence
+        w.layout = nextWorld.layout
+        w.budgetFen = nextWorld.budgetFen
+        w.clearance = nextWorld.clearance
+        w.basket = nextWorld.basket
+        w.tools = nextWorld.tools
+        if (nextWorld.states !== undefined) w.states = nextWorld.states
+        if (nextWorld.clockSec !== undefined) w.clockSec = nextWorld.clockSec
+        if (nextWorld.characters !== undefined) w.characters = nextWorld.characters
+        break
+      }
       case 'install': {
         const def = this.compile(c.tool).definition
         if (w.tools.some((t) => canonical(t.def) === canonical(def))) throw Error('相同工具已在房间内')
@@ -497,7 +706,25 @@ export class Workspace {
         break
       }
     }
-    if (!this.stagingBatch && canonical(w) !== canonical(this.value)) {
+    // A seat reference is only valid while its host geometry remains unchanged.
+    if (c.op !== 'action' && w.characters?.length) {
+      for (const ch of w.characters) {
+        if (!ch.sittingOn) continue
+        const oldHost = this.value.layout.objects.find((o) => o.id === ch.sittingOn)
+        const newHost = w.layout.objects.find((o) => o.id === ch.sittingOn)
+        const hostParts = (layout: Layout) =>
+          layout.parts.filter((p) => p.id === ch.sittingOn || p.host === ch.sittingOn)
+        if (
+          !newHost ||
+          (oldHost &&
+            (oldHost.key !== newHost.key ||
+              canonical(oldHost.pose) !== canonical(newHost.pose) ||
+              canonical(hostParts(this.value.layout)) !== canonical(hostParts(w.layout))))
+        )
+          delete ch.sittingOn
+      }
+    }
+    if (!this.stagingBatch && c.op !== 'action' && canonical(w) !== canonical(this.value)) {
       this.guard(w, [c])
       this.run(w, c)
     }

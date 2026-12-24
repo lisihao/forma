@@ -34,6 +34,8 @@ const events = {
   drop: '移动部件后',
   basket: '购物篮变化后',
   change: '每次场景变更后',
+  click: '点击物件后',
+  tick: '定时触发后',
 }
 const anchors = { wall: '墙上', floor: '地上', object: '物件旁' }
 const operations = {
@@ -41,6 +43,8 @@ const operations = {
   propose: '建议可行位置',
   show: '显示计算结果',
   deny: '阻止不符合条件的操作',
+  set: '更新物件字段',
+  state: '更新命名状态',
 }
 export const samples = [
   '每次移动家具后，如果通道通畅，把最近三个不同布局保存在墙上，点击可恢复',

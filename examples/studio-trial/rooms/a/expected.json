@@ -1,0 +1,160 @@
+[
+  {
+    "id": "f1",
+    "widthM": 6,
+    "depthM": 4,
+    "budgetYuan": 2000,
+    "policy": "deny",
+    "click": "toggle",
+    "intervalSec": 30,
+    "guideName": "林岚",
+    "items": [
+      {
+        "name": "书架",
+        "asset": "shelf",
+        "priceYuan": 800,
+        "zone": "left"
+      },
+      {
+        "name": "桌子",
+        "asset": "table",
+        "priceYuan": 600,
+        "zone": "center"
+      }
+    ]
+  },
+  {
+    "id": "f2",
+    "widthM": 5,
+    "depthM": 3.5,
+    "budgetYuan": 0,
+    "policy": "none",
+    "click": "none",
+    "intervalSec": 0,
+    "guideName": "",
+    "items": [
+      {
+        "name": "长凳",
+        "asset": "bench",
+        "priceYuan": 420,
+        "zone": "right"
+      },
+      {
+        "name": "桌子",
+        "asset": "table",
+        "priceYuan": 350,
+        "zone": "center"
+      }
+    ]
+  },
+  {
+    "id": "f3",
+    "widthM": 6.5,
+    "depthM": 4.5,
+    "budgetYuan": 1500,
+    "policy": "warn",
+    "click": "none",
+    "intervalSec": 0,
+    "guideName": "苏禾",
+    "items": [
+      {
+        "name": "展台",
+        "asset": "plinth",
+        "priceYuan": 700,
+        "zone": "back"
+      },
+      {
+        "name": "音响设备柜",
+        "asset": "console",
+        "priceYuan": 1100,
+        "zone": "left"
+      }
+    ]
+  },
+  {
+    "id": "f4",
+    "widthM": 7,
+    "depthM": 5,
+    "budgetYuan": 4000,
+    "policy": "deny",
+    "click": "none",
+    "intervalSec": 0,
+    "guideName": "方宁",
+    "items": [
+      {
+        "name": "沙发",
+        "asset": "sofa",
+        "priceYuan": 2800,
+        "zone": "right"
+      },
+      {
+        "name": "桌子",
+        "asset": "table",
+        "priceYuan": 900,
+        "zone": "center"
+      },
+      {
+        "name": "书架",
+        "asset": "shelf",
+        "priceYuan": 1200,
+        "zone": "left"
+      }
+    ]
+  },
+  {
+    "id": "f5",
+    "widthM": 5.5,
+    "depthM": 4,
+    "budgetYuan": 0,
+    "policy": "none",
+    "click": "toggle",
+    "intervalSec": 0,
+    "guideName": "",
+    "items": [
+      {
+        "name": "音响设备柜",
+        "asset": "console",
+        "priceYuan": 1600,
+        "zone": "auto"
+      },
+      {
+        "name": "长凳",
+        "asset": "bench",
+        "priceYuan": 500,
+        "zone": "auto"
+      }
+    ]
+  },
+  {
+    "id": "f6",
+    "widthM": 4.8,
+    "depthM": 3.8,
+    "budgetYuan": 900,
+    "policy": "warn",
+    "click": "none",
+    "intervalSec": 60,
+    "guideName": "",
+    "items": [
+      {
+        "name": "展台",
+        "asset": "plinth",
+        "priceYuan": 360,
+        "zone": "front"
+      },
+      {
+        "name": "书架",
+        "asset": "shelf",
+        "priceYuan": 640,
+        "zone": "right"
+      }
+    ]
+  },
+  {
+    "id": "f7",
+    "reject": true
+  },
+  {
+    "id": "f8",
+    "reject": true
+  }
+]

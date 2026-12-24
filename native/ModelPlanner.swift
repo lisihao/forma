@@ -52,21 +52,43 @@ func output(_ value: [String: Any]) {
       }
       guard available else { throw Invalid(reason: "本机模型不可用：\(model.availability)") }
       guard let prompt = input.prompt, !prompt.isEmpty,
-        ["targets", "relation", "tool", "scene", "lanes", "experiment"].contains(input.mode)
+        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app"].contains(input.mode)
       else { throw Invalid(reason: "请求无效") }
       typealias S = DynamicGenerationSchema
+      var selectedMode = input.mode
+      if input.mode == "app" {
+        let classifier = LanguageModelSession(model: model, instructions: AppSchema.classifyInstructions)
+        let classification = try await classifier.respond(to: prompt, schema: AppSchema.classify(),
+          options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 120))
+        usage = ["input": classification.usage.input.totalTokenCount,
+                 "output": classification.usage.output.totalTokenCount,
+                 "cached": classification.usage.input.cachedTokenCount]
+        guard let result = try JSONSerialization.jsonObject(with: Data(classification.content.jsonString.utf8)) as? [String: Any],
+          let label = result["kind"] as? String, let kind = AppSchema.modes[label],
+          let scope = result["scope"] as? String
+        else { throw Invalid(reason: "模型分类结果无效") }
+        if scope != "本地模拟" {
+          output(["available": true, "error": "这里只能模拟本地数据，无法执行外部操作。", "usage": usage!])
+          return
+        }
+        selectedMode = kind
+      }
       let schema: GenerationSchema
       let instructions: String
       let request: String
-      if input.mode == "scene" {
-        schema = try SceneSchema.make()
-        instructions = SceneSchema.instructions
+      if selectedMode == "world" {
+        schema = try AppSchema.world()
+        instructions = AppSchema.worldInstructions
         request = prompt
-      } else if input.mode == "lanes" {
-        schema = try SceneSchema.lanes()
-        instructions = "提取物件流转应用的数据。title 是‘做一个’之后的应用名，lanes 为用户逐项列举的分区，names 为逐项列举的物件。保持顺序、原字、专名，不缩写。不要把约束和上限当物件。"
+      } else if selectedMode == "scene" {
+        schema = try input.mode == "app" ? SceneSchema.app() : SceneSchema.make()
+        instructions = input.mode == "app" ? SceneSchema.appInstructions : SceneSchema.instructions
         request = prompt
-      } else if input.mode == "experiment" {
+      } else if selectedMode == "lanes" {
+        schema = try input.mode == "app" ? LaneSchema.make() : SceneSchema.lanes()
+        instructions = input.mode == "app" ? LaneSchema.instructions : "提取物件流转应用的数据。title 是‘做一个’之后的应用名，lanes 为用户逐项列举的分区，names 为逐项列举的物件。保持顺序、原字、专名，不缩写。不要把约束和上限当物件。"
+        request = prompt
+      } else if selectedMode == "experiment" {
         schema = try ExperimentSchema.make()
         instructions = ExperimentSchema.instructions
         request = prompt
@@ -139,11 +161,11 @@ func output(_ value: [String: Any]) {
       let session = LanguageModelSession(model: model, instructions: instructions)
       let response = try await session.respond(
         to: request, schema: schema,
-        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: input.mode == "experiment" ? 768 : input.mode == "scene" ? 520 : input.mode == "tool" ? 300 : 160))
+        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "tool" ? 300 : 160))
       usage = [
-        "input": response.usage.input.totalTokenCount,
-        "output": response.usage.output.totalTokenCount,
-        "cached": response.usage.input.cachedTokenCount,
+        "input": (usage?["input"] ?? 0) + response.usage.input.totalTokenCount,
+        "output": (usage?["output"] ?? 0) + response.usage.output.totalTokenCount,
+        "cached": (usage?["cached"] ?? 0) + response.usage.input.cachedTokenCount,
       ]
       guard
         var result = try JSONSerialization.jsonObject(with: Data(response.content.jsonString.utf8))
@@ -162,8 +184,22 @@ func output(_ value: [String: Any]) {
           throw Invalid(reason: "照度须在 0 到 800 lx 之间，请调整数值")
         }
       }
-      if input.mode == "experiment" { result = try ExperimentSchema.plan(result) }
-      output(["available": true, input.mode: result, "usage": usage!])
+      if input.mode == "app" {
+        if selectedMode == "experiment" { result = ["kind": "experiment", "plan": try ExperimentSchema.plan(result)] }
+        else if selectedMode == "lanes" { result = try LaneSchema.plan(result) }
+        else if selectedMode == "world" {
+          guard let cast = result.removeValue(forKey: "guides") as? [[String: String]], cast.count <= 1
+          else { throw Invalid(reason: "人物数据无效") }
+          result["kind"] = selectedMode
+          result["guideName"] = cast.first?["name"] ?? ""
+          result["guideRole"] = cast.first?["role"] ?? ""
+        }
+        else { result["kind"] = selectedMode }
+        output(["available": true, "app": result, "usage": usage!])
+      } else {
+        if input.mode == "experiment" { result = try ExperimentSchema.plan(result) }
+        output(["available": true, input.mode: result, "usage": usage!])
+      }
     } catch {
       var result: [String: Any] = ["available": available, "error": error.localizedDescription]
       if let usage { result["usage"] = usage }

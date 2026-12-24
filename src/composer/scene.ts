@@ -128,6 +128,15 @@ export function compileBlueprint(input: unknown, poses?: Readonly<Record<string,
       key,
       name: i.name,
       fields: { amount: i.amount, ...(pick ? { chosen: 0 } : {}) },
+      appearance: {
+        shape: i.style ?? plan.style,
+        heightField: 'amount',
+        color: i.color ?? palette[j],
+        alertColor: 0xbe4b33,
+        ...(pick ? { activeField: 'chosen', activeColor: 0x187749 } : {}),
+        labelField: 'amount',
+        labelUnit: i.unit ?? plan.unit,
+      },
       parts: [
         {
           role: 'frame' as const,
@@ -180,6 +189,30 @@ export function compileBlueprint(input: unknown, poses?: Readonly<Record<string,
     value: aggregate,
     unit: typed ? '' : 'quantity',
   })
+  if (pick)
+    install({
+      event: 'click',
+      action: 'set',
+      targetField: 'chosen',
+      title: '点选切换',
+      when: '1',
+      value: '1-chosen',
+      unit: '',
+      limit: 1,
+      anchor: 'object',
+    })
+  else if (plan.mode === 'tally')
+    install({
+      event: 'click',
+      action: 'set',
+      targetField: 'amount',
+      title: '点击计数',
+      when: '1',
+      value: 'amount+' + (plan.step ?? 1),
+      unit: typed ? '' : 'quantity',
+      limit: 1,
+      anchor: 'object',
+    })
   if (typed)
     for (const [i, item] of plan.items.entries()) {
       if (!item.unit || !/^(?:人|人次|人数|份|件|台|套|辆|枚|组|本|个|名|张)$/.test(item.unit)) continue

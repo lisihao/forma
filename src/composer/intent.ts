@@ -3,6 +3,7 @@ import { quantityText, goalProgress, selectionList } from './spoken'
 import { blueprintSchema, parseBlueprint, slot, type Blueprint } from './scene'
 import { compileExpression } from '../engine/expression'
 import { measureLink } from './measure'
+import { compileFormulaSlot, extractFormulaSlot } from './formula-slot'
 
 export type SceneDraft = {
   plan: Blueprint
@@ -332,6 +333,31 @@ export function draftScene(request: string, generated?: unknown): SceneDraft {
       throw Error('具名公式与原话不一致')
     generated = { ...generated, formula: equation.formula }
     corrections.push('按原文将具名公式绑定到物件 ' + equation.formula)
+  }
+  if (generated && typeof generated === 'object' && !Array.isArray(generated)) {
+    const rec = generated as Record<string, unknown>
+    const itemCount = Array.isArray(rec.items) ? rec.items.length : 0
+    if (itemCount > 0 && !('formula' in rec) && ('formulaSlot' in rec || 'aggregation' in rec)) {
+      const slotSpec = extractFormulaSlot(rec)
+      if (slotSpec) {
+        const compiled = compileFormulaSlot(slotSpec, itemCount)
+        const {
+          formulaSlot: _fs,
+          aggregation: _ag,
+          weights: _w,
+          constant: _c,
+          include: _inc,
+          ...rest
+        } = rec
+        generated = {
+          ...rest,
+          formula: compiled.formula,
+          readout:
+            typeof rest.readout === 'string' && rest.readout.trim() ? rest.readout : compiled.readout,
+        }
+        corrections.push('由结构化公式槽位编译为 ' + compiled.formula)
+      }
+    }
   }
   const model =
     generated === undefined

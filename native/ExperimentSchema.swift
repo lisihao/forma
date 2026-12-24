@@ -4,7 +4,7 @@ import FoundationModels
 @available(macOS 27.0, *)
 enum ExperimentSchema {
   static let instructions = """
-  从题目抽取有限离散的线性优化数据，不做求解。每一种可选物品或方案只建一个变量，不按指标拆分变量；变量英文 name 只能用英文字母、数字、下划线，label 是题目中的物品原词。整数个数步长为1。同一组范围适用每一类。指标 metrics 是题目要计算的各个总量，每个指标列出每一类的单个贡献 rates，例如每个的价格或每个的承载数；rate.variable 必须和变量 name 相同，rate.value 原样抄每个的数值，不要把不同数字相乘，也不要算总数。指标 name 只能用英文字母、数字、下划线，label 用题目原词。指标 unit 用英文基本单位：金额元用 CNY，件用 item，份用 portion，分数的分用 point，小时用 hour，公斤用 kg，吨用 tonne；选择的各类物品个数统一使用 count，不能混同产出件数或份数。不要生成公式，不要自行计算。
+  从题目抽取有限离散的线性优化数据，不做求解。每一种可选物品或方案只建一个变量，不按指标拆分变量；变量英文 name 只能用英文字母、数字、下划线，label 是题目中的物品原词。整数个数步长为1。同一组范围适用每一类。指标 metrics 是题目要计算的各个总量，每个指标列出每一类的单个贡献 rates，例如每个的价格或每个的承载数；rate.variable 必须和变量 name 相同，rate.value 原样抄每个的数值，不要把不同数字相乘，也不要算总数。例如某箱每个装5件、每箱成本2元，成本 rate.value 是2，不是10；容量 rate.value 是5。指标 name 只能用英文字母、数字、下划线，label 用题目原词。指标 unit 用英文基本单位：金额元用 CNY，件用 item，份用 portion，分数的分用 point，小时用 hour，公斤用 kg，吨用 tonne；选择的各类物品个数统一使用 count，不能混同产出件数或份数。不要生成公式，不要自行计算。
   direction 是最低 min 或最高 max，target 是要优化的指标英文 name。limits 是所有明确给出的最低、最高、等于等总量约束，metric 填对应指标 name，op 至少为 >=、至多为 <=、等于为 ==，value 原样抄写阈值。只有明确缺失范围、系数、目标或约束，或者不能用1至3个整数变量与线性指标表达时选 clarify 并说明；已经写出的每个成本与容量就是系数，不是缺失信息。可表达时 apply 且 error 为空。只输出数据。
   """
   static func make() throws -> GenerationSchema {

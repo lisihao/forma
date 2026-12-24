@@ -308,6 +308,8 @@ export class LayoutKernel {
       if (Number.isFinite(margin)) vars.margin = margin * 100
     }
     for (const [name, c] of Object.entries(this.definition.constants ?? {})) vars[name] = c.value
+    for (const [name, s] of Object.entries(this.definition.states ?? {}))
+      vars[name] = w.states?.[name] ?? s.value
     for (const [name, ref] of Object.entries(this.definition.references ?? {})) {
       const rows = view.rows.filter((row) => row.item.key === ref.key)
       // Reference resolution must not depend on insertion order. Leave the

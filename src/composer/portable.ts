@@ -1,23 +1,84 @@
 import { SpatialApplication } from './application'
+import { assertWorldResource, daylightPaths, readWorldResource } from './world-resources'
 
-/** A packaged player is the SDK's own template. Input supplied by the app
- * author is only a bounded JSON document and never evaluated as source. */
-export function packageApplication(value: unknown, runtimeHtml: string) {
+const marker = '<script type="application/json" id="portable">null</script>'
+const resourceMarker = '<script type="application/json" id="forma-world-resources">null</script>'
+
+/** Resolve exactly the resources declared by the validated application. */
+export function requiredWorldResources(value: unknown): readonly string[] {
+  const app = SpatialApplication.open(value)
+  const paths = new Set<string>()
+  if (app.definition.room.enclosure?.finish === 'daylight')
+    for (const path of Object.values(daylightPaths)) paths.add(path)
+  for (const item of app.script.definition.catalogue) {
+    const path = item.appearance?.assetUrl
+    if (path) {
+      assertWorldResource(path)
+      if (!path.endsWith('.glb')) throw Error('物件需要 GLB 资源')
+      paths.add(path)
+    }
+  }
+  for (const character of app.script.definition.characters ?? []) {
+    if (!character.modelKey) continue
+    assertWorldResource(character.modelKey)
+    if (character.modelKey !== '/guide/lin.fgm') throw Error('不支持的人物模型：' + character.modelKey)
+    paths.add(character.modelKey)
+    paths.add('/guide/lin.png')
+    paths.add('/guide/wardrobe.png')
+  }
+  return [...paths].sort()
+}
+
+const json = (value: unknown) =>
+  JSON.stringify(value).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
+function base64(bytes: Uint8Array) {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
+/** The app supplies only validated JSON and allowlisted bytes, never executable source. */
+export function packageApplication(
+  value: unknown,
+  runtimeHtml: string,
+  resources: Readonly<Record<string, Uint8Array>> = {},
+) {
   const archive = SpatialApplication.open(value).save()
-  const marker = '<script type="application/json" id="portable">null</script>'
+  const required = requiredWorldResources(archive)
   if (
     typeof runtimeHtml !== 'string' ||
     runtimeHtml.split(marker).length !== 2 ||
     !runtimeHtml.split('</head>')[0].includes('<meta name="forma-runtime" content="1">')
   )
     throw Error('找不到兼容的离线播放器，请重新构建开发包')
-  const payload = JSON.stringify(archive)
-    .replaceAll('<', '\\u003c')
-    .replaceAll('>', '\\u003e')
-    .replaceAll('&', '\\u0026')
+  const payload = json(archive)
   if (payload.length > 2_000_000) throw Error('应用记录过长，无法打包')
-  return runtimeHtml.replace(
+  const files: Record<string, string> = Object.create(null)
+  for (const path of required) {
+    const bytes = Object.hasOwn(resources, path) ? resources[path] : undefined
+    if (!(bytes instanceof Uint8Array) || !bytes.length) throw Error('离线应用缺少资源：' + path)
+    files[path] = base64(bytes)
+  }
+  if (required.length && runtimeHtml.split(resourceMarker).length !== 2)
+    throw Error('离线播放器不支持内嵌资源，请重新构建开发包')
+  const html = runtimeHtml.replace(
     marker,
     () => '<script type="application/json" id="portable">' + payload + '</script>',
   )
+  return html.replace(
+    resourceMarker,
+    () => '<script type="application/json" id="forma-world-resources">' + json(files) + '</script>',
+  )
+}
+
+export async function packageApplicationWithResources(
+  value: unknown,
+  runtimeHtml: string,
+): Promise<string> {
+  const paths = requiredWorldResources(value)
+  const entries = await Promise.all(
+    paths.map(async (path) => [path, await readWorldResource(path)] as const),
+  )
+  return packageApplication(value, runtimeHtml, Object.fromEntries(entries))
 }

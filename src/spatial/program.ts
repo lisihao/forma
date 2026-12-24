@@ -8,9 +8,9 @@ export const toolSchema = z.strictObject({
     .min(1)
     .max(48)
     .regex(/^[^\x00-\x1f\x7f]+$/),
-  event: z.enum(['move', 'drop', 'basket', 'change']),
+  event: z.enum(['move', 'drop', 'basket', 'change', 'click', 'tick']),
   when: z.string().trim().min(1).max(256),
-  action: z.enum(['remember', 'show', 'propose', 'deny']),
+  action: z.enum(['remember', 'show', 'propose', 'deny', 'set', 'state']),
   value: z.string().trim().min(1).max(256),
   unit: z
     .string()
@@ -21,6 +21,15 @@ export const toolSchema = z.strictObject({
   includeInitial: z.boolean().optional(),
   distinctBy: z.enum(['layout', 'positions']).optional(),
   capture: z.enum(['layout', 'placement']).optional(),
+  targetField: z
+    .string()
+    .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,30}$/)
+    .optional(),
+  targetState: z
+    .string()
+    .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,30}$/)
+    .optional(),
+  intervalSec: z.number().min(0.1).max(3600).optional(),
   reason: z
     .string()
     .trim()
@@ -83,8 +92,19 @@ export function compileTool(input: unknown, custom: Units = {}) {
   const t = draft.data
   if (t.action === 'deny' && (!t.reason || t.value !== '0' || t.unit !== '' || t.limit !== 1))
     throw Error('拒绝规则需要原因，且 value 为 0、unit 为空、limit 为 1')
-  if (t.action !== 'deny' && (t.reason !== undefined || t.scope !== undefined))
-    throw Error('只有拒绝规则可以指定原因和作用对象')
+  if (t.action !== 'deny' && t.reason !== undefined) throw Error('只有拒绝规则可以指定原因')
+  if (t.scope !== undefined && t.action !== 'deny' && t.action !== 'set' && t.event !== 'click')
+    throw Error('只有拒绝规则或点击/写入动作可以指定作用对象')
+  if (t.action === 'set' && (!t.targetField || t.limit !== 1))
+    throw Error('字段写入动作需要指定 targetField 且 limit 为 1')
+  if (t.action !== 'set' && t.targetField !== undefined)
+    throw Error('只有字段写入动作可以指定 targetField')
+  if (t.action === 'state' && (!t.targetState || t.limit !== 1))
+    throw Error('状态写入动作需要指定 targetState 且 limit 为 1')
+  if (t.action !== 'state' && t.targetState !== undefined)
+    throw Error('只有状态写入动作可以指定 targetState')
+  if (t.intervalSec !== undefined && t.event !== 'tick')
+    throw Error('只有定时触发工具可以指定 intervalSec')
   const vars = { ...units, ...custom }
   for (const key of Object.keys(custom)) {
     if (

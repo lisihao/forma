@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { importGlb } from '../src/spatial/glb'
 import { openScript } from '../src/spatial/script'
 
@@ -157,10 +159,31 @@ test('rejects malformed, unsupported, non-finite and resource-exhausting assets'
 })
 
 test('asset generator is deterministic', () => {
-  const before = [read(1), read(2)]
-  execFileSync(process.execPath, ['tools/make-asset.mjs'], { cwd: new URL('..', import.meta.url) })
-  assert.deepEqual(read(1), before[0])
-  assert.deepEqual(read(2), before[1])
+  const temp = mkdtempSync(join(tmpdir(), 'forma-console-'))
+  try {
+    execFileSync(process.execPath, ['tools/make-asset.mjs', '--output-dir', temp], {
+      cwd: new URL('..', import.meta.url),
+    })
+    for (const revision of [1, 2])
+      assert.deepEqual(
+        new Uint8Array(readFileSync(join(temp, `forma-console-v${revision}.glb`))),
+        read(revision),
+      )
+    assert.throws(() =>
+      execFileSync(process.execPath, ['tools/make-asset.mjs'], {
+        cwd: new URL('..', import.meta.url),
+        stdio: 'pipe',
+      }),
+    )
+    assert.throws(() =>
+      execFileSync(process.execPath, ['tools/make-asset.mjs', '--output-dir', temp], {
+        cwd: new URL('..', import.meta.url),
+        stdio: 'pipe',
+      }),
+    )
+  } finally {
+    rmSync(temp, { recursive: true, force: true })
+  }
 })
 
 test('nested rotation transforms normals and reflection reverses winding', async () => {

@@ -1,0 +1,25 @@
+{
+  "id": "world-living-room-1",
+  "category": "fable-audit-5-world-generation",
+  "prompt": "做一个阳光客厅，房间 5.6 米宽 3.4 米深，放一件可拆靠垫的亚麻三人沙发 6800 元、一张橡木茶几 1800 元，预算 8000 元，超过预算拒绝加入购物篮，加一位导购林岚在旁边，点击家具可切换选中，每 5 秒检查一次通道通畅并记录状态。",
+  "spec": {
+    "title": "阳光客厅",
+    "room": { "w": 5.6, "d": 3.4, "height": 2.9, "clearance": 0.8 },
+    "budgetYuan": 8000,
+    "sofa": { "name": "亚麻三人沙发", "priceYuan": 6800 },
+    "table": { "name": "橡木茶几", "priceYuan": 1800 },
+    "character": { "id": "linlan", "name": "林岚", "role": "家居顾问" },
+    "checkIntervalSec": 5
+  },
+  "expectations": {
+    "kind": "script",
+    "hasRoomEnclosure": true,
+    "hasTexturedPbrSofa": true,
+    "minDetachableParts": 6,
+    "characterId": "linlan",
+    "budgetRejectsCombinedBasket": true,
+    "clickTogglesChosen": true,
+    "tickAdvancesClearChecks": true,
+    "customActionRestoresClearAisle": true
+  }
+}

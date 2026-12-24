@@ -34,6 +34,7 @@
           <span id="metric"></span><strong id="value"></strong><span id="unit"></span>
         </button>
         <p id="explain"></p>
+        <div id="worldStatus" hidden></div>
       </section>
       <div id="related" aria-label="场景工具"></div>
       <aside id="camera" aria-label="镜头">
@@ -44,12 +45,17 @@
       </aside>
       <div id="bottom">
         <section id="selection" hidden aria-label="调整物件"></section>
+        <section id="pending" hidden aria-label="待确认的内容">
+          <ul id="pendingList"></ul>
+          <label><input type="checkbox" id="acknowledge" />我已核对以上内容</label>
+        </section>
         <div id="feedback" hidden role="status" aria-live="polite"></div>
         <div id="confirm" hidden aria-label="预览结果">
           <div>
             <strong id="previewTitle"></strong>
             <div id="proof"></div>
           </div>
+          <button id="editDraft" hidden>核对空间</button>
           <button id="details">查看依据</button>
           <button id="discard">取消</button>
           <button id="adopt" class="primary">采用</button>

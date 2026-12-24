@@ -32,8 +32,14 @@ const sources = [
   'docs/places/characters.md',
   'docs/places/scenery.md',
   'docs/places/wood.md',
+  'docs/asset-import.md',
 ]
-const credits = ['public/NOTICES.txt', ...sources].map(text).join('\n\n')
+const credits = ['LICENSE', 'public/NOTICES.txt', ...sources].map(text).join('\n\n')
+const worldAssets = [
+  '/objects/forma-sofa-pbr.glb',
+  '/objects/forma-console-v1.glb',
+  '/objects/forma-console-v2.glb',
+]
 const skies = ['coast', 'studio', 'sunset', 'wood'].map((k) => '/places/' + k + '.jpg')
 const scans = Object.keys(JSON.parse(text('src/catalogue/scans.json')))
 const products = scans.flatMap((k) =>
@@ -95,6 +101,8 @@ try {
     if (hash !== sha('dist' + f)) throw Error('请用最新素材重新构建 ' + f)
   }
   if (sha('dist/forma.wasm') !== sha('public/forma.wasm')) throw Error('需要重新构建渲染器')
+  for (const f of worldAssets)
+    if (sha('dist' + f) !== sha('public' + f)) throw Error('请用最新素材重新构建 ' + f)
   const worker = (await build({ ...opts, format: 'iife', entryPoints: ['src/places/tile-worker.ts'] }))
     .outputFiles[0].text
   const roomWorker = (
@@ -174,11 +182,20 @@ try {
     ['/forma.svg', '/forma.wasm', ...homeAssets],
     'interior',
   )
+  const roomReply = JSON.parse(text('examples/studio/room-replay.json'))
+  const { authorModelFirst } = await import('../dist/composer.mjs')
+  const room = authorModelFirst(roomReply.prompt, roomReply.app).project
+  const portableRoom = execFileSync(process.execPath, ['tools/pack-app.mjs', '-'], {
+    input: JSON.stringify(room),
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  writeFileSync(join(out, 'Forma-World.html'), portableRoom)
   if (!process.argv.includes('--html')) {
     // The compact handout uses the very same player and project compiler
     // as user exports. Only the selected JSON, media and guide are included.
     const demo = join(work, 'Forma-Studio')
     mkdirSync(demo)
+    writeFileSync(join(demo, '00-Room.html'), portableRoom)
     for (const [input, file] of [
       ['mixing', '01-Mixing.html'],
       ['print-5', '02-Print.html'],
@@ -195,6 +212,8 @@ try {
     }
     copyFileSync('docs/studio-demo.txt', join(demo, '00-README.txt'))
     copyFileSync('docs/studio-demo.mp4', join(demo, 'Forma-Studio.mp4'))
+    copyFileSync('docs/world-studio.mp4', join(demo, 'Forma-World.mp4'))
+    copyFileSync('docs/world-validation.json', join(demo, 'room-measurements.json'))
     copyFileSync('docs/studio-metrics.json', join(demo, 'measurements.json'))
     const demoList =
       readdirSync(demo)
@@ -209,20 +228,32 @@ try {
     mkdirSync(join(out, 'Forma-Studio'), { recursive: true })
     for (const f of readdirSync(demo)) copyFileSync(join(demo, f), join(out, 'Forma-Studio', f))
     copyFileSync('docs/studio-demo.mp4', join(out, 'Forma-Studio.mp4'))
+    copyFileSync('docs/world-studio.mp4', join(out, 'Forma-World.mp4'))
     const kit = join(work, 'Forma-SDK')
     cpSync('dist', join(kit, 'dist'), { recursive: true, filter: (p) => !p.includes('.DS_Store') })
     for (const file of [
       'start.mjs',
+      'LICENSE',
       'native/Planner.swift',
       'native/ModelPlanner.swift',
       'native/SceneSchema.swift',
       'native/ExperimentSchema.swift',
+      'native/AppSchema.swift',
+      'native/LaneSchema.swift',
       'tools/model-planner.mjs',
       'tools/model.mjs',
       'tools/space.mjs',
       'tools/create.mjs',
       'tools/pack-app.mjs',
       'tools/author-trial.mjs',
+      'docs/world-room-pbr.jpg',
+      'docs/world-sofa-closeup.jpg',
+      'docs/world-validation.json',
+      ...['a', 'b'].flatMap((group) =>
+        ['prompts', 'expected'].map(
+          (name) => 'examples/studio-trial/rooms/' + group + '/' + name + '.json',
+        ),
+      ),
       ...['src/composer', 'examples/studio', 'examples/exploration', 'examples/studio-trial'].flatMap(
         (folder) =>
           readdirSync(folder)
@@ -232,6 +263,7 @@ try {
       ...[
         'studio',
         'studio-validation',
+        'world-validation',
         'avatar-acceptance',
         'matched-views',
         'asset-import',
@@ -320,7 +352,8 @@ try {
 
 用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
 
-- 空间创作台位于 /studio.html。输入自己的需求，核对预览后采用。文件菜单可将当前应用导出为离线 HTML。
+- 从 /studio.html?world&fresh 开始，直接打开一次本机模型曾生成的房间。试着拆下靠垫、移动茶几、试坐、核对报价和通道。回放不调用模型。详见 docs/world-validation.md。
+- 空间创作台位于 /studio.html。支持本机模型时可输入自己的房间需求，核对预览后采用。文件菜单可将当前应用导出为离线 HTML。
 - 资产装配位于 /objects.html。试试把一台唱机的音箱移到另一台上，再切换模型版本。
 - 编程代理可从 node tools/create.mjs describe 开始。使用 node tools/pack-app.mjs examples/studio/energy.json > energy.html 创建首个离线应用。见 docs/studio.md。
 
@@ -339,9 +372,9 @@ try {
     execFileSync('zip', ['-q', '-X', '-r', join(work, 'Forma-SDK.zip'), 'Forma-SDK'], { cwd: work })
     copyFileSync(join(work, 'Forma-SDK.zip'), join(out, 'Forma-SDK.zip'))
   }
-  const names = ['Forma.html', 'Forma-Lab.html', 'Forma-Home.html']
+  const names = ['Forma.html', 'Forma-Lab.html', 'Forma-Home.html', 'Forma-World.html']
   if (!process.argv.includes('--html'))
-    names.push('Forma-SDK.zip', 'Forma-Studio-Demo.zip', 'Forma-Studio.mp4')
+    names.push('Forma-SDK.zip', 'Forma-Studio-Demo.zip', 'Forma-Studio.mp4', 'Forma-World.mp4')
   const list = names.map((f) => sha(join(out, f)) + '  ' + f).join('\n') + '\n'
   if (!process.argv.includes('--html')) writeFileSync(join(out, 'SHA256SUMS'), list)
   console.log(list.trim())

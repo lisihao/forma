@@ -1,4 +1,5 @@
 import { mountAssetView, type GroundRegion, type ViewAsset } from '../spatial/asset-view'
+import { createWorldAssetLoader, modelAsset } from './world-assets'
 import { placeAnnotation, type Box2 } from '../spatial/annotation'
 import type { ApplicationView } from '../composer/studio'
 import { laneAt, laneGeometry } from '../composer/lanes'
@@ -43,34 +44,102 @@ type Pin = {
   node: HTMLButtonElement
   wire?: HTMLElement
   point: () => { x: number; y: number; visible: boolean } | undefined
+  kind?: 'character' | 'object'
+  bounds?: () => Box2 | undefined
+}
+/** Clip projected subject bounds to the viewport; fully off-screen subjects reserve nothing. */
+export function screenBounds(
+  points: readonly { x: number; y: number; visible: boolean }[],
+  width: number,
+  height: number,
+): Box2 | undefined {
+  const visible = points.filter((p) => p.visible && Number.isFinite(p.x) && Number.isFinite(p.y))
+  if (!visible.length) return undefined
+  const left = Math.max(0, Math.min(...visible.map((p) => p.x)))
+  const right = Math.min(width, Math.max(...visible.map((p) => p.x)))
+  const top = Math.max(0, Math.min(...visible.map((p) => p.y)))
+  const bottom = Math.min(height, Math.max(...visible.map((p) => p.y)))
+  return right > left && bottom > top
+    ? { x: left, y: top, w: right - left, h: bottom - top }
+    : undefined
 }
 function valueOf(app: ApplicationView, i: number) {
   const p = app.project,
     object = app.state.layout.objects[i]
   if (p.kind === 'scene') {
     const { amount, chosen } = object.fields,
-      q = p.plan
-    const unit = q.items[i].unit ?? q.unit
+      q = p.plan,
+      binding = app.definition.catalogue[i]?.appearance
+    const unit = binding?.labelUnit ?? q.items[i].unit ?? q.unit
     const ratio =
       Math.abs(amount) / Math.max(1, ...app.state.layout.objects.map((o) => Math.abs(o.fields.amount)))
     const hot = isAlert(amount, q.alert),
       selected = q.mode === 'pick' && !!chosen
+    const shape =
+      binding?.shape && binding.shape !== 'gauge' && binding.shape !== 'mesh'
+        ? binding.shape
+        : (q.items[i].style ?? q.style)
     return {
       h: 0.63 + 2.41 * ratio,
-      style: q.items[i].style ?? q.style,
+      style: shape as Appearance,
       hot,
-      color: hot ? 0xbe4b33 : selected ? 0x187749 : (q.items[i].color ?? palette[i]),
+      color: hot
+        ? (binding?.alertColor ?? 0xbe4b33)
+        : selected
+          ? (binding?.activeColor ?? 0x187749)
+          : (binding?.color ?? q.items[i].color ?? palette[i]),
       label: (selected ? '✓ ' : '') + number(amount) + (unit ? ' ' + unit : ''),
     }
   }
   if (p.kind === 'lanes') {
     const k = laneAt(p.plan, object.pose.x)
+    const binding = app.definition.catalogue[i]?.appearance
+    const shape =
+      binding?.shape && binding.shape !== 'gauge' && binding.shape !== 'mesh'
+        ? binding.shape
+        : (p.plan.style ?? 'exhibit')
     return {
       h: 1.15,
-      style: (/书|稿|册|教材/.test(p.plan.title) ? 'stack' : 'exhibit') as Appearance,
+      style: shape as Appearance,
       hot: false,
-      color: palette[i],
+      color: binding?.color ?? palette[i],
       label: p.plan.lanes[k],
+    }
+  }
+  if (p.kind === 'script') {
+    const item = app.definition.catalogue[i]
+    const binding = item?.appearance
+    const hField = binding?.heightField
+    const rawVal = hField ? object.fields[hField] : undefined
+    const minH = binding?.heightMin ?? 0.63
+    const maxH = binding?.heightMax ?? 2.4
+    const maxVal = hField
+      ? Math.max(1, ...app.state.layout.objects.map((o) => Math.abs(o.fields[hField] ?? 0)))
+      : 1
+    const h =
+      rawVal !== undefined
+        ? minH + (maxH - minH) * (Math.abs(rawVal) / maxVal)
+        : (item?.model?.height ?? 1.0)
+    const active = binding?.activeField ? !!object.fields[binding.activeField] : false
+    const labelVal = binding?.labelField ? object.fields[binding.labelField] : rawVal
+    const unit = binding?.labelUnit ?? ''
+    const shape =
+      binding?.shape && binding.shape !== 'gauge' && binding.shape !== 'mesh'
+        ? binding.shape
+        : 'exhibit'
+    return {
+      h,
+      style: shape as Appearance,
+      hot: false,
+      color: active
+        ? (binding?.activeColor ?? 0x187749)
+        : (binding?.color ?? palette[i % palette.length]),
+      label:
+        labelVal !== undefined
+          ? (active ? '✓ ' : '') + number(labelVal) + (unit ? ' ' + unit : '')
+          : item?.priceFen !== undefined
+            ? '¥' + number(item.priceFen / 100)
+            : (item?.name ?? ''),
     }
   }
   const fields = Object.values(p.plan.plan.variables),
@@ -123,6 +192,10 @@ type Options = {
   zone: (i: number) => void
   level: (v: LevelStart) => void
   canEdit: () => boolean
+  onCharacter?: (id: string) => void
+  onPart?: (id: string, partKey: string) => void
+  onError?: (error: Error) => void
+  onReady?: () => void
 }
 export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
   const pins: Pin[] = []
@@ -131,6 +204,11 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
   let drawLink: (() => void) | undefined
   const handles: (() => void)[] = []
   let cache = new Map<string, ViewAsset>()
+  const worldAssets = createWorldAssetLoader()
+  const modelCache = new WeakMap<object, ViewAsset>()
+  let worldGeneration = 0
+  let disposed = false
+  let pending: Promise<void> = Promise.resolve()
   const compact = () => innerWidth <= 799
   function layout() {
     if (!pins.length) return
@@ -138,14 +216,37 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
     handles.forEach((fn) => fn())
     const { width: w, height: h, top, left } = root.getBoundingClientRect()
     const used: Box2[] = []
-    for (const id of ['summary', 'camera', 'related', 'bottom']) {
+    for (const id of ['summary', 'camera', 'related', 'bottom', 'selection', 'feedback', 'pending']) {
       const n = document.getElementById(id)
       if (!n || !n.offsetWidth || !n.offsetHeight) continue
       const b = n.getBoundingClientRect()
       used.push({ x: b.left - left, y: b.top - top, w: b.width, h: b.height })
     }
     const bounds = { x: 9, y: 7, w: Math.max(1, w - 18), h: Math.max(1, h - 14) }
-    for (const p of pins) {
+    // Reserve the live figure before placing any label, including during movement.
+    // Head position comes from the animated skeleton; the conservative body envelope
+    // extends to the floor and to either side for moving arms.
+    if (last?.project.kind === 'script') {
+      for (const person of stage.characters()) {
+        const points = []
+        for (const dx of [-0.38, 0.38])
+          for (const dz of [-0.38, 0.38])
+            for (const y of [Math.max(0, person.head.y - 1.6), person.head.y + 0.18])
+              points.push(stage.project(person.head.x + dx, y, person.head.z + dz))
+        const box = screenBounds(points, w, h)
+        if (box) used.push(box)
+      }
+      for (const pin of pins) {
+        const box = pin.bounds?.()
+        if (box) used.push(box)
+      }
+    }
+    // Characters take precedence over product labels when the available area is tight.
+    const ordered =
+      last?.project.kind === 'script'
+        ? [...pins].sort((a, b) => Number(b.kind === 'character') - Number(a.kind === 'character'))
+        : pins
+    for (const p of ordered) {
       const aim = p.point()
       if (!aim || !aim.visible || aim.x < 0 || aim.x > w || aim.y < 0 || aim.y > h) {
         p.node.hidden = true
@@ -158,8 +259,10 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
       const where = placeAnnotation(
         bounds,
         {
-          x: aim.x - width / 2,
-          y: aim.y - height - (p.wire ? (compact() ? 10 : 18) : -height - 8),
+          x: p.kind ? aim.x + (p.kind === 'character' ? 28 : 22) : aim.x - width / 2,
+          y: p.kind
+            ? aim.y - height / 2
+            : aim.y - height - (p.wire ? (compact() ? 10 : 18) : -height - 8),
           w: width,
           h: height,
         },
@@ -175,10 +278,30 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
       const { x, y } = where
       p.node.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'
       if (p.wire) {
-        const x0 = Math.min(x + width - 8, Math.max(x + 8, aim.x)),
-          y0 = aim.y >= y + height / 2 ? y + height : y
-        const dx = aim.x - x0,
-          dy = aim.y - y0,
+        // Attach object leaders to the nearest edge of the projected furniture,
+        // rather than its centre, where a seated figure may be in front.
+        const subject = p.kind === 'object' ? p.bounds?.() : undefined
+        let target = aim
+        if (subject) {
+          const cx = x + width / 2,
+            cy = y + height / 2
+          const candidates = [
+            { x: subject.x, y: Math.max(subject.y, Math.min(subject.y + subject.h, cy)) },
+            { x: subject.x + subject.w, y: Math.max(subject.y, Math.min(subject.y + subject.h, cy)) },
+            { x: Math.max(subject.x, Math.min(subject.x + subject.w, cx)), y: subject.y },
+            { x: Math.max(subject.x, Math.min(subject.x + subject.w, cx)), y: subject.y + subject.h },
+          ]
+          target = {
+            ...aim,
+            ...candidates.reduce((a, b) =>
+              Math.hypot(a.x - cx, a.y - cy) <= Math.hypot(b.x - cx, b.y - cy) ? a : b,
+            ),
+          }
+        }
+        const x0 = Math.min(x + width - 8, Math.max(x + 8, target.x)),
+          y0 = target.y >= y + height / 2 ? y + height : y
+        const dx = target.x - x0,
+          dy = target.y - y0,
           d = Math.hypot(dx, dy)
         p.wire.hidden = d < 5
         p.wire.style.transform =
@@ -191,7 +314,11 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
   const stage = mountAssetView(root, {
     backend: new URLSearchParams(location.search).has('cpu') ? 'cpu' : 'auto',
     onChange: o.change,
-    onSelect: (id) => o.select(id, false),
+    onSelect: (id, partKey) => {
+      o.onPart?.(id, partKey)
+      o.select(id, false)
+    },
+    onCharacter: (id) => o.onCharacter?.(id),
     error: o.error,
     onRender: layout,
     regions: () => regions,
@@ -210,10 +337,22 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
     if (!app) return
     const p = app.project
     const map = p.kind === 'lanes'
-    home.azimuth = map ? -0.08 : -0.31
-    home.elevation = map ? (compact() ? 1.12 : 0.76) : p.kind === 'experiment' ? 0.61 : 0.43
+    home.azimuth = map ? -0.08 : p.kind === 'script' ? 0.21 : -0.31
+    home.elevation = map
+      ? compact()
+        ? 1.12
+        : 0.76
+      : p.kind === 'experiment'
+        ? 0.61
+        : p.kind === 'script'
+          ? 0.26
+          : 0.43
     stage.resetCamera()
     const wide = innerWidth > innerHeight * 1.05
+    if (p.kind === 'script') {
+      stage.zoom(compact() ? 0.48 : 0.7)
+      return
+    }
     const flat =
       p.kind === 'lanes' || (p.kind === 'scene' && p.plan.layout !== 'grid' && p.plan.items.length >= 4)
     const factor = flat
@@ -244,6 +383,130 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
       next = new Map<string, ViewAsset>()
     const view = app.view(),
       p = app.project
+    const generation = ++worldGeneration
+    if (p.kind === 'script') {
+      regions = []
+      const canvas = root.querySelector('canvas')
+      if (canvas) canvas.style.visibility = 'hidden'
+      const specs = (app.definition.characters ?? []).filter((c) => !!c.modelKey)
+      const states = app.state.characters ?? []
+      const objects = view.rows.map(async (row) => {
+        const url = row.item.appearance?.assetUrl
+        const model = row.item.model
+        if (!model) throw Error('物件缺少模型：' + row.item.name)
+        let asset: ViewAsset
+        if (url) asset = await worldAssets.object(url)
+        else {
+          asset = modelCache.get(model) ?? modelAsset(model)
+          modelCache.set(model, asset)
+        }
+        if (asset.parts.length !== row.item.model?.pieces.length)
+          throw Error('资产部件与场景不一致：' + row.item.name)
+        return [row.item.key, asset] as const
+      })
+      const cast = specs.length
+        ? Promise.all(specs.map((spec) => worldAssets.character(spec.modelKey ?? ''))).then(
+            (assets) => assets[0],
+          )
+        : Promise.resolve(undefined)
+      const finish =
+        app.definition.room.enclosure?.finish === 'daylight'
+          ? worldAssets.finish()
+          : Promise.resolve(undefined)
+      pending = Promise.all([Promise.all(objects), cast, finish])
+        .then(async ([pairs, characterAssets, interiorFinish]) => {
+          if (disposed || generation !== worldGeneration) return
+          const assets = Object.fromEntries(pairs)
+          for (const row of view.rows) {
+            const node = document.createElement('button')
+            const wire = document.createElement('div')
+            node.type = 'button'
+            node.className =
+              'pin worldPin' +
+              (row.id === selected ? ' active' : '') +
+              (row.blocked || row.overlap || !row.inside ? ' hot' : '')
+            const activeField = row.item.appearance?.activeField
+            if (activeField) node.setAttribute('aria-pressed', String(!!row.object.fields[activeField]))
+            node.dataset.instance = row.id
+            const name = document.createElement('span')
+            name.textContent = row.item.name
+            node.append(name)
+            if (row.item.priceFen !== undefined) {
+              const price = document.createElement('b')
+              price.textContent = '¥' + number(row.item.priceFen / 100)
+              node.append(price)
+            }
+            node.onclick = () => o.select(row.id)
+            wire.className = 'pointer'
+            labels.append(wire, node)
+            const partKey = assets[row.item.key].parts[0].key
+            pins.push({
+              node,
+              wire,
+              kind: 'object',
+              point: () => stage.projectPart(row.id, partKey, 0, row.item.model?.height ?? 1, 0),
+              bounds: () => {
+                const model = row.item.model!
+                const points = []
+                for (const x of [-model.shape.w / 2, model.shape.w / 2])
+                  for (const z of [-model.shape.d / 2, model.shape.d / 2])
+                    for (const y of [0, model.height]) {
+                      const point = stage.projectPart(row.id, partKey, x, y, z)
+                      if (point) points.push(point)
+                    }
+                const rect = root.getBoundingClientRect()
+                return screenBounds(points, rect.width, rect.height)
+              },
+            })
+          }
+          for (const spec of specs) {
+            const node = document.createElement('button')
+            node.type = 'button'
+            node.className = 'pin characterPin'
+            node.textContent = spec.name
+            node.setAttribute('aria-label', '与' + spec.name + '交谈')
+            node.onclick = () => o.onCharacter?.(spec.id)
+            labels.append(node)
+            pins.push({
+              node,
+              kind: 'character',
+              point: () => {
+                const character = stage.characters().find((c) => c.id === spec.id)
+                if (!character) return undefined
+                return stage.project(character.head.x, character.head.y + 0.12, character.head.z)
+              },
+            })
+          }
+          stage.show(
+            view,
+            assets,
+            ++version,
+            characterAssets
+              ? { specs, states, assets: characterAssets, worldId: app.script }
+              : undefined,
+            interiorFinish,
+          )
+          await stage.materialsReady()
+          if (disposed || generation !== worldGeneration) return
+          if (fit) reset()
+          if (canvas) canvas.style.visibility = ''
+          layout()
+          o.onReady?.()
+        })
+        .catch((reason: unknown) => {
+          if (disposed || generation !== worldGeneration) return
+          const error = reason instanceof Error ? reason : new Error(String(reason))
+          o.error(error.message)
+          o.onError?.(error)
+          throw error
+        })
+      // Mark rejection handled even when no consumer is waiting; ready() still exposes it.
+      void pending.catch(() => {})
+      return
+    }
+    pending = Promise.resolve()
+    const canvas = root.querySelector('canvas')
+    if (canvas) canvas.style.visibility = ''
     if (p.kind === 'scene' && p.plan.link) {
       const spec = p.plan.link
       const ends = [spec.from, spec.to].map((name) => view.rows.find((r) => r.item.name === name)!)
@@ -310,11 +573,7 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
         { style, color, hot, label } = v,
         key = row.item.key
       const count = 'count' in v ? v.count : undefined
-      const variant = /木箱|木盒/.test(row.item.name)
-        ? 'crate'
-        : /纸箱|纸盒/.test(row.item.name)
-          ? 'carton'
-          : 'unit'
+      const variant = row.item.appearance?.variant ?? 'unit'
       const signature = [key, i, v.h, style, color, count, variant].join('/')
       const seed = 3109 + i * 7949,
         detail = stage.backend === 'cpu' ? 'low' : 'high'
@@ -435,9 +694,20 @@ export function studioView(root: HTMLElement, labels: HTMLElement, o: Options) {
     render,
     layout,
     reset,
+    async ready() {
+      // If a render supersedes an in-flight load, wait for its replacement too.
+      while (!disposed) {
+        const current = pending
+        await current
+        if (current === pending) return
+      }
+    },
     dispose() {
+      disposed = true
+      worldGeneration++
       foot.disconnect()
       stage.dispose()
+      worldAssets.dispose()
       labels.replaceChildren()
     },
   }

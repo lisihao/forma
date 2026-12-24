@@ -10,6 +10,7 @@ export type LanePlan = {
   lanes: string[]
   items: { name: string; lane: number }[]
   limit?: { lane: number; max: number }
+  style?: 'tower' | 'vessel' | 'stack' | 'grove' | 'exhibit'
 }
 const label = z
   .string()
@@ -27,6 +28,7 @@ const schema = z.strictObject({
   limit: z
     .strictObject({ lane: z.number().int().min(0).max(3), max: z.number().int().min(0).max(1000) })
     .optional(),
+  style: z.enum(['tower', 'vessel', 'stack', 'grove', 'exhibit']).optional(),
 })
 const generatedSchema = z.strictObject({
   title: label,
@@ -363,6 +365,7 @@ export function compileLanes(input: unknown): SceneScript {
     return {
       key,
       name: item.name,
+      appearance: { shape: plan.style ?? 'exhibit' },
       parts: [{ role: 'frame', x: 0, y: 0.12, z: 0, w: 1.44, h: 0.24, d: 1.44, color: 0x54768a }],
     }
   })

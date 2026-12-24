@@ -14,13 +14,20 @@ try {
     chunks.push(chunk)
   }
   const raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)))
-  const { SpatialApplication, packageApplication } = await import('../dist/composer.mjs')
+  const { SpatialApplication, packageApplication, requiredWorldResources } =
+    await import('../dist/composer.mjs')
   const archive =
     raw?.format !== undefined
       ? raw
       : new SpatialApplication(raw?.kind ? raw : { kind: 'scene', plan: raw }).save()
   const shell = await readFile(new URL('../dist/forma-runtime.html', import.meta.url), 'utf8')
-  process.stdout.write(packageApplication(archive, shell))
+  const paths = requiredWorldResources(archive)
+  const resources = Object.fromEntries(
+    await Promise.all(
+      paths.map(async (path) => [path, await readFile(new URL('../dist' + path, import.meta.url))]),
+    ),
+  )
+  process.stdout.write(packageApplication(archive, shell, resources))
 } catch (e) {
   process.stderr.write(
     JSON.stringify({ ok: false, error: e instanceof Error ? e.message : '无法打包应用' }) + '\n',

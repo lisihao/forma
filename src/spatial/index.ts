@@ -5,11 +5,22 @@ export {
   solids,
   type Definition,
   type Article,
+  type AppearanceBinding,
+  type CharacterSpec,
+  type CharacterState,
+  type CustomAction,
+  type StateSpec,
   type Change,
   type World,
   type Review,
   type Layout,
 } from './space-contract'
+export {
+  evaluateCharacterDialogue,
+  previewCharacterMove,
+  listCharacters,
+  type DialogueResult,
+} from './characters'
 export { compileTool, parseTool, type Tool } from './program'
 export { readTrialIntent, type TrialIntent } from './trial-intent'
 export { placeAnnotation, type Box2 } from './annotation'
@@ -54,6 +65,14 @@ export { createGpuInterior } from './interior-gpu'
 export { productPreviews } from './previews'
 export { mountScript, type MountedOptions } from './mount'
 export { importGlb, type GlbAsset, type GlbPrimitive, type GlbImportOptions } from './glb'
+export {
+  srgbToLinear,
+  linearToSrgb,
+  linearRgbToSrgbHex,
+  defaultPbrMaterial,
+  type PbrMaterial,
+  type PbrTexture,
+} from './pbr'
 export { AssetSession, type AssetBinding, type AssetPreview } from './asset-session'
 export { mountAssetView, type ViewAsset } from './asset-view'
 export { batchSchema, batchArticleVersion, type BatchMacro, type BatchBindings } from './batch'

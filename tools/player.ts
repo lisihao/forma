@@ -20,8 +20,10 @@ export async function playerTemplate() {
   const css = result.outputFiles.find((f) => f.path.endsWith('.css'))!.text
   const logo = 'data:image/svg+xml;base64,' + readFileSync('public/forma.svg').toString('base64')
   const policy =
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
-  const notice = JSON.stringify(readFileSync('public/NOTICES.txt', 'utf-8')).replaceAll('<', '\\u003c')
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+  const notice = JSON.stringify(
+    readFileSync('LICENSE', 'utf-8') + '\n\n' + readFileSync('public/NOTICES.txt', 'utf-8'),
+  ).replaceAll('<', '\\u003c')
   const template = readFileSync('studio.html', 'utf8')
     .replace(
       /<meta\s+charset="utf-8"\s*\/?>/i,
@@ -36,7 +38,7 @@ export async function playerTemplate() {
     .replace(
       /<script type="module"[^>]*><\/script>/,
       () =>
-        '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="credits">' +
+        '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="forma-world-resources">null</script>\n<script type="application/json" id="credits">' +
         notice +
         '</script>\n<script type="module">' +
         js.replace(/<\/script/gi, '<\\/script') +

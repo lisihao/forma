@@ -1,13 +1,19 @@
 import * as THREE from 'three'
 import type { GlbAsset } from './glb'
+import type { PbrTexture } from './pbr'
 import type { Projection } from './layout'
 import type { Change } from './space-contract'
 import { movable } from './layout'
 import type { Piece } from './upholstery'
+import type { Room } from './floor'
+import { createInterior, type InteriorFinish } from './room-interior'
+import { WorldFigures, type WorldCast } from './world-figure'
+export type { WorldCast } from './world-figure'
 
 type Options = {
   onChange: (change: Change) => void
   onSelect?: (id: string, partKey: string) => void
+  onCharacter?: (id: string) => void
   error?: (message: string) => void
   backend?: 'auto' | 'cpu' | 'gpu'
   onRender?: () => void
@@ -70,7 +76,13 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   const camera = new THREE.PerspectiveCamera(37, 1, 0.01, 10000)
   const model = new THREE.Group()
   scene.add(model)
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9d9486, 2.0))
+  const figureGroup = new THREE.Group()
+  scene.add(figureGroup)
+  const figures = new WorldFigures(figureGroup, options.error)
+  const hemisphere = new THREE.HemisphereLight(0xffffff, 0x9d9486, 2.0)
+  const fill = new THREE.DirectionalLight(0xffebd8, 0)
+  fill.position.set(2, 2, 4)
+  scene.add(hemisphere, fill)
   const light = new THREE.DirectionalLight(0xfff8ee, 2.3)
   light.position.set(-3, 8, 5)
   light.castShadow = true
@@ -94,7 +106,87 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   scene.add(grid)
   const pads = new THREE.Group()
   scene.add(pads)
+  let interior: ReturnType<typeof createInterior> | undefined
+  let roomSignature = ''
+  let timber: THREE.Texture | undefined
+  const pbrTextureCache = new Map<string, THREE.Texture>()
   let regions: readonly GroundRegion[] = []
+
+  function loadPbrTexture(tex: PbrTexture): THREE.Texture {
+    const existing = pbrTextureCache.get(tex.key)
+    if (existing) return existing
+    const texture = new THREE.Texture()
+    texture.flipY = false
+    texture.wrapS = THREE.RepeatWrapping
+    texture.wrapT = THREE.RepeatWrapping
+    texture.colorSpace = tex.colorSpace === 'srgb' ? THREE.SRGBColorSpace : THREE.NoColorSpace
+    if (renderer) texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    pbrTextureCache.set(tex.key, texture)
+    if (typeof Blob !== 'undefined' && typeof Image !== 'undefined' && typeof URL !== 'undefined') {
+      const blob = new Blob([tex.bytes.slice()], { type: tex.mimeType })
+      const url = URL.createObjectURL(blob)
+      const img = new Image()
+      const ready = new Promise<void>((resolve, reject) => {
+        img.onload = () => {
+          URL.revokeObjectURL(url)
+          if (!disposed) {
+            texture.image = img
+            texture.needsUpdate = true
+            render()
+          }
+          resolve()
+        }
+        img.onerror = () => {
+          URL.revokeObjectURL(url)
+          reject(new Error('材质贴图无法解码'))
+        }
+      })
+      texture.userData.ready = ready
+      void ready.catch((e) => {
+        if (!disposed) options.error?.(e.message)
+      })
+      img.src = url
+    }
+    return texture
+  }
+
+  function clearRoom() {
+    if (interior) {
+      scene.remove(interior.group)
+      interior.dispose()
+      interior = undefined
+    }
+    timber?.dispose()
+    timber = undefined
+    roomSignature = ''
+  }
+  function updateRoom(room?: Room, finish?: InteriorFinish) {
+    hemisphere.intensity = finish ? 1.7 : 2
+    fill.intensity = finish ? 0.65 : 0
+    light.intensity = finish ? 2.05 : 2.3
+    if (!room?.enclosure) {
+      if (interior) clearRoom()
+      floor.visible = true
+      grid.visible = true
+      return
+    }
+    const signature = JSON.stringify([room.w, room.d, room.enclosure, !!finish])
+    if (signature === roomSignature) return
+    clearRoom()
+    interior = createInterior(room, finish)
+    if (finish) {
+      timber = new THREE.Texture(finish.oak)
+      timber.colorSpace = THREE.SRGBColorSpace
+      timber.wrapS = timber.wrapT = THREE.RepeatWrapping
+      timber.repeat.set(0.62, 0.25)
+      timber.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1
+      timber.needsUpdate = true
+    }
+    roomSignature = signature
+    scene.add(interior.group)
+    floor.visible = false
+    grid.visible = false
+  }
   function clearPads() {
     for (const o of pads.children) {
       const m = o as THREE.Mesh
@@ -202,6 +294,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
         deltaZ: number
         matrices: { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[]
         hit?: Hit
+        character?: string
         root: boolean
         moved: boolean
         azimuth: number
@@ -293,6 +386,24 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       point: { x: found.point.x, y: found.point.y, z: found.point.z },
     }
   }
+  function interiorMeshes() {
+    const result: THREE.Mesh[] = []
+    interior?.group.traverseVisible((object) => {
+      if ((object as THREE.Mesh).isMesh) result.push(object as THREE.Mesh)
+    })
+    return result
+  }
+  function characterHit(x: number, y: number) {
+    const rect = surface.getBoundingClientRect()
+    if (!rect.width || !rect.height) return undefined
+    pointer.set((x / rect.width) * 2 - 1, 1 - (y / rect.height) * 2)
+    raycaster.setFromCamera(pointer, camera)
+    const first = raycaster.intersectObjects(
+      [...meshes, ...figures.meshes(), ...interiorMeshes()],
+      false,
+    )[0]
+    return first?.object.userData.characterId as string | undefined
+  }
   function planeAt(x: number, y: number, height: number) {
     const rect = surface.getBoundingClientRect()
     if (!rect.width || !rect.height) return
@@ -333,6 +444,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   function resetCamera() {
     if (disposed) return
     const box = new THREE.Box3().setFromObject(model)
+    box.union(new THREE.Box3().setFromObject(figureGroup))
     for (const { x, z, w, d } of regions)
       for (const sign of [-1, 1])
         box.expandByPoint(new THREE.Vector3(x + (w / 2) * sign, 0, z + (d / 2) * sign))
@@ -358,13 +470,31 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     cameraUpdate()
     render()
   }
+  // Scratch buffers belong only to the software renderer; WeakMap entries do not retain removed meshes.
+  const softwareMeshes = new WeakMap<
+    THREE.Mesh,
+    {
+      pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+      idx: THREE.BufferAttribute | null
+      posVersion: number
+      idxVersion: number
+      world: number[]
+      projected: Float64Array
+      shades: Float64Array
+    }
+  >()
+  let softwareImage: ImageData | undefined, softwareDepth: Float32Array | undefined
   function software() {
     if (!ctx) return
     const w = surface.width,
       h = surface.height,
-      image = ctx.createImageData(w, h),
+      image =
+        softwareImage?.width === w && softwareImage.height === h
+          ? softwareImage
+          : (softwareImage = ctx.createImageData(w, h)),
       data = image.data,
-      depth = new Float32Array(w * h)
+      depth =
+        softwareDepth?.length === w * h ? softwareDepth : (softwareDepth = new Float32Array(w * h))
     depth.fill(Infinity)
     const inv = new THREE.Matrix4().multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
     const origin = camera.position,
@@ -406,69 +536,182 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       b = new THREE.Vector3(),
       c = new THREE.Vector3(),
       normal = new THREE.Vector3(),
+      edge = new THREE.Vector3(),
       lightDir = new THREE.Vector3(-0.4, 1, 0.5).normalize()
-    for (const mesh of meshes) {
+    for (const mesh of [...interiorMeshes(), ...meshes, ...figures.meshes()]) {
       const geom = mesh.geometry,
         pos = geom.getAttribute('position'),
         idx = geom.getIndex()
-      if (!idx) continue
+      if (!pos) continue
+      const indexAt = (i: number) => (idx ? idx.getX(i) : i)
+      const indexCount = idx ? idx.count : pos.count
       const matrix = new THREE.Matrix4().multiplyMatrices(vp, mesh.matrixWorld),
-        color = (mesh.material as THREE.MeshStandardMaterial).color
-      for (let n = 0; n < idx.count; n += 3) {
-        a.fromBufferAttribute(pos, idx.getX(n))
-        b.fromBufferAttribute(pos, idx.getX(n + 1))
-        c.fromBufferAttribute(pos, idx.getX(n + 2))
-        normal
-          .subVectors(b, a)
-          .cross(new THREE.Vector3().subVectors(c, a))
-          .transformDirection(mesh.matrixWorld)
-          .normalize()
-        const shade = 0.46 + 0.54 * Math.abs(normal.dot(lightDir))
-        a.applyMatrix4(matrix)
-        b.applyMatrix4(matrix)
-        c.applyMatrix4(matrix)
-        if ([a, b, c].some((p) => p.z < -1 || p.z > 1)) continue
-        const ax = ((a.x + 1) * w) / 2,
-          ay = ((1 - a.y) * h) / 2,
-          bx = ((b.x + 1) * w) / 2,
-          by = ((1 - b.y) * h) / 2,
-          cx = ((c.x + 1) * w) / 2,
-          cy = ((1 - c.y) * h) / 2
+        material = mesh.material as THREE.MeshStandardMaterial,
+        color = material.color,
+        pixels = material.userData.figurePixels as ImageData | undefined,
+        vertexColor = geom.getAttribute('color'),
+        uv = geom.getAttribute('uv'),
+        blend = geom.getAttribute('figureBlend')
+      const version = 'version' in pos ? pos.version : pos.data.version
+      const indexVersion = idx?.version ?? -1
+      let cache = softwareMeshes.get(mesh)
+      if (
+        !cache ||
+        cache.pos !== pos ||
+        cache.idx !== idx ||
+        cache.projected.length !== pos.count * 3 ||
+        cache.shades.length !== indexCount / 3
+      ) {
+        cache = {
+          pos,
+          idx,
+          posVersion: -1,
+          idxVersion: -1,
+          world: [],
+          projected: new Float64Array(pos.count * 3),
+          shades: new Float64Array(indexCount / 3),
+        }
+        softwareMeshes.set(mesh, cache)
+      }
+      const world = mesh.matrixWorld.elements
+      const dirty =
+        cache.posVersion !== version ||
+        cache.idxVersion !== indexVersion ||
+        world.some((value, i) => value !== cache!.world[i])
+      if (dirty) {
+        cache.posVersion = version
+        cache.idxVersion = indexVersion
+        cache.world = world.slice()
+        cache.shades.fill(0)
+      }
+      const projected = cache.projected
+      for (let i = 0; i < pos.count; i++) {
+        a.fromBufferAttribute(pos, i).applyMatrix4(matrix)
+        const at = i * 3
+        projected[at] = ((a.x + 1) * w) / 2
+        projected[at + 1] = ((1 - a.y) * h) / 2
+        projected[at + 2] = a.z
+      }
+      for (let n = 0; n < indexCount; n += 3) {
+        const ia = indexAt(n),
+          ib = indexAt(n + 1),
+          ic = indexAt(n + 2)
+        const ai = ia * 3,
+          bi = ib * 3,
+          ci = ic * 3
+        const az = projected[ai + 2],
+          bz = projected[bi + 2],
+          cz = projected[ci + 2]
+        if (az < -1 || az > 1 || bz < -1 || bz > 1 || cz < -1 || cz > 1) continue
+        const ax = projected[ai],
+          ay = projected[ai + 1],
+          bx = projected[bi],
+          by = projected[bi + 1],
+          cx = projected[ci],
+          cy = projected[ci + 1]
         const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
         if (Math.abs(den) < 0.01) continue
         const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))),
           x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx, cx))),
           y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))),
           y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by, cy)))
+        if (x0 > x1 || y0 > y1) continue
+        if (cache.shades[n / 3] === 0) {
+          a.fromBufferAttribute(pos, ia)
+          b.fromBufferAttribute(pos, ib)
+          c.fromBufferAttribute(pos, ic)
+          normal
+            .subVectors(b, a)
+            .cross(edge.subVectors(c, a))
+            .transformDirection(mesh.matrixWorld)
+            .normalize()
+          cache.shades[n / 3] = 0.46 + 0.54 * Math.abs(normal.dot(lightDir))
+        }
+        const shade = cache.shades[n / 3]
+        const textured = pixels && vertexColor && uv && blend
+        const red = textured ? 0 : Math.round(Math.pow(color.r * shade, 1 / 2.2) * 255),
+          green = textured ? 0 : Math.round(Math.pow(color.g * shade, 1 / 2.2) * 255),
+          blue = textured ? 0 : Math.round(Math.pow(color.b * shade, 1 / 2.2) * 255)
         for (let y = y0; y <= y1; y++)
           for (let x = x0; x <= x1; x++) {
             const u = ((by - cy) * (x + 0.5 - cx) + (cx - bx) * (y + 0.5 - cy)) / den,
               v = ((cy - ay) * (x + 0.5 - cx) + (ax - cx) * (y + 0.5 - cy)) / den,
               t = 1 - u - v
             if (u < 0 || v < 0 || t < 0) continue
-            const z = u * a.z + v * b.z + t * c.z,
+            const z = u * az + v * bz + t * cz,
               j = y * w + x
             if (z >= depth[j]) continue
             depth[j] = z
             const k = j * 4
-            data[k] = Math.round(Math.pow(color.r * shade, 1 / 2.2) * 255)
-            data[k + 1] = Math.round(Math.pow(color.g * shade, 1 / 2.2) * 255)
-            data[k + 2] = Math.round(Math.pow(color.b * shade, 1 / 2.2) * 255)
+            if (pixels && vertexColor && uv && blend) {
+              const mix = (
+                attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+                channel: number,
+              ) =>
+                u * attribute.getComponent(ia, channel) +
+                v * attribute.getComponent(ib, channel) +
+                t * attribute.getComponent(ic, channel)
+              const tx = Math.max(0, Math.min(pixels.width - 1, Math.floor(mix(uv, 0) * pixels.width)))
+              const ty = Math.max(
+                0,
+                Math.min(pixels.height - 1, Math.floor(mix(uv, 1) * pixels.height)),
+              )
+              const texel = (ty * pixels.width + tx) * 4,
+                weight = Math.max(0, Math.min(1, mix(blend, 0)))
+              for (let channel = 0; channel < 3; channel++)
+                data[k + channel] = Math.round(
+                  (mix(vertexColor, channel) * 255 * (1 - weight) +
+                    pixels.data[texel + channel] * weight) *
+                    shade,
+                )
+            } else {
+              data[k] = red
+              data[k + 1] = green
+              data[k + 2] = blue
+            }
           }
       }
     }
     ctx.putImageData(image, 0, 0)
   }
   let ready = false
+  let figureRaf: number | undefined
+  function scheduleFigures() {
+    if (figureRaf !== undefined || disposed || !figures.characters().some((person) => person.live))
+      return
+    figureRaf = requestAnimationFrame(tickFigures)
+  }
+  function tickFigures() {
+    figureRaf = undefined
+    if (disposed) return
+    const live = figures.tick(performance.now() / 1000, camera.position)
+    render()
+    if (live && !disposed && figureRaf === undefined) figureRaf = requestAnimationFrame(tickFigures)
+  }
+  // Motion already owns the next paint, including its last tick. Keep
+  // transforms synchronous for picking but avoid a second full-scene draw.
+  function drawGesture() {
+    if (figureRaf === undefined) render()
+  }
+  let draws = 0
   function render() {
     if (disposed) return
+    draws++
+    interior?.update(camera)
     scene.updateMatrixWorld(true)
     if (renderer) renderer.render(scene, camera)
     else software()
     if (ready) options.onRender?.()
   }
-  function show(next: Projection, assets: Readonly<Record<string, ViewAsset>>, nextRevision: number) {
+  function show(
+    next: Projection,
+    assets: Readonly<Record<string, ViewAsset>>,
+    nextRevision: number,
+    cast?: WorldCast,
+    finish?: InteriorFinish,
+  ) {
     if (disposed) return
+    updateRoom(next.room, finish)
     updatePads()
     generation++
     drag = undefined
@@ -512,21 +755,60 @@ export function mountAssetView(element: HTMLElement, options: Options) {
             const geometry = new THREE.BufferGeometry()
             geometry.setAttribute('position', new THREE.BufferAttribute(primitive.positions, 3))
             geometry.setAttribute('normal', new THREE.BufferAttribute(primitive.normals, 3))
+            if (primitive.uvs) geometry.setAttribute('uv', new THREE.BufferAttribute(primitive.uvs, 2))
             geometry.setIndex(new THREE.BufferAttribute(primitive.indices, 1))
-            mesh = new THREE.Mesh(
-              geometry,
-              new THREE.MeshStandardMaterial({
-                roughness: 0.72,
-                metalness: 0.08,
-                side: THREE.DoubleSide,
-              }),
-            )
+            const pbr = primitive.material
+            const mat = new THREE.MeshStandardMaterial({
+              roughness: pbr ? pbr.roughnessFactor : 0.72,
+              metalness: pbr ? pbr.metallicFactor : 0.08,
+              side: THREE.DoubleSide,
+            })
+            if (pbr?.baseColorTexture) mat.map = loadPbrTexture(pbr.baseColorTexture)
+            if (pbr?.normalTexture) {
+              mat.normalMap = loadPbrTexture(pbr.normalTexture)
+              mat.normalScale.set(pbr.normalScale, pbr.normalScale)
+            }
+            if (pbr?.metallicRoughnessTexture) {
+              const mrTex = loadPbrTexture(pbr.metallicRoughnessTexture)
+              mat.roughnessMap = mrTex
+              mat.metalnessMap = mrTex
+            }
+            mesh = new THREE.Mesh(geometry, mat)
             mesh.matrixAutoUpdate = false
             mesh.castShadow = true
             mesh.receiveShadow = true
             model.add(mesh)
           }
-          ;(mesh.material as THREE.MeshStandardMaterial).color.setHex(primitive.color)
+          const stdMat = mesh.material as THREE.MeshStandardMaterial
+          if (primitive.material) {
+            const [r, g, b] = primitive.material.baseColorFactor
+            stdMat.color.setRGB(r, g, b, THREE.LinearSRGBColorSpace)
+          } else {
+            stdMat.color.setHex(primitive.color)
+            const wood =
+              !!timber &&
+              !!primitive.uvs &&
+              ['leg', 'platform', 'frame', 'base'].includes(original[index].role)
+            if (wood) stdMat.color.lerp(new THREE.Color(0xfbeadc), 0.72)
+            if (stdMat.map !== (wood ? timber : null)) {
+              stdMat.map = wood ? timber! : null
+              stdMat.needsUpdate = true
+            }
+          }
+          if (next.room.enclosure) {
+            const visual = row.item.appearance
+            const blocked = row.blocked || row.overlap || !row.inside || row.loose
+            const active = visual?.activeField && row.object.fields[visual.activeField]
+            stdMat.emissive.setHex(
+              blocked
+                ? (visual?.alertColor ?? 0xc84028)
+                : active
+                  ? (visual?.activeColor ?? 0x187749)
+                  : 0,
+            )
+            stdMat.emissiveIntensity = blocked ? 0.51 : 0.17
+            if (blocked) stdMat.color.lerp(new THREE.Color(0xdd4830), 0.48)
+          }
           mesh.matrix.copy(transform)
           mesh.matrixWorldNeedsUpdate = true
           mesh.userData = {
@@ -552,7 +834,13 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       const center = sceneBounds.getCenter(new THREE.Vector3()),
         extent = sceneBounds.getSize(new THREE.Vector3()),
         span = Math.max(2, extent.length() * 1.5)
-      light.position.copy(center).add(new THREE.Vector3(-span, span * 2, span))
+      light.position
+        .copy(center)
+        .add(
+          finish
+            ? new THREE.Vector3(-span * 1.7, span * 1.45, span * 0.91)
+            : new THREE.Vector3(-span, span * 2, span),
+        )
       light.target.position.copy(center)
       const shadowCamera = light.shadow.camera
       shadowCamera.left = -span
@@ -584,21 +872,23 @@ export function mountAssetView(element: HTMLElement, options: Options) {
           new THREE.MeshBasicMaterial({
             color: 0x544c43,
             transparent: true,
-            opacity: 0.028,
+            opacity: finish ? 0.047 : 0.028,
             depthWrite: false,
           }),
         )
         disk.rotation.x = -Math.PI / 2
-        disk.position.set(shadow.x, -0.006 + i * 0.0001, shadow.z)
+        disk.position.set(shadow.x, (next.room.enclosure ? 0.003 : -0.006) + i * 0.0001, shadow.z)
         disk.scale.set(shadow.rx * (1 - i * 0.13), shadow.rz * (1 - i * 0.13), 1)
         shadowGroup.add(disk)
       }
     }
+    figures.update(next, cast, camera.position, performance.now() / 1000)
     size()
-    if (!framed && meshes.length) {
+    if (!framed && (meshes.length || figures.meshes().length)) {
       framed = true
       resetCamera()
     } else render()
+    scheduleFigures()
   }
   function position(e: PointerEvent | WheelEvent) {
     const r = surface.getBoundingClientRect()
@@ -623,10 +913,30 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       entry.mesh.matrixWorldNeedsUpdate = true
     }
   }
+  const touches = new Map<number, { x: number; y: number }>()
+  let pinchDistance: number | undefined
+  function touchDistance() {
+    const points = [...touches.values()]
+    return points.length === 2 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0
+  }
   function down(e: PointerEvent) {
-    if (disposed || e.button !== 0 || drag) return
+    if (disposed) return
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (touches.size === 2) {
+        if (drag) restoreDrag(drag)
+        drag = undefined
+        pinchDistance = touchDistance()
+        surface.setPointerCapture(e.pointerId)
+        render()
+        return
+      }
+      if (touches.size > 2) return
+    }
+    if (e.button !== 0 || drag) return
     const p = position(e),
-      selected = hit(p.x, p.y),
+      character = characterHit(p.x, p.y),
+      selected = character ? undefined : hit(p.x, p.y),
       height = selected?.point.y ?? 0,
       anchor = planeAt(p.x, p.y, height)
     if (!anchor) return
@@ -659,6 +969,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       deltaZ: 0,
       matrices,
       hit: selected,
+      character,
       root,
       moved: false,
       azimuth,
@@ -667,6 +978,15 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     surface.setPointerCapture(e.pointerId)
   }
   function move(e: PointerEvent) {
+    if (touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pinchDistance !== undefined) {
+        const next = touchDistance()
+        if (next > 1 && pinchDistance > 1) zoom(pinchDistance / next)
+        pinchDistance = next
+        return
+      }
+    }
     if (!drag || drag.pointer !== e.pointerId || drag.generation !== generation) return
     const p = position(e),
       dx = p.x - drag.x,
@@ -675,15 +995,23 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     drag.currentY = p.y
     if (Math.hypot(dx, dy) > 3) drag.moved = true
     if (!drag.moved) return
+    if (drag.character) return
     if (!drag.hit) {
       azimuth = drag.azimuth - dx * 0.008
       elevation = Math.max(0.12, Math.min(1.5, drag.elevation + dy * 0.008))
       isTopDown = false
       cameraUpdate()
     } else previewDrag()
-    render()
+    drawGesture()
   }
   function up(e: PointerEvent) {
+    if (touches.has(e.pointerId)) {
+      touches.delete(e.pointerId)
+      if (pinchDistance !== undefined) {
+        if (!touches.size) pinchDistance = undefined
+        return
+      }
+    }
     const d = drag
     if (!d || d.pointer !== e.pointerId || d.generation !== generation) return
     if (d.hit && d.moved) {
@@ -693,6 +1021,10 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       previewDrag()
     }
     drag = undefined
+    if (d.character) {
+      if (!d.moved) options.onCharacter?.(d.character)
+      return
+    }
     if (!d.hit || !view) return
     if (!d.moved) {
       options.onSelect?.(d.hit.id, d.hit.partKey)
@@ -731,6 +1063,8 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     }
   }
   function cancel() {
+    touches.clear()
+    pinchDistance = undefined
     if (drag) {
       restoreDrag(drag)
       drag = undefined
@@ -742,7 +1076,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     distance = Math.max(0.1, Math.min(10000, distance * factor))
     cameraUpdate()
     previewDrag()
-    render()
+    drawGesture()
   }
   function topDown(enabled: boolean) {
     if (disposed || enabled === isTopDown) return
@@ -782,9 +1116,60 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   size()
   render()
   ready = true
+  function setView(next: { azimuth?: number; elevation?: number; distance?: number }) {
+    if (disposed) return
+    if (next.azimuth !== undefined && Number.isFinite(next.azimuth)) azimuth = next.azimuth
+    if (next.elevation !== undefined && Number.isFinite(next.elevation))
+      elevation = Math.max(0.05, Math.min(Math.PI / 2 - 0.01, next.elevation))
+    if (next.distance !== undefined && Number.isFinite(next.distance))
+      distance = Math.max(0.1, Math.min(10000, next.distance))
+    isTopDown = false
+    cameraUpdate()
+    previewDrag()
+    render()
+  }
   return {
     show,
+    get draws() {
+      return draws
+    },
+    async materialsReady() {
+      const ready = new Set<Promise<void>>()
+      for (const mesh of meshes) {
+        const mat = mesh.material as THREE.MeshStandardMaterial
+        for (const texture of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap])
+          if (texture?.userData.ready) ready.add(texture.userData.ready)
+      }
+      await Promise.all(ready)
+    },
+    speak(id: string) {
+      if (disposed) return
+      figures.speak(id, performance.now() / 1000)
+      figures.tick(performance.now() / 1000, camera.position)
+      render()
+      scheduleFigures()
+    },
+    characters: () => figures.characters(),
+    focusCharacter(id: string) {
+      if (disposed) return
+      const person = figures.characters().find((item) => item.id === id)
+      if (!person) throw Error('人物不存在 · ' + id)
+      target.set(person.head.x, person.head.y - 0.12, person.head.z)
+      distance = Math.min(distance, 1.8)
+      elevation = 0.12
+      isTopDown = false
+      cameraUpdate()
+      render()
+    },
+    walk(right: number, forward: number) {
+      if (disposed || !Number.isFinite(right) || !Number.isFinite(forward)) return
+      target.x += right * Math.cos(azimuth) - forward * Math.sin(azimuth)
+      target.z += -right * Math.sin(azimuth) - forward * Math.cos(azimuth)
+      cameraUpdate()
+      render()
+    },
     resetCamera,
+    setView,
     topDown,
     zoom,
     backend,
@@ -800,6 +1185,8 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       disposed = true
       generation++
       drag = undefined
+      touches.clear()
+      pinchDistance = undefined
       observer?.disconnect()
       surface.removeEventListener('pointerdown', down)
       surface.removeEventListener('pointermove', move)
@@ -807,8 +1194,16 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       surface.removeEventListener('pointercancel', cancel)
       surface.removeEventListener('lostpointercapture', cancel)
       surface.removeEventListener('wheel', wheel)
+      if (figureRaf !== undefined) cancelAnimationFrame(figureRaf)
+      figureRaf = undefined
+      softwareImage = undefined
+      softwareDepth = undefined
+      figures.clear()
       clearModel()
       clearPads()
+      clearRoom()
+      for (const tex of pbrTextureCache.values()) tex.dispose()
+      pbrTextureCache.clear()
       floor.geometry.dispose()
       ;(floor.material as THREE.Material).dispose()
       grid.geometry.dispose()

@@ -28,13 +28,27 @@ printf '%s\n' '[{"op":"set","id":"i1","fields":{"load":5}}]' \
 
 ### 输入和行为
 
-- `definition` 给出 space 名称、room、uncertainty、budgetFen、catalogue 和可选 measurements。房间区间从 (0,0) 到 (w,d)，x 向右，z 向远处，y 向上。长度用米，yaw 用弧度，正向把 +x 转向 +z。room.obstacles 是以中心定位的带方向矩形，route 是中心线点列，clearance 是全宽。uncertainty 是从单边余量扣除的预留值。
+- `definition` 给出 space 名称、room、uncertainty、budgetFen、catalogue 和可选 measurements。房间区间从 (0,0) 到 (w,d)，x 向右，z 向远处，y 向上。长度用米，yaw 用弧度，正向把 +x 转向 +z。room.obstacles 是以中心定位的带方向矩形，route 是中心线点列，clearance 是全宽。uncertainty 是从单边余量扣除的预留值。可选 `room.enclosure` 声明高度、墙面和开口等；`finish: "daylight"` 选择本机日光室内外观，详见[资产舞台](asset-view.md)。
 - 每个目录项包括 key、name、parts，可含 priceFen 和 fields。每个 part 输入 role、中心 x/y/z、尺寸 w/h/d 和 0 到 16777215 的 RGB 整数。`platform` 可承托，`module` 可被拿起，`frame` 固定。默认按组合外接矩形保守验算。可选 r、yaw、tilt、roll、puff、finish 见 describe。程序化沙发可在 JS 层调用 assemble 获得带分段占地的装配。
 - `add` 增加一个独立实例，trial 替换试摆布局。没有 pose 时尝试找一个可行位置，显式给出时允许产生可检查的冲突。实例 i1、i2 和工具 t3 共用唯一、单调的分配序列。move 需要绝对 pose。drop 需要零基 index、世界 x/z、yaw 和 flat。指定 host 为 null 时落地，为另一实例 ID 时要求命中有效承托面。return 回原槽，remove 移出物件。所有权和支持关系分开。购物篮按原实例计数，同款第二件可以加入第二次。
 - `place` 为 1 至 4 个实例找位，extra 单位米。默认搜索网格 5 厘米，候选包括边界、原方向和四分之一圈后的方向，最多检查一万次。没有结果只说明这次搜索未找到。对每个候选单独复核房间、相交和通道。联合失败不会移动子集。
-- `install` 添加工具。event 可选 move、drop、basket 或 change。when 必须得到 0 或 1。action 可选 show、remember 或 propose。value 与 when 使用有界数值表达式。show 支持 previous 累积，在安装时评价一次；remember 从匹配的后续编辑开始，limit 为 1 到 6，按完整几何和实例字段去重。restore 不改购物篮，不把旧记录嵌套到新记录。propose 的 value 为额外厘米，必须由用户再采纳。anchor 可为 wall、object、floor，具体呈现由宿主完成。每个房间最多 8 个工具。
+- `install` 添加工具。event 可选 move、drop、basket、change、click 或 tick；action 可选 show、remember、propose、deny、set 或 state。when 必须得到 0 或 1，value 与 when 使用有界数值表达式。show 支持 previous 累积，在安装时评价一次；remember 从匹配的后续编辑开始，limit 为 1 到 6，按完整几何和实例字段去重。restore 不改购物篮，不把旧记录嵌套到新记录。propose 的 value 为额外厘米，必须由用户再采纳；deny 可在匹配时拒绝操作。set 和 state 写入声明的目标字段或命名状态，click 和 tick 的处理见下文。anchor 可为 wall、object、floor，具体呈现由宿主完成。每个房间最多 8 个工具。
 - width、depth、x、z、margin 在表达式里是厘米，price、budget、total 为元，count 是购物篮件数，items 是场景实例数，clear 表示房间中所有物件和散件均通过几何检查。价格存储及预算比较用整数分。公式用双精度浮点数，不用于结算。可声明自定义 measurements，给出 unit、min 和 max，实例从目录项 fields 获得初值，set 写入声明过的测量。自定义基础量纲用 ASCII 名称如 Wh。转换因子需在公式中写明，量纲检查无法自动验证比例尺。
 - 一份脚本最多 256 步，最多 16 个实例、220 个渲染部件。表达式最多 256 字符，只能读取声明字段，支持四则运算、括号、比较、abs、round、ceil、floor、min、max。没有脚本求值、网页指令、模型输出或图像内容直接执行的路径。
+
+### 点击、定时与多步动作
+
+`definition.states` 可声明有界命名状态；`characters` 描述人物和对话；`actions` 声明命名的多步动作。`click` 指定实例 ID，选择该实例，并依次运行匹配点击事件的 `set` 或 `state` 工具：前者写目标实例的声明字段，后者写命名状态。工具可按目录项 key 限定作用范围。越界或无效字段会使操作失败。
+
+`tick` 由宿主显式传入 `elapsedSec`，单次大于 0 且不超过 3600 秒，并按工具的 `intervalSec` 计算到期触发；它不是独立运行的后台计时器。一次调用最多处理 64 次到期触发，超限则失败。定时 `state` 写入会限制在声明范围内；定时 `set` 作用于当前选中实例并验证字段。宿主要负责调度、错误处理和页面暂停后的策略。
+
+`action` 通过名称选择 `definition.actions` 中的声明，每个动作包含 1 至 16 个基本操作。工作区先在临时副本逐步预演和校验，全部成功才提交；任一步失败保留原工作区，不提交前面的步骤。基本操作不能再嵌套 `action`。用户仍需在采纳前检查动作和其影响；这些声明不提供任意代码或外部交易能力。
+
+### 本机资源与离线单文件
+
+静态家具 GLB 的可导入子集及身份规则见[资产导入](asset-import.md)。带骨骼的人物使用独立人物管线，并不通过静态 GLB 导入器作为动画导入。Studio 导出和 `tools/pack-app.mjs` 根据场景声明按需嵌入白名单资源：家具 GLB、人物 `lin.fgm` 与两张贴图，以及 `daylight` 所需的木纹、窗景和画作。普通不使用这些资源的小应用不会默认携带它们。开发服务使用同源绝对路径；`file:` 下只读单文件内嵌内容，资源缺失、不受支持或加载解析失败时报告错误，不从任意地址下载。打包时检查资源存在且非空，不能以此替代资产解析或渲染验证。
+
+SDK 的 `requiredWorldResources(archive)` 给出已验证存档所需的路径；`packageApplicationWithResources(archive, runtimeHtml)` 在浏览器读取这些资源并生成 HTML。同步 `packageApplication(archive, runtimeHtml, resources)` 要求调用方提供所需字节，缺失时拒绝打包。CLI 的用法和一次已保存模型回复的重放见[离线创建命令行](create-cli.md)。
 
 ## 跨物件关系
 

@@ -18,7 +18,13 @@ for (const [src, target] of [
   const path = '.local/' + target
   const sources =
     target === 'model-planner'
-      ? [src, 'native/SceneSchema.swift', 'native/ExperimentSchema.swift']
+      ? [
+          src,
+          'native/SceneSchema.swift',
+          'native/ExperimentSchema.swift',
+          'native/AppSchema.swift',
+          'native/LaneSchema.swift',
+        ]
       : [src]
   const fingerprint = createHash('sha256')
   for (const file of sources) fingerprint.update(readFileSync(file))

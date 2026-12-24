@@ -20,6 +20,9 @@ import {
   Radio,
   Shapes,
   SlidersHorizontal,
+  Armchair,
+  ShoppingBag,
+  WandSparkles,
 } from 'lucide'
 import {
   byId,
@@ -41,10 +44,18 @@ import {
 } from './controls'
 import { studioView, number, displayUnit, type LevelStart } from './viewport'
 import { StudioSession, type Turn } from '../composer/studio'
+import { activeWorldClock } from '../composer/world-clock'
+import { authorModelFirst, checkSafetyBoundary } from '../composer/model-first'
+import { compileWorldTool } from '../composer/world-actions'
+import { splitExamples } from '../spatial/readout-proof'
+import { readToolIntent } from '../spatial/tool-intent'
+import { roomControls, sceneFacts, toolSummary } from './room-controls'
+import { reviewWorldPlan } from './room-review'
+import { worldPlanSchema } from '../composer/world-plan'
+import roomReplay from '../../examples/studio/room-replay.json'
 import { cleanRequest, layoutFor } from '../composer/intent'
 import {
   authorProject,
-  modeFor,
   experimentValues,
   reviseInput,
   type ProjectAction,
@@ -53,7 +64,7 @@ import { slot, isAlert } from '../composer/scene'
 import { laneAt } from '../composer/lanes'
 import { download } from './controls'
 import { splitFormulaPrompt } from '../modeling/formula-examples'
-import { packageApplication } from '../composer/portable'
+import { packageApplicationWithResources } from '../composer/portable'
 import energy from '../../examples/studio/energy.json'
 import packing from '../../examples/studio/packing.json'
 import books from '../../examples/studio/books.json'
@@ -89,14 +100,19 @@ const samples = [
 ]
 const savedKey = 'forma.studio/1'
 const embedded = document.getElementById('portable')
+const replayRoom = !embedded && q.has('world')
 const persist = !embedded && q.get('persist') !== 'off'
 const journal: Receipt[] = []
 const starter =
   embedded && embedded.textContent !== 'null'
     ? StudioSession.reopen(JSON.parse(embedded.textContent!))
-    : new StudioSession(energy)
+    : new StudioSession(
+        replayRoom ? authorModelFirst(roomReplay.prompt, roomReplay.app).project : energy,
+      )
+const openingReplay = replayRoom ? starter.current : undefined
 const demoPlan = JSON.stringify(new StudioSession(energy).current.project)
 let selection = '',
+  conversation = '',
   top = false,
   sourceMode: 'model' | 'rule' = 'rule',
   detected = false,
@@ -118,10 +134,30 @@ if (persist && !q.has('fresh')) {
 const ask = byId<HTMLTextAreaElement>('ask')
 const view = studioView(byId('space'), byId('pins'), {
   select,
+  onCharacter(id) {
+    if (starter.status === 'preview' && previewReceipt?.worldDraft) {
+      editWorld({ guide: true })
+      return
+    }
+    if (starter.status !== 'idle') {
+      feedback('采用预览后可以与人物交谈')
+      return
+    }
+    selection = ''
+    conversation = id
+    view.stage.speak(id)
+    controls()
+    byId('shortcuts').hidden = true
+  },
   level: dragLevel,
   canEdit: () => starter.status === 'idle',
   change(c) {
     try {
+      if (starter.status !== 'idle') throw Error('请先完成或取消预览')
+      if (starter.shown.project.kind === 'script' && 'id' in c) {
+        selection = c.id
+        conversation = ''
+      }
       apply(c)
     } catch (e) {
       report(e)
@@ -143,6 +179,64 @@ const view = studioView(byId('space'), byId('pins'), {
     }
   },
 })
+const roomControlsUI = roomControls({
+  current: () => starter.current,
+  stage: view.stage,
+  apply,
+  select,
+  done: () => {
+    conversation = ''
+    paint()
+  },
+})
+const clock = activeWorldClock(
+  starter,
+  (layoutChanged) => {
+    store()
+    byId('space').dataset.revision = String(starter.revision)
+    if (layoutChanged) paint()
+    else {
+      updateWorldStatus()
+      if (conversation) controls()
+    }
+  },
+  report,
+)
+const pointers = new Set<number>()
+function syncClock() {
+  clock.sync(!document.hidden && !pointers.size && !byId<HTMLDialogElement>('sheet').open)
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pointers.clear()
+  syncClock()
+})
+window.addEventListener('pagehide', () => {
+  if (persist) clock.flush()
+  clock.pause()
+})
+window.addEventListener('pageshow', syncClock)
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    pointers.add(e.pointerId)
+    syncClock()
+  },
+  true,
+)
+for (const type of ['pointerup', 'pointercancel'] as const)
+  document.addEventListener(
+    type,
+    (e) => {
+      pointers.delete(e.pointerId)
+      syncClock()
+    },
+    true,
+  )
+window.addEventListener('blur', () => {
+  pointers.clear()
+  syncClock()
+})
+new MutationObserver(syncClock).observe(byId('sheet'), { attributes: true, attributeFilter: ['open'] })
 const field = byId<HTMLInputElement>('load')
 const about = (id: string, text: string) => (byId(id).textContent = text)
 function store() {
@@ -263,6 +357,8 @@ function showMath() {
             : ''),
       ),
     )
+  } else if (p.kind === 'script') {
+    rows.push(sceneFacts(app))
   } else {
     const { plan: m, labels } = p.plan,
       a = app.assessment!,
@@ -362,6 +458,22 @@ function constants() {
     el('p', '修改后重新检查整个网格。旧候选和原参数下的验算样本会失效，撤销可返回旧版本。', 'note'),
   )
 }
+function updateWorldStatus() {
+  const area = byId('worldStatus')
+  const app = starter.shown
+  area.hidden = app.project.kind !== 'script'
+  if (area.hidden) return
+  const lines: string[] = []
+  const tick = app.state.tools.find((t) => t.def.event === 'tick' && t.def.targetState)
+  if (tick?.def.targetState) {
+    const count = app.state.states?.[tick.def.targetState] ?? 0
+    lines.push(tick.def.title + ' · 每 ' + tick.def.intervalSec + ' 秒 · ' + number(count) + ' 次')
+  }
+  for (const t of app.state.tools.filter((t) => t.def.action === 'show' && t.reading !== undefined)) {
+    if (t.def.value !== 'total') lines.push(t.def.title + ' ' + number(t.reading!) + ' ' + t.def.unit)
+  }
+  area.replaceChildren(...lines.map((text) => el('span', text)))
+}
 function paintSummary() {
   const a = starter.shown,
     p = a.project
@@ -374,6 +486,7 @@ function paintSummary() {
   about('title', p.plan.title)
   const extra = byId('related')
   extra.replaceChildren()
+  updateWorldStatus()
   const explain = byId('explain')
   explain.className = ''
   const title = btn('indicator')
@@ -418,6 +531,59 @@ function paintSummary() {
       ? p.plan.lanes[p.plan.limit.lane] + '区上限 ' + p.plan.limit.max + ' 件'
       : '拖进分区改变进度'
     extra.append(button('物件清单', items, Library))
+  } else if (p.kind === 'script') {
+    const room = a.definition.room,
+      projection = a.view(),
+      count = projection.rows.length
+    const shop = projection.rows.some((row) => row.item.priceFen !== undefined)
+    const over = a.state.budgetFen > 0 && projection.totalFen > a.state.budgetFen
+    about(
+      'context',
+      (a === openingReplay ? '本机生成回放' : sourceLabel) +
+        ' · ' +
+        number(room.w) +
+        ' × ' +
+        number(room.d) +
+        ' m',
+    )
+    about('metric', shop ? '购物篮' : '陈列')
+    about('value', shop ? '¥' + number(projection.totalFen / 100) : String(count))
+    about('unit', shop ? (a.state.budgetFen ? ' / ¥' + number(a.state.budgetFen / 100) : '') : '件')
+    explain.textContent = over
+      ? '已超预算 ' + number((projection.totalFen - a.state.budgetFen) / 100) + ' 元'
+      : projection.clear
+        ? '通道畅通 · 预留 ' + number(room.clearance) + ' m'
+        : '布局受阻，查看标红物件'
+    explain.prepend(icon(over || !projection.clear ? TriangleAlert : Check, 15))
+    explain.classList.toggle('hot', over || !projection.clear)
+    if (starter.status === 'idle') {
+      extra.append(
+        button(
+          shop ? '购物篮 · ' + a.state.basket.length : '物件清单',
+          roomControlsUI.list,
+          shop ? ShoppingBag : Library,
+        ),
+      )
+      const actions = a.definition.actions ?? []
+      if (actions.length === 1)
+        extra.append(button(actions[0].label, () => apply({ op: 'action', name: actions[0].name })))
+      else if (actions.length)
+        extra.append(
+          button('场景动作', () =>
+            sheet(
+              '场景动作',
+              ...actions.map((action) =>
+                entry(action.label, action.description ?? '', () => {
+                  apply({ op: 'action', name: action.name })
+                  close()
+                }),
+              ),
+            ),
+          ),
+        )
+      if (!embedded) extra.append(button('新工具', addWorldTool, WandSparkles))
+      if (a.state.tools.some((t) => t.memory.length)) extra.append(button('历史布局', memory, History))
+    }
   } else {
     const model = p.plan.plan,
       best = a.result?.best
@@ -604,6 +770,11 @@ function setField(id: string, k: string, n: number) {
   apply({ op: 'set', id, fields: { [k]: n } })
 }
 function select(id: string, fromLabel = true) {
+  if (starter.status === 'preview' && previewReceipt?.worldDraft) {
+    const item = starter.shown.state.layout.objects.findIndex((o) => o.id === id)
+    if (item >= 0) editWorld({ item })
+    return
+  }
   if (starter.status !== 'idle') {
     feedback('请先完成或取消当前预览')
     return
@@ -611,6 +782,19 @@ function select(id: string, fromLabel = true) {
   const p = starter.current.project,
     obj = starter.current.state.layout.objects.find((o) => o.id === id)
   if (!obj) return
+  conversation = ''
+  if (p.kind === 'script') {
+    selection = id
+    if (starter.current.state.tools.some((t) => t.def.event === 'click')) {
+      try {
+        apply({ op: 'click', id })
+      } catch (error) {
+        report(error)
+        paint()
+      }
+    } else paint()
+    return
+  }
   selection = selection === id ? '' : id
   if (p.kind === 'scene' && p.plan.mode === 'pick') {
     selection = id
@@ -642,9 +826,13 @@ function controls() {
     objects = a.state.layout.objects
   const i = objects.findIndex((o) => o.id === selection)
   div.hidden = i < 0 || starter.status !== 'idle'
+  if (starter.status === 'idle' && p.kind === 'script' && conversation) {
+    roomControlsUI.characterPanel(div, conversation)
+    return
+  }
   if (div.hidden) return
   const object = objects[i]
-  div.append(el('strong', a.definition.catalogue[i].name))
+  div.append(el('strong', a.definition.catalogue.find((item) => item.key === object.key)!.name))
   if (p.kind === 'experiment' && i >= Object.keys(p.plan.plan.variables).length) {
     const meter = a.outputs[i - Object.keys(p.plan.plan.variables).length]
     div.append(
@@ -659,6 +847,8 @@ function controls() {
       b.disabled = laneAt(p.plan, object.pose.x) === j
       div.append(b)
     })
+  } else if (p.kind === 'script') {
+    roomControlsUI.objectPanel(div, object.id)
   } else {
     const key = p.kind === 'scene' ? 'amount' : slot(i),
       value = object.fields[key]
@@ -715,6 +905,7 @@ function controls() {
 }
 
 function paint(fit = false) {
+  if (fit) conversation = ''
   const awaiting = starter.status === 'awaiting',
     preview = starter.status === 'preview'
   btn('undo').disabled = !starter.canUndo || preview
@@ -727,7 +918,10 @@ function paint(fit = false) {
   btn('go').setAttribute('aria-label', btn('go').title)
   byId('composer').hidden = preview || !!embedded
   byId('confirm').hidden = !preview
-  byId('shortcuts').hidden = preview || awaiting || !!selection || !!embedded
+  if (!preview) byId('pending').hidden = true
+  const world = starter.shown.project.kind === 'script'
+  byId('shortcuts').hidden = preview || awaiting || !!selection || !!embedded || !!conversation || world
+  document.body.classList.toggle('world', world)
   byId('space').dataset.phase = starter.status
   byId('space').dataset.kind = starter.shown.project.kind
   byId('space').dataset.revision = String(starter.revision)
@@ -737,13 +931,16 @@ function paint(fit = false) {
   }
   about(
     'hint',
-    starter.shown.project.kind === 'lanes'
-      ? '拖动物件分区 · 空白处转动视角'
-      : '拖动物件摆放 · 空白处转动视角',
+    world
+      ? '拖动家具或靠垫 · 空白处环视 · 方向键移动'
+      : starter.shown.project.kind === 'lanes'
+        ? '拖动物件分区 · 空白处转动视角'
+        : '拖动物件摆放 · 空白处转动视角',
   )
   paintSummary()
   controls()
   view.render(starter.shown, selection, fit)
+  syncClock()
 }
 function switchSource() {
   const s = btn('source')
@@ -813,7 +1010,47 @@ function isEdit(t: string) {
       ))
   )
 }
+function editWorld(target?: Parameters<typeof reviewWorldPlan>[2]) {
+  const original = previewReceipt,
+    approval = starter.approval
+  if (!original?.worldDraft || !approval) return
+  reviewWorldPlan(
+    original.worldDraft,
+    (next) => {
+      const t0 = performance.now()
+      const out = authorModelFirst(original.request, next)
+      starter.amend(approval, out.project, out.pendingConfirm)
+      original.outcome = '已由本机修改的草案替换'
+      present(
+        {
+          source: '编辑声明',
+          request: original.request,
+          worldDraft: next,
+          elapsed: 0,
+          outcome: '',
+          checks: out.checks,
+          compileMs: performance.now() - t0,
+          notes: ['已在本机调整并重新试算，原始模型回复保留在生成记录中。', ...out.assumptions],
+        },
+        t0,
+        true,
+      )
+    },
+    target,
+  )
+}
 function present(r: Receipt, t0: number, fit: boolean) {
+  const approval = starter.approval
+  if (!approval) throw Error('请先生成预览')
+  const acknowledge = byId<HTMLInputElement>('acknowledge')
+  const pending = approval.pending
+  btn('editDraft').hidden = !r.worldDraft
+  r.pending = pending
+  byId('pendingList').replaceChildren(...pending.map((p) => el('li', p.reason)))
+  byId('pending').hidden = !pending.length
+  acknowledge.checked = false
+  btn('adopt').disabled = true
+  acknowledge.onchange = null
   previewReceipt = r
   r.normalized = starter.shown.project
   r.outcome = '等待采用'
@@ -833,6 +1070,23 @@ function present(r: Receipt, t0: number, fit: boolean) {
   selection = ''
   feedback('')
   paint(fit)
+  void view
+    .ready()
+    .then(() => {
+      if (approval !== starter.approval) return
+      r.readyMs = performance.now() - t0
+      const update = () => {
+        if (approval === starter.approval)
+          btn('adopt').disabled = !!pending.length && !acknowledge.checked
+      }
+      acknowledge.onchange = update
+      update()
+    })
+    .catch((e) => {
+      if (approval !== starter.approval) return
+      r.outcome = '资源未就绪，不能采用'
+      report(e)
+    })
 }
 function failed(t: Turn, r: Receipt, e: unknown, time: number) {
   const stale = !starter.awaiting(t) && t.signal.aborted
@@ -871,6 +1125,63 @@ function localPreview(action: ProjectAction, origin: Receipt['source'], request:
     failed(turn, receipt, e, t0)
   }
 }
+function addWorldTool() {
+  if (starter.status !== 'idle') return
+  const text = el('textarea')
+  text.maxLength = 500
+  text.rows = 4
+  text.setAttribute('aria-label', '描述新工具')
+  text.placeholder = '例如，购物篮变化时，在墙上显示总价打九折后的金额，单位元。'
+  sheet(
+    '给这个空间加一个工具',
+    el(
+      'p',
+      '描述触发时机和要显示的结果。可用购物篮金额、物件数量、通道和尺寸。只有采用后才会生效。',
+      'note',
+    ),
+    text,
+    button(
+      sourceMode === 'model' ? '用本机模型预演' : '用本地规则预演',
+      async () => {
+        const request = checkSafetyBoundary(text.value)
+        const demand = splitExamples(request)
+        const t0 = performance.now(),
+          turn = starter.begin()
+        const r: Receipt = {
+          source: sourceMode === 'model' ? '本机模型' : '本地规则',
+          request,
+          elapsed: 0,
+          outcome: '',
+        }
+        close()
+        paint()
+        try {
+          feedback('正在检查新工具，原有物件和布局会保留', false, 0)
+          const draft =
+            sourceMode === 'model'
+              ? await model(demand.prompt, 'tool', turn.signal, r)
+              : readToolIntent(demand.prompt)
+          if (!starter.awaiting(turn)) throw Error('这次工具请求已取消')
+          const start = performance.now()
+          const { tool, proof } = compileWorldTool(starter.current, request, draft)
+          const summary = toolSummary(tool)
+          const pending = [{ field: 'tool', value: tool, reason: tool.title + ' · ' + summary }]
+          starter.propose(turn, { op: 'install', tool }, pending)
+          r.changes = [summary]
+          r.checks = proof?.after.length ?? 1
+          r.evidence = proof ?? tool
+          r.compileMs = performance.now() - start
+          present(r, t0, false)
+        } catch (error) {
+          failed(turn, r, error, t0)
+        }
+      },
+      WandSparkles,
+      'primary',
+    ),
+  )
+  text.focus()
+}
 async function submit(input: string, replay?: unknown, useRules = false) {
   if (starter.status === 'awaiting') {
     stop()
@@ -881,13 +1192,13 @@ async function submit(input: string, replay?: unknown, useRules = false) {
     choose()
     return
   }
-  const prompt = cleanRequest(input)
-  if (/不要|不是|不想|无需|不用|不必|不得不/.test(prompt))
+  const viaModel = sourceMode === 'model' && !useRules && !replay
+  const prompt = viaModel || replay ? checkSafetyBoundary(input) : cleanRequest(input)
+  if (!viaModel && !replay && /不要|不是|不想|无需|不用|不必|不得不/.test(prompt))
     throw Error('请直接写出希望采用的规则或摆法，原应用未改动')
-  const metric = /^(?:新增指标|新指标|新增计算|新读数)/.test(prompt)
-  const edit = !metric && isEdit(prompt),
-    kind = modeFor(prompt)
-  const arrangement = layoutFor(prompt)
+  const metric = !replay && /^(?:新增指标|新指标|新增计算|新读数)/.test(prompt)
+  const edit = !viaModel && !replay && !metric && isEdit(prompt)
+  const arrangement = edit && layoutFor(prompt)
   if (
     edit &&
     arrangement &&
@@ -964,17 +1275,27 @@ async function submit(input: string, replay?: unknown, useRules = false) {
     } else {
       let raw: unknown = replay
       if (raw) r.raw = raw
-      if (sourceMode === 'model' && !useRules && !raw) {
+      if (viaModel) {
         feedback('正在本机生成，场景里现有的修改已保留', false, 0)
         paint()
-        raw = await model(input.replace(/\s+/g, ' ').trim(), kind, turn.signal, r)
+        raw = await model(prompt, 'app', turn.signal, r)
       }
       if (!starter.awaiting(turn)) throw Error('此请求已取消')
-      const out = authorProject(prompt, raw)
+      const compileStart = performance.now()
+      const out = viaModel ? authorModelFirst(prompt, raw) : authorProject(prompt, raw)
+      if (
+        out.project.kind === 'script' &&
+        raw &&
+        typeof raw === 'object' &&
+        'kind' in raw &&
+        raw.kind === 'world'
+      )
+        r.worldDraft = worldPlanSchema.parse(raw)
       r.checks = out.checks
       r.changes = out.corrections
       r.notes = out.assumptions
-      starter.preview(turn, out.project)
+      starter.preview(turn, out.project, out.pendingConfirm)
+      r.compileMs = performance.now() - compileStart
     }
     present(r, t0, true)
   } catch (e) {
@@ -1082,6 +1403,20 @@ function choose() {
   sheet(
     '从一句话开始',
     el('p', '点一项填入创作栏，改成自己的说法再发送。', 'note'),
+    entry('用一句话生成真实比例的房间', roomReplay.prompt, () => {
+      close()
+      if (detected) {
+        sourceMode = 'model'
+        sourceChosen = true
+        switchSource()
+      }
+      setAsk(roomReplay.prompt)
+      if (!detected) feedback('房间生成需要本机模型。也可以在示例里选择回放。')
+    }),
+    entry('回放客厅草案', '使用已保存的本机输出，重新编译和试算。本次不会调用模型。', () => {
+      close()
+      return submit(roomReplay.prompt, roomReplay.app)
+    }),
     entry('混合实验台', '用公开数学声明生成仪表，调整输入量，改变容器初温后再求解。', () =>
       openData(lab, '打开文件', '混合实验 · 调整输入量与假设'),
     ),
@@ -1102,6 +1437,9 @@ function choose() {
   )
 }
 function files() {
+  // Capture partial timer periods when saving an active room. The modal
+  // pauses the clock; its close notification restores the remaining delay.
+  if (starter.status === 'idle') clock.flush()
   const a = starter.current
   if (embedded) {
     sheet(
@@ -1169,7 +1507,7 @@ async function exportApp() {
   const revision = starter.revision
   const response = await fetch('./forma-runtime.html')
   if (!response.ok) throw Error('离线播放器不可用')
-  const html = packageApplication(snapshot, await response.text())
+  const html = await packageApplicationWithResources(snapshot, await response.text())
   if (starter.revision !== revision) throw Error('应用已发生变化，请重新导出')
   const anchor = el('a'),
     url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
@@ -1237,6 +1575,7 @@ function init() {
   btn('out').append(icon(Minus))
   btn('out').onclick = () => view.stage.zoom(1.22)
   btn('discard').onclick = stop
+  btn('editDraft').onclick = () => editWorld()
   btn('details').onclick = () =>
     sheet(
       '生成依据',
@@ -1247,10 +1586,12 @@ function init() {
     const approval = starter.approval
     if (!approval) return
     try {
-      starter.adopt(approval)
+      if (btn('adopt').disabled) return
+      starter.adopt(approval, byId<HTMLInputElement>('acknowledge').checked)
       if (previewReceipt) previewReceipt.outcome = '已采用'
       previewReceipt = undefined
       selection = ''
+      conversation = ''
       setAsk('')
       store()
       paint()
@@ -1278,16 +1619,46 @@ function init() {
       if (starter.status !== 'idle') stop()
       else {
         selection = ''
+        conversation = ''
         paint()
       }
     }
     if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return
+    if (starter.shown.project.kind === 'script' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const moves: Record<string, [number, number]> = {
+        ArrowLeft: [-0.18, 0],
+        ArrowRight: [0.18, 0],
+        ArrowUp: [0, 0.18],
+        ArrowDown: [0, -0.18],
+        w: [0, 0.18],
+        a: [-0.18, 0],
+        s: [0, -0.18],
+        d: [0.18, 0],
+      }
+      if (Object.hasOwn(moves, e.key)) {
+        e.preventDefault()
+        view.stage.walk(...moves[e.key])
+      }
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && starter.status !== 'preview') {
       e.preventDefault()
       undo(e.shiftKey)
     }
   })
   const short = byId('shortcuts')
+  const roomShortcut = button(
+    '客厅回放',
+    () => {
+      if (detected) {
+        sourceMode = 'model'
+        sourceChosen = true
+        switchSource()
+        setAsk(roomReplay.prompt)
+      } else return submit(roomReplay.prompt, roomReplay.app)
+    },
+    Armchair,
+  )
+  short.append(roomShortcut)
   for (const [i, g] of [
     [1, Library],
     [2, Calculator],
@@ -1309,6 +1680,11 @@ function init() {
         reading: starter.shown.reading,
         result: starter.shown.result,
         receipts: structuredClone(journal),
+        pending: starter.approval?.pending,
+        figures: view.stage.characters(),
+        clear: starter.shown.view().clear,
+        ready: view.ready,
+        draws: view.stage.draws,
         backend: view.stage.backend,
         hit: view.stage.hit,
         projectPoint: view.stage.project,
@@ -1325,6 +1701,7 @@ function init() {
       )
       .then((yes) => {
         detected = !!yes
+        if (yes) roomShortcut.replaceChildren(icon(Armchair), document.createTextNode('生成房间'))
         if (!sourceChosen && yes) {
           sourceMode = 'model'
           switchSource()

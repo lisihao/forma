@@ -2,6 +2,7 @@
 import { BoxGeometry, CylinderGeometry, RingGeometry } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 function make(revision) {
   const chunks = [],
@@ -212,8 +213,7 @@ function make(revision) {
   bh.writeUInt32LE(0x004e4942, 4)
   return Buffer.concat([header, jh, json, bh, binary])
 }
+if (process.argv.length !== 4 || process.argv[2] !== '--output-dir')
+  throw Error('Usage: node tools/make-asset.mjs --output-dir <existing-directory>')
 for (const revision of [1, 2])
-  writeFileSync(
-    new URL(`../public/objects/forma-console-v${revision}.glb`, import.meta.url),
-    make(revision),
-  )
+  writeFileSync(join(process.argv[3], `forma-console-v${revision}.glb`), make(revision), { flag: 'wx' })

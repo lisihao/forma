@@ -1,0 +1,34 @@
+{
+  "prompt": "做一个阳光客厅，房间 5.6 米宽 3.4 米深，放一件可拆靠垫的亚麻三人沙发 6800 元、一张橡木茶几 1800 元，预算 8000 元，超过预算拒绝加入购物篮，加一位导购林岚在旁边，点击家具可切换选中，每 5 秒检查一次通道通畅并记录状态。",
+  "app": {
+    "budgetYuan": 8000,
+    "click": "toggle",
+    "depthM": 3.4,
+    "guideName": "林岚",
+    "guideRole": "导购",
+    "intervalSec": 5,
+    "items": [
+      {
+        "asset": "sofa",
+        "name": "亚麻三人沙发",
+        "priceYuan": 6800,
+        "zone": "center"
+      },
+      {
+        "asset": "table",
+        "name": "橡木茶几",
+        "priceYuan": 1800,
+        "zone": "center"
+      }
+    ],
+    "kind": "world",
+    "policy": "deny",
+    "title": "阳光客厅",
+    "widthM": 5.6
+  },
+  "usage": {
+    "cached": 0,
+    "input": 1077,
+    "output": 164
+  }
+}

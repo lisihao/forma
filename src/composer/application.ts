@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { compileBlueprint, parseBlueprint, arrangement, locations, slot, type Blueprint } from './scene'
 import { cleanRequest, draftScene, editScene } from './intent'
 import { compileLanes, draftLanes, moveLane, type LanePlan } from './lanes'
-import { Workspace } from '../spatial/workspace'
+import { sameWorld, Workspace } from '../spatial/workspace'
 import { openScript, type SceneScript } from '../spatial/script'
 import { operation, type World } from '../spatial/space-contract'
 import { batchArticleVersion, type BatchMacro } from '../spatial/batch'
@@ -14,16 +14,20 @@ import {
 import { checkInstruments, instrumentsSchema, readInstruments, type Instruments } from './instruments'
 import { solveExperiment, verifyExperiment, type ExperimentResult } from '../modeling/experiment-plan'
 import { evaluateExperiment, checkExperiment } from '../modeling/experiment-evidence'
+import { authorModelFirst, isModelFirstDraft, type PendingConfirmation } from './model-first'
+import { listCharacters } from '../spatial/characters'
 
 export type Project =
   | { kind: 'scene'; plan: Blueprint }
   | { kind: 'lanes'; plan: LanePlan }
   | { kind: 'experiment'; plan: ExperimentIntent; examples?: unknown; instruments?: Instruments }
+  | { kind: 'script'; plan: { title: string }; script: SceneScript }
 export type DraftInfo = {
   project: Project
   corrections: string[]
   checks: number
   assumptions: string[]
+  pendingConfirm?: PendingConfirmation[]
 }
 /** Changing a fact invalidates old example evidence. Solving the new plan
  * always starts with a clean grid; old results cannot attach to the new one. */
@@ -55,6 +59,11 @@ const recipe = z.discriminatedUnion('kind', [
     examples: z.unknown().optional(),
     instruments: instrumentsSchema.optional(),
   }),
+  z.strictObject({
+    kind: z.literal('script'),
+    plan: z.strictObject({ title: z.string().trim().min(1).max(128) }).optional(),
+    script: z.unknown(),
+  }),
 ])
 const arrange = z.strictObject({ op: z.literal('arrange'), layout: z.enum(['row', 'arc', 'grid']) })
 const solve = z.strictObject({ op: z.literal('best') })
@@ -81,15 +90,48 @@ const actionSchema = z.union([
   solve,
   moveStage,
   reposition,
-  operation.refine((c) => ['move', 'set', 'restore'].includes(c.op)),
+  operation.refine((c) =>
+    [
+      'move',
+      'set',
+      'restore',
+      'click',
+      'tick',
+      'setState',
+      'moveCharacter',
+      'action',
+      'drop',
+      'return',
+      'basket',
+      'install',
+    ].includes(c.op),
+  ),
 ])
 export type ProjectAction = z.input<typeof actionSchema>
-const archiveSchema = z.strictObject({
-  format: z.literal('forma.app/1'),
-  project: recipe,
-  actions: z.array(actionSchema).max(256),
-})
-export type Archive = { format: 'forma.app/1'; project: Project; actions: ProjectAction[] }
+const archiveSchema = z.union([
+  z.strictObject({
+    format: z.literal('forma.app/1'),
+    project: recipe,
+    actions: z.array(actionSchema).max(256),
+  }),
+  z
+    .strictObject({
+      format: z.literal('forma.app/2'),
+      project: recipe,
+      actions: z.array(actionSchema).min(257).max(512),
+    })
+    .refine(
+      ({ actions }) =>
+        actions.filter((action) => action.op === 'tick').length <= 256 &&
+        actions.filter((action) => action.op !== 'tick').length <= 256,
+      '用户操作或定时记录超过上限',
+    ),
+])
+export type Archive = {
+  format: 'forma.app/1' | 'forma.app/2'
+  project: Project
+  actions: ProjectAction[]
+}
 const immutable = <T>(x: T): T => {
   if (x && typeof x === 'object' && !Object.isFrozen(x)) {
     for (const v of Object.values(x)) immutable(v)
@@ -109,6 +151,9 @@ export function modeFor(request: string): Project['kind'] {
       : 'scene'
 }
 export function authorProject(request: string, generated?: unknown): DraftInfo {
+  if (isModelFirstDraft(generated)) {
+    return authorModelFirst(request, generated)
+  }
   const prompt = cleanRequest(request),
     kind = modeFor(prompt)
   if (kind === 'lanes') {
@@ -138,7 +183,7 @@ export function authorProject(request: string, generated?: unknown): DraftInfo {
     }
   }
   const { plan, ...info } = draftScene(prompt, generated)
-  return { project: { kind, plan }, ...info }
+  return { project: { kind: 'scene', plan }, ...info }
 }
 function experimentScript(p: ExperimentIntent, instruments?: Instruments): SceneScript {
   const vs = Object.entries(p.plan.variables)
@@ -198,6 +243,12 @@ function parseProject(value: unknown): {
     const script = compileLanes(v.plan)
     return { project: { kind: v.kind, plan: clone(v.plan as LanePlan) }, script }
   }
+  if (v.kind === 'script') {
+    const raw = clone(v.script) as SceneScript
+    openScript(raw)
+    const title = v.plan?.title ?? raw.definition.space
+    return { project: { kind: 'script', plan: { title }, script: raw }, script: raw }
+  }
   const model = clone(v.plan) as ExperimentIntent
   const result = solveExperiment(model.plan)
   const check = verifyExperiment(model.plan, result)
@@ -250,6 +301,7 @@ export class SpatialApplication {
   readonly result?: ExperimentResult
   private readonly w: Workspace
   private steps: ProjectAction[] = []
+  private tickOrigin?: Workspace
   constructor(input: unknown) {
     const { project, script, result } = parseProject(input)
     this.project = immutable(project)
@@ -269,7 +321,11 @@ export class SpatialApplication {
     return app
   }
   save(): Archive {
-    return { format: 'forma.app/1', project: clone(this.project), actions: clone(this.steps) }
+    return {
+      format: this.steps.length > 256 ? 'forma.app/2' : 'forma.app/1',
+      project: clone(this.project),
+      actions: clone(this.steps),
+    }
   }
   get revision() {
     return this.w.revision
@@ -279,6 +335,9 @@ export class SpatialApplication {
   }
   get definition() {
     return this.w.definition
+  }
+  get characters() {
+    return listCharacters(this.w)
   }
   get assessment() {
     if (this.project.kind !== 'experiment') return
@@ -306,6 +365,7 @@ export class SpatialApplication {
       definition: this.definition,
       result: this.result,
       script: this.script,
+      characters: this.characters,
       view: () => this.w.project(state),
       assessment,
       reading: assessment.score,
@@ -352,6 +412,23 @@ export class SpatialApplication {
         Object.keys(action.fields).some((k) => !Object.hasOwn(ob.fields, k))
       )
         throw Error('当前物件不支持这个数值')
+    } else if (
+      p.kind === 'script' &&
+      [
+        'click',
+        'tick',
+        'setState',
+        'moveCharacter',
+        'action',
+        'drop',
+        'return',
+        'basket',
+        'install',
+      ].includes(action.op)
+    ) {
+      // Unified SceneScript apps support the full spatial interaction vocabulary.
+    } else if (action.op === 'click' && p.kind === 'scene') {
+      // Declarative click->set tools installed by compileBlueprint.
     } else if (action.op !== 'move' && action.op !== 'restore') throw Error('此应用没有授权该动作')
     const review = w.preview(action)
     if (p.kind === 'experiment') {
@@ -362,11 +439,43 @@ export class SpatialApplication {
     return review
   }
   apply(input: ProjectAction) {
-    if (this.steps.length >= 256) throw Error('这份演示记录已达到 256 步上限，请导出后另建应用')
     const action = actionSchema.parse(input)
+    const review = this.review(action)
+    let compressed: ProjectAction | undefined
+    const last = this.steps.at(-1)
+    if (action.op === 'tick' && last?.op === 'tick' && this.tickOrigin) {
+      const elapsedSec = Math.round((action.elapsedSec + last.elapsedSec) * 1e9) / 1e9
+      if (elapsedSec <= 3600) {
+        // Some tools remember intermediate states. Compress time only when
+        // replaying from the exact origin yields the same complete world.
+        const candidate = { op: 'tick' as const, elapsedSec }
+        try {
+          if (sameWorld(this.tickOrigin.preview(candidate).after, review.after)) compressed = candidate
+        } catch {
+          // A single advance can exceed the per-call bound. Store both valid steps.
+        }
+      }
+    }
+    if (
+      !compressed &&
+      this.steps.filter((step) => (step.op === 'tick') === (action.op === 'tick')).length >= 256
+    )
+      throw Error(
+        action.op === 'tick'
+          ? '定时记录已达到 256 步上限，请导出后另建应用'
+          : '这份演示记录已达到 256 步上限，请导出后另建应用',
+      )
     const before = this.revision
-    this.w.adopt(this.review(action))
-    if (this.revision !== before) this.steps.push(action)
+    const origin =
+      !compressed && action.op === 'tick' ? new Workspace(this.definition, this.w.save()) : undefined
+    this.w.adopt(review)
+    if (this.revision !== before) {
+      if (compressed) this.steps[this.steps.length - 1] = compressed
+      else {
+        this.tickOrigin = origin
+        this.steps.push(action)
+      }
+    }
     return this.state
   }
   revise(request: string) {
