@@ -1,8 +1,28 @@
-# Forma
+# Forma · 赋形
+
+> **让意图成形，让世界可用。**
+>
+> *Give intent form. Make the world interactive.*
 
 **3D video game is app.** 写下你想做的事，Forma 把数据、物件和操作组合成能直接使用的三维应用。你可以拖动物件改变数值、在空间里看见约束，也可以现场增加一条原来没有的计算关系。先看预览，再决定是否采用。
 
 [看客厅生成实录](docs/world-studio.mp4) · [看室外配载实录](docs/field-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [真实输入、失败与成本](docs/world-validation.md) · [A1–A5 记录](docs/studio-validation.md)
+
+## FORMA 的五个核心要素
+
+**Fields · Objects · Rules · Motion · Agents**
+
+Forma 取「赋形」之意，给人的意图一个看得见、能操作的空间形态。五个字母分别代表框架的五个核心要素。
+
+| 字母 | 含义 | 在空间应用中做什么 |
+| --- | --- | --- |
+| **F** | **Fields · 场** | 用符号距离场（SDF）描述物体表面和空间边界，用密度场描述物质在空间中的分布。 |
+| **O** | **Objects · 物件** | 让物件承载数据与应用功能。沙发有价格和尺寸，货箱有重量和卸货批次。 |
+| **R** | **Rules · 规则** | 把物理约束和业务逻辑变成可执行、可验证的规则，例如检查通道是否被挡住。 |
+| **M** | **Motion · 动作** | 让自然动作成为应用操作。拿起货箱换个位置，两排的载重随之更新。 |
+| **A** | **Agents · 智能体** | 理解用户意图，复用已有代码与资产，按需生成或修改应用。 |
+
+这五个要素定义了 Forma 的长期方向。当前原型支持在已有能力范围内组合场景和行为，详见[架构与实现](docs/architecture.md)。
 
 ![同一份应用描述生成有进深的房间、可拆沙发、价格标签、导购和通道检查。](docs/world-room-pbr.jpg)
 
