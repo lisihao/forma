@@ -175,6 +175,35 @@ test('Fable #3: SceneScript carries appearance bindings and viewport.ts has zero
   assert.equal(laneScript.definition.catalogue[0].appearance?.shape, 'stack')
 })
 
+// Tube tangents on the cushion piping can round to adjacent binary32 values
+// across V8 versions. Compare only finite normals this way, never positions,
+// UVs, indices, materials or the byte-for-byte same-runtime rebuild below.
+function matchingNormals(a: Float32Array, b: Float32Array) {
+  if (a.length !== b.length) return false
+  const left = new Uint32Array(a.buffer, a.byteOffset, a.length)
+  const right = new Uint32Array(b.buffer, b.byteOffset, b.length)
+  for (let i = 0; i < a.length; i++) {
+    if (!Number.isFinite(a[i]) || !Number.isFinite(b[i])) return false
+    if (a[i] !== b[i] && Math.abs(left[i] - right[i]) > 1) return false
+  }
+  return true
+}
+
+test('normal comparison admits only adjacent finite floats across runtimes', () => {
+  const view = (word: number) => new Float32Array(new Uint32Array([0, word]).buffer, 4, 1)
+  for (const start of [0x3f000000, 0xb8400000]) {
+    assert.ok(matchingNormals(view(start), view(start + 1)))
+    assert.ok(!matchingNormals(view(start), view(start + 2)))
+    assert.ok(!matchingNormals(view(start), view(start ^ 0x80000000)))
+  }
+  assert.ok(matchingNormals(view(0), view(0x80000000)))
+  assert.ok(!matchingNormals(view(0), new Float32Array(0)))
+  for (const invalid of [NaN, Infinity, -Infinity]) {
+    const bad = Float32Array.of(invalid)
+    assert.ok(!matchingNormals(bad, bad))
+  }
+})
+
 test('Fable #6: PBR sofa artifact matches local generation and loads with embedded textures', async () => {
   const sofaPath = new URL('public/objects/forma-sofa-pbr.glb', root)
   const after = new Uint8Array(readFileSync(sofaPath))
@@ -223,7 +252,11 @@ test('Fable #6: PBR sofa artifact matches local generation and loads with embedd
       assert.deepEqual(b.material?.baseColorFactor, a.material?.baseColorFactor)
       assert.equal(b.material?.metallicFactor, a.material?.metallicFactor)
       assert.equal(b.material?.roughnessFactor, a.material?.roughnessFactor)
-      for (const field of ['positions', 'normals', 'uvs', 'indices'] as const) {
+      assert.ok(
+        matchingNormals(a.normals, b.normals),
+        `${original.key} normals differ by more than one ULP`,
+      )
+      for (const field of ['positions', 'uvs', 'indices'] as const) {
         assert.equal(Boolean(a[field]), Boolean(b[field]), `${original.key} ${field}`)
         if (a[field] && b[field])
           assert.ok(
