@@ -15,6 +15,11 @@ const hash = (buf: Uint8Array) => createHash('sha256').update(buf).digest('hex')
 
 test('studio lamp round-trips as a portable static asset with a separate diffuser', async () => {
   const asset = await importGlb(bytes())
+  for (const part of asset.parts)
+    for (const primitive of part.primitives) {
+      const channels = primitive.material!.baseColorFactor
+      assert.deepEqual(channels, channels.map(Math.fround))
+    }
   assert.deepEqual(
     asset.parts.map((p) => p.key),
     ['housing', 'diffuser', 'stand', 'tripod'],

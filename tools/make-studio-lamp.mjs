@@ -33,7 +33,14 @@ const materials = [
   const c = new Color(color)
   return {
     name,
-    pbrMetallicRoughness: { baseColorFactor: [c.r, c.g, c.b, 1], metallicFactor, roughnessFactor },
+    // sRGB conversion can differ by one double-precision ULP across V8
+    // versions. Serialize the actual 32-bit shader inputs, so the same
+    // colours, geometry and material declarations produce identical bytes.
+    pbrMetallicRoughness: {
+      baseColorFactor: [c.r, c.g, c.b, 1].map(Math.fround),
+      metallicFactor,
+      roughnessFactor,
+    },
   }
 })
 const entries = Array.from({ length: 4 }, () => [])
