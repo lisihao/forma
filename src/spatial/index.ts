@@ -24,6 +24,7 @@ export {
 export { compileTool, parseTool, type Tool } from './program'
 export { readTrialIntent, type TrialIntent } from './trial-intent'
 export { placeAnnotation, type Box2 } from './annotation'
+export { chooseInspectionView, inspectionVisibility } from './inspection-camera'
 export { readToolIntent, reviewToolIntent } from './tool-intent'
 export { splitExamples, checkReadout, type ReadoutCheck } from './readout-proof'
 export { type Projection, movable } from './layout'
@@ -77,3 +78,5 @@ export { AssetSession, type AssetBinding, type AssetPreview } from './asset-sess
 export { mountAssetView, type ViewAsset } from './asset-view'
 export { batchSchema, batchArticleVersion, type BatchMacro, type BatchBindings } from './batch'
 export { type BatchReview } from './workspace'
+export * from './stacks'
+export * from './stack-solver'

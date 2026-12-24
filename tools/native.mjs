@@ -23,6 +23,7 @@ for (const [src, target] of [
           'native/SceneSchema.swift',
           'native/ExperimentSchema.swift',
           'native/AppSchema.swift',
+          'native/StackSchema.swift',
           'native/LaneSchema.swift',
         ]
       : [src]

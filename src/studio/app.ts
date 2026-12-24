@@ -1521,6 +1521,7 @@ async function exportApp() {
 function jump() {
   sheet(
     'Forma 应用',
+    entry('配载工作台', '用一段话配置户外作业规则，在二维和三维中完成同一任务。', './field.html'),
     entry('资产装配', '导入三维物件、拆装部件，检查换版前后的绑定。', './objects.html'),
     entry('客厅试摆', '试坐真实尺寸的沙发，找出挡路的靠垫。', './home.html'),
     entry('开发台', '查看场景脚本、修改测量并重放。', './workshop.html'),

@@ -77,6 +77,15 @@ const opts = {
 const cssPlugin = {
   name: 'shadow-css',
   setup(builder) {
+    builder.onResolve({ filter: /solver-worker\?worker&inline$/ }, () => ({
+      path: 'solver',
+      namespace: 'inline-worker',
+    }))
+    builder.onLoad({ filter: /.*/, namespace: 'inline-worker' }, () => ({
+      loader: 'js',
+      contents:
+        'export default class Solver extends Worker { constructor(){super(globalThis.__formaWorkers.solver)} }',
+    }))
     builder.onResolve({ filter: /\.css\?inline$/ }, (req) => ({
       path: resolve(req.resolveDir, req.path.split('?')[0]),
       namespace: 'style',
@@ -108,6 +117,9 @@ try {
   const roomWorker = (
     await build({ ...opts, format: 'iife', entryPoints: ['src/spatial/interior-worker.ts'] })
   ).outputFiles[0].text
+  const solverWorker = (
+    await build({ ...opts, format: 'iife', entryPoints: ['src/field/solver-worker.ts'] })
+  ).outputFiles[0].text
   async function standalone(name, template, source, resources, workerName = 'places') {
     const app = await build({
       ...opts,
@@ -131,7 +143,9 @@ try {
       'globalThis.__formaWorkers={' +
       workerName +
       ':URL.createObjectURL(new Blob([' +
-      JSON.stringify(workerName === 'interior' ? roomWorker : worker) +
+      JSON.stringify(
+        workerName === 'interior' ? roomWorker : workerName === 'solver' ? solverWorker : worker,
+      ) +
       '],{type:"text/javascript"}))};\n' +
       'globalThis.__formaFiles=' +
       JSON.stringify(files) +
@@ -139,6 +153,7 @@ try {
     const policy =
       "default-src 'none'; img-src data: blob:; worker-src blob:; connect-src data: blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
     const page = text(template)
+      .replace(/href="\.\/studio\.html"/g, 'href="#work"')
       .replace(
         /<meta charset="utf-8"\s*\/?>/i,
         () =>
@@ -181,6 +196,13 @@ try {
     "import './src/home/app.ts';import './src/home/home.css'",
     ['/forma.svg', '/forma.wasm', ...homeAssets],
     'interior',
+  )
+  await standalone(
+    'Forma-Field.html',
+    'field.html',
+    "import './src/field/app.ts';import './src/field/field.css'",
+    ['/forma.svg'],
+    'solver',
   )
   const roomReply = JSON.parse(text('examples/studio/room-replay.json'))
   const { authorModelFirst } = await import('../dist/composer.mjs')
@@ -239,11 +261,18 @@ try {
       'native/SceneSchema.swift',
       'native/ExperimentSchema.swift',
       'native/AppSchema.swift',
+      'native/StackSchema.swift',
       'native/LaneSchema.swift',
       'tools/model-planner.mjs',
       'tools/model.mjs',
       'tools/space.mjs',
       'tools/create.mjs',
+      'tools/field.mjs',
+      'docs/field-sdk.md',
+      'docs/field-protocol.md',
+      'docs/field-automation.md',
+      'examples/field/brief.json',
+      'examples/field/replay.json',
       'tools/pack-app.mjs',
       'tools/author-trial.mjs',
       'docs/world-room-pbr.jpg',
@@ -352,6 +381,7 @@ try {
 
 用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
 
+- 在 /field.html 试用室外配载。自由操作可试算、导入货单、重新生成规则。在 /field.html?study 进入两种界面计时对照。开发接口见 docs/field-sdk.md。
 - 从 /studio.html?world&fresh 开始，直接打开一次本机模型曾生成的房间。试着拆下靠垫、移动茶几、试坐、核对报价和通道。回放不调用模型。详见 docs/world-validation.md。
 - 空间创作台位于 /studio.html。支持本机模型时可输入自己的房间需求，核对预览后采用。文件菜单可将当前应用导出为离线 HTML。
 - 资产装配位于 /objects.html。试试把一台唱机的音箱移到另一台上，再切换模型版本。
@@ -372,7 +402,13 @@ try {
     execFileSync('zip', ['-q', '-X', '-r', join(work, 'Forma-SDK.zip'), 'Forma-SDK'], { cwd: work })
     copyFileSync(join(work, 'Forma-SDK.zip'), join(out, 'Forma-SDK.zip'))
   }
-  const names = ['Forma.html', 'Forma-Lab.html', 'Forma-Home.html', 'Forma-World.html']
+  const names = [
+    'Forma.html',
+    'Forma-Lab.html',
+    'Forma-Home.html',
+    'Forma-World.html',
+    'Forma-Field.html',
+  ]
   if (!process.argv.includes('--html'))
     names.push('Forma-SDK.zip', 'Forma-Studio-Demo.zip', 'Forma-Studio.mp4', 'Forma-World.mp4')
   const list = names.map((f) => sha(join(out, f)) + '  ' + f).join('\n') + '\n'

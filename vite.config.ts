@@ -67,6 +67,7 @@ export default defineConfig({
         workshop: 'workshop.html',
         studio: 'studio.html',
         objects: 'objects.html',
+        field: 'field.html',
         composer: 'src/composer/index.ts',
         spatial: 'src/spatial/index.ts',
         models: 'src/modeling/index.ts',

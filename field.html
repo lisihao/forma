@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f8f9f6" />
+    <title>Forma · 配载工作台</title>
+    <meta
+      name="description"
+      content="用一段话和一份清单生成配载应用，直接移动货物，在二维与三维中核对载重和取用次序。"
+    />
+    <link rel="icon" href="./forma.svg" />
+    <link rel="stylesheet" href="./src/field/field.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <a href="./studio.html" title="回到空间创作台"
+          ><img src="./forma.svg" width="28" height="28" alt="" />Forma</a
+        ><span class="divider"></span><button id="project" title="应用与文件">配载工作台</button>
+      </div>
+      <div class="modes" role="group" aria-label="显示方式">
+        <button id="mode3" aria-label="三维场景" aria-pressed="true"><span>三维</span></button>
+        <button id="mode2" aria-label="二维货位" aria-pressed="false"><span>二维</span></button>
+      </div>
+      <div class="operations">
+        <button id="undo" aria-label="撤销" title="撤销 ⌘Z"></button>
+        <button id="redo" aria-label="重做" title="重做 ⇧⌘Z"></button>
+        <span class="divider"></span>
+        <button id="compare" aria-label="计时对照" title="计时对照"><span>计时对照</span></button>
+        <button id="files" aria-label="更多操作" title="清单、存档与导出"></button>
+      </div>
+    </header>
+    <main id="work">
+      <section id="area" aria-label="装载工作区">
+        <div id="three" hidden></div>
+        <div id="two" hidden></div>
+        <div id="sceneInfo">
+          <span id="siteGlyph"></span>
+          <div><b id="sceneTitle"></b><small id="sceneMeta"></small></div>
+        </div>
+        <div id="viewtools" role="group" aria-label="调整视角">
+          <button id="tags" aria-label="货位标记" title="货位标记" aria-pressed="true"></button>
+          <button id="above" aria-label="正上方" title="正上方"></button>
+          <button id="fit" aria-label="重置视角" title="重置视角"></button>
+          <button id="in" aria-label="拉近" title="拉近"></button>
+          <button id="out" aria-label="拉远" title="拉远"></button>
+        </div>
+        <div id="helper" role="status"></div>
+        <div id="command">
+          <form id="compose">
+            <button type="button" id="examples" aria-label="需求示例" title="选择需求示例"></button>
+            <textarea
+              id="ask"
+              rows="1"
+              maxlength="500"
+              placeholder="描述新的场地、货位和装载规则…"
+              aria-label="描述装载应用"
+            ></textarea>
+            <button id="generate" class="primary" aria-label="本机生成"><span>生成</span></button>
+          </form>
+          <div class="command-foot">
+            <button id="history" aria-label="生成记录"></button>
+            <button id="editRules">改规则</button>
+          </div>
+        </div>
+        <div id="trial" hidden>
+          <div class="task-info">
+            <span id="counter"></span><b id="taskName"></b>
+            <p id="objective"></p>
+          </div>
+          <time id="elapsed"></time><button id="skip">跳过</button>
+        </div>
+        <div id="tip" hidden></div>
+        <div id="toast" aria-live="polite" hidden></div>
+      </section>
+      <aside id="rail" aria-label="货物与载重">
+        <section class="totals">
+          <div class="rail-heading">
+            <h1 id="railName">配载清单</h1>
+            <button id="rules" aria-label="查看规则">规则</button>
+          </div>
+          <div id="load"></div>
+          <div class="mass">
+            <span>A 排 <b id="massA"></b></span><span>B 排 <b id="massB"></b></span>
+          </div>
+          <div class="scale" aria-hidden="true">
+            <div id="weightA"></div>
+            <div></div>
+          </div>
+          <button id="delta"></button>
+        </section>
+        <section class="items">
+          <div class="tabs" role="group" aria-label="货物范围">
+            <button id="waiting" aria-pressed="true"></button>
+            <button id="all" aria-pressed="false"></button>
+          </div>
+          <div id="manifest"></div>
+          <div id="selection" hidden></div>
+        </section>
+        <footer id="actionbar">
+          <button id="hint" title="试算最少移动方案" aria-label="试算">试算</button>
+          <button id="submit" class="primary">提交核验</button>
+        </footer>
+      </aside>
+    </main>
+    <dialog id="sheet" aria-labelledby="sheetTitle">
+      <div class="sheet-head">
+        <h2 id="sheetTitle"></h2>
+        <button id="dismiss" aria-label="关闭"></button>
+      </div>
+      <div id="panel"></div>
+    </dialog>
+    <input type="file" id="upload" accept="application/json,.json" hidden />
+    <script type="module" src="./src/field/app.ts"></script>
+  </body>
+</html>

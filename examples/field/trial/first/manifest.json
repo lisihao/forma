@@ -1,0 +1,16 @@
+{
+  "format": "forma.field-test/1",
+  "prompts": "d9c9b5bd5bb170ca241336c9b689e3c5182ff340181f9ead1321b5de6f0172cb",
+  "expected": "fa65c4103535591fe27d50d0fdcb71f834001140ee30c6468df4e39cd444288e",
+  "inputs": {
+    "native/StackSchema.swift": "ab46cccce101b571786fafe8ad5de7fcff998968bfe6522f09d4c444e025f7f7",
+    "native/ModelPlanner.swift": "9dd0304b92b11fa53c0d2bd8c6d2171d697b0bc0850c819fb998cdca0f1ecfb1",
+    "tools/model-planner.mjs": "d1bdd2c9c6cd2a6c92ab1d799bd23c28de1697091177aaf87feb3b8a37209f2c",
+    "tools/field-trial.mjs": "f3ae804b01c80036f34fc0752f2cf1513c17ac83dce77728c08316f4fb8b0002",
+    "src/spatial/stacks.ts": "4d8c4c48a1810a978b4d4aca9ee2da29d84c99ad31268282a825a098d4fa92f6",
+    "src/composer/stack-plan.ts": "8188f18e6a4181903fa8b2a20755c275043e42d8fa26cf9baf79626b4c0b8a4c",
+    "examples/field/brief.json": "abc2ea18625baa58abeac09661a51e09563c1331a55394117e5887ddb0258459",
+    ".local/model-planner": "3bbb2e806e00ea40978c2c41981b7dea9ad15863617167566f412069a9a9bfb6"
+  },
+  "receipts": "fca4aa19caa0f668d7e68800ba8cef8938c49d1705de055a05f00c6e13f56c67"
+}

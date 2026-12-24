@@ -52,7 +52,7 @@ func output(_ value: [String: Any]) {
       }
       guard available else { throw Invalid(reason: "本机模型不可用：\(model.availability)") }
       guard let prompt = input.prompt, !prompt.isEmpty,
-        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app"].contains(input.mode)
+        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack"].contains(input.mode)
       else { throw Invalid(reason: "请求无效") }
       typealias S = DynamicGenerationSchema
       var selectedMode = input.mode
@@ -76,7 +76,11 @@ func output(_ value: [String: Any]) {
       let schema: GenerationSchema
       let instructions: String
       let request: String
-      if selectedMode == "world" {
+      if selectedMode == "stack" {
+        schema = try StackSchema.make()
+        instructions = StackSchema.instructions
+        request = prompt
+      } else if selectedMode == "world" {
         schema = try AppSchema.world()
         instructions = AppSchema.worldInstructions
         request = prompt
@@ -167,6 +171,11 @@ func output(_ value: [String: Any]) {
         "output": (usage?["output"] ?? 0) + response.usage.output.totalTokenCount,
         "cached": (usage?["cached"] ?? 0) + response.usage.input.cachedTokenCount,
       ]
+      if selectedMode == "stack" {
+        let policy = try JSONSerialization.jsonObject(with: Data(response.content.jsonString.utf8))
+        output(["available": true, "usage": usage!, "stack": policy])
+        return
+      }
       guard
         var result = try JSONSerialization.jsonObject(with: Data(response.content.jsonString.utf8))
           as? [String: Any], let error = result.removeValue(forKey: "error") as? String,

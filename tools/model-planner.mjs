@@ -41,7 +41,10 @@ const toolExpression = (text, comparison = false) => {
 }
 export function validateModelInput(v) {
   if (!record(v) || !clean(v.prompt, 500)) throw Error('请求格式无效')
-  if (['tool', 'scene', 'experiment', 'lanes', 'app'].includes(v.mode) && only(v, ['mode', 'prompt']))
+  if (
+    ['tool', 'scene', 'experiment', 'lanes', 'app', 'stack'].includes(v.mode) &&
+    only(v, ['mode', 'prompt'])
+  )
     return v
   if (v.mode === 'targets' && only(v, ['mode', 'prompt', 'left', 'right']) && lx(v.left) && lx(v.right))
     return v
@@ -357,7 +360,21 @@ export function validateModelResult(v, input) {
     return v
   }
   if (!v.available || !usageValid(v.usage)) throw Error('模型用量无效')
-  if (input.mode === 'app') {
+  if (input.mode === 'stack') {
+    const raw = v.stack
+    const numeric = ['columns', 'tiers', 'cellLimitT', 'balanceT']
+    if (
+      !only(v, ['available', 'stack', 'usage']) ||
+      !record(raw) ||
+      !only(raw, ['scope', 'site', ...numeric, 'order', 'heavyBelow']) ||
+      !['本地模拟', '外部操作'].includes(raw.scope) ||
+      !['船舶', '露天场地', '列车', '未知'].includes(raw.site) ||
+      !['先取在上', '不限', '未知'].includes(raw.order) ||
+      !['重在下', '不限', '未知'].includes(raw.heavyBelow) ||
+      !numeric.every((k) => Number.isSafeInteger(raw[k]))
+    )
+      throw Error('放置规则回执无效')
+  } else if (input.mode === 'app') {
     if (!only(v, ['available', 'usage', 'app'])) throw Error('应用回执无效')
     validateApp(v.app, input, v.usage)
   } else if (input.mode === 'lanes') {

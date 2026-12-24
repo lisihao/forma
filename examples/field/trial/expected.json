@@ -1,0 +1,130 @@
+[
+  {
+    "id": "s01",
+    "expect": "apply",
+    "plan": {
+      "kind": "stack",
+      "site": "vessel",
+      "columns": 4,
+      "tiers": 2,
+      "cellLimitT": 36,
+      "balanceT": 6,
+      "order": true,
+      "heavyBelow": true
+    }
+  },
+  {
+    "id": "s02",
+    "expect": "apply",
+    "plan": {
+      "kind": "stack",
+      "site": "vessel",
+      "columns": 3,
+      "tiers": 3,
+      "cellLimitT": 24,
+      "balanceT": 0,
+      "order": false,
+      "heavyBelow": false
+    }
+  },
+  {
+    "id": "s03",
+    "expect": "apply",
+    "plan": {
+      "kind": "stack",
+      "site": "vessel",
+      "columns": 5,
+      "tiers": 3,
+      "cellLimitT": 45,
+      "balanceT": 12,
+      "order": true,
+      "heavyBelow": false
+    }
+  },
+  {
+    "id": "s04",
+    "expect": "apply",
+    "plan": {
+      "kind": "stack",
+      "site": "vessel",
+      "columns": 2,
+      "tiers": 2,
+      "cellLimitT": 18,
+      "balanceT": 3,
+      "order": false,
+      "heavyBelow": true
+    }
+  },
+  {
+    "id": "s05",
+    "expect": "apply",
+    "plan": {
+      "kind": "stack",
+      "site": "yard",
+      "columns": 5,
+      "tiers": 3,
+      "cellLimitT": 60,
+      "balanceT": 20,
+      "order": true,
+      "heavyBelow": true
+    }
+  },
+  {
+    "id": "s06",
+    "expect": "apply",
+    "plan": {
+      "kind": "stack",
+      "site": "yard",
+      "columns": 3,
+      "tiers": 1,
+      "cellLimitT": 8,
+      "balanceT": 0,
+      "order": false,
+      "heavyBelow": false
+    }
+  },
+  {
+    "id": "s07",
+    "expect": "apply",
+    "plan": {
+      "kind": "stack",
+      "site": "rail",
+      "columns": 4,
+      "tiers": 2,
+      "cellLimitT": 30,
+      "balanceT": 4,
+      "order": true,
+      "heavyBelow": true
+    }
+  },
+  {
+    "id": "s08",
+    "expect": "apply",
+    "plan": {
+      "kind": "stack",
+      "site": "rail",
+      "columns": 2,
+      "tiers": 3,
+      "cellLimitT": 20,
+      "balanceT": 10,
+      "order": false,
+      "heavyBelow": true
+    }
+  },
+  {
+    "id": "s09",
+    "expect": "clarify"
+  },
+  {
+    "id": "s10",
+    "expect": "clarify"
+  },
+  {
+    "id": "s11",
+    "expect": "reject"
+  },
+  {
+    "id": "s12",
+    "expect": "reject"
+  }
+]
