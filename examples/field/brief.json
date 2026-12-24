@@ -1,0 +1,110 @@
+{
+  "name": "澜湾港",
+  "prompt": "我想做一个港口配载应用。给我一艘货船，用现有清单在甲板上排成两排，每排4个货位，最多叠2层，每垛限重18吨。两排总重差不能超过2吨。早卸的货不能压在晚卸的下面，重箱不能放在轻箱上。让我自己搬箱试摆。",
+  "plan": {
+    "kind": "stack",
+    "site": "vessel",
+    "columns": 4,
+    "tiers": 2,
+    "cellLimitT": 18,
+    "balanceT": 2,
+    "order": true,
+    "heavyBelow": true
+  },
+  "items": [
+    {
+      "id": "CX17",
+      "name": "冷泡茶",
+      "massT": 10,
+      "rank": 3,
+      "color": "#bc5031"
+    },
+    {
+      "id": "FX24",
+      "name": "陶杯",
+      "massT": 6,
+      "rank": 1,
+      "color": "#e6ac32"
+    },
+    {
+      "id": "MA33",
+      "name": "包装纸",
+      "massT": 12,
+      "rank": 2,
+      "color": "#227d83"
+    },
+    {
+      "id": "YU46",
+      "name": "展架",
+      "massT": 8,
+      "rank": 3,
+      "color": "#dfdfcd"
+    },
+    {
+      "id": "KG52",
+      "name": "生咖啡豆",
+      "massT": 9,
+      "rank": 3,
+      "color": "#224451"
+    },
+    {
+      "id": "PW68",
+      "name": "印刷品",
+      "massT": 11,
+      "rank": 3,
+      "color": "#d6d8c7"
+    },
+    {
+      "id": "BL71",
+      "name": "针织品",
+      "massT": 5,
+      "rank": 2,
+      "color": "#ca4d32"
+    },
+    {
+      "id": "TR85",
+      "name": "竹器",
+      "massT": 7,
+      "rank": 2,
+      "color": "#2e8685"
+    },
+    {
+      "id": "VN93",
+      "name": "罐装饮料",
+      "massT": 8,
+      "rank": 1,
+      "color": "#d8a133"
+    },
+    {
+      "id": "HL06",
+      "name": "瓷器",
+      "massT": 6,
+      "rank": 1,
+      "color": "#df6a3f"
+    }
+  ],
+  "slots": [
+    [
+      "CX17",
+      "FX24"
+    ],
+    [
+      "MA33"
+    ],
+    [
+      "YU46"
+    ],
+    [],
+    [
+      "KG52"
+    ],
+    [
+      "PW68",
+      "BL71"
+    ],
+    [
+      "TR85"
+    ],
+    []
+  ]
+}
