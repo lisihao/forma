@@ -37,7 +37,10 @@
         <div id="two" hidden></div>
         <div id="sceneInfo">
           <span id="siteGlyph"></span>
-          <div><b id="sceneTitle"></b><small id="sceneMeta"></small></div>
+          <div>
+            <h1 id="sceneTitle"></h1>
+            <small id="sceneMeta"></small>
+          </div>
         </div>
         <div id="viewtools" role="group" aria-label="调整视角">
           <button id="tags" aria-label="货位标记" title="货位标记" aria-pressed="true"></button>
@@ -77,7 +80,7 @@
       <aside id="rail" aria-label="货物与载重">
         <section class="totals">
           <div class="rail-heading">
-            <h1 id="railName">配载清单</h1>
+            <h2 id="railName">配载清单</h2>
             <button id="rules" aria-label="查看规则">规则</button>
           </div>
           <div id="load"></div>
@@ -96,6 +99,10 @@
             <button id="all" aria-pressed="false"></button>
           </div>
           <div id="manifest"></div>
+          <section id="goal" hidden>
+            <h3></h3>
+            <p></p>
+          </section>
           <div id="selection" hidden></div>
         </section>
         <footer id="actionbar">

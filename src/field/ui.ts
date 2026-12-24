@@ -38,6 +38,7 @@ export function present(
   onLeave = opts?.close
   $('sheetTitle').textContent = title
   $('panel').replaceChildren(...rows)
+  $('panel').scrollTop = 0
   $('dismiss').hidden = !!opts?.fixed
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
@@ -72,6 +73,7 @@ export function report(err: unknown) {
   error.setAttribute('role', 'alert')
   body.querySelector('[role=alert]')?.remove()
   body.prepend(error)
+  body.scrollTop = 0
   modal.scrollTop = 0
 }
 export function run(fn: () => unknown) {

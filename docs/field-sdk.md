@@ -41,3 +41,22 @@ node tools/field.mjs compile yard.json | node tools/field.mjs solve -
 ```
 
 `slots` 按第一排到第二排列出，每垛自下而上；未列入货位的货物为待装。该接口提供本地配载练习，不计算船舶稳性或操作现场设备。
+
+## 用已有货单和新需求复用工作台
+
+货单的 `plan` 是先前配置。新计划只改变明确支持的规则。列数或层数缩小时，放不下的物品回到待装区，原始编号、重量与批次不会丢失。应用层在采用之前必须预览核对。若模型给出完整但超出范围的数值，`clarify.fields` 可用于本地修正。这些字段尚未通过范围检查，不能直接采用。外部操作和缺少必要字段的回执没有该选项。
+
+下面用[音乐节案例](field-study.md)的已保存回执生成一个可导入的草案。整个过程不调用模型。
+
+```sh
+node tools/field.mjs draft examples/field/festival/inventory.json \
+  examples/field/festival/receipt.json "$(cat examples/field/festival/request.txt)" \
+  > festival-draft.json
+node -e "const d=require('./festival-draft.json'); if(d.decision!=='apply') throw Error(d.reason); console.log(JSON.stringify(d.script))" > festival.json
+node tools/field.mjs inspect festival.json
+node tools/field.mjs solve festival.json
+```
+
+在工作台打开「更多操作」中的「导入应用或清单」，选择 `festival.json`，检查场景后采用。需要现场重做时，先导入 `inventory.json`，在支持本机推理的浏览器服务中输入 `request.txt` 的内容。本机模型可返回不同的答案。
+
+使用 SDK 时，`readStackPolicy` 负责解释字段，`bindStackPolicy` 绑定已有货单，`StackSession` 通过 `Workspace` 完成移动和历史操作。导出的 `SceneScript` 保存位置与规则。用 `openStackScript` 重新载入以保留分层约束。通用运行时只提供对象和字段，配载约束由这一能力负责。

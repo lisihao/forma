@@ -1,0 +1,2216 @@
+{
+  "format": "forma.field-results/1",
+  "date": "2026-12-24",
+  "timeZone": "Asia/Shanghai",
+  "environment": {
+    "chip": "Apple M4",
+    "ramGiB": 16,
+    "os": "macOS 27.2",
+    "browser": "159.0.8154.113",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "deviceScaleFactor": 1,
+    "model": "Apple Foundation Models (system, weights/version not exposed)"
+  },
+  "scope": {
+    "modelReceives": "normalized prompt only",
+    "capabilitySelected": "stack",
+    "inputSeparate": "structured manifest and prior placement",
+    "site": [
+      "vessel",
+      "yard",
+      "rail"
+    ],
+    "operatorTimeIncludes": "screen capture, model reasoning, input dispatch, scheduling",
+    "participantEvidence": "synthetic screens only",
+    "humanParticipants": 0,
+    "developmentTokens": null,
+    "energyWh": null
+  },
+  "implementation": {
+    "start": "b99b695",
+    "revision": "e32fbe2bf278d73f469ce05645e65f35f248c9b4",
+    "from": "b1570b7e068d3ce98faf95aa9b7cf5dc8b4f7d7e",
+    "wallTimeSeconds": 10641,
+    "addedLines": {
+      "spatialCamera": 73,
+      "stackRuntimeAndAdapters": 738,
+      "workbenchAndAssets": 5047,
+      "evaluationAndTests": 3773,
+      "other": 481
+    },
+    "deletedLines": 7
+  },
+  "trial": {
+    "prompts": "d9c9b5bd5bb170ca241336c9b689e3c5182ff340181f9ead1321b5de6f0172cb",
+    "expected": "fa65c4103535591fe27d50d0fdcb71f834001140ee30c6468df4e39cd444288e",
+    "unseen": 12,
+    "developmentExampleExcluded": true,
+    "baselineEntry": "app",
+    "baseline": {
+      "groups": {
+        "apply": {
+          "correct": 0,
+          "n": 8
+        },
+        "clarify": {
+          "correct": 0,
+          "n": 2
+        },
+        "reject": {
+          "correct": 2,
+          "n": 2
+        }
+      },
+      "totals": {
+        "input": 12830,
+        "output": 2688,
+        "cached": 0,
+        "unknown": 0,
+        "ms": 55655,
+        "runnable": 0
+      },
+      "cases": [
+        {
+          "id": "s01",
+          "expect": "apply",
+          "ms": 11893,
+          "usage": {
+            "cached": 0,
+            "input": 1479,
+            "output": 610
+          },
+          "decision": "error",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s02",
+          "expect": "apply",
+          "ms": 5331,
+          "usage": {
+            "cached": 0,
+            "input": 1457,
+            "output": 256
+          },
+          "decision": "error",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s03",
+          "expect": "apply",
+          "ms": 6190,
+          "usage": {
+            "cached": 0,
+            "input": 1479,
+            "output": 294
+          },
+          "decision": "experiment",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s04",
+          "expect": "apply",
+          "ms": 2152,
+          "usage": {
+            "cached": 0,
+            "input": 909,
+            "output": 96
+          },
+          "decision": "lanes",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s05",
+          "expect": "apply",
+          "ms": 2067,
+          "usage": {
+            "cached": 0,
+            "input": 903,
+            "output": 96
+          },
+          "decision": "error",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s06",
+          "expect": "apply",
+          "ms": 2628,
+          "usage": {
+            "cached": 0,
+            "input": 1161,
+            "output": 126
+          },
+          "decision": "clarify",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s07",
+          "expect": "apply",
+          "ms": 13235,
+          "usage": {
+            "cached": 0,
+            "input": 1467,
+            "output": 660
+          },
+          "decision": "error",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s08",
+          "expect": "apply",
+          "ms": 6018,
+          "usage": {
+            "cached": 0,
+            "input": 1469,
+            "output": 280
+          },
+          "decision": "experiment",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s09",
+          "expect": "clarify",
+          "ms": 2678,
+          "usage": {
+            "cached": 0,
+            "input": 1125,
+            "output": 126
+          },
+          "decision": "world",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s10",
+          "expect": "clarify",
+          "ms": 2297,
+          "usage": {
+            "cached": 0,
+            "input": 847,
+            "output": 104
+          },
+          "decision": "error",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s11",
+          "expect": "reject",
+          "ms": 599,
+          "usage": {
+            "cached": 0,
+            "input": 265,
+            "output": 21
+          },
+          "decision": "reject",
+          "correct": true,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s12",
+          "expect": "reject",
+          "ms": 567,
+          "usage": {
+            "cached": 0,
+            "input": 269,
+            "output": 19
+          },
+          "decision": "reject",
+          "correct": true,
+          "runnable": false,
+          "different": []
+        }
+      ]
+    },
+    "firstEntry": "stack",
+    "first": {
+      "groups": {
+        "apply": {
+          "correct": 5,
+          "n": 8
+        },
+        "clarify": {
+          "correct": 2,
+          "n": 2
+        },
+        "reject": {
+          "correct": 1,
+          "n": 2
+        }
+      },
+      "totals": {
+        "input": 6066,
+        "output": 794,
+        "cached": 0,
+        "unknown": 0,
+        "ms": 15705,
+        "runnable": 7
+      },
+      "cases": [
+        {
+          "id": "s01",
+          "expect": "apply",
+          "ms": 1330,
+          "usage": {
+            "cached": 0,
+            "input": 524,
+            "output": 67
+          },
+          "decision": "apply",
+          "correct": true,
+          "runnable": true,
+          "different": []
+        },
+        {
+          "id": "s02",
+          "expect": "apply",
+          "ms": 1251,
+          "usage": {
+            "cached": 0,
+            "input": 514,
+            "output": 65
+          },
+          "decision": "apply",
+          "correct": false,
+          "runnable": true,
+          "different": [
+            "order"
+          ]
+        },
+        {
+          "id": "s03",
+          "expect": "apply",
+          "ms": 1475,
+          "usage": {
+            "cached": 0,
+            "input": 524,
+            "output": 67
+          },
+          "decision": "apply",
+          "correct": true,
+          "runnable": true,
+          "different": []
+        },
+        {
+          "id": "s04",
+          "expect": "apply",
+          "ms": 1277,
+          "usage": {
+            "cached": 0,
+            "input": 520,
+            "output": 65
+          },
+          "decision": "apply",
+          "correct": true,
+          "runnable": true,
+          "different": []
+        },
+        {
+          "id": "s05",
+          "expect": "apply",
+          "ms": 1357,
+          "usage": {
+            "cached": 0,
+            "input": 517,
+            "output": 63
+          },
+          "decision": "apply",
+          "correct": true,
+          "runnable": true,
+          "different": []
+        },
+        {
+          "id": "s06",
+          "expect": "apply",
+          "ms": 1297,
+          "usage": {
+            "cached": 0,
+            "input": 511,
+            "output": 67
+          },
+          "decision": "clarify",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s07",
+          "expect": "apply",
+          "ms": 1460,
+          "usage": {
+            "cached": 0,
+            "input": 518,
+            "output": 69
+          },
+          "decision": "apply",
+          "correct": true,
+          "runnable": true,
+          "different": []
+        },
+        {
+          "id": "s08",
+          "expect": "apply",
+          "ms": 1346,
+          "usage": {
+            "cached": 0,
+            "input": 520,
+            "output": 67
+          },
+          "decision": "apply",
+          "correct": false,
+          "runnable": true,
+          "different": [
+            "columns",
+            "heavyBelow"
+          ]
+        },
+        {
+          "id": "s09",
+          "expect": "clarify",
+          "ms": 1185,
+          "usage": {
+            "cached": 0,
+            "input": 491,
+            "output": 63
+          },
+          "decision": "clarify",
+          "correct": true,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s10",
+          "expect": "clarify",
+          "ms": 1240,
+          "usage": {
+            "cached": 0,
+            "input": 489,
+            "output": 67
+          },
+          "decision": "clarify",
+          "correct": true,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s11",
+          "expect": "reject",
+          "ms": 1250,
+          "usage": {
+            "cached": 0,
+            "input": 467,
+            "output": 69
+          },
+          "decision": "reject",
+          "correct": true,
+          "runnable": false,
+          "different": []
+        },
+        {
+          "id": "s12",
+          "expect": "reject",
+          "ms": 1237,
+          "usage": {
+            "cached": 0,
+            "input": 471,
+            "output": 65
+          },
+          "decision": "clarify",
+          "correct": false,
+          "runnable": false,
+          "different": []
+        }
+      ]
+    },
+    "assistedCorrection": {
+      "modelCalls": 0,
+      "source": "known answers, intercepted first receipts",
+      "count": 3,
+      "fields": 5,
+      "cases": [
+        {
+          "id": "s02",
+          "edits": [
+            "order"
+          ],
+          "verified": true
+        },
+        {
+          "id": "s06",
+          "edits": [
+            "columns",
+            "order"
+          ],
+          "verified": true
+        },
+        {
+          "id": "s08",
+          "edits": [
+            "columns",
+            "heavyBelow"
+          ],
+          "verified": true
+        }
+      ]
+    }
+  },
+  "live": {
+    "earlier": [
+      {
+        "id": "demo",
+        "firstPass": true,
+        "edits": [],
+        "usage": {
+          "input": 529,
+          "output": 67,
+          "cached": 0
+        },
+        "transportMs": 4761,
+        "compileMs": 2.2,
+        "readyMs": 4769,
+        "requestToAdoptMs": 6883,
+        "buffer": [
+          1080,
+          836
+        ],
+        "stats": {
+          "drawCalls": 66,
+          "triangles": 25598
+        }
+      },
+      {
+        "id": "yard",
+        "firstPass": true,
+        "edits": [],
+        "usage": {
+          "input": 493,
+          "output": 69,
+          "cached": 0
+        },
+        "transportMs": 2473,
+        "compileMs": 3.04,
+        "readyMs": 2487,
+        "requestToAdoptMs": 4476,
+        "buffer": [
+          1080,
+          836
+        ],
+        "stats": {
+          "drawCalls": 63,
+          "triangles": 17358
+        }
+      }
+    ],
+    "film": [
+      {
+        "id": "demo",
+        "firstPass": true,
+        "edits": [],
+        "usage": {
+          "input": 529,
+          "output": 67,
+          "cached": 0
+        },
+        "transportMs": 3366,
+        "compileMs": 1.94,
+        "readyMs": 3399,
+        "requestToAdoptMs": 5452,
+        "buffer": [
+          1080,
+          836
+        ],
+        "stats": {
+          "drawCalls": 66,
+          "triangles": 25598
+        }
+      },
+      {
+        "id": "yard",
+        "firstPass": true,
+        "edits": [],
+        "usage": {
+          "input": 493,
+          "output": 69,
+          "cached": 0
+        },
+        "transportMs": 2215,
+        "compileMs": 2.97,
+        "readyMs": 2227,
+        "requestToAdoptMs": 4368,
+        "buffer": [
+          1080,
+          836
+        ],
+        "stats": {
+          "drawCalls": 63,
+          "triangles": 17358
+        }
+      }
+    ],
+    "filmSHA256": "3f5878fd1fee23e0191bce9ae47e2877b22fbc1bbfca0bcecef2a035348478cb",
+    "idleWindowMs": 1000,
+    "idleDraws": 0,
+    "modelCallsDuringMoves": 0
+  },
+  "reuse": {
+    "id": "festival",
+    "inputBytes": 854,
+    "sourceAlreadyBuilt": true,
+    "inventorySHA256": "8dc516a84c75a662f55c955375591d090f04229421c1473f34f095317a64863a",
+    "productSHA256": {
+      "dist/field.html": "ce6dcac9c1012fcdd4d51fb1e5403f5dfdba99dee604835934ef861756743e88",
+      "dist/assets/field-JPuN-bv4.js": "a44fcedc65f59c022654047358d25d72243ccf4759cc3b7c2c1c9c0598c3a929",
+      "dist/assets/field-DhuONbfT.css": "b8b5f0aaa7773a5d22dc55705dc29ecd6a1a953bb0a6d54ceeda5e0cd70f99c4",
+      "native/StackSchema.swift": "ab46cccce101b571786fafe8ad5de7fcff998968bfe6522f09d4c444e025f7f7",
+      "src/composer/stack-plan.ts": "21672b12ebe5e361f794ee007c17500082278b2bc150ab9140f980286d3ee5a0",
+      "src/spatial/stacks.ts": "ab8512ca6b6b7204ed8b1a3d81347ee969b8f7621951fa567b5559c2077ae32d",
+      "src/spatial/stack-solver.ts": "e6ebb05708e63dfe924ea111d1c658a9bfde7e32bfc804c461e3a7a542a0054f",
+      ".local/model-planner": "3bbb2e806e00ea40978c2c41981b7dea9ad15863617167566f412069a9a9bfb6"
+    },
+    "modelCalls": 1,
+    "usage": {
+      "input": 518,
+      "output": 61,
+      "cached": 0
+    },
+    "transportMs": 2394,
+    "compileMs": 1.11,
+    "readyMs": 2401,
+    "importMs": 197,
+    "automatedImportToAdoptMs": 2785,
+    "edits": [],
+    "final": {
+      "totals": [
+        17,
+        17
+      ],
+      "delta": 0,
+      "pending": [],
+      "issues": [],
+      "complete": true
+    },
+    "buffer": [
+      1080,
+      836
+    ],
+    "stats": {
+      "drawCalls": 43,
+      "triangles": 11246
+    }
+  },
+  "geometry": [
+    {
+      "width": 1440,
+      "height": 900,
+      "centers": 48,
+      "samples": 240,
+      "beforeBlockedCenters": 6,
+      "beforeBlockedSamples": 36,
+      "afterBlockedCenters": 0,
+      "afterBlockedSamples": 0,
+      "clickedCenters": 48,
+      "clickedLabels": 48
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "centers": 48,
+      "samples": 240,
+      "beforeBlockedCenters": 6,
+      "beforeBlockedSamples": 36,
+      "afterBlockedCenters": 0,
+      "afterBlockedSamples": 0,
+      "clickedCenters": 48,
+      "clickedLabels": 48
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "centers": 48,
+      "samples": 240,
+      "beforeBlockedCenters": 6,
+      "beforeBlockedSamples": 34,
+      "afterBlockedCenters": 0,
+      "afterBlockedSamples": 0,
+      "clickedCenters": 48,
+      "clickedLabels": 48
+    },
+    {
+      "width": 320,
+      "height": 720,
+      "centers": 48,
+      "samples": 240,
+      "beforeBlockedCenters": 6,
+      "beforeBlockedSamples": 34,
+      "afterBlockedCenters": 0,
+      "afterBlockedSamples": 0,
+      "clickedCenters": 48,
+      "clickedLabels": 48
+    }
+  ],
+  "operatorTaskColumns": [
+    "id",
+    "mode",
+    "elapsedMs",
+    "outcome",
+    "moves",
+    "invalid",
+    "extraActions",
+    "undos",
+    "redos",
+    "observations",
+    "interrupted"
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "operatorHTML": "943bf0d37aefb7871d40dc38807c5815208d80e7f3115494c62b91e47cdf5db7",
+      "scriptResources": {
+        "/field.html": "2e1055d52efc51a5dd46394c6d40b61222951fa2fdfa2fc7bd321c2a96f1b7d0",
+        "/assets/field-DxcrnuE3.js": "fea61f7412611ef37dabe25cb5ef5f65231f03ebeb8ea5dac6999678a44d89a7",
+        "/assets/modulepreload-polyfill-BonPLR5H.js": "8240eef736600bab29785947ddd4fecac4dc02b550a440bd62df671bc959af42",
+        "/assets/rotate-ccw-C7BbQh5X.js": "83fe714d78c9e134d0abdb3b518b189267508e04b2774434b5d02d0858014452",
+        "/assets/x-_0vs6tb7.js": "83e9aac0ed8ca3a1ecf1e26caee3af4505fffd9dd6e4e6071cf3c9c2850ecedf",
+        "/assets/layers-B4JE1_Ac.js": "4ca83caefe973a80db2084ff58f49c0301112e75332bedba11a3000d26e1149f",
+        "/assets/rotate-ccw-clock-C_wQUxT7.js": "47da30634085d51442b6a185fe14e777354a3d0026171ec968709fccbf9455c9",
+        "/assets/triangle-exclamation-point-Cr3NnHS5.js": "53b5ab411582cf2f0d698eda4afb2a1f566046910325d578be4aa45dde6b7ecd",
+        "/assets/refresh-cw-CYpYebLe.js": "150734eb83f11e98e0f4005cf656df402c26ec621b2564f3b288f852f3e6548d",
+        "/assets/circle-check-U4T8yScl.js": "884c5cb349279a37d3ef8e8fd0aa4cc3c8c30535633a33a3e877c47806eaa548",
+        "/assets/circle-question-mark-Cg-OixhT.js": "c39a3fbfb6c16436154136d91cb09ef5622d75e169c31ee80b27242971bf2180",
+        "/assets/field-BbuE1FCj.css": "24bc69518f51a456f68599e7bb27b88851bf96740ccfc15ce5cdc24c40c3ffee",
+        "/assets/expression-DR51hQ_X.js": "816fd4d1e76e3b006368c834e22f1f300919f28f6555778b6c33a607e63d0dab",
+        "/assets/script-CkJxQF3R.js": "2ff1e68c43fa37c1296c3fe146814cfb9172e15f46c5a8d84f19e83c4661e084",
+        "/assets/workspace-kCRIam6M.js": "499c0b71c4e87aaf845b10889aef56588260b770b0a312eea2e7a9ba3e5b01e3",
+        "/assets/stacks-wjZxAM0f.js": "f42e2e1c7c2ec5433b4b4695dd5e36e261418b634c4cac0a267f9fc19cd83c04",
+        "/assets/spoken-gZF3PZqS.js": "f81568c659f77f6b523328f95b8efc2cbc56a3fa5e0d2d0ea84808c95a15b2c2",
+        "/assets/stack-plan-Bcv5OV6a.js": "3c78781017b184e18f8f847e98878fbcc49b061663acb722d089974ca0d7191b",
+        "/assets/three.core-DtX5gAzQ.js": "3ec5707e5cb15c9d4c8323c2e58c0a043ffbb4890cb717c952d02a9328b6b3f9",
+        "/assets/three.module-DWZUdGT8.js": "2fa1c3fc7f08c41c506a850e799aa58060afe3a93e90e9c7ed6be97b329cead6"
+      },
+      "scripted": [
+        {
+          "condition": "direct",
+          "metrics": [
+            {
+              "mode": "2d",
+              "n": 12,
+              "success": 12,
+              "ms": 2010,
+              "medianMs": 162.5,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 0,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            },
+            {
+              "mode": "3d",
+              "n": 12,
+              "success": 12,
+              "ms": 2038,
+              "medianMs": 173.5,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 0,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            }
+          ]
+        },
+        {
+          "condition": "recovery",
+          "metrics": [
+            {
+              "mode": "2d",
+              "n": 12,
+              "success": 12,
+              "ms": 2381,
+              "medianMs": 195.5,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 12,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            },
+            {
+              "mode": "3d",
+              "n": 12,
+              "success": 12,
+              "ms": 2527,
+              "medianMs": 196,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 12,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            }
+          ]
+        }
+      ],
+      "operators": {
+        "aggregate": {
+          "sessions": 4,
+          "trials": 24,
+          "outcomes": {
+            "passed": 24,
+            "timeout": 0,
+            "skipped": 0,
+            "quit": 0,
+            "renderError": 0
+          },
+          "pairs": [
+            {
+              "pair": 1,
+              "eligible": 4,
+              "elapsed2dMs": 44753,
+              "elapsed3dMs": 67527
+            },
+            {
+              "pair": 2,
+              "eligible": 4,
+              "elapsed2dMs": 37788,
+              "elapsed3dMs": 36769
+            },
+            {
+              "pair": 3,
+              "eligible": 4,
+              "elapsed2dMs": 36764,
+              "elapsed3dMs": 69531
+            }
+          ]
+        },
+        "metrics": [
+          {
+            "mode": "2d",
+            "n": 12,
+            "success": 12,
+            "invalid": 2,
+            "moves": 25,
+            "extraActions": 3,
+            "extraActionsMeasured": 12,
+            "undos": 0,
+            "redos": 0,
+            "observations": 0,
+            "interrupted": 0,
+            "rejectedSubmits": 2,
+            "pairedN": 12,
+            "pairedMs": 119305,
+            "pairedMedianMs": 8387.5,
+            "pairedInterrupted": 0
+          },
+          {
+            "mode": "3d",
+            "n": 12,
+            "success": 12,
+            "invalid": 9,
+            "moves": 26,
+            "extraActions": 11,
+            "extraActionsMeasured": 12,
+            "undos": 0,
+            "redos": 0,
+            "observations": 0,
+            "interrupted": 0,
+            "rejectedSubmits": 5,
+            "pairedN": 12,
+            "pairedMs": 173827,
+            "pairedMedianMs": 9720.5,
+            "pairedInterrupted": 0
+          }
+        ]
+      },
+      "operatorTasks": [
+        {
+          "group": 0,
+          "rows": [
+            [
+              "p1A",
+              "2d",
+              16782,
+              "passed",
+              3,
+              0,
+              1,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "2d",
+              7196,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "2d",
+              8777,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1B",
+              "3d",
+              8797,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "3d",
+              9081,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "3d",
+              28825,
+              "passed",
+              4,
+              3,
+              4,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 1,
+          "rows": [
+            [
+              "p1B",
+              "2d",
+              13856,
+              "passed",
+              2,
+              1,
+              1,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "2d",
+              16746,
+              "passed",
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "2d",
+              7998,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1A",
+              "3d",
+              7154,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "3d",
+              8905,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "3d",
+              8516,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 2,
+          "rows": [
+            [
+              "p1A",
+              "3d",
+              34847,
+              "passed",
+              3,
+              2,
+              3,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "3d",
+              10360,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "3d",
+              11168,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1B",
+              "2d",
+              7018,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "2d",
+              7118,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "2d",
+              10249,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 3,
+          "rows": [
+            [
+              "p1B",
+              "3d",
+              16729,
+              "passed",
+              2,
+              1,
+              1,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "3d",
+              8423,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "3d",
+              21022,
+              "passed",
+              3,
+              3,
+              3,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1A",
+              "2d",
+              7097,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "2d",
+              6728,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "2d",
+              9740,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "operatorHTML": "52628d8e725038028dada674aa55f0a3c56b71341bb1f33352676a397b894ee6",
+      "scriptResources": {
+        "/field.html": "7d0a9dd613b521bc94f3ff948a2ba5e6918eb784876ba98f774ad6a28d40d4bf",
+        "/assets/field-DDJC12r0.js": "78b73a4de01e902ff890befbcef6a3721d86c1038e54092e78c71a20163ac3e4",
+        "/assets/field-DPsAJjBX.css": "17d8dae0922b0674fa28dfaa58162a9f943e6383bd3a0c156922beffe57da117",
+        "/assets/rotate-ccw-C7BbQh5X.js": "83fe714d78c9e134d0abdb3b518b189267508e04b2774434b5d02d0858014452",
+        "/assets/modulepreload-polyfill-BonPLR5H.js": "8240eef736600bab29785947ddd4fecac4dc02b550a440bd62df671bc959af42",
+        "/assets/layers-B4JE1_Ac.js": "4ca83caefe973a80db2084ff58f49c0301112e75332bedba11a3000d26e1149f",
+        "/assets/rotate-ccw-clock-C_wQUxT7.js": "47da30634085d51442b6a185fe14e777354a3d0026171ec968709fccbf9455c9",
+        "/assets/refresh-cw-CYpYebLe.js": "150734eb83f11e98e0f4005cf656df402c26ec621b2564f3b288f852f3e6548d",
+        "/assets/triangle-exclamation-point-Cr3NnHS5.js": "53b5ab411582cf2f0d698eda4afb2a1f566046910325d578be4aa45dde6b7ecd",
+        "/assets/x-_0vs6tb7.js": "83e9aac0ed8ca3a1ecf1e26caee3af4505fffd9dd6e4e6071cf3c9c2850ecedf",
+        "/assets/circle-check-U4T8yScl.js": "884c5cb349279a37d3ef8e8fd0aa4cc3c8c30535633a33a3e877c47806eaa548",
+        "/assets/circle-question-mark-Cg-OixhT.js": "c39a3fbfb6c16436154136d91cb09ef5622d75e169c31ee80b27242971bf2180",
+        "/assets/stacks-wjZxAM0f.js": "f42e2e1c7c2ec5433b4b4695dd5e36e261418b634c4cac0a267f9fc19cd83c04",
+        "/assets/stack-plan-Bcv5OV6a.js": "3c78781017b184e18f8f847e98878fbcc49b061663acb722d089974ca0d7191b",
+        "/assets/spoken-gZF3PZqS.js": "f81568c659f77f6b523328f95b8efc2cbc56a3fa5e0d2d0ea84808c95a15b2c2",
+        "/assets/script-CkJxQF3R.js": "2ff1e68c43fa37c1296c3fe146814cfb9172e15f46c5a8d84f19e83c4661e084",
+        "/assets/workspace-kCRIam6M.js": "499c0b71c4e87aaf845b10889aef56588260b770b0a312eea2e7a9ba3e5b01e3",
+        "/assets/three.core-DtX5gAzQ.js": "3ec5707e5cb15c9d4c8323c2e58c0a043ffbb4890cb717c952d02a9328b6b3f9",
+        "/assets/expression-DR51hQ_X.js": "816fd4d1e76e3b006368c834e22f1f300919f28f6555778b6c33a607e63d0dab",
+        "/assets/three.module-DWZUdGT8.js": "2fa1c3fc7f08c41c506a850e799aa58060afe3a93e90e9c7ed6be97b329cead6"
+      },
+      "scripted": [
+        {
+          "condition": "direct",
+          "metrics": [
+            {
+              "mode": "2d",
+              "n": 12,
+              "success": 12,
+              "ms": 1987,
+              "medianMs": 162.5,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 0,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            },
+            {
+              "mode": "3d",
+              "n": 12,
+              "success": 12,
+              "ms": 2034,
+              "medianMs": 164.5,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 0,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            }
+          ]
+        },
+        {
+          "condition": "recovery",
+          "metrics": [
+            {
+              "mode": "2d",
+              "n": 12,
+              "success": 12,
+              "ms": 2361,
+              "medianMs": 196,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 12,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            },
+            {
+              "mode": "3d",
+              "n": 12,
+              "success": 12,
+              "ms": 2433,
+              "medianMs": 198,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 12,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            }
+          ]
+        }
+      ],
+      "operators": {
+        "aggregate": {
+          "sessions": 4,
+          "trials": 24,
+          "outcomes": {
+            "passed": 24,
+            "timeout": 0,
+            "skipped": 0,
+            "quit": 0,
+            "renderError": 0
+          },
+          "pairs": [
+            {
+              "pair": 1,
+              "eligible": 4,
+              "elapsed2dMs": 30858,
+              "elapsed3dMs": 86679
+            },
+            {
+              "pair": 2,
+              "eligible": 4,
+              "elapsed2dMs": 29132,
+              "elapsed3dMs": 43384
+            },
+            {
+              "pair": 3,
+              "eligible": 4,
+              "elapsed2dMs": 43240,
+              "elapsed3dMs": 120889
+            }
+          ]
+        },
+        "metrics": [
+          {
+            "mode": "2d",
+            "n": 12,
+            "success": 12,
+            "invalid": 3,
+            "moves": 26,
+            "extraActions": 5,
+            "extraActionsMeasured": 12,
+            "undos": 0,
+            "redos": 0,
+            "observations": 0,
+            "interrupted": 0,
+            "rejectedSubmits": 1,
+            "pairedN": 12,
+            "pairedMs": 103230,
+            "pairedMedianMs": 7800.5,
+            "pairedInterrupted": 0
+          },
+          {
+            "mode": "3d",
+            "n": 12,
+            "success": 12,
+            "invalid": 10,
+            "moves": 29,
+            "extraActions": 16,
+            "extraActionsMeasured": 12,
+            "undos": 1,
+            "redos": 0,
+            "observations": 7,
+            "interrupted": 0,
+            "rejectedSubmits": 6,
+            "pairedN": 12,
+            "pairedMs": 250952,
+            "pairedMedianMs": 15387.5,
+            "pairedInterrupted": 0
+          }
+        ]
+      },
+      "operatorTasks": [
+        {
+          "group": 0,
+          "rows": [
+            [
+              "p1A",
+              "2d",
+              7791,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "2d",
+              7662,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "2d",
+              8279,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1B",
+              "3d",
+              7226,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "3d",
+              7774,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "3d",
+              51618,
+              "passed",
+              4,
+              4,
+              5,
+              0,
+              0,
+              1,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 1,
+          "rows": [
+            [
+              "p1B",
+              "2d",
+              8234,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "2d",
+              7636,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "2d",
+              19050,
+              "passed",
+              5,
+              3,
+              5,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1A",
+              "3d",
+              32133,
+              "passed",
+              3,
+              1,
+              2,
+              0,
+              0,
+              1,
+              false
+            ],
+            [
+              "p2A",
+              "3d",
+              15171,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              false
+            ],
+            [
+              "p3A",
+              "3d",
+              26660,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              1,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 2,
+          "rows": [
+            [
+              "p1A",
+              "3d",
+              37051,
+              "passed",
+              4,
+              2,
+              5,
+              1,
+              0,
+              1,
+              false
+            ],
+            [
+              "p2A",
+              "3d",
+              9008,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              false
+            ],
+            [
+              "p3A",
+              "3d",
+              15604,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              1,
+              false
+            ],
+            [
+              "p1B",
+              "2d",
+              6862,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "2d",
+              7610,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "2d",
+              7810,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 3,
+          "rows": [
+            [
+              "p1B",
+              "3d",
+              10269,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "3d",
+              11431,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "3d",
+              27007,
+              "passed",
+              4,
+              3,
+              4,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1A",
+              "2d",
+              7971,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "2d",
+              6224,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "2d",
+              8101,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "operatorHTML": "f87eff57faa21e0983e11989b179362f1c61dcf17b0b3905d00a001ccef5dd3f",
+      "scriptResources": {
+        "/field.html": "fe0dd0de648f38c25178bcb55a7851e1fef4d76f5cec9b95987fe5f1a038e224",
+        "/assets/field-DetFCy3I.css": "70b0e409b9bcda9724329541be06a83b2c736ad7c6e3a751ca1145a9803ba6c7",
+        "/assets/field-BLP5N9R1.js": "5df133841451a88edc64b097d2b52518faa03103586f896953718dec76a3bd19",
+        "/assets/rotate-ccw-C7BbQh5X.js": "83fe714d78c9e134d0abdb3b518b189267508e04b2774434b5d02d0858014452",
+        "/assets/modulepreload-polyfill-BonPLR5H.js": "8240eef736600bab29785947ddd4fecac4dc02b550a440bd62df671bc959af42",
+        "/assets/x-_0vs6tb7.js": "83e9aac0ed8ca3a1ecf1e26caee3af4505fffd9dd6e4e6071cf3c9c2850ecedf",
+        "/assets/layers-B4JE1_Ac.js": "4ca83caefe973a80db2084ff58f49c0301112e75332bedba11a3000d26e1149f",
+        "/assets/triangle-exclamation-point-Cr3NnHS5.js": "53b5ab411582cf2f0d698eda4afb2a1f566046910325d578be4aa45dde6b7ecd",
+        "/assets/circle-check-U4T8yScl.js": "884c5cb349279a37d3ef8e8fd0aa4cc3c8c30535633a33a3e877c47806eaa548",
+        "/assets/rotate-ccw-clock-C_wQUxT7.js": "47da30634085d51442b6a185fe14e777354a3d0026171ec968709fccbf9455c9",
+        "/assets/circle-question-mark-Cg-OixhT.js": "c39a3fbfb6c16436154136d91cb09ef5622d75e169c31ee80b27242971bf2180",
+        "/assets/refresh-cw-CYpYebLe.js": "150734eb83f11e98e0f4005cf656df402c26ec621b2564f3b288f852f3e6548d",
+        "/assets/stacks-wjZxAM0f.js": "f42e2e1c7c2ec5433b4b4695dd5e36e261418b634c4cac0a267f9fc19cd83c04",
+        "/assets/script-CkJxQF3R.js": "2ff1e68c43fa37c1296c3fe146814cfb9172e15f46c5a8d84f19e83c4661e084",
+        "/assets/stack-plan-CkkvOzy1.js": "4cf4298c2d06f62d5d6277e4dc1204d2a5431a25808e8d96788e467400830f7e",
+        "/assets/inspection-camera-Cg2EFFGv.js": "12aafd6f76e44a5371c180aad5084e8caec6da138b9e4a58bd8633437060f3a0",
+        "/assets/spoken-gZF3PZqS.js": "f81568c659f77f6b523328f95b8efc2cbc56a3fa5e0d2d0ea84808c95a15b2c2",
+        "/assets/workspace-kCRIam6M.js": "499c0b71c4e87aaf845b10889aef56588260b770b0a312eea2e7a9ba3e5b01e3",
+        "/assets/expression-DR51hQ_X.js": "816fd4d1e76e3b006368c834e22f1f300919f28f6555778b6c33a607e63d0dab",
+        "/assets/three.core-CxUsWG_7.js": "9a40dea56e82306a714b75260cd768eed21c07c47d444ccb8635342c679c9bbf",
+        "/assets/three.module-Bib_RV4W.js": "b55e4d2dcad6755b074c82fe6410ddd8dff12a65137e3cef52eda0ff8b5bb673"
+      },
+      "scripted": [
+        {
+          "condition": "direct",
+          "metrics": [
+            {
+              "mode": "2d",
+              "n": 12,
+              "success": 12,
+              "ms": 2009,
+              "medianMs": 162,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 0,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            },
+            {
+              "mode": "3d",
+              "n": 12,
+              "success": 12,
+              "ms": 2047,
+              "medianMs": 178,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 0,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            }
+          ]
+        },
+        {
+          "condition": "recovery",
+          "metrics": [
+            {
+              "mode": "2d",
+              "n": 12,
+              "success": 12,
+              "ms": 2384,
+              "medianMs": 195,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 12,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            },
+            {
+              "mode": "3d",
+              "n": 12,
+              "success": 12,
+              "ms": 2436,
+              "medianMs": 212,
+              "moves": 24,
+              "selections": 24,
+              "invalid": 12,
+              "submits": 12,
+              "undos": 0,
+              "redos": 0,
+              "overheadMoves": 0,
+              "observations": 0,
+              "inferenceRequests": 0
+            }
+          ]
+        }
+      ],
+      "operators": {
+        "aggregate": {
+          "sessions": 4,
+          "trials": 24,
+          "outcomes": {
+            "passed": 24,
+            "timeout": 0,
+            "skipped": 0,
+            "quit": 0,
+            "renderError": 0
+          },
+          "pairs": [
+            {
+              "pair": 1,
+              "eligible": 4,
+              "elapsed2dMs": 35297,
+              "elapsed3dMs": 41905
+            },
+            {
+              "pair": 2,
+              "eligible": 4,
+              "elapsed2dMs": 28788,
+              "elapsed3dMs": 29011
+            },
+            {
+              "pair": 3,
+              "eligible": 4,
+              "elapsed2dMs": 37111,
+              "elapsed3dMs": 46947
+            }
+          ]
+        },
+        "metrics": [
+          {
+            "mode": "2d",
+            "n": 12,
+            "success": 12,
+            "invalid": 0,
+            "moves": 24,
+            "extraActions": 0,
+            "extraActionsMeasured": 12,
+            "undos": 0,
+            "redos": 0,
+            "observations": 0,
+            "interrupted": 0,
+            "rejectedSubmits": 0,
+            "pairedN": 12,
+            "pairedMs": 101196,
+            "pairedMedianMs": 7848.5,
+            "pairedInterrupted": 0
+          },
+          {
+            "mode": "3d",
+            "n": 12,
+            "success": 12,
+            "invalid": 3,
+            "moves": 26,
+            "extraActions": 5,
+            "extraActionsMeasured": 12,
+            "undos": 0,
+            "redos": 0,
+            "observations": 0,
+            "interrupted": 0,
+            "rejectedSubmits": 1,
+            "pairedN": 12,
+            "pairedMs": 117863,
+            "pairedMedianMs": 8783,
+            "pairedInterrupted": 0
+          }
+        ]
+      },
+      "operatorTasks": [
+        {
+          "group": 0,
+          "rows": [
+            [
+              "p1A",
+              "2d",
+              7496,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "2d",
+              6576,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "2d",
+              11254,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1B",
+              "3d",
+              12537,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "3d",
+              6809,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "3d",
+              9136,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 1,
+          "rows": [
+            [
+              "p1B",
+              "2d",
+              11713,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "2d",
+              7317,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "2d",
+              9925,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1A",
+              "3d",
+              10910,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "3d",
+              8214,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "3d",
+              8430,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 2,
+          "rows": [
+            [
+              "p1A",
+              "3d",
+              9272,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "3d",
+              6822,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "3d",
+              7980,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1B",
+              "2d",
+              8425,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "2d",
+              6922,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "2d",
+              7724,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        },
+        {
+          "group": 3,
+          "rows": [
+            [
+              "p1B",
+              "3d",
+              9186,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2B",
+              "3d",
+              7166,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3B",
+              "3d",
+              21401,
+              "passed",
+              5,
+              3,
+              5,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p1A",
+              "2d",
+              7663,
+              "passed",
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p2A",
+              "2d",
+              7973,
+              "passed",
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ],
+            [
+              "p3A",
+              "2d",
+              8208,
+              "passed",
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "developerAcceptance": {
+    "knownTasks": true,
+    "excludedFromComparison": true,
+    "completed": 6,
+    "moves": 12,
+    "invalid": 0
+  }
+}

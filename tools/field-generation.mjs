@@ -175,6 +175,9 @@ async function generate(id, prompt, expected) {
   assert.equal(requests.length, start + 1)
   if (device) await pause(1700)
   if (device || row.edits.length) await shot(id + '-adopted')
+  // The separate replay gate exercises undo, redo and script round trips
+  // for every accepted policy. Keep the live film continuous.
+  if (record) return
   await click('undo')
   assert.deepEqual((await snapshot()).spec, before.spec)
   assert.deepEqual((await snapshot()).source, before.source)
@@ -210,11 +213,21 @@ async function useLiveApp() {
   // Rotate in open space, return to the framing chosen from the inventory.
   await p.mouse.move(236, 202)
   await p.mouse.down()
-  await p.mouse.move(408, 121, { steps: record ? 45 : 12 })
+  await p.mouse.move(397, 112, { steps: record ? 45 : 12 })
   await p.mouse.up()
   await pause(920)
   await click('fit')
   await pause(550)
+  if (record) {
+    // Deliberately try an occupied stack before finding a legal placement.
+    await p.locator('#manifest [data-cargo="VN93"]').click()
+    await pause(650)
+    await p.locator('.dock-label[data-slot="0"]').click()
+    assert.match(await p.locator('#toast').textContent(), /已满/)
+    assert.deepEqual((await snapshot()).spec, ready.spec)
+    await pause(1450)
+    await p.keyboard.press('Escape')
+  }
   await dragTo('VN93', 7)
   await dragTo('HL06', 3)
   assert.ok((await snapshot()).assessment.complete)
@@ -240,6 +253,18 @@ async function useLiveApp() {
 try {
   if (device) {
     await boot()
+    if (record) {
+      // Start at a different site using only the visible manual editor.
+      // The two model calls below must actually change the environment.
+      await click('editRules')
+      await p.locator('#panel select').selectOption('rail')
+      await p.locator('#acceptPlan').check()
+      await click('adoptPlan')
+      assert.equal((await snapshot()).spec.plan.site, 'rail')
+      assert.equal(requests.length, 0)
+      await pause(1800)
+      await shot('rail-manual')
+    }
     await pause(1100)
     await generate('demo', brief.prompt, { expect: 'apply', plan: brief.plan })
     await useLiveApp()
@@ -265,8 +290,12 @@ try {
       await click('hint')
       await p.getByRole('button', { name: '保留原布局' }).waitFor()
       await pause(1600)
-      await button('保留原布局').click()
-      await pause(800)
+      await button('采用第一步').click()
+      await pause(1300)
+      await click('undo')
+      await pause(600)
+      await click('redo')
+      await pause(1200)
       assert.equal(requests.length, 2)
     }
   } else {

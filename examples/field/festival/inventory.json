@@ -1,0 +1,15 @@
+{
+  "name":"草地音乐节",
+  "plan":{"kind":"stack","site":"vessel","columns":4,"tiers":2,"cellLimitT":18,"balanceT":2,"order":true,"heavyBelow":true},
+  "items":[
+    {"id":"ST11","name":"主桁架","massT":6,"rank":3,"color":"#d6a634"},
+    {"id":"ST12","name":"舞台板","massT":5,"rank":2,"color":"#b7c8c2"},
+    {"id":"ST13","name":"灯光吊架","massT":4,"rank":2,"color":"#128282"},
+    {"id":"ST14","name":"支撑底座","massT":6,"rank":3,"color":"#16445e"},
+    {"id":"ST15","name":"音响阵列","massT":5,"rank":2,"color":"#c26543"},
+    {"id":"ST16","name":"显示屏","massT":4,"rank":1,"color":"#e4c346"},
+    {"id":"ST17","name":"线缆盘","massT":2,"rank":1,"color":"#cd623b"},
+    {"id":"ST18","name":"配电箱","massT":2,"rank":1,"color":"#307d77"}
+  ],
+  "slots":[["ST11"],["ST12"],["ST13"],[],["ST14"],["ST15"],["ST16"],[]]
+}

@@ -251,6 +251,39 @@ try {
     for (const f of readdirSync(demo)) copyFileSync(join(demo, f), join(out, 'Forma-Studio', f))
     copyFileSync('docs/studio-demo.mp4', join(out, 'Forma-Studio.mp4'))
     copyFileSync('docs/world-studio.mp4', join(out, 'Forma-World.mp4'))
+    const field = join(work, 'Forma-Field')
+    mkdirSync(field)
+    copyFileSync(join(out, 'Forma-Field.html'), join(field, 'Forma-Field.html'))
+    copyFileSync('docs/field-demo.mp4', join(field, 'Forma-Field.mp4'))
+    copyFileSync('docs/field-demo.txt', join(field, '00-README.txt'))
+    copyFileSync('docs/field-results.json', join(field, 'field-results.json'))
+    const festival = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          'tools/field.mjs',
+          'draft',
+          'examples/field/festival/inventory.json',
+          'examples/field/festival/receipt.json',
+          text('examples/field/festival/request.txt').trim(),
+        ],
+        { encoding: 'utf8' },
+      ),
+    )
+    if (festival.decision !== 'apply' || festival.requiresConfirmation !== true || !festival.script)
+      throw Error('无法从已保存回执生成供导入核对的示例')
+    writeFileSync(join(field, 'festival.json'), JSON.stringify(festival.script, null, 2) + '\n')
+    writeFileSync(
+      join(field, 'SHA256SUMS'),
+      readdirSync(field)
+        .sort()
+        .map((f) => sha(join(field, f)) + '  ' + f)
+        .join('\n') + '\n',
+    )
+    execFileSync('zip', ['-q', '-X', '-r', join(work, 'Forma-Field-Demo.zip'), 'Forma-Field'], {
+      cwd: work,
+    })
+    copyFileSync(join(work, 'Forma-Field-Demo.zip'), join(out, 'Forma-Field-Demo.zip'))
     const kit = join(work, 'Forma-SDK')
     cpSync('dist', join(kit, 'dist'), { recursive: true, filter: (p) => !p.includes('.DS_Store') })
     for (const file of [
@@ -271,8 +304,25 @@ try {
       'docs/field-sdk.md',
       'docs/field-protocol.md',
       'docs/field-automation.md',
+      'docs/field-visibility.md',
+      'docs/field-study.md',
+      'docs/field-results.json',
+      'docs/field-plan.jpg',
+      'docs/field-deck.jpg',
+      'docs/field-festival.jpg',
+      'docs/field-demo.mp4',
       'examples/field/brief.json',
       'examples/field/replay.json',
+      'examples/field/festival/request.txt',
+      'examples/field/festival/inventory.json',
+      'examples/field/festival/receipt.json',
+      'examples/field/trial/expected.json',
+      'examples/field/trial/prompts.json',
+      'examples/field/trial/first/manifest.json',
+      'examples/field/trial/first/receipts.jsonl',
+      ...readdirSync('src/field')
+        .filter((f) => /\.(ts|css)$/.test(f))
+        .map((f) => 'src/field/' + f),
       'tools/pack-app.mjs',
       'tools/author-trial.mjs',
       'docs/world-room-pbr.jpg',
@@ -410,7 +460,13 @@ try {
     'Forma-Field.html',
   ]
   if (!process.argv.includes('--html'))
-    names.push('Forma-SDK.zip', 'Forma-Studio-Demo.zip', 'Forma-Studio.mp4', 'Forma-World.mp4')
+    names.push(
+      'Forma-SDK.zip',
+      'Forma-Studio-Demo.zip',
+      'Forma-Field-Demo.zip',
+      'Forma-Studio.mp4',
+      'Forma-World.mp4',
+    )
   const list = names.map((f) => sha(join(out, f)) + '  ' + f).join('\n') + '\n'
   if (!process.argv.includes('--html')) writeFileSync(join(out, 'SHA256SUMS'), list)
   console.log(list.trim())

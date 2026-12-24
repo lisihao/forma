@@ -1,0 +1,18 @@
+{
+  "available": true,
+  "stack": {
+    "balanceT": 1,
+    "cellLimitT": 12,
+    "columns": 3,
+    "heavyBelow": "重在下",
+    "order": "先取在上",
+    "scope": "本地模拟",
+    "site": "露天场地",
+    "tiers": 3
+  },
+  "usage": {
+    "cached": 0,
+    "input": 518,
+    "output": 61
+  }
+}

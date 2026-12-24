@@ -308,6 +308,29 @@ function renderRail(spec: StackSpec) {
   })
   table.replaceChildren(...cards)
   table.scrollTop = prior
+  // A short, live brief explains the job before the first interaction. Leave
+  // the measured tasks and the working area for a long inventory unchanged.
+  const goal = $('goal')
+  goal.hidden = !!study.current || !!selected || range !== 'pending' || cards.length > 2
+  if (!goal.hidden) {
+    const { order, heavyBelow, balanceT } = spec.plan
+    const heading = a.pending.length
+      ? '把剩下的 ' + a.pending.length + ' 件货物装好'
+      : a.complete
+        ? '可以导出配载单了'
+        : '调整摆放，再核验'
+    const rules = [
+      order && '先卸的在上',
+      heavyBelow && '重箱在下',
+      balanceT ? '两排相差不超过 ' + balanceT + ' 吨' : '两排必须一样重',
+    ]
+      .filter(Boolean)
+      .join('，')
+    goal.querySelector('h3')!.textContent = heading
+    goal.querySelector('p')!.textContent = a.complete
+      ? '全部货物已就位。提交后可保存每垛的顺序、重量和核验结果。'
+      : (a.pending.length ? '把货物拖到货位，核验后导出配载单。' : '') + rules + '。'
+  }
   const sel = $('selection')
   sel.replaceChildren()
   sel.hidden = true

@@ -2,7 +2,7 @@
 
 **3D video game is app.** 写下你想做的事，Forma 把数据、物件和操作组合成能直接使用的三维应用。你可以拖动物件改变数值、在空间里看见约束，也可以现场增加一条原来没有的计算关系。先看预览，再决定是否采用。
 
-[看客厅生成实录](docs/world-studio.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [真实输入、失败与成本](docs/world-validation.md) · [A1–A5 记录](docs/studio-validation.md)
+[看客厅生成实录](docs/world-studio.mp4) · [看室外配载实录](docs/field-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [真实输入、失败与成本](docs/world-validation.md) · [A1–A5 记录](docs/studio-validation.md)
 
 ![同一份应用描述生成有进深的房间、可拆沙发、价格标签、导购和通道检查。](docs/world-room-pbr.jpg)
 
@@ -27,6 +27,14 @@ npm start
 ![拖动靠垫后，沙发计价主体保持不变。](docs/world-sofa-closeup.jpg)
 
 模型可从六种资产类型中选取一到八件，房间与摆放由框架构建，网格和人物已预制。模型仍可能漏项或把价格配错。查看[两组新题的首测与回归](docs/world-validation.md)。
+
+## 把最后两箱装上船
+
+打开[配载工作台](http://127.0.0.1:5350/field.html?fresh)。把 8 吨饮料和 6 吨瓷器拖上甲板，避免先卸的货被压住，让左右两排重量相差不超过 2 吨。切到二维检查每一层，再导出配载单。它只做本地规则模拟，不可用于实际装运。
+
+![直接在甲板上搬货，使用同一份配载单核验规则](docs/field-deck.jpg)
+
+模型只收需求文字，库存留在工作台。可重新设置场地、格数、层数、重量和取用规则。第一轮封存题有 5/8 道正题完全符合预期。沿用这套能力换成[音乐节器材清单](examples/field/festival/inventory.json)，实测一次 518 入、61 出，约 2.40 秒到预览。应用开发成本、这次复用的边界和[二维与三维对照](docs/field-study.md)分开记录。[开发接口](docs/field-sdk.md)中有直接运行的命令。
 
 ## 不调用模型也可以试用
 

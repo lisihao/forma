@@ -95,7 +95,7 @@
 .flat-plan__swatch {
   width: 7px;
   flex: none;
-  border: 1px solid rgba(0, 0, 0, 0.16);
+  border: 1px solid var(--tag-border);
 }
 .flat-plan__cargo-info {
   display: flex;
