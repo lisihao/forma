@@ -21,6 +21,7 @@ export type FrameMetrics = {
   queued: boolean
   camera: CameraPreset
   ae: MeterState
+  scatterDraws: number
   meterDraws: number
   sceneCalls: number
   sceneTriangles: number
@@ -45,6 +46,7 @@ export function demandView(
   let dirty = true,
     sceneCalls = 0,
     sceneTriangles = 0,
+    scatterDraws = 0,
     meterDraws = 0
   let raf = 0,
     frames = 0,
@@ -92,6 +94,7 @@ export function demandView(
     renderer.info.reset()
     const resolved = lens?.render(scene, time, full)
     if (!lens) renderer.render(scene, camera)
+    scatterDraws = Number(!!resolved?.scattered)
     meterDraws = Number(!!resolved?.measured)
     if (shadowDraws) shadowUpdates++
     calls = renderer.info.render.calls
@@ -154,6 +157,7 @@ export function demandView(
       queued: !!raf || !!lens?.meter.pending,
       camera: lens?.meter.camera ?? 'clean',
       ae: lens?.meter.status() ?? { state: 'unavailable', ev: 0, target: 0, samples: 0 },
+      scatterDraws,
       meterDraws,
       sceneCalls,
       sceneTriangles,

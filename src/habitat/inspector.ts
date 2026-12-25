@@ -107,7 +107,9 @@ export function createInspector(
       m.ae.error ??
       '最近一帧实际绘制 ' +
         m.totalCalls +
-        ' 次，含测光 ' +
+        ' 次，含溢光预采样 ' +
+        m.scatterDraws +
+        ' 次、测光 ' +
         m.meterDraws +
         ' 次和阴影 ' +
         m.shadowDraws +

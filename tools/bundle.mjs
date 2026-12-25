@@ -208,7 +208,6 @@ try {
     ['tools/habitat.mjs', 'pack', 'examples/habitat/personal-study.json'],
     { maxBuffer: 64 * 1024 * 1024 },
   )
-  if (portableHabitat.byteLength > 8_000_000) throw Error('活体故居离线包超出 8 MB')
   writeFileSync(join(out, 'Forma-Habitat.html'), portableHabitat)
   const roomReply = JSON.parse(text('examples/studio/room-replay.json'))
   const { authorModelFirst, compileRoomKit, StudioSession, discoverModel } =

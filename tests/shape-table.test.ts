@@ -100,7 +100,7 @@ test('aggregate and zero-valued rows remain usable, without phantom load', () =>
   }
 })
 
-test('export estimate counts escaped UTF-8 payloads and enforces the final byte ceiling', () => {
+test('export estimate counts escaped UTF-8 payloads even for large players', () => {
   const source = '饰品,库存(件)\n</script>&,3'
   const { session, skin } = openHabitat(shapeTable(parseHabitat(personal), inferTable(source)))
   const archive = saveHabitat(session, skin)
@@ -112,7 +112,11 @@ test('export estimate counts escaped UTF-8 payloads and enforces the final byte 
   const packed = packageHabitat(archive, template, resources)
   assert.doesNotMatch(packed, /<\/script>&/)
   assert.equal(estimateHabitatBytes(habitatRuntimeBytes(template), archive), Buffer.byteLength(packed))
-  assert.throws(() => packageHabitat(archive, template + '字'.repeat(2_670_000), resources), /8000000/)
+  const large = template + '字'.repeat(2_670_000)
+  assert.equal(
+    estimateHabitatBytes(habitatRuntimeBytes(large), archive),
+    Buffer.byteLength(packageHabitat(archive, large, resources)),
+  )
   assert.throws(() => habitatRuntimeBytes(template.replace('forma-resource-bytes', 'other')))
 })
 

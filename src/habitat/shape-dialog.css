@@ -2,7 +2,7 @@
   width: min(94%, 760px);
 }
 #panel:has(#shape-source) {
-  gap: 10px;
+  gap: 8px;
 }
 #panel .shape-intro,
 #panel .shape-actions span,
@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 .shape-actions button,
 .shape-footer button:not(.primary) {
@@ -28,7 +28,7 @@
 .shape-tuning {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 .shape-mapping label,
 .shape-tuning label {
@@ -63,7 +63,7 @@
 }
 .shape-values > div {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 .shape-values span {
@@ -83,7 +83,7 @@
 .shape-footer {
   justify-content: flex-end;
   border-top: 1px solid var(--rule);
-  padding-top: 14px;
+  padding-top: 12px;
 }
 @media (max-width: 600px) {
   .shape-mapping,
@@ -124,7 +124,7 @@
   outline: 2px solid var(--stroke);
 }
 .shape-mapping {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .shape-tuning {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -148,12 +148,12 @@
     max-height: 94dvh;
   }
   #panel:has(#shape-source) {
-    margin-top: 6px;
+    margin-top: 8px;
     gap: 8px;
   }
   .shape-values {
-    margin: 6px 0;
-    gap: 6px 12px;
+    margin: 8px 0;
+    gap: 8px 12px;
   }
   #shape-source {
     height: 88px;

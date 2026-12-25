@@ -135,7 +135,6 @@ for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day'])
       typeof assets[path] === 'string' && assets[path].length > 0,
       `missing embedded resource ${path}`,
     )
-  assert.ok(Buffer.byteLength(packed.value) <= 8_000_000, 'Habitat offline budget exceeded')
   for (const key of Object.keys(assets))
     assert.ok(!/^\/(guide|room-textures)\//.test(key), 'Original asset in compact archive: ' + key)
   if (name === 'personal-study') {

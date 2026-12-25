@@ -13,6 +13,7 @@ export type MeterState = {
 type Reading =
   | { kind: 'ready' }
   | { kind: 'reading'; view: string }
+  | { kind: 'scheduled'; timer: ReturnType<typeof setTimeout> }
   | { kind: 'failed'; error: string }
   | { kind: 'disposed' }
 
@@ -49,17 +50,39 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
   let exposure = new Exposure()
   let reading: Reading = { kind: 'ready' }
   let seen = '',
-    samples = 0
+    samples = 0,
+    nextSample = 0
   function setCamera(value: CameraPreset) {
     if (reading.kind === 'disposed' || value === preset) return false
+    if (reading.kind === 'scheduled') clearTimeout(reading.timer)
+    nextSample = 0
     preset = value
     exposure = new Exposure()
     reading = { kind: 'ready' }
     seen = ''
     return true
   }
-  function sample(key: string) {
+  function sample(key: string, now = performance.now()) {
+    if (reading.kind === 'scheduled' && (key === seen || now >= nextSample)) {
+      clearTimeout(reading.timer)
+      reading = { kind: 'ready' }
+    }
     if (preset === 'clean' || reading.kind !== 'ready' || key === seen) return false
+    // Throttle readbacks, not the scene. A single trailing wake measures
+    // the final view even when the user stops between sample instants.
+    if (now < nextSample) {
+      const timer = setTimeout(
+        () => {
+          if (reading.kind !== 'scheduled' || reading.timer !== timer) return
+          reading = { kind: 'ready' }
+          wake()
+        },
+        Math.ceil(nextSample - now),
+      )
+      reading = { kind: 'scheduled', timer }
+      return false
+    }
+    nextSample = now + 80
     const ticket = (reading = { kind: 'reading' as const, view: key })
     renderer.setRenderTarget(target)
     quad.render(renderer)
@@ -91,7 +114,7 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
       return preset
     },
     get pending() {
-      return reading.kind === 'reading'
+      return reading.kind === 'reading' || reading.kind === 'scheduled'
     },
     get exposure() {
       return exposure
@@ -103,7 +126,7 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
             ? 'off'
             : reading.kind === 'failed'
               ? 'unavailable'
-              : reading.kind === 'reading'
+              : reading.kind === 'reading' || reading.kind === 'scheduled'
                 ? 'metering'
                 : exposure.moving
                   ? 'adapting'
@@ -115,6 +138,7 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
       }
     },
     dispose() {
+      if (reading.kind === 'scheduled') clearTimeout(reading.timer)
       reading = { kind: 'disposed' }
       material.dispose()
       quad.dispose()

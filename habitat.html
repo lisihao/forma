@@ -22,6 +22,11 @@
         <h1>
           <button type="button" id="choose-domain" aria-haspopup="dialog"><span>活体空间</span></button>
         </h1>
+        <nav id="jump" aria-label="其他领域">
+          <button type="button" data-topic="domain">个人月账</button>
+          <button type="button" data-topic="sprint">Sprint 看板</button>
+          <button type="button" data-topic="cafe">咖啡馆</button>
+        </nav>
       </div>
       <div class="modes" role="group" aria-label="视图">
         <button type="button" id="table" aria-pressed="false">表格</button>
@@ -62,6 +67,9 @@
             tabindex="0"
           ></canvas>
           <div id="loading" role="status">正在布置房间…</div>
+          <button type="button" id="shape-open" aria-haspopup="dialog" title="拖入或粘贴表格，一键赋形">
+            <span>表格</span>赋形
+          </button>
           <div class="room-tools">
             <button type="button" id="camera" aria-pressed="true">实拍镜头</button>
             <button type="button" id="skin" title="一键换世"><span></span></button>
@@ -78,7 +86,7 @@
             </div>
             <button type="button" id="shape">
               <strong>拖入或粘贴表格，一键赋形</strong>
-              <span>CSV / TSV / 表格文本</span>
+              <span>支持 .csv、.tsv 和表格文本</span>
             </button>
             <div id="summary"></div>
             <div id="rows"></div>

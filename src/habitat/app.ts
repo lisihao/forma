@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Plus,
   Box,
   Braces,
   Columns2,
@@ -45,7 +46,6 @@ import { worldSkins } from '../composer/world-skins'
 import {
   packageHabitatWithResources,
   estimateHabitatBytes,
-  habitatByteLimit,
   habitatRuntimeBytes,
 } from '../composer/portable'
 import { habitatRecordings, readWorldResource } from '../composer/world-resources'
@@ -221,7 +221,12 @@ function refresh() {
     tab.title = examples[index].meta.title
   }
   if (domain === 1) btn('example').title = '返回' + personal.meta.title
-  btn('shape').disabled = !ready || !!future
+  btn('shape-open').disabled = btn('shape').disabled = !ready || !!future
+  for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]')) {
+    const target = btn(jump.dataset.topic!)
+    jump.hidden = target.getAttribute('aria-pressed') === 'true'
+    jump.disabled = target.disabled
+  }
   btn('undo').disabled = !ready || !session.canUndo
   btn('redo').disabled = !ready || !session.canRedo
   for (const id of ['choose-domain', 'law', 'compare', 'export']) btn(id).disabled = !ready || !!future
@@ -360,9 +365,8 @@ async function estimateExport() {
       return
     const size = estimateHabitatBytes(playerBytes, saveHabitat(s, world().skin))
     output.dataset.bytes = String(size)
-    output.textContent = (size / 1_000_000).toFixed(2) + ' / 8 MB'
+    output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
     output.title = size.toLocaleString('en-US') + ' B'
-    output.classList.toggle('negative', size > habitatByteLimit)
   } catch (error) {
     if (ticket === estimateRevision) output.textContent = message(error)
   }
@@ -461,6 +465,7 @@ function bind() {
     hide: X,
     export: Download,
     pack: Download,
+    'shape-open': Plus,
     law: ScrollText,
     compare: Columns2,
     home: Focus,
@@ -470,6 +475,9 @@ function bind() {
   for (const [id, symbol] of Object.entries(symbols)) btn(id).prepend(icon(symbol))
   btn('choose-domain').append(icon(ChevronsUpDown, 15))
   on('choose-domain', chooseDomain)
+  on('shape-open', () => btn('shape').click())
+  for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]'))
+    jump.onclick = () => btn(jump.dataset.topic!).click()
   for (const [index, id] of tabs.entries())
     on(id, () => switchDomain(index === 1 && domain === 1 ? 0 : index))
   installShapeDialog(

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { barrel } from './camera-profile'
+import { lensScatter } from './lens-scatter'
 import { lightMeter } from './light-meter'
 import { realCameraShader } from './real-camera'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -20,6 +21,7 @@ export function createRoomLens(
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
     samples: Math.min(4, samples?.[0] ?? 0),
   })
+  const scatter = lensScatter(renderer, target.texture)
   const meter = lightMeter(renderer, target.texture, wake)
   const mode = { value: 1 },
     gain = { value: 1 }
@@ -35,6 +37,7 @@ export function createRoomLens(
       frustum: { value: frustum },
       air: { value: air },
       beauty: { value: target.texture },
+      scattered: { value: scatter.texture },
       zBuffer: { value: target.depthTexture },
       size: { value: size },
       clip: { value: new THREE.Vector2(camera.near, camera.far) },
@@ -148,14 +151,16 @@ export function createRoomLens(
         Math.round(air.y * 8),
         renderer.toneMappingExposure,
       ].join(',')
+      const scattered = scatter.update(size, full, preset !== 'clean')
       const measured = meter.sample(key)
       exposure.advance(now)
       mode.value = preset === 'clean' ? 0 : preset === 'cinema' ? 2 : 1
       gain.value = renderer.toneMappingExposure * 2 ** exposure.ev
       quad.render(renderer)
-      return { measured, moving: exposure.moving }
+      return { measured, scattered, moving: exposure.moving }
     },
     dispose() {
+      scatter.dispose()
       meter.dispose()
       quad.dispose()
       material.dispose()

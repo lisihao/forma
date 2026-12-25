@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { Exposure, exposureTarget, meterHeight, meterWidth } from '../src/spatial/exposure'
 import { displayScale, lensScale, cameraPresets } from '../src/spatial/camera-profile'
+import { lensScatter } from '../src/spatial/lens-scatter'
 import { lightMeter } from '../src/spatial/light-meter'
 import { parseHabitat, habitatSource, readHabitat } from '../src/composer/habitat'
 import { editHabitat, openHabitat, saveHabitat } from '../src/composer/habitat-session'
@@ -77,13 +78,16 @@ test('a stale read after a preset change or disposal never schedules another fra
   assert.equal(m.status().state, 'off')
   assert.equal(m.sample('C'), false)
   m.setCamera('cinema')
-  m.sample('B')
+  m.sample('B', 100)
   reads[1].resolve(grid())
   await Promise.resolve()
   assert.equal(wakes, 1)
   assert.equal(m.status().state, 'adapting')
-  assert.equal(m.sample('B'), false)
-  assert.equal(m.sample('C'), true)
+  assert.equal(m.sample('B', 110), false)
+  assert.equal(m.sample('C', 125), false)
+  assert.equal(m.pending, true)
+  assert.equal(m.status().state, 'metering')
+  assert.equal(m.sample('C', 185), true)
   reads[2].reject(Error('read failed'))
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(m.status().error, 'read failed')
@@ -128,4 +132,33 @@ test('declarative presets round trip, reject unknown values and leave the worksp
     () => parseHabitat({ ...personal, meta: { ...legacy, camera: 'record-forever' } }),
     /camera/,
   )
+})
+
+test('glare reuses its filtered image during convergence and invalidates on clean camera motion', () => {
+  const passes: number[][] = []
+  const fake = {
+    render() {},
+    setRenderTarget(target: THREE.WebGLRenderTarget | null) {
+      if (target) {
+        assert.equal(target.texture.generateMipmaps, true)
+        assert.equal(target.depthBuffer, false)
+        passes.push([target.width, target.height])
+      }
+    },
+  } as unknown as THREE.WebGLRenderer
+  const scatter = lensScatter(fake, new THREE.Texture())
+  const pixels = new THREE.Vector2(780, 1238)
+  assert.equal(scatter.update(pixels, true, false), false)
+  assert.equal(scatter.update(pixels, false, true), true)
+  assert.equal(scatter.update(pixels, false, true), false)
+  assert.equal(scatter.update(pixels, false, false), false)
+  assert.equal(scatter.update(pixels, false, true), false)
+  pixels.set(1440, 745)
+  assert.equal(scatter.update(pixels, true, false), false)
+  assert.equal(scatter.update(pixels, false, true), true)
+  assert.deepEqual(passes, [
+    [195, 310],
+    [360, 187],
+  ])
+  scatter.dispose()
 })

@@ -49,7 +49,6 @@ export function packageApplication(
   const required = requiredWorldResources(archive)
   return embed(archive, runtimeHtml, required, resources)
 }
-export const habitatByteLimit = 8_000_000
 const bytes = (s: string) => new TextEncoder().encode(s).length
 /** The two null placeholders in the runtime will be replaced by the resource
  * dictionary and the escaped snapshot. This estimate never allocates Base64. */
@@ -74,9 +73,7 @@ export function packageHabitat(
 ) {
   const { session, skin } = openHabitat(value)
   if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
-  const html = embed(saveHabitat(session, skin), runtimeHtml, habitatPaths, resources)
-  if (bytes(html) > habitatByteLimit) throw Error('离线应用超过 8000000 字节，请减少数据后导出')
-  return html
+  return embed(saveHabitat(session, skin), runtimeHtml, habitatPaths, resources)
 }
 async function collectResources(paths: readonly string[]) {
   const entries = await Promise.all(

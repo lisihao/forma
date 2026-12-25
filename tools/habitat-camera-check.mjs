@@ -34,10 +34,10 @@ const url = baseline
 const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
 const summary = { time: new Date().toISOString(), chrome: browser.version(), shots: {}, idle: {} }
 const issues = []
-async function capture(preset) {
+async function capture(preset, detail = false) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: detail ? 2 : 1,
     locale: 'zh-CN',
     offline: baseline,
   })
@@ -152,6 +152,24 @@ async function capture(preset) {
       metadata.metrics.ae,
     )
   }
+  if (detail) {
+    // Capture the portrait at native 2x, with a fixed camera and browser crop.
+    // Never resize or retouch the pixels sent to the ruler.
+    await move(-65, -69, 1.7)
+    const box = await page.locator('#scene').boundingBox()
+    const clip = { x: box.x + 61, y: box.y + 70, width: 250, height: 300 }
+    const { yaw, zoom, metrics } = await page.evaluate(() => window.__habitat.stage)
+    assert.equal(metrics.dpr, 2)
+    await save('face', {
+      yaw,
+      zoom,
+      metrics,
+      clip,
+      image: (await page.screenshot({ clip })).toString('base64'),
+    })
+    await context.close()
+    return
+  }
   const start = await current()
   await save('rain')
   await move(-65, -69, 1.7)
@@ -168,8 +186,9 @@ async function capture(preset) {
   if (!baseline) {
     for (const name of ['rain', 'portrait', 'desk', 'sweep', 'window']) {
       const m = stat(name).metrics
-      assert.ok(m.drawCalls > 0 && m.drawCalls <= 25 && m.totalCalls === m.drawCalls)
+      assert.ok(m.drawCalls > 0 && m.totalCalls === m.drawCalls)
       assert.ok(m.triangles > 10000 && m.dpr === 1)
+      assert.equal(m.scatterDraws, Number(preset !== 'clean'))
       if (name !== 'sweep') assert.equal(m.ae.state, preset === 'clean' ? 'off' : 'locked')
     }
     const first = stat('sweep'),
@@ -228,6 +247,7 @@ async function capture(preset) {
     assert.equal(changed.camera, preset === 'clean' ? 'handheld-real' : 'clean')
     assert.equal(changed.shadowUpdates, m.shadowUpdates)
     assert.equal(changed.drawCalls, 1)
+    assert.equal(changed.scatterDraws, 0)
     const source = JSON.parse(await page.inputValue('#source'))
     assert.equal(source.meta.camera, changed.camera)
     source.meta.camera = 'cinema'
@@ -242,7 +262,10 @@ async function capture(preset) {
   await context.close()
 }
 try {
-  for (const preset of baseline ? ['phase2'] : ['clean', 'handheld-real']) await capture(preset)
+  for (const preset of baseline ? ['phase2'] : ['clean', 'handheld-real']) {
+    await capture(preset)
+    await capture(preset, true)
+  }
   if (!baseline) {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },

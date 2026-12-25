@@ -552,14 +552,14 @@ dd {
 .samples {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 3px;
-  margin-bottom: 10px;
+  padding: 4px;
+  margin-bottom: 12px;
   background: var(--pale);
   border-radius: 8px;
 }
 .samples button {
   font-size: 13px;
-  padding: 0 5px;
+  padding: 0 4px;
   min-height: 34px;
 }
 .samples button[aria-pressed='true'] {
@@ -579,7 +579,7 @@ dd {
   justify-content: space-between;
   text-align: left;
   white-space: normal;
-  padding: 12px 14px;
+  padding: 12px 16px;
   overflow-wrap: anywhere;
 }
 .domain-list span,
@@ -600,7 +600,7 @@ dd {
   #shape {
     align-items: start;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
   }
   .sheet-area > .heading {
     flex-wrap: wrap;
@@ -980,11 +980,11 @@ dialog::backdrop {
 }
 @container room (max-width: 600px) {
   .room-tools {
-    gap: 6px;
+    gap: 8px;
   }
   #camera,
   #skin {
-    padding: 0 10px;
+    padding: 0 8px;
   }
 }
 @container room (max-width: 365px) {
@@ -996,7 +996,7 @@ dialog::backdrop {
   }
   #camera,
   #skin {
-    padding: 0 7px;
+    padding: 0 8px;
   }
 }
 
@@ -1005,8 +1005,8 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 14px;
-  padding: 10px 0;
+  margin-top: 12px;
+  padding: 12px 0;
   border-block: 1px solid var(--rule);
 }
 .package-info strong {
@@ -1023,10 +1023,10 @@ dialog::backdrop {
     margin: 8px 0 4px;
   }
   #inspector .optics {
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   #inspector .package-info {
-    padding-block: 6px;
+    padding-block: 4px;
     margin-top: 8px;
   }
   #performance {
@@ -1035,5 +1035,65 @@ dialog::backdrop {
   #inspector #source {
     font-size: 13px;
     min-height: 170px;
+  }
+}
+
+#jump {
+  display: none;
+  gap: 4px;
+  flex: none;
+}
+#jump button {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 8px;
+}
+@media (min-width: 1200px) {
+  #jump {
+    display: flex;
+  }
+}
+#shape-open {
+  position: absolute;
+  top: 20px;
+  left: var(--pad);
+  gap: 0;
+  font-size: 13px;
+  border: 1px solid var(--rule);
+  background: var(--flag);
+}
+#shape-open svg {
+  margin-right: 4px;
+}
+#shape-open:hover {
+  background: var(--hover);
+}
+@container room (max-width: 600px) {
+  #shape-open {
+    top: 14px;
+    left: 12px;
+    padding: 0 8px;
+  }
+  #shape-open span {
+    display: none;
+  }
+}
+@container room (max-width: 380px) {
+  #shape-open svg {
+    display: none;
+  }
+  #skin svg:first-child {
+    display: none;
+  }
+}
+@container room (max-width: 330px) {
+  #shape-open {
+    left: 8px;
+  }
+  #skin svg {
+    display: none;
+  }
+  .room-tools {
+    gap: 4px;
   }
 }
