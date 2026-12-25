@@ -163,7 +163,10 @@ export async function decodeImage(
   bytes: Uint8Array,
   width?: number,
 ): Promise<ImageBitmap | HTMLImageElement> {
-  const blob = new Blob([bytes.slice()], { type: width ? 'image/webp' : 'image/png' })
+  const webp =
+    bytes.length >= 12 &&
+    new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(8) === 0x57454250
+  const blob = new Blob([bytes.slice()], { type: webp ? 'image/webp' : 'image/png' })
   if (typeof createImageBitmap === 'function')
     return createImageBitmap(
       blob,

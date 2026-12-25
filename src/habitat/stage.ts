@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { desk, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { worldSkins } from '../composer/world-skins'
-import { readWorldResource, daylightPaths } from '../composer/world-resources'
+import { readWorldResource } from '../composer/world-resources'
 import { createWorldAssetLoader, decodeImage } from '../studio/world-assets'
+import { unpackGeometry } from '../spatial/packed-geometry'
 import { createBalance } from '../spatial/balance'
 import { demandView } from '../spatial/demand-view'
 import { createWeather } from '../spatial/sky-weather'
@@ -51,9 +52,11 @@ const image = async (key: string) =>
   createImageBitmap(new Blob([(await readWorldResource(key)).slice()], { type: 'image/jpeg' }))
 async function finishes() {
   const [oak, art, vessel, glaze, normal] = await Promise.all([
-    readWorldResource(daylightPaths.oak).then((b) => decodeImage(b, 1536)),
-    readWorldResource(daylightPaths.art).then((b) => decodeImage(b, 1024)),
-    readWorldResource('/objects/vase.mesh').then(decodeVessel),
+    readWorldResource('/habitat/oak.webp').then((b) => decodeImage(b, 1280)),
+    readWorldResource('/habitat/art.webp').then((b) => decodeImage(b, 512)),
+    readWorldResource('/habitat/vase.fgp')
+      .then((b) => unpackGeometry(b, 'mesh'))
+      .then(decodeVessel),
     image('/objects/vase.jpg'),
     image('/objects/vase-normal.jpg'),
   ])
@@ -62,7 +65,18 @@ async function finishes() {
 const ease = (v: number) => v * v * (3 - 2 * v)
 const clamp = THREE.MathUtils.clamp
 export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
-  const loader = createWorldAssetLoader()
+  const loader = createWorldAssetLoader(async (path) => {
+    switch (path) {
+      case '/guide/lin.fgm':
+        return unpackGeometry(await readWorldResource('/habitat/lin.fgp'), 'fgm')
+      case '/guide/lin.png':
+        return readWorldResource('/habitat/lin.webp')
+      case '/guide/wardrobe.png':
+        return readWorldResource('/habitat/wardrobe.webp')
+      default:
+        throw Error('未知人物资源 ' + path)
+    }
+  })
   const [assets, person] = await Promise.all([finishes(), loader.character('/guide/lin.fgm')])
   let began: number | undefined, settledMs: number | undefined
   const stage = demandView(canvas, paint, () => {

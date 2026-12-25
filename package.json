@@ -77,6 +77,7 @@
     "@fontsource-variable/geist": "5.3.1",
     "linkedom": "0.18.15",
     "lucide": "1.94.0",
+    "meshoptimizer": "1.1.1",
     "three": "0.187.0",
     "zod": "4.6.7"
   },
@@ -84,7 +85,6 @@
     "@types/node": "24.19.5",
     "@types/three": "0.187.0",
     "esbuild": "0.28.2",
-    "meshoptimizer": "1.1.1",
     "playwright-core": "1.66.1",
     "prettier": "3.10.3",
     "tsx": "4.23.16",

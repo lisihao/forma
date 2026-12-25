@@ -23,8 +23,11 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
   const inline = js.replaceAll('<!--', '\\x3c!--').replace(/<\/script/gi, '<\\/script')
   const css = result.outputFiles.find((f) => f.path.endsWith('.css'))!.text
   const logo = 'data:image/svg+xml;base64,' + readFileSync('public/forma.svg').toString('base64')
+  const wasm = surface === 'habitat' ? " 'wasm-unsafe-eval'" : ''
   const policy =
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    "default-src 'none'; script-src 'unsafe-inline'" +
+    wasm +
+    "; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
   const notice = JSON.stringify(
     readFileSync('LICENSE', 'utf-8') + '\n\n' + readFileSync('public/NOTICES.txt', 'utf-8'),
   ).replaceAll('<', '\\u003c')

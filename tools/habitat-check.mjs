@@ -427,6 +427,7 @@ async function desktop() {
   const file = await save(p, 'habitat')
   const exported = await state(p)
   report.exportBytes = (await stat(file)).size
+  assert.ok(report.exportBytes <= 8_000_000)
   assert.deepEqual(calls, [])
   await context.close()
   return { file, exported }

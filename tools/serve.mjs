@@ -23,6 +23,7 @@ const mimes = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.fgm': 'application/octet-stream',
+  '.fgp': 'application/octet-stream',
   '.svg': 'image/svg+xml',
   '.html': 'text/html; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',

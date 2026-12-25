@@ -116,12 +116,12 @@ for (const name of ['personal-study', 'studio-ops']) {
   assert.deepEqual(archive, switched)
   const assets = embedded(packed.value, 'forma-world-resources')
   for (const path of [
-    '/room-textures/oak.webp',
-    '/room-textures/art.webp',
-    '/guide/lin.fgm',
-    '/guide/lin.png',
-    '/guide/wardrobe.png',
-    '/objects/vase.mesh',
+    '/habitat/oak.webp',
+    '/habitat/art.webp',
+    '/habitat/lin.fgp',
+    '/habitat/lin.webp',
+    '/habitat/wardrobe.webp',
+    '/habitat/vase.fgp',
     '/objects/vase.jpg',
     '/objects/vase-normal.jpg',
   ])
@@ -129,6 +129,9 @@ for (const name of ['personal-study', 'studio-ops']) {
       typeof assets[path] === 'string' && assets[path].length > 0,
       `missing embedded resource ${path}`,
     )
+  assert.ok(Buffer.byteLength(packed.value) <= 8_000_000, 'Habitat offline budget exceeded')
+  for (const key of Object.keys(assets))
+    assert.ok(!/^\/(guide|room-textures)\//.test(key), 'Original asset in compact archive: ' + key)
   if (name === 'personal-study') {
     const output = resolve(root, '.local/habitat/checks/cli.html')
     await mkdir(dirname(output), { recursive: true })
