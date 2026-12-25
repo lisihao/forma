@@ -57,6 +57,7 @@ import { createTable } from './table'
 import { createInspector } from './inspector'
 import { PortalPair } from './portals'
 import { createLawDialog } from './law'
+import { installTour } from './guide'
 
 const embedded = document.getElementById('portable')
 function embeddedTemplate() {
@@ -73,7 +74,7 @@ const examples = [personal, studio, sprint, cafe]
 const tabs = ['domain', 'example', 'sprint', 'cafe']
 const initialMeta = readHabitat(initial.session.current).spec.meta
 const slot = examples.findIndex((e) => e.meta.id === initialMeta.id)
-const worlds = examples.map((v, i) => {
+let worlds = examples.map((v, i) => {
   const opened = i === slot ? initial : openHabitat(v)
   return { ...opened, defaultSkin: readHabitat(opened.session.current).spec.meta.skin }
 })
@@ -102,6 +103,78 @@ const canvas = byId<HTMLCanvasElement>('scene')
 const table = createTable(current, refresh)
 const inspector = createInspector(current, refresh, () => stage?.metrics())
 const law = createLawDialog(refresh)
+type ReturnPoint = {
+  worlds: typeof worlds
+  domain: number
+  mode: 'space' | 'table'
+  sound: boolean
+  angle: ReturnType<HabitatStage['angle']>
+  integrity?: number
+  note: string
+}
+let returnPoint: ReturnPoint | undefined
+function dismissSheet() {
+  if (!byId<HTMLDialogElement>('sheet').open) return
+  if (current().status !== 'idle') current().cancel()
+  close()
+  refresh()
+}
+function clearDemo() {
+  dismissSheet()
+  if (inspector.open()) btn('hide').click()
+  stage!.stopDirection()
+  future?.fork.close()
+  future = undefined
+  stage!.finishSplit()
+  hover()
+  feedback('', false, 0)
+}
+const tour = installTour({
+  stage: () => stage!,
+  drop,
+  select: selectPortal,
+  law: () => law.open(current(), true),
+  dismiss: dismissSheet,
+  begin() {
+    // Keep the user's StudioSessions (including redo history) alive. Even a
+    // custom file or an already edited Sprint must replay the same example.
+    returnPoint ??= {
+      worlds,
+      domain,
+      mode,
+      sound,
+      angle: stage!.angle(),
+      integrity,
+      note: byId('integrity').textContent ?? '',
+    }
+    clearDemo()
+    worlds = examples.map((v) => {
+      const opened = openHabitat(v)
+      return { ...opened, defaultSkin: opened.skin }
+    })
+    domain = 0
+    integrity = undefined
+    byId('integrity').textContent = ''
+    mode = 'table'
+    refresh()
+    byId('ledger').scrollTop = 0
+    if (!sound) void toggleAudio().catch(report)
+  },
+  restore() {
+    if (!returnPoint) return
+    clearDemo()
+    const point = returnPoint
+    returnPoint = undefined
+    worlds = point.worlds
+    domain = point.domain
+    mode = point.mode
+    integrity = point.integrity
+    byId('integrity').textContent = point.note
+    if (sound !== point.sound) void toggleAudio().catch(report)
+    refresh()
+    stage!.orbit(...point.angle)
+  },
+})
 
 function on(id: string, run: () => unknown) {
   btn(id).onclick = () => {
@@ -220,6 +293,7 @@ function refresh(adopted?: number) {
   btn('redo').disabled = !ready || !session.canRedo
   for (const id of ['choose-domain', 'law', 'compare', 'export']) btn(id).disabled = !ready || !!future
   btn('inspect').disabled = !!future
+  btn('tour').disabled = !stage || !ready || !!future
   for (const id of ['skin', 'table', 'space', 'enter', 'toggle-view'])
     btn(id).disabled = !ready || !!future
   byId('ledger').inert = !ready
@@ -409,7 +483,7 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
           ' · ' +
           (task.done ? '已归架' : '在桌上')
         : key === 'budget'
-          ? amountText(shown, view.facts.budget)
+          ? amountText(shown, shown.facts.budget)
           : ''
     tip.hidden = !title
     tip.replaceChildren(el('strong', title), el('span', detail))
@@ -429,7 +503,7 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
         : key === 'host'
           ? view.guide.name
           : key === 'budget'
-            ? measureOf(shown.spec).budget + ' ' + amountText(shown, view.facts.budget)
+            ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
             : ''
   tip.hidden = !text
   tip.textContent = text
@@ -565,6 +639,7 @@ async function start() {
     frame: () => {
       byId('loading').hidden = true
       inspector.update()
+      tour.updateMeter()
     },
     error: report,
     orient: audio.orient,
@@ -598,6 +673,7 @@ async function start() {
           line: live.line,
           links: live.links,
           environment: live.environment,
+          tour: tour.read(),
           audio: audio.diagnostics(),
           ...law.diagnostics(),
           stage: stage?.diagnostics(),
@@ -611,6 +687,7 @@ async function start() {
   }
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
+      tour.interrupt()
       stage?.dispose()
       audio.dispose()
     }

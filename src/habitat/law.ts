@@ -41,7 +41,7 @@ export function createLawDialog(refresh: () => void) {
     byId('timing').textContent = '上次' + r.source + ' ' + duration(r.elapsed) + '，' + r.outcome
   }
   byId('cost').textContent = '本页输入 0 / 输出 0 token'
-  function open(owner: StudioSession) {
+  function open(owner: StudioSession, guided = false) {
     const prompt = el('textarea'),
       choice = el('select'),
       proof = el('div'),
@@ -59,6 +59,7 @@ export function createLawDialog(refresh: () => void) {
     choice.setAttribute('aria-label', '生成方式')
     choice.add(new Option(channels[0], 'rules'))
     if (
+      !guided &&
       !document.getElementById('portable') &&
       location.protocol !== 'file:' &&
       ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
@@ -172,6 +173,8 @@ export function createLawDialog(refresh: () => void) {
     proof.id = 'proof'
     proof.setAttribute('aria-live', 'polite')
     actions.append(choice, prepare)
+    // During a tour the stage must still accept the first takeover gesture.
+    if (guided) dialog.show()
     sheet(
       '立规矩',
       el('p', '写下触发条件和窗外、桌面的变化。先试算，采纳后生效。'),

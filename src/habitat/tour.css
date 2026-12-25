@@ -1,0 +1,161 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom Forma · signature: a living walkthrough · v2.0.0 */
+/* Critique: keep captions in their own rail and leave both the scale and the inspector operable. */
+#tour {
+  position: absolute;
+  left: var(--pad);
+  bottom: 22px;
+  background: var(--door);
+  border: 1px solid var(--brass);
+  color: var(--light);
+  padding: 0 16px;
+}
+#tour svg {
+  color: var(--brass);
+  fill: currentColor;
+}
+#tour:hover:not(:disabled) {
+  background: var(--dark);
+}
+#work:has(#inspector:not([hidden])) #tour,
+#room:has(#portal-ui:not([hidden])) #tour {
+  display: none;
+}
+#tour-meter {
+  position: absolute;
+  bottom: 18px;
+  right: var(--pad);
+  background: var(--door);
+  color: var(--brass);
+  border-radius: 6px;
+  padding: 9px 14px;
+  font-size: 14px;
+  pointer-events: none;
+}
+body:has(#tour-strip:not([hidden])) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#tour-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  background: var(--dark);
+  color: var(--on-dark);
+  min-height: 52px;
+  padding: 4px var(--pad) max(4px, env(safe-area-inset-bottom));
+}
+#tour-caption {
+  grid-column: 2;
+  font-size: 17px;
+  font-weight: 510;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+#tour-controls {
+  display: flex;
+  justify-self: end;
+  gap: 8px;
+}
+#tour-controls button {
+  color: var(--on-dark);
+  font-size: 14px;
+}
+#tour-controls button:hover {
+  background: var(--accent);
+}
+#tour-controls button:focus-visible {
+  outline-color: var(--brass);
+}
+#sheet[open]:not(:modal) {
+  position: fixed;
+  inset: 0 var(--pad) 0 auto;
+  margin: auto 0;
+  max-height: calc(100dvh - 146px);
+  overflow-y: auto;
+  z-index: 2;
+}
+body[data-tour='playing'][data-cue='table'] #ledger-table tr[data-id='camera'] {
+  background: var(--warn);
+}
+@media (min-width: 961px) {
+  body[data-tour='playing'] #inspector {
+    width: min(46%, 760px);
+  }
+  body[data-tour='playing']:is([data-cue='source'], [data-cue='idle']) #inspector {
+    .samples,
+    .package-info,
+    .optics,
+    #performance div:not(:nth-child(1), :nth-child(4)) {
+      display: none;
+    }
+    .section-title {
+      margin: 8px 0 4px;
+    }
+    .heading {
+      padding-block: 6px;
+    }
+    #source {
+      resize: none;
+      white-space: pre;
+      font-size: 12px;
+      line-height: 1.26;
+      height: calc(100dvh - 263px);
+    }
+    #idle {
+      color: var(--accent);
+    }
+  }
+}
+@media (max-width: 960px) {
+  #tour-strip {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    padding-inline: 12px;
+  }
+  #tour-caption {
+    grid-column: 1;
+    font-size: 15px;
+  }
+  #tour-controls {
+    gap: 0;
+  }
+  #sheet[open]:not(:modal) {
+    inset: 0;
+    margin: auto;
+  }
+}
+@media (max-width: 700px) {
+  #tour {
+    left: 14px;
+    bottom: 14px;
+    font-size: 13px;
+  }
+  #tour-controls button {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  #tour-controls span {
+    display: none;
+  }
+  #tour-caption {
+    font-size: 13px;
+  }
+  #tour-strip {
+    padding-inline: 10px 4px;
+  }
+  #tour-meter {
+    font-size: 12px;
+    bottom: 14px;
+  }
+}
+@media (max-width: 350px) {
+  #tour-caption {
+    font-size: 12px;
+  }
+}
+@media (max-height: 420px) {
+  #tour {
+    bottom: 8px;
+    min-height: 36px;
+  }
+}

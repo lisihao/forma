@@ -259,7 +259,21 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       { kind: 'opening' | 'closing'; start: number; anchor: number; from: number } | { kind: 'open' }
   }
   let split: Split | undefined
+  type Angle = [yaw: number, elevation: number, zoom: number]
+  const angle = (): Angle => [yaw, elevation, zoom]
+  type Shot = { start: number; ms: number } & (
+    | { kind: 'camera'; from: Angle; to: Angle }
+    | {
+        kind: 'carry'
+        key: string
+        from: { x: number; y: number }
+        to: { x: number; y: number }
+        distance: number
+      }
+  )
+  let shot: Shot | undefined
   const moving = () =>
+    !!shot ||
     (!!split && split.motion.kind !== 'open') ||
     (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
     !!speechEnd
@@ -356,8 +370,35 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     single.dirtyShadow = true
     pose()
   }
+  function direct(now: number) {
+    if (!shot) return
+    const t = ease(clamp((now - shot.start) / shot.ms, 0, 1))
+    const mix = (a: number, b: number) => THREE.MathUtils.lerp(a, b, t)
+    if (shot.kind === 'camera') {
+      const { from, to } = shot
+      yaw = mix(from[0], to[0])
+      elevation = mix(from[1], to[1])
+      zoom = mix(from[2], to[2])
+      pose(split?.panes[split.active])
+      hooks.orient(yaw)
+    } else if (split) {
+      const { from, to, key, distance } = shot,
+        bounds = canvas.getBoundingClientRect()
+      const lift = Math.sin(t * Math.PI)
+      const x = bounds.left + mix(from.x, to.x) * bounds.width
+      const y = bounds.top + (mix(from.y, to.y) - 0.1 * lift) * bounds.height
+      const index = indexAt(x, y)
+      if (index >= 0) {
+        point(x, y, index)
+        drag = { key, index, at: ray.ray.at(distance - 0.55 * lift, new V()) }
+        hooks.dragging(index === split.active ? undefined : index)
+      }
+    }
+    if (t === 1) shot = undefined
+  }
   function paint(now: number) {
     if (!single) return false
+    direct(now)
     if (split) {
       const motion = split.motion
       if (motion.kind !== 'open') {
@@ -462,6 +503,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
     } else if (split) {
       const anchor = adopted ?? split.active
+      split.active = anchor
       single = split.rooms[anchor]
       single.show(next, reduced)
       split.motion = { kind: 'closing', start: performance.now(), anchor, from: split.progress }
@@ -520,12 +562,49 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     stage.request()
   }
   function orbit(y: number, pitch: number, magnification: number) {
+    shot = undefined
     yaw = y
     elevation = clamp(pitch, 0.06, 1.21)
     zoom = clamp(magnification, 0.74, 3.5)
     pose(split?.panes[split.active])
     hooks.orient(yaw)
     stage.request()
+  }
+  function travel(to: Angle, ms: number) {
+    if (reduced || !ms) return orbit(...to)
+    shot = { kind: 'camera', from: angle(), to, start: performance.now(), ms }
+    stage.request()
+  }
+  function carry(key: string, from: number, ms: number) {
+    if (!split || reduced) return
+    const item = split.rooms[from]?.shown.get(key)
+    if (!item) throw Error('门里没有选中的物件')
+    const a = coords(from)[key],
+      b = coords(1 - from).pan
+    const normalized = (p: typeof a) => ({ x: p.x / canvas.clientWidth, y: p.y / canvas.clientHeight })
+    shot = {
+      kind: 'carry',
+      key,
+      from: normalized(a),
+      to: normalized(b),
+      start: performance.now(),
+      ms,
+      distance: camera.position.distanceTo(item.at),
+    }
+    stage.request()
+  }
+  function release() {
+    drag = undefined
+    hooks.dragging()
+    if (split) {
+      for (const room of split.rooms) room.advance(performance.now(), kit.balance)
+    } else placed = undefined
+    stage.request()
+  }
+  function stopDirection(restore = true) {
+    shot = undefined
+    hooks.dragging()
+    if (restore && drag) release()
   }
   const gestures = installGestures(canvas, {
     pick,
@@ -549,15 +628,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     },
     end(key, x, y, moved) {
       hooks.dragging()
-      const restore = () => {
-        drag = undefined
-        if (split) {
-          for (const room of split.rooms) room.advance(performance.now(), kit.balance)
-        } else placed = undefined
-        stage.request()
-      }
       if (!key) {
-        if (drag) restore()
+        if (drag) release()
         return
       }
       if (key === 'player' || key === 'host') {
@@ -566,13 +638,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         return
       }
       if (!hooks.canEdit() || split?.motion.kind === 'closing') {
-        restore()
+        release()
         return
       }
       try {
         const index = indexAt(x, y)
         if (split && moved && index !== split.active) {
-          if (index < 0 || !hooks.transfer(split.active, key)) restore()
+          if (index < 0 || !hooks.transfer(split.active, key)) release()
           return
         }
         const room = selected(),
@@ -588,7 +660,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
           const was = view.ledger.find((l) => l.id === id)?.included
           const include = moved ? inTray : !was
           if (include === was) {
-            restore()
+            release()
             return
           }
           const previous = room.featured
@@ -604,14 +676,14 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
           else {
             const p = local(x, y, desk.top + 0.03, index)
             if (!p) {
-              restore()
+              release()
               return
             }
             hooks.drop(key, [p.x - desk.x, p.z - desk.z])
           }
-        } else restore()
+        } else release()
       } catch (e) {
-        restore()
+        release()
         hooks.error(e instanceof Error ? e.message : String(e))
       }
     },
@@ -648,6 +720,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     coords,
     speak: animateSpeech,
     orbit,
+    angle,
+    travel,
+    carry,
+    stopDirection,
+    finishSplit,
     home: () => orbit(0, 0.335, 1),
     diagnostics: () => {
       const light = maps.get(skin)
@@ -679,6 +756,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         },
         skin,
         yaw,
+        elevation,
         zoom,
         settledMs,
         animated: moving(),

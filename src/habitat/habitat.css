@@ -4,6 +4,7 @@
 @import '../table/tokens.css';
 @import './shape-dialog.css';
 @import './portals.css';
+@import './tour.css';
 :root {
   --pale: #f1f3f1;
   --edge: #b7bfba;

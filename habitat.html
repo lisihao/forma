@@ -80,6 +80,8 @@
             <button type="button" id="skin" title="一键换世"><span></span></button>
             <button type="button" id="home" title="回到全景" aria-label="回到全景"></button>
           </div>
+          <button type="button" id="tour" disabled>90 秒全景演示</button>
+          <div id="tour-meter" hidden></div>
           <div id="portal-ui" hidden>
             <div id="choices" role="group" aria-label="选择操作的未来">
               <button type="button" id="choice-0"></button>
@@ -213,6 +215,14 @@
           <p id="integrity"></p>
         </div>
       </aside>
+    </div>
+    <div id="tour-strip" hidden>
+      <p id="tour-caption" aria-live="polite"></p>
+      <div id="tour-controls">
+        <button type="button" id="tour-stop" aria-label="暂停并接管" title="暂停并接管"><span>接管</span></button>
+        <button type="button" id="tour-replay" aria-label="重播" title="重新演示"><span>重播</span></button>
+        <button type="button" id="tour-exit" aria-label="退出演示" title="退出并返回原来的空间"><span>退出</span></button>
+      </div>
     </div>
     <dialog id="sheet" aria-labelledby="dialogTitle">
       <div class="row heading">
