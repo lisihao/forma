@@ -81,6 +81,7 @@ const law = createLawDialog(refresh)
 
 function on(id: string, run: () => unknown) {
   btn(id).onclick = () => {
+    hover()
     try {
       const result = run()
       if (result instanceof Promise) result.catch(report)
@@ -139,6 +140,7 @@ function renderFutures() {
   choices.replaceChildren(...buttons)
 }
 function renderView() {
+  hover()
   const space = mode === 'space'
   btn('table').setAttribute('aria-pressed', String(!space))
   btn('space').setAttribute('aria-pressed', String(space))
@@ -258,11 +260,33 @@ async function exportApp() {
     target.removeAttribute('aria-busy')
   }
 }
-function hover(key?: string) {
-  const tip = byId('hint'),
-    id = key?.split('/')[1]
-  const entry = view.ledger.find((t) => 'entry/' + t.id === key),
-    task = view.tasks.find((t) => t.id === id)
+let hintTimer: ReturnType<typeof setTimeout> | undefined
+function hover(key?: string, mode?: 'focus') {
+  if (hintTimer !== undefined) clearTimeout(hintTimer)
+  hintTimer = undefined
+  const tip = byId('hint')
+  const id = key?.split('/')[1]
+  const entry = view.ledger.find((t) => 'entry/' + t.id === key)
+  const task = key?.startsWith('task/') ? view.tasks.find((t) => t.id === id) : undefined
+  tip.classList.toggle('touch-focus', mode === 'focus')
+  if (mode === 'focus') {
+    const title = entry?.name ?? task?.name ?? (key === 'budget' ? '预算' : '')
+    const detail = entry
+      ? money(entry.amount) + ' · ' + (entry.included ? '已计入支出' : '未计入支出')
+      : task
+        ? (task.tags.length ? task.tags.join('、') : '无标签') +
+          ' · 紧急度 ' +
+          task.urgency +
+          ' · ' +
+          (task.done ? '已归架' : '在桌上')
+        : key === 'budget'
+          ? money(view.facts.budget)
+          : ''
+    tip.hidden = !title
+    tip.replaceChildren(el('strong', title), el('span', detail))
+    if (title) hintTimer = setTimeout(() => hover(), 3200)
+    return
+  }
   const text = entry
     ? entry.name + ' ' + money(entry.amount) + (entry.included ? '，点击移出' : '，点击计入')
     : task
@@ -277,6 +301,7 @@ function hover(key?: string) {
   tip.hidden = !text
   tip.textContent = text
 }
+
 function drop(key: string, point?: boolean | [number, number]) {
   hover()
   if (key === 'player') {

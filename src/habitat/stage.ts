@@ -21,7 +21,7 @@ type Hooks = {
   error: (text: string) => void
   orient: (radians: number) => void
   drop: (key: string, point?: [number, number] | boolean) => void
-  hover: (key?: string) => void
+  hover: (key?: string, mode?: 'focus') => void
   canEdit: () => boolean
 }
 function furnish(view: HabitatView, assets: BayAssets, modern: boolean, light?: THREE.Texture) {

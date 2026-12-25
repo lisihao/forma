@@ -785,6 +785,25 @@ dialog::backdrop {
     width: 23px;
     height: 23px;
   }
+  #hint.touch-focus {
+    bottom: 12px;
+    max-width: calc(100% - 32px);
+    padding: 10px 14px;
+    text-align: left;
+    line-height: 1.4;
+  }
+  #hint.touch-focus strong,
+  #hint.touch-focus span {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  #hint.touch-focus strong {
+    font-size: 16px;
+    font-weight: 650;
+  }
+  #hint.touch-focus span {
+    font-size: 13px;
+  }
   #domain {
     font-size: 14px;
     gap: 4px;

@@ -1,6 +1,6 @@
 type Hook = {
   pick: (x: number, y: number) => string | undefined
-  hover: (key?: string) => void
+  hover: (key?: string, mode?: 'focus') => void
   canEdit: () => boolean
   orbit: (dx: number, dy: number) => void
   zoom: (factor: number) => void
@@ -39,10 +39,11 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
         h.hover()
         return
       }
+      h.hover()
       const key = h.pick(e.clientX, e.clientY)
       gesture = { kind: 'press', id: e.pointerId, key, x: e.clientX, y: e.clientY }
       canvas.style.cursor = 'grabbing'
-      h.hover(key)
+      if (e.pointerType !== 'touch') h.hover(key)
     },
     opts,
   )
@@ -89,7 +90,16 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
         h.end(current.key, e.clientX, e.clientY, current.kind === 'drag')
       if (current.kind === 'pinch') contacts.clear()
       canvas.style.cursor = 'grab'
-      h.hover()
+      if (
+        e.pointerType === 'touch' &&
+        current.kind === 'press' &&
+        current.id === e.pointerId &&
+        (current.key === 'budget' ||
+          current.key?.startsWith('entry/') ||
+          current.key?.startsWith('task/'))
+      )
+        h.hover(current.key, 'focus')
+      else h.hover()
     },
     opts,
   )
@@ -103,8 +113,8 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
     )
   canvas.addEventListener(
     'pointerleave',
-    () => {
-      if (gesture.kind === 'idle') h.hover()
+    (e) => {
+      if (e.pointerType !== 'touch' && gesture.kind === 'idle') h.hover()
     },
     opts,
   )
@@ -112,6 +122,7 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
     'wheel',
     (e) => {
       e.preventDefault()
+      h.hover()
       h.zoom(Math.exp(-Math.max(-240, Math.min(240, e.deltaY)) * 0.0015))
     },
     { passive: false, ...opts },
