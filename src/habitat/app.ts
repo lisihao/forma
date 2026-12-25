@@ -131,12 +131,14 @@ const canvas = byId<HTMLCanvasElement>('scene')
 const table = createTable(current, refresh)
 function widgetAction(id: string, action: string, pane?: number) {
   const session = pane === undefined ? current() : future?.fork.branches[pane]?.session
-  if (!session || session.status !== 'idle') return
+  if (!session || session.status !== 'idle') return false
   try {
     dispatchWidget(session, id, action)
     refresh()
+    return true
   } catch (error) {
     report(error)
+    return false
   }
 }
 const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)

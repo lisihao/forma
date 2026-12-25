@@ -2,8 +2,7 @@ import * as THREE from 'three'
 import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { plugins } from '../plugins/catalog'
 import type { Mount } from '../plugins/registry'
-import type { ActorInstance, Instance } from '../plugins/types'
-import type { EnvironmentFrame } from '../spatial/environment'
+import type { ActorInstance, WorldInstance } from '../plugins/types'
 import { widgetSurface } from './widget-surface'
 import { habitatLights, readWorldResource } from '../composer/world-resources'
 import { createWorldAssetLoader, decodeImage, loadImageBatch } from '../studio/world-assets'
@@ -23,7 +22,7 @@ import { installGestures } from './touch'
 
 type Hooks = {
   frame: () => void
-  widget: (id: string, action: string, pane?: number) => void
+  widget: (id: string, action: string, pane?: number) => boolean
   owner: (pane?: number) => object
   error: (text: string) => void
   orient: (radians: number) => void
@@ -266,7 +265,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     zoom = 1,
     skin: WorldSkinId
   let kit: ReturnType<typeof furnish> | undefined, single: RoomState
-  let world: Mount<Instance<EnvironmentFrame>> | undefined
+  let world: Mount<WorldInstance> | undefined
   let modern = false,
     lightmap: string | undefined
   let speechEnd = 0,
@@ -522,6 +521,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
           kit = undefined
         },
       )
+      stage.setWorld(world)
       scene.environmentIntensity = style.reflection ?? 0.5
       renderer.toneMappingExposure = style.exposure ?? 1
       stage.watchCasters(root)

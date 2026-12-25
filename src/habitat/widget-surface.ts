@@ -16,7 +16,10 @@ type Mounted = {
 
 /** One set of leases per viewport. A detached component cannot emit an action
  * into the next app, another portal, or a replacement using the same id. */
-export function widgetSurface(target: Surface, dispatch: (id: string, action: string) => void) {
+export function widgetSurface(
+  target: Surface,
+  dispatch: (id: string, action: string) => boolean | void,
+) {
   const mounted = new Map<string, Mounted>()
   let owner: object | undefined
   function clear() {
@@ -57,7 +60,8 @@ export function widgetSurface(target: Surface, dispatch: (id: string, action: st
               desk,
               dispatch(action: string) {
                 if (!signal.aborted && owner === current && mounted.get(w.id)?.instance.active)
-                  dispatch(w.id, action)
+                  return dispatch(w.id, action)
+                return false
               },
               request() {
                 if (!signal.aborted && 'scene' in target) target.request()

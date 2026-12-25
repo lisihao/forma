@@ -170,3 +170,32 @@ test('disposing a registration revokes its mounts; re-enable cannot revive a lat
   assert.equal(await registry.models.run('local', (m, signal) => m.plan('anything', { signal })), 42)
   registry.dispose()
 })
+
+test('untyped async lifecycle violations cannot leak rejected promises', async () => {
+  const registry = new PluginRegistry()
+  const asyncPlugin = plugin('wrong', (async (host: PluginHost) => {
+    host.lenses.register(lens('bad'))
+    throw Error('late rejection')
+  }) as unknown as FormaPlugin['register'])
+  assert.equal(registry.install(asyncPlugin), false)
+  assert.equal(registry.lenses.get('bad'), undefined)
+  registry.install(
+    plugin('good', (host) => {
+      host.lenses.register(lens('good'))
+    }),
+  )
+  const scope = registry.lenses.mount('good', () => ({
+    async dispose() {
+      throw Error('cleanup rejected')
+    },
+    async update() {
+      throw Error('update rejected')
+    },
+  }))!
+  scope.call('update', (x) => x.update())
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(scope.active, false)
+  assert.ok(registry.errors.some((e) => e.message === 'late rejection'))
+  assert.ok(registry.errors.some((e) => e.message === 'cleanup rejected'))
+  assert.ok(registry.errors.some((e) => e.message === 'update rejected'))
+})

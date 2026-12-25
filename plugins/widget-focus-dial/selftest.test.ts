@@ -20,6 +20,9 @@ test('dial cycles durations and preserves elapsed time through pause and resume'
   const initial = dial.schema.parse({})
   assert.equal(initial.minutes, 25)
   assert.equal(dial.bindings!.running({ ...initial, deadline: 1 }), 1)
+  const shifted = dial.schema.parse({ position: [0.5, 0] })
+  assert.deepEqual(actions.cycle(shifted, 1000).position, [0.5, 0])
+  assert.throws(() => dial.schema.parse({ position: [99, 0] }))
   const fortyFive = actions.cycle(initial, 1000)
   assert.equal(fortyFive.minutes, 45)
   assert.equal(actions.cycle(fortyFive, 1000).minutes, 15)
@@ -100,7 +103,9 @@ test('2D controls dispatch actions and show synchronized state', () => {
       root,
       desk: { x: 0, z: 0, top: 0 },
       signal: controller.signal,
-      dispatch: (action) => actions.push(action),
+      dispatch: (action) => {
+        actions.push(action)
+      },
       request() {},
     })
     let config = dial.schema.parse({})
@@ -127,7 +132,8 @@ test('idle schedules no timer, active countdown completes once and abort cancels
     next = 0
   const pending = new Map<number, () => void>(),
     dispatched: string[] = []
-  let requests = 0
+  let requests = 0,
+    accepting = false
   globalThis.setTimeout = ((fn: () => void) => {
     const id = ++next
     pending.set(id, fn)
@@ -147,7 +153,11 @@ test('idle schedules no timer, active countdown completes once and abort cancels
       root,
       desk: { x: 0, z: 0, top: 0 },
       signal: controller.signal,
-      dispatch: (action) => dispatched.push(action),
+      dispatch: (action) => {
+        if (!accepting) return false
+        dispatched.push(action)
+        return true
+      },
       request() {
         requests++
       },
@@ -165,8 +175,15 @@ test('idle schedules no timer, active countdown completes once and abort cancels
     const [id, callback] = [...pending][0]
     pending.delete(id)
     callback()
+    assert.deepEqual(dispatched, [])
+    assert.equal(pending.size, 0)
+    accepting = true
+    instance.update({ config: active, view: {} as never })
+    const [retry, finish] = [...pending][0]
+    pending.delete(retry)
+    finish()
     assert.deepEqual(dispatched, ['finish'])
-    assert.equal(requests, 1)
+    assert.equal(requests, 2)
     instance.update({ config: active, view: {} as never })
     assert.equal(pending.size, 0)
     instance.update({ config: dial.actions!.toggle(idle, now), view: {} as never })

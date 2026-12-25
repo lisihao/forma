@@ -2,11 +2,11 @@
   "meta": {"id":"focus-desk","title":"夜间专注书桌","skin":"night-atelier","camera":"handheld-real","budget":90,"measure":{"unit":"分钟","amount":"已安排","budget":"计划时长","surplus":"剩余","over":"超时","tasks":"待办"}},
   "ledger": [],
   "tasks": [
-    {"id":"write","name":"写作","urgency":2,"done":false,"tags":["专注"],"position":[1.05,-0.13]},
-    {"id":"read","name":"阅读","urgency":1,"done":false,"tags":["专注"],"position":[1.12,0.34]}
+    {"id":"write","name":"写作","urgency":2,"done":false,"tags":["专注"],"position":[0.81,-0.13]},
+    {"id":"read","name":"阅读","urgency":1,"done":false,"tags":["专注"],"position":[0.93,0.34]}
   ],
   "character": {"name":"林岚","role":"书桌伙伴","greeting":"点表盘中央选时长，点外圈开始或暂停。","lines":[]},
-  "widgets": [{"id":"focus","type":"focus-dial","title":"专注时间","config":{"minutes":25,"remainingMs":1500000,"deadline":null}}],
+  "widgets": [{"id":"focus","type":"focus-dial","title":"专注时间","config":{"minutes":25,"position":[-0.02,0.18]}}],
   "envBindings": [
     {"id":"focus_light","title":"专注时亮灯","when":"focus_running > 0","target":"lampGlow","value":"1"},
     {"id":"focus_weather","title":"长时专注时放晴","when":"focus_minutes >= 45","target":"weather","value":"1"}

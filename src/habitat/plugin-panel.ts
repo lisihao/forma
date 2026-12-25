@@ -97,7 +97,7 @@ export function pluginPanel(
             el(
               'span',
               unavailable
-                ? '仅在线'
+                ? '需本机服务'
                 : feature?.id === skin || feature?.id === (view.spec.meta.camera ?? defaultCamera)
                   ? '使用中'
                   : '已启用',

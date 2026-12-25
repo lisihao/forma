@@ -29,7 +29,7 @@ export type WidgetContext = MountContext & {
   id: string
   title: string
   finish?: { modern: boolean; scans?: { walnut: ImageBitmap; linen: ImageBitmap } }
-  dispatch(action: string): void
+  dispatch(action: string): boolean | void
 }
 export type WidgetPanelContext = Omit<WidgetContext, 'root'> & { root: HTMLElement }
 export type WidgetState<T = unknown> = {
@@ -71,13 +71,23 @@ export type WorldContext = MountContext & {
     fog: THREE.Fog
   }
 }
+export type WorldFrame = {
+  renderer: THREE.WebGLRenderer
+  scene: THREE.Scene
+  camera: THREE.PerspectiveCamera
+  now: number
+}
+export type WorldInstance = Instance<EnvironmentFrame> & {
+  /** Replace the full scene submission. The host owns viewport, lens and scheduling. */
+  render?(frame: WorldFrame): void
+}
 export type WorldExtension = Extension &
   ResourceOwner & {
     scale: 'desk' | 'room' | 'world'
     exposure?: number
     reflection?: number
     audio?: { air: number; rain: number; birds: number; wind: number }
-    mount(ctx: WorldContext): Instance<EnvironmentFrame>
+    mount(ctx: WorldContext): WorldInstance
   }
 export type ActorContext = MountContext & {
   camera: THREE.PerspectiveCamera

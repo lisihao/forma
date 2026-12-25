@@ -7,13 +7,14 @@ const durations = [15, 25, 45] as const
 const schema = z
   .object({
     minutes: z.union([z.literal(15), z.literal(25), z.literal(45)]).default(25),
+    position: z.tuple([z.number().min(-1.24).max(1.24), z.number().min(-0.45).max(0.45)]).optional(),
     remainingMs: z
       .number()
-      .finite()
+      .int()
       .min(0)
       .max(45 * 60_000)
       .optional(),
-    deadline: z.number().finite().nonnegative().nullable().default(null),
+    deadline: z.number().int().nonnegative().nullable().default(null),
   })
   .strict()
   .transform((value) => ({ ...value, remainingMs: value.remainingMs ?? value.minutes * 60_000 }))
@@ -34,7 +35,7 @@ const timeText = (ms: number) => {
 /** One cancellable, idle-free clock for either visual representation. */
 function clock(
   render: (config: Config, ms: number) => void,
-  dispatch: (action: string) => void,
+  dispatch: (action: string) => boolean | void,
   onTick: () => void = () => {},
 ) {
   let config: Config | undefined
@@ -61,8 +62,9 @@ function clock(
         onTick()
         if (Date.now() >= deadline) {
           if (!completed.has(deadline)) {
-            completed.add(deadline)
-            dispatch('finish')
+            // A preview owns the session until adoption or cancellation.
+            // Retry only after its next host update, never on a polling loop.
+            if (dispatch('finish') !== false) completed.add(deadline)
           }
         } else schedule()
       },
@@ -99,7 +101,7 @@ const plugin: FormaPlugin = {
       actions: {
         cycle(config) {
           const minutes = durations[(durations.indexOf(config.minutes) + 1) % durations.length]
-          return { minutes, remainingMs: minutes * 60_000, deadline: null }
+          return { ...config, minutes, remainingMs: minutes * 60_000, deadline: null }
         },
         toggle(config, now) {
           if (config.deadline !== null && config.deadline > now)
@@ -122,7 +124,6 @@ const plugin: FormaPlugin = {
       mount(ctx) {
         const group = new THREE.Group()
         const stand = new THREE.Group()
-        stand.position.set(ctx.desk.x + 0.32, ctx.desk.top, ctx.desk.z + 0.22)
         ctx.root.add(stand)
         // The face leans towards the seated viewer while its lower edge meets the stand.
         group.position.y = 0.245
@@ -312,7 +313,7 @@ const plugin: FormaPlugin = {
               context.fillText(timeText(ms), 256, 335, 334)
               context.fillStyle = '#e0c89a'
               context.font = '600 27px sans-serif'
-              context.fillText('FOCUS', 256, 150)
+              context.fillText(config.deadline === null ? 'FOCUS' : 'IN SESSION', 256, 150)
               context.font = '500 24px sans-serif'
               context.fillText(`${config.minutes} MIN`, 256, 400)
               texture!.needsUpdate = true
@@ -354,6 +355,8 @@ const plugin: FormaPlugin = {
         ctx.signal.addEventListener('abort', dispose, { once: true })
         return {
           update(state) {
+            const [x, z] = state.config.position ?? [0.32, 0.22]
+            stand.position.set(ctx.desk.x + x, ctx.desk.top, ctx.desk.z + z)
             ticker.update(state.config)
           },
           pick(ray) {

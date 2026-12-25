@@ -1,11 +1,32 @@
 import * as THREE from 'three'
+import type { Mount } from '../plugins/registry'
+import type { LensExtension, WorldFrame, WorldInstance } from '../plugins/types'
 import type { CameraPreset } from './camera-profile'
-import type { LensExtension } from '../plugins/types'
 import type { MeterState } from './light-meter'
 import { createRoomLens } from './room-lens'
 import { createAssetRenderer } from './asset-view'
 import { daylightProbe } from './daylight'
 import type { Viewport } from './viewports'
+
+// The optional backend runs only for a fully dirty scene, never during the
+// exposure tail. A thrown backend is quarantined before the fallback draw.
+export function submitWorld(world: Mount<WorldInstance> | undefined, frame: WorldFrame) {
+  const { renderer, scene, camera } = frame
+  const handled = world?.call('render', (instance) => {
+    if (!instance.render) return false
+    const target = renderer.getRenderTarget()
+    const clear = renderer.autoClear
+    try {
+      const result: unknown = instance.render(frame)
+      if (result instanceof Promise) return result
+      return true
+    } finally {
+      renderer.autoClear = clear
+      if (renderer.getRenderTarget() !== target) renderer.setRenderTarget(target)
+    }
+  })
+  if (!handled) renderer.render(scene, camera)
+}
 
 type Comparison = {
   panes: [Viewport, Viewport]
@@ -50,6 +71,7 @@ export function demandView(
     new URLSearchParams(location.search).get('lens') === 'off'
       ? undefined
       : createRoomLens(renderer, camera, resolve)
+  let world: Mount<WorldInstance> | undefined
   let comparison: Comparison | undefined
   let secondary: typeof lens,
     activeLens = lens
@@ -111,8 +133,9 @@ export function demandView(
       startCalls = renderer.info.render.calls
       startTriangles = renderer.info.render.triangles
       passShadows = passShadowTriangles = 0
-      const result = optics?.render(scene, time, full, pane)
-      if (!optics) renderer.render(scene, camera)
+      const submit = () => submitWorld(world, { renderer, scene, camera, now: time })
+      const result = optics?.render(scene, time, full, pane, submit)
+      if (!optics) submit()
       if (passShadows) shadowUpdates++
       shadowDraws += passShadows
       shadowTriangles += passShadowTriangles
@@ -211,6 +234,9 @@ export function demandView(
     scene,
     camera,
     setupEnvironment,
+    setWorld(next: Mount<WorldInstance> | undefined) {
+      world = next
+    },
     setCamera(preset: CameraPreset, config?: LensExtension) {
       const a = lens?.meter.setCamera(preset, config)
       const b = secondary?.meter.setCamera(preset, config)

@@ -136,7 +136,7 @@ export function createRoomLens(
       air.set(sun, mist)
     },
     meter,
-    render(scene: THREE.Scene, now: number, full: boolean, pane?: Viewport) {
+    render(scene: THREE.Scene, now: number, full: boolean, pane?: Viewport, submit?: () => void) {
       if (full) {
         frustum.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5])
         if (pane) {
@@ -148,8 +148,12 @@ export function createRoomLens(
         } else renderer.getDrawingBufferSize(size)
         target.setSize(size.x, size.y)
         renderer.setRenderTarget(target)
-        renderer.render(scene, camera)
-        renderer.setRenderTarget(null)
+        try {
+          if (submit) submit()
+          else renderer.render(scene, camera)
+        } finally {
+          renderer.setRenderTarget(null)
+        }
       }
       const { exposure, optics } = meter
       const key = [

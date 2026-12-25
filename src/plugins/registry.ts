@@ -98,7 +98,8 @@ class Lifetime implements Disposable {
     const dispose = () => {
       if (!this.pending.delete(dispose)) return
       try {
-        cleanup()
+        const result: unknown = cleanup()
+        if (result instanceof Promise) result.catch((error) => this.report('dispose', error))
       } catch (error) {
         this.report('dispose', error)
       }
@@ -179,6 +180,10 @@ class ExtensionPort<P extends Port> {
     scope.track(detach)
     try {
       const instance = create(entry.definition, scope.controller.signal)
+      if (instance instanceof Promise) {
+        void instance.then((value) => value?.dispose?.()).catch((error) => entry.report('mount', error))
+        throw Error('mount must be synchronous')
+      }
       if (!instance || typeof instance.dispose !== 'function') throw Error('Missing instance.dispose()')
       scope.track(() => instance.dispose())
       return {
@@ -189,7 +194,12 @@ class ExtensionPort<P extends Port> {
         call(operation, fn) {
           if (scope.controller.signal.aborted) return
           try {
-            return fn(instance)
+            const result = fn(instance)
+            if (result instanceof Promise) {
+              void result.catch((error) => entry.report(operation, error))
+              throw Error(operation + ' must be synchronous')
+            }
+            return result
           } catch (error) {
             entry.report(operation, error)
             handle.dispose()
@@ -230,6 +240,14 @@ class ExtensionPort<P extends Port> {
   }
 }
 
+function pluginMessage(error: unknown) {
+  try {
+    return error instanceof Error ? error.message : String(error)
+  } catch {
+    return 'Plugin threw an unreadable error'
+  }
+}
+
 export class PluginRegistry implements Disposable {
   readonly widgets = new ExtensionPort('widgets')
   readonly worlds = new ExtensionPort('worlds')
@@ -247,7 +265,7 @@ export class PluginRegistry implements Disposable {
       this.failures.push({
         pluginId,
         phase,
-        message: error instanceof Error ? error.message : String(error),
+        message: pluginMessage(error),
         port,
         extensionId,
       })
@@ -338,11 +356,19 @@ export class PluginRegistry implements Disposable {
         lenses: bind(this.lenses),
         actors: bind(this.actors),
       }
-      const cleanup = item.plugin.register(host)
+      const cleanup: unknown = item.plugin.register(host)
+      if (cleanup instanceof Promise) {
+        void cleanup
+          .then((value) => {
+            if (typeof value === 'function') return value()
+          })
+          .catch((error) => report('register', error))
+        throw Error('register must be synchronous')
+      }
       if (cleanup !== undefined) {
         if (typeof cleanup !== 'function')
           throw Error('register must return a cleanup function or void')
-        lifetime.track(cleanup)
+        lifetime.track(() => cleanup())
       }
       item.codecs = undefined
       item.lifetime = lifetime

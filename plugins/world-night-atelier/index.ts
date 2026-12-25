@@ -150,8 +150,8 @@ const plugin: FormaPlugin = {
         merged(stars, basic(0x6d8996), 'stars')
 
         // Tall articulated task light stands behind the old balance at left.
-        const lx = ctx.desk.x - 1.38,
-          lz = ctx.desk.z - 0.62,
+        const lx = ctx.desk.x - 1.1,
+          lz = ctx.desk.z - 0.56,
           top = ctx.desk.top
         const cylinder = (
           radiusTop: number,
@@ -195,7 +195,7 @@ const plugin: FormaPlugin = {
           new THREE.Vector2(0.16, 0),
           new THREE.Vector2(0.17, -0.025),
         ]
-        const shade = mesh(new THREE.LatheGeometry(profile, 28), ink, 'lamp-shade')
+        const shade = mesh(new THREE.LatheGeometry([...profile].reverse(), 32), ink, 'lamp-shade')
         shade.position.set(shadeX, shadeY, lz)
         const inner = mesh(
           new THREE.LatheGeometry(
@@ -220,15 +220,15 @@ const plugin: FormaPlugin = {
           fog.near = 10
           fog.far = 32
           sun.color.setHex(0x9dbbd3)
-          sun.intensity = 0.5
+          sun.intensity = 0.42
           hemi.color.setHex(0xb4cbdd)
           hemi.groundColor.setHex(0x9a6e4c)
-          hemi.intensity = 0.95
+          hemi.intensity = 0.74
           fill.color.setHex(0xc6d8e6)
-          fill.intensity = 0.85
+          fill.intensity = 0.54
           lamp.color.setHex(0xffc579)
           const glow = THREE.MathUtils.clamp(frame?.lampGlow ?? 0, 0, 1)
-          lamp.intensity = 2.1 + glow * 3.2
+          lamp.intensity = 3.15 + glow * 2.8
           lamp.position.set(shadeX, shadeY - 0.085, lz)
           lamp.distance = 3.2
           bulb.color.setHex(0xc28c58).lerp(warmBulb, 0.35 + glow * 0.65)
