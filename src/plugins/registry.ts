@@ -1,0 +1,334 @@
+import { z } from 'zod'
+import type { Disposable, Extensions, FormaPlugin, PluginHost, PluginManifest, Port } from './types'
+
+const label = z.string().trim().min(1).max(120)
+export const extensionId = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/)
+export const manifestSchema = z.strictObject({
+  id: extensionId,
+  apiVersion: z.literal(1),
+  version: z.string().regex(/^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/),
+  title: label,
+  description: z.string().trim().min(1).max(1000),
+})
+const callable = z.custom<(...args: never[]) => unknown>(
+  (value) => typeof value === 'function',
+  'Expected a function',
+)
+const common = z.looseObject({ id: extensionId, title: label })
+const mountable = common.extend({
+  mount: callable,
+  resources: z
+    .array(z.string().regex(/^\/(?:habitat|objects|plugins)\/(?!.*\.\.)[\w./-]+$/))
+    .optional(),
+})
+const contracts = {
+  lenses: common.extend({
+    mode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+    barrel: z.number().min(-0.25).max(0.25),
+  }),
+  actors: mountable,
+  worlds: mountable.extend({
+    scale: z.enum(['desk', 'room', 'world']),
+    exposure: z.number().positive().optional(),
+    reflection: z.number().nonnegative().optional(),
+    audio: z
+      .strictObject({
+        profile: z.enum(['jiangnan-study', 'modern-studio']),
+        air: z.number().min(0).max(1),
+      })
+      .optional(),
+  }),
+  widgets: mountable.extend({
+    schema: z.custom<z.ZodType>((value) => value instanceof z.ZodType),
+    render2d: callable.optional(),
+    actions: z.record(extensionId, callable).optional(),
+    bindings: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/), callable).optional(),
+  }),
+  importers: common.extend({ accept: callable, infer: callable, shape: callable }),
+  models: common.extend({
+    mode: z.enum(['offline', 'device', 'remote']),
+    plan: callable,
+    settings: z
+      .array(
+        z.strictObject({
+          key: label,
+          title: label,
+          secret: z.boolean().optional(),
+          placeholder: z.string().optional(),
+        }),
+      )
+      .optional(),
+  }),
+}
+export type PluginError = {
+  pluginId: string
+  phase: string
+  message: string
+  port?: Port
+  extensionId?: string
+}
+type Report = (phase: string, error: unknown, port?: Port, extensionId?: string) => void
+type Feature = { port: Port; id: string; title: string; scale?: string }
+type Installed = {
+  manifest: PluginManifest
+  plugin: FormaPlugin
+  builtin: boolean
+  features: Feature[]
+  phase: 'registering' | 'enabled' | 'disposing' | 'disabled'
+  lifetime?: Lifetime
+}
+
+/** Each registration and mount has exactly one owner. Detach before calling
+ * user code, so even a reentrant or throwing disposer is called at most once. */
+class Lifetime implements Disposable {
+  readonly controller = new AbortController()
+  private readonly pending = new Set<() => void>()
+  private readonly report: Report
+  constructor(report: Report) {
+    this.report = report
+  }
+  track(cleanup: () => void): Disposable {
+    const dispose = () => {
+      if (!this.pending.delete(dispose)) return
+      try {
+        cleanup()
+      } catch (error) {
+        this.report('dispose', error)
+      }
+    }
+    this.pending.add(dispose)
+    if (this.controller.signal.aborted) dispose()
+    return { dispose }
+  }
+  dispose() {
+    if (this.controller.signal.aborted) return
+    this.controller.abort()
+    for (const dispose of [...this.pending].reverse()) dispose()
+  }
+}
+
+export type Mount<T> = Disposable & {
+  readonly active: boolean
+  call<R>(operation: string, apply: (instance: T) => R): R | undefined
+}
+type Registration<T> = { definition: T; lifetime: Lifetime; report: Report }
+
+/** Data-producing operations fail closed and preserve their errors for the
+ * editor. A failed visual instance is detached without ending its siblings. */
+const contribute = Symbol('register')
+class ExtensionPort<P extends Port> {
+  private readonly entries = new Map<string, Registration<Extensions[P]>>()
+  readonly name: P
+  constructor(name: P) {
+    this.name = name
+  }
+  get(id: string) {
+    return this.entries.get(id)?.definition
+  }
+  list() {
+    return [...this.entries.values()].map((x) => x.definition)
+  }
+  private require(id: string) {
+    const entry = this.entries.get(id)
+    if (!entry) throw Error('Unavailable ' + this.name + ' extension: ' + id)
+    return entry
+  }
+  invoke<R>(id: string, fn: (definition: Extensions[P]) => R, phase: string): R {
+    const entry = this.require(id)
+    try {
+      return fn(entry.definition)
+    } catch (error) {
+      entry.report(phase, error)
+      throw error
+    }
+  }
+  async run<R>(
+    id: string,
+    fn: (definition: Extensions[P], signal: AbortSignal) => Promise<R> | R,
+  ): Promise<R> {
+    const entry = this.require(id),
+      signal = entry.lifetime.controller.signal
+    try {
+      const result = await fn(entry.definition, signal)
+      signal.throwIfAborted()
+      return result
+    } catch (error) {
+      if (!signal.aborted) entry.report(this.name === 'models' ? 'plan' : 'run', error)
+      throw error
+    }
+  }
+  mount<T extends Disposable>(
+    id: string,
+    create: (definition: Extensions[P], signal: AbortSignal) => T,
+    detach: () => void = () => {},
+  ): Mount<T> | undefined {
+    const entry = this.entries.get(id)
+    if (!entry) {
+      detach()
+      return
+    }
+    const scope = new Lifetime(entry.report)
+    const handle = entry.lifetime.track(() => scope.dispose())
+    scope.track(detach)
+    try {
+      const instance = create(entry.definition, scope.controller.signal)
+      if (!instance || typeof instance.dispose !== 'function') throw Error('Missing instance.dispose()')
+      scope.track(() => instance.dispose())
+      return {
+        get active() {
+          return !scope.controller.signal.aborted
+        },
+        dispose: handle.dispose,
+        call(operation, fn) {
+          if (scope.controller.signal.aborted) return
+          try {
+            return fn(instance)
+          } catch (error) {
+            entry.report(operation, error)
+            handle.dispose()
+          }
+        },
+      }
+    } catch (error) {
+      entry.report('mount', error)
+      handle.dispose()
+      return
+    }
+  }
+  [contribute](value: Extensions[P], owner: Lifetime, report: Report, features: Feature[]) {
+    const parsed = contracts[this.name].parse(value)
+    const { id, title } = parsed
+    if (this.entries.has(id)) throw Error('Duplicate ' + this.name + ' extension: ' + id)
+    const fail: Report = (phase, error) => report(phase, error, this.name, id)
+    const lifetime = new Lifetime(fail)
+    const definition: Extensions[P] = { ...value }
+    Object.freeze(definition)
+    this.entries.set(id, { definition, lifetime, report: fail })
+    const feature: Feature = {
+      port: this.name,
+      id,
+      title,
+      ...(this.name === 'worlds' ? { scale: (value as Extensions['worlds']).scale } : {}),
+    }
+    features.push(feature)
+    return owner.track(() => {
+      this.entries.delete(id)
+      lifetime.dispose()
+      const at = features.indexOf(feature)
+      if (at >= 0) features.splice(at, 1)
+    })
+  }
+}
+
+export class PluginRegistry implements Disposable {
+  readonly widgets = new ExtensionPort('widgets')
+  readonly worlds = new ExtensionPort('worlds')
+  readonly importers = new ExtensionPort('importers')
+  readonly models = new ExtensionPort('models')
+  readonly lenses = new ExtensionPort('lenses')
+  readonly actors = new ExtensionPort('actors')
+  private readonly installed = new Map<string, Installed>()
+  private readonly failures: PluginError[] = []
+  get errors(): readonly PluginError[] {
+    return this.failures.slice()
+  }
+  private reporter(pluginId: string): Report {
+    return (phase, error, port, extensionId) => {
+      this.failures.push({
+        pluginId,
+        phase,
+        message: error instanceof Error ? error.message : String(error),
+        port,
+        extensionId,
+      })
+    }
+  }
+  list() {
+    return [...this.installed.values()].map(({ manifest, phase, builtin, features }) => ({
+      ...manifest,
+      enabled: phase === 'enabled',
+      builtin,
+      extensions: features.map((f) => ({ ...f })),
+    }))
+  }
+  install(plugin: FormaPlugin, options: { builtin?: boolean } = {}): boolean {
+    let id = 'unknown'
+    try {
+      const { register, ...rest } = plugin
+      if (typeof rest.id === 'string') id = rest.id
+      const manifest = manifestSchema.parse(rest)
+      if (typeof register !== 'function') throw Error('Missing register(host)')
+      if (this.installed.has(id)) throw Error('Duplicate plugin: ' + id)
+      this.installed.set(id, {
+        plugin,
+        manifest,
+        builtin: !!options.builtin,
+        phase: 'disabled',
+        features: [],
+      })
+      if (this.enable(id)) return true
+      this.installed.delete(id)
+      return false
+    } catch (error) {
+      this.reporter(id)('register', error)
+      return false
+    }
+  }
+  enable(id: string): boolean {
+    const item = this.installed.get(id)
+    if (!item || item.phase !== 'disabled') return false
+    item.phase = 'registering'
+    const report = this.reporter(id),
+      lifetime = new Lifetime(report),
+      features: Feature[] = []
+    const bind = <P extends Port>(port: ExtensionPort<P>) => ({
+      register: (value: Extensions[P]) => {
+        if (item.phase !== 'registering' || lifetime.controller.signal.aborted)
+          throw Error('Registration is closed')
+        return port[contribute](value, lifetime, report, features)
+      },
+    })
+    try {
+      const host: PluginHost = {
+        widgets: bind(this.widgets) as PluginHost['widgets'],
+        worlds: bind(this.worlds),
+        importers: bind(this.importers),
+        models: bind(this.models),
+        lenses: bind(this.lenses),
+        actors: bind(this.actors),
+      }
+      const cleanup = item.plugin.register(host)
+      if (cleanup !== undefined) {
+        if (typeof cleanup !== 'function')
+          throw Error('register must return a cleanup function or void')
+        lifetime.track(cleanup)
+      }
+      item.lifetime = lifetime
+      item.features = features
+      item.phase = 'enabled'
+      return true
+    } catch (error) {
+      report('register', error)
+      lifetime.dispose()
+      item.phase = 'disabled'
+      return false
+    }
+  }
+  disable(id: string): boolean {
+    const item = this.installed.get(id)
+    if (!item || item.phase !== 'enabled') return false
+    item.phase = 'disposing'
+    item.features = item.features.slice()
+    item.lifetime?.dispose()
+    item.lifetime = undefined
+    item.phase = 'disabled'
+    return true
+  }
+  uninstall(id: string): boolean {
+    this.disable(id)
+    return this.installed.get(id)?.phase === 'disabled' && this.installed.delete(id)
+  }
+  dispose() {
+    for (const id of [...this.installed.keys()].reverse()) this.uninstall(id)
+  }
+}

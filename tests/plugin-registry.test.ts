@@ -1,0 +1,172 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { z } from 'zod'
+import { PluginRegistry } from '../src/plugins/registry'
+import type { FormaPlugin, PluginHost } from '../src/plugins/types'
+
+const plugin = (id: string, register: FormaPlugin['register']): FormaPlugin => ({
+  id,
+  apiVersion: 1,
+  version: '1.0.0',
+  title: id,
+  description: 'Registry fixture',
+  register,
+})
+const lens = (id: string) => ({ id, title: id, barrel: 0, mode: 0 as const })
+test('a failed registration rolls back only its own contributions and closes its host', () => {
+  const registry = new PluginRegistry()
+  let leaked!: PluginHost
+  assert.ok(
+    registry.install(
+      plugin('good', (host) => {
+        host.lenses.register(lens('clean'))
+      }),
+    ),
+  )
+  assert.equal(
+    registry.install(
+      plugin('bad', (host) => {
+        leaked = host
+        host.lenses.register(lens('partial'))
+        host.lenses.register(lens('clean'))
+      }),
+    ),
+    false,
+  )
+  assert.throws(() => leaked.lenses.register(lens('late')), /closed/)
+  assert.equal(
+    registry.install(
+      plugin('throws', () => {
+        throw Error('boom')
+      }),
+    ),
+    false,
+  )
+  assert.deepEqual(
+    registry.lenses.list().map((x) => x.id),
+    ['clean'],
+  )
+  assert.deepEqual(
+    registry.errors.map((x) => [x.pluginId, x.phase]),
+    [
+      ['bad', 'register'],
+      ['throws', 'register'],
+    ],
+  )
+  assert.equal(
+    registry.install({ ...plugin('invalid', () => {}), apiVersion: 2 } as unknown as FormaPlugin),
+    false,
+  )
+  assert.equal(registry.list().length, 1)
+})
+
+test('failed mounts release the host root, failed updates quarantine the instance, cleanup runs once in reverse', () => {
+  const registry = new PluginRegistry(),
+    events: string[] = []
+  assert.ok(
+    registry.install(
+      plugin('fixtures', (host) => {
+        host.widgets.register({
+          id: 'fault',
+          title: 'Fault',
+          schema: z.object({}),
+          mount() {
+            throw Error('bad mount')
+          },
+        })
+        host.lenses.register(lens('working'))
+        return () => {
+          events.push('plugin')
+          throw Error('dispose bug')
+        }
+      }),
+    ),
+  )
+  const bad = registry.widgets.mount(
+    'fault',
+    (w) => w.mount({} as never),
+    () => events.push('detached'),
+  )
+  assert.equal(bad, undefined)
+  const other = registry.widgets.mount('fault', () => ({
+    dispose() {
+      events.push('other')
+    },
+  }))!
+  const test = registry.widgets.mount(
+    'fault',
+    (_, signal) => ({
+      update() {
+        throw Error('broken update')
+      },
+      dispose() {
+        assert.ok(signal.aborted)
+        events.push('fault')
+        throw Error('broken disposer')
+      },
+    }),
+    () => events.push('root'),
+  )!
+  test.call('update', (w) => w.update())
+  test.call('update', (w) => w.update())
+  test.dispose()
+  assert.equal(test.active, false)
+  assert.equal(other.active, true)
+  const good = registry.lenses.mount('working', () => ({
+    update() {
+      return 19
+    },
+    dispose() {
+      events.push('working')
+    },
+  }))!
+  assert.equal(
+    good.call('update', (w) => w.update()),
+    19,
+  )
+  assert.ok(registry.disable('fixtures'))
+  assert.deepEqual(events, ['detached', 'fault', 'root', 'plugin', 'working', 'other'])
+  assert.deepEqual(
+    registry.errors.map((x) => x.phase),
+    ['mount', 'update', 'dispose', 'dispose'],
+  )
+  assert.equal(registry.errors[1].extensionId, 'fault')
+  assert.equal(registry.widgets.list().length, 0)
+  assert.ok(registry.enable('fixtures'))
+  assert.ok(registry.uninstall('fixtures'))
+  assert.deepEqual(registry.list(), [])
+  assert.equal(good.active, false)
+  assert.equal(registry.lenses.list().length, 0)
+})
+
+test('disposing a registration revokes its mounts; re-enable cannot revive a late async result', async () => {
+  const registry = new PluginRegistry()
+  let release!: () => void
+  let unblock!: () => void
+  const wait = new Promise<void>((resolve) => {
+    unblock = resolve
+  })
+  registry.install(
+    plugin('async', (host) => {
+      const item = host.models.register({
+        id: 'local',
+        title: 'Local',
+        mode: 'device',
+        plan: async () => {
+          await wait
+          return 42
+        },
+      })
+      release = item.dispose
+    }),
+  )
+  const result = registry.models.run('local', (m, signal) => m.plan('anything', { signal }))
+  release()
+  release()
+  assert.equal(registry.models.get('local'), undefined)
+  assert.ok(registry.disable('async') && registry.enable('async'))
+  unblock()
+  await assert.rejects(result, { name: 'AbortError' })
+  assert.equal(await registry.models.run('local', (m, signal) => m.plan('anything', { signal })), 42)
+  registry.dispose()
+})

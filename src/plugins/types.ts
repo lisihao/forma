@@ -1,0 +1,120 @@
+import type * as THREE from 'three'
+import type { ZodType } from 'zod'
+import type { HabitatSpec, HabitatView } from '../composer/habitat'
+import type { TableInferenceOptions } from '../composer/table-inference'
+import type { EnvironmentFrame } from '../spatial/environment'
+import type { WorldCast } from '../spatial/world-figure'
+import type { FigureDaylight } from '../spatial/figure-daylight'
+
+export type PluginManifest = Readonly<{
+  id: string
+  apiVersion: 1
+  version: string
+  title: string
+  description: string
+}>
+export type Disposable = { dispose(): void }
+export type FormaPlugin = PluginManifest & { register(host: PluginHost): (() => void) | void }
+type Extension = { id: string; title: string }
+type ResourceOwner = { resources?: readonly string[] }
+type Desk = Readonly<{ x: number; z: number; top: number }>
+export type MountContext = {
+  root: THREE.Group
+  desk: Desk
+  request(): void
+  signal: AbortSignal
+}
+export type WidgetContext = MountContext & {
+  id: string
+  title: string
+  dispatch(action: string): void
+}
+export type WidgetPanelContext = Omit<WidgetContext, 'root'> & { root: HTMLElement }
+export type WidgetState<T = unknown> = { config: T; view: HabitatView }
+export type Instance<S> = Disposable & { update(state: S): void }
+export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
+  pick?(ray: THREE.Raycaster): string | undefined
+}
+export type WidgetExtension<T = unknown> = Extension &
+  ResourceOwner & {
+    schema: ZodType<T>
+    mount(ctx: WidgetContext): WidgetInstance<T>
+    render2d?(ctx: WidgetPanelContext): Instance<WidgetState<T>>
+    actions?: Readonly<Record<string, (config: T, now: number) => T>>
+    bindings?: Readonly<Record<string, (config: T) => number>>
+  }
+export type WorldContext = MountContext & {
+  view: HabitatView
+  furnish(options: { modern: boolean; lightmap?: string }): {
+    group: THREE.Group
+    room: THREE.Group
+    table: THREE.Group
+    garden: THREE.Group
+    balance: THREE.Group
+  }
+  lighting: {
+    sun: THREE.DirectionalLight
+    hemi: THREE.HemisphereLight
+    fill: THREE.DirectionalLight
+    lamp: THREE.PointLight
+    sky: THREE.Color
+    fog: THREE.Fog
+  }
+}
+export type WorldExtension = Extension &
+  ResourceOwner & {
+    scale: 'desk' | 'room' | 'world'
+    exposure?: number
+    reflection?: number
+    audio?: { air: number; profile: 'modern-studio' | 'jiangnan-study' }
+    mount(ctx: WorldContext): Instance<EnvironmentFrame>
+  }
+export type ActorContext = MountContext & {
+  camera: THREE.PerspectiveCamera
+  assets: WorldCast['assets']
+  daylight: FigureDaylight
+  error(message: string): void
+}
+export type ActorInstance = Instance<HabitatView> & {
+  head?(): THREE.Vector3 | undefined
+  pick?(ray: THREE.Raycaster): boolean
+  speak?(seconds: number): void
+  tick?(seconds: number): void
+  diagnostics?(): unknown
+}
+export type ActorExtension = Extension & ResourceOwner & { mount(ctx: ActorContext): ActorInstance }
+export type LensExtension = Extension & { mode: 0 | 1 | 2; barrel: number }
+export type ImportInput = { text: string; name?: string; mime?: string; bytes?: Uint8Array }
+export type ImporterExtension<T = unknown> = Extension & {
+  accept(input: ImportInput): boolean
+  infer(input: ImportInput, options?: TableInferenceOptions): T
+  shape(base: HabitatSpec, inference: T): unknown
+}
+export type ModelContext = {
+  signal: AbortSignal
+  device?: (prompt: string, signal: AbortSignal) => Promise<unknown>
+  usage?: (value: { input: number; output: number }) => void
+  settings?: Readonly<Record<string, string>>
+}
+export type ModelExtension = Extension & {
+  mode: 'offline' | 'device' | 'remote'
+  settings?: readonly { key: string; title: string; secret?: boolean; placeholder?: string }[]
+  plan(prompt: string, context: ModelContext): unknown | Promise<unknown>
+}
+export type Extensions = {
+  widgets: WidgetExtension
+  worlds: WorldExtension
+  actors: ActorExtension
+  importers: ImporterExtension
+  models: ModelExtension
+  lenses: LensExtension
+}
+export type Port = keyof Extensions
+export type PluginHost = {
+  readonly [P in Exclude<Port, 'widgets' | 'importers'>]: {
+    register(extension: Extensions[P]): Disposable
+  }
+} & {
+  readonly widgets: { register<T>(extension: WidgetExtension<T>): Disposable }
+  readonly importers: { register<T>(extension: ImporterExtension<T>): Disposable }
+}
