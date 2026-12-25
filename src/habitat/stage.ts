@@ -1,6 +1,10 @@
 import * as THREE from 'three'
-import { desk, type HabitatView, type WorldSkinId } from '../composer/habitat'
-import { worldSkins } from '../composer/world-skins'
+import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../composer/habitat'
+import { plugins } from '../plugins/catalog'
+import type { Mount } from '../plugins/registry'
+import type { ActorInstance, Instance } from '../plugins/types'
+import type { EnvironmentFrame } from '../spatial/environment'
+import { widgetSurface } from './widget-surface'
 import { habitatLights, readWorldResource } from '../composer/world-resources'
 import { createWorldAssetLoader, decodeImage, loadImageBatch } from '../studio/world-assets'
 import { unpackGeometry } from '../spatial/packed-geometry'
@@ -9,8 +13,6 @@ import { createBasisDecoder } from '../spatial/basis-texture'
 import { defaultCamera, displayScale, lensScale } from '../spatial/camera-profile'
 import { demandView } from '../spatial/demand-view'
 import { createWeather } from '../spatial/sky-weather'
-import { WorldFigures } from '../spatial/world-figure'
-import { createDesktopItems } from '../spatial/desktop-items'
 import { decodeVessel } from '../spatial/window-bay'
 import { createCourtyard } from '../spatial/courtyard'
 import { createPersimmonTree } from '../spatial/orchard'
@@ -21,6 +23,8 @@ import { installGestures } from './touch'
 
 type Hooks = {
   frame: () => void
+  widget: (id: string, action: string, pane?: number) => void
+  owner: (pane?: number) => object
   error: (text: string) => void
   orient: (radians: number) => void
   drop: (key: string, point?: [number, number] | boolean) => void
@@ -35,6 +39,7 @@ function furnish(
   view: HabitatView,
   assets: Awaited<ReturnType<typeof finishes>>,
   modern: boolean,
+  request: () => void,
   light?: THREE.Texture,
 ) {
   const interior = createHabitatInterior(view.projection.room, assets, modern)
@@ -42,7 +47,22 @@ function furnish(
       surfaces: assets.masonry,
       lighting: light ? (modern ? assets.gallery : assets.courtyard) : undefined,
     }),
-    items = createDesktopItems(modern, { walnut: assets.deskMaps.walnut, linen: assets.linen })
+    root = new THREE.Group()
+  const items = plugins.widgets.mount(
+    'desk-items',
+    (widget, signal) =>
+      widget.mount({
+        id: 'desk',
+        title: widget.title,
+        root,
+        signal,
+        desk,
+        request,
+        dispatch() {},
+        finish: { modern, scans: { walnut: assets.deskMaps.walnut, linen: assets.linen } },
+      }),
+    () => root.removeFromParent(),
+  )
   const { group, room, balance, surfaces } = interior
   if (light) {
     // The KTX alpha is contact AO. Reuse the lightmap sample for occlusion
@@ -75,7 +95,7 @@ function furnish(
       material.customProgramCacheKey = () => 'forma-indirect-contact-1'
     }
   }
-  group.add(garden.group, items.group)
+  group.add(garden.group, root)
   return {
     group,
     room,
@@ -85,7 +105,7 @@ function furnish(
     items,
     dispose() {
       garden.dispose()
-      items.dispose()
+      items?.dispose()
       interior.dispose()
     },
   }
@@ -93,7 +113,7 @@ function furnish(
 async function loadLighting(renderer: THREE.WebGLRenderer) {
   const maps = new Map<WorldSkinId, THREE.Texture>()
   if (new URLSearchParams(location.search).get('lightmap') === 'off') return maps
-  const names = Object.keys(habitatLights) as WorldSkinId[]
+  const names = Object.keys(habitatLights) as (keyof typeof habitatLights)[]
   const [decode, bytes] = await Promise.all([
     readWorldResource('/habitat/basis.wasm.gzip').then((wasm) => createBasisDecoder(renderer, wasm)),
     Promise.all(names.map((name) => readWorldResource(habitatLights[name]))),
@@ -230,12 +250,14 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const { assets, person, maps, stage } = await prepare()
   const { scene, camera, renderer } = stage
   const exterior = createWeather(scene, stage.atmosphere),
-    tree = createPersimmonTree(17, assets.bark),
-    cast = new THREE.Group()
+    tree = createPersimmonTree(17, assets.bark)
   const daylight = { center: new V(), radius: 2 }
-  const figures = new WorldFigures(cast, hooks.error, daylight)
+  let actor: Mount<ActorInstance> | undefined, actorId: string | undefined
+  const widgets = [0, 1].map((i) =>
+    widgetSurface(stage, (id, action) => hooks.widget(id, action, split ? i : undefined)),
+  )
   tree.group.position.set(4.34, -0.22, -1.51)
-  scene.add(tree.group, cast)
+  scene.add(tree.group)
   const ray = new THREE.Raycaster(),
     pointer = new THREE.Vector2()
   const target = new V()
@@ -243,10 +265,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     elevation = 0.335,
     zoom = 1,
     skin: WorldSkinId
-  let kit: ReturnType<typeof furnish>, single: RoomState
+  let kit: ReturnType<typeof furnish> | undefined, single: RoomState
+  let world: Mount<Instance<EnvironmentFrame>> | undefined
+  let modern = false,
+    lightmap: string | undefined
   let speechEnd = 0,
-    drag: Drag | undefined,
-    lastCharacter = ''
+    drag: Drag | undefined
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const originalShadow = exterior.sun.shadow
   type Split = {
@@ -310,7 +334,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   function screen(world: THREE.Vector3, pane?: Viewport) {
     const p = world.clone().project(camera)
     if (stage.optical()) {
-      const scale = displayScale(p.x, p.y)
+      const scale = displayScale(p.x, p.y, stage.lensBarrel())
       p.x *= scale
       p.y *= scale
     }
@@ -329,23 +353,29 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     points.pan = screen(room.pan, pane)
     points.desk = screen(new V(3.06, desk.top + 0.01, 3.09), pane)
     points.player = screen(new V(desk.x + 1.27, desk.top + 0.068, desk.z - 0.49), pane)
-    const head = figures.characters()[0]?.head
-    if (head) points.host = screen(new V(head.x, head.y - 0.18, head.z), pane)
+    for (const [key, at] of widgets[index].centers()) points[key] = screen(at, pane)
+    const head = actor?.call('head', (a) => a.head?.())
+    if (head) points.host = screen(head, pane)
     return points
   }
   let placed: RoomState | undefined
   function placeItems(room: RoomState) {
-    kit.items.update(room.labels)
-    kit.items.place(room.shown, room.view.links, desk.top, room.frame.lampGlow)
+    if (!kit) return
+    kit.balance.group.visible = !widgetOnly(room.view.spec)
+    kit.items?.call('update', (widget) =>
+      widget.update({ view: room.view, config: {}, poses: room.shown, frame: room.frame }),
+    )
     placed = room
   }
   function applyRoom(room: RoomState) {
     const frame = room.frame
-    kit.balance.set(frame.scaleTilt, frame.lampGlow)
+    kit?.balance.set(frame.scaleTilt, frame.lampGlow)
     placeItems(room)
     tree.set(frame.fruitCount, frame.weather)
-    kit.garden.set(frame.weather)
-    exterior.set(frame, worldSkins[skin].modern, room.rainPhase)
+    kit?.garden.set(frame.weather)
+    tree.group.visible = !!kit?.garden.group.visible
+    exterior.set(frame, modern, room.rainPhase)
+    world?.call('update', (w) => w.update({ ...frame }))
     if (room.dirtyShadow) {
       room.dirtyShadow = false
       stage.shadow()
@@ -357,6 +387,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (!full) return
     exterior.sun.shadow = index ? split.otherShadow : originalShadow
     split.rail.place(camera, yaw, elevation, 1 - Math.abs(split.position))
+    widgets.forEach((layer, i) => layer.visible(index === i))
     applyRoom(split.rooms[index])
   }
   function finishSplit() {
@@ -366,6 +397,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     exterior.sun.shadow = originalShadow
     split.otherShadow.dispose()
     split = undefined
+    widgets[0].visible(true)
+    widgets[1].clear()
     placed = undefined
     single.dirtyShadow = true
     pose()
@@ -414,14 +447,14 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (split) {
       split.rooms.forEach((room, i) => {
         if (!room.shown.size || room.moving || drag)
-          room.advance(now, kit.balance, drag?.index === i ? drag : undefined)
+          room.advance(now, kit?.balance, drag?.index === i ? drag : undefined)
       })
     } else if (!single.shown.size || single.moving || drag || single.dirtyShadow || placed !== single) {
-      single.advance(now, kit.balance, drag)
+      single.advance(now, kit?.balance, drag)
       applyRoom(single)
     }
     if (speechEnd) {
-      figures.tick(now / 1000, camera.position)
+      actor?.call('tick', (a) => a.tick?.(now / 1000))
       if (now >= speechEnd) speechEnd = 0
     }
     return moving()
@@ -432,39 +465,106 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     pair?: { views: [HabitatView, HabitatView]; active: number },
     adopted?: number,
   ) {
-    const style = worldSkins[nextSkin]
-    stage.setCamera(next.spec.meta.camera ?? defaultCamera)
-    const switched = skin !== nextSkin
+    const style = plugins.worlds.get(nextSkin) ?? plugins.worlds.list()[0]
+    const lens =
+      plugins.lenses.get(next.spec.meta.camera ?? defaultCamera) ?? plugins.lenses.get(defaultCamera)
+    if (lens) stage.setCamera(lens.id, lens)
+    const switched = skin !== style.id || !world?.active
     if (split && (split.motion.kind === 'closing' || switched)) finishSplit()
     if (switched) {
-      kit?.dispose()
-      skin = nextSkin
+      world?.dispose()
+      skin = style.id
+      modern = false
+      lightmap = undefined
       const room = next.projection.room
       daylight.center.set(room.w * 0.5, room.enclosure!.height * 0.6, 0)
-      kit = furnish(next, assets, style.modern, maps.get(skin))
-      stage.setupEnvironment(kit.room.group, next.projection.room.w, next.projection.room.d)
-      kit.group.add(kit.room.group)
-      scene.add(kit.group)
-      scene.environmentIntensity = style.reflection
-      renderer.toneMappingExposure = style.exposure
-      stage.watchCasters(kit.group)
+      const root = new THREE.Group()
+      scene.add(root)
+      world = plugins.worlds.mount(
+        skin,
+        (definition, signal) =>
+          definition.mount({
+            root,
+            desk,
+            view: structuredClone(next),
+            signal,
+            request: () => {
+              if (!signal.aborted) stage.request()
+            },
+            lighting: exterior.lighting,
+            atmosphere: stage.atmosphere,
+            furnish(options) {
+              if (kit || signal.aborted) throw Error('World already furnished or detached')
+              modern = options.modern
+              lightmap = options.lightmap
+              kit = furnish(
+                next,
+                assets,
+                modern,
+                stage.request,
+                lightmap ? maps.get(lightmap) : undefined,
+              )
+              stage.setupEnvironment(kit.room.group, room.w, room.d)
+              if (!kit.room.group.parent) kit.group.add(kit.room.group)
+              root.add(kit.group)
+              return {
+                group: kit.group,
+                room: kit.room.group,
+                table: kit.table.group,
+                balance: kit.balance.group,
+                garden: kit.garden.group,
+              }
+            },
+          }),
+        () => {
+          root.removeFromParent()
+          kit?.dispose()
+          kit = undefined
+        },
+      )
+      scene.environmentIntensity = style.reflection ?? 0.5
+      renderer.toneMappingExposure = style.exposure ?? 1
+      stage.watchCasters(root)
       single = new RoomState(next)
     }
-    const characterKey = JSON.stringify([next.guide.name, next.guide.pose])
-    if (lastCharacter !== characterKey) {
-      figures.update(
-        next.projection,
-        { specs: [next.guide], states: next.characters, assets: person, worldId: person },
-        camera.position,
-        performance.now() / 1000,
+    const nextActor = next.spec.character.actor ?? 'lin'
+    const actorChanged = actorId !== nextActor || !actor?.active
+    if (actorChanged) {
+      actor?.dispose()
+      actorId = nextActor
+      const root = new THREE.Group()
+      scene.add(root)
+      actor = plugins.actors.mount(
+        nextActor,
+        (definition, signal) =>
+          definition.mount({
+            root,
+            desk,
+            signal,
+            request: () => {
+              if (!signal.aborted) stage.request()
+            },
+            assets: person,
+            camera,
+            daylight,
+            error: hooks.error,
+          }),
+        () => root.removeFromParent(),
       )
-      lastCharacter = characterKey
-      stage.watchCasters(cast)
+      actor?.call('update', (a) => a.update(structuredClone(next)))
+      stage.watchCasters(root)
+    } else actor?.call('update', (a) => a.update(structuredClone(next)))
+    const primary = widgets[0].sync(pair?.views[0] ?? next, hooks.owner(pair ? 0 : undefined))
+    const secondary = pair ? widgets[1].sync(pair.views[1], hooks.owner(1)) : false
+    if (!pair) {
+      widgets[0].visible(true)
+      widgets[1].clear()
     }
-    let changed = switched
+    if (primary || secondary || actorChanged) stage.shadow()
+    let changed = switched || primary || secondary || actorChanged
     if (pair) {
       if (!split) {
-        const rail = portalFrame(kit.room.oak)
+        const rail = portalFrame(kit?.room.oak)
         scene.add(rail.mesh)
         const otherShadow = originalShadow.clone()
         // The second shadow covers only a half-screen. Neither shadow is
@@ -492,7 +592,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         split.active = pair.active
         split.rooms.forEach((room, i) => {
           if (room.show(pair.views[i], reduced, !!drag && drag.index === i)) {
-            if (!room.moving) room.advance(performance.now(), kit.balance)
+            if (!room.moving) room.advance(performance.now(), kit?.balance)
             changed = true
           }
         })
@@ -531,12 +631,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       (2 * (x - r.left - (pane?.x ?? 0))) / (pane?.width ?? r.width) - 1,
       1 - (2 * (y - r.top - (pane?.y ?? 0))) / (pane?.height ?? r.height),
     )
-    if (stage.optical()) pointer.multiplyScalar(lensScale(pointer.x, pointer.y))
+    if (stage.optical()) pointer.multiplyScalar(lensScale(pointer.x, pointer.y, stage.lensBarrel()))
     ray.setFromCamera(pointer, camera)
   }
   let hoverPane: number | undefined
   function pick(x: number, y: number, press = false) {
-    if (!kit) return
+    if (!single) return
     const index = indexAt(x, y)
     if (index < 0) return
     // Adoption is already atomic. Until the visual collapse finishes, the
@@ -545,13 +645,15 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     hoverPane = split ? index : undefined
     if (split && press && index !== split.active) hooks.select(index)
     const room = split?.rooms[index] ?? single
-    if (!room.shown.size) return
     if (placed !== room) placeItems(room)
     point(x, y, index)
-    const tile = ray.intersectObject(kit.items.mesh, false)[0]
-    if (tile?.instanceId !== undefined) return kit.items.at(tile.instanceId)
+    const picked = widgets[index].pick(ray)
+    if (picked) return picked
+    if (actor?.call('pick', (a) => a.pick?.(ray))) return 'host'
+    if (!kit || !room.shown.size) return
+    const tile = kit.items?.call('pick', (widget) => widget.pick?.(ray))
+    if (tile) return tile
     if (ray.intersectObject(kit.table.phonograph, false).length) return 'player'
-    if (ray.intersectObjects(figures.meshes(), false).length) return 'host'
   }
   function local(x: number, y: number, height: number, index: number) {
     point(x, y, index)
@@ -560,7 +662,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   function animateSpeech() {
     if (!single || reduced) return
     const now = performance.now()
-    figures.speak('host', now / 1000, 1)
+    actor?.call('speak', (a) => a.speak?.(now / 1000))
     began ??= now
     speechEnd = now + 990
     stage.request()
@@ -601,7 +703,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     drag = undefined
     hooks.dragging()
     if (split) {
-      for (const room of split.rooms) room.advance(performance.now(), kit.balance)
+      for (const room of split.rooms) room.advance(performance.now(), kit?.balance)
     } else placed = undefined
     stage.request()
   }
@@ -647,6 +749,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         return
       }
       try {
+        if (key.startsWith('widget:')) {
+          const [, id, action] = key.split(':')
+          if (!moved) hooks.widget(id, action, split?.active)
+          return
+        }
         const index = indexAt(x, y)
         if (split && split.motion.kind !== 'closing' && moved && index !== split.active) {
           if (index < 0 || !hooks.transfer(split.active, key)) release()
@@ -713,12 +820,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
           : 'RGBA8'
   function metrics() {
     const live = stage.metrics()
-    const light = maps.get(skin)
+    const light = lightmap ? maps.get(lightmap) : undefined
     if (light) live.renderer += ' · ' + format(light)
     return live
   }
   return {
     show,
+    suspendWidgets: () => widgets.forEach((layer) => layer.clear()),
     opticsAvailable: !!stage.atmosphere,
     metrics,
     coords,
@@ -731,17 +839,18 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     finishSplit,
     home: () => orbit(0, 0.335, 1),
     diagnostics: () => {
-      const light = maps.get(skin)
+      const light = lightmap ? maps.get(lightmap) : undefined
       return {
-        lighting: light
-          ? {
-              format: format(light),
-              courtyard: [kit.garden.atlas.size, Math.ceil(kit.garden.atlas.height / 64) * 64],
-              size: light.mipmaps![0].width,
-              mipLevels: light.mipmaps!.length,
-              channel: light.channel,
-            }
-          : null,
+        lighting:
+          light && kit
+            ? {
+                format: format(light),
+                courtyard: [kit.garden.atlas.size, Math.ceil(kit.garden.atlas.height / 64) * 64],
+                size: light.mipmaps![0].width,
+                mipLevels: light.mipmaps!.length,
+                channel: light.channel,
+              }
+            : null,
         metrics: metrics(),
         coords: coords(),
         lens: !!stage.atmosphere,
@@ -764,7 +873,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         zoom,
         settledMs,
         animated: moving(),
-        guide: figures.characters()[0],
+        guide: actor?.call('diagnostics', (a) => a.diagnostics?.()),
         tilt: selected().tilt,
       }
     },
@@ -772,10 +881,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       observer.disconnect()
       gestures()
       finishSplit()
-      kit?.dispose()
+      widgets.forEach((layer) => layer.clear())
+      actor?.dispose()
+      world?.dispose()
       for (const map of maps.values()) map.dispose()
       tree.dispose()
-      figures.clear()
       loader.dispose()
       exterior.dispose()
       assets.dispose()

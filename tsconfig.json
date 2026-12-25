@@ -14,5 +14,5 @@
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "tests", "vite.config.ts", "examples", "tools"]
+  "include": ["src", "tests", "vite.config.ts", "examples", "tools", "plugins"]
 }

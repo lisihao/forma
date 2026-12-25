@@ -21,6 +21,7 @@ const mountable = common.extend({
     .array(z.string().regex(/^\/(?:habitat|objects|plugins)\/(?!.*\.\.)[\w./-]+$/))
     .optional(),
 })
+const gain = z.number().min(0).max(1)
 const contracts = {
   lenses: common.extend({
     mode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
@@ -33,14 +34,18 @@ const contracts = {
     reflection: z.number().nonnegative().optional(),
     audio: z
       .strictObject({
-        profile: z.enum(['jiangnan-study', 'modern-studio']),
-        air: z.number().min(0).max(1),
+        rain: gain,
+        birds: gain,
+        wind: gain,
+        air: gain,
       })
       .optional(),
   }),
   widgets: mountable.extend({
     schema: z.custom<z.ZodType>((value) => value instanceof z.ZodType),
     render2d: callable.optional(),
+    hint: label.optional(),
+    summary: callable.optional(),
     actions: z.record(extensionId, callable).optional(),
     bindings: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/), callable).optional(),
   }),
@@ -68,8 +73,10 @@ export type PluginError = {
   extensionId?: string
 }
 type Report = (phase: string, error: unknown, port?: Port, extensionId?: string) => void
-type Feature = { port: Port; id: string; title: string; scale?: string }
+type Feature = { port: Port; id: string; title: string; scale?: string; resources?: readonly string[] }
+type WidgetCodec = Pick<Extensions['widgets'], 'schema' | 'bindings'>
 type Installed = {
+  codecs?: Map<string, WidgetCodec>
   manifest: PluginManifest
   plugin: FormaPlugin
   builtin: boolean
@@ -201,13 +208,16 @@ class ExtensionPort<P extends Port> {
     if (this.entries.has(id)) throw Error('Duplicate ' + this.name + ' extension: ' + id)
     const fail: Report = (phase, error) => report(phase, error, this.name, id)
     const lifetime = new Lifetime(fail)
-    const definition: Extensions[P] = { ...value }
+    const definition = parsed as unknown as Extensions[P]
     Object.freeze(definition)
     this.entries.set(id, { definition, lifetime, report: fail })
     const feature: Feature = {
       port: this.name,
       id,
       title,
+      ...('resources' in value && value.resources
+        ? { resources: Object.freeze([...value.resources]) }
+        : {}),
       ...(this.name === 'worlds' ? { scale: (value as Extensions['worlds']).scale } : {}),
     }
     features.push(feature)
@@ -251,6 +261,30 @@ export class PluginRegistry implements Disposable {
       extensions: features.map((f) => ({ ...f })),
     }))
   }
+  resources() {
+    // Include hot-disabled plugins because an offline player can enable them.
+    return [
+      ...new Set(
+        [...this.installed.values()].flatMap((x) => x.features.flatMap((f) => f.resources ?? [])),
+      ),
+    ]
+  }
+  // Disabled modules keep only the pure declaration codecs needed to edit,
+  // undo and export their saved documents. Uninstall removes these as well.
+  knows(port: Port, id: string) {
+    if (this[port].get(id)) return true
+    return [...this.installed.values()].some(
+      (x) => x.phase === 'disabled' && x.features.some((f) => f.port === port && f.id === id),
+    )
+  }
+  widgetCodec(id: string): WidgetCodec | undefined {
+    const live = this.widgets.get(id)
+    if (live) return live
+    for (const record of this.installed.values()) {
+      const codec = record.codecs?.get(id)
+      if (codec) return codec
+    }
+  }
   install(plugin: FormaPlugin, options: { builtin?: boolean } = {}): boolean {
     let id = 'unknown'
     try {
@@ -285,6 +319,13 @@ export class PluginRegistry implements Disposable {
       register: (value: Extensions[P]) => {
         if (item.phase !== 'registering' || lifetime.controller.signal.aborted)
           throw Error('Registration is closed')
+        for (const other of this.installed.values())
+          if (
+            other !== item &&
+            other.phase === 'disabled' &&
+            other.features.some((f) => f.port === port.name && f.id === value.id)
+          )
+            throw Error('Extension id reserved by a disabled plugin: ' + value.id)
         return port[contribute](value, lifetime, report, features)
       },
     })
@@ -303,6 +344,7 @@ export class PluginRegistry implements Disposable {
           throw Error('register must return a cleanup function or void')
         lifetime.track(cleanup)
       }
+      item.codecs = undefined
       item.lifetime = lifetime
       item.features = features
       item.phase = 'enabled'
@@ -318,6 +360,12 @@ export class PluginRegistry implements Disposable {
     const item = this.installed.get(id)
     if (!item || item.phase !== 'enabled') return false
     item.phase = 'disposing'
+    item.codecs = new Map()
+    for (const feature of item.features) {
+      if (feature.port !== 'widgets') continue
+      const { schema, bindings } = this.widgets.get(feature.id)!
+      item.codecs.set(feature.id, { schema, bindings })
+    }
     item.features = item.features.slice()
     item.lifetime?.dispose()
     item.lifetime = undefined

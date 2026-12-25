@@ -1062,3 +1062,88 @@ dialog::backdrop {
     gap: 4px;
   }
 }
+
+/* Match the inspector's type and margins. The single flexible column holds
+   the contribution name, the remaining columns always fit their actions. */
+#plugins {
+  color: var(--accent);
+  background: var(--pale);
+  padding-inline: 13px;
+  font-size: 14px;
+}
+#plugin-list h3,
+.plugin-row,
+#widget-panel section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#plugin-list h3 {
+  justify-content: space-between;
+  margin: 18px 0 6px;
+}
+#plugin-list h3 span {
+  font-weight: 400;
+}
+.plugin-row {
+  border-bottom: 1px solid var(--rule);
+  min-height: 54px;
+  padding: 7px 0;
+}
+.plugin-row > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plugin-row > div span {
+  display: block;
+  font-size: 12px;
+}
+.plugin-row strong {
+  font-weight: 550;
+}
+.plugin-row > button {
+  padding: 0 10px;
+  font-size: 13px;
+  flex: none;
+  color: var(--accent);
+}
+.plugin-row [role='switch'] {
+  background: var(--pale);
+  color: var(--muted);
+}
+.plugin-row [aria-checked='true'] {
+  color: var(--accent);
+  background: var(--positive);
+}
+.plugin-row > button:hover:not(:disabled),
+#plugins:hover {
+  background: var(--hover);
+}
+#widget-panel section {
+  padding: 16px 0;
+  margin-top: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-block: 1px solid var(--rule);
+}
+@media (max-width: 700px) {
+  .plugin-row > button {
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+}
+.model-settings:not(:empty) {
+  display: grid;
+  gap: 10px;
+}
+.model-settings label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.model-settings input {
+  color: var(--ink);
+  min-height: 40px;
+}

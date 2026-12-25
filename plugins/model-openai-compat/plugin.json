@@ -1,0 +1,7 @@
+{
+  "id": "model-openai-compat",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "title": "OpenAI 兼容模型",
+  "description": "Connect to a user-selected OpenAI compatible chat endpoint."
+}

@@ -17,6 +17,7 @@ import {
   Sun,
   ChevronsUpDown,
 } from 'lucide'
+import { optionalExamples } from '../../examples/habitat/optional'
 import personal from '../../examples/habitat/personal-study.json'
 import sprint from '../../examples/habitat/sprint-board.json'
 import cafe from '../../examples/habitat/cafe-day.json'
@@ -35,13 +36,23 @@ import {
 } from '../studio/controls'
 import {
   editHabitat,
+  dispatchWidget,
   changeTask,
   includeEntry,
   openHabitat,
   saveHabitat,
 } from '../composer/habitat-session'
-import { measureOf, readHabitat, type HabitatView } from '../composer/habitat'
-import { worldSkins } from '../composer/world-skins'
+import {
+  habitatSchema,
+  measureOf,
+  readHabitat,
+  widgetOnly,
+  widgetConfig,
+  type HabitatView,
+} from '../composer/habitat'
+import { plugins } from '../plugins/catalog'
+import { widgetSurface } from './widget-surface'
+import { pluginPanel } from './plugin-panel'
 import {
   packageHabitatWithResources,
   estimateHabitatBytes,
@@ -70,21 +81,38 @@ function embeddedTemplate() {
 }
 const offline = embedded ? embeddedTemplate() : undefined
 const initial = openHabitat(embedded ? JSON.parse(embedded.textContent ?? 'null') : personal)
-const examples = [personal, studio, sprint, cafe]
+const examples = [
+  personal,
+  studio,
+  sprint,
+  cafe,
+  ...optionalExamples.filter((spec) => habitatSchema.safeParse(spec).success),
+]
 const tabs = ['domain', 'example', 'sprint', 'cafe']
 const initialMeta = readHabitat(initial.session.current).spec.meta
 const slot = examples.findIndex((e) => e.meta.id === initialMeta.id)
 let worlds = examples.map((v, i) => {
   const opened = i === slot ? initial : openHabitat(v)
-  return { ...opened, defaultSkin: readHabitat(opened.session.current).spec.meta.skin }
+  return {
+    ...opened,
+    firstSkin: opened.skin,
+    defaultSkin: readHabitat(opened.session.current).spec.meta.skin,
+  }
 })
-if (slot < 0) worlds.push({ ...initial, defaultSkin: initialMeta.skin })
+if (slot < 0) worlds.push({ ...initial, firstSkin: initial.skin, defaultSkin: initialMeta.skin })
 let domain = slot < 0 ? worlds.length - 1 : slot
 let future: PortalPair | undefined
 const world = () => worlds[domain]
 const current = () => future?.session ?? world().session
-const skinInView = () =>
-  view.spec.meta.skin !== world().defaultSkin ? view.spec.meta.skin : world().skin
+function skinInView() {
+  const id = view.spec.meta.skin !== world().defaultSkin ? view.spec.meta.skin : world().skin
+  return plugins.worlds.get(id)?.id ?? plugins.worlds.list()[0].id
+}
+function nextWorld() {
+  const first = world().firstSkin
+  const choices = plugins.worlds.list().sort((a, b) => Number(b.id === first) - Number(a.id === first))
+  return choices[(choices.findIndex((w) => w.id === skinInView()) + 1) % choices.length]
+}
 const audio = createHabitatAudio({
   async recordings() {
     const [rain, birds, wind] = await Promise.all([
@@ -101,6 +129,36 @@ let stage: HabitatStage | undefined,
 let view: HabitatView, integrity: number | undefined
 const canvas = byId<HTMLCanvasElement>('scene')
 const table = createTable(current, refresh)
+function widgetAction(id: string, action: string, pane?: number) {
+  const session = pane === undefined ? current() : future?.fork.branches[pane]?.session
+  if (!session || session.status !== 'idle') return
+  try {
+    dispatchWidget(session, id, action)
+    refresh()
+  } catch (error) {
+    report(error)
+  }
+}
+const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
+const inventory = pluginPanel(
+  refresh,
+  changeSkin,
+  (id) => {
+    editHabitat(current(), (d) => {
+      d.meta.camera = id
+    })
+    refresh()
+  },
+  (type) => {
+    editHabitat(current(), (d) => {
+      const widgets = (d.widgets ??= [])
+      let i = 1
+      while (widgets.some((w) => w.id === 'widget' + i)) i++
+      widgets.push({ type, id: 'widget' + i })
+    })
+    refresh()
+  },
+)
 const inspector = createInspector(current, refresh, () => stage?.metrics())
 const law = createLawDialog(refresh)
 type ReturnPoint = {
@@ -150,7 +208,7 @@ const tour = installTour({
     clearDemo()
     worlds = examples.map((v) => {
       const opened = openHabitat(v)
-      return { ...opened, defaultSkin: opened.skin }
+      return { ...opened, firstSkin: opened.skin, defaultSkin: opened.skin }
     })
     domain = 0
     integrity = undefined
@@ -189,8 +247,17 @@ function on(id: string, run: () => unknown) {
 }
 function audioScene() {
   const { rain, birds, wind } = view.environment,
-    skin = skinInView()
-  audio.set({ enabled: sound, skin, rain, birds, wind: wind || worldSkins[skin].air })
+    mix = plugins.worlds.get(skinInView())?.audio
+  audio.set(
+    {
+      enabled: sound,
+      skin: skinInView(),
+      rain,
+      birds,
+      wind: wind || mix?.air || 0,
+    },
+    mix ?? { rain: 0, birds: 0, wind: 0 },
+  )
   btn('audio').setAttribute('aria-pressed', String(sound))
   btn('audio').replaceChildren(icon(sound ? Volume2 : VolumeX))
   btn('audio').title = sound ? '关闭空间音频' : '开启空间音频'
@@ -247,9 +314,14 @@ function renderView(adopted?: number) {
   byId('ledger').hidden = space
   byId('room').hidden = !space
   btn('toggle-view').hidden = !space
-  if (space)
+  if (space) {
+    widgetPanel.clear()
     stage?.show(view, skinInView(), future && { views: future.views, active: future.index }, adopted)
-  else table(view)
+  } else {
+    stage?.suspendWidgets()
+    widgetPanel.sync(view, current())
+    table(view)
+  }
 }
 function refresh(adopted?: number) {
   const session = current(),
@@ -263,12 +335,13 @@ function refresh(adopted?: number) {
     world().skin = spec.meta.skin
   }
   const skin = skinInView()
-  const name = worldSkins[skin].title
-  const camera = spec.meta.camera ?? defaultCamera
+  const name = plugins.worlds.get(skin)!.title
+  const lens =
+    plugins.lenses.get(spec.meta.camera ?? defaultCamera) ?? plugins.lenses.get(defaultCamera)!
+  const camera = lens.id
   const available = !stage || stage.opticsAvailable
   btn('camera').disabled = !ready || !available || !!future
-  btn('camera').textContent =
-    camera === 'clean' || !available ? '标准 3D' : camera === 'cinema' ? '电影镜头' : '实拍镜头'
+  btn('camera').textContent = available ? lens.title : '标准 3D'
   btn('camera').title = available
     ? camera === 'clean'
       ? '切换到实拍镜头'
@@ -298,8 +371,7 @@ function refresh(adopted?: number) {
   for (const id of ['skin', 'table', 'space', 'enter', 'toggle-view'])
     btn(id).disabled = !ready || !!future
   byId('ledger').inert = !ready
-  btn('skin').title =
-    '换世到' + worldSkins[skin === 'jiangnan-study' ? 'modern-studio' : 'jiangnan-study'].title
+  btn('skin').title = '换世到' + nextWorld().title
   btn('skin').replaceChildren(
     icon(environment.weather ? Sun : CloudRain, 17),
     el('span', name),
@@ -323,13 +395,35 @@ function refresh(adopted?: number) {
   ]
   if (labels.income) summary.push(el('span', labels.surplus + ' ' + amountText(view, facts.surplus)))
   else summary.unshift(el('span', labels.budget + ' ' + amountText(view, facts.budget)))
+  if (widgetOnly(spec)) {
+    summary.length = 0
+    for (const w of spec.widgets ?? []) {
+      const widget = plugins.widgets.get(w.type)
+      if (!widget) continue
+      try {
+        const status = plugins.widgets.invoke(
+          w.type,
+          (ext) => ext.summary?.(widgetConfig(w)),
+          'summary',
+        )
+        if (typeof status === 'string')
+          summary.push(el('span', (w.title ?? widget.title) + ' ' + status))
+      } catch {
+        /* The registry displays the isolated error. */
+      }
+    }
+    summary.push(el('span', '已完成 ' + facts.completed + ' / ' + facts.totalTasks))
+  }
   summary.push(el('span', labels.tasks + ' ' + facts.pending))
   byId('numbers').replaceChildren(...summary)
   audioScene()
   renderFutures()
   renderView(adopted)
   inspector.render(view)
-  if (inspector.open()) estimateExport()
+  if (inspector.open()) {
+    inventory.render(view, skin, ready && !future)
+    estimateExport()
+  }
   if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
 }
 function showMode(next: typeof mode) {
@@ -379,12 +473,12 @@ function switchDomain(index: number) {
   byId('integrity').textContent = ''
   refresh()
 }
-function changeSkin() {
+function changeSkin(target = nextWorld().id) {
   const session = current()
   const before = JSON.stringify(session.workspaceSnapshot())
   const app = JSON.stringify(session.save())
   const old = world().skin
-  world().skin = old === 'jiangnan-study' ? 'modern-studio' : 'jiangnan-study'
+  world().skin = target
   refresh()
   if (
     before !== JSON.stringify(session.workspaceSnapshot()) ||
@@ -428,7 +522,7 @@ async function estimateExport() {
     if (playerBytes === undefined) playerBytes = habitatRuntimeBytes(await templateHtml())
     if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
       return
-    const size = estimateHabitatBytes(playerBytes, saveHabitat(s, world().skin))
+    const size = estimateHabitatBytes(playerBytes, saveHabitat(s, skinInView()))
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
     output.title = size.toLocaleString('en-US') + ' B'
@@ -439,7 +533,7 @@ async function estimateExport() {
 async function exportApp() {
   const s = current(),
     rev = s.revision,
-    skin = world().skin,
+    skin = skinInView(),
     snapshot = saveHabitat(s, skin)
   const name = view.spec.meta.title.replace(/[\\/:*?"<>|]/g, '_')
   const target = btn('export')
@@ -447,7 +541,7 @@ async function exportApp() {
   target.setAttribute('aria-busy', 'true')
   try {
     const html = await packageHabitatWithResources(snapshot, await templateHtml())
-    if (current() !== s || s.revision !== rev || skin !== world().skin || s.status !== 'idle')
+    if (current() !== s || s.revision !== rev || skin !== skinInView() || s.status !== 'idle')
       throw Error('数据已更改，请重新导出')
     const a = el('a'),
       blob = new Blob([html], { type: 'text/html;charset=utf-8' })
@@ -492,20 +586,28 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
     else if (title) hintTimer = setTimeout(() => hover(), 3200)
     return
   }
-  const text = entry
-    ? entry.name +
-      ' ' +
-      amountText(shown, entry.amount) +
-      (entry.included ? '，点击移出' : '，点击计入')
-    : task
-      ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
-      : key === 'player'
-        ? btn('audio').title
-        : key === 'host'
-          ? view.guide.name
-          : key === 'budget'
-            ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
-            : ''
+  const widget = key?.startsWith('widget:')
+    ? shown.spec.widgets?.find((w) => w.id === key.split(':')[1])
+    : undefined
+  const text = widget
+    ? (plugins.widgets.get(widget.type)?.hint ??
+      widget.title ??
+      plugins.widgets.get(widget.type)?.title ??
+      '控件')
+    : entry
+      ? entry.name +
+        ' ' +
+        amountText(shown, entry.amount) +
+        (entry.included ? '，点击移出' : '，点击计入')
+      : task
+        ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
+        : key === 'player'
+          ? btn('audio').title
+          : key === 'host'
+            ? view.guide.name
+            : key === 'budget'
+              ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
+              : ''
   tip.hidden = !text
   tip.textContent = text
 }
@@ -644,6 +746,9 @@ async function start() {
       tour.updateMeter()
     },
     error: report,
+    widget: widgetAction,
+    owner: (pane) =>
+      pane === undefined ? current() : (future?.fork.branches[pane].session ?? current()),
     orient: audio.orient,
     hover,
     drop,
@@ -661,7 +766,6 @@ async function start() {
       else layer.dataset.target = String(to)
     },
   })
-  stage.show(view, world().skin)
   refresh()
   if (new URLSearchParams(location.search).has('diagnostics')) {
     Object.defineProperty(window, '__habitat', {
@@ -670,6 +774,8 @@ async function start() {
           live = readHabitat(s.current)
         return {
           mode,
+          plugins: plugins.list(),
+          pluginErrors: plugins.errors,
           domain,
           integrity,
           status: s.status,
@@ -695,7 +801,9 @@ async function start() {
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
       tour.interrupt()
+      widgetPanel.clear()
       stage?.dispose()
+      plugins.dispose()
       audio.dispose()
     }
   })

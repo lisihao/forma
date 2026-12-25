@@ -463,7 +463,11 @@ export function validateDefinition(def: Definition) {
   )
     throw Error('测量、常数、状态和引用必须使用不同的有效字段名')
   customUnits(def)
-  if (def.environmentBindings) assertEnvironmentBindings(def.environmentBindings)
+  if (def.environmentBindings)
+    assertEnvironmentBindings(
+      def.environmentBindings,
+      Object.keys(def.states ?? {}).filter((k) => (def.states![k].unit ?? 'scalar') === 'scalar'),
+    )
   for (const [name, state] of Object.entries(def.states ?? {})) {
     if (state.min > state.max || state.value < state.min || state.value > state.max)
       throw Error('命名状态初值超出声明范围 · ' + name)

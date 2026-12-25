@@ -1,3 +1,4 @@
+import { plugins } from '../plugins/runtime'
 /** Only these developer-registered meshes can be loaded into a portable app.
  * Keep earlier revisions available to saved projects. */
 export const meshes = Object.freeze({
@@ -57,8 +58,14 @@ export const worldResourcePaths = Object.freeze([
   ...habitatPaths,
 ] as const)
 
+export function habitatResourcePaths(): readonly string[] {
+  return [...new Set([...habitatPaths, ...plugins.resources()])]
+}
 export function assertWorldResource(path: string): void {
-  if (typeof path !== 'string' || !worldResourcePaths.some((entry) => entry === path))
+  if (
+    typeof path !== 'string' ||
+    (!worldResourcePaths.some((entry) => entry === path) && !plugins.resources().includes(path))
+  )
     throw Error('不支持的本机资源：' + String(path))
 }
 

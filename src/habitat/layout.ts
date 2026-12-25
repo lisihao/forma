@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { desk, measureOf, type HabitatView } from '../composer/habitat'
+import { desk } from '../spatial/desk'
+import { widgetOnly, measureOf, type HabitatView } from '../composer/habitat'
 import { type DesktopItem, rest, type Rest } from '../spatial/desktop-items'
 
 export const balanceOrigin = new THREE.Vector3(desk.x - 0.69, desk.top, desk.z - 0.19)
@@ -9,7 +10,7 @@ export function amountText(v: HabitatView, n: number) {
   return ['¥', '$', '€', '£'].includes(unit) ? unit + formatted : formatted + ' ' + unit
 }
 export function desktopLabels(v: HabitatView): DesktopItem[] {
-  return [
+  const labels: DesktopItem[] = [
     ...v.ledger.map((l) => ({
       kind: 'tile' as const,
       key: 'entry/' + l.id,
@@ -35,6 +36,8 @@ export function desktopLabels(v: HabitatView): DesktopItem[] {
       marked: false,
     },
   ]
+  if (widgetOnly(v.spec)) labels.pop()
+  return labels
 }
 /** Every entry owns a physical tile. The active expense is on the tray.
  * Others sit in the rail, stamped in red while included. */
@@ -73,7 +76,7 @@ export function desktopLayout(
       )
     }
   }
-  result.set('budget', rest(r.x, r.y + 0.093, r.z, 0.293, 0.094, 0.188, 0.69))
+  if (!widgetOnly(v.spec)) result.set('budget', rest(r.x, r.y + 0.093, r.z, 0.293, 0.094, 0.188, 0.69))
   for (const [i, task] of v.tasks.entries()) {
     const key = 'task/' + task.id
     if (task.done) {

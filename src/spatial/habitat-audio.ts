@@ -1,7 +1,8 @@
+import { worldSkins, type WorldSkin } from '../composer/world-skins'
 /** Local, non-musical ambience. No context is created until unlock is called by a gesture. */
 export type HabitatAudioScene = {
   enabled: boolean
-  skin: 'jiangnan-study' | 'modern-studio'
+  skin: string
   rain: number
   birds: number
   wind: number
@@ -93,6 +94,7 @@ export function createHabitatAudio(
       options.recordings ? 'pending' : samples[name] ? 'sample' : 'synthesized',
     ]),
   ) as Record<Layer, 'pending' | 'sample' | 'synthesized' | 'recording'>
+  let mix: WorldSkin['mix'] = worldSkins['jiangnan-study'].mix
   let scene: HabitatAudioScene = { enabled: false, skin: 'jiangnan-study', rain: 0, birds: 0, wind: 0 }
   let context: AudioContext | undefined,
     disposed = false,
@@ -134,10 +136,9 @@ export function createHabitatAudio(
   const update = () => {
     if (!context || !master) return
     const active = scene.enabled
-    const study = scene.skin === 'jiangnan-study'
-    ramp(gains.rain.gain, active && study ? scene.rain * 0.32 : 0)
-    ramp(gains.birds.gain, active && study ? scene.birds * 0.24 : 0)
-    ramp(gains.wind.gain, active ? scene.wind * (study ? 0.38 : 0.5) : 0)
+    ramp(gains.rain.gain, active ? scene.rain * mix.rain : 0)
+    ramp(gains.birds.gain, active ? scene.birds * mix.birds : 0)
+    ramp(gains.wind.gain, active ? scene.wind * mix.wind : 0)
     updatePose()
   }
   const connectBuffers = (buffers: Buffers) => {
@@ -294,10 +295,17 @@ export function createHabitatAudio(
         throw e
       }
     },
-    set(next: HabitatAudioScene) {
+    set(next: HabitatAudioScene, levels?: WorldSkin['mix']) {
       if (disposed) return
-      if (next.skin !== 'jiangnan-study' && next.skin !== 'modern-studio')
+      const spec = levels ?? worldSkins[next.skin as keyof typeof worldSkins]?.mix
+      if (
+        !spec ||
+        typeof next.skin !== 'string' ||
+        !next.skin ||
+        [spec.rain, spec.birds, spec.wind].some((n) => !Number.isFinite(n) || n < 0 || n > 1)
+      )
         throw new TypeError('Invalid habitat audio skin')
+      mix = { rain: spec.rain, birds: spec.birds, wind: spec.wind }
       scene = {
         enabled: Boolean(next.enabled),
         skin: next.skin,

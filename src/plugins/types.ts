@@ -3,6 +3,7 @@ import type { ZodType } from 'zod'
 import type { HabitatSpec, HabitatView } from '../composer/habitat'
 import type { TableInferenceOptions } from '../composer/table-inference'
 import type { EnvironmentFrame } from '../spatial/environment'
+import type { Rest } from '../spatial/desktop-items'
 import type { WorldCast } from '../spatial/world-figure'
 import type { FigureDaylight } from '../spatial/figure-daylight'
 
@@ -27,10 +28,16 @@ export type MountContext = {
 export type WidgetContext = MountContext & {
   id: string
   title: string
+  finish?: { modern: boolean; scans?: { walnut: ImageBitmap; linen: ImageBitmap } }
   dispatch(action: string): void
 }
 export type WidgetPanelContext = Omit<WidgetContext, 'root'> & { root: HTMLElement }
-export type WidgetState<T = unknown> = { config: T; view: HabitatView }
+export type WidgetState<T = unknown> = {
+  config: T
+  view: HabitatView
+  frame?: EnvironmentFrame
+  poses?: Map<string, Rest>
+}
 export type Instance<S> = Disposable & { update(state: S): void }
 export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   pick?(ray: THREE.Raycaster): string | undefined
@@ -38,6 +45,8 @@ export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
 export type WidgetExtension<T = unknown> = Extension &
   ResourceOwner & {
     schema: ZodType<T>
+    hint?: string
+    summary?(config: T): string
     mount(ctx: WidgetContext): WidgetInstance<T>
     render2d?(ctx: WidgetPanelContext): Instance<WidgetState<T>>
     actions?: Readonly<Record<string, (config: T, now: number) => T>>
@@ -45,6 +54,7 @@ export type WidgetExtension<T = unknown> = Extension &
   }
 export type WorldContext = MountContext & {
   view: HabitatView
+  atmosphere?(sun: number, mist: number): void
   furnish(options: { modern: boolean; lightmap?: string }): {
     group: THREE.Group
     room: THREE.Group
@@ -66,7 +76,7 @@ export type WorldExtension = Extension &
     scale: 'desk' | 'room' | 'world'
     exposure?: number
     reflection?: number
-    audio?: { air: number; profile: 'modern-studio' | 'jiangnan-study' }
+    audio?: { air: number; rain: number; birds: number; wind: number }
     mount(ctx: WorldContext): Instance<EnvironmentFrame>
   }
 export type ActorContext = MountContext & {

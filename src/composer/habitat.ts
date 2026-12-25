@@ -1,7 +1,9 @@
+import { desk } from '../spatial/desk'
 import { z } from 'zod'
 import { assertPlainData } from '../modeling/plain-data'
 import { compileExpression } from '../engine/expression'
-import { cameraPresets } from '../spatial/camera-profile'
+import { plugins } from '../plugins/catalog'
+import { extensionId } from '../plugins/registry'
 import { units } from '../spatial/program'
 import { characterSpecSchema, type World } from '../spatial/space-contract'
 import {
@@ -27,7 +29,15 @@ const money = z
   .min(0)
   .max(9_999_999)
   .refine((n) => Math.round(n * 100) / 100 === n, '金额精确到分')
-const skin = z.enum(['jiangnan-study', 'modern-studio'])
+export const skin = extensionId.refine((id) => plugins.knows('worlds', id), '未知皮肤')
+const camera = extensionId.refine((id) => plugins.knows('lenses', id), '未知镜头')
+const actor = extensionId.refine((id) => plugins.knows('actors', id), '未知角色')
+const widget = z.strictObject({
+  type: extensionId,
+  id,
+  title: text(48).optional(),
+  config: z.json().optional(),
+})
 export type WorldSkinId = z.infer<typeof skin>
 export const habitatSchema = z
   .strictObject({
@@ -35,7 +45,7 @@ export const habitatSchema = z
       id: z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/),
       title: text(40),
       skin,
-      camera: z.enum(cameraPresets).optional(),
+      camera: camera.optional(),
       measure: z
         .strictObject({
           unit: text(12),
@@ -79,12 +89,29 @@ export const habitatSchema = z
         }),
       )
       .max(12),
-    character: characterSpecSchema.pick({ name: true, role: true, greeting: true, lines: true }),
+    character: characterSpecSchema
+      .pick({ name: true, role: true, greeting: true, lines: true })
+      .extend({ actor: actor.optional() }),
+    widgets: z.array(widget).optional(),
     envBindings: environmentBindingsSchema,
     portals: z.array(z.strictObject({ title: text(32), ledgerId: id, included: z.boolean() })).max(2),
   })
   .superRefine((s, ctx) => {
     const issue = (msg: string) => ctx.addIssue({ code: 'custom', message: msg })
+    const keys = new Set<string>()
+    for (const [i, w] of (s.widgets ?? []).entries()) {
+      try {
+        if (keys.has(w.id)) throw Error('控件标识重复')
+        keys.add(w.id)
+        widgetConfig(w)
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['widgets', i],
+          message: error instanceof Error ? error.message : '控件配置无效',
+        })
+      }
+    }
     const { measure, currency, monthlyIncome } = s.meta
     if (measure) {
       if (currency !== undefined || monthlyIncome !== undefined)
@@ -98,6 +125,30 @@ export const habitatSchema = z
     if (s.portals.length === 1 || s.portals.some((p) => !s.ledger.some((l) => l.id === p.ledgerId)))
       issue('请提供两个引用有效账目的未来，或留空')
   })
+export type WidgetSpec = z.infer<typeof widget>
+export function widgetConfig(w: WidgetSpec) {
+  const codec = plugins.widgetCodec(w.type)
+  if (!codec) throw Error('未知控件 ' + w.type)
+  const config = codec.schema.parse(w.config === undefined ? {} : structuredClone(w.config))
+  assertPlainData(config)
+  return config
+}
+function widgetStates(widgets: readonly WidgetSpec[] = []) {
+  const states: NonNullable<SceneScript['definition']['states']> = {}
+  for (const w of widgets) {
+    const config = widgetConfig(w)
+    for (const [key, read] of Object.entries(plugins.widgetCodec(w.type)!.bindings ?? {})) {
+      const name = w.id + '_' + key
+      if (name.length > 31 || Object.hasOwn(states, name)) throw Error('控件变量重名或过长 ' + name)
+      const value = read(structuredClone(config))
+      if (!Number.isFinite(value)) throw Error('控件变量必须是有限数值 ' + name)
+      // Every action recompiles a single immutable revision. No independent
+      // set-state command can smuggle a different value into the snapshot.
+      states[name] = { value, min: value, max: value }
+    }
+  }
+  return states
+}
 export type HabitatSpec = z.infer<typeof habitatSchema>
 export type HabitatMeasure = NonNullable<HabitatSpec['meta']['measure']>
 export const measureOf = (spec: HabitatSpec): HabitatMeasure =>
@@ -118,11 +169,15 @@ export function describeHabitat() {
     json: z.toJSONSchema(habitatSchema),
     maxObjects: 16,
     dimensions: 'fixed point (0.01, CNY or measure.unit), metres, radians',
-    cameras: cameraPresets,
+    cameras: plugins.lenses.list().map((x) => x.id),
+    skins: plugins.worlds.list().map((x) => x.id),
+    widgets: plugins.widgets.list().map((x) => x.id),
+    actors: plugins.actors.list().map((x) => x.id),
     actions: ['basket', 'set done', 'move task'],
   }
 }
-export const desk = Object.freeze({ x: 3.2, z: 2.62, top: 0.82 })
+export { desk } from '../spatial/desk'
+export const widgetOnly = (spec: HabitatSpec) => !!spec.widgets?.length && !spec.ledger.length
 export const fen = (n: number) => Math.round(n * 100)
 export function parseHabitat(input: unknown): HabitatSpec {
   assertPlainData(input)
@@ -132,7 +187,7 @@ export function parseHabitat(input: unknown): HabitatSpec {
     throw Error(['声明无效', a.path.join('.'), a.message].filter(Boolean).join(' · '))
   }
   const spec = result.data
-  assertEnvironmentBindings(spec.envBindings)
+  assertEnvironmentBindings(spec.envBindings, Object.keys(widgetStates(spec.widgets)))
   for (const line of spec.character.lines)
     compileExpression(line.when, {
       total: units.total,
@@ -153,7 +208,8 @@ export function taskPlace(i: number, count = 4): [number, number] {
 /** A deterministic compiler. The table, desktop objects and offline player all consume
  * the same object identities, price in fen, completion field and absolute pose. */
 export function compileHabitat(input: unknown): SceneScript {
-  const { meta, ledger, tasks, character, envBindings } = parseHabitat(input)
+  const { meta, ledger, tasks, character, envBindings, widgets } = parseHabitat(input)
+  const states = widgetStates(widgets)
   const catalogue: SceneScript['definition']['catalogue'] = [],
     changes: SceneScript['changes'] = []
   function add(
@@ -246,9 +302,13 @@ export function compileHabitat(input: unknown): SceneScript {
         done: { unit: 'scalar', min: 0, max: 1, integer: true },
         urgency: { unit: 'scalar', min: 1, max: 3, integer: true },
       },
+      ...(Object.keys(states).length ? { states } : {}),
       characters: [
         {
-          ...character,
+          name: character.name,
+          ...(character.role === undefined ? {} : { role: character.role }),
+          greeting: character.greeting,
+          lines: character.lines,
           id: 'host',
           modelKey: '/guide/lin.fgm',
           pose: { x: 1.37, z: 1.45, yaw: 2.73 },
@@ -283,7 +343,7 @@ export function habitatFacts(spec: HabitatSpec, w: World, totalFen: number) {
     totalTasks,
     over: Math.max(0, totalFen - w.budgetFen) / 100,
   }
-  return { facts, environment: evaluateEnvironment(spec.envBindings, facts) }
+  return { facts, environment: evaluateEnvironment(spec.envBindings, facts, w.states) }
 }
 const distance = compileExpression(distanceFormula('straight'))
 export function readHabitat(app: ApplicationView) {
@@ -381,6 +441,7 @@ export function habitatSource(input: unknown) {
       block('ledger', s.ledger),
       block('tasks', s.tasks),
       struct('character', s.character),
+      ...(s.widgets ? [block('widgets', s.widgets)] : []),
       block('envBindings', s.envBindings),
       block('portals', s.portals),
     ].join(',\n') +

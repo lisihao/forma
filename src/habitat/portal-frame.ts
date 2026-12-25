@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 /** A near-field, stepped timber reveal with brass corner keys. It lives in
  * scene depth and catches the light of each room. No image of either room
  * is put on a plane. One mesh and one borrowed finish serve both apertures. */
-export function portalFrame(oak: THREE.Texture) {
+export function portalFrame(oak?: THREE.Texture) {
   const parts: THREE.BufferGeometry[] = []
   const bronze = 0xeab65a,
     oakDark = 0x603821,
@@ -51,7 +51,7 @@ export function portalFrame(oak: THREE.Texture) {
   parts.forEach((g) => g.dispose())
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: oak,
+    map: oak ?? null,
     roughness: 0.43,
     metalness: 0.23,
     emissive: 0x2e1605,

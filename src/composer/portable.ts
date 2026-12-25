@@ -1,5 +1,10 @@
 import { SpatialApplication } from './application'
-import { assertWorldResource, daylightPaths, habitatPaths, readWorldResource } from './world-resources'
+import {
+  assertWorldResource,
+  daylightPaths,
+  habitatResourcePaths,
+  readWorldResource,
+} from './world-resources'
 import { openHabitat, saveHabitat } from './habitat-session'
 
 const marker = '<script type="application/json" id="portable">null</script>'
@@ -73,7 +78,7 @@ export function packageHabitat(
 ) {
   const { session, skin } = openHabitat(value)
   if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
-  return embed(saveHabitat(session, skin), runtimeHtml, habitatPaths, resources)
+  return embed(saveHabitat(session, skin), runtimeHtml, habitatResourcePaths(), resources)
 }
 async function collectResources(paths: readonly string[]) {
   const entries = await Promise.all(
@@ -82,7 +87,7 @@ async function collectResources(paths: readonly string[]) {
   return Object.fromEntries(entries)
 }
 export async function packageHabitatWithResources(value: unknown, runtimeHtml: string) {
-  return packageHabitat(value, runtimeHtml, await collectResources(habitatPaths))
+  return packageHabitat(value, runtimeHtml, await collectResources(habitatResourcePaths()))
 }
 function embed(
   archive: unknown,

@@ -1,13 +1,13 @@
 import { btn, button, byId, close, el, message, sheet } from '../studio/controls'
-import { readHabitat } from '../composer/habitat'
+import { parseHabitat, readHabitat, type HabitatSpec } from '../composer/habitat'
 import { previewHabitat } from '../composer/habitat-session'
 import {
-  inferTable,
   readTableHeaders,
   type TableInference,
   type TableInferenceOptions,
 } from '../composer/table-inference'
-import { prepareShape } from '../composer/shape-table'
+import { findImporter, inferImport, prepareImport } from '../plugins/import'
+import type { ImportInput } from '../plugins/types'
 import type { StudioSession } from '../composer/studio'
 
 const limit = 200_000
@@ -15,7 +15,6 @@ const bytes = (text: string) => new TextEncoder().encode(text).byteLength
 const editable = (target: EventTarget | null) =>
   target instanceof Element &&
   !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog')
-const accepted = (file: File) => /\.(csv|tsv|txt)$/i.test(file.name)
 
 /** A local review does not open a Studio turn until the final adoption. */
 export function installShapeDialog(
@@ -46,7 +45,8 @@ export function installShapeDialog(
       keyof Omit<TableInferenceOptions, 'unit' | 'threshold'>,
       HTMLSelectElement
     >()
-    let result: TableInference | undefined
+    let result: HabitatSpec | undefined
+    let source: ImportInput | undefined
     let fileRequest = 0
     let headers: string[] = []
     let options: TableInferenceOptions = {}
@@ -56,7 +56,7 @@ export function installShapeDialog(
     data.setAttribute('aria-label', '表格文本')
     data.value = initial
     file.type = 'file'
-    file.accept = '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain'
+    file.accept = ''
     file.hidden = true
     file.id = 'shape-file'
     error.id = 'shape-error'
@@ -86,7 +86,7 @@ export function installShapeDialog(
             session.revision !== revision
           )
             throw Error('空间已更改，请重新打开并核对表格')
-          const next = prepareShape(readHabitat(session.current), result)
+          const next = parseHabitat(result)
           const destination = fork() ? session.fork() : session
           const approval = previewHabitat(destination, destination.begin(), next)
           destination.adopt(approval)
@@ -115,12 +115,18 @@ export function installShapeDialog(
       fieldSummary.textContent = '核对字段映射'
       if (headers.length) fields.open = true
     }
+    const preflight = (spec: HabitatSpec) => {
+      const draft = session.fork()
+      previewHabitat(draft, draft.begin(), spec)
+      draft.cancel()
+      return spec
+    }
     const update = () => {
       result = undefined
       confirm.disabled = true
       preview.replaceChildren()
       error.textContent = ''
-      if (!data.value.trim()) {
+      if (!data.value.trim() && !source?.bytes?.length) {
         headers = []
         options = {}
         mapping.replaceChildren()
@@ -129,7 +135,40 @@ export function installShapeDialog(
         return
       }
       try {
-        if (bytes(data.value) > limit) throw Error('表格不能超过 200000 字节')
+        if (bytes(data.value) > limit || (source?.bytes?.length ?? 0) > limit)
+          throw Error('文件不能超过 200000 字节')
+        const input: ImportInput = source ? { ...source, text: data.value } : { text: data.value }
+        const id = findImporter(input)
+        if (id !== 'table') {
+          headers = []
+          options = {}
+          mapping.replaceChildren()
+          selects.clear()
+          fields.hidden = true
+          const inference = inferImport(id, input)
+          const next = prepareImport(readHabitat(session.current), id, inference)
+          if (owner() !== session || session.status !== 'idle' || session.revision !== revision)
+            throw Error('空间已更改，请重新打开并核对数据')
+          result = preflight(next)
+          preview.append(
+            el('h3', '赋形预览'),
+            el('p', `${next.meta.title}：${next.ledger.length} 条记录，${next.tasks.length} 项待办。`),
+            el(
+              'p',
+              `记录：${next.ledger.map((row) => `${row.name} ${row.amount}`).join('、') || '无'}`,
+            ),
+            el('p', `待办：${next.tasks.map((task) => task.name).join('、') || '无'}`),
+          )
+          confirm.disabled = false
+          return
+        }
+        if (source?.bytes) {
+          try {
+            new TextDecoder('utf-8', { fatal: true }).decode(source.bytes)
+          } catch {
+            throw Error('文件必须使用有效的 UTF-8 编码')
+          }
+        }
         let freshHeaders: string[]
         try {
           freshHeaders = readTableHeaders(data.value)
@@ -183,12 +222,11 @@ export function installShapeDialog(
           throw Error('阈值须大于零、不超过 9999999，且最多两位小数')
         if (threshold.value !== '') overrides.threshold = Number(threshold.value)
         if (unit.value !== '') overrides.unit = unit.value
-        const next = inferTable(data.value, overrides)
+        const next = inferImport(id, input, overrides) as TableInference
         if (owner() !== session || session.status !== 'idle' || session.revision !== revision)
           throw Error('空间已更改，请重新打开并核对表格')
         // Check that the proposed conversion is valid while keeping Studio untouched.
-        prepareShape(readHabitat(session.current), next)
-        result = next
+        result = preflight(prepareImport(readHabitat(session.current), id, next))
         const p = next.preview
         const metric =
           next.mapping.measureColumn === null ? '行数' : next.headers[next.mapping.measureColumn]
@@ -258,7 +296,10 @@ export function installShapeDialog(
       fileRequest++
       update()
     }
-    data.oninput = changed
+    data.oninput = () => {
+      source = undefined
+      changed()
+    }
     data.onblur = () => {
       data.scrollTop = 0
     }
@@ -281,15 +322,9 @@ export function installShapeDialog(
       preview.replaceChildren()
       error.textContent = '正在读取文件…'
       try {
-        if (!accepted(input)) throw Error('请选择 CSV、TSV 或 TXT 文件')
         if (input.size > limit) throw Error('表格不能超过 200000 字节')
         const buffer = await input.arrayBuffer()
-        let text: string
-        try {
-          text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
-        } catch {
-          throw Error('文件必须使用有效的 UTF-8 编码')
-        }
+        const text = new TextDecoder('utf-8').decode(buffer)
         if (
           request !== fileRequest ||
           token !== generation ||
@@ -302,6 +337,7 @@ export function installShapeDialog(
         )
           return
         data.value = text
+        source = { text, name: input.name, mime: input.type, bytes: new Uint8Array(buffer) }
         update()
       } catch (e) {
         if (
@@ -341,7 +377,7 @@ export function installShapeDialog(
     actions.append(
       button('选择文件', () => file.click()),
       file,
-      el('span', 'CSV、TSV 或文本，最多 200 KB'),
+      el('span', '选择数据文件，最多 200 KB'),
     )
     const tuning = el('div', undefined, 'shape-tuning')
     tuning.append(label('阈值', threshold), label('单位', unit))

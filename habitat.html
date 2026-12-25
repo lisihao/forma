@@ -105,6 +105,7 @@
               <strong>拖入或粘贴表格，一键赋形</strong>
               <span>支持 .csv、.tsv 和表格文本</span>
             </button>
+            <div id="widget-panel"></div>
             <div id="summary"></div>
             <div id="rows"></div>
           </div>
@@ -142,9 +143,13 @@
       <aside id="inspector" aria-label="开发者透视台" hidden>
         <div class="row heading">
           <h2>开发者透视台</h2>
+          <button type="button" id="plugins" aria-controls="plugin-list" aria-pressed="false">
+            插件
+          </button>
           <button type="button" id="hide" aria-label="收起透视台" title="收起透视台"></button>
         </div>
-        <div class="inspect-body">
+        <section class="inspect-body" id="plugin-list" aria-label="插件" hidden></section>
+        <div class="inspect-body" id="inspect-data">
           <div class="row section-title">
             <h3>实时渲染</h3>
             <span id="renderer"></span>
@@ -211,7 +216,7 @@
           <p id="timing"></p>
           <p>采纳后，日常操作由本地规则执行，消耗 0 token。</p>
           <h3>框架自动接管</h3>
-          <p>四个示例共用一套渲染器。修改 camera、skin 或 envBindings，预览后采纳。</p>
+          <p>修改 camera、skin、widgets 或 envBindings，预览后采纳。</p>
           <p id="integrity"></p>
         </div>
       </aside>

@@ -1,0 +1,20 @@
+import extensions from '../../plugins'
+import { desktopItems } from './builtin-widgets'
+import { lin } from './builtin-actors'
+import { builtinWorlds } from './builtin-worlds'
+import { builtinImporters } from './builtin-importers'
+import { builtinLenses } from './builtin-lenses'
+import { builtinModels } from './builtin-models'
+import { plugins } from './runtime'
+
+export { plugins }
+for (const plugin of [
+  ...builtinWorlds,
+  ...builtinLenses,
+  ...builtinImporters,
+  ...builtinModels,
+  desktopItems,
+  lin,
+])
+  plugins.install(plugin, { builtin: true })
+for (const plugin of extensions) plugins.install(plugin)

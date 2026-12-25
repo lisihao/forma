@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { HabitatView } from '../composer/habitat'
 import type { Rest } from '../spatial/desktop-items'
 import type { createBalance } from '../spatial/balance'
-import { balanceOrigin, desktopLabels, desktopLayout, tweenRest } from './layout'
+import { balanceOrigin, desktopLayout, tweenRest } from './layout'
 
 export type Drag = { key: string; at: THREE.Vector3; index: number }
 export const ease = (v: number) => v * v * (3 - 2 * v)
@@ -11,7 +11,6 @@ export const ease = (v: number) => v * v * (3 - 2 * v)
  * Only a changed declaration can dirty its shadow; orbit and AE never do. */
 export class RoomState {
   view: HabitatView
-  labels: ReturnType<typeof desktopLabels>
   frame: HabitatView['environment']
   shown = new Map<string, Rest>()
   pan = new THREE.Vector3()
@@ -30,7 +29,6 @@ export class RoomState {
   constructor(view: HabitatView) {
     this.view = view
     this.frame = view.environment
-    this.labels = desktopLabels(view)
     this.signature = this.key(view)
   }
   private key(view: HabitatView) {
@@ -52,7 +50,6 @@ export class RoomState {
           poses: this.shown,
         }
     this.view = next
-    this.labels = desktopLabels(next)
     this.dirtyShadow = !this.transition
     return true
   }
@@ -61,7 +58,7 @@ export class RoomState {
   }
   /** Advance once per presentation frame, independent of how often a world is
    * inspected or hit-tested between frames. */
-  advance(now: number, balance: ReturnType<typeof createBalance>, drag?: Drag) {
+  advance(now: number, balance: ReturnType<typeof createBalance> | undefined, drag?: Drag) {
     const change = this.transition
     this.phase = change ? ease(THREE.MathUtils.clamp((now - change.start) / change.ms, 0, 1)) : 1
     const frame = (this.frame = { ...this.view.environment })
@@ -74,6 +71,7 @@ export class RoomState {
       }
     }
     this.rainPhase = change && change.frame.rain !== this.view.environment.rain ? this.phase : 1
+    if (!balance) return
     balance.set(frame.scaleTilt, frame.lampGlow)
     this.pan.copy(balance.left.position).add(balanceOrigin)
     this.pan.y += 0.05

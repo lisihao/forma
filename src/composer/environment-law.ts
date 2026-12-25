@@ -22,7 +22,7 @@ const slotSchema = z
 type Slot = z.infer<typeof slotSchema>
 
 // A deliberately closed grammar: every character must belong to the condition or an action.
-function parsePrompt(prompt: string): Slot {
+export function parseEnvironmentPrompt(prompt: string): Slot {
   if (typeof prompt !== 'string' || prompt.length > 500) throw Error('环境规则文本无效')
   const text = prompt
     .trim()
@@ -214,12 +214,12 @@ function verifyModelEvidence(prompt: string, model: Slot) {
 export function draftEnvironmentRule(prompt: string, raw?: unknown) {
   let slot: Slot
   if (raw === undefined) {
-    slot = parsePrompt(prompt)
+    slot = parseEnvironmentPrompt(prompt)
   } else {
     slot = slotSchema.parse(raw)
     let offline: Slot | undefined
     try {
-      offline = parsePrompt(prompt)
+      offline = parseEnvironmentPrompt(prompt)
     } catch {
       /* More natural wording is checked independently below. */
     }

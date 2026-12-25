@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs'
-import { habitatPaths } from '../src/composer/world-resources'
+import { tsImport } from 'tsx/esm/api'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 
@@ -54,6 +54,12 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
   ).replaceAll('<', '\\u003c')
   // Count the exact JSON envelope and the padded Base64 size of each
   // allowlisted binary. The inspector need not read or encode any assets.
+  // Resolve the exact same reviewed plugin set as the CLI. Keep application
+  // imports out of Vite's config graph and do no work for the Studio player.
+  const habitatPaths: readonly string[] =
+    surface === 'habitat'
+      ? (await tsImport('../src/composer/index.ts', import.meta.url)).habitatResourcePaths()
+      : []
   const resourceSize =
     surface === 'habitat'
       ? Buffer.byteLength(JSON.stringify(Object.fromEntries(habitatPaths.map((key) => [key, ''])))) +

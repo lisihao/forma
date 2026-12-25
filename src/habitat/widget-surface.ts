@@ -1,0 +1,118 @@
+import * as THREE from 'three'
+import { desk, widgetConfig, type HabitatView } from '../composer/habitat'
+import { plugins } from '../plugins/catalog'
+import type { Mount } from '../plugins/registry'
+import type { WidgetInstance } from '../plugins/types'
+
+type Surface =
+  | { scene: THREE.Scene; request(): void; watchCasters(root: THREE.Group): void }
+  | { panel: HTMLElement }
+type Mounted = {
+  type: string
+  title?: string
+  instance: Mount<WidgetInstance>
+  group?: THREE.Group
+}
+
+/** One set of leases per viewport. A detached component cannot emit an action
+ * into the next app, another portal, or a replacement using the same id. */
+export function widgetSurface(target: Surface, dispatch: (id: string, action: string) => void) {
+  const mounted = new Map<string, Mounted>()
+  let owner: object | undefined
+  function clear() {
+    for (const m of [...mounted.values()].reverse()) m.instance.dispose()
+    mounted.clear()
+    owner = undefined
+  }
+  function sync(view: HabitatView, current: object) {
+    const declarations = view.spec.widgets ?? []
+    let changed = false
+    if (owner !== current) {
+      changed = !!mounted.size
+      clear()
+      owner = current
+    }
+    for (const [id, m] of mounted) {
+      const match = declarations.find((w) => w.id === id)
+      if (!m.instance.active || !match || match.type !== m.type || match.title !== m.title) {
+        m.instance.dispose()
+        mounted.delete(id)
+        changed = true
+      }
+    }
+    for (const w of declarations) {
+      const def = plugins.widgets.get(w.type)
+      if (!def || ('panel' in target && !def.render2d)) continue
+      let item = mounted.get(w.id)
+      if (!item) {
+        const group = 'scene' in target ? new THREE.Group() : undefined
+        const section = 'panel' in target ? document.createElement('section') : undefined
+        const instance = plugins.widgets.mount<WidgetInstance>(
+          w.type,
+          (extension, signal) => {
+            const context = {
+              id: w.id,
+              title: w.title ?? extension.title,
+              signal,
+              desk,
+              dispatch(action: string) {
+                if (!signal.aborted && owner === current && mounted.get(w.id)?.instance.active)
+                  dispatch(w.id, action)
+              },
+              request() {
+                if (!signal.aborted && 'scene' in target) target.request()
+              },
+            }
+            if ('scene' in target && group) {
+              target.scene.add(group)
+              return extension.mount({ ...context, root: group })
+            }
+            if (!section || !('panel' in target)) throw Error('Missing widget surface')
+            section.dataset.widget = w.id
+            const title = document.createElement('h3')
+            title.textContent = context.title
+            section.append(title)
+            target.panel.append(section)
+            return extension.render2d!({ ...context, root: section })
+          },
+          () => {
+            group?.removeFromParent()
+            section?.remove()
+          },
+        )
+        if (!instance) continue
+        item = { type: w.type, title: w.title, instance, group }
+        mounted.set(w.id, item)
+        changed = true
+      }
+      item.instance.call('update', (widget) =>
+        widget.update({ config: widgetConfig(w), view: structuredClone(view) }),
+      )
+      if (!item.instance.active) changed = true
+      if (item.group && 'scene' in target) target.watchCasters(item.group)
+    }
+    return changed
+  }
+  return {
+    sync,
+    clear,
+    visible(value: boolean) {
+      for (const { group } of mounted.values()) if (group) group.visible = value
+    },
+    pick(ray: THREE.Raycaster) {
+      for (const [id, { instance }] of mounted) {
+        const action = instance.call('pick', (widget) => widget.pick?.(ray))
+        if (typeof action === 'string' && action) return 'widget:' + id + ':' + action
+      }
+    },
+    centers() {
+      const centers = new Map<string, THREE.Vector3>()
+      for (const [id, m] of mounted) {
+        if (!m.instance.active || !m.group) continue
+        const box = new THREE.Box3().setFromObject(m.group)
+        if (!box.isEmpty()) centers.set('widget/' + id, box.getCenter(new THREE.Vector3()))
+      }
+      return centers
+    },
+  }
+}

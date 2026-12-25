@@ -1,7 +1,10 @@
 import { z } from 'zod'
+import { plugins } from '../plugins/catalog'
 import { StudioSession, type Turn } from './studio'
 import {
   desk,
+  skin,
+  widgetConfig,
   habitatProject,
   parseHabitat,
   readHabitat,
@@ -36,6 +39,23 @@ export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) =
   if (next.portals.some((p) => !next.ledger.some((r) => r.id === p.ledgerId))) next.portals = []
   const review = previewHabitat(session, session.begin(), next)
   session.adopt(review)
+}
+export function dispatchWidget(session: StudioSession, id: string, action: string, now = Date.now()) {
+  if (!Number.isSafeInteger(now) || now < 0) throw Error('无效的控件时间')
+  editHabitat(session, (spec) => {
+    const w = spec.widgets?.find((item) => item.id === id)
+    if (!w) throw Error('控件不存在')
+    w.config = plugins.widgets.invoke(
+      w.type,
+      (def) => {
+        if (!def.actions || !Object.hasOwn(def.actions, action)) throw Error('未知控件操作')
+        const next = def.actions[action](widgetConfig(w), now)
+        assertPlainData(next)
+        return z.json().parse(next)
+      },
+      'action',
+    )
+  })
 }
 export function replaceLedger(session: StudioSession, source: string) {
   const rows = parseLedgerTable(source)
@@ -178,12 +198,13 @@ export class FutureBranchController {
 const envelope = z.strictObject({
   format: z.literal('forma.habitat/1'),
   app: z.unknown(),
-  skin: z.enum(['jiangnan-study', 'modern-studio']),
+  skin,
 })
-export function saveHabitat(session: StudioSession, skin: WorldSkinId) {
+export function saveHabitat(session: StudioSession, world: WorldSkinId) {
+  const id = skin.parse(world)
   if (session.status !== 'idle') throw Error('请先采纳或取消草案')
   readHabitat(session.current)
-  return { format: 'forma.habitat/1' as const, app: session.save(), skin }
+  return { format: 'forma.habitat/1' as const, app: session.save(), skin: id }
 }
 export function openHabitat(input: unknown) {
   assertPlainData(input)

@@ -90,12 +90,26 @@ function isCondition(source: string) {
   return comparisons === 1
 }
 
-export function assertEnvironmentBindings(bindings: unknown): asserts bindings is EnvironmentBinding[] {
+function dimensions(scalars: readonly string[]) {
+  for (const key of scalars)
+    if (
+      !/^[A-Za-z]\w{0,30}$/.test(key) ||
+      Object.hasOwn(units, key) ||
+      Object.hasOwn(Object.prototype, key)
+    )
+      throw Error('无效的环境变量 ' + key)
+  return { ...units, ...Object.fromEntries(scalars.map((key) => [key, {}])) }
+}
+export function assertEnvironmentBindings(
+  bindings: unknown,
+  scalars: readonly string[] = [],
+): asserts bindings is EnvironmentBinding[] {
+  const allowed = dimensions(scalars)
   const parsed = environmentBindingsSchema.parse(bindings)
   for (const b of parsed) {
-    const condition = compileExpression(b.when, units)
+    const condition = compileExpression(b.when, allowed)
     if (!scalar(condition.dimension) || !isCondition(b.when)) throw Error('环境条件必须是单一真假判断')
-    const value = compileExpression(b.value, units)
+    const value = compileExpression(b.value, allowed)
     if (!scalar(value.dimension)) throw Error('环境值必须是无量纲数值')
   }
 }
@@ -103,8 +117,13 @@ export function assertEnvironmentBindings(bindings: unknown): asserts bindings i
 export function evaluateEnvironment(
   bindings: readonly EnvironmentBinding[],
   facts: EnvironmentFacts,
+  states: Readonly<Record<string, number>> = {},
 ): EnvironmentFrame {
-  assertEnvironmentBindings(bindings)
+  const names = Object.keys(states)
+  assertEnvironmentBindings(bindings, names)
+  const allowed = dimensions(names)
+  for (const name of names)
+    if (!Number.isFinite(states[name])) throw Error('环境变量必须是有限数值 ' + name)
   for (const key of Object.keys(units) as (keyof EnvironmentFacts)[]) {
     if (!Object.hasOwn(facts, key) || typeof facts[key] !== 'number' || !Number.isFinite(facts[key]))
       throw Error(`环境事实 ${key} 必须是有限数值`)
@@ -121,12 +140,12 @@ export function evaluateEnvironment(
     blockNewTasks: 0,
   }
   const explicit = new Set<string>()
-  const env = facts as unknown as Readonly<Record<string, number>>
+  const env = { ...facts, ...states }
   for (const b of bindings) {
-    const condition = compileExpression(b.when, units).evaluate(env)
+    const condition = compileExpression(b.when, allowed).evaluate(env)
     if (condition !== 0 && condition !== 1) throw Error('环境条件必须得到 0 或 1')
     if (!condition) continue
-    const value = compileExpression(b.value, units).evaluate(env)
+    const value = compileExpression(b.value, allowed).evaluate(env)
     const v = b.operation === 'add' ? frame[b.target] + value : value
     const clamp = (min: number, max: number) => Math.max(min, Math.min(max, v))
     frame[b.target] =

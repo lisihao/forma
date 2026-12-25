@@ -2,7 +2,7 @@ import { Plus, Trash2, Upload } from 'lucide'
 import { btn, button, byId, close, el, report, sheet } from '../studio/controls'
 import { parseTaskTable } from '../composer/habitat-table'
 import { changeTask, editHabitat, includeEntry, replaceLedger } from '../composer/habitat-session'
-import { measureOf, type HabitatSpec, type HabitatView } from '../composer/habitat'
+import { widgetOnly, measureOf, type HabitatSpec, type HabitatView } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
 import { amountText } from './layout'
 
@@ -329,6 +329,9 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
       signature = key
     }
     for (const update of sync) update(v)
+    const minimal = widgetOnly(v.spec)
+    summary.hidden = minimal
+    byId('ledger-table').closest('section')!.hidden = minimal
     byId('period').textContent = v.spec.meta.measure
       ? v.spec.meta.title
       : (v.spec.meta.period === 'quarter' ? '季度' : '月度') + '收支与待办'

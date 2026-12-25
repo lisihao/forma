@@ -64,6 +64,7 @@ export function createWeather(scene: THREE.Scene, atmosphere?: (sun: number, mis
   const other = new THREE.Color()
   return {
     sun,
+    lighting: { sun, hemi, fill, lamp, sky, fog },
     set(frame: EnvironmentFrame, modern: boolean, phase: number) {
       const v = frame.weather
       mix(sky, modern ? 0xc1d4d8 : 0xc3d8d8, modern ? 0xffebbb : 0xffefcf, v)
@@ -75,6 +76,10 @@ export function createWeather(scene: THREE.Scene, atmosphere?: (sun: number, mis
       hemi.intensity = modern ? 1.34 : 0.94
       mix(sun.color, 0xd3eeff, 0xffe5b7, v)
       sun.intensity = (modern ? 1.13 : 0.54) + v * 4.04
+      fill.color.setHex(0xdbeafa)
+      lamp.color.setHex(0xff6832)
+      lamp.position.set(2.21, 1.18, 3.03)
+      lamp.distance = 2.35
       fill.intensity = (modern ? 0.49 : 0.32) + v * 0.05
       lamp.intensity = frame.lampGlow * 0.095
       atmosphere?.(v, frame.deskFog)
