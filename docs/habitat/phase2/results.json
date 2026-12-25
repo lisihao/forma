@@ -1,0 +1,405 @@
+{
+  "time": "2026-12-25T04:50:28.461Z",
+  "chrome": "159.0.8154.113",
+  "node": "v24.13.0",
+  "cli": {
+    "ok": true,
+    "commands": [
+      "describe",
+      "compile",
+      "inspect",
+      "switch-skin",
+      "diff-futures",
+      "pack"
+    ],
+    "cases": [
+      {
+        "name": "personal-study",
+        "lines": 46,
+        "facts": {
+          "spent": 11400,
+          "budget": 8000,
+          "income": 12000,
+          "surplus": 600,
+          "pending": 4,
+          "completed": 0,
+          "totalTasks": 4,
+          "over": 3400
+        },
+        "inspectMs": 23.29162500000001,
+        "futureSpent": [
+          11400,
+          4600
+        ],
+        "skin": "modern-studio",
+        "packedBytes": 6834800,
+        "packWallMs": 233.3773339999999
+      },
+      {
+        "name": "studio-ops",
+        "lines": 43,
+        "facts": {
+          "spent": 55800,
+          "budget": 50000,
+          "income": 62000,
+          "surplus": 6200,
+          "pending": 4,
+          "completed": 0,
+          "totalTasks": 4,
+          "over": 5800
+        },
+        "inspectMs": 19.468291,
+        "futureSpent": [
+          55800,
+          33300
+        ],
+        "skin": "jiangnan-study",
+        "packedBytes": 6834928,
+        "packWallMs": 188.3587500000001
+      }
+    ],
+    "rejectedCases": 8,
+    "offlineHtml": ".local/habitat/checks/cli.html",
+    "note": "The exported file requires a separate offline browser test."
+  },
+  "render": {
+    "rain": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · AgX · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc"
+        ]
+      },
+      "lens": true,
+      "pixels": "1440 × 745",
+      "drawCalls": 22,
+      "triangles": 201445,
+      "transitionMs": 994.4749999046326,
+      "quietMs": 1032.0199999809265,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 22,
+      "lastTransitionShadowDraws": 0
+    },
+    "sun": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · AgX · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc"
+        ]
+      },
+      "lens": true,
+      "pixels": "1440 × 745",
+      "drawCalls": 21,
+      "triangles": 199397,
+      "transitionMs": 994.0099999904633,
+      "quietMs": 1034.710000038147,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 21,
+      "lastTransitionShadowDraws": 0
+    },
+    "modern": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · AgX · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          512
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc"
+        ]
+      },
+      "lens": true,
+      "pixels": "1440 × 745",
+      "drawCalls": 21,
+      "triangles": 174604,
+      "transitionMs": 115.57000017166138,
+      "quietMs": 1033.875,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 33,
+      "lastTransitionShadowDraws": 12
+    },
+    "phone": {
+      "browser": {
+        "width": 390,
+        "height": 844
+      },
+      "canvas": "390 × 619",
+      "dpr": 1,
+      "renderer": "WebGL2 · AgX · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc"
+        ]
+      },
+      "lens": true,
+      "pixels": "390 × 619",
+      "drawCalls": 21,
+      "triangles": 199397,
+      "transitionMs": 994.4949998855591,
+      "quietMs": 1032.625,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 21,
+      "lastTransitionShadowDraws": 0
+    },
+    "phone-retina": {
+      "browser": {
+        "width": 390,
+        "height": 844
+      },
+      "canvas": "390 × 644",
+      "dpr": 2,
+      "renderer": "WebGL2 · AgX · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc"
+        ]
+      },
+      "lens": true,
+      "pixels": "780 × 1288",
+      "drawCalls": 22,
+      "triangles": 201445,
+      "transitionMs": 998.5900001525879,
+      "quietMs": 1033.1600000858307,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 22,
+      "lastTransitionShadowDraws": 0
+    }
+  },
+  "offline": [
+    {
+      "source": "repacked",
+      "bytes": 6835156,
+      "http": 0,
+      "model": 0
+    },
+    {
+      "source": "browser",
+      "bytes": 6835365,
+      "http": 0,
+      "model": 0
+    },
+    {
+      "source": "cli",
+      "bytes": 6834800,
+      "http": 0,
+      "model": 0
+    }
+  ],
+  "checks": [
+    "direct edits, add/delete, pasted ledger, rejected bad cents, imported tasks, undo and materialize",
+    "rain settled, idle and orbit",
+    "tray drag, warning, guide line, shelve, undo/redo, 3D to table",
+    "sun settled, idle and orbit",
+    "verified local law, rollback, phonograph and audio suspension",
+    "two editable isolated futures and atomic adoption, undo and redo",
+    "modern settled, idle and orbit",
+    "skin invariance, preserved history, live source preview, second domain and return",
+    "reopened the re-exported file and changed its weather offline",
+    "offline browser export under file://",
+    "offline CLI export under file://",
+    "hold and slide to inspect a purchase and book without editing or painting",
+    "phone settled, idle and orbit",
+    "readable tap results for a bill and book clear without any idle GL calls",
+    "file:// uploads real BC7 mipmaps with higher priority formats hidden",
+    "file:// uploads real RGBA8 mipmaps with higher priority formats hidden",
+    "a broken room or character image releases all sibling bitmaps, table still usable",
+    "phone-retina settled, idle and orbit",
+    "same-camera unbaked controls, 2x desktop captures and DPR 3 phone capped at 2",
+    "one real Apple request, verified examples, subsequent interactions local"
+  ],
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "rule": {
+    "source": "本地规则",
+    "elapsed": 3.2099997997283936,
+    "compileMs": 3.18999981880188,
+    "outcome": "3 组验算通过"
+  },
+  "ruleRepeat": {
+    "source": "本地规则",
+    "elapsed": 2.68500018119812,
+    "compileMs": 2.6500000953674316,
+    "outcome": "3 组验算通过"
+  },
+  "skin": {
+    "workspaceBytes": 6188,
+    "changedBytes": 0
+  },
+  "exportBytes": 6835365,
+  "embedded": {
+    "/habitat/basis.wasm.gzip": 326072,
+    "/habitat/jiangnan-study.ktx2": 1360472,
+    "/habitat/modern-studio.ktx2": 1024576,
+    "/habitat/audio/rain.opus": 216680,
+    "/habitat/audio/birds.opus": 143116,
+    "/habitat/audio/wind.opus": 86800,
+    "/habitat/courtyard.webp": 409508,
+    "/habitat/studio-court.webp": 65952,
+    "/habitat/court-finish.webp": 272124,
+    "/habitat/walnut.webp": 83188,
+    "/habitat/bark.webp": 42180,
+    "/habitat/linen.webp": 2872,
+    "/habitat/polish.webp": 20504,
+    "/habitat/polish-normal.webp": 19488,
+    "/habitat/oak.webp": 146180,
+    "/habitat/art.webp": 51612,
+    "/habitat/lin.fgp": 1074116,
+    "/habitat/lin.webp": 252328,
+    "/habitat/wardrobe.webp": 99912,
+    "/habitat/vase.fgp": 110604,
+    "/objects/vase.jpg": 256452,
+    "/objects/vase-normal.jpg": 44084
+  },
+  "base64Bytes": 6108820,
+  "nonResourceBytes": 726545,
+  "compatibility": [
+    {
+      "hidden": [
+        "WEBGL_compressed_texture_astc"
+      ],
+      "lighting": {
+        "format": "BC7",
+        "courtyard": [
+          2048,
+          512
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "EXT_texture_compression_bptc"
+        ]
+      },
+      "http": 0
+    },
+    {
+      "hidden": [
+        "WEBGL_compressed_texture_astc",
+        "EXT_texture_compression_bptc"
+      ],
+      "lighting": {
+        "format": "RGBA8",
+        "courtyard": [
+          2048,
+          512
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 22369620,
+        "supported": []
+      },
+      "http": 0
+    }
+  ],
+  "failedImages": [
+    {
+      "filename": "linen.webp",
+      "created": 13,
+      "closed": 13,
+      "failed": 1
+    },
+    {
+      "filename": "wardrobe.webp",
+      "created": 13,
+      "closed": 13,
+      "failed": 1
+    }
+  ],
+  "apple": {
+    "source": "本机模型",
+    "elapsed": 3529.045000076294,
+    "usage": {
+      "input": 530,
+      "output": 69,
+      "cached": 0
+    },
+    "modelMs": 3524.4749999046326,
+    "compileMs": 4.484999895095825,
+    "outcome": "3 组验算通过"
+  }
+}

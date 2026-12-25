@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { figureDaylight, type FigureDaylight } from './figure-daylight'
 import { GnmActor, type BodyContact } from './gnm'
 import { GuideMotion, type MotionFrame, type MotionScene } from './motion'
 import type { Projection } from './layout'
@@ -47,9 +48,11 @@ export class WorldFigures {
   private scene?: MotionScene
   private projection?: Projection
   private eye?: THREE.Vector3
+  private readonly window?: FigureDaylight
   private readonly root: THREE.Group
   private readonly error?: (message: string) => void
-  constructor(root: THREE.Group, error?: (message: string) => void) {
+  constructor(root: THREE.Group, error?: (message: string) => void, window?: FigureDaylight) {
+    this.window = window
     this.root = root
     this.error = error
   }
@@ -124,11 +127,16 @@ export class WorldFigures {
 // The texture sampler has already decoded sRGB, whereas the byte colors have not.
 vec3 texLinear = texture2D(map, vMapUv).rgb;
 vec3 texSrgb = mix(texLinear * 12.92, 1.055 * pow(texLinear, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), texLinear));
-vec3 inkSrgb = mix(diffuseColor.rgb, texSrgb, clamp(vFigureBlend, 0.0, 1.0));
+// Interpolation at MSAA silhouette samples can extrapolate a vertex
+// channel below zero. A fractional power there would poison nearby HDR taps.
+vec3 inkSrgb = clamp(mix(diffuseColor.rgb, texSrgb, clamp(vFigureBlend, 0.0, 1.0)), 0., 1.);
 diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), inkSrgb));
 #endif`,
         )
+      if (this.window)
+        figureDaylight(shader, this.window, cast.assets.face.width / actor.info.texture[0])
     }
+    material.customProgramCacheKey = () => (this.window ? 'forma-window-figure-1' : 'forma-figure-1')
     material.userData.figurePixels = this.texture.userData.pixels
     const mesh = new THREE.Mesh(geom, material)
     mesh.frustumCulled = false

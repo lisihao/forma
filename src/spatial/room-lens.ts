@@ -1,0 +1,170 @@
+import * as THREE from 'three'
+import { barrel } from './camera-profile'
+import { lensScatter } from './lens-scatter'
+import { lightMeter } from './light-meter'
+import { realCameraShader } from './real-camera'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+
+/** A single optical resolve. Keep the working surface and type in focus, and
+ * gather defocused light only behind it. Depth gates defocus. Highlight
+ * scatter is deliberately allowed to cross a foreground silhouette. */
+export function createRoomLens(
+  renderer: THREE.WebGLRenderer,
+  camera: THREE.PerspectiveCamera,
+  wake: () => void,
+) {
+  if (!renderer.extensions.has('EXT_color_buffer_float')) return
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const samples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array
+  const target = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
+    samples: Math.min(4, samples?.[0] ?? 0),
+  })
+  const scatter = lensScatter(renderer, target.texture)
+  const meter = lightMeter(renderer, target.texture, wake)
+  const mode = { value: 1 },
+    gain = { value: 1 }
+  const size = new THREE.Vector2()
+  const frustum = new THREE.Vector2(),
+    air = new THREE.Vector2()
+  const material = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      cameraMode: mode,
+      gain,
+      frustum: { value: frustum },
+      air: { value: air },
+      beauty: { value: target.texture },
+      scattered: { value: scatter.texture },
+      zBuffer: { value: target.depthTexture },
+      size: { value: size },
+      clip: { value: new THREE.Vector2(camera.near, camera.far) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main(){
+        vUv=uv;
+        gl_Position=vec4(position.xy,0.,1.);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform sampler2D beauty;
+      uniform sampler2D zBuffer;
+      uniform vec2 size;
+      uniform vec2 clip,frustum,air;
+      ${realCameraShader}
+      float depthAt(vec2 p) {
+        float d=texture2D(zBuffer,p).x;
+        return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
+      }
+      vec3 atEye(vec2 coord,float z){
+        return vec3((coord*2.-1.)*frustum*z,-z);
+      }
+      // Short-range occlusion for the movable pieces, which must not leave
+      // shadows in the bake after they have been moved to another surface.
+      float proximity(vec2 uv,vec3 p,vec3 n) {
+        vec2 reach=.027/(frustum*-p.z);
+        float sum=0.;
+        vec2 dir=vec2(.9563,.2924);
+        for(int i=0;i<8;i++) {
+          float radius=.22+.78*fract(float(i)*.61803);
+          vec2 at=uv+dir*radius*reach;
+          vec3 d=atEye(at,depthAt(at))-p;
+          float distance=length(d);
+          float projection=max(0.,dot(n,d)/max(.0001,distance)-.12);
+          sum+=projection*(1.-smoothstep(.032,.165,distance));
+          dir=mat2(.70711,.70711,-.70711,.70711)*dir;
+        }
+        return 1.-min(.45,.202*sum);
+      }
+      void main(){
+        vec2 q=vUv*2.-1.;
+        float r2=dot(q,q)*.5;
+        vec2 uv=vUv+q*(cameraMode>0. ? ${barrel / 2}*(r2-1.) : 0.);
+        vec3 light=texture2D(beauty,uv).rgb;
+        float depth=depthAt(uv);
+        vec3 p=atEye(uv,depth);
+        if(depth<5.5){
+          // A warped pair of adjacent fragments can straddle the same
+          // depth texel. Differentiate in source pixels, not in screen quads.
+          vec2 ux=uv+vec2(1./size.x,0.);
+          vec2 uy=uv+vec2(0.,1./size.y);
+          vec3 vx=atEye(ux,depthAt(ux))-p;
+          vec3 vy=atEye(uy,depthAt(uy))-p;
+          light*=proximity(uv,p,normalize(cross(vx,vy)));
+        }
+        float coc=.41*smoothstep(4.7,9.6,depth)+.59*smoothstep(7.2,15.7,depth);
+        if(coc>.002){
+          float radius=coc*clamp(size.x*.0019,1.25,4.3);
+          vec2 delta=vec2(radius,0.);
+          vec3 sum=light;
+          float total=1.;
+          for(int i=0;i<12;i++){
+            vec2 at=uv+(delta/size)*sqrt((float(i)+.5)/12.);
+            float weight=smoothstep(4.4,7.0,depthAt(at));
+            sum+=texture2D(beauty,at).rgb*weight;
+            total+=weight;
+            delta=mat2(-.73737,.67549,-.67549,-.73737)*delta;
+          }
+          light=sum/total;
+        }
+        // Suspended mist is anchored at the working depth, not painted
+        // onto text, the user's camera, or the distant courtyard.
+        if(air.y>.001){
+          float cloud=1.-smoothstep(.05,1.,length((q+vec2(0.,.32))*vec2(1.1,2.4)));
+          light=mix(light,vec3(.42,.47,.46),air.y*cloud*smoothstep(1.65,2.8,depth)*.66);
+        }
+        if(cameraMode>0.){
+          gl_FragColor=vec4(resolvePhone(uv,q,r2,light),1.);
+          return;
+        }
+        gl_FragColor=vec4(light,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+  const quad = new FullScreenQuad(material)
+  return {
+    atmosphere(sun: number, mist: number) {
+      air.set(sun, mist)
+    },
+    meter,
+    render(scene: THREE.Scene, now: number, full: boolean) {
+      if (full) {
+        frustum.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5])
+        renderer.getDrawingBufferSize(size)
+        target.setSize(size.x, size.y)
+        renderer.setRenderTarget(target)
+        renderer.render(scene, camera)
+        renderer.setRenderTarget(null)
+      }
+      const { exposure, camera: preset } = meter
+      const key = [
+        ...camera.matrixWorld.elements,
+        frustum.x,
+        frustum.y,
+        Math.round(air.x * 8),
+        Math.round(air.y * 8),
+        renderer.toneMappingExposure,
+      ].join(',')
+      const scattered = scatter.update(size, full, preset !== 'clean')
+      const measured = meter.sample(key)
+      exposure.advance(now)
+      mode.value = preset === 'clean' ? 0 : preset === 'cinema' ? 2 : 1
+      gain.value = renderer.toneMappingExposure * 2 ** exposure.ev
+      quad.render(renderer)
+      return { measured, scattered, moving: exposure.moving }
+    },
+    dispose() {
+      scatter.dispose()
+      meter.dispose()
+      quad.dispose()
+      material.dispose()
+      target.dispose()
+    },
+  }
+}

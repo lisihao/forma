@@ -108,7 +108,8 @@ try {
     if (hash !== sha('dist' + f)) throw Error('请用最新素材重新构建 ' + f)
   }
   if (sha('dist/forma.wasm') !== sha('public/forma.wasm')) throw Error('需要重新构建渲染器')
-  for (const f of worldAssets)
+  const { habitatPaths } = await import('../dist/composer.mjs')
+  for (const f of [...worldAssets, ...habitatPaths])
     if (sha('dist' + f) !== sha('public' + f)) throw Error('请用最新素材重新构建 ' + f)
   const worker = (await build({ ...opts, format: 'iife', entryPoints: ['src/places/tile-worker.ts'] }))
     .outputFiles[0].text
@@ -329,8 +330,60 @@ try {
       'tools/habitat.mjs',
       'examples/habitat/personal-study.json',
       'examples/habitat/studio-ops.json',
+      'examples/habitat/sprint-board.json',
+      'examples/habitat/cafe-day.json',
+      'tools/photoreal-ruler.mjs',
       'docs/habitat.md',
       'docs/habitat/results.json',
+      'docs/habitat/phase3.md',
+      ...[
+        'Compare.html',
+        'SHA256SUMS',
+        'audio.json',
+        'baseline.json',
+        'benchmark.json',
+        'cafe.png',
+        'camera.json',
+        'compare-ae.png',
+        'compare-face.png',
+        'compare.png',
+        'desktop-csv-preview.png',
+        'device.json',
+        'earlier-timing.json',
+        'handheld-real-face.png',
+        'phone-inspector.png',
+        'phone-retina.png',
+        'phone-tsv-preview.png',
+        'results.json',
+        'ruler.json',
+        'sprint-inspector.png',
+        'tables.json',
+        'tuning.json',
+        'verified.json',
+      ].map((name) => 'docs/habitat/phase3/' + name),
+      'docs/habitat/phase2.md',
+      'docs/habitat/compare.html',
+      'docs/habitat/audio.md',
+      'docs/habitat/phase2/results.json',
+      'docs/habitat/phase2/audio.json',
+      'docs/habitat/phase2/verified.json',
+      'docs/habitat/phase2/legacy.json',
+      'docs/habitat/phase2/SHA256SUMS',
+      ...[
+        'rain',
+        'sun',
+        'modern',
+        'phone',
+        'phone-inspector',
+        'phone-peek',
+        'phone-focus',
+        'phone-book',
+        'phone-retina',
+        'sun-unbaked',
+        'rain-unbaked',
+        'apple',
+        'inspector',
+      ].map((name) => 'docs/habitat/phase2/' + name + '.png'),
       ...[
         'rain',
         'sun',
@@ -443,6 +496,8 @@ try {
       'docs/home-validation.md',
       'docs/home-metrics.json',
       'src/home/catalogue.json',
+      'src/spatial/vendor/basis.js',
+      'src/spatial/vendor/basis.d.ts',
       ...readdirSync('src/spatial')
         .filter((f) => f.endsWith('.ts'))
         .map((f) => 'src/spatial/' + f),
@@ -493,7 +548,7 @@ try {
 
 用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
 
-- 在 /habitat.html 切换个人月账与工作室季账，把木牌取下天平或给窗外的天气立一条规则。命令行用 node tools/habitat.mjs describe 查看声明，见 docs/habitat.md。
+- 在 /habitat.html 拖入表格，或切换月账、研发 Sprint、咖啡馆和工作室示例。试试实拍镜头、透视台和离线导出。命令行用 node tools/habitat.mjs describe 查看声明。入门见 docs/habitat.md，镜头对照和实测见 docs/habitat/phase3.md。
 - 在 /field.html 试用室外配载。自由操作可试算、导入货单、重新生成规则。在 /field.html?study 进入两种界面计时对照。开发接口见 docs/field-sdk.md。
 - 从 /studio.html?world&fresh 开始，直接打开一次本机模型曾生成的房间。试着拆下靠垫、移动茶几、试坐、核对报价和通道。回放不调用模型。详见 docs/world-validation.md。
 - 空间创作台位于 /studio.html。支持本机模型时可输入自己的房间需求，核对预览后采用。文件菜单可将当前应用导出为离线 HTML。

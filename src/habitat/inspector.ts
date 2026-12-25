@@ -1,9 +1,9 @@
 import { btn, byId, message } from '../studio/controls'
-import { habitatSource, readHabitat, type HabitatView } from '../composer/habitat'
+import { measureOf, habitatSource, readHabitat, type HabitatView } from '../composer/habitat'
 import { previewHabitat } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 import type { FrameMetrics } from '../spatial/demand-view'
-import { money } from './layout'
+import { amountText } from './layout'
 
 export function createInspector(
   owner: () => StudioSession,
@@ -59,17 +59,19 @@ export function createInspector(
     btn('preview').hidden = preview
     btn('adopt').hidden = !preview
     btn('revert').textContent = preview ? '取消' : '还原'
-    btn('example').disabled = preview
-    btn('example').textContent = v.spec.meta.title + '　切换领域'
     if (preview) {
       const old = readHabitat(s.current)
       show(
-        '预览中　预算 ' +
-          money(old.facts.budget) +
+        '预览中　' +
+          measureOf(v.spec).budget +
+          ' ' +
+          amountText(old, old.facts.budget) +
           ' → ' +
-          money(v.facts.budget) +
-          '，结余 ' +
-          money(v.facts.surplus) +
+          amountText(v, v.facts.budget) +
+          '，' +
+          measureOf(v.spec).surplus +
+          ' ' +
+          amountText(v, v.facts.surplus) +
           '，' +
           v.facts.pending +
           ' 项待办',
@@ -84,8 +86,36 @@ export function createInspector(
     const m = metrics()
     if (!m) return
     byId('renderer').textContent = m.renderer
-    byId('calls').textContent = String(m.drawCalls)
-    byId('triangles').textContent = m.triangles.toLocaleString('en-US')
+    const isp = btn('isp')
+    isp.textContent = 'ISP  ' + m.camera
+    isp.disabled = btn('camera').disabled || m.viewport === '0 × 0'
+    isp.setAttribute('aria-pressed', String(m.camera !== 'clean'))
+    const state = {
+      off: '已关闭',
+      unavailable: '不可用',
+      metering: '测光中',
+      adapting: '调节中',
+      locked: '已锁定',
+    }[m.ae.state]
+    byId('ae').textContent =
+      'AE ' +
+      state +
+      (m.ae.state === 'off' || m.ae.state === 'unavailable'
+        ? ''
+        : '  ' + (m.ae.ev >= 0 ? '+' : '') + m.ae.ev.toFixed(2) + ' EV')
+    byId('ae').title =
+      m.ae.error ??
+      '最近一帧实际绘制 ' +
+        m.totalCalls +
+        ' 次，含溢光预采样 ' +
+        m.scatterDraws +
+        ' 次、测光 ' +
+        m.meterDraws +
+        ' 次和阴影 ' +
+        m.shadowDraws +
+        ' 次'
+    byId('calls').textContent = String(m.sceneCalls)
+    byId('triangles').textContent = m.sceneTriangles.toLocaleString('en-US')
     byId('shadows').textContent = String(m.shadowUpdates)
     byId('idle').textContent = m.idleRedraws === null || m.queued ? '测量中' : String(m.idleRedraws)
     byId('viewport').textContent = m.dpr + ' / ' + window.innerWidth + ' × ' + window.innerHeight

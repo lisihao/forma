@@ -1,0 +1,874 @@
+{
+  "time": "2026-12-25T07:33:24.523Z",
+  "chrome": "159.0.8154.113",
+  "shots": {
+    "clean-rain": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 22,
+        "triangles": 201445,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 1,
+        "frames": 46,
+        "idleRedraws": 46,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "clean",
+        "ae": {
+          "state": "off",
+          "ev": 0,
+          "target": 0,
+          "samples": 1
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 22,
+        "sceneTriangles": 201445
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 47.12294600938967,
+        "p5": 3.593555592841164,
+        "p50": 43.32417539149892,
+        "p95": 167.80186004474274,
+        "S50": 24.83451911406462,
+        "S90": 62.8465114830169,
+        "darkA": 4.071067878450804,
+        "darkB": 4.194570856602648,
+        "hf50": 12.839890182870096,
+        "flat": 4,
+        "samples": {
+          "saturation": 318564,
+          "dark": 224833,
+          "tiles": 200
+        }
+      }
+    },
+    "clean-portrait": {
+      "yaw": 0.32499993896484397,
+      "zoom": 1.7,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 21,
+        "triangles": 192037,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 1,
+        "frames": 48,
+        "idleRedraws": 37,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "clean",
+        "ae": {
+          "state": "off",
+          "ev": 0,
+          "target": 0,
+          "samples": 1
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 21,
+        "sceneTriangles": 192037
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 27.108693829644533,
+        "p5": 5.395330156599552,
+        "p50": 79.59011319910529,
+        "p95": 180.6120931767338,
+        "S50": 17.094017094017094,
+        "S90": 61.345642030712355,
+        "darkA": 3.7473960228050855,
+        "darkB": 4.6612487017838715,
+        "hf50": 17.074957251067502,
+        "flat": 10,
+        "samples": {
+          "saturation": 401273,
+          "dark": 129341,
+          "tiles": 200
+        }
+      }
+    },
+    "clean-desk": {
+      "yaw": -6.103515602262633e-8,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 20,
+        "triangles": 176125,
+        "shadowDraws": 0,
+        "totalCalls": 20,
+        "shadowUpdates": 1,
+        "frames": 51,
+        "idleRedraws": 17,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "clean",
+        "ae": {
+          "state": "off",
+          "ev": 0,
+          "target": 0,
+          "samples": 1
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 20,
+        "sceneTriangles": 176125
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 43.03466633132126,
+        "p5": 16.117,
+        "p50": 42.861591051454184,
+        "p95": 101.33686467561499,
+        "S50": 50.71596244131456,
+        "S90": 77.2508516425464,
+        "darkA": 9.689351068090712,
+        "darkB": 8.66830906749724,
+        "hf50": 5.511976833199595,
+        "flat": 10.5,
+        "samples": {
+          "saturation": 372457,
+          "dark": 205327,
+          "tiles": 200
+        }
+      }
+    },
+    "clean-sweep": {
+      "yaw": -1.2207031204525266e-7,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 22,
+        "triangles": 201445,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 1,
+        "frames": 52,
+        "idleRedraws": 6,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "clean",
+        "ae": {
+          "state": "off",
+          "ev": 0,
+          "target": 0,
+          "samples": 1
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 22,
+        "sceneTriangles": 201445
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 29.24358651911469,
+        "p5": 5.683587516778524,
+        "p50": 76.67090984340055,
+        "p95": 186.395943557047,
+        "S50": 18.25446183049383,
+        "S90": 62.54400484419182,
+        "darkA": 3.760102212898913,
+        "darkB": 5.495865058541243,
+        "hf50": 20.600397125481145,
+        "flat": 8,
+        "samples": {
+          "saturation": 399364,
+          "dark": 139527,
+          "tiles": 200
+        }
+      }
+    },
+    "clean-window": {
+      "yaw": -1.2207031204525266e-7,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 22,
+        "triangles": 201445,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 1,
+        "frames": 53,
+        "idleRedraws": 5,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "clean",
+        "ae": {
+          "state": "off",
+          "ev": 0,
+          "target": 0,
+          "samples": 1
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 22,
+        "sceneTriangles": 201445
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 29.24358651911469,
+        "p5": 5.683587516778524,
+        "p50": 76.67090984340055,
+        "p95": 186.395943557047,
+        "S50": 18.25446183049383,
+        "S90": 62.54400484419182,
+        "darkA": 3.760102212898913,
+        "darkB": 5.495865058541243,
+        "hf50": 20.600397125481145,
+        "flat": 8,
+        "samples": {
+          "saturation": 399364,
+          "dark": 139527,
+          "tiles": 200
+        }
+      }
+    },
+    "clean-sun": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 21,
+        "triangles": 199397,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 3,
+        "frames": 141,
+        "idleRedraws": 61,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "clean",
+        "ae": {
+          "state": "off",
+          "ev": 0,
+          "target": 0,
+          "samples": 1
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 21,
+        "sceneTriangles": 199397
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.005658953722334004,
+        "d40": 40.27645036887995,
+        "p5": 4.252856196868008,
+        "p50": 56.00816599552575,
+        "p95": 189.56763832214764,
+        "S50": 31.69235587945252,
+        "S90": 65.21739130434783,
+        "darkA": 5.004056675195579,
+        "darkB": 4.775510820881758,
+        "hf50": 15.115094780999277,
+        "flat": 1.5,
+        "samples": {
+          "saturation": 340494,
+          "dark": 192167,
+          "tiles": 200
+        }
+      }
+    },
+    "clean-modern": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 21,
+        "triangles": 174604,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 4,
+        "frames": 143,
+        "idleRedraws": 36,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "clean",
+        "ae": {
+          "state": "off",
+          "ev": 0,
+          "target": 0,
+          "samples": 1
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 21,
+        "sceneTriangles": 174604
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.0023054996646545943,
+        "d40": 6.73226861167002,
+        "p5": 31.42956102908278,
+        "p50": 120.71216666666635,
+        "p95": 221.765238344519,
+        "S50": 18.96389357452584,
+        "S90": 63.139082743280184,
+        "darkA": 4.832201999594556,
+        "darkB": 6.639478536755695,
+        "hf50": 15.322742405156937,
+        "flat": 5.5,
+        "samples": {
+          "saturation": 458451,
+          "dark": 32121,
+          "tiles": 200
+        }
+      }
+    },
+    "clean-face": {
+      "yaw": 0.32499993896484397,
+      "zoom": 1.7,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 21,
+        "triangles": 192037,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 1,
+        "frames": 46,
+        "idleRedraws": 46,
+        "dpr": 2,
+        "viewport": "1440 × 745",
+        "pixels": "2880 × 1490",
+        "probes": 1,
+        "queued": false,
+        "camera": "clean",
+        "ae": {
+          "state": "off",
+          "ev": 0,
+          "target": 0,
+          "samples": 1
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 21,
+        "sceneTriangles": 192037
+      },
+      "clip": {
+        "x": 61,
+        "y": 129,
+        "width": 250,
+        "height": 300
+      },
+      "stats": {
+        "width": 500,
+        "height": 600,
+        "pixels": 300000,
+        "over": 0,
+        "d40": 35.86333333333334,
+        "p5": 3.783,
+        "p50": 84.89,
+        "p95": 166.939,
+        "S50": 11.34020618556701,
+        "S90": 59.05511811023622,
+        "darkA": 3.1644100790773426,
+        "darkB": 2.16667907407756,
+        "hf50": 8.224362104034757,
+        "flat": 22.5,
+        "samples": {
+          "saturation": 218700,
+          "dark": 107590,
+          "tiles": 120
+        }
+      }
+    },
+    "handheld-real-rain": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · ISP · ASTC",
+        "drawCalls": 23,
+        "triangles": 201446,
+        "shadowDraws": 0,
+        "totalCalls": 23,
+        "shadowUpdates": 1,
+        "frames": 46,
+        "idleRedraws": 46,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "handheld-real",
+        "ae": {
+          "state": "locked",
+          "ev": 1.1569507354403794,
+          "target": 1.1569507354403794,
+          "samples": 1
+        },
+        "scatterDraws": 1,
+        "meterDraws": 0,
+        "sceneCalls": 23,
+        "sceneTriangles": 201446
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.0012575452716297787,
+        "d40": 30.27707914151576,
+        "p5": 13.892806845637587,
+        "p50": 73.08288836689039,
+        "p95": 225.19610939597322,
+        "S50": 18.54250585788379,
+        "S90": 48.26610656264719,
+        "darkA": 0.9258198035425009,
+        "darkB": -1.1233439406696109,
+        "hf50": 16.392321337640674,
+        "flat": 2.5,
+        "samples": {
+          "saturation": 378201,
+          "dark": 144458,
+          "tiles": 200
+        }
+      }
+    },
+    "handheld-real-portrait": {
+      "yaw": 0.32499993896484397,
+      "zoom": 1.7,
+      "metrics": {
+        "renderer": "WebGL2 · ISP · ASTC",
+        "drawCalls": 22,
+        "triangles": 192038,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 1,
+        "frames": 78,
+        "idleRedraws": 37,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "handheld-real",
+        "ae": {
+          "state": "locked",
+          "ev": 0.4425200484955061,
+          "target": 0.4425200484955061,
+          "samples": 2
+        },
+        "scatterDraws": 1,
+        "meterDraws": 0,
+        "sceneCalls": 22,
+        "sceneTriangles": 192038
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 23.03885814889336,
+        "p5": 12.338689932885888,
+        "p50": 94.12712885906049,
+        "p95": 219.2378920134228,
+        "S50": 13.32140070830892,
+        "S90": 50.233750648853785,
+        "darkA": 0.28143951102691633,
+        "darkB": -1.1099695825960527,
+        "hf50": 17.986184016020182,
+        "flat": 9,
+        "samples": {
+          "saturation": 422166,
+          "dark": 109923,
+          "tiles": 200
+        }
+      }
+    },
+    "handheld-real-desk": {
+      "yaw": -6.103515602262633e-8,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · ISP · ASTC",
+        "drawCalls": 21,
+        "triangles": 176126,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 1,
+        "frames": 149,
+        "idleRedraws": 56,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "handheld-real",
+        "ae": {
+          "state": "locked",
+          "ev": 1.27699682046215,
+          "target": 1.27699682046215,
+          "samples": 4
+        },
+        "scatterDraws": 1,
+        "meterDraws": 0,
+        "sceneCalls": 21,
+        "sceneTriangles": 176126
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.001676727028839705,
+        "d40": 10.45103957075788,
+        "p5": 33.36641523489933,
+        "p50": 74.77159865771812,
+        "p95": 143.63714805369128,
+        "S50": 40.04756824398579,
+        "S90": 57.09568724213074,
+        "darkA": 3.9755357826221287,
+        "darkB": 1.5583697917893315,
+        "hf50": 8.450701401352578,
+        "flat": 0,
+        "samples": {
+          "saturation": 470363,
+          "dark": 49864,
+          "tiles": 200
+        }
+      }
+    },
+    "handheld-real-sweep": {
+      "yaw": -1.2207031204525266e-7,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · ISP · ASTC",
+        "drawCalls": 24,
+        "triangles": 201447,
+        "shadowDraws": 0,
+        "totalCalls": 24,
+        "shadowUpdates": 1,
+        "frames": 150,
+        "idleRedraws": 34,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": true,
+        "camera": "handheld-real",
+        "ae": {
+          "state": "metering",
+          "ev": 1.27699682046215,
+          "target": 1.27699682046215,
+          "samples": 4
+        },
+        "scatterDraws": 1,
+        "meterDraws": 1,
+        "sceneCalls": 23,
+        "sceneTriangles": 201446
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.00335345405767941,
+        "d40": 9.651031187122737,
+        "p5": 26.461375391498887,
+        "p50": 115.92361252796314,
+        "p95": 242.43300894854582,
+        "S50": 15.844602378462683,
+        "S90": 51.85881357134522,
+        "darkA": 0.48842551420504227,
+        "darkB": -2.420357087893676,
+        "hf50": 25.11817833277778,
+        "flat": 4.5,
+        "samples": {
+          "saturation": 447415,
+          "dark": 46047,
+          "tiles": 200
+        }
+      }
+    },
+    "handheld-real-window": {
+      "yaw": -1.2207031204525266e-7,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · ISP · ASTC",
+        "drawCalls": 23,
+        "triangles": 201446,
+        "shadowDraws": 0,
+        "totalCalls": 23,
+        "shadowUpdates": 1,
+        "frames": 181,
+        "idleRedraws": 32,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "handheld-real",
+        "ae": {
+          "state": "locked",
+          "ev": 0.44979930598890794,
+          "target": 0.44979930598890794,
+          "samples": 5
+        },
+        "scatterDraws": 1,
+        "meterDraws": 0,
+        "sceneCalls": 23,
+        "sceneTriangles": 201446
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.00020959087860496312,
+        "d40": 24.220741113346747,
+        "p5": 15.637059082774059,
+        "p50": 90.93144026845714,
+        "p95": 224.59420496644293,
+        "S50": 11.794277901052316,
+        "S90": 51.76213589670271,
+        "darkA": 0.24959576836714356,
+        "darkB": -1.1280004687832512,
+        "hf50": 22.667137554869907,
+        "flat": 2.5,
+        "samples": {
+          "saturation": 427429,
+          "dark": 115562,
+          "tiles": 200
+        }
+      }
+    },
+    "handheld-real-sun": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · ISP · ASTC",
+        "drawCalls": 22,
+        "triangles": 199398,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 3,
+        "frames": 311,
+        "idleRedraws": 61,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "handheld-real",
+        "ae": {
+          "state": "locked",
+          "ev": 0.8815347057561465,
+          "target": 0.8815347057561465,
+          "samples": 14
+        },
+        "scatterDraws": 1,
+        "meterDraws": 0,
+        "sceneCalls": 22,
+        "sceneTriangles": 199398
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.49232897384305835,
+        "d40": 28.304619382964454,
+        "p5": 13.145529060402684,
+        "p50": 81.76437427293064,
+        "p95": 238.15079704697985,
+        "S50": 23.351186127084347,
+        "S90": 48.67976262074559,
+        "darkA": 1.0218412883967551,
+        "darkB": -0.6857684168155408,
+        "hf50": 18.11364899499621,
+        "flat": 1,
+        "samples": {
+          "saturation": 369794,
+          "dark": 135047,
+          "tiles": 200
+        }
+      }
+    },
+    "handheld-real-modern": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · ISP · ASTC",
+        "drawCalls": 22,
+        "triangles": 174605,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 4,
+        "frames": 346,
+        "idleRedraws": 35,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false,
+        "camera": "handheld-real",
+        "ae": {
+          "state": "locked",
+          "ev": -0.43611269532890284,
+          "target": -0.43611269532890284,
+          "samples": 15
+        },
+        "scatterDraws": 1,
+        "meterDraws": 0,
+        "sceneCalls": 22,
+        "sceneTriangles": 174605
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.1467136150234742,
+        "d40": 12.210974178403756,
+        "p5": 27.312183825503396,
+        "p50": 109.78381521252797,
+        "p95": 240.26442796420577,
+        "S50": 18.717108373218103,
+        "S90": 55.61139152600431,
+        "darkA": 2.1491033728675824,
+        "darkB": 1.81527864785239,
+        "hf50": 14.959496824881587,
+        "flat": 4.5,
+        "samples": {
+          "saturation": 453172,
+          "dark": 58261,
+          "tiles": 200
+        }
+      }
+    },
+    "handheld-real-face": {
+      "yaw": 0.32499993896484397,
+      "zoom": 1.7,
+      "metrics": {
+        "renderer": "WebGL2 · ISP · ASTC",
+        "drawCalls": 1,
+        "triangles": 1,
+        "shadowDraws": 0,
+        "totalCalls": 1,
+        "shadowUpdates": 1,
+        "frames": 76,
+        "idleRedraws": 55,
+        "dpr": 2,
+        "viewport": "1440 × 745",
+        "pixels": "2880 × 1490",
+        "probes": 1,
+        "queued": false,
+        "camera": "handheld-real",
+        "ae": {
+          "state": "locked",
+          "ev": 0.459079989156601,
+          "target": 0.459079989156601,
+          "samples": 2
+        },
+        "scatterDraws": 0,
+        "meterDraws": 0,
+        "sceneCalls": 22,
+        "sceneTriangles": 192038
+      },
+      "clip": {
+        "x": 61,
+        "y": 129,
+        "width": 250,
+        "height": 300
+      },
+      "stats": {
+        "width": 500,
+        "height": 600,
+        "pixels": 300000,
+        "over": 0,
+        "d40": 29.469666666666665,
+        "p5": 9.815,
+        "p50": 96.632,
+        "p95": 202.298,
+        "S50": 12.631578947368421,
+        "S90": 60.43165467625899,
+        "darkA": 0.2974699566253519,
+        "darkB": -1.121324579432048,
+        "hf50": 9.382165818468309,
+        "flat": 1.6666666666666667,
+        "samples": {
+          "saturation": 221245,
+          "dark": 88409,
+          "tiles": 120
+        }
+      }
+    }
+  },
+  "idle": {
+    "clean": {
+      "ms": 1054.3200001716614,
+      "frameRequests": 0,
+      "frames": 0,
+      "draws": 0
+    },
+    "handheld-real": {
+      "ms": 1054.0149998664856,
+      "frameRequests": 0,
+      "frames": 0,
+      "draws": 0
+    }
+  },
+  "fallback": {
+    "renderer": "WebGL2 · AgX · ASTC",
+    "drawCalls": 21,
+    "triangles": 201444,
+    "shadowDraws": 12,
+    "totalCalls": 33,
+    "shadowUpdates": 1,
+    "frames": 1,
+    "idleRedraws": null,
+    "dpr": 2,
+    "viewport": "390 × 619",
+    "pixels": "780 × 1238",
+    "probes": 0,
+    "queued": false,
+    "camera": "clean",
+    "ae": {
+      "state": "unavailable",
+      "ev": 0,
+      "target": 0,
+      "samples": 0
+    },
+    "scatterDraws": 0,
+    "meterDraws": 0,
+    "sceneCalls": 21,
+    "sceneTriangles": 201444
+  }
+}

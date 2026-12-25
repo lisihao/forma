@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "id": "cafe-day",
+    "title": "咖啡馆日营与库存",
+    "skin": "jiangnan-study",
+    "camera": "handheld-real",
+    "budget": 1600,
+    "measure": {"unit":"¥","amount":"原料及包装","budget":"成本预算","income":"当日营收","reference":2400,"surplus":"日营余额","over":"超预算","tasks":"补货事项"}
+  },
+  "ledger": [
+    {"id":"beans","name":"咖啡豆","amount":600,"included":true,"category":"原料"},
+    {"id":"milk","name":"牛奶","amount":400,"included":true,"category":"原料"},
+    {"id":"pastry","name":"烘焙食材","amount":360,"included":true,"category":"原料"},
+    {"id":"special","name":"限定饮品原料","amount":250,"included":true,"category":"原料"},
+    {"id":"cups","name":"纸杯与包装","amount":180,"included":true,"category":"耗材"}
+  ],
+  "tasks": [
+    {"id":"order_beans","name":"补订咖啡豆","urgency":3,"done":false,"tags":["补货"]},
+    {"id":"order_milk","name":"补订牛奶","urgency":3,"done":false,"tags":["补货"]},
+    {"id":"check_cups","name":"清点纸杯","urgency":2,"done":false,"tags":["库存"]}
+  ],
+  "character": {
+    "name": "林岚",
+    "role": "咖啡馆店长",
+    "greeting": "还有 {pending} 项库存事项。",
+    "lines": [
+      {"when":"total > budget","say":"成本超预算 ¥{over}，看看限定原料。"},
+      {"when":"total == budget","say":"成本预算已用满。"}
+    ]
+  },
+  "envBindings": [
+    {"id":"balance","title":"成本天平","when":"budget > 0","target":"scaleTilt","value":"max(-0.28,min(0.28,(spent / budget - 1) * 0.6))","unit":"rad"},
+    {"id":"sun","title":"毛余额改善时放晴","when":"surplus > 700","target":"weather","value":"1"},
+    {"id":"cost","title":"成本超预算亮灯","when":"over > 0","target":"lampGlow","value":"1"},
+    {"id":"stock","title":"库存事项提醒","when":"pending > 2","target":"deskFog","value":"0.15"}
+  ],
+  "portals": [
+    {"title":"保留限定饮品","ledgerId":"special","included":true},
+    {"title":"暂停限定饮品","ledgerId":"special","included":false}
+  ]
+}

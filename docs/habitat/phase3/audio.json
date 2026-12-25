@@ -1,0 +1,26 @@
+{
+  "offline": {
+    "rain": {
+      "duration": 16,
+      "channels": 2,
+      "rms": 0.02563333119908316,
+      "peak": 0.6677688360214233,
+      "bytes": 162510
+    },
+    "birds": {
+      "duration": 15,
+      "channels": 2,
+      "rms": 0.04046956273584492,
+      "peak": 0.6959732174873352,
+      "bytes": 107335
+    },
+    "wind": {
+      "duration": 14,
+      "channels": 2,
+      "rms": 0.021203073030038492,
+      "peak": 0.40241870284080505,
+      "bytes": 65100
+    }
+  },
+  "lifecycle": "loaded once -> running -> rapid off/on -> suspended -> running -> delayed suspend/on race -> disposed"
+}

@@ -16,13 +16,33 @@ export const daylightPaths = Object.freeze({
   view: '/room-textures/view.webp',
   art: '/room-textures/art.webp',
 } as const)
+export const habitatRecordings = Object.freeze({
+  rain: '/habitat/audio/rain.opus',
+  birds: '/habitat/audio/birds.opus',
+  wind: '/habitat/audio/wind.opus',
+} as const)
+export const habitatLights = Object.freeze({
+  'jiangnan-study': '/habitat/jiangnan-study.ktx2',
+  'modern-studio': '/habitat/modern-studio.ktx2',
+} as const)
 export const habitatPaths = Object.freeze([
-  daylightPaths.oak,
-  daylightPaths.art,
-  '/guide/lin.fgm',
-  '/guide/lin.png',
-  '/guide/wardrobe.png',
-  '/objects/vase.mesh',
+  '/habitat/basis.wasm.gzip',
+  ...Object.values(habitatLights),
+  ...Object.values(habitatRecordings),
+  '/habitat/courtyard.webp',
+  '/habitat/studio-court.webp',
+  '/habitat/court-finish.webp',
+  '/habitat/walnut.webp',
+  '/habitat/bark.webp',
+  '/habitat/linen.webp',
+  '/habitat/polish.webp',
+  '/habitat/polish-normal.webp',
+  '/habitat/oak.webp',
+  '/habitat/art.webp',
+  '/habitat/lin.fgp',
+  '/habitat/lin.webp',
+  '/habitat/wardrobe.webp',
+  '/habitat/vase.fgp',
   '/objects/vase.jpg',
   '/objects/vase-normal.jpg',
 ] as const)
@@ -30,7 +50,11 @@ export const habitatPaths = Object.freeze([
 export const worldResourcePaths = Object.freeze([
   ...Object.values(daylightPaths),
   ...registeredMeshPaths,
-  ...habitatPaths.filter((path) => !path.startsWith('/room-textures/')),
+  '/guide/lin.fgm',
+  '/guide/lin.png',
+  '/guide/wardrobe.png',
+  '/objects/vase.mesh',
+  ...habitatPaths,
 ] as const)
 
 export function assertWorldResource(path: string): void {

@@ -10,9 +10,9 @@
 [![License: MITNC-1.0 (No Anthropic/Claude)](https://img.shields.io/badge/License-MITNC--1.0_No_Anthropic%2FClaude-c0392b.svg)](LICENSE)
 [![Node >= 22.14](https://img.shields.io/badge/Node-%3E%3D22.14-3c873a.svg)](package.json)
 
-[核心愿景](#为什么需要-forma) · [活体故居演示](#46-行声明造出一座活体数字故居) · [技术架构](#技术架构) · [实测进展](#当前实测进展与边界) · [四阶段路线图](#路线图) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
+[核心愿景](#为什么需要-forma) · [40 行声明与实拍引擎](#40-行声明一张任意表格造出实拍级-3d-应用) · [技术架构](#技术架构) · [实测进展](#当前实测进展与边界) · [路线图](#路线图) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
 
-![相机移出铜秤后，江南书房雨停天晴，窗外柿树低枝亮起一颗红柿子](docs/habitat/sun.png)
+![40 行声明直出研发 Sprint 3D 看板：实拍镜头引擎、23 Draw Calls、静止 0 重绘、6.86 MB 单文件离线运行](docs/habitat/phase3/sprint-inspector.png)
 
 ---
 
@@ -43,60 +43,56 @@
 
 ---
 
-## 46 行声明，造出一座「活体数字故居」
+## 40 行声明、一张任意表格，造出实拍级 3D 应用
 
-在传统前端里，做一个带 3D 场景、物理倾斜铜秤、2D/3D 双向同步表格、自然语言立规矩、平行未来对比、一键换肤、撤销重做和离线单文件导出的应用，通常需要数千行散落胶水代码。
+在传统前端里，做一个带实拍光影、物理联动天平、2D/3D 双向同步表格、自然语言立规矩、平行未来对比、一键换肤、空间录音、撤销重做与离线单文件导出的应用，通常需要数千行散落胶水代码。
 
-在 Forma 里，开发者或 AI 只需编写一份 **46 行** 的声明（[personal-study.json](examples/habitat/personal-study.json)）：**0 行渲染循环、0 行 Raycaster 拾取代码、0 行撤销栈、0 行 2D 表格同步胶水。**
+在 Forma 里，开发者或 AI 只需编写一份 **40 行** 的声明（例如 [sprint-board.json](examples/habitat/sprint-board.json) 或 [personal-study.json](examples/habitat/personal-study.json)）：**0 行渲染循环、0 行 Raycaster 拾取代码、0 行撤销栈、0 行 2D 表格同步胶水**，只需一句 `"camera": "handheld-real"` 即可启用框架内置的实时实拍镜头引擎。
 
 ```json
 {
   "meta": {
-    "id": "personal-study",
-    "title": "个人月度账本",
-    "skin": "jiangnan-study",
-    "currency": "CNY",
-    "budget": 8000,
-    "monthlyIncome": 12000
+    "id": "sprint-board",
+    "title": "研发 Sprint 看板",
+    "skin": "modern-studio",
+    "camera": "handheld-real",
+    "measure": { "unit": "点", "amount": "工作量", "budget": "容量", "surplus": "余量", "over": "超载", "tasks": "阻塞" },
+    "budget": 20
   },
   "ledger": [
-    {"id":"rent","name":"房租","amount":3200,"included":true,"category":"居住"},
-    {"id":"food","name":"日常餐食","amount":1050,"included":true,"category":"餐饮"},
-    {"id":"travel","name":"通勤","amount":350,"included":true,"category":"出行"},
-    {"id":"camera","name":"复古胶片相机","amount":6800,"included":true,"category":"爱好"}
+    { "id": "login", "name": "登录流程", "amount": 5, "included": true, "category": "主链" },
+    { "id": "search", "name": "搜索改进", "amount": 5, "included": true, "category": "主链" },
+    { "id": "pay", "name": "支付联调", "amount": 7, "included": true, "category": "结算" },
+    { "id": "export", "name": "报表导出", "amount": 8, "included": true, "category": "后台" }
   ],
   "tasks": [
-    {"id":"edit","name":"校对书稿","urgency":3,"done":false,"tags":["出版"]},
-    {"id":"cover","name":"绘制封面","urgency":2,"done":false,"tags":["出版"]},
-    {"id":"print","name":"冲洗照片","urgency":1,"done":false,"tags":["影像"]},
-    {"id":"post","name":"寄送样片","urgency":2,"done":false,"tags":["影像"]}
+    { "id": "api", "name": "等待接口契约", "urgency": 3, "done": false, "tags": ["联调"] },
+    { "id": "fixture", "name": "准备测试数据", "urgency": 2, "done": false, "tags": ["联调"] },
+    { "id": "accept", "name": "确认验收口径", "urgency": 3, "done": false, "tags": ["发布"] }
   ],
   "envBindings": [
-    {"id":"balance","title":"收支天平","when":"budget > 0","target":"scaleTilt","value":"max(-0.28,min(0.28,(spent / budget - 1) * 0.6))","unit":"rad"},
-    {"id":"lamp","title":"超支警示","when":"over > 0","target":"lampGlow","value":"1"}
-  ],
-  "portals": [
-    {"title":"留下相机","ledgerId":"camera","included":true},
-    {"title":"退回相机","ledgerId":"camera","included":false}
+    { "id": "balance", "title": "负载天平", "when": "budget > 0", "target": "scaleTilt", "value": "max(-0.28,min(0.28,(spent / budget - 1) * 0.6))", "unit": "rad" },
+    { "id": "lamp", "title": "超载警示", "when": "over > 0", "target": "lampGlow", "value": "1" },
+    { "id": "sky", "title": "余量放晴", "when": "over == 0", "target": "weather", "value": "1" }
   ]
 }
 ```
 
-### 五大断层能力实拍（全部真实运行截图，非概念渲染）
+### 核心能力实拍（全部 Chrome 生产构建真实截图，非概念渲染）
 
-| 1. 雨天超支 · 铜秤压斜 & 管家预警 | 2. 一键换世 · 现代极简画室（0 字节数据丢失） |
+| 1. 通用 Real-Camera ISP · Phase 2 → Phase 3 同机位对比 | 2. 动态自动曝光（AE 滞后）· 扫窗瞬间 → 曝光锁定 |
 | :---: | :---: |
-| ![雨天超支，复古相机压斜铜秤，桌面红光预警，林岚提示超支](docs/habitat/rain.png) | ![一键换世到现代极简画室，账本、书册关联与柿子树状态 0 字节丢失](docs/habitat/modern.png) |
-| **3. 手机竖屏 `390×844` · 稳态 21 Draw Calls** | **4. 内置开发者透视台 · 热改声明 & 实时 GPU 监控** |
-| ![手机 390x844 竖屏活体故居](docs/habitat/phone.png) | ![手机端开发者透视台，实时查看 48 行源码与 21 Draw Calls、0 静止重绘](docs/habitat/phone-inspector.png) |
+| ![Phase 2 到 Phase 3 同机位对照：饱和度中位 31.1% 压至 18.5%，暗部由黄转青](docs/habitat/phase3/compare.png) | ![从暗桌面扫向亮窗先轻过曝 +1.28 EV 再阻尼锁定 +0.45 EV，收敛后 0 重绘](docs/habitat/phase3/compare-ae.png) |
+| **3. 任意 CSV / TSV 表格一键「赋形」· 0 Token 自动推断** | **4. Cycles Metal 烘焙 + 一键换世（江南书房 ⇄ 现代画室）** |
+| ![粘贴陌生天文观测 CSV，0 token 自动推断名称、度量、单位与阈值并赋形为 3D 空间](docs/habitat/phase3/desktop-csv-preview.png) | ![Blender Cycles Metal 2K UV2 天光与接触阴影烘焙，结余达标放晴结柿](docs/habitat/phase2/sun.png) |
 
-- **吞噬 2D 表格**：点击「表格」直接编辑或粘贴 CSV 账单/待办，点「赋形」回到 3D 书房，2D 与 3D 共用同一份 `Workspace` 实时同步（[table.png](docs/habitat/table.png)）。
-- **现实即代码（现场立规矩）**：对书房说「*月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子*」——Apple 本机小模型仅耗 **530 入 / 69 出 token**（也支持 0 token 离线规则），宿主用 3 组独立算例防幻觉验算后采纳（[apple.png](docs/habitat/apple.png)）；拖下相机木牌，雨声渐歇、暖阳透过木格窗洒满案头、窗外低枝亮出红柿子，**后续所有操作 0 token**。
-- **平行未来对比**：一键分叉出两个真实可操作的 `Workspace` 未来（「留下相机」vs「退回相机」），自由穿行试验后点击「就活在这个未来」原子提交，一步撤销（[futures.png](docs/habitat/futures.png)）。
-- **零渲染代码跨领域复用**：同一运行时直接切换至 43 行的[工作室季度经费与里程碑声明](examples/habitat/studio-ops.json)，0 行渲染代码修改。
-- **离线永生导出**：一键导出独立 HTML，在断网 `file://` 下双击打开，0 HTTP 请求、0 模型请求，账目、规则、皮肤切换与撤销重做全部活着。
+- **通用 `Forma Real-Camera ISP` 实拍镜头引擎**：内置 `"handheld-real"` / `"cinema"` / `"clean"` 预设，合并 1/4 分辨率窗口溢光（Glare）、按需异步测光 + 临界阻尼自动曝光（AE 滞后）、真实手机色调曲线、暗部青色天光偏移与微光学特征；**收敛静止后强制 0 rAF、0 重绘**，支持页面一键「标准 3D vs 实拍镜头」实时对比，并配套纯 Node 真照片量化尺子 [`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs)。
+- **任意 2D 表格一键「赋形」**：拖入或粘贴任意 UTF-8 CSV / TSV / Markdown 表格（哪怕是天文观测日志或仓库托盘清单），本地 0 token 确定性推断字段、单位与阈值，一键映射为可撤销 3D 空间；内置 **4 个截然不同领域示例**（[个人月账](examples/habitat/personal-study.json) / [研发 Sprint 看板](examples/habitat/sprint-board.json) / [咖啡馆日营](examples/habitat/cafe-day.json) / [工作室季账](examples/habitat/studio-ops.json)），各自约 40 行声明，0 行渲染代码改动。
+- **现实即代码（现场立规矩）**：对空间说「*月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子*」——Apple 本机小模型仅耗 **530 入 / 69 出 token**（也支持 0 token 离线规则），宿主用多组独立算例防幻觉验算后采纳（[apple.png](docs/habitat/phase2/apple.png)）；拖下木牌即刻放晴结柿，**后续所有操作 0 token**。
+- **Cycles Metal 离线烘焙 + 真实空间录音 + 一键换世**：可选隔离式 Blender 4.5.9 LTS Cycles Metal 子进程烘焙 2K UV2 天光与 24 cm 接触 AO（运行时零 `bpy` 依赖），纹理经 KTX2（UASTC + Zstd，实测 ASTC 4×4 / BC7 / ETC2 / RGBA8）与 meshopt 压缩，配 3 轨 CC0 实景 Opus 录音（上海雨声 / 杭州鸟鸣 / 林间风声）；「江南书房 ⇄ 现代画室」热切换业务快照 **0 字节差异**，连续 6 次换世无 WebGL 资源泄漏。
+- **平行未来对比 & 6.86 MB 离线永生导出**：一键分叉真实可操作未来并原子采纳（[futures.png](docs/habitat/futures.png)）；导出独立单文件 HTML（**6.86 MB**），在断网 `file://` 下双击即玩，**0 HTTP 请求、0 模型请求**，手机竖屏支持长按 380 ms 滑读预览不误触（[phone-retina.png](docs/habitat/phase3/phone-retina.png)）。
 
-详见[活体故居完整开发指南与实测记录](docs/habitat.md)。
+详见开发与实测报告：[上手指南](docs/habitat.md) · [Phase 2 烘焙与压缩](docs/habitat/phase2.md) · [Phase 3 实拍镜头与表格赋形](docs/habitat/phase3.md)。
 
 ---
 
@@ -121,11 +117,11 @@ flowchart TB
   end
 
   subgraph PROJ["多态投影层（数据与表现完全解耦）"]
-    R3D["单画布 WebGL 2（AgX + PMREM）\n静态合批 · 脏标阴影 · 静止 0 重绘\n原生预留 UV2 Lightmap 接口"]
-    R2D["同源 2D 表格 / 货位图\nLive Dev Inspector"]
+    R3D["单画布 WebGL 2 + Real-Camera ISP\nCycles 2K UV2 KTX2（ASTC/BC7/ETC2）\n动态 AE 滞后 · 脏标阴影 · 静止 0 重绘"]
+    R2D["同源 2D 表格 / 任意 CSV·TSV 赋形\nLive Dev Inspector（40 行热改）"]
     SKIN["WorldSkin 世界皮肤\n（江南书房 ⇄ 现代画室 · 0 字节状态耦合）"]
-    AUD["Web Audio 空间环境音\n（雨声 / 鸟鸣 / 落桌拟音）"]
-    CLI["无头 Node CLI &\n离线单文件 HTML 打包"]
+    AUD["Web Audio 空间环境音\n（CC0 实景 Opus 雨声 / 鸟鸣 / 林风）"]
+    CLI["无头 Node CLI · Photoreal Ruler\n离线单文件 HTML 打包（6.86 MB）"]
   end
 
   U --> M
@@ -143,11 +139,11 @@ flowchart TB
 ```
 
 ### 面向手机与生产环境的 5 条工程铁律
-1. **单画布 WebGL 2 + 极低 GPU 调用**：静态几何合批将稳态压至 **21 Draw Calls**；阴影按脏标更新（纯环视新增阴影更新 **0 次**）；过渡动画收敛后立即停帧（静置 1 秒新增绘制 **0 次**），为移动端低能耗铺路。
+1. **单画布 WebGL 2 + 按需 Real-Camera ISP**：静态几何合批 + 2K UV2 KTX2 硬件压缩（ASTC/BC7/ETC2）将稳态控制在 **22–23 Draw Calls**；阴影按脏标更新（纯环视新增阴影更新 **0 次**）；动态 AE 与动画收敛后彻底停帧（静置 1 秒新增 rAF 与 GL 绘制 **0 次**），为移动端低能耗铺路。
 2. **宿主不信任 AI，算例与量纲兜底**：AI 永远只输出受限结构化草案，无权执行任意脚本或联网写外部服务；公式与规则必须通过全仓唯一的[有界表达式编译器](src/engine/expression.ts)与独立算例验算，预览确认后方能进入 `Workspace`。
-3. **资产、身份、承托与计价分离**：支持静态 glTF/GLB 导入（含线性空间 PBR 贴图与第二套纹理坐标 `TEXCOORD_1` / Lightmap 槽位）、部件稳定身份与跨版本替换；拆下沙发靠垫或挪动物件不破坏商品归属与计价。
-4. **视觉皮肤与业务状态零耦合**：`WorldSkin` 仅保存在外层信封；实测「江南书房 ⇄ 现代画室」切换前后，6,188 字节 `Workspace` 业务快照逐字节差异为 **0**。
-5. **诚实度量、拒绝自嗨**：所有基准严格区分冻结盲测首跑与迭代回归，如实公布失败用例、包体短板、未测项（如实体手机功耗与真人样本为 0）。
+3. **资产、身份、承托与计价分离**：支持静态 glTF/GLB 导入（含线性空间 PBR 贴图与 `TEXCOORD_1` / Lightmap 槽位）、部件稳定身份与跨版本替换；拆下沙发靠垫或挪动物件不破坏商品归属与计价。
+4. **视觉皮肤与业务状态零耦合**：`WorldSkin` 仅保存在外层信封；实测「江南书房 ⇄ 现代画室」切换前后，6,188 字节 `Workspace` 业务快照逐字节差异为 **0**，连续 6 次离线换世无 WebGL 对象增长。
+5. **诚实度量、拒绝自嗨**：内置 [`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 与 `EXT_disjoint_timer_query_webgl2` 真实 GPU 计时，严格区分模拟视口与实体手机，如实公布失败用例、模型造型边界与未测项。
 
 深入设计见[架构文档](docs/architecture.md)与[空间 SDK 指南](docs/spatial-sdk.md)。
 
@@ -167,15 +163,16 @@ flowchart TB
 
 ## 当前实测进展与边界
 
-所有数据实测于 Apple M4（16 GB）、macOS 27.2、Chrome 159、Node.js 24、Rust 1.99，对应提交 `4e632f2`（[CI 全绿记录](https://github.com/lisihao/forma/actions)）。
+所有数据实测于 Apple M4（16 GB）、macOS 27.2、Chrome 159、Node.js 24、Rust 1.99，对应 Phase 3 交付提交 `99889ed`（[CI 全绿记录](https://github.com/lisihao/forma/actions)）。
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | TypeScript 测试 **612/612**（含浏览器可选项 0 跳过）、Rust 渲染器 **46/46**、生产构建与 GitHub CI 全绿 | 实体手机真机帧率/功耗与跨品牌 GPU 矩阵尚未覆盖 |
-| **手机低 GPU 调用** | 活体故居桌面/390×844 竖屏稳态 **21 Draw Calls**；纯环视阴影更新 **0 次**；过渡收敛后静置 1 秒重绘 **0 次** | 手机数据目前来自桌面 Chrome 触屏模拟，未采实体机整机功耗 |
-| **低 Token 现场立法** | 活体故居 Apple 本机模型 **530 入 / 69 出 token**（3.37s），离线规则 **3.21 ms**，采用后交互 **0 token** | 复杂开放域首跑泛化仍有误解/漏项（室内首测 4/6、2/6；配载首测 5/8），需配合预览核对 |
-| **声明复用度** | 活体故居「个人月账（46 行）」与「工作室季账（43 行）」0 渲染改动共用同一运行时；换世快照 **0 字节差异** | 跨出既有原型组件的新造型仍需补充资产与通用空间组件库 |
-| **离线永生包** | 导出单文件 HTML 断网 `file://` 打开 **0 HTTP、0 模型请求**，全部交互与撤销可用 | 当前含规则离线包约 **13.3 MB**（人物纹理仍为 PNG），正在 Phase 2 压缩至 **≤ 8 MB** |
+| **自动化验证** | TypeScript 测试 **663/663**（含浏览器可选项 0 跳过）、Rust 渲染器 **46/46**、生产浏览器检查 **29 项** 与 GitHub CI 全绿 | 实体手机真机帧率/温升/功耗与跨品牌 GPU 矩阵尚未覆盖 |
+| **实时渲染与低开销** | 稳态 **22–23 Draw Calls**；M4 桌面/手机模拟均 **60.0 fps**（实拍模式 GPU p50 5.85 / 6.47 ms）；纯环视阴影更新 **0 次**；收敛后静止 1 秒 rAF 与 GL 绘制 **0 次** | 实拍模式活动期 p95 GPU 耗时高于标准模式（10.04 / 11.72 ms）；手机读数仍来自桌面 Chrome 触屏模拟 |
+| **实拍镜头 & 光影烘焙** | Blender 4.5.9 LTS Cycles Metal 2K UV2 烘焙 + Real-Camera ISP；雨天同机位饱和度中位 `31.1% → 18.5%`，暗部色偏由黄转青（`b* −1.12`），动态 AE 扫窗 `+1.28 → +0.45 EV` | 林岚底层造型仍为原 GNM 模型，近距特写可辨认 3D 风格；录音经自动解码验证，未经实体手机扬声器人工听审 |
+| **任意表格赋形与声明复用** | 支持拖入/粘贴任意 UTF-8 CSV / TSV / Markdown 表格（0 token 自动推断字段、单位与阈值并原子撤销）；4 份内置跨领域声明仅 **40–41 行**，0 渲染改动共用同一运行时；换世快照 **0 字节差异** | 暂不读取 `.xlsx` 工作簿或执行 Excel 公式；跨出既有空间原语的新物件造型仍需扩充组件库 |
+| **低 Token 现场立法** | Apple 本机模型 **530 入 / 69 出 token**（4.0s），离线规则 **3.94 ms**，多组独立算例验算防幻觉，采用后所有交互 **0 token** | 复杂开放域首跑泛化仍有误解/漏项（室内首测 4/6、2/6；配载首测 5/8），需配合预览核对 |
+| **离线永生包** | 含规则月账 / Sprint 看板单文件 HTML 均 **6.86 MB**（较 Phase 1 缩减 48.6%），KTX2 验证 ASTC / BC7 / ETC2 / RGBA8，断网 `file://` 打开 **0 HTTP、0 模型请求** | 连续换世已确认无 WebGL 句柄泄漏，但未在低内存老旧实体手机上压测 Safari 单文件解析峰值 |
 | **2D vs 3D 效率** | 已跑通屏幕代理双视图对照并修正 3D 初始遮挡（6/48 → 0） | **真人用户对照样本目前为 0**，3D 在何种任务上效率领先 2D 仍需真人实证 |
 
 ---
@@ -183,9 +180,9 @@ flowchart TB
 ## 路线图
 
 - [x] **Phase 1 · 活体故居骨架与 T0 声明式开发能力**：`< 50 行` 声明驱动全应用、Live Dev Inspector、双领域零渲染改动切换、2D/3D 双向表格、铜秤/线装书/柿子树/管家联动、现场立规矩与独立算例验算、平行未来分支、一键换世、离线导出、稳态 21 Draw Calls 与静止 0 重绘。
-- [ ] **Phase 2 · 电影级画质跃迁 & 离线包 ≤ 8 MB 瘦身（进行中）**：江南院落建筑细节升级（粉墙黛瓦/青石地坪）、可选外部 **Blender Sidecar（独立进程隔离 GPLv3）Cycles Metal 烘焙 2K UV2 Lightmap**、人物与几何压缩（WebP/KTX2 + meshopt）将单文件离线包压至 **≤ 8 MB**、真实 CC0 空间环境录音替换。
-- [ ] **Phase 3 · 空间传送门 & 多模态世界吞噬 & 移动端深化**：房间内真 3D 平行宇宙传送门镜框（跨门拖物合并）、图片/视频/旧 2D App 截图多模态翻建与 3D 重建适配器、按手机实测数据推进 GPU 蒙皮与真机功耗剖析。
-- [ ] **Phase 4 · 90 秒标杆实录 & 真人任务对照 & 核心收敛**：一镜到底 90 秒核弹级演示、小样本真人 2D/3D 任务对照、收敛统一对外 SDK 与 `.forma` 开放格式规范。
+- [x] **Phase 2 · Cycles Metal 2K 烘焙 + 移动端压缩 + CC0 实景录音**：重做江南粉墙黛瓦与现代极简双院落、可选隔离式 Blender Cycles Metal 2K UV2 天光与接触 AO 烘焙、KTX2 + meshopt + WebP 将离线包从 13.35 MB 压至 **6.84 MB**、接入 3 轨 CC0 实景 Opus 录音与手机长按滑读。
+- [x] **Phase 3 · 通用实拍镜头引擎 + 任意表格一键赋形 + 开发者透视台**：内置 `Forma Real-Camera ISP`（动态 AE 滞后、窗口溢光、手机色调曲线、微光学特征）、[`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 真照片尺子、任意 CSV/TSV/Markdown 表格 0-token 自动赋形、新增 Sprint 看板与咖啡馆日营 40 行声明示例、实时 GPU/体积/声明透视台。
+- [ ] **Phase 4 · 空间平行宇宙传送门 + 一镜到底体验剧场 + 真机/真人实测 & 开发者 SDK 收敛**：房间内实时 3D 平行宇宙门框（支持跨门对比与物件拖拽杂交）、一键 90 秒互动导览剧场（无需剪辑即可演示全部五大断层）、真机与多端兼容验证、收敛极简对外开发者 SDK。
 
 ---
 
@@ -220,24 +217,28 @@ npm start -- --offline
 # 查看 HabitatSpec 声明契约与字段说明
 node tools/habitat.mjs describe
 
-# 编译并检查 43 行工作室声明
-node tools/habitat.mjs inspect examples/habitat/studio-ops.json
+# 编译并检查 40 行研发 Sprint 看板声明
+node tools/habitat.mjs inspect examples/habitat/sprint-board.json
 
 # 对比两个平行未来的账目与环境状态差异
 node tools/habitat.mjs diff-futures examples/habitat/personal-study.json
 
-# 一键换世并打包为可断网双击运行的独立单文件 HTML
+# 一键换世并打包为可断网双击运行的独立单文件 HTML（6.86 MB）
 node tools/habitat.mjs switch-skin examples/habitat/personal-study.json modern-studio \
   | node tools/habitat.mjs pack - > my-habitat.html
+
+# 用真照片量化尺子检查任意渲染截图的曝光、暗部色偏与饱和度分布
+node tools/photoreal-ruler.mjs docs/habitat/phase2/rain.png docs/habitat/phase3/cafe.png
 ```
 
 ### 运行测试
 
 ```sh
-npm run check           # TypeScript 静态类型检查
-npm test                # 核心单元测试（默认跳过需本机浏览器的 4 项）
-npm run test:render     # Rust 渲染器单元测试（46 项）
-npm run test:habitat    # 活体故居全流程浏览器 + CLI + 离线 HTML 验收
+npm run check               # TypeScript 静态类型检查
+npm test                    # 核心单元测试（默认跳过需本机浏览器的 4 项）
+npm run test:render         # Rust 渲染器单元测试（46 项）
+npm run test:habitat        # 活体空间全流程浏览器 + CLI + 任意表格赋形 + 离线验收
+npm run test:habitat:audio  # 3 轨 CC0 Opus 空间音频解码与启停竞态验收
 ```
 
 ---

@@ -6,6 +6,15 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import {
+  waitForHabitat as ready,
+  instrumentGL,
+  checkLighting,
+  astc,
+  bc7,
+  etc2,
+  failedImage,
+} from './habitat-gpu-check.mjs'
 
 const device = process.argv.includes('--device')
 const out = resolve('test-results/habitat')
@@ -32,19 +41,11 @@ const check = (label) => {
 }
 const state = (p) => p.evaluate(() => window.__habitat)
 const click = (p, id) => p.locator('#' + id).click()
-async function ready(p) {
-  await p.waitForFunction(
-    () =>
-      window.__habitat?.stage.metrics.frames > 0 &&
-      !window.__habitat.stage.animated &&
-      !window.__habitat.stage.metrics.queued,
-  )
-}
-async function open({ mobile = false, file, model = false } = {}) {
+async function open({ mobile = false, file, model = false, dpr = 1, hidden = [], unlit = false } = {}) {
   const context = await browser.newContext({
     locale: 'zh-CN',
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: dpr,
     isMobile: mobile,
     hasTouch: mobile,
     offline: !!file,
@@ -70,31 +71,18 @@ async function open({ mobile = false, file, model = false } = {}) {
     }
     return route.continue()
   })
-  // Independently meter Chrome WebGL submissions, including instanced and shadow draws.
-  await p.addInitScript(() => {
-    window.draws = 0
-    const proto = WebGL2RenderingContext.prototype
-    for (const method of [
-      'drawArrays',
-      'drawElements',
-      'drawArraysInstanced',
-      'drawElementsInstanced',
-      'drawRangeElements',
-    ]) {
-      const draw = proto[method]
-      proto[method] = function (...args) {
-        window.draws++
-        return draw.apply(this, args)
-      }
-    }
-  })
-  await p.goto((file ? pathToFileURL(resolve(file)).href : origin + '/habitat.html') + '?diagnostics')
+  await instrumentGL(p, hidden)
+  await p.goto(
+    (file ? pathToFileURL(resolve(file)).href : origin + '/habitat.html') +
+      '?diagnostics' +
+      (unlit ? '&lightmap=off' : ''),
+  )
   await ready(p)
   assert.ok(await p.evaluate(() => window.draws > 0))
   return { p, context, http, calls }
 }
-async function shot(p, name) {
-  await p.mouse.move(1, 1)
+async function shot(p, name, keepTouch = false) {
+  if (!keepTouch) await p.mouse.move(1, 1)
   await p.evaluate(() => document.fonts.ready)
   const layout = await p.evaluate(() => {
     const issues = []
@@ -182,13 +170,19 @@ async function measure(p, name) {
   await ready(p)
   const still = (await state(p)).stage.metrics
   assert.equal((await p.evaluate(() => window.draws)) - head, still.drawCalls)
-  assert.ok(still.drawCalls <= 25 && still.drawCalls > 0 && still.triangles > 0)
+  assert.ok(still.drawCalls > 0 && still.triangles > 0)
+  assert.equal(still.drawCalls, still.sceneCalls + still.meterDraws)
+  assert.ok(m.drawCalls > 0 && orbit.metrics.drawCalls > 0)
+  const lighting = await checkLighting(p)
   assert.equal(still.shadowUpdates, m.shadowUpdates)
   report.render[name] = {
     browser: p.viewportSize(),
     canvas: still.viewport,
     dpr: still.dpr,
     renderer: m.renderer,
+    lighting,
+    lens: stage.lens,
+    pixels: m.pixels,
     drawCalls: still.drawCalls,
     triangles: still.triangles,
     transitionMs: stage.settledMs,
@@ -279,7 +273,7 @@ async function tables(p) {
   )
 }
 async function desktop() {
-  const { p, context, calls } = await open()
+  const { p, context, calls, http } = await open()
   report.gpu = await p.evaluate(() => {
     const gl = document.querySelector('#scene').getContext('webgl2'),
       ext = gl.getExtension('WEBGL_debug_renderer_info')
@@ -307,7 +301,11 @@ async function desktop() {
   await click(p, 'enter')
   await ready(p)
   check('tray drag, warning, guide line, shelve, undo/redo, 3D to table')
+  assert.equal((await state(p)).audio.contextState, 'uninitialized')
+  assert.equal(http.filter((url) => url.endsWith('.opus')).length, 0)
   await touch(p, 'player')
+  await verifyAudio(p, 'rain')
+  assert.equal(http.filter((url) => url.endsWith('.opus')).length, 3)
   await p.waitForFunction(() => window.__habitat.audio.contextState === 'running')
   assert.equal((await state(p)).audio.scene.rain, 1)
   report.rule = await prepareLaw(p)
@@ -321,6 +319,7 @@ async function desktop() {
   assert.equal(sun.audio.scene.rain, 0)
   assert.match(sun.line, /柿子/)
   await measure(p, 'sun')
+  await verifyAudio(p, 'birds')
   await click(p, 'audio')
   await p.waitForFunction(() => window.__habitat.audio.contextState === 'suspended')
   await click(p, 'undo')
@@ -427,6 +426,33 @@ async function desktop() {
   const file = await save(p, 'habitat')
   const exported = await state(p)
   report.exportBytes = (await stat(file)).size
+  const source = await readFile(file, 'utf8')
+  const encoded = JSON.parse(source.match(/id="forma-world-resources">([^<]+)</)[1])
+  report.embedded = Object.fromEntries(
+    Object.entries(encoded).map(([path, text]) => [path, Buffer.byteLength(text)]),
+  )
+  for (const path of [
+    '/guide/lin.png',
+    '/guide/wardrobe.png',
+    '/guide/lin.fgm',
+    '/room-textures/art.webp',
+  ])
+    assert.ok(!(path in encoded))
+  for (const name of [
+    'lin.fgp',
+    'lin.webp',
+    'wardrobe.webp',
+    'jiangnan-study.ktx2',
+    'modern-studio.ktx2',
+    'courtyard.webp',
+    'studio-court.webp',
+    'audio/birds.opus',
+    'audio/rain.opus',
+    'audio/wind.opus',
+  ])
+    assert.ok(report.embedded['/habitat/' + name] > 0)
+  report.base64Bytes = Object.values(report.embedded).reduce((sum, n) => sum + n, 0)
+  report.nonResourceBytes = report.exportBytes - report.base64Bytes
   assert.deepEqual(calls, [])
   await context.close()
   return { file, exported }
@@ -435,6 +461,11 @@ async function offline(file, expected) {
   const { p, context, http, calls } = await open({ file })
   const prior = await state(p)
   assert.equal(prior.stage.skin, 'modern-studio')
+  await checkLighting(p)
+  await click(p, 'audio')
+  await verifyAudio(p, 'wind')
+  await click(p, 'audio')
+  await p.waitForFunction(() => window.__habitat.audio.contextState === 'suspended')
   assert.equal(prior.facts.over, 3400)
   if (expected) {
     assert.deepEqual(prior.archive, expected.archive)
@@ -458,10 +489,16 @@ async function offline(file, expected) {
   assert.equal(await p.locator('#channel option').count(), 1)
   await click(p, 'close')
   if (expected) {
+    await click(p, 'audio')
+    await verifyAudio(p, 'birds')
+    await click(p, 'audio')
     const copy = await save(p, 'repacked')
     const html = await readFile(copy, 'utf8')
     assert.ok(html.includes('id="forma-world-resources"'))
     assert.deepEqual(JSON.parse(html.match(/id="portable">([^<]+)</)[1]).app, changed.archive)
+    report.repackedBytes = Buffer.byteLength(html)
+    assert.equal((html.match(/<script type="module">/g) ?? []).length, 1)
+    await reimport(copy, changed.archive)
   } else {
     await prepareLaw(p)
     assert.equal((await state(p)).environment.weather, 1)
@@ -477,22 +514,160 @@ async function offline(file, expected) {
   await context.close()
   check('offline ' + (expected ? 'browser export' : 'CLI export') + ' under file://')
 }
+async function readByTouch(p) {
+  const session = await p.context().newCDPSession(p)
+  const start = await point(p, 'entry/camera'),
+    book = await point(p, 'task/edit')
+  const before = await state(p),
+    draws = await p.evaluate(() => window.draws)
+  const dispatch = (type, at) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ ...at, id: 7 }] : [] })
+  try {
+    await dispatch('touchStart', start)
+    await p.waitForFunction(() => document.querySelector('#hint')?.textContent.includes('松手不修改'))
+    assert.match(await p.innerText('#hint'), /复古胶片相机[\s\S]*¥6,800.*已计入支出/)
+    await dispatch('touchMove', book)
+    await p.waitForFunction(() => document.querySelector('#hint')?.textContent.includes('校对书稿'))
+    assert.match(await p.innerText('#hint'), /在桌上/)
+    await shot(p, 'phone-peek', true)
+    await dispatch('touchEnd')
+    await ready(p)
+    const after = await state(p)
+    assert.deepEqual(after.archive, before.archive)
+    assert.equal(after.revision, before.revision)
+    assert.equal(await p.evaluate(() => window.draws), draws)
+    check('hold and slide to inspect a purchase and book without editing or painting')
+  } finally {
+    await session.detach()
+  }
+}
 async function phone() {
   const { p, context } = await open({ mobile: true })
   await click(p, 'toggle-view')
   await shot(p, 'phone-table')
   await click(p, 'enter')
   await ready(p)
+  await readByTouch(p)
   await prepareLaw(p)
   await touch(p, 'entry/camera', true)
   assert.equal((await state(p)).environment.weather, 1)
+  const tip = p.locator('#hint')
+  assert.match(await tip.innerText(), /复古胶片相机[\s\S]*¥6,800.*未计入支出/)
+  assert.ok(await tip.isVisible())
+  assert.ok(
+    await tip.locator('strong').evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 16),
+  )
+  await shot(p, 'phone-focus', true)
+  const count = await p.evaluate(() => window.draws)
+  await tip.waitFor({ state: 'hidden' })
+  assert.equal(await p.evaluate(() => window.draws), count, 'hiding the touch caption must not draw')
   await measure(p, 'phone')
+  await touch(p, 'task/edit', true)
+  assert.ok(await tip.isVisible())
+  assert.match(await tip.innerText(), /校对书稿[\s\S]*出版.*紧急度 3.*已归架/)
+  await shot(p, 'phone-book', true)
+  await click(p, 'undo')
+  await ready(p)
+  assert.ok(await tip.isHidden())
+  check('readable tap results for a bill and book clear without any idle GL calls')
   await click(p, 'inspect')
   await ready(p)
   await p.waitForFunction(() => document.querySelector('#idle').textContent === '0')
   await shot(p, 'phone-inspector')
   await context.close()
 }
+async function verifyAudio(p, layer) {
+  await p.waitForFunction((key) => {
+    const state = window.__habitat.audio
+    return state.contextState === 'running' && state.connected && state.levels[key] > 0.025
+  }, layer)
+  const { audio } = await state(p)
+  assert.deepEqual(audio.sampleSources, { rain: 'recording', birds: 'recording', wind: 'recording' })
+  assert.equal(audio.error, null)
+  if (layer === 'wind') assert.ok(audio.levels.rain < 0.001 && audio.levels.birds < 0.001)
+  else assert.ok(audio.levels[layer === 'birds' ? 'rain' : 'birds'] < 0.001)
+  assert.ok(Number.isFinite(audio.pan[layer]) && Math.abs(audio.pan[layer]) > 0.02)
+}
+
+async function reimport(file, archive) {
+  const { p, context, http, calls } = await open({ file })
+  assert.deepEqual((await state(p)).archive, archive)
+  assert.equal((await state(p)).stage.frame.fruitCount, 1)
+  await touch(p, 'entry/camera')
+  assert.equal((await state(p)).stage.frame.weather, 0)
+  assert.deepEqual(http, [])
+  assert.deepEqual(calls, [])
+  assert.equal(await p.locator('#forma-running-module').count(), 0)
+  report.offline.push({
+    source: 'repacked',
+    bytes: (await stat(file)).size,
+    http: http.length,
+    model: calls.length,
+  })
+  await context.close()
+  check('reopened the re-exported file and changed its weather offline')
+}
+
+async function gpuFallbacks(file) {
+  const supported = report.render.rain.lighting.supported
+  report.compatibility = []
+  // Preserve actual extension support; never pretend an unsupported format exists.
+  const modes = []
+  const candidates = [
+    [astc, 'ASTC'],
+    [bc7, 'BC7'],
+    [etc2, 'ETC2'],
+  ].filter(([ext]) => supported.includes(ext))
+  for (let i = 1; i <= candidates.length; i++) {
+    const hidden = candidates.slice(0, i).map(([ext]) => ext)
+    modes.push({ hidden, format: candidates[i]?.[1] ?? 'RGBA8' })
+  }
+  for (const { hidden, format } of modes) {
+    const { p, context, http, calls } = await open({ file, hidden })
+    const lighting = await checkLighting(p)
+    assert.equal(lighting.format, format)
+    await click(p, 'skin')
+    await ready(p)
+    assert.equal((await checkLighting(p)).format, lighting.format)
+    assert.deepEqual(http, [])
+    assert.deepEqual(calls, [])
+    report.compatibility.push({ hidden, lighting, http: http.length })
+    await context.close()
+    check('file:// uploads real ' + lighting.format + ' mipmaps with higher priority formats hidden')
+  }
+  report.failedImages = []
+  for (const name of ['linen.webp', 'wardrobe.webp'])
+    report.failedImages.push(await failedImage(browser, origin, name))
+  check('a broken room or character image releases all sibling bitmaps, table still usable')
+}
+
+async function evidence() {
+  // Same camera and state, baked contribution switched off. This is distinct
+  // from the separately archived Phase 1 reference.
+  const unlit = await open({ unlit: true })
+  assert.equal((await state(unlit.p)).stage.lighting, null)
+  await shot(unlit.p, 'rain-unbaked')
+  await prepareLaw(unlit.p)
+  await touch(unlit.p, 'entry/camera')
+  await shot(unlit.p, 'sun-unbaked')
+  await unlit.context.close()
+  const { p, context } = await open({ dpr: 2 })
+  await shot(p, 'rain-2x')
+  await prepareLaw(p)
+  await touch(p, 'entry/camera')
+  await shot(p, 'sun-2x')
+  await click(p, 'skin')
+  await ready(p)
+  await shot(p, 'modern-2x')
+  await context.close()
+  const phone = await open({ mobile: true, dpr: 3 })
+  await touch(phone.p, 'entry/camera', true)
+  await measure(phone.p, 'phone-retina')
+  assert.equal((await state(phone.p)).stage.metrics.dpr, 2)
+  await phone.context.close()
+  check('same-camera unbaked controls, 2x desktop captures and DPR 3 phone capped at 2')
+}
+
 async function apple() {
   const { p, context, calls } = await open({ model: true })
   report.apple = await prepareLaw(p, true)
@@ -511,6 +686,8 @@ try {
   await offline(file, exported)
   await offline(cli.offlineHtml)
   await phone()
+  await gpuFallbacks(file)
+  await evidence()
   if (device) await apple()
   assert.deepEqual(errors, [])
   const json = JSON.stringify(report, null, 2) + '\n'

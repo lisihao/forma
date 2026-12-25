@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'"
+    />
+    <title>实拍对照 · Forma 活体故居</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f7f8f6;
+        color: #192923;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      header,
+      nav,
+      footer,
+      .brand,
+      .tabs {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      main {
+        max-width: 1488px;
+        margin: auto;
+        padding-inline: clamp(16px, 3vw, 40px);
+      }
+      header {
+        gap: 16px;
+        min-height: 68px;
+        border-bottom: 1px solid #daddd9;
+      }
+      .brand {
+        gap: 8px;
+        font-weight: 650;
+        letter-spacing: -0.6px;
+        font-size: 20px;
+      }
+      h1 {
+        margin: 0;
+        border-left: 1px solid #cbd2ce;
+        padding-left: 16px;
+        font-weight: 550;
+        font-size: 16px;
+      }
+      nav {
+        justify-content: space-between;
+        gap: 16px;
+        margin: 12px 0;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: none;
+        background: none;
+        min-height: 44px;
+        padding: 0 16px;
+        border-bottom: 2px solid transparent;
+      }
+      button[aria-pressed='true'] {
+        border-color: #17483b;
+        color: #17483b;
+        font-weight: 650;
+      }
+      button:hover {
+        background: #edf0ed;
+      }
+      select {
+        border: 1px solid #cbd2ce;
+        background: white;
+        border-radius: 6px;
+        padding: 8px;
+        min-height: 40px;
+      }
+      :focus-visible {
+        outline: 3px solid #276e59;
+        outline-offset: 3px;
+      }
+      figure {
+        margin: 0 auto;
+        width: min(100%, calc((100svh - 212px) * 1.6));
+        min-width: min(700px, 100%);
+      }
+      figure.portrait {
+        width: min(100%, calc((100svh - 212px) * 0.462));
+        min-width: min(260px, 100%);
+      }
+      .stage {
+        --split: 50%;
+        position: relative;
+        aspect-ratio: 8/5;
+        outline: 1px solid #ccd3ce;
+        background: #d5dcd6;
+        isolation: isolate;
+      }
+      .portrait .stage {
+        aspect-ratio: 390/844;
+      }
+      img,
+      input {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        width: 100%;
+        height: 100%;
+      }
+      img {
+        display: block;
+        user-select: none;
+        pointer-events: none;
+      }
+      #left {
+        clip-path: inset(0 calc(100% - var(--split)) 0 0);
+      }
+      .divider {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--split);
+        width: 2px;
+        transform: translateX(-50%);
+        background: white;
+        box-shadow: 0 0 4px #13221966;
+      }
+      .divider svg {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: white;
+        border-radius: 50%;
+        box-shadow: 0 2px 8px #10261c44;
+      }
+      input {
+        opacity: 0;
+        cursor: ew-resize;
+        touch-action: pan-y;
+      }
+      .stage:focus-within {
+        outline: 3px solid #276e59;
+        outline-offset: 3px;
+      }
+      footer {
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 12px 0 16px;
+        font-size: 14px;
+      }
+      a {
+        color: #1e5c4c;
+        text-underline-offset: 4px;
+      }
+      small {
+        font-size: 13px;
+        color: #526257;
+      }
+      .portrait small {
+        display: none;
+      }
+      @media (max-width: 680px) {
+        header {
+          min-height: 56px;
+        }
+        nav {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .tabs {
+          width: 100%;
+          justify-content: space-between;
+        }
+        button {
+          padding-inline: 8px;
+          font-size: 14px;
+        }
+        select {
+          font-size: 14px;
+        }
+        small {
+          order: 2;
+          width: 100%;
+          text-align: center;
+        }
+        figure.portrait {
+          min-width: 0;
+          width: min(100%, calc((100svh - 244px) * 0.462));
+        }
+        .divider svg {
+          width: 32px;
+          height: 32px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 40 40" width="27" height="27">
+          <path
+            fill="#1a352e"
+            d="M19.8 1.7 37.3 11l-17.5 9.4L2.6 11zM2.6 15.3l15.3 8.3v14.8L2.6 30.1z"
+          />
+          <path fill="#ad733d" d="M21.7 23.6 37.3 15v8.4l-15.6 8.4z" /></svg
+        >Forma
+      </div>
+      <h1>活体故居实拍对照</h1>
+    </header>
+    <main>
+      <nav aria-label="实拍场景">
+        <div class="tabs">
+          <button value="sun" aria-pressed="true">晴天结柿</button>
+          <button value="rain" aria-pressed="false">雨天超支</button>
+          <button value="modern" aria-pressed="false">现代画室</button>
+          <button value="phone" aria-pressed="false">手机竖屏</button>
+        </div>
+        <select aria-label="比较内容">
+          <option value="version">Phase 1 与 Phase 2</option>
+          <option value="bake">只对比烘焙光照</option>
+        </select>
+      </nav>
+      <figure>
+        <div class="stage">
+          <img id="right" src="phase2/sun.png" alt="Phase 2 晴天结柿" />
+          <img id="left" src="sun.png" alt="Phase 1 晴天结柿" />
+          <div class="divider" aria-hidden="true">
+            <svg width="40" height="40" viewBox="0 0 40 40">
+              <path
+                d="m15 14-6 6 6 6m10-12 6 6-6 6"
+                fill="none"
+                stroke="#1a352e"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+          <input type="range" value="50" min="0" max="100" aria-label="左侧实拍显示比例" />
+        </div>
+        <footer>
+          <a id="first" href="sun.png">左 · Phase 1 原图</a>
+          <small>拖动分隔线，或用方向键比较同一机位</small>
+          <a id="second" href="phase2/sun.png">右 · Phase 2 原图</a>
+        </footer>
+      </figure>
+    </main>
+    <script>
+      const pick = (selector) => document.querySelector(selector)
+      const buttons = [...document.querySelectorAll('button')]
+      const mode = pick('select'),
+        slider = pick('input')
+      let name = 'sun'
+      function update() {
+        const hasPair = ['sun', 'rain'].includes(name)
+        if (!hasPair) mode.value = 'version'
+        mode.hidden = !hasPair
+        const bake = mode.value === 'bake'
+        const scene = buttons.find((b) => b.value === name).textContent
+        for (const button of buttons) button.setAttribute('aria-pressed', String(name === button.value))
+        pick('figure').classList.toggle('portrait', name === 'phone')
+        const first = bake ? '关闭烘焙' : 'Phase 1',
+          second = bake ? '开启烘焙' : 'Phase 2'
+        pick('#left').src = pick('#first').href = bake
+          ? 'phase2/' + name + '-unbaked.png'
+          : name + '.png'
+        pick('#right').src = pick('#second').href = 'phase2/' + name + '.png'
+        pick('#left').alt = first + ' ' + scene
+        pick('#right').alt = second + ' ' + scene
+        pick('#first').textContent = '左 · ' + first + ' 原图'
+        pick('#second').textContent = '右 · ' + second + ' 原图'
+      }
+      for (const button of buttons)
+        button.onclick = () => {
+          name = button.value
+          update()
+        }
+      mode.onchange = update
+      slider.oninput = () => pick('.stage').style.setProperty('--split', slider.value + '%')
+      update()
+    </script>
+  </body>
+</html>

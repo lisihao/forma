@@ -1,5 +1,26 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
+import { habitatPaths } from '../src/composer/world-resources'
 import { build } from 'esbuild'
+import { gzipSync } from 'node:zlib'
+
+/** The code is a build-time literal, independent of the user's resource or
+ * workspace JSON. Remove the transient module before the app saves its own
+ * template. The same inline CSP is sufficient on a second file:// export. */
+function compressedModule(js: string) {
+  const payload = gzipSync(js, { level: 9 }).toString('base64')
+  return `try {
+    const bytes = Uint8Array.from(atob('${payload}'), ch => ch.charCodeAt(0))
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+    const script = document.createElement('script')
+    script.id = 'forma-running-module'
+    script.type = 'module'
+    script.textContent = 'document.getElementById("forma-running-module").remove();' + await new Response(stream).text()
+    document.body.append(script)
+  } catch (error) {
+    document.getElementById('loading').textContent = '无法解压离线播放器。' + error.message
+  }`
+}
+
 /** Inline the same application surface and license notices. This is a build
  * helper; an exported app neither starts an HTTP service nor imports code. */
 export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
@@ -23,18 +44,32 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
   const inline = js.replaceAll('<!--', '\\x3c!--').replace(/<\/script/gi, '<\\/script')
   const css = result.outputFiles.find((f) => f.path.endsWith('.css'))!.text
   const logo = 'data:image/svg+xml;base64,' + readFileSync('public/forma.svg').toString('base64')
+  const wasm = surface === 'habitat' ? " 'wasm-unsafe-eval'" : ''
   const policy =
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    "default-src 'none'; script-src 'unsafe-inline'" +
+    wasm +
+    "; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
   const notice = JSON.stringify(
     readFileSync('LICENSE', 'utf-8') + '\n\n' + readFileSync('public/NOTICES.txt', 'utf-8'),
   ).replaceAll('<', '\\u003c')
+  // Count the exact JSON envelope and the padded Base64 size of each
+  // allowlisted binary. The inspector need not read or encode any assets.
+  const resourceSize =
+    surface === 'habitat'
+      ? Buffer.byteLength(JSON.stringify(Object.fromEntries(habitatPaths.map((key) => [key, ''])))) +
+        habitatPaths.reduce((n, key) => n + 4 * Math.ceil(statSync('public' + key).size / 3), 0)
+      : 0
+  const sizeTag = resourceSize
+    ? '<meta name="forma-resource-bytes" content="' + resourceSize + '">'
+    : ''
   const template = readFileSync(surface + '.html', 'utf8')
     .replace(
       /<meta\s+charset="utf-8"\s*\/?>/i,
       () =>
         '<meta charset="utf-8"><meta name="forma-runtime" content="1"><meta http-equiv="Content-Security-Policy" content="' +
         policy +
-        '">',
+        '">' +
+        sizeTag,
     )
     .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
     .replaceAll('./forma.svg', logo)
@@ -45,7 +80,7 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
         '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="forma-world-resources">null</script>\n<script type="application/json" id="credits">' +
         notice +
         '</script>\n<script type="module">' +
-        inline +
+        (surface === 'habitat' ? compressedModule(js) : inline) +
         '</script>',
     )
   if (

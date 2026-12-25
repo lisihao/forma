@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Plus,
   Box,
   Braces,
   Columns2,
@@ -17,21 +18,42 @@ import {
   ChevronsUpDown,
 } from 'lucide'
 import personal from '../../examples/habitat/personal-study.json'
+import sprint from '../../examples/habitat/sprint-board.json'
+import cafe from '../../examples/habitat/cafe-day.json'
 import studio from '../../examples/habitat/studio-ops.json'
-import { btn, button, byId, el, feedback, icon, message, report } from '../studio/controls'
 import {
+  btn,
+  button,
+  byId,
+  close,
+  sheet,
+  el,
+  feedback,
+  icon,
+  message,
+  report,
+} from '../studio/controls'
+import {
+  editHabitat,
   changeTask,
   FutureBranchController,
   includeEntry,
   openHabitat,
   saveHabitat,
 } from '../composer/habitat-session'
-import { readHabitat, type HabitatView } from '../composer/habitat'
+import { measureOf, readHabitat, type HabitatView } from '../composer/habitat'
 import { worldSkins } from '../composer/world-skins'
-import { packageHabitatWithResources } from '../composer/portable'
+import {
+  packageHabitatWithResources,
+  estimateHabitatBytes,
+  habitatRuntimeBytes,
+} from '../composer/portable'
+import { habitatRecordings, readWorldResource } from '../composer/world-resources'
 import { createHabitatAudio } from '../spatial/habitat-audio'
-import { money } from './layout'
+import { defaultCamera } from '../spatial/camera-profile'
+import { amountText } from './layout'
 import { mountHabitat, type HabitatStage } from './stage'
+import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
 import { createInspector } from './inspector'
 import { createLawDialog } from './law'
@@ -47,19 +69,31 @@ function embeddedTemplate() {
 }
 const offline = embedded ? embeddedTemplate() : undefined
 const initial = openHabitat(embedded ? JSON.parse(embedded.textContent ?? 'null') : personal)
-const slot = readHabitat(initial.session.current).spec.meta.id === studio.meta.id ? 1 : 0
-const examples = [personal, studio]
+const examples = [personal, studio, sprint, cafe]
+const tabs = ['domain', 'example', 'sprint', 'cafe']
+const initialMeta = readHabitat(initial.session.current).spec.meta
+const slot = examples.findIndex((e) => e.meta.id === initialMeta.id)
 const worlds = examples.map((v, i) => {
   const opened = i === slot ? initial : openHabitat(v)
   return { ...opened, defaultSkin: readHabitat(opened.session.current).spec.meta.skin }
 })
-let domain = slot
+if (slot < 0) worlds.push({ ...initial, defaultSkin: initialMeta.skin })
+let domain = slot < 0 ? worlds.length - 1 : slot
 let future: { fork: FutureBranchController; index: number } | undefined
 const world = () => worlds[domain]
 const current = () => (future ? future.fork.branches[future.index].session : world().session)
 const skinInView = () =>
   view.spec.meta.skin !== world().defaultSkin ? view.spec.meta.skin : world().skin
-const audio = createHabitatAudio()
+const audio = createHabitatAudio({
+  async recordings() {
+    const [rain, birds, wind] = await Promise.all([
+      readWorldResource(habitatRecordings.rain),
+      readWorldResource(habitatRecordings.birds),
+      readWorldResource(habitatRecordings.wind),
+    ])
+    return { rain, birds, wind }
+  },
+})
 let stage: HabitatStage | undefined,
   mode: 'space' | 'table' = 'space',
   sound = false
@@ -71,6 +105,7 @@ const law = createLawDialog(refresh)
 
 function on(id: string, run: () => unknown) {
   btn(id).onclick = () => {
+    hover()
     try {
       const result = run()
       if (result instanceof Promise) result.catch(report)
@@ -87,13 +122,16 @@ function audioScene() {
   btn('audio').replaceChildren(icon(sound ? Volume2 : VolumeX))
   btn('audio').title = sound ? '关闭空间音频' : '开启空间音频'
 }
+let audioIntent = 0
 async function toggleAudio() {
+  const intent = ++audioIntent
   sound = !sound
   audioScene()
   if (sound) {
     try {
       await audio.unlock()
     } catch (e) {
+      if (intent !== audioIntent) return
       sound = false
       audioScene()
       throw e
@@ -104,6 +142,7 @@ function renderFutures() {
   byId('normal').hidden = !!future
   byId('futures').hidden = !future
   if (!future) return
+  const labels = measureOf(view.spec)
   const choices = byId('choices')
   const buttons = future.fork.inspect().map((f, i) => {
     const b = button('', () => {
@@ -115,10 +154,23 @@ function renderFutures() {
     b.setAttribute('aria-pressed', String(future?.index === i))
     b.append(
       el('strong', f.title),
-      el('span', '结余 ' + money(f.surplus) + '　' + (f.over ? '超支 ' + money(f.over) : '预算内')),
       el(
         'span',
-        (f.weather ? '晴天' : '雨天') + '，柿子 ' + f.fruitCount + ' 颗，待办 ' + f.pending + ' 项',
+        labels.surplus +
+          ' ' +
+          amountText(view, f.surplus) +
+          '　' +
+          (f.over ? labels.over + ' ' + amountText(view, f.over) : labels.budget + '内'),
+      ),
+      el(
+        'span',
+        (f.weather ? '晴天' : '雨天') +
+          (f.fruitCount ? '，柿子 ' + f.fruitCount + ' 颗' : '') +
+          '，' +
+          labels.tasks +
+          ' ' +
+          f.pending +
+          ' 项',
       ),
     )
     return b
@@ -126,6 +178,7 @@ function renderFutures() {
   choices.replaceChildren(...buttons)
 }
 function renderView() {
+  hover()
   const space = mode === 'space'
   btn('table').setAttribute('aria-pressed', String(!space))
   btn('space').setAttribute('aria-pressed', String(space))
@@ -148,11 +201,35 @@ function refresh() {
   }
   const skin = skinInView()
   const name = worldSkins[skin].title
-  btn('domain').querySelector('span')!.textContent = spec.meta.title
-  btn('domain').title = '切换到' + readHabitat(worlds[1 - domain].session.current).spec.meta.title
+  const camera = spec.meta.camera ?? defaultCamera
+  const available = !stage || stage.opticsAvailable
+  btn('camera').disabled = !ready || !available
+  btn('camera').textContent =
+    camera === 'clean' || !available ? '标准 3D' : camera === 'cinema' ? '电影镜头' : '实拍镜头'
+  btn('camera').title = available
+    ? camera === 'clean'
+      ? '切换到实拍镜头'
+      : '切换到标准 3D'
+    : '当前设备不支持浮点镜头，使用标准 3D'
+  btn('camera').setAttribute('aria-pressed', String(available && camera !== 'clean'))
+  btn('choose-domain').querySelector('span')!.textContent = spec.meta.title
+  btn('choose-domain').title = spec.meta.title + '，选择领域'
+  for (const [index, id] of tabs.entries()) {
+    const tab = btn(id)
+    tab.disabled = !ready || !!future
+    tab.setAttribute('aria-pressed', String(index === domain))
+    tab.title = examples[index].meta.title
+  }
+  if (domain === 1) btn('example').title = '返回' + personal.meta.title
+  btn('shape-open').disabled = btn('shape').disabled = !ready || !!future
+  for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]')) {
+    const target = btn(jump.dataset.topic!)
+    jump.hidden = target.getAttribute('aria-pressed') === 'true'
+    jump.disabled = target.disabled
+  }
   btn('undo').disabled = !ready || !session.canUndo
   btn('redo').disabled = !ready || !session.canRedo
-  for (const id of ['domain', 'law', 'compare', 'export']) btn(id).disabled = !ready || !!future
+  for (const id of ['choose-domain', 'law', 'compare', 'export']) btn(id).disabled = !ready || !!future
   btn('inspect').disabled = !!future
   for (const id of ['skin', 'table', 'space', 'enter', 'toggle-view']) btn(id).disabled = !ready
   byId('ledger').inert = !ready
@@ -166,31 +243,72 @@ function refresh() {
   btn('speak').textContent = guide.name
   btn('speak').title = guide.role ?? guide.name
   byId('line').textContent = line
-  const balance = el(
-    'span',
-    facts.over ? '超支 ' + money(facts.over) : '预算可用 ' + money(facts.budget - facts.spent),
-    facts.over ? 'negative' : '',
-  )
-  byId('numbers').replaceChildren(
-    el('span', '支出 ' + money(facts.spent)),
-    balance,
-    el('span', '结余 ' + money(facts.surplus)),
-    el('span', '待办 ' + facts.pending),
-  )
+  const labels = measureOf(spec)
+  const summary = [
+    el('span', labels.amount + ' ' + amountText(view, facts.spent)),
+    el(
+      'span',
+      facts.over
+        ? labels.over + ' ' + amountText(view, facts.over)
+        : labels.budget +
+            '可用 ' +
+            amountText(view, (Math.round(facts.budget * 100) - Math.round(facts.spent * 100)) / 100),
+      facts.over ? 'negative' : '',
+    ),
+  ]
+  if (labels.income) summary.push(el('span', labels.surplus + ' ' + amountText(view, facts.surplus)))
+  else summary.unshift(el('span', labels.budget + ' ' + amountText(view, facts.budget)))
+  summary.push(el('span', labels.tasks + ' ' + facts.pending))
+  byId('numbers').replaceChildren(...summary)
   audioScene()
   renderFutures()
   renderView()
   inspector.render(view)
+  if (inspector.open()) estimateExport()
   if (previous && line !== previous.line && mode === 'space') stage?.speak()
 }
 function showMode(next: typeof mode) {
   mode = next
   renderView()
+  inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
-function switchDomain() {
-  if (future || current().status !== 'idle') return
-  domain = 1 - domain
+function chooseDomain() {
+  const list = el('div', undefined, 'domain-list')
+  for (const [index, candidate] of worlds.entries()) {
+    const v = readHabitat(candidate.session.current)
+    const labels = measureOf(v.spec)
+    const item = button('', () => {
+      close()
+      switchDomain(index)
+    })
+    item.dataset.world = v.spec.meta.id
+    item.setAttribute('aria-pressed', String(index === domain))
+    item.append(
+      el('strong', v.spec.meta.title),
+      el(
+        'span',
+        labels.amount +
+          ' ' +
+          amountText(v, v.facts.spent) +
+          '，' +
+          labels.tasks +
+          ' ' +
+          v.facts.pending +
+          ' 项',
+      ),
+    )
+    list.append(item)
+  }
+  const enter = button('拖入或粘贴新表格', () => {
+    close()
+    btn('shape').click()
+  })
+  sheet('选择应用', list, enter)
+}
+function switchDomain(index: number) {
+  if (future || current().status !== 'idle' || index === domain) return
+  domain = index
   stage?.home()
   integrity = undefined
   byId('integrity').textContent = ''
@@ -215,6 +333,44 @@ function changeSkin() {
   byId('integrity').textContent =
     '上次换世核对 ' + integrity.toLocaleString() + ' 字节的工作区快照，差异 0 字节。'
 }
+let player: Promise<string> | undefined
+async function templateHtml() {
+  if (offline !== undefined) return offline
+  player ??= fetch('./forma-habitat-runtime.html', { redirect: 'error' })
+    .then((r) => {
+      if (!r.ok) throw Error('无法读取离线播放器')
+      return r.text()
+    })
+    .catch((error) => {
+      player = undefined
+      throw error
+    })
+  return player
+}
+let playerBytes: number | undefined,
+  estimateRevision = 0
+async function estimateExport() {
+  const ticket = ++estimateRevision
+  const output = byId('estimate')
+  const s = current()
+  btn('pack').disabled = btn('export').disabled
+  delete output.dataset.bytes
+  if (s.status !== 'idle') {
+    output.textContent = '采纳后可导出'
+    return
+  }
+  try {
+    if (playerBytes === undefined) playerBytes = habitatRuntimeBytes(await templateHtml())
+    if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
+      return
+    const size = estimateHabitatBytes(playerBytes, saveHabitat(s, world().skin))
+    output.dataset.bytes = String(size)
+    output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
+    output.title = size.toLocaleString('en-US') + ' B'
+  } catch (error) {
+    if (ticket === estimateRevision) output.textContent = message(error)
+  }
+}
 async function exportApp() {
   const s = current(),
     rev = s.revision,
@@ -225,13 +381,7 @@ async function exportApp() {
   if (target.hasAttribute('aria-busy')) return
   target.setAttribute('aria-busy', 'true')
   try {
-    let template = offline
-    if (template === undefined) {
-      const r = await fetch('./forma-habitat-runtime.html', { redirect: 'error' })
-      if (!r.ok) throw Error('无法读取离线播放器')
-      template = await r.text()
-    }
-    const html = await packageHabitatWithResources(snapshot, template)
+    const html = await packageHabitatWithResources(snapshot, await templateHtml())
     if (current() !== s || s.revision !== rev || skin !== world().skin || s.status !== 'idle')
       throw Error('数据已更改，请重新导出')
     const a = el('a'),
@@ -245,13 +395,39 @@ async function exportApp() {
     target.removeAttribute('aria-busy')
   }
 }
-function hover(key?: string) {
-  const tip = byId('hint'),
-    id = key?.split('/')[1]
-  const entry = view.ledger.find((t) => 'entry/' + t.id === key),
-    task = view.tasks.find((t) => t.id === id)
+let hintTimer: ReturnType<typeof setTimeout> | undefined
+function hover(key?: string, mode?: 'focus' | 'peek') {
+  if (hintTimer !== undefined) clearTimeout(hintTimer)
+  hintTimer = undefined
+  const tip = byId('hint')
+  const id = key?.split('/')[1]
+  const entry = view.ledger.find((t) => 'entry/' + t.id === key)
+  const task = key?.startsWith('task/') ? view.tasks.find((t) => t.id === id) : undefined
+  tip.classList.toggle('touch-focus', !!mode)
+  if (mode) {
+    const title = entry?.name ?? task?.name ?? (key === 'budget' ? measureOf(view.spec).budget : '')
+    const detail = entry
+      ? amountText(view, entry.amount) +
+        ' · ' +
+        (entry.included ? '已计入' : '未计入') +
+        measureOf(view.spec).amount
+      : task
+        ? (task.tags.length ? task.tags.join('、') : '无标签') +
+          ' · 紧急度 ' +
+          task.urgency +
+          ' · ' +
+          (task.done ? '已归架' : '在桌上')
+        : key === 'budget'
+          ? amountText(view, view.facts.budget)
+          : ''
+    tip.hidden = !title
+    tip.replaceChildren(el('strong', title), el('span', detail))
+    if (mode === 'peek') tip.append(el('span', '滑动查看，松手不修改'))
+    else if (title) hintTimer = setTimeout(() => hover(), 3200)
+    return
+  }
   const text = entry
-    ? entry.name + ' ' + money(entry.amount) + (entry.included ? '，点击移出' : '，点击计入')
+    ? entry.name + ' ' + amountText(view, entry.amount) + (entry.included ? '，点击移出' : '，点击计入')
     : task
       ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
       : key === 'player'
@@ -259,11 +435,12 @@ function hover(key?: string) {
         : key === 'host'
           ? view.guide.name
           : key === 'budget'
-            ? '预算 ' + money(view.facts.budget)
+            ? measureOf(view.spec).budget + ' ' + amountText(view, view.facts.budget)
             : ''
   tip.hidden = !text
   tip.textContent = text
 }
+
 function drop(key: string, point?: boolean | [number, number]) {
   hover()
   if (key === 'player') {
@@ -287,6 +464,8 @@ function bind() {
     inspect: Braces,
     hide: X,
     export: Download,
+    pack: Download,
+    'shape-open': Plus,
     law: ScrollText,
     compare: Columns2,
     home: Focus,
@@ -294,9 +473,32 @@ function bind() {
     enter: Box,
   }
   for (const [id, symbol] of Object.entries(symbols)) btn(id).prepend(icon(symbol))
-  btn('domain').append(icon(ChevronsUpDown, 15))
-  on('domain', switchDomain)
-  on('example', switchDomain)
+  btn('choose-domain').append(icon(ChevronsUpDown, 15))
+  on('choose-domain', chooseDomain)
+  on('shape-open', () => btn('shape').click())
+  for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]'))
+    jump.onclick = () => btn(jump.dataset.topic!).click()
+  for (const [index, id] of tabs.entries())
+    on(id, () => switchDomain(index === 1 && domain === 1 ? 0 : index))
+  installShapeDialog(
+    current,
+    (next) => {
+      if (domain < examples.length) {
+        // Keep all built-in sessions and their undo stacks independent. The
+        // imported session starts as a fork, with one undo back to its source.
+        worlds.push({ ...world(), session: next })
+        domain = worlds.length - 1
+      }
+      if (inspector.open()) btn('hide').click()
+      mode = 'space'
+      integrity = undefined
+      byId('integrity').textContent = ''
+      stage?.home()
+      refresh()
+      canvas.focus({ preventScroll: true })
+    },
+    () => domain < examples.length,
+  )
   on('undo', () => {
     current().undo()
     refresh()
@@ -309,6 +511,13 @@ function bind() {
   for (const id of ['table', 'toggle-view']) on(id, () => showMode('table'))
   on('home', () => stage?.home())
   on('skin', changeSkin)
+  on('isp', () => btn('camera').click())
+  on('camera', () => {
+    editHabitat(current(), (d) => {
+      d.meta.camera = d.meta.camera === 'clean' ? 'handheld-real' : 'clean'
+    })
+    refresh()
+  })
   on('audio', toggleAudio)
   on('speak', () => stage?.speak())
   on('law', () => {
@@ -336,6 +545,7 @@ function bind() {
     }
   })
   on('export', exportApp)
+  on('pack', exportApp)
   document.addEventListener('keydown', (e) => {
     if (byId<HTMLDialogElement>('sheet').open) return
     if (e.key === 'Escape' && inspector.open()) btn('hide').click()
@@ -361,6 +571,7 @@ async function start() {
     canEdit: () => current().status === 'idle',
   })
   stage.show(view, world().skin)
+  refresh()
   if (new URLSearchParams(location.search).has('diagnostics')) {
     Object.defineProperty(window, '__habitat', {
       get: () => {

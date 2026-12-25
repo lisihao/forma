@@ -15,6 +15,13 @@ const unit = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 
 
 /** Purely local buffers; exposed so their output can be independently measured offline. */
 export function synthesizeHabitatBuffers(context: BaseAudioContext): Buffers {
+  return synthesizeMissingBuffers(context, ['rain', 'birds', 'wind']) as Buffers
+}
+
+function synthesizeMissingBuffers(
+  context: BaseAudioContext,
+  names: readonly Layer[],
+): Partial<Buffers> {
   const seconds = 4,
     rate = context.sampleRate,
     length = Math.floor(seconds * rate)
@@ -23,8 +30,8 @@ export function synthesizeHabitatBuffers(context: BaseAudioContext): Buffers {
     seed = (1664525 * seed + 1013904223) >>> 0
     return seed / 2147483648 - 1
   }
-  const result = {} as Buffers
-  for (const name of ['rain', 'birds', 'wind'] as const) {
+  const result: Partial<Buffers> = {}
+  for (const name of names) {
     const buffer = context.createBuffer(1, length, rate),
       data = buffer.getChannelData(0)
     let low = 0,
@@ -54,10 +61,14 @@ export function synthesizeHabitatBuffers(context: BaseAudioContext): Buffers {
 
 /** The host may decode its own authorized recordings and pass their AudioBuffers.
  * Buffers loop as supplied; the host is responsible for seamless loop boundaries.
- * This module never fetches or decodes a URL and never creates a context before unlock.
+ * The optional loader supplies encoded recordings, decoded only after unlock while enabled.
+ * The host owns fetching; this module never creates a context before unlock.
  */
 export function createHabitatAudio(
-  options: { samples?: Partial<Record<HabitatAudioLayer, AudioBuffer>> } = {},
+  options: {
+    samples?: Partial<Record<HabitatAudioLayer, AudioBuffer>>
+    recordings?: () => Promise<Record<HabitatAudioLayer, Uint8Array>>
+  } = {},
 ) {
   const samples = { ...options.samples }
   for (const name of ['rain', 'birds', 'wind'] as const) {
@@ -79,9 +90,9 @@ export function createHabitatAudio(
   const sampleSources = Object.fromEntries(
     (['rain', 'birds', 'wind'] as const).map((name) => [
       name,
-      samples[name] ? 'sample' : 'synthesized',
+      options.recordings ? 'pending' : samples[name] ? 'sample' : 'synthesized',
     ]),
-  ) as Record<Layer, 'sample' | 'synthesized'>
+  ) as Record<Layer, 'pending' | 'sample' | 'synthesized' | 'recording'>
   let scene: HabitatAudioScene = { enabled: false, skin: 'jiangnan-study', rain: 0, birds: 0, wind: 0 }
   let context: AudioContext | undefined,
     disposed = false,
@@ -91,6 +102,9 @@ export function createHabitatAudio(
     revision = 0,
     error: string | null = null
   let operation = Promise.resolve()
+  let loading: Promise<void> | undefined
+  let resumeGesture: Promise<void> | undefined
+  let decoded: Buffers | undefined
   const gains = {} as Record<Layer, GainNode>,
     panners = {} as Record<Layer, StereoPannerNode>
   let master: GainNode | undefined
@@ -126,58 +140,156 @@ export function createHabitatAudio(
     ramp(gains.wind.gain, active ? scene.wind * (study ? 0.38 : 0.5) : 0)
     updatePose()
   }
-  const initialize = () => {
-    if (context) return
-    const ctx = new AudioContext()
-    context = ctx
-    master = ctx.createGain()
-    master.gain.value = 0.7
-    master.connect(ctx.destination)
-    const buffers = synthesizeHabitatBuffers(ctx)
-    for (const name of ['rain', 'birds', 'wind'] as const) {
-      const source = ctx.createBufferSource(),
-        gain = ctx.createGain(),
-        pan = ctx.createStereoPanner()
-      source.buffer = samples[name] ?? buffers[name]
-      source.loop = true
-      gain.gain.value = 0
-      source.connect(gain)
-      gain.connect(pan)
-      pan.connect(master)
-      source.start()
-      sources.push(source)
-      gains[name] = gain
-      panners[name] = pan
+  const connectBuffers = (buffers: Buffers) => {
+    if (!context || disposed || !scene.enabled || master) return
+    const ctx = context
+    const nodes: { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }[] = []
+    const bus = ctx.createGain()
+    try {
+      bus.gain.value = 0.7
+      for (const name of ['rain', 'birds', 'wind'] as const) {
+        const source = ctx.createBufferSource(),
+          gain = ctx.createGain(),
+          pan = ctx.createStereoPanner()
+        nodes.push({ source, gain, pan })
+        source.buffer = buffers[name]
+        source.loop = true
+        gain.gain.value = 0
+        source.connect(gain)
+        gain.connect(pan)
+        pan.connect(bus)
+      }
+      bus.connect(ctx.destination)
+      for (const { source } of nodes) source.start()
+    } catch (e) {
+      for (const { source, gain, pan } of nodes) {
+        try {
+          source.stop()
+        } catch {
+          /* A source may not have started. */
+        }
+        source.disconnect()
+        gain.disconnect()
+        pan.disconnect()
+      }
+      bus.disconnect()
+      throw e
+    }
+    master = bus
+    for (const [i, name] of (['rain', 'birds', 'wind'] as const).entries()) {
+      sources.push(nodes[i].source)
+      gains[name] = nodes[i].gain
+      panners[name] = nodes[i].pan
     }
     update()
+  }
+  const ensureBuffers = (): Promise<void> => {
+    if (!context || disposed || !scene.enabled || master) return Promise.resolve()
+    if (decoded) {
+      connectBuffers(decoded)
+      return Promise.resolve()
+    }
+    if (loading) return loading
+    const ctx = context
+    const task = (async () => {
+      let buffers: Buffers
+      if (options.recordings) {
+        let encoded: Record<Layer, Uint8Array>
+        try {
+          encoded = await options.recordings()
+        } catch (e) {
+          throw new Error(
+            `Habitat recordings load failed: ${e instanceof Error ? e.message : String(e)}`,
+          )
+        }
+        if (disposed) return
+        const layers = ['rain', 'birds', 'wind'] as const
+        buffers = {} as Buffers
+        for (const name of layers) {
+          const bytes = encoded?.[name]
+          if (
+            !(bytes instanceof Uint8Array) ||
+            bytes.byteLength === 0 ||
+            bytes.byteLength > 8 * 1024 * 1024
+          )
+            throw new TypeError(`Invalid ${name} recording bytes`)
+          try {
+            // decodeAudioData may detach its input; do not mutate host-owned bytes.
+            buffers[name] = await ctx.decodeAudioData(new Uint8Array(bytes).buffer)
+          } catch (e) {
+            if (disposed) return
+            throw new Error(
+              `Habitat ${name} recording decode failed: ${e instanceof Error ? e.message : String(e)}`,
+            )
+          }
+          if (disposed) return
+        }
+      } else {
+        const missing = (['rain', 'birds', 'wind'] as const).filter((name) => !samples[name])
+        buffers = { ...synthesizeMissingBuffers(ctx, missing), ...samples } as Buffers
+      }
+      if (disposed) return
+      decoded = buffers
+      if (options.recordings)
+        for (const name of ['rain', 'birds', 'wind'] as const) sampleSources[name] = 'recording'
+      error = null
+      connectBuffers(buffers)
+    })()
+    loading = task.finally(() => {
+      loading = undefined
+    })
+    return loading
   }
   const cancelTimer = () => {
     if (timer !== undefined) clearTimeout(timer)
     timer = undefined
   }
+  const scheduleSuspend = (ticket: number) => {
+    cancelTimer()
+    timer = setTimeout(() => {
+      timer = undefined
+      queue(async () => {
+        if (!disposed && !scene.enabled && ticket === revision && context?.state === 'running')
+          await context.suspend()
+        if (!disposed && scene.enabled && context?.state === 'suspended') {
+          await context.resume()
+          if (!disposed && scene.enabled) update()
+        }
+      })
+    }, FADE * 1000)
+  }
   return {
     async unlock() {
       if (disposed) return
       try {
-        initialize()
-        // Call resume directly within the gesture, before awaiting anything.
-        await context!.resume()
-        if (disposed) return
-        unlocked = context!.state === 'running'
-        error = null
-        update()
-        if (!scene.enabled) {
-          const ticket = ++revision
-          cancelTimer()
-          timer = setTimeout(() => {
-            timer = undefined
-            queue(async () => {
-              if (!disposed && !scene.enabled && ticket === revision && context?.state === 'running')
-                await context.suspend()
+        // Creation and the first resume are synchronous in the user's gesture.
+        if (!context) context = new AudioContext()
+        if (!resumeGesture) {
+          const resume = context.resume()
+          resumeGesture = resume
+            .then(() => {
+              if (disposed || !context) return
+              unlocked = context.state === 'running'
+              if (!scene.enabled) scheduleSuspend(++revision)
             })
-          }, FADE * 1000)
+            .finally(() => {
+              resumeGesture = undefined
+            })
+        }
+        const resumed = resumeGesture
+        // Invoke the loader only when enabled, after resume was called.
+        const ready = scene.enabled ? ensureBuffers() : Promise.resolve()
+        await Promise.all([resumed, ready])
+        if (disposed) return
+        error = null
+        if (scene.enabled) {
+          await ensureBuffers()
+          update()
+        } else {
+          scheduleSuspend(++revision)
         }
       } catch (e) {
+        if (disposed) return
         fail(e)
         throw e
       }
@@ -197,26 +309,18 @@ export function createHabitatAudio(
       cancelTimer()
       update()
       if (!context || !unlocked) return
-      if (scene.enabled)
+      if (scene.enabled) {
+        // Loading is shared between repeated enables; failures are visible and retryable.
+        void ensureBuffers().catch((e) => {
+          if (!disposed) fail(e)
+        })
         queue(async () => {
           if (!disposed && scene.enabled && context?.state === 'suspended') {
             await context.resume()
-            update()
+            if (!disposed && scene.enabled) update()
           }
         })
-      else
-        timer = setTimeout(() => {
-          timer = undefined
-          queue(async () => {
-            if (!disposed && !scene.enabled && ticket === revision && context?.state === 'running')
-              await context.suspend()
-            // A newer enable may have arrived while suspend was pending.
-            if (!disposed && scene.enabled && context?.state === 'suspended') {
-              await context.resume()
-              update()
-            }
-          })
-        }, FADE * 1000)
+      } else scheduleSuspend(ticket)
     },
     impact(x = 0) {
       if (!context || !master || !unlocked || !scene.enabled || context.state !== 'running' || disposed)
@@ -263,6 +367,9 @@ export function createHabitatAudio(
         panners[name]?.disconnect()
       }
       master?.disconnect()
+      master = undefined
+      decoded = undefined
+      sources.length = 0
       if (context && context.state !== 'closed') void context.close().catch(fail)
     },
     diagnostics() {
@@ -274,6 +381,17 @@ export function createHabitatAudio(
         yaw,
         error,
         sampleSources: { ...sampleSources },
+        connected: !!master,
+        levels: master
+          ? { rain: gains.rain.gain.value, birds: gains.birds.gain.value, wind: gains.wind.gain.value }
+          : null,
+        pan: master
+          ? {
+              rain: panners.rain.pan.value,
+              birds: panners.birds.pan.value,
+              wind: panners.wind.pan.value,
+            }
+          : null,
       }
     },
   }

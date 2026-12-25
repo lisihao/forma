@@ -1,16 +1,20 @@
 import * as THREE from 'three'
-import { desk, type HabitatView } from '../composer/habitat'
+import { desk, measureOf, type HabitatView } from '../composer/habitat'
 import { type DesktopItem, rest, type Rest } from '../spatial/desktop-items'
 
 export const balanceOrigin = new THREE.Vector3(desk.x - 0.69, desk.top, desk.z - 0.19)
-export const money = (n: number) => '¥' + n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+export function amountText(v: HabitatView, n: number) {
+  const { unit } = measureOf(v.spec)
+  const formatted = n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+  return ['¥', '$', '€', '£'].includes(unit) ? unit + formatted : formatted + ' ' + unit
+}
 export function desktopLabels(v: HabitatView): DesktopItem[] {
   return [
     ...v.ledger.map((l) => ({
       kind: 'tile' as const,
       key: 'entry/' + l.id,
       label: l.name,
-      note: money(l.amount),
+      note: amountText(v, l.amount),
       level: 0,
       marked: l.included,
     })),
@@ -25,8 +29,8 @@ export function desktopLabels(v: HabitatView): DesktopItem[] {
     {
       kind: 'weight',
       key: 'budget',
-      label: '预算',
-      note: money(v.facts.budget),
+      label: measureOf(v.spec).budget,
+      note: amountText(v, v.facts.budget),
       level: 0,
       marked: false,
     },
@@ -58,7 +62,7 @@ export function desktopLayout(
         key,
         rest(
           desk.x - 1.316 + (i % columns) * (small ? 0.291 : 0.366),
-          desk.top + 0.042 + Math.floor(i / columns) * 0.037,
+          desk.top + 0.037 + Math.floor(i / columns) * 0.037,
           desk.z + 0.48 - Math.floor(i / columns) * 0.128,
           small ? 0.254 : 0.33,
           0.038,
@@ -80,10 +84,10 @@ export function desktopLayout(
         key,
         rest(
           desk.x + task.x,
-          desk.top + 0.037 + Math.floor(i / 6) * 0.072,
+          desk.top + 0.0255 + Math.floor(i / 6) * 0.052,
           desk.z + task.z,
           0.412,
-          0.07,
+          0.048,
           0.408,
           0,
           [0.03, -0.047, 0.063, -0.017][i % 4],

@@ -3,6 +3,7 @@
     "id": "personal-study",
     "title": "个人月度账本",
     "skin": "jiangnan-study",
+    "camera": "handheld-real",
     "currency": "CNY",
     "period": "month",
     "budget": 8000,

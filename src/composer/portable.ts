@@ -49,6 +49,23 @@ export function packageApplication(
   const required = requiredWorldResources(archive)
   return embed(archive, runtimeHtml, required, resources)
 }
+const bytes = (s: string) => new TextEncoder().encode(s).length
+/** The two null placeholders in the runtime will be replaced by the resource
+ * dictionary and the escaped snapshot. This estimate never allocates Base64. */
+export function habitatRuntimeBytes(runtimeHtml: string) {
+  const size = Number(runtimeHtml.match(/<meta name="forma-resource-bytes" content="(\d+)">/)?.[1])
+  if (
+    !Number.isSafeInteger(size) ||
+    size <= 0 ||
+    !runtimeHtml.includes(marker) ||
+    !runtimeHtml.includes(resourceMarker)
+  )
+    throw Error('播放器缺少资源大小信息')
+  return bytes(runtimeHtml) + size - 8
+}
+export function estimateHabitatBytes(base: number, snapshot: ReturnType<typeof saveHabitat>) {
+  return base + bytes(json(snapshot))
+}
 export function packageHabitat(
   value: unknown,
   runtimeHtml: string,

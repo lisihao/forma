@@ -1,0 +1,395 @@
+import { btn, button, byId, close, el, message, sheet } from '../studio/controls'
+import { readHabitat } from '../composer/habitat'
+import { previewHabitat } from '../composer/habitat-session'
+import {
+  inferTable,
+  readTableHeaders,
+  type TableInference,
+  type TableInferenceOptions,
+} from '../composer/table-inference'
+import { prepareShape } from '../composer/shape-table'
+import type { StudioSession } from '../composer/studio'
+
+const limit = 200_000
+const bytes = (text: string) => new TextEncoder().encode(text).byteLength
+const editable = (target: EventTarget | null) =>
+  target instanceof Element &&
+  !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog')
+const accepted = (file: File) => /\.(csv|tsv|txt)$/i.test(file.name)
+
+/** A local review does not open a Studio turn until the final adoption. */
+export function installShapeDialog(
+  owner: () => StudioSession,
+  committed: (session: StudioSession) => void,
+  fork: () => boolean,
+) {
+  const modal = byId<HTMLDialogElement>('sheet')
+  let generation = 0
+  function open(initial = '') {
+    if (modal.open || btn('shape').disabled) return
+    const session = owner(),
+      revision = session.revision,
+      token = ++generation
+    const data = el('textarea'),
+      file = el('input'),
+      error = el('p', undefined, 'shape-error')
+    const mapping = el('div', undefined, 'shape-mapping'),
+      preview = el('section', undefined, 'shape-preview')
+    const fields = el('details', undefined, 'shape-fields'),
+      fieldSummary = el('summary', '调整字段')
+    fields.hidden = true
+    fields.open = matchMedia('(min-width: 701px)').matches
+    fields.append(fieldSummary, mapping)
+    const threshold = el('input'),
+      unit = el('input')
+    const selects = new Map<
+      keyof Omit<TableInferenceOptions, 'unit' | 'threshold'>,
+      HTMLSelectElement
+    >()
+    let result: TableInference | undefined
+    let fileRequest = 0
+    let headers: string[] = []
+    let options: TableInferenceOptions = {}
+    data.id = 'shape-source'
+    data.rows = 3
+    data.placeholder = '名称,金额,类别,状态\n车票,128.50,出行,待办'
+    data.setAttribute('aria-label', '表格文本')
+    data.value = initial
+    file.type = 'file'
+    file.accept = '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain'
+    file.hidden = true
+    file.id = 'shape-file'
+    error.id = 'shape-error'
+    error.setAttribute('role', 'alert')
+    preview.id = 'shape-preview'
+    threshold.id = 'shape-threshold'
+    threshold.type = 'number'
+    threshold.min = '0.01'
+    threshold.max = '9999999'
+    threshold.step = '0.01'
+    threshold.placeholder = '自动'
+    unit.id = 'shape-unit'
+    unit.placeholder = '自动'
+    unit.maxLength = 12
+    const actions = el('div', undefined, 'shape-actions')
+    const confirm = button(
+      '赋形到空间',
+      () => {
+        try {
+          if (
+            !result ||
+            token !== generation ||
+            !data.isConnected ||
+            !modal.open ||
+            owner() !== session ||
+            session.status !== 'idle' ||
+            session.revision !== revision
+          )
+            throw Error('空间已更改，请重新打开并核对表格')
+          const next = prepareShape(readHabitat(session.current), result)
+          const destination = fork() ? session.fork() : session
+          const approval = previewHabitat(destination, destination.begin(), next)
+          destination.adopt(approval)
+          close()
+          committed(destination)
+        } catch (e) {
+          error.textContent = message(e)
+          confirm.disabled = true
+        }
+      },
+      undefined,
+      'primary',
+    )
+    confirm.id = 'shape-confirm'
+    confirm.disabled = true
+    const label = (name: string, input: HTMLElement) => {
+      const l = el('label', name)
+      l.append(input)
+      return l
+    }
+    const setError = (e: unknown) => {
+      result = undefined
+      confirm.disabled = true
+      preview.replaceChildren()
+      error.textContent = message(e)
+      fieldSummary.textContent = '核对字段映射'
+      if (headers.length) fields.open = true
+    }
+    const update = () => {
+      result = undefined
+      confirm.disabled = true
+      preview.replaceChildren()
+      error.textContent = ''
+      if (!data.value.trim()) {
+        headers = []
+        options = {}
+        mapping.replaceChildren()
+        fields.hidden = true
+        selects.clear()
+        return
+      }
+      try {
+        if (bytes(data.value) > limit) throw Error('表格不能超过 200000 字节')
+        let freshHeaders: string[]
+        try {
+          freshHeaders = readTableHeaders(data.value)
+        } catch (e) {
+          headers = []
+          options = {}
+          mapping.replaceChildren()
+          fields.hidden = true
+          selects.clear()
+          throw e
+        }
+        if (JSON.stringify(freshHeaders) !== JSON.stringify(headers)) {
+          headers = freshHeaders
+          options = {}
+          mapping.replaceChildren()
+          fields.hidden = false
+          fieldSummary.textContent = '调整字段'
+          selects.clear()
+          for (const [key, title, required] of [
+            ['titleColumn', '名称列', true],
+            ['measureColumn', '度量列', false],
+            ['groupColumn', '分组列', false],
+            ['statusColumn', '状态列', false],
+            ['priorityColumn', '优先级列', false],
+            ['blockedColumn', '阻塞列', false],
+          ] as const) {
+            const select = el('select')
+            select.id = 'shape-' + key
+            select.add(new Option('自动识别', 'auto'))
+            if (!required) select.add(new Option('不使用', 'none'))
+            headers.forEach((h, i) => select.add(new Option(h, String(i))))
+            select.onchange = () => {
+              fileRequest++
+              const value = select.value
+              if (value === 'auto') delete options[key]
+              else if (value === 'none' && key !== 'titleColumn') options[key] = null
+              else options[key] = Number(value)
+              update()
+            }
+            selects.set(key, select)
+            mapping.append(label(title, select))
+          }
+        }
+        const overrides: TableInferenceOptions = { ...options }
+        if (
+          threshold.validity.badInput ||
+          threshold.validity.rangeUnderflow ||
+          threshold.validity.rangeOverflow ||
+          threshold.validity.stepMismatch
+        )
+          throw Error('阈值须大于零、不超过 9999999，且最多两位小数')
+        if (threshold.value !== '') overrides.threshold = Number(threshold.value)
+        if (unit.value !== '') overrides.unit = unit.value
+        const next = inferTable(data.value, overrides)
+        if (owner() !== session || session.status !== 'idle' || session.revision !== revision)
+          throw Error('空间已更改，请重新打开并核对表格')
+        // Check that the proposed conversion is valid while keeping Studio untouched.
+        prepareShape(readHabitat(session.current), next)
+        result = next
+        const p = next.preview
+        const metric =
+          next.mapping.measureColumn === null ? '行数' : next.headers[next.mapping.measureColumn]
+        fieldSummary.textContent =
+          '字段映射　' + next.headers[next.mapping.titleColumn] + ' / ' + metric
+        if (!threshold.value) threshold.placeholder = '自动 ' + String(p.threshold)
+        if (!unit.value) unit.placeholder = '自动 ' + p.unit
+        for (const [key, select] of selects) {
+          const idx = next.mapping[key]
+          select.options[0].textContent =
+            select.value !== 'auto'
+              ? '自动识别'
+              : idx === null
+                ? '自动跳过'
+                : '自动选取 ' + next.headers[idx]
+        }
+        const values = el('div', undefined, 'shape-values')
+        for (const [name, value] of [
+          ['总量', `${p.total} ${p.unit}`],
+          ['已计入', `${p.includedTotal} ${p.unit}`],
+          ['阈值', `${p.threshold} ${p.unit}`],
+          ['表格行 / 空间对象', `${p.rowCount} / ${p.objectCount}`],
+        ]) {
+          const item = el('div')
+          item.append(el('span', name), el('strong', value))
+          values.append(item)
+        }
+        const ignored = next.mapping.ignoredColumns.map((i) => next.headers[i]).join('、') || '无'
+        const important = next.tasks.filter((task) => !task.done && task.urgency >= 2)
+        const lines = el('div', undefined, 'shape-details')
+        for (const text of [
+          `聚合：${p.aggregation}`,
+          `状态：${p.statusMeaning}`,
+          `待办对象：${next.tasks.filter((task) => !task.done).length}；重要事项：${important.length ? important.map((task) => task.name).join('、') : '无'}`,
+        ])
+          lines.append(el('p', text))
+        const detail = el('details')
+        detail.append(el('summary', '聚合口径与状态解释'), lines)
+        const picks = el(
+          'p',
+          next.ledger.length +
+            ' 块木牌，' +
+            next.tasks.length +
+            ' 本书册。' +
+            (important.length ? '优先处理「' + important[0].name + '」。' : '') +
+            '本地推断，0 token。',
+        )
+        preview.append(
+          el('h3', '赋形预览'),
+          values,
+          picks,
+          el(
+            'p',
+            '阈值依据为' +
+              p.thresholdBasis +
+              '。' +
+              (ignored === '无' ? '' : '忽略列为' + ignored + '。'),
+          ),
+          detail,
+        )
+        confirm.disabled = false
+      } catch (e) {
+        setError(e)
+      }
+    }
+    const changed = () => {
+      fileRequest++
+      update()
+    }
+    data.oninput = changed
+    data.onblur = () => {
+      data.scrollTop = 0
+    }
+    threshold.oninput = changed
+    unit.oninput = changed
+    file.onchange = async () => {
+      if (file.files && file.files.length > 1) {
+        fileRequest++
+        file.value = ''
+        setError('每次请仅导入一个表格')
+        return
+      }
+      const input = file.files?.[0]
+      file.value = ''
+      if (!input) return
+      const request = ++fileRequest,
+        before = data.value
+      result = undefined
+      confirm.disabled = true
+      preview.replaceChildren()
+      error.textContent = '正在读取文件…'
+      try {
+        if (!accepted(input)) throw Error('请选择 CSV、TSV 或 TXT 文件')
+        if (input.size > limit) throw Error('表格不能超过 200000 字节')
+        const buffer = await input.arrayBuffer()
+        let text: string
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+        } catch {
+          throw Error('文件必须使用有效的 UTF-8 编码')
+        }
+        if (
+          request !== fileRequest ||
+          token !== generation ||
+          !data.isConnected ||
+          !modal.open ||
+          data.value !== before ||
+          owner() !== session ||
+          session.revision !== revision ||
+          session.status !== 'idle'
+        )
+          return
+        data.value = text
+        update()
+      } catch (e) {
+        if (
+          request === fileRequest &&
+          token === generation &&
+          data.isConnected &&
+          modal.open &&
+          data.value === before
+        )
+          setError(e)
+      }
+    }
+    const receiveFiles = (files: FileList) => {
+      file.files = files
+      file.dispatchEvent(new Event('change'))
+    }
+    const onDrag = (event: DragEvent) => {
+      if (data.isConnected && event.dataTransfer?.types.includes('Files')) event.preventDefault()
+    }
+    const onDrop = (event: DragEvent) => {
+      if (!data.isConnected || !event.dataTransfer?.files.length) return
+      event.preventDefault()
+      event.stopPropagation()
+      receiveFiles(event.dataTransfer.files)
+    }
+    const panel = byId('panel')
+    panel.ondragover = onDrag
+    panel.ondrop = onDrop
+    modal.addEventListener('close', function reset() {
+      if (modal.open && data.isConnected) return
+      if (panel.ondrop === onDrop) {
+        panel.ondragover = null
+        panel.ondrop = null
+      }
+      modal.removeEventListener('close', reset)
+    })
+    actions.append(
+      button('选择文件', () => file.click()),
+      file,
+      el('span', 'CSV、TSV 或文本，最多 200 KB'),
+    )
+    const tuning = el('div', undefined, 'shape-tuning')
+    tuning.append(label('阈值', threshold), label('单位', unit))
+    const footer = el('div', undefined, 'shape-footer')
+    footer.append(button('取消', close), confirm)
+    sheet(
+      '将表格赋形',
+      el('p', '粘贴或拖入带表头的数据。确认后替换当前数据和规则，可撤销。', 'shape-intro'),
+      actions,
+      data,
+      fields,
+      tuning,
+      error,
+      preview,
+      footer,
+    )
+    update()
+    data.focus()
+  }
+  btn('shape').addEventListener('click', () => open())
+  window.addEventListener('paste', (event) => {
+    if (modal.open || editable(event.target)) return
+    const text = event.clipboardData?.getData('text/plain')
+    if (!text) return
+    event.preventDefault()
+    open(text)
+  })
+  window.addEventListener('dragover', (event) => {
+    if (modal.open || editable(event.target)) return
+    if ([...(event.dataTransfer?.types ?? [])].some((t) => t === 'Files' || t === 'text/plain'))
+      event.preventDefault()
+  })
+  window.addEventListener('drop', (event) => {
+    if (modal.open || editable(event.target)) return
+    const files = event.dataTransfer?.files
+    const text = event.dataTransfer?.getData('text/plain') ?? ''
+    if (files?.length) {
+      event.preventDefault()
+      if (btn('shape').disabled) return
+      open()
+      const input = document.querySelector<HTMLInputElement>('#shape-file')
+      if (input) {
+        input.files = files
+        input.dispatchEvent(new Event('change'))
+      }
+    } else if (text) {
+      event.preventDefault()
+      open(text)
+    }
+  })
+}

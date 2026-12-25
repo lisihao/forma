@@ -1,0 +1,466 @@
+{
+  "time": "2026-12-25T07:34:40.347Z",
+  "chrome": "159.0.8154.113",
+  "node": "v24.13.0",
+  "cli": {
+    "ok": true,
+    "commands": [
+      "describe",
+      "compile",
+      "inspect",
+      "switch-skin",
+      "diff-futures",
+      "pack"
+    ],
+    "cases": [
+      {
+        "name": "personal-study",
+        "lines": 47,
+        "facts": {
+          "spent": 11400,
+          "budget": 8000,
+          "income": 12000,
+          "surplus": 600,
+          "pending": 4,
+          "completed": 0,
+          "totalTasks": 4,
+          "over": 3400
+        },
+        "inspectMs": 15.531042,
+        "futureSpent": [
+          11400,
+          4600
+        ],
+        "skin": "modern-studio",
+        "packedBytes": 6860608,
+        "packWallMs": 168.46841700000004
+      },
+      {
+        "name": "studio-ops",
+        "lines": 44,
+        "facts": {
+          "spent": 55800,
+          "budget": 50000,
+          "income": 62000,
+          "surplus": 6200,
+          "pending": 4,
+          "completed": 0,
+          "totalTasks": 4,
+          "over": 5800
+        },
+        "inspectMs": 15.992333000000002,
+        "futureSpent": [
+          55800,
+          33300
+        ],
+        "skin": "jiangnan-study",
+        "packedBytes": 6860736,
+        "packWallMs": 167.07200000000012
+      },
+      {
+        "name": "sprint-board",
+        "lines": 40,
+        "facts": {
+          "spent": 25,
+          "budget": 20,
+          "income": 20,
+          "surplus": -5,
+          "pending": 3,
+          "completed": 0,
+          "totalTasks": 3,
+          "over": 5
+        },
+        "inspectMs": 15.362957999999999,
+        "futureSpent": [
+          25,
+          17
+        ],
+        "skin": "jiangnan-study",
+        "packedBytes": 6860674,
+        "packWallMs": 165.4237089999997
+      },
+      {
+        "name": "cafe-day",
+        "lines": 41,
+        "facts": {
+          "spent": 1790,
+          "budget": 1600,
+          "income": 2400,
+          "surplus": 610,
+          "pending": 3,
+          "completed": 0,
+          "totalTasks": 3,
+          "over": 190
+        },
+        "inspectMs": 16.299709,
+        "futureSpent": [
+          1790,
+          1540
+        ],
+        "skin": "modern-studio",
+        "packedBytes": 6861154,
+        "packWallMs": 169.33058399999982
+      }
+    ],
+    "rejectedCases": 8,
+    "offlineHtml": ".local/habitat/checks/cli.html",
+    "note": "The exported file requires a separate offline browser test."
+  },
+  "render": {
+    "rain": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · ISP · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc",
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "lens": true,
+      "pixels": "1440 × 745",
+      "drawCalls": 23,
+      "triangles": 201446,
+      "transitionMs": 1011.6050000190735,
+      "quietMs": 1034.3500001430511,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 26,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 23,
+      "lastTransitionShadowDraws": 0
+    },
+    "sun": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · ISP · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc",
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "lens": true,
+      "pixels": "1440 × 745",
+      "drawCalls": 22,
+      "triangles": 199398,
+      "transitionMs": 1007.8799998760223,
+      "quietMs": 1034.704999923706,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 28,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 22,
+      "lastTransitionShadowDraws": 0
+    },
+    "modern": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · ISP · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          512
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc",
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "lens": true,
+      "pixels": "1440 × 745",
+      "drawCalls": 22,
+      "triangles": 174605,
+      "transitionMs": 106.57999992370605,
+      "quietMs": 1035.5749998092651,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 25,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 1,
+      "lastTransitionShadowDraws": 0
+    },
+    "phone": {
+      "browser": {
+        "width": 390,
+        "height": 844
+      },
+      "canvas": "390 × 619",
+      "dpr": 1,
+      "renderer": "WebGL2 · ISP · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc",
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "lens": true,
+      "pixels": "390 × 619",
+      "drawCalls": 22,
+      "triangles": 199398,
+      "transitionMs": 996.4000000953674,
+      "quietMs": 1035.7999999523163,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 21,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 1,
+      "lastTransitionShadowDraws": 0
+    },
+    "phone-retina": {
+      "browser": {
+        "width": 390,
+        "height": 844
+      },
+      "canvas": "390 × 644",
+      "dpr": 2,
+      "renderer": "WebGL2 · ISP · ASTC",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc",
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "lens": true,
+      "pixels": "780 × 1288",
+      "drawCalls": 23,
+      "triangles": 201446,
+      "transitionMs": 997.9649999141693,
+      "quietMs": 1035.5950000286102,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 11,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 23,
+      "lastTransitionShadowDraws": 0
+    }
+  },
+  "offline": [
+    {
+      "source": "repacked",
+      "bytes": 6860948,
+      "http": 0,
+      "model": 0
+    },
+    {
+      "source": "browser",
+      "bytes": 6861173,
+      "http": 0,
+      "model": 0
+    },
+    {
+      "source": "cli",
+      "bytes": 6860608,
+      "http": 0,
+      "model": 0
+    }
+  ],
+  "checks": [
+    "direct edits, add/delete, pasted ledger, rejected bad cents, imported tasks, undo and materialize",
+    "rain settled, idle and orbit",
+    "tray drag, warning, guide line, shelve, undo/redo, 3D to table",
+    "sun settled, idle and orbit",
+    "verified local law, rollback, phonograph and audio suspension",
+    "two editable isolated futures and atomic adoption, undo and redo",
+    "modern settled, idle and orbit",
+    "skin invariance, preserved history, live source preview, second domain and return",
+    "reopened the re-exported file and changed its weather offline",
+    "offline browser export under file://",
+    "offline CLI export under file://",
+    "hold and slide to inspect a purchase and book without editing or painting",
+    "phone settled, idle and orbit",
+    "readable tap results for a bill and book clear without any idle GL calls",
+    "file:// uploads real BC7 mipmaps with higher priority formats hidden",
+    "file:// uploads real ETC2 mipmaps with higher priority formats hidden",
+    "file:// uploads real RGBA8 mipmaps with higher priority formats hidden",
+    "a broken room or character image releases all sibling bitmaps, table still usable",
+    "phone-retina settled, idle and orbit",
+    "same-camera unbaked controls, 2x desktop captures and DPR 3 phone capped at 2"
+  ],
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "rule": {
+    "source": "本地规则",
+    "elapsed": 3.940000057220459,
+    "compileMs": 3.9149999618530273,
+    "outcome": "3 组验算通过"
+  },
+  "ruleRepeat": {
+    "source": "本地规则",
+    "elapsed": 3.3350000381469727,
+    "compileMs": 3.299999952316284,
+    "outcome": "3 组验算通过"
+  },
+  "skin": {
+    "workspaceBytes": 6188,
+    "changedBytes": 0
+  },
+  "exportBytes": 6861173,
+  "embedded": {
+    "/habitat/basis.wasm.gzip": 326072,
+    "/habitat/jiangnan-study.ktx2": 1360472,
+    "/habitat/modern-studio.ktx2": 1024576,
+    "/habitat/audio/rain.opus": 216680,
+    "/habitat/audio/birds.opus": 143116,
+    "/habitat/audio/wind.opus": 86800,
+    "/habitat/courtyard.webp": 409508,
+    "/habitat/studio-court.webp": 65952,
+    "/habitat/court-finish.webp": 272124,
+    "/habitat/walnut.webp": 83188,
+    "/habitat/bark.webp": 42180,
+    "/habitat/linen.webp": 2872,
+    "/habitat/polish.webp": 20504,
+    "/habitat/polish-normal.webp": 19488,
+    "/habitat/oak.webp": 146180,
+    "/habitat/art.webp": 51612,
+    "/habitat/lin.fgp": 1074116,
+    "/habitat/lin.webp": 252328,
+    "/habitat/wardrobe.webp": 99912,
+    "/habitat/vase.fgp": 110604,
+    "/objects/vase.jpg": 256452,
+    "/objects/vase-normal.jpg": 44084
+  },
+  "base64Bytes": 6108820,
+  "nonResourceBytes": 752353,
+  "repackedBytes": 6860948,
+  "compatibility": [
+    {
+      "hidden": [
+        "WEBGL_compressed_texture_astc"
+      ],
+      "lighting": {
+        "format": "BC7",
+        "courtyard": [
+          2048,
+          512
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "EXT_texture_compression_bptc",
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "http": 0
+    },
+    {
+      "hidden": [
+        "WEBGL_compressed_texture_astc",
+        "EXT_texture_compression_bptc"
+      ],
+      "lighting": {
+        "format": "ETC2",
+        "courtyard": [
+          2048,
+          512
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "http": 0
+    },
+    {
+      "hidden": [
+        "WEBGL_compressed_texture_astc",
+        "EXT_texture_compression_bptc",
+        "WEBGL_compressed_texture_etc"
+      ],
+      "lighting": {
+        "format": "RGBA8",
+        "courtyard": [
+          2048,
+          512
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 22369620,
+        "supported": []
+      },
+      "http": 0
+    }
+  ],
+  "failedImages": [
+    {
+      "filename": "linen.webp",
+      "created": 13,
+      "closed": 13,
+      "failed": 1
+    },
+    {
+      "filename": "wardrobe.webp",
+      "created": 13,
+      "closed": 13,
+      "failed": 1
+    }
+  ]
+}
