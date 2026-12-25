@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { desk, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { worldSkins } from '../composer/world-skins'
 import { habitatLights, readWorldResource } from '../composer/world-resources'
-import { createWorldAssetLoader, decodeImage } from '../studio/world-assets'
+import { createWorldAssetLoader, decodeImage, loadImageBatch } from '../studio/world-assets'
 import { unpackGeometry } from '../spatial/packed-geometry'
 import { createHabitatInterior } from './interior'
 import { createBasisDecoder } from '../spatial/basis-texture'
@@ -124,7 +124,7 @@ async function finishes() {
     gallery,
     bark,
     linen,
-  ] = await Promise.all([
+  ] = await loadImageBatch([
     readWorldResource('/habitat/oak.webp').then((b) => decodeImage(b, 1280)),
     readWorldResource('/habitat/art.webp').then((b) => decodeImage(b, 512)),
     readWorldResource('/habitat/vase.fgp')
@@ -187,22 +187,33 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         throw Error('未知人物资源 ' + path)
     }
   })
-  const [assets, person] = await Promise.all([finishes(), loader.character('/guide/lin.fgm')])
   let began: number | undefined, settledMs: number | undefined
-  const stage = demandView(canvas, paint, () => {
-    if (began !== undefined && !transition && !speechEnd) {
-      settledMs = performance.now() - began
-      began = undefined
+  async function prepare() {
+    const textures = finishes()
+    let view: ReturnType<typeof demandView> | undefined
+    try {
+      const [assets, person] = await Promise.all([textures, loader.character('/guide/lin.fgm')])
+      view = demandView(canvas, paint, () => {
+        if (began !== undefined && !transition && !speechEnd) {
+          settledMs = performance.now() - began
+          began = undefined
+        }
+        hooks.frame()
+      })
+      const maps = await loadLighting(view.renderer)
+      return { assets, person, maps, stage: view }
+    } catch (error) {
+      loader.dispose()
+      view?.dispose()
+      void textures.then(
+        (loaded) => loaded.dispose(),
+        () => {},
+      )
+      throw error
     }
-    hooks.frame()
-  })
+  }
+  const { assets, person, maps, stage } = await prepare()
   const { scene, camera, renderer } = stage
-  const maps = await loadLighting(renderer).catch((e) => {
-    loader.dispose()
-    stage.dispose()
-    assets.dispose()
-    throw e
-  })
   const exterior = createWeather(scene, stage.atmosphere),
     tree = createPersimmonTree(17, assets.bark),
     cast = new THREE.Group()

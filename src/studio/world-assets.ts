@@ -183,6 +183,24 @@ export async function decodeImage(
   }
 }
 
+/** A group of images may finish out of order. If any member rejects, retain
+ * the original error and close successful decodes, including late arrivals.
+ * Geometry that shares the batch has no ImageBitmap ownership. */
+export async function loadImageBatch<const T extends readonly unknown[]>(requests: T) {
+  try {
+    return await Promise.all(requests)
+  } catch (error) {
+    for (const request of requests)
+      void Promise.resolve(request).then(
+        (item) => {
+          if (typeof ImageBitmap !== 'undefined' && item instanceof ImageBitmap) item.close()
+        },
+        () => {},
+      )
+    throw error
+  }
+}
+
 /** A loader belongs to one view. Failed requests are evicted so a later render may retry. */
 export function createWorldAssetLoader(
   read: (path: string) => Promise<Uint8Array> = readWorldResource,
@@ -237,7 +255,7 @@ export function createWorldAssetLoader(
     finish() {
       const load = (path: string, width: number) =>
         read(path).then((bytes) => decodeImage(bytes, width))
-      return (finishes ??= Promise.all([
+      return (finishes ??= loadImageBatch([
         load(daylightPaths.oak, 1536),
         load(daylightPaths.view, 3072),
         load(daylightPaths.art, 1024),
@@ -265,11 +283,13 @@ export function createWorldAssetLoader(
       if (modelKey !== guide[0]) return Promise.reject(new Error('不支持的人物资产路径：' + modelKey))
       if (!character) {
         character = Promise.all(guide.map((path) => read(path)))
-          .then(async ([fgm, face, wardrobe]) => ({
-            fgm: fgm.slice().buffer,
-            face: await decodeImage(face),
-            wardrobe: await decodeImage(wardrobe),
-          }))
+          .then(async ([fgm, faceBytes, wardrobeBytes]) => {
+            const [face, wardrobe] = await loadImageBatch([
+              decodeImage(faceBytes),
+              decodeImage(wardrobeBytes),
+            ])
+            return { fgm: fgm.slice().buffer, face, wardrobe }
+          })
           .catch((error: unknown) => {
             character = undefined
             throw error
