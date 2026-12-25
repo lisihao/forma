@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "id": "personal-study",
+    "title": "个人月度账本",
+    "skin": "jiangnan-study",
+    "currency": "CNY",
+    "period": "month",
+    "budget": 8000,
+    "monthlyIncome": 12000
+  },
+  "ledger": [
+    {"id":"rent","name":"房租","amount":3200,"included":true,"category":"居住"},
+    {"id":"food","name":"日常餐食","amount":1050,"included":true,"category":"餐饮"},
+    {"id":"travel","name":"通勤","amount":350,"included":true,"category":"出行"},
+    {"id":"camera","name":"复古胶片相机","amount":6800,"included":true,"category":"爱好"}
+  ],
+  "tasks": [
+    {"id":"edit","name":"校对书稿","urgency":3,"done":false,"tags":["出版"]},
+    {"id":"cover","name":"绘制封面","urgency":2,"done":false,"tags":["出版"]},
+    {"id":"print","name":"冲洗照片","urgency":1,"done":false,"tags":["影像"]},
+    {"id":"post","name":"寄送样片","urgency":2,"done":false,"tags":["影像"]}
+  ],
+  "character": {
+    "name": "林岚",
+    "role": "书房管家",
+    "greeting": "{weather}{harvest}还有 {pending} 件待办。",
+    "lines": [
+      {
+        "when": "total > budget",
+        "say": "本月超出预算 ¥{over}。{suggestion}"
+      },
+      {
+        "when": "total == budget",
+        "say": "预算刚好用完。还有 {pending} 件事等你。"
+      }
+    ]
+  },
+  "envBindings": [
+    {"id":"balance","title":"收支天平","when":"budget > 0","target":"scaleTilt","value":"max(-0.28,min(0.28,(spent / budget - 1) * 0.6))","unit":"rad"},
+    {"id":"lamp","title":"超支警示","when":"over > 0","target":"lampGlow","value":"1"}
+  ],
+  "portals": [
+    {"title":"留下相机","ledgerId":"camera","included":true},
+    {"title":"退回相机","ledgerId":"camera","included":false}
+  ]
+}

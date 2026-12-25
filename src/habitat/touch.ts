@@ -1,0 +1,121 @@
+type Hook = {
+  pick: (x: number, y: number) => string | undefined
+  hover: (key?: string) => void
+  canEdit: () => boolean
+  orbit: (dx: number, dy: number) => void
+  zoom: (factor: number) => void
+  drag: (key: string, x: number, y: number) => void
+  end: (key: string | undefined, x: number, y: number, moved: boolean) => void
+}
+type Gesture =
+  | { kind: 'idle' }
+  | { kind: 'press' | 'orbit' | 'drag'; id: number; x: number; y: number; key?: string }
+  | { kind: 'pinch'; span: number }
+export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
+  const contacts = new Map<number, PointerEvent>()
+  const controller = new AbortController(),
+    opts = { signal: controller.signal }
+  let gesture: Gesture = { kind: 'idle' }
+  const span = () => {
+    const [a, b] = [...contacts.values()]
+    return Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))
+  }
+  const reset = () => {
+    if (gesture.kind === 'drag') h.end(undefined, 0, 0, true)
+    gesture = { kind: 'idle' }
+    contacts.clear()
+    canvas.style.cursor = 'grab'
+    h.hover()
+  }
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button || contacts.size >= 2) return
+      canvas.setPointerCapture(e.pointerId)
+      contacts.set(e.pointerId, e)
+      if (contacts.size === 2) {
+        if (gesture.kind === 'drag') h.end(undefined, 0, 0, true)
+        gesture = { kind: 'pinch', span: span() }
+        h.hover()
+        return
+      }
+      const key = h.pick(e.clientX, e.clientY)
+      gesture = { kind: 'press', id: e.pointerId, key, x: e.clientX, y: e.clientY }
+      canvas.style.cursor = 'grabbing'
+      h.hover(key)
+    },
+    opts,
+  )
+  canvas.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!contacts.has(e.pointerId)) {
+        if (gesture.kind === 'idle' && e.pointerType === 'mouse') {
+          const key = h.pick(e.clientX, e.clientY)
+          canvas.style.cursor = key ? 'pointer' : 'grab'
+          h.hover(key)
+        }
+        return
+      }
+      contacts.set(e.pointerId, e)
+      if (gesture.kind === 'pinch') {
+        const next = span()
+        h.zoom(next / gesture.span)
+        gesture.span = next
+        return
+      }
+      if (gesture.kind === 'idle' || gesture.id !== e.pointerId) return
+      const dx = e.clientX - gesture.x,
+        dy = e.clientY - gesture.y
+      if (gesture.kind === 'press') {
+        if (Math.hypot(dx, dy) < 5) return
+        const key = gesture.key
+        gesture = { ...gesture, kind: key?.includes('/') && h.canEdit() ? 'drag' : 'orbit' }
+      }
+      if (gesture.kind === 'drag') h.drag(gesture.key!, e.clientX, e.clientY)
+      else h.orbit(dx, dy)
+      gesture.x = e.clientX
+      gesture.y = e.clientY
+    },
+    opts,
+  )
+  canvas.addEventListener(
+    'pointerup',
+    (e) => {
+      if (!contacts.delete(e.pointerId)) return
+      const current = gesture
+      gesture = { kind: 'idle' }
+      if ((current.kind === 'press' || current.kind === 'drag') && current.id === e.pointerId)
+        h.end(current.key, e.clientX, e.clientY, current.kind === 'drag')
+      if (current.kind === 'pinch') contacts.clear()
+      canvas.style.cursor = 'grab'
+      h.hover()
+    },
+    opts,
+  )
+  for (const name of ['pointercancel', 'lostpointercapture'] as const)
+    canvas.addEventListener(
+      name,
+      (e) => {
+        if (contacts.has(e.pointerId)) reset()
+      },
+      opts,
+    )
+  canvas.addEventListener(
+    'pointerleave',
+    () => {
+      if (gesture.kind === 'idle') h.hover()
+    },
+    opts,
+  )
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      h.zoom(Math.exp(-Math.max(-240, Math.min(240, e.deltaY)) * 0.0015))
+    },
+    { passive: false, ...opts },
+  )
+  window.addEventListener('blur', reset, opts)
+  return () => controller.abort()
+}

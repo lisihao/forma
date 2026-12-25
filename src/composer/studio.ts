@@ -81,6 +81,15 @@ export class StudioSession {
   save() {
     return this.world.save()
   }
+  workspaceSnapshot() {
+    return this.world.workspaceSnapshot()
+  }
+  fork() {
+    if (this.status !== 'idle') throw Error('请先完成或取消预览')
+    const session = new StudioSession(this.world.project)
+    session.world = this.world.fork()
+    return session
+  }
   previewValue(id: string, key: string, value: number): ApplicationView {
     if (this.status !== 'idle') throw Error('请先完成或取消其他预览')
     return this.world.previewValue(id, key, value)

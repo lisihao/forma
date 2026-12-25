@@ -1,5 +1,6 @@
 import { SpatialApplication } from './application'
-import { assertWorldResource, daylightPaths, readWorldResource } from './world-resources'
+import { assertWorldResource, daylightPaths, habitatPaths, readWorldResource } from './world-resources'
+import { openHabitat, saveHabitat } from './habitat-session'
 
 const marker = '<script type="application/json" id="portable">null</script>'
 const resourceMarker = '<script type="application/json" id="forma-world-resources">null</script>'
@@ -46,6 +47,32 @@ export function packageApplication(
 ) {
   const archive = SpatialApplication.open(value).save()
   const required = requiredWorldResources(archive)
+  return embed(archive, runtimeHtml, required, resources)
+}
+export function packageHabitat(
+  value: unknown,
+  runtimeHtml: string,
+  resources: Readonly<Record<string, Uint8Array>>,
+) {
+  const { session, skin } = openHabitat(value)
+  if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
+  return embed(saveHabitat(session, skin), runtimeHtml, habitatPaths, resources)
+}
+async function collectResources(paths: readonly string[]) {
+  const entries = await Promise.all(
+    paths.map(async (path) => [path, await readWorldResource(path)] as const),
+  )
+  return Object.fromEntries(entries)
+}
+export async function packageHabitatWithResources(value: unknown, runtimeHtml: string) {
+  return packageHabitat(value, runtimeHtml, await collectResources(habitatPaths))
+}
+function embed(
+  archive: unknown,
+  runtimeHtml: string,
+  required: readonly string[],
+  resources: Readonly<Record<string, Uint8Array>>,
+) {
   if (
     typeof runtimeHtml !== 'string' ||
     runtimeHtml.split(marker).length !== 2 ||
@@ -77,8 +104,5 @@ export async function packageApplicationWithResources(
   runtimeHtml: string,
 ): Promise<string> {
   const paths = requiredWorldResources(value)
-  const entries = await Promise.all(
-    paths.map(async (path) => [path, await readWorldResource(path)] as const),
-  )
-  return packageApplication(value, runtimeHtml, Object.fromEntries(entries))
+  return packageApplication(value, runtimeHtml, await collectResources(paths))
 }

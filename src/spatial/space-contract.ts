@@ -5,6 +5,11 @@ import { packAssembly, type Assembly, type Piece } from './upholstery'
 import { worldParts } from './footprint'
 import type { Units } from '../engine/expression'
 import { symbolicDimension } from '../engine/symbolic-unit'
+import {
+  assertEnvironmentBindings,
+  environmentBindingsSchema,
+  type EnvironmentBinding,
+} from './environment'
 
 const coord = z.number().min(-48).max(48)
 const measurementUnit = z
@@ -245,6 +250,7 @@ export type Definition = {
   references?: Record<string, { key: string; field: string }>
   constants?: Record<string, { unit: string; value: number }>
   states?: Record<string, StateSpec>
+  environmentBindings?: EnvironmentBinding[]
   characters?: CharacterSpec[]
   actions?: CustomAction[]
 }
@@ -362,6 +368,7 @@ export const manifest = z.strictObject({
       }),
     )
     .optional(),
+  environmentBindings: environmentBindingsSchema.optional(),
   characters: z.array(characterSpecSchema).max(8).optional(),
   actions: z.array(customActionSchema).max(16).optional(),
 })
@@ -456,6 +463,7 @@ export function validateDefinition(def: Definition) {
   )
     throw Error('测量、常数、状态和引用必须使用不同的有效字段名')
   customUnits(def)
+  if (def.environmentBindings) assertEnvironmentBindings(def.environmentBindings)
   for (const [name, state] of Object.entries(def.states ?? {})) {
     if (state.min > state.max || state.value < state.min || state.value > state.max)
       throw Error('命名状态初值超出声明范围 · ' + name)

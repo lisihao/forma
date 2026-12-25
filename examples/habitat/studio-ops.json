@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "id": "studio-ops",
+    "title": "独立工作室季度经费",
+    "skin": "modern-studio",
+    "currency": "CNY",
+    "period": "quarter",
+    "budget": 50000,
+    "monthlyIncome": 62000
+  },
+  "ledger": [
+    {"id":"rent","name":"场地租赁","amount":12000,"included":true,"category":"运营"},
+    {"id":"agency","name":"剪辑外包","amount":14800,"included":true,"category":"制作"},
+    {"id":"trip","name":"外景差旅","amount":6500,"included":true,"category":"交通"},
+    {"id":"rig","name":"摄影设备采购","amount":22500,"included":true,"category":"设备"}
+  ],
+  "tasks": [
+    {"id":"board","name":"定稿分镜","urgency":3,"done":false,"tags":["拍摄"]},
+    {"id":"location","name":"外景勘察","urgency":2,"done":false,"tags":["拍摄"]},
+    {"id":"grading","name":"样片调色","urgency":3,"done":false,"tags":["后期"]},
+    {"id":"deliver","name":"交付母版","urgency":2,"done":false,"tags":["后期"]}
+  ],
+  "character": {
+    "name": "林岚",
+    "role": "项目制片",
+    "greeting": "{weather}本季余款 ¥{surplus}，还有 {pending} 个里程碑。",
+    "lines": [
+      {
+        "when": "total > budget",
+        "say": "本季经费超出 ¥{over}。{suggestion}"
+      }
+    ]
+  },
+  "envBindings": [
+    {"id":"balance","title":"收支天平","when":"budget > 0","target":"scaleTilt","value":"max(-0.28,min(0.28,(spent / budget - 1) * 0.6))","unit":"rad"},
+    {"id":"lamp","title":"超支警示","when":"over > 0","target":"lampGlow","value":"1"},
+    {"id":"window","title":"预算内采光","when":"spent <= budget","target":"weather","value":"1"}
+  ],
+  "portals": [
+    {"title":"购入设备","ledgerId":"rig","included":true},
+    {"title":"暂缓采购","ledgerId":"rig","included":false}
+  ]
+}

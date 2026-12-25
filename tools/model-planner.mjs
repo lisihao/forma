@@ -64,7 +64,7 @@ const toolExpression = (text, comparison = false) => {
 export function validateModelInput(v) {
   if (!record(v) || !clean(v.prompt, 500)) throw Error('请求格式无效')
   if (
-    ['tool', 'scene', 'experiment', 'lanes', 'app', 'stack'].includes(v.mode) &&
+    ['tool', 'scene', 'experiment', 'lanes', 'app', 'stack', 'environment'].includes(v.mode) &&
     only(v, ['mode', 'prompt'])
   )
     return v
@@ -405,7 +405,9 @@ export function validateModelResult(v, input) {
     if (
       !only(v, ['available', 'error', 'usage']) ||
       !clean(v.error, 1000) ||
-      (['optimize', 'choose'].includes(input.mode) && v.available && !usageValid(v.usage)) ||
+      (['optimize', 'choose', 'environment'].includes(input.mode) &&
+        v.available &&
+        !usageValid(v.usage)) ||
       ('usage' in v && !usageValid(v.usage))
     )
       throw Error('模型回执无效')
@@ -416,7 +418,27 @@ export function validateModelResult(v, input) {
     return v
   }
   if (!v.available || !usageValid(v.usage)) throw Error('模型用量无效')
-  if (input.mode === 'choose') {
+  if (input.mode === 'environment') {
+    const e = v.environment
+    if (
+      !only(v, ['available', 'usage', 'environment']) ||
+      !record(e) ||
+      Object.keys(e).length !== 7 ||
+      !only(e, ['metric', 'op', 'threshold', 'weather', 'fruitDelta', 'fog', 'blockNewTasks']) ||
+      !['surplus', 'spent', 'pending'].includes(e.metric) ||
+      !['>', '>=', '<', '<='].includes(e.op) ||
+      !finiteRange(e.threshold, 0, 1e9) ||
+      (e.metric === 'pending' && !Number.isSafeInteger(e.threshold)) ||
+      !['sunny', 'rain', 'keep'].includes(e.weather) ||
+      !Number.isInteger(e.fruitDelta) ||
+      e.fruitDelta < 0 ||
+      e.fruitDelta > 3 ||
+      typeof e.fog !== 'boolean' ||
+      typeof e.blockNewTasks !== 'boolean' ||
+      (e.weather === 'keep' && e.fruitDelta === 0 && !e.fog && !e.blockNewTasks)
+    )
+      throw Error('环境规则回执无效')
+  } else if (input.mode === 'choose') {
     const result = v.choose
     if (
       !only(v, ['available', 'usage', 'choose']) ||

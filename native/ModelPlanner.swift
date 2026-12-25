@@ -59,7 +59,7 @@ func output(_ value: [String: Any]) {
       }
       guard available else { throw Invalid(reason: "本机模型不可用：\(model.availability)") }
       guard let prompt = input.prompt, !prompt.isEmpty,
-        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack", "optimize", "choose"].contains(input.mode)
+        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack", "optimize", "choose", "environment"].contains(input.mode)
       else { throw Invalid(reason: "请求无效") }
       typealias S = DynamicGenerationSchema
       var selectedMode = input.mode
@@ -83,7 +83,11 @@ func output(_ value: [String: Any]) {
       let schema: GenerationSchema
       let instructions: String
       let request: String
-      if selectedMode == "choose" {
+      if selectedMode == "environment" {
+        schema = try HabitatSchema.make()
+        instructions = HabitatSchema.instructions
+        request = prompt
+      } else if selectedMode == "choose" {
         guard let options = input.options, (2...12).contains(options.count),
           Set(options.map(\.id)).count == options.count,
           options.allSatisfy({ option in
@@ -205,7 +209,7 @@ func output(_ value: [String: Any]) {
       let session = LanguageModelSession(model: model, instructions: instructions)
       let response = try await session.respond(
         to: request, schema: schema,
-        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "choose" ? 80 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
+        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "choose" ? 80 : selectedMode == "environment" ? 220 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
       usage = [
         "input": (usage?["input"] ?? 0) + response.usage.input.totalTokenCount,
         "output": (usage?["output"] ?? 0) + response.usage.output.totalTokenCount,
@@ -238,6 +242,18 @@ func output(_ value: [String: Any]) {
       if decision == "clarify" || !error.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         output(["available": true, "error": error.isEmpty ? "请补充明确的数值和要求" : error, "usage": usage!])
         return
+      }
+      if input.mode == "environment" {
+        guard let op = result["op"] as? String, HabitatSchema.comparisonCompatible(prompt, op)
+        else { throw Invalid(reason: "比较条件与原文不一致，请明确是否包含边界值。") }
+        guard let weather = result["weather"] as? String,
+          let mappedWeather = ["天晴": "sunny", "下雨": "rain", "不变": "keep"][weather],
+          let fog = result["fog"] as? String, ["起雾", "不变"].contains(fog),
+          let block = result["blockNewTasks"] as? String, ["禁止", "不变"].contains(block)
+        else { throw Invalid(reason: "环境规则槽位无效") }
+        result["weather"] = mappedWeather
+        result["fog"] = fog == "起雾"
+        result["blockNewTasks"] = block == "禁止"
       }
       if input.mode == "targets" {
         guard let left = result["left"] as? Double, let right = result["right"] as? Double,

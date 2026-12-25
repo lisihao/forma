@@ -290,7 +290,7 @@ diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)
     }
     return live
   }
-  speak(id: string, time: number) {
+  speak(id: string, time: number, duration?: number) {
     const p = this.figures.get(id)
     if (!p) throw Error('人物不存在 · ' + id)
     if (this.scene && this.eye) {
@@ -298,7 +298,7 @@ diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)
       p.motion.update(this.scene, time)
       p.motion.attend(this.scene.eye, time)
     }
-    p.motion.speak('warm', time)
+    p.motion.speak('warm', time, duration)
   }
   characters(): CharacterView[] {
     return [...this.figures.values()].map((p) => ({

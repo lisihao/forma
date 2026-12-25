@@ -1,0 +1,148 @@
+import { z } from 'zod'
+import { StudioSession, type Turn } from './studio'
+import {
+  desk,
+  habitatProject,
+  parseHabitat,
+  readHabitat,
+  type HabitatSpec,
+  type WorldSkinId,
+} from './habitat'
+import { draftEnvironmentRule } from './environment-law'
+import { parseLedgerTable } from './habitat-table'
+import { assertPlainData } from '../modeling/plain-data'
+
+export function previewHabitat(session: StudioSession, turn: Turn, input: unknown) {
+  try {
+    if (!session.awaiting(turn)) throw Error('这次编辑已过期')
+    const spec = parseHabitat(input)
+    const before = readHabitat(session.current)
+    if (
+      before.environment.blockNewTasks &&
+      spec.tasks.some((t) => !before.tasks.some((b) => b.id === t.id))
+    )
+      throw Error('当前规则禁止新增待办，请先完成任务或撤销规则')
+    return session.preview(turn, habitatProject(spec))
+  } catch (e) {
+    session.cancel(turn)
+    throw e
+  }
+}
+export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) => void) {
+  if (session.status !== 'idle') throw Error('请先结束当前预览')
+  const next = readHabitat(session.current).spec
+  edit(next)
+  if (next.portals.some((p) => !next.ledger.some((r) => r.id === p.ledgerId))) next.portals = []
+  const review = previewHabitat(session, session.begin(), next)
+  session.adopt(review)
+}
+export function replaceLedger(session: StudioSession, source: string) {
+  const rows = parseLedgerTable(source)
+  editHabitat(session, (s) => {
+    s.ledger = rows
+    s.portals = []
+  })
+}
+export function includeEntry(session: StudioSession, id: string, include: boolean) {
+  const row = readHabitat(session.current).ledger.find((r) => r.id === id)
+  if (!row) throw Error('没有该账目')
+  session.apply({ op: 'basket', id: row.instance, include })
+}
+export function changeTask(session: StudioSession, id: string, change: boolean | [number, number]) {
+  const task = readHabitat(session.current).tasks.find((t) => t.id === id)
+  if (!task) throw Error('没有该待办')
+  if (typeof change === 'boolean')
+    session.apply({ op: 'set', id: task.instance, fields: { done: Number(change) } })
+  else {
+    const [x, z] = change
+    if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 1.43 || Math.abs(z) > 0.59)
+      throw Error('请放在桌面内')
+    session.apply({ op: 'move', id: task.instance, pose: { x: desk.x + x, z: desk.z + z, yaw: 0 } })
+  }
+}
+
+export function previewLaw(session: StudioSession, turn: Turn, prompt: string, raw?: unknown) {
+  try {
+    if (!session.awaiting(turn)) throw Error('模型回执已过期')
+    const draft = draftEnvironmentRule(prompt, raw),
+      spec = readHabitat(session.current).spec
+    const ids = new Set(draft.bindings.map((b) => b.id))
+    spec.envBindings = [...spec.envBindings.filter((b) => !ids.has(b.id)), ...draft.bindings]
+    const approval = previewHabitat(session, turn, spec)
+    return { ...draft, approval }
+  } catch (e) {
+    session.cancel(turn)
+    throw e
+  }
+}
+
+/** A fork owns two detached Studio sessions. Adoption revalidates the exact base
+ * and replays one archive into Studio's existing preview/undo boundary. */
+export class FutureBranchController {
+  private origin: StudioSession
+  private revision: number
+  private phase: 'open' | 'closed' = 'open'
+  readonly branches: readonly { title: string; session: StudioSession }[]
+  constructor(origin: StudioSession) {
+    this.origin = origin
+    this.revision = origin.revision
+    const { spec, focus } = readHabitat(origin.current)
+    const choices = spec.portals.length
+      ? spec.portals
+      : [true, false].map((included) => ({
+          title: focus ? (included ? '计入' : '移出') + focus.name : '自定义方案',
+          ledgerId: focus?.id,
+          included,
+        }))
+    this.branches = choices.map((choice) => {
+      const session = origin.fork()
+      if (choice.ledgerId) includeEntry(session, choice.ledgerId, choice.included)
+      return Object.freeze({ session, title: choice.title })
+    })
+    Object.freeze(this.branches)
+  }
+  inspect() {
+    return this.branches.map(({ title, session }) => {
+      const { facts, environment } = readHabitat(session.current)
+      return { title, ...facts, weather: environment.weather, fruitCount: environment.fruitCount }
+    })
+  }
+  close() {
+    this.phase = 'closed'
+  }
+  commit(index: number) {
+    const branch = this.branches[index]
+    if (
+      !branch ||
+      this.phase !== 'open' ||
+      branch.session.status !== 'idle' ||
+      this.origin.status !== 'idle' ||
+      this.origin.revision !== this.revision
+    )
+      throw Error('分叉点已变或未来已关闭，请重新对比')
+    const approval = this.origin.load(this.origin.begin(), branch.session.save())
+    this.origin.adopt(approval)
+    this.close()
+  }
+}
+const envelope = z.strictObject({
+  format: z.literal('forma.habitat/1'),
+  app: z.unknown(),
+  skin: z.enum(['jiangnan-study', 'modern-studio']),
+})
+export function saveHabitat(session: StudioSession, skin: WorldSkinId) {
+  if (session.status !== 'idle') throw Error('请先采纳或取消草案')
+  readHabitat(session.current)
+  return { format: 'forma.habitat/1' as const, app: session.save(), skin }
+}
+export function openHabitat(input: unknown) {
+  assertPlainData(input)
+  if (input && typeof input === 'object' && 'format' in input) {
+    const { app, skin } = envelope.parse(input)
+    const session = StudioSession.reopen(app)
+    readHabitat(session.current)
+    return { session, skin }
+  }
+  const spec = parseHabitat(input)
+  return { session: new StudioSession(habitatProject(spec)), skin: spec.meta.skin }
+}

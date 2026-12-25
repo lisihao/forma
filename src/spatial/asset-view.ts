@@ -72,6 +72,19 @@ export function partTransform(
   return root.multiply(pieceMatrix(projected)).multiply(pieceMatrix(original).invert())
 }
 
+/** Share a single depth buffer and opt into shadows by invalidation only. */
+export function createAssetRenderer(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
+  if (!context) throw Error('WebGL2 不可用')
+  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: false })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  return renderer
+}
+
 /** Render and pick exactly the same triangles for both rendering backends. */
 export function mountAssetView(element: HTMLElement, options: Options) {
   const canvas = document.createElement('canvas')
@@ -128,8 +141,9 @@ export function mountAssetView(element: HTMLElement, options: Options) {
   const pbrTextureCache = new Map<string, THREE.Texture>()
   let regions: readonly GroundRegion[] = []
 
-  function loadPbrTexture(tex: PbrTexture): THREE.Texture {
-    const existing = pbrTextureCache.get(tex.key)
+  function loadPbrTexture(tex: PbrTexture, channel = 0): THREE.Texture {
+    const key = channel + ':' + tex.key
+    const existing = pbrTextureCache.get(key)
     if (existing) return existing
     const texture = new THREE.Texture()
     texture.flipY = false
@@ -137,7 +151,8 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     texture.wrapT = THREE.RepeatWrapping
     texture.colorSpace = tex.colorSpace === 'srgb' ? THREE.SRGBColorSpace : THREE.NoColorSpace
     if (renderer) texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
-    pbrTextureCache.set(tex.key, texture)
+    texture.channel = channel
+    pbrTextureCache.set(key, texture)
     if (typeof Blob !== 'undefined' && typeof Image !== 'undefined' && typeof URL !== 'undefined') {
       const blob = new Blob([tex.bytes.slice()], { type: tex.mimeType })
       const url = URL.createObjectURL(blob)
@@ -265,14 +280,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
     try {
       // Probe this same canvas once. The software path is an expected backend
       // on machines where WebGL2 is unavailable, not a renderer exception.
-      const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
-      if (!context) throw Error('WebGL2 不可用')
-      renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: false })
-      renderer.shadowMap.enabled = true
-      renderer.shadowMap.type = THREE.PCFShadowMap
-      renderer.shadowMap.autoUpdate = false
-      renderer.outputColorSpace = THREE.SRGBColorSpace
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+      renderer = createAssetRenderer(canvas)
     } catch (e) {
       if (options.backend === 'gpu')
         options.error?.(`图形加速不可用，使用软件渲染：${e instanceof Error ? e.message : String(e)}`)
@@ -803,6 +811,7 @@ export function mountAssetView(element: HTMLElement, options: Options) {
             geometry.setAttribute('position', new THREE.BufferAttribute(primitive.positions, 3))
             geometry.setAttribute('normal', new THREE.BufferAttribute(primitive.normals, 3))
             if (primitive.uvs) geometry.setAttribute('uv', new THREE.BufferAttribute(primitive.uvs, 2))
+            if (primitive.uv2) geometry.setAttribute('uv1', new THREE.BufferAttribute(primitive.uv2, 2))
             geometry.setIndex(new THREE.BufferAttribute(primitive.indices, 1))
             const pbr = primitive.material
             const mat = new THREE.MeshStandardMaterial({
@@ -811,6 +820,10 @@ export function mountAssetView(element: HTMLElement, options: Options) {
               side: THREE.DoubleSide,
             })
             if (pbr?.baseColorTexture) mat.map = loadPbrTexture(pbr.baseColorTexture)
+            if (pbr?.lightMapTexture && primitive.uv2) {
+              mat.lightMap = loadPbrTexture(pbr.lightMapTexture, 1)
+              mat.lightMapIntensity = pbr.lightMapIntensity ?? 1
+            }
             if (pbr?.normalTexture) {
               mat.normalMap = loadPbrTexture(pbr.normalTexture)
               mat.normalScale.set(pbr.normalScale, pbr.normalScale)
@@ -1215,7 +1228,13 @@ export function mountAssetView(element: HTMLElement, options: Options) {
       const ready = new Set<Promise<void>>()
       for (const mesh of meshes) {
         const mat = mesh.material as THREE.MeshStandardMaterial
-        for (const texture of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap])
+        for (const texture of [
+          mat.map,
+          mat.normalMap,
+          mat.roughnessMap,
+          mat.metalnessMap,
+          mat.lightMap,
+        ])
           if (texture?.userData.ready) ready.add(texture.userData.ready)
       }
       await Promise.all(ready)

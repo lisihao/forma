@@ -8,6 +8,8 @@ export type GlbPrimitive = {
   positions: Float32Array
   normals: Float32Array
   uvs?: Float32Array
+  /** glTF TEXCOORD_1, bound as Three.js uv1. */
+  uv2?: Float32Array
   indices: Uint32Array
   color: number
   material?: PbrMaterial
@@ -144,11 +146,15 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
   if (rawImages.length > MAX_IMAGES || rawTextures.length > MAX_IMAGES * 2)
     fail('texture resource limit')
   const imageCache = new Map<string, PbrTexture>()
-  function readTexture(texInfo: unknown, colorSpace: 'srgb' | 'linear'): PbrTexture | undefined {
+  function readTexture(
+    texInfo: unknown,
+    colorSpace: 'srgb' | 'linear',
+    texCoord = 0,
+  ): PbrTexture | undefined {
     if (texInfo === undefined) return undefined
     if (!texInfo || typeof texInfo !== 'object') fail('invalid texture info')
     const info = texInfo as Record<string, unknown>
-    if (info.texCoord !== undefined && info.texCoord !== 0) fail('unsupported texCoord')
+    if (info.texCoord !== undefined && info.texCoord !== texCoord) fail('unsupported texCoord')
     if (info.extensions) fail('unsupported texture extension')
     const texIndex = integer(info.index, 'texture index', rawTextures.length - 1)
     const tex = rawTextures[texIndex]
@@ -181,6 +187,7 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
       positions: Float32Array
       normals: Float32Array
       uvs?: Float32Array
+      uv2?: Float32Array
       indices: Uint32Array
       color: number
       material: PbrMaterial
@@ -240,7 +247,9 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
       (p.mode !== undefined && p.mode !== 4) ||
       p.targets?.length ||
       !p.attributes ||
-      Object.keys(p.attributes).some((k) => k !== 'POSITION' && k !== 'NORMAL' && k !== 'TEXCOORD_0')
+      Object.keys(p.attributes).some(
+        (k) => k !== 'POSITION' && k !== 'NORMAL' && k !== 'TEXCOORD_0' && k !== 'TEXCOORD_1',
+      )
     )
       fail('unsupported primitive')
     const pos = readAccessor(p.attributes.POSITION, 'VEC3', 3, [5126]),
@@ -251,6 +260,11 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
         ? undefined
         : readAccessor(p.attributes.TEXCOORD_0, 'VEC2', 2, [5126])
     if (uv && uv.length / 2 !== pos.length / 3) fail('uv count mismatch')
+    const uv2 =
+      p.attributes.TEXCOORD_1 === undefined
+        ? undefined
+        : readAccessor(p.attributes.TEXCOORD_1, 'VEC2', 2, [5126])
+    if (uv2 && uv2.length / 2 !== pos.length / 3) fail('uv2 count mismatch')
     vertices += pos.length / 3
     const ix =
       p.indices === undefined
@@ -301,6 +315,26 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
     const baseColorTexture = readTexture(pbrRaw.baseColorTexture, 'srgb')
     const metallicRoughnessTexture = readTexture(pbrRaw.metallicRoughnessTexture, 'linear')
     const normalTexture = readTexture(material.normalTexture, 'linear')
+    // Forma's opt-in baked illumination contract: material.extras.formaLightMap
+    // is { index: texture index, texCoord?: 1, intensity?: nonnegative number }.
+    // It always samples TEXCOORD_1, even when texCoord is omitted.
+    const lightMapInfo = material.extras?.formaLightMap
+    let lightMapTexture: PbrTexture | undefined, lightMapIntensity: number | undefined
+    if (lightMapInfo !== undefined) {
+      if (!lightMapInfo || typeof lightMapInfo !== 'object' || Array.isArray(lightMapInfo))
+        fail('invalid lightMap info')
+      if (Object.keys(lightMapInfo).some((k) => !['index', 'texCoord', 'intensity'].includes(k)))
+        fail('invalid lightMap info')
+      lightMapIntensity = lightMapInfo.intensity === undefined ? 1 : lightMapInfo.intensity
+      if (
+        typeof lightMapIntensity !== 'number' ||
+        !Number.isFinite(lightMapIntensity) ||
+        lightMapIntensity < 0
+      )
+        fail('invalid lightMap intensity')
+      lightMapTexture = readTexture(lightMapInfo, 'linear', 1)
+      if (!uv2) fail('lightMap requires TEXCOORD_1')
+    }
     if ((baseColorTexture || metallicRoughnessTexture || normalTexture) && !uv)
       fail('textured primitive requires TEXCOORD_0')
     const color =
@@ -313,11 +347,13 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
       ...(baseColorTexture ? { baseColorTexture } : {}),
       ...(normalTexture ? { normalTexture } : {}),
       ...(metallicRoughnessTexture ? { metallicRoughnessTexture } : {}),
+      ...(lightMapTexture ? { lightMapTexture, lightMapIntensity } : {}),
     }
     const result = {
       positions: new Float32Array(pos),
       normals: new Float32Array(norm),
       ...(uv ? { uvs: new Float32Array(uv) } : {}),
+      ...(uv2 ? { uv2: new Float32Array(uv2) } : {}),
       indices: new Uint32Array(ix),
       color,
       material: pbrMaterial,
@@ -426,6 +462,7 @@ export async function importGlb(bytes: Uint8Array, options: GlbImportOptions = {
           positions,
           normals,
           ...(source.uvs ? { uvs: source.uvs.slice() } : {}),
+          ...(source.uv2 ? { uv2: source.uv2.slice() } : {}),
           indices,
           color: source.color,
           material: source.material,

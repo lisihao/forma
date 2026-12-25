@@ -1,0 +1,205 @@
+{
+  "time": "2026-12-25T01:33:12.301Z",
+  "chrome": "159.0.8154.113",
+  "node": "v24.13.0",
+  "cli": {
+    "ok": true,
+    "commands": [
+      "describe",
+      "compile",
+      "inspect",
+      "switch-skin",
+      "diff-futures",
+      "pack"
+    ],
+    "cases": [
+      {
+        "name": "personal-study",
+        "lines": 46,
+        "facts": {
+          "spent": 11400,
+          "budget": 8000,
+          "income": 12000,
+          "surplus": 600,
+          "pending": 4,
+          "completed": 0,
+          "totalTasks": 4,
+          "over": 3400
+        },
+        "inspectMs": 16.162667,
+        "futureSpent": [
+          11400,
+          4600
+        ],
+        "skin": "modern-studio",
+        "packedBytes": 13345859,
+        "packWallMs": 256.23408300000006
+      },
+      {
+        "name": "studio-ops",
+        "lines": 43,
+        "facts": {
+          "spent": 55800,
+          "budget": 50000,
+          "income": 62000,
+          "surplus": 6200,
+          "pending": 4,
+          "completed": 0,
+          "totalTasks": 4,
+          "over": 5800
+        },
+        "inspectMs": 15.348458,
+        "futureSpent": [
+          55800,
+          33300
+        ],
+        "skin": "jiangnan-study",
+        "packedBytes": 13345987,
+        "packWallMs": 257.30045800000016
+      }
+    ],
+    "rejectedCases": 8,
+    "offlineHtml": ".local/habitat/checks/cli.html",
+    "note": "The exported file requires a separate offline browser test."
+  },
+  "render": {
+    "rain": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · AgX",
+      "drawCalls": 21,
+      "triangles": 176053,
+      "transitionMs": 1000.1150000095367,
+      "quietMs": 1034.2850000858307,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 21,
+      "lastTransitionShadowDraws": 0
+    },
+    "sun": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · AgX",
+      "drawCalls": 21,
+      "triangles": 174007,
+      "transitionMs": 1001.3800001144409,
+      "quietMs": 1033.5950000286102,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 21,
+      "lastTransitionShadowDraws": 0
+    },
+    "modern": {
+      "browser": {
+        "width": 1440,
+        "height": 900
+      },
+      "canvas": "1440 × 745",
+      "dpr": 1,
+      "renderer": "WebGL2 · AgX",
+      "drawCalls": 21,
+      "triangles": 157069,
+      "transitionMs": 75.81500005722046,
+      "quietMs": 1033.2300000190735,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 33,
+      "lastTransitionShadowDraws": 12
+    },
+    "phone": {
+      "browser": {
+        "width": 390,
+        "height": 844
+      },
+      "canvas": "390 × 619",
+      "dpr": 1,
+      "renderer": "WebGL2 · AgX",
+      "drawCalls": 21,
+      "triangles": 174007,
+      "transitionMs": 999.4800000190735,
+      "quietMs": 1034.9100000858307,
+      "idleFrames": 0,
+      "idleGpuDraws": 0,
+      "idleRedraws": 0,
+      "orbitFrames": 10,
+      "orbitShadowUpdates": 0,
+      "lastTransitionFrameCalls": 21,
+      "lastTransitionShadowDraws": 0
+    }
+  },
+  "offline": [
+    {
+      "source": "browser",
+      "bytes": 13346424,
+      "http": 0,
+      "model": 0
+    },
+    {
+      "source": "cli",
+      "bytes": 13345859,
+      "http": 0,
+      "model": 0
+    }
+  ],
+  "checks": [
+    "direct edits, add/delete, pasted ledger, rejected bad cents, imported tasks, undo and materialize",
+    "rain settled, idle and orbit",
+    "tray drag, warning, guide line, shelve, undo/redo, 3D to table",
+    "sun settled, idle and orbit",
+    "verified local law, rollback, phonograph and audio suspension",
+    "two editable isolated futures and atomic adoption, undo and redo",
+    "modern settled, idle and orbit",
+    "skin invariance, preserved history, live source preview, second domain and return",
+    "offline browser export under file://",
+    "offline CLI export under file://",
+    "phone settled, idle and orbit",
+    "one real Apple request, verified examples, subsequent interactions local"
+  ],
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "rule": {
+    "source": "本地规则",
+    "elapsed": 3.2100000381469727,
+    "compileMs": 3.1700000762939453,
+    "outcome": "3 组验算通过"
+  },
+  "ruleRepeat": {
+    "source": "本地规则",
+    "elapsed": 3.4850001335144043,
+    "compileMs": 3.450000047683716,
+    "outcome": "3 组验算通过"
+  },
+  "skin": {
+    "workspaceBytes": 6188,
+    "changedBytes": 0
+  },
+  "exportBytes": 13346424,
+  "apple": {
+    "source": "本机模型",
+    "elapsed": 3368.3450000286102,
+    "usage": {
+      "input": 530,
+      "output": 69,
+      "cached": 0
+    },
+    "modelMs": 3364.1349999904633,
+    "compileMs": 4.125,
+    "outcome": "3 组验算通过"
+  }
+}

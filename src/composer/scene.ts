@@ -1,4 +1,5 @@
 import { checkFormulaUnits } from './named-formula'
+import { distanceFormula } from './measure'
 import { z } from 'zod'
 import { openScript, type SceneScript } from '../spatial/script'
 import { batchArticleVersion, type BatchMacro } from '../spatial/batch'
@@ -238,7 +239,7 @@ export function compileBlueprint(input: unknown, poses?: Readonly<Record<string,
       ['B', b],
     ] as const)
       for (const dim of ['x', 'z'] as const) refs[dim + s] = { key: slot(idx), field: dim }
-    const distance = metric === 'grid' ? 'abs(xA-xB)+abs(zA-zB)' : 'hypot(xA-xB,zA-zB)'
+    const distance = distanceFormula(metric)
     install({
       ...observed,
       action: 'show',

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Room } from './floor'
 
 type Side = 'back' | 'front' | 'left' | 'right'
@@ -12,7 +13,10 @@ export type InteriorFinish = {
 /** A local, metre-scale room. Call update before rendering after moving the camera. */
 export function createInterior(
   room: Room,
-  finish?: InteriorFinish,
+  finish?: Pick<InteriorFinish, 'oak' | 'art'> & Partial<Pick<InteriorFinish, 'view'>>,
+  /** Eye-level interiors can open a real bay to a 3D exterior. Merge all
+   * plaster into one draw instead of maintaining four cutaway walls. */
+  bay?: { width: number; bottom: number; top: number },
 ): { group: THREE.Group; update(camera: THREE.Camera): void; dispose(): void } {
   const enc = room.enclosure
   if (
@@ -34,6 +38,18 @@ export function createInterior(
     throw new Error('Rug dimensions and position must be finite')
   const { w, d } = room
   const h = enc.height
+  if (
+    bay &&
+    !(
+      bay.width > 0 &&
+      bay.width <= w &&
+      bay.bottom >= 0 &&
+      bay.top > bay.bottom &&
+      bay.top <= h &&
+      enc.windowWall === 'back'
+    )
+  )
+    throw Error('窗洞尺寸超出后墙')
   const windowSide = enc.windowWall ?? 'left'
   const doorwaySide = enc.doorwayWall ?? 'right'
   const daylight = enc.finish === 'daylight' && !!finish
@@ -150,7 +166,7 @@ export function createInterior(
   wood.wrapS = wood.wrapT = THREE.RepeatWrapping
   wood.repeat.set(Math.max(1, w / 2.2), Math.max(1, d / 2.2))
   const floorColor = new THREE.Color(enc.floorColor ?? 0xe4d1b6)
-  if (finish) floorColor.lerp(new THREE.Color(0xffffff), 0.75)
+  if (finish && !bay) floorColor.lerp(new THREE.Color(0xffffff), 0.75)
   const floorMat = material({ color: floorColor, map: wood, roughness: 0.84, vertexColors: daylight })
   const floorGeometry = new THREE.PlaneGeometry(
     w,
@@ -243,7 +259,7 @@ export function createInterior(
       cy = (op.y0 + op.y1) / 2
     const ow = op.x1 - op.x0,
       oh = op.y1 - op.y0
-    if (finish) {
+    if (finish?.view) {
       // A close, aperture-sized image plane cannot leak past the wall silhouette.
       // The crop shifts with the camera, revealing a different part of the panorama.
       const view = imageTexture(finish.view)
@@ -309,7 +325,15 @@ export function createInterior(
     const windowHere = windowSide === side
     const doorHere = doorwaySide === side
     const openings: Opening[] = []
-    if (windowHere) {
+    if (windowHere && bay) {
+      openings.push({
+        kind: 'window',
+        x0: (length - bay.width) / 2,
+        x1: (length + bay.width) / 2,
+        y0: bay.bottom,
+        y1: bay.top,
+      })
+    } else if (windowHere) {
       const width = Math.min(2, length * (doorHere ? 0.39 : 0.58))
       const height = Math.min(1.55, h * 0.52)
       const cx = length * (doorHere ? 0.72 : 0.5)
@@ -361,6 +385,7 @@ export function createInterior(
         const panel = mesh(wall, geometry, wallMat, 'wall-surface')
         panel.position.set(cx, cy, 0)
       }
+    if (bay) return
     // Baseboard follows the wall but never crosses a doorway.
     for (let i = 0; i < xs.length - 1; i++) {
       const cx = (xs[i] + xs[i + 1]) / 2
@@ -549,10 +574,25 @@ export function createInterior(
   makeWall('front', w, w, d, Math.PI)
   makeWall('left', d, 0, d, Math.PI / 2)
   makeWall('right', d, w, 0, -Math.PI / 2)
+  if (bay) {
+    group.updateMatrixWorld(true)
+    const tiles: THREE.BufferGeometry[] = []
+    for (const wall of walls.values()) {
+      for (const panel of wall.children as THREE.Mesh[])
+        tiles.push(panel.geometry.applyMatrix4(panel.matrixWorld))
+      wall.removeFromParent()
+    }
+    const enclosure = mesh(group, mergeGeometries(tiles), wallMat, 'plaster')
+    enclosure.castShadow = true
+    for (const tile of tiles) {
+      geometries.delete(tile)
+      tile.dispose()
+    }
+  }
   const position = new THREE.Vector3()
   const windowPosition = new THREE.Vector3()
   function update(camera: THREE.Camera) {
-    if (disposed) return
+    if (disposed || bay) return
     group.updateWorldMatrix(true, false)
     camera.getWorldPosition(position)
     group.worldToLocal(position)

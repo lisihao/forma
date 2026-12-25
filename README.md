@@ -6,7 +6,7 @@
 
 **3D video game is app.** 写下你想做的事，Forma 把数据、物件和操作组合成能直接使用的三维应用。你可以拖动物件改变数值、在空间里看见约束，也可以现场增加一条原来没有的计算关系。先看预览，再决定是否采用。
 
-[看 62 秒空间应用实录](docs/spatial-studio.mp4) · [摄影棚与商品试摆](docs/spatial-models.md) · [新题结果与成本](docs/spatial-results.md) · [客厅生成](docs/world-studio.mp4) · [室外配载](docs/field-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [A1–A5 记录](docs/studio-validation.md)
+[活体故居与验收图](docs/habitat.md) · [看 62 秒空间应用实录](docs/spatial-studio.mp4) · [摄影棚与商品试摆](docs/spatial-models.md) · [新题结果与成本](docs/spatial-results.md) · [客厅生成](docs/world-studio.mp4) · [室外配载](docs/field-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [A1–A5 记录](docs/studio-validation.md)
 
 ## FORMA 的五个核心要素
 
@@ -43,6 +43,10 @@ npm start
 要看[现场建模](http://127.0.0.1:5350/studio.html?optics&blank)，点击“建立模型”。本机模型可以起草目标，框架用标定数据推导约束，再用另一组数据核对。没有本机模型也能从标定推导。点右上角“文件与开发工具”中的“从网页布置房间”，可将页面里的商品变成能调整部件和加入购物篮的物件。
 
 摄影棚、[配发点](examples/spatial-trial/A.json)和[维修间](examples/spatial-trial/Z.json)都使用同一份创作台。新应用用声明定义物件、数值关系与允许的操作。[独立试用记录](docs/spatial-results.md)区分首次失败和修复后复测。自由口语直接写整套公式仍不可靠。
+
+## 把月账变成一间书房
+
+打开[活体故居](http://127.0.0.1:5350/habitat.html)，在“表格”里改账，点“赋形”回到桌前。点“立规矩”，验算并采纳默认句子，再把相机木牌拖下铜秤。结余从 600 元变成 7,400 元，窗外转晴，柿树多结一颗果子。点击左上角账本名称可切换到[季度经费示例](examples/habitat/studio-ops.json)。[开发指南和实测记录](docs/habitat.md)包含两份声明、CLI、离线导出与手机视口数据。
 
 ## 用一段话生成客厅
 

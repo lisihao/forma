@@ -145,7 +145,7 @@ export type Receipt = {
 }
 export async function model(
   prompt: string,
-  kind: Project['kind'] | 'relation' | 'app' | 'tool' | 'optimize' | 'choose',
+  kind: Project['kind'] | 'environment' | 'relation' | 'app' | 'tool' | 'optimize' | 'choose',
   turn: AbortSignal,
   receipt: Receipt,
   variables?: { name: string; label: string; unit: string }[],

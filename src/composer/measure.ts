@@ -1,5 +1,8 @@
 import type { Blueprint } from './scene'
 
+export const distanceFormula = (metric?: 'grid' | 'straight') =>
+  metric === 'grid' ? 'abs(xA-xB)+abs(zA-zB)' : 'hypot(xA-xB,zA-zB)'
+
 /** Client and verifier agree only on the binding. The displayed preview uses
  * the visible mesh, the committed value comes from Workspace measurements. */
 export function measureLink(plan: Blueprint, text: string): Blueprint {

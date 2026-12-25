@@ -1,6 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 export type ModelInput =
-  | { mode: 'tool' | 'scene' | 'experiment' | 'lanes' | 'app' | 'stack'; prompt: string }
+  | {
+      mode: 'tool' | 'scene' | 'experiment' | 'lanes' | 'app' | 'stack' | 'environment'
+      prompt: string
+    }
   | { mode: 'targets'; prompt: string; left: number; right: number }
   | { mode: 'relation'; prompt: string; variables: { name: string; unit: string; label: string }[] }
   | { mode: 'choose'; prompt: string; options: { id: string; label: string }[] }

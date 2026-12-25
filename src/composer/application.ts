@@ -1,4 +1,5 @@
 import { assertPlainData } from '../modeling/plain-data'
+import { compileHabitat, habitatSchema, habitatFacts, type HabitatSpec } from './habitat'
 import { z } from 'zod'
 import { compileBlueprint, parseBlueprint, arrangement, locations, slot, type Blueprint } from './scene'
 import { cleanRequest, draftScene, editScene } from './intent'
@@ -23,7 +24,12 @@ export type Project =
   | { kind: 'scene'; plan: Blueprint }
   | { kind: 'lanes'; plan: LanePlan }
   | { kind: 'experiment'; plan: ExperimentIntent; examples?: unknown; instruments?: Instruments }
-  | { kind: 'script'; plan: { title: string }; script: SceneScript; model?: SpatialModel }
+  | {
+      kind: 'script'
+      plan: { title: string; habitat?: HabitatSpec }
+      script: SceneScript
+      model?: SpatialModel
+    }
 export type DraftInfo = {
   project: Project
   corrections: string[]
@@ -63,7 +69,9 @@ const recipe = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('script'),
-    plan: z.strictObject({ title: z.string().trim().min(1).max(128) }).optional(),
+    plan: z
+      .strictObject({ title: z.string().trim().min(1).max(128), habitat: habitatSchema.optional() })
+      .optional(),
     script: z.unknown(),
     model: z.unknown().optional(),
   }),
@@ -253,7 +261,16 @@ function parseProject(value: unknown): {
   }
   if (v.kind === 'script') {
     const raw = clone(v.script) as SceneScript
+    const habitat = v.plan?.habitat
+    if (
+      habitat &&
+      (v.model !== undefined ||
+        v.plan?.title !== habitat.meta.title ||
+        JSON.stringify(compileHabitat(habitat)) !== JSON.stringify(raw))
+    )
+      throw Error('场景与活体声明不一致，请重新编译')
     const workspace = openScript(raw)
+    if (habitat) habitatFacts(habitat, workspace.state, workspace.project().totalFen)
     const model =
       v.model === undefined
         ? undefined
@@ -264,7 +281,12 @@ function parseProject(value: unknown): {
           })
     const title = v.plan?.title ?? raw.definition.space
     return {
-      project: { kind: 'script', plan: { title }, script: raw, ...(model ? { model } : {}) },
+      project: {
+        kind: 'script',
+        plan: { title, ...(habitat ? { habitat } : {}) },
+        script: raw,
+        ...(model ? { model } : {}),
+      },
       script: raw,
     }
   }
@@ -318,7 +340,7 @@ export class SpatialApplication {
   readonly project: Project
   readonly script: SceneScript
   readonly result?: ExperimentResult
-  private readonly w: Workspace
+  private w: Workspace
   private steps: ProjectAction[] = []
   private tickOrigin?: Workspace
   constructor(input: unknown) {
@@ -346,6 +368,16 @@ export class SpatialApplication {
       project: clone(this.project),
       actions: clone(this.steps),
     }
+  }
+  workspaceSnapshot() {
+    return this.w.save()
+  }
+  /** Fork the validated live world, including identity counters, without sharing undo stacks. */
+  fork() {
+    const branch = new SpatialApplication(this.project)
+    branch.w = new Workspace(this.definition, this.w.save())
+    branch.steps = clone(this.steps)
+    return branch
   }
   get revision() {
     return this.w.revision
@@ -402,6 +434,18 @@ export class SpatialApplication {
   private review(action: ProjectAction) {
     const w = this.w,
       p = this.project
+    if (p.kind === 'script' && p.plan.habitat) {
+      const task =
+        'id' in action &&
+        w.state.layout.objects.find((i) => i.id === action.id)?.key.startsWith('task/')
+      if (!(
+        action.op === 'basket' ||
+        (task &&
+          (action.op === 'move' ||
+            (action.op === 'set' && Object.keys(action.fields).every((k) => k === 'done'))))
+      ))
+        throw Error('声明未开放这项修改')
+    }
     if (action.op === 'tune') {
       if (p.kind !== 'script' || !p.model) throw Error('当前空间没有可调模型')
       return previewTuning(w, p.model, action.values)
@@ -455,6 +499,8 @@ export class SpatialApplication {
       // Declarative click->set tools installed by compileBlueprint.
     } else if (action.op !== 'move' && action.op !== 'restore') throw Error('此应用没有授权该动作')
     const review = w.preview(action)
+    if (p.kind === 'script' && p.plan.habitat)
+      habitatFacts(p.plan.habitat, review.after, w.project(review.after).totalFen)
     if (p.kind === 'script' && p.model) {
       readModelFrame(p.model, {
         definition: w.definition,

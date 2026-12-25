@@ -16,13 +16,21 @@ export const daylightPaths = Object.freeze({
   view: '/room-textures/view.webp',
   art: '/room-textures/art.webp',
 } as const)
+export const habitatPaths = Object.freeze([
+  daylightPaths.oak,
+  daylightPaths.art,
+  '/guide/lin.fgm',
+  '/guide/lin.png',
+  '/guide/wardrobe.png',
+  '/objects/vase.mesh',
+  '/objects/vase.jpg',
+  '/objects/vase-normal.jpg',
+] as const)
 /** All resources accessible to a portable world are explicitly named here. */
 export const worldResourcePaths = Object.freeze([
   ...Object.values(daylightPaths),
   ...registeredMeshPaths,
-  '/guide/lin.fgm',
-  '/guide/lin.png',
-  '/guide/wardrobe.png',
+  ...habitatPaths.filter((path) => !path.startsWith('/room-textures/')),
 ] as const)
 
 export function assertWorldResource(path: string): void {

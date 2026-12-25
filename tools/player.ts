@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 /** Inline the same application surface and license notices. This is a build
  * helper; an exported app neither starts an HTTP service nor imports code. */
-export async function playerTemplate() {
+export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
   const result = await build({
-    entryPoints: ['src/studio/app.ts', 'src/studio/studio.css'],
+    entryPoints: ['src/' + surface + '/app.ts', 'src/' + surface + '/' + surface + '.css'],
     outdir: 'player',
     bundle: true,
     write: false,
@@ -28,7 +28,7 @@ export async function playerTemplate() {
   const notice = JSON.stringify(
     readFileSync('LICENSE', 'utf-8') + '\n\n' + readFileSync('public/NOTICES.txt', 'utf-8'),
   ).replaceAll('<', '\\u003c')
-  const template = readFileSync('studio.html', 'utf8')
+  const template = readFileSync(surface + '.html', 'utf8')
     .replace(
       /<meta\s+charset="utf-8"\s*\/?>/i,
       () =>

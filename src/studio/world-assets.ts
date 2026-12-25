@@ -92,6 +92,7 @@ function fitAsset(source: GlbAsset, model: Assembly): ViewAsset {
           normals,
           indices: primitive.indices.slice(),
           uvs: primitive.uvs?.slice(),
+          ...(primitive.uv2 ? { uv2: primitive.uv2.slice() } : {}),
           color: target.color,
           material: tintMaterial(primitive, target.color, p.color),
           geometryKey: `fit:${index}:${primitiveIndex}`,
@@ -158,7 +159,10 @@ function validateFit(model: Assembly): void {
   }
 }
 
-async function decodeImage(bytes: Uint8Array, width?: number): Promise<ImageBitmap | HTMLImageElement> {
+export async function decodeImage(
+  bytes: Uint8Array,
+  width?: number,
+): Promise<ImageBitmap | HTMLImageElement> {
   const blob = new Blob([bytes.slice()], { type: width ? 'image/webp' : 'image/png' })
   if (typeof createImageBitmap === 'function')
     return createImageBitmap(

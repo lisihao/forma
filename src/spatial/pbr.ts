@@ -22,6 +22,9 @@ export type PbrMaterial = {
   baseColorTexture?: PbrTexture
   normalTexture?: PbrTexture
   metallicRoughnessTexture?: PbrTexture
+  /** Linear baked illumination sampled from the second UV channel. */
+  lightMapTexture?: PbrTexture
+  lightMapIntensity?: number
 }
 
 export function srgbToLinear(c: number): number {

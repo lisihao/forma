@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="forma-habitat" content="1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="description" content="在 Forma 的书房与画室里，用一杆秤和几本书安排收支与待办。" />
+    <link rel="icon" href="./forma.svg" />
+    <link rel="stylesheet" href="./src/habitat/habitat.css" />
+    <title>Forma 活体故居</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <a href="./" class="logo" aria-label="Forma 首页"
+          ><img src="./forma.svg" width="26" height="26" alt="" /><span>Forma</span></a
+        >
+        <span class="rule"></span>
+        <h1>
+          <button type="button" id="domain"><span>活体故居</span></button>
+        </h1>
+      </div>
+      <div class="modes" role="group" aria-label="视图">
+        <button type="button" id="table" aria-pressed="false">表格</button>
+        <button type="button" id="space" aria-pressed="true">空间</button>
+      </div>
+      <div class="tools">
+        <button type="button" id="undo" title="撤销" aria-label="撤销" disabled></button>
+        <button type="button" id="redo" title="重做" aria-label="重做" disabled></button>
+        <span class="rule"></span>
+        <button
+          type="button"
+          id="audio"
+          aria-label="空间音频"
+          title="空间音频"
+          aria-pressed="false"
+        ></button>
+        <button type="button" id="export" title="导出离线 HTML" aria-label="导出离线 HTML">
+          <span>导出</span>
+        </button>
+        <button
+          type="button"
+          id="inspect"
+          aria-expanded="false"
+          aria-controls="inspector"
+          title="开发者透视台"
+          aria-label="开发者透视台"
+        >
+          <span>透视台</span>
+        </button>
+      </div>
+    </header>
+    <div id="work">
+      <main>
+        <div id="room">
+          <canvas
+            id="scene"
+            aria-label="拖动木牌上秤或移出，点书归架，拖动空白处环视。也可使用表格操作。"
+            tabindex="0"
+          ></canvas>
+          <div id="loading" role="status">正在布置房间…</div>
+          <div class="room-tools">
+            <button type="button" id="skin" title="一键换世"><span></span></button>
+            <button type="button" id="home" title="回到全景" aria-label="回到全景"></button>
+          </div>
+          <div id="hint" hidden></div>
+        </div>
+        <section id="ledger" aria-label="收支与待办表格" hidden>
+          <div class="sheet-area">
+            <div class="row heading">
+              <h2 id="period">收支表</h2>
+              <button type="button" id="import">导入 CSV / 粘贴</button>
+              <button type="button" id="enter" class="primary">赋形<span>走进活体空间</span></button>
+            </div>
+            <div id="summary"></div>
+            <div id="rows"></div>
+          </div>
+        </section>
+        <div id="feedback" role="status" hidden></div>
+        <footer>
+          <div id="futures" hidden>
+            <div id="choices"></div>
+            <div class="row">
+              <button type="button" id="back">回到现在</button>
+              <button type="button" id="live" class="primary">就活在这个未来</button>
+            </div>
+          </div>
+          <div id="normal">
+            <div class="voice">
+              <p aria-live="polite">
+                <button type="button" id="speak"></button><span id="line"></span>
+              </p>
+              <div id="numbers"></div>
+            </div>
+            <div class="actions">
+              <button type="button" id="toggle-view">表格</button>
+              <button type="button" id="compare">平行未来</button>
+              <button type="button" id="law" class="primary">立规矩</button>
+            </div>
+          </div>
+        </footer>
+      </main>
+      <aside id="inspector" aria-label="开发者透视台" hidden>
+        <div class="row heading">
+          <h2>开发者透视台</h2>
+          <button type="button" id="hide" aria-label="收起透视台" title="收起透视台"></button>
+        </div>
+        <div class="inspect-body">
+          <div class="row section-title">
+            <h3>实时渲染</h3>
+            <span id="renderer"></span>
+          </div>
+          <dl id="performance">
+            <div>
+              <dt>Draw Calls</dt>
+              <dd id="calls">读取中</dd>
+            </div>
+            <div>
+              <dt>Triangles</dt>
+              <dd id="triangles">读取中</dd>
+            </div>
+            <div>
+              <dt title="累计更新次数">Shadow Updates</dt>
+              <dd id="shadows">读取中</dd>
+            </div>
+            <div>
+              <dt>Idle Redraws (1s)</dt>
+              <dd id="idle">读取中</dd>
+            </div>
+            <div>
+              <dt>DPR / Viewport</dt>
+              <dd id="viewport">读取中</dd>
+            </div>
+            <div>
+              <dt>画布像素</dt>
+              <dd id="pixels">读取中</dd>
+            </div>
+          </dl>
+          <div class="row section-title">
+            <h3><label for="source">开发者声明</label></h3>
+            <span id="lines"></span>
+          </div>
+          <button type="button" id="example" title="切换领域示例"></button>
+          <textarea
+            id="source"
+            aria-label="应用声明 JSON"
+            spellcheck="false"
+            wrap="off"
+            maxlength="200000"
+          ></textarea>
+          <div id="changes" role="status" hidden></div>
+          <div class="row edits">
+            <button type="button" id="revert">还原</button>
+            <button type="button" id="preview" class="primary">预览更新</button>
+            <button type="button" id="adopt" class="primary" hidden>采纳</button>
+          </div>
+          <h3>AI Token 账单</h3>
+          <p id="cost"></p>
+          <p id="timing"></p>
+          <p>采纳后，日常操作由本地规则执行，消耗 0 token。</p>
+          <h3>框架自动接管</h3>
+          <p>
+            同一套渲染代码驱动两个示例。框架负责房间与物件、表格同步、规则验算、分支与撤销、空间音频、换世和离线导出。
+          </p>
+          <p id="integrity"></p>
+        </div>
+      </aside>
+    </div>
+    <dialog id="sheet" aria-labelledby="dialogTitle">
+      <div class="row heading">
+        <h2 id="dialogTitle"></h2>
+        <button type="button" id="close" aria-label="关闭" title="关闭"></button>
+      </div>
+      <div id="panel"></div>
+    </dialog>
+    <noscript>请启用 JavaScript 以编辑表格、打开三维房间。</noscript>
+    <script type="module" src="./src/habitat/app.ts"></script>
+  </body>
+</html>

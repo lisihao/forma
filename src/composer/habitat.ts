@@ -1,0 +1,338 @@
+import { z } from 'zod'
+import { assertPlainData } from '../modeling/plain-data'
+import { compileExpression } from '../engine/expression'
+import { units } from '../spatial/program'
+import { characterSpecSchema, type World } from '../spatial/space-contract'
+import {
+  assertEnvironmentBindings,
+  environmentBindingsSchema,
+  evaluateEnvironment,
+} from '../spatial/environment'
+import type { SceneScript } from '../spatial/script'
+import type { ApplicationView } from './studio'
+import type { Project } from './application'
+import { distanceFormula } from './measure'
+
+const text = (n: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(n)
+    .regex(/^[^\x00-\x1f\x7f]+$/)
+const id = z.string().regex(/^[a-z][a-z0-9_]{0,23}$/)
+const money = z
+  .number()
+  .min(0)
+  .max(9_999_999)
+  .refine((n) => Math.round(n * 100) / 100 === n, '金额精确到分')
+const skin = z.enum(['jiangnan-study', 'modern-studio'])
+export type WorldSkinId = z.infer<typeof skin>
+export const habitatSchema = z
+  .strictObject({
+    meta: z.strictObject({
+      id: z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/),
+      title: text(40),
+      skin,
+      currency: z.literal('CNY'),
+      period: z.enum(['month', 'quarter']).optional(),
+      budget: money.refine((n) => n > 0, '预算要大于零'),
+      monthlyIncome: money,
+      hardLimit: money.optional(),
+    }),
+    ledger: z
+      .array(
+        z.strictObject({
+          id,
+          name: text(32),
+          amount: money,
+          included: z.boolean(),
+          category: text(18),
+        }),
+      )
+      .max(16),
+    tasks: z
+      .array(
+        z.strictObject({
+          id,
+          name: text(32),
+          urgency: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+          done: z.boolean(),
+          tags: z.array(text(16)).max(6),
+          position: z
+            .tuple([z.number().min(-1.43).max(1.43), z.number().min(-0.59).max(0.59)])
+            .optional(),
+        }),
+      )
+      .max(12),
+    character: characterSpecSchema.pick({ name: true, role: true, greeting: true, lines: true }),
+    envBindings: environmentBindingsSchema,
+    portals: z.array(z.strictObject({ title: text(32), ledgerId: id, included: z.boolean() })).max(2),
+  })
+  .superRefine((s, ctx) => {
+    const issue = (msg: string) => ctx.addIssue({ code: 'custom', message: msg })
+    if (s.tasks.length + s.ledger.length > 16) issue('桌面最多容纳 16 件账目和待办，请减少条目')
+    for (const items of [s.ledger, s.tasks])
+      if (new Set(items.map((i) => i.id)).size !== items.length) issue('条目标识重复')
+    if (s.portals.length === 1 || s.portals.some((p) => !s.ledger.some((l) => l.id === p.ledgerId)))
+      issue('请提供两个引用有效账目的未来，或留空')
+  })
+export type HabitatSpec = z.infer<typeof habitatSchema>
+export function describeHabitat() {
+  return {
+    json: z.toJSONSchema(habitatSchema),
+    maxObjects: 16,
+    dimensions: 'CNY, metres, radians',
+    actions: ['basket', 'set done', 'move task'],
+  }
+}
+export const desk = Object.freeze({ x: 3.2, z: 2.62, top: 0.82 })
+export const fen = (n: number) => Math.round(n * 100)
+export function parseHabitat(input: unknown): HabitatSpec {
+  assertPlainData(input)
+  const result = habitatSchema.safeParse(input)
+  if (!result.success) {
+    const a = result.error.issues[0]
+    throw Error(['声明无效', a.path.join('.'), a.message].filter(Boolean).join(' · '))
+  }
+  const spec = result.data
+  assertEnvironmentBindings(spec.envBindings)
+  for (const line of spec.character.lines)
+    compileExpression(line.when, {
+      total: units.total,
+      budget: units.budget,
+      count: units.count,
+      income: units.total,
+      items: units.items,
+    })
+  return spec
+}
+export function taskPlace(i: number, count = 4): [number, number] {
+  const cols = count <= 4 ? 2 : 3
+  return [
+    +(0.27 + (i % cols) * 0.54).toFixed(4),
+    +(-0.11 + (Math.floor(i / cols) % 2) * 0.52).toFixed(4),
+  ]
+}
+/** A deterministic compiler. The table, desktop objects and offline player all consume
+ * the same object identities, price in fen, completion field and absolute pose. */
+export function compileHabitat(input: unknown): SceneScript {
+  const { meta, ledger, tasks, character, envBindings } = parseHabitat(input)
+  const catalogue: SceneScript['definition']['catalogue'] = [],
+    changes: SceneScript['changes'] = []
+  function add(
+    key: string,
+    name: string,
+    position: [number, number],
+    book: boolean,
+    props: Partial<(typeof catalogue)[number]>,
+  ) {
+    const pose = { x: desk.x + position[0], z: desk.z + position[1], yaw: 0 }
+    const h = book ? 0.056 : 0.032
+    catalogue.push({
+      key,
+      name,
+      parts: [
+        {
+          role: 'module',
+          x: 0,
+          z: 0,
+          y: h / 2,
+          w: book ? 0.32 : 0.26,
+          d: book ? 0.39 : 0.17,
+          h,
+          color: book ? 0x285a60 : 0xa26632,
+        },
+      ],
+      ...props,
+    })
+    changes.push({ op: 'add', key, pose })
+    return 'i' + catalogue.length
+  }
+  if (meta.hardLimit !== undefined) {
+    // Install after the objects are created so their instance ids remain contiguous.
+    if (ledger.reduce((n, r) => n + (r.included ? fen(r.amount) : 0), 0) > fen(meta.hardLimit))
+      throw Error('当前支出已超过硬上限')
+  }
+  ledger.forEach((r, i) => {
+    const key = 'entry/' + r.id
+    const id = add(key, r.name, [-1.26 + (i % 4) * 0.34, 0.46 - Math.floor(i / 4) * 0.2], false, {
+      priceFen: fen(r.amount),
+    })
+    if (r.included) changes.push({ op: 'basket', id, include: true })
+  })
+  tasks.forEach((t, i) =>
+    add('task/' + t.id, t.name, t.position ?? taskPlace(i, tasks.length), true, {
+      fields: { done: Number(t.done), urgency: t.urgency },
+      appearance: { shape: 'stack', activeField: 'done', activeColor: 0x839485 },
+    }),
+  )
+  if (!catalogue.length)
+    catalogue.push({
+      key: 'empty',
+      name: '空白桌面',
+      parts: [{ role: 'platform', x: 0, y: 0.01, z: 0, w: 0.3, h: 0.02, d: 0.2, color: 0x75573a }],
+    })
+  if (meta.hardLimit !== undefined)
+    changes.push({
+      op: 'install',
+      tool: {
+        title: '支出硬上限',
+        event: 'basket',
+        action: 'deny',
+        when: 'total > ' + meta.hardLimit,
+        value: '0',
+        unit: '',
+        limit: 1,
+        anchor: 'object',
+        reason: '支出超过硬上限',
+      },
+    })
+  return {
+    version: 1,
+    definition: {
+      space: meta.id,
+      room: {
+        w: 6.4,
+        d: 6,
+        clearance: 0,
+        obstacles: [],
+        route: [],
+        enclosure: { height: 3.45, windowWall: 'back', doorwayWall: 'none' },
+      },
+      catalogue,
+      budgetFen: fen(meta.budget),
+      uncertainty: 0,
+      constants: { income: { value: meta.monthlyIncome, unit: 'CNY' } },
+      measurements: {
+        done: { unit: 'scalar', min: 0, max: 1, integer: true },
+        urgency: { unit: 'scalar', min: 1, max: 3, integer: true },
+      },
+      characters: [
+        {
+          ...character,
+          id: 'host',
+          modelKey: '/guide/lin.fgm',
+          pose: { x: 1.37, z: 1.45, yaw: 2.73 },
+          canWalk: false,
+        },
+      ],
+      environmentBindings: envBindings,
+    },
+    changes,
+  }
+}
+export function habitatProject(input: unknown): Project {
+  const habitat = parseHabitat(input)
+  return {
+    kind: 'script',
+    plan: { title: habitat.meta.title, habitat },
+    script: compileHabitat(habitat),
+  }
+}
+/** The workspace is authoritative. Do not increment a second balance or mutate the source. */
+export function habitatFacts(spec: HabitatSpec, w: World, totalFen: number) {
+  const pending = w.layout.objects.filter((o) => o.key.startsWith('task/') && !o.fields.done).length
+  const totalTasks = spec.tasks.length,
+    income = spec.meta.monthlyIncome
+  const facts = {
+    spent: totalFen / 100,
+    budget: w.budgetFen / 100,
+    income,
+    surplus: (fen(income) - totalFen) / 100,
+    pending,
+    completed: totalTasks - pending,
+    totalTasks,
+    over: Math.max(0, totalFen - w.budgetFen) / 100,
+  }
+  return { facts, environment: evaluateEnvironment(spec.envBindings, facts) }
+}
+const distance = compileExpression(distanceFormula('straight'))
+export function readHabitat(app: ApplicationView) {
+  const p = app.project
+  if (p.kind !== 'script' || !p.plan.habitat) throw Error('请打开有效的活体应用')
+  const spec = structuredClone(p.plan.habitat),
+    w = app.state,
+    projection = app.view()
+  const object = (key: string) => {
+    const o = w.layout.objects.find((o) => o.key === key)
+    if (!o) throw Error('缺少声明的物件 ' + key)
+    return o
+  }
+  const { facts, environment } = habitatFacts(spec, w, projection.totalFen)
+  const ledger = spec.ledger.map((row) => {
+    const o = object('entry/' + row.id)
+    row.included = w.basket.some((l) => l.id === o.id)
+    return { ...row, instance: o.id }
+  })
+  const tasks = spec.tasks.map((t, i) => {
+    const o = object('task/' + t.id),
+      at = taskPlace(i, spec.tasks.length)
+    t.done = !!o.fields.done
+    const x = +(o.pose.x - desk.x).toFixed(5),
+      z = +(o.pose.z - desk.z).toFixed(5)
+    if (t.position || x !== at[0] || z !== at[1]) t.position = [x, z]
+    return { ...t, instance: o.id, x, z }
+  })
+  const links = tasks.flatMap((a, i) =>
+    a.done
+      ? []
+      : tasks
+          .slice(i + 1)
+          .filter(
+            (b) =>
+              !b.done &&
+              a.tags.some((tag) => b.tags.includes(tag)) &&
+              distance.evaluate({ xA: a.x, zA: a.z, xB: b.x, zB: b.z }) <= 0.56,
+          )
+          .map((b) => [a.id, b.id]),
+  )
+  const focus = ledger.find((l) => l.id === spec.portals[0]?.ledgerId) ?? ledger.at(-1)
+  const values: Record<string, string | number> = {
+    ...facts,
+    fruitCount: environment.fruitCount,
+    focus: focus?.name ?? '这笔支出',
+    suggestion: focus?.included ? '可先取下「' + focus.name + '」。' : '可以再看看已计入的账目。',
+    weather: environment.weather ? '雨停了，窗外有阳光。' : '窗外还在下雨。',
+    harvest: environment.fruitCount ? '树上亮起了 ' + environment.fruitCount + ' 颗柿子。' : '',
+  }
+  const guide = app.characters[0]
+  const line = guide.currentLine.replace(/\{(\w+)\}/g, (token, k) =>
+    Object.hasOwn(values, k) ? String(values[k]) : token,
+  )
+  return {
+    spec,
+    ledger,
+    tasks,
+    links,
+    focus,
+    guide,
+    line,
+    facts,
+    environment,
+    projection,
+    characters: w.characters ?? [],
+  }
+}
+export type HabitatView = ReturnType<typeof readHabitat>
+
+/** Keep one human-readable line per data row instead of minifying the whole file. */
+export function habitatSource(input: unknown) {
+  const s = parseHabitat(input)
+  const block = (key: string, rows: unknown[]) =>
+    '  "' + key + '": [\n' + rows.map((r) => '    ' + JSON.stringify(r)).join(',\n') + '\n  ]'
+  const struct = (key: string, value: object) =>
+    '  "' + key + '": ' + JSON.stringify(value, null, 2).replaceAll('\n', '\n  ')
+  return (
+    '{\n' +
+    [
+      struct('meta', s.meta),
+      block('ledger', s.ledger),
+      block('tasks', s.tasks),
+      struct('character', s.character),
+      block('envBindings', s.envBindings),
+      block('portals', s.portals),
+    ].join(',\n') +
+    '\n}'
+  )
+}

@@ -8,8 +8,9 @@ import { playerTemplate } from './tools/player.ts'
 function connect(server: ViteDevServer | PreviewServer) {
   if ('transformRequest' in server)
     server.middlewares.use((req, res, next) => {
-      if (req.url?.split('?')[0] !== '/forma-runtime.html') return next()
-      playerTemplate().then((body) => {
+      const path = req.url?.split('?')[0]
+      if (path !== '/forma-runtime.html' && path !== '/forma-habitat-runtime.html') return next()
+      playerTemplate(path === '/forma-runtime.html' ? 'studio' : 'habitat').then((body) => {
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
         res.end(body)
       }, next)
@@ -50,6 +51,11 @@ export default defineConfig({
         this.emitFile({ type: 'asset', fileName: 'forma-runtime.html', source: await playerTemplate() })
         this.emitFile({
           type: 'asset',
+          fileName: 'forma-habitat-runtime.html',
+          source: await playerTemplate('habitat'),
+        })
+        this.emitFile({
+          type: 'asset',
           fileName: 'scale.mjs',
           source: readFileSync('examples/scale.mjs'),
         })
@@ -68,6 +74,7 @@ export default defineConfig({
         studio: 'studio.html',
         objects: 'objects.html',
         field: 'field.html',
+        habitat: 'habitat.html',
         composer: 'src/composer/index.ts',
         spatial: 'src/spatial/index.ts',
         models: 'src/modeling/index.ts',

@@ -202,6 +202,12 @@ try {
     ['/forma.svg'],
     'solver',
   )
+  const portableHabitat = execFileSync(
+    process.execPath,
+    ['tools/habitat.mjs', 'pack', 'examples/habitat/personal-study.json'],
+    { maxBuffer: 64 * 1024 * 1024 },
+  )
+  writeFileSync(join(out, 'Forma-Habitat.html'), portableHabitat)
   const roomReply = JSON.parse(text('examples/studio/room-replay.json'))
   const { authorModelFirst, compileRoomKit, StudioSession, discoverModel } =
     await import('../dist/composer.mjs')
@@ -319,6 +325,26 @@ try {
       'native/ExperimentSchema.swift',
       'native/AppSchema.swift',
       'native/StackSchema.swift',
+      'native/HabitatSchema.swift',
+      'tools/habitat.mjs',
+      'examples/habitat/personal-study.json',
+      'examples/habitat/studio-ops.json',
+      'docs/habitat.md',
+      'docs/habitat/results.json',
+      ...[
+        'rain',
+        'sun',
+        'modern',
+        'phone',
+        'phone-inspector',
+        'inspector',
+        'apple',
+        'futures',
+        'table',
+      ].map((name) => 'docs/habitat/' + name + '.png'),
+      ...readdirSync('src/habitat')
+        .filter((f) => /\.(ts|css)$/.test(f))
+        .map((f) => 'src/habitat/' + f),
       'native/OptimizeSchema.swift',
       'native/LaneSchema.swift',
       'tools/model-planner.mjs',
@@ -467,6 +493,7 @@ try {
 
 用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
 
+- 在 /habitat.html 切换个人月账与工作室季账，把木牌取下天平或给窗外的天气立一条规则。命令行用 node tools/habitat.mjs describe 查看声明，见 docs/habitat.md。
 - 在 /field.html 试用室外配载。自由操作可试算、导入货单、重新生成规则。在 /field.html?study 进入两种界面计时对照。开发接口见 docs/field-sdk.md。
 - 从 /studio.html?world&fresh 开始，直接打开一次本机模型曾生成的房间。试着拆下靠垫、移动茶几、试坐、核对报价和通道。回放不调用模型。详见 docs/world-validation.md。
 - 空间创作台位于 /studio.html。支持本机模型时可输入自己的房间需求，核对预览后采用。文件菜单可将当前应用导出为离线 HTML。
@@ -494,6 +521,7 @@ try {
     'Forma-Lab.html',
     'Forma-Home.html',
     'Forma-World.html',
+    'Forma-Habitat.html',
     'Forma-Optics.html',
     'Forma-Workshop.html',
     'Forma-Field.html',
