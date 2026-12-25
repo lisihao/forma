@@ -1,5 +1,25 @@
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
+import { gzipSync } from 'node:zlib'
+
+/** The code is a build-time literal, independent of the user's resource or
+ * workspace JSON. Remove the transient module before the app saves its own
+ * template. The same inline CSP is sufficient on a second file:// export. */
+function compressedModule(js: string) {
+  const payload = gzipSync(js, { level: 9 }).toString('base64')
+  return `try {
+    const bytes = Uint8Array.from(atob('${payload}'), ch => ch.charCodeAt(0))
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+    const script = document.createElement('script')
+    script.id = 'forma-running-module'
+    script.type = 'module'
+    script.textContent = 'document.getElementById("forma-running-module").remove();' + await new Response(stream).text()
+    document.body.append(script)
+  } catch (error) {
+    document.getElementById('loading').textContent = '无法解压离线播放器。' + error.message
+  }`
+}
+
 /** Inline the same application surface and license notices. This is a build
  * helper; an exported app neither starts an HTTP service nor imports code. */
 export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
@@ -48,7 +68,7 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
         '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="forma-world-resources">null</script>\n<script type="application/json" id="credits">' +
         notice +
         '</script>\n<script type="module">' +
-        inline +
+        (surface === 'habitat' ? compressedModule(js) : inline) +
         '</script>',
     )
   if (
