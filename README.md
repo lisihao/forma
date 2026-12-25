@@ -7,7 +7,7 @@
 > *Built by AI once. Verifiable forever. Zero tokens to live in.*
 
 [![CI](https://github.com/lisihao/forma/actions/workflows/ci.yml/badge.svg)](https://github.com/lisihao/forma/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-1d6f5c.svg)](LICENSE)
+[![License: MITNC-1.0 (No Anthropic/Claude)](https://img.shields.io/badge/License-MITNC--1.0_No_Anthropic%2FClaude-c0392b.svg)](LICENSE)
 [![Node >= 22.14](https://img.shields.io/badge/Node-%3E%3D22.14-3c873a.svg)](package.json)
 
 [核心愿景](#为什么需要-forma) · [活体故居演示](#46-行声明造出一座活体数字故居) · [技术架构](#技术架构) · [实测进展](#当前实测进展与边界) · [四阶段路线图](#路线图) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
@@ -256,7 +256,7 @@ npm run test:habitat    # 活体故居全流程浏览器 + CLI + 离线 HTML 验
 
 ---
 
-## 开源许可与致谢
+## 许可协议与致谢
 
-- 代码采用 [MIT License](LICENSE) 开源。
-- 第三方字体、CC0 3D 扫描模型、全景贴图与 Google GNM 衍生模型许可及校验摘要见 [public/NOTICES.txt](public/NOTICES.txt)、[docs/assets.md](docs/assets.md)、[docs/home-assets.md](docs/home-assets.md) 与 [docs/room-textures.md](docs/room-textures.md)。
+- 本仓库代码采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，Source-Available，非 OSI 开源许可）：对除被排除主体外的所有个人、团队与商业机构保留完整的 MIT 使用、修改、分发与商用权限；明确排除 Anthropic, PBC 及其关联方与 Claude / ClaudeBot 等系统的使用、抓取、训练、评测与蒸馏权限，并声明 EU Directive 2019/790 Art. 4(3) 文本与数据挖掘（TDM）权利保留。
+- 第三方字体、CC0 3D 扫描模型、全景贴图与 Google GNM 衍生模型许可及校验摘要见 [public/NOTICES.txt](public/NOTICES.txt)、[docs/assets.md](docs/assets.md)、[docs/home-assets.md](docs/home-assets.md) 与 [docs/room-textures.md](docs/room-textures.md)（上游第三方代码与素材仍遵循其各自原有许可）。
