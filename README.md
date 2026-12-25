@@ -12,11 +12,11 @@
 
 [核心愿景](#为什么需要-forma) · [40 行声明与实拍引擎](#40-行声明一张任意表格造出实拍级-3d-应用) · [技术架构](#技术架构) · [实测进展](#当前实测进展与边界) · [路线图](#路线图) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
 
-![同一间江南书房里，左门留相机，右门退相机，支出相差 6,800 元](docs/habitat/phase4/portals.webp)
+![同一间书房的实时双方案同屏对照：左屏留下相机雨天超支，右屏退回相机天晴结柿，支出相差 6,800 元](docs/habitat/phase4/portals.webp)
 
-**留下这台相机，还是退掉它？** 打开 `habitat.html`，点「90 秒全景演示」。等两扇门出现，拖动空白处就能接管镜头。把左边的相机木牌拖进右边，看看铜秤、窗光和结余怎样一起变化。选定未来，再撤销一次。
+**留下这台相机，还是退掉它？** 打开 `habitat.html`，点「90 秒全景演示」。进入双方案同屏对照后，拖动空白处可联动环视，把左边的相机木牌迁入右边实时合成新方案，看看铜秤、窗光和结余怎样一起变化，再选定生效并一步撤销。
 
-[从 24 行 JSON 开始 / Quickstart](docs/developer-quickstart.md) · [12 帧实录预览](docs/habitat/phase4/Forma-Demo-contact.jpg) · [双门与互动剧场实测](docs/habitat/phase4.md)
+[从 24 行 JSON 开始 / Quickstart](docs/developer-quickstart.md) · [12 帧实录预览](docs/habitat/phase4/Forma-Demo-contact.jpg) · [双方案对照与互动剧场实测](docs/habitat/phase4.md)
 
 ---
 
@@ -187,7 +187,7 @@ flowchart TB
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
 | **自动化验证** | 本机 TypeScript **679/679**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。两份离线文件各跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 使用 Linux 默认测试。WebGL、录制和触屏验收在本机完成 |
-| **实时渲染与低开销** | 雨晴双门完整场景 **47 次绘制**。桌面 / 竖屏模拟联动环视约 60 fps，GPU p50 为 6.94 / 7.63 ms，阴影更新 0 次。开门与关门收敛后各静置 1.1 秒，rAF 与 GL 绘制均为 0 | 动态测光等会让实际每帧达到 45–51 次绘制。手机读数来自桌面 Chrome 模拟，实体机温升、续航与帧率待测 |
+| **实时渲染与低开销** | 双方案同屏完整场景 **47 次绘制**（单屏稳态 22–23 次）。桌面 / 竖屏模拟联动环视约 60 fps，GPU p50 为 6.94 / 7.63 ms，阴影更新 0 次。开启与关闭对照收敛后各静置 1.1 秒，rAF 与 GL 绘制均为 0 | 动态测光等会让实际每帧达到 45–51 次绘制。手机读数来自桌面 Chrome 模拟，实体机温升、续航与帧率待测 |
 | **实拍镜头 & 光影烘焙** | Blender 4.5.9 LTS Cycles Metal 2K UV2 烘焙 + Real-Camera ISP；雨天同机位饱和度中位 `31.1% → 18.5%`，暗部色偏由黄转青（`b* −1.12`），动态 AE 扫窗 `+1.28 → +0.45 EV` | 林岚底层造型仍为原 GNM 模型，近距特写可辨认 3D 风格；录音经自动解码验证，未经实体手机扬声器人工听审 |
 | **任意表格赋形与声明复用** | 支持拖入/粘贴任意 UTF-8 CSV / TSV / Markdown 表格（0 token 自动推断字段、单位与阈值并原子撤销）；4 份内置跨领域声明仅 **40–41 行**，0 渲染改动共用同一运行时；换世快照 **0 字节差异** | 暂不读取 `.xlsx` 工作簿或执行 Excel 公式；跨出既有空间原语的新物件造型仍需扩充组件库 |
 | **现场立规矩** | 剧场以本地规则验算 3 组输入，0 模型调用、0 token。本次独立规则测试用时 3.55 ms 与 3.32 ms | 现场规则支持有限的条件和效果。[Apple 本机模型测试](docs/habitat/phase3.md) 沿用历史记录 |
@@ -201,8 +201,9 @@ flowchart TB
 - [x] **Phase 1 · 活体故居骨架与 T0 声明式开发能力**：`< 50 行` 声明驱动全应用、Live Dev Inspector、双领域零渲染改动切换、2D/3D 双向表格、铜秤/线装书/柿子树/管家联动、现场立规矩与独立算例验算、平行未来分支、一键换世、离线导出、稳态 21 Draw Calls 与静止 0 重绘。
 - [x] **Phase 2 · Cycles Metal 2K 烘焙 + 移动端压缩 + CC0 实景录音**：重做江南粉墙黛瓦与现代极简双院落、可选隔离式 Blender Cycles Metal 2K UV2 天光与接触 AO 烘焙、KTX2 + meshopt + WebP 将离线包从 13.35 MB 压至 **6.84 MB**、接入 3 轨 CC0 实景 Opus 录音与手机长按滑读。
 - [x] **Phase 3 · 通用实拍镜头引擎 + 任意表格一键赋形 + 开发者透视台**：内置 `Forma Real-Camera ISP`（动态 AE 滞后、窗口溢光、手机色调曲线、微光学特征）、[`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 真照片尺子、任意 CSV/TSV/Markdown 表格 0-token 自动赋形、新增 Sprint 看板与咖啡馆日营 40 行声明示例、实时 GPU/体积/声明透视台。
-- [x] **Phase 4 · 空间平行宇宙门、互动剧场与开发者上手**。同屏联动环视、跨门搬运、原子采纳与撤销、90 秒导览、生产浏览器实录、JSON / CSV 一键预览和离线打包。
-- [ ] **真机和真人验证**。在实体 iOS、Android 设备上复测帧时间、发热和功耗，再进行真人操作对照。
+- [x] **Phase 4 · 双方案同屏对照、互动剧场与开发者极速上手**：同画布实时双方案联动环视、跨屏物件迁入合成新方案、原子采纳与撤销、87 秒可打断互动导览、88.87 秒生产浏览器实录、24 行 `hello-world.json`、`init` / `serve` / `pack` 一键预览与离线打包。
+- [ ] **S0 · 开放可扩展插件与外部开源集成架构（下一阶段主攻）**：收敛极薄不可变内核，开放 `Widget` / `World（多尺度 desk·room·world）` / `Importer` / `Model` / `Lens` / `Actor` 六大扩展口与 Sidecar 隔离协议，内置能力全部迁移吃狗粮，配套单目录插件脚手架与自检契约，让社区与优秀开源项目即插即用、不破坏主架构。
+- [ ] **多模态泛化与真机/真人验证**：图片/2D App 截图一键赋形、可组合多形态 3D 应用生长（Component Scaling），并在实体 iOS、Android 设备上复测帧时间、发热与功耗，开展真人对照与在线可点体验站。
 
 ---
 
@@ -211,7 +212,7 @@ flowchart TB
 需要 Node.js 22.14 或更高版本。
 
 ```sh
-git clone --branch feat/spatial-portals-demo https://github.com/lisihao/forma.git
+git clone https://github.com/lisihao/forma.git
 cd forma
 npm ci
 npm run build
@@ -277,13 +278,13 @@ npm run bake:habitat -- --check  # 比对现有烘焙资产和当前几何
 
 ## 加入共建
 
-我们正在寻找同样厌倦“把人类关在 47 个二维矩形框里”、相信 **3D Game is App** 的开发者、图形工程师、设计师与 AI 研究者一起共建 Forma。无论你擅长哪个方向，都有清晰可切入的硬核议题：
+我们正在寻找同样厌倦“把人类关在 47 个二维矩形框里”、相信 **3D Game is App** 的开发者、图形工程师、设计师与 AI 研究者一起共建 Forma。**你不需要改懂整个仓库**——一句话、一张你最讨厌的 2D App 截图、一份 CSV 或一个你喜欢的开源库，都可以成为下一个沉淀进 Forma 的独立插件：
 
-1. **渲染、光影与移动端极致能效**：Blender Sidecar Cycles Lightmap 烘焙管线、KTX2 / meshopt 压缩、移动端真机（iOS Safari / Android Chrome）GPU 蒙皮与功耗实测。
-2. **世界皮肤（`WorldSkin`）与 CC0 资产生态**：基于统一接口贡献新皮肤（如海边木屋、赛博工坊、古籍茶室）、标准米制 CC0 扫描物件与真实空间环境录音。
-3. **声明式空间组件与交互原语**：用极少声明支持更多高频现实隐喻（日程日晷、物理黑胶唱机、多维看板、3D 空间传送门镜框）。
-4. **多模态吞噬与本地小模型适配**：对接更多本地/开源小模型（Ollama / MLX / WebLLM），提升自由口语、2D App 截图与实景照片到 `SceneScript` 的一次生成准确率。
-5. **真实人类可用性研究**：用开源测试协议开展 2D vs 3D 真人任务对照，找出 3D 真正不可替代的场景边界。
+1. **Call for 3D Apps**：在 [Issue](https://github.com/lisihao/forma/issues) 甩一句话或一张 2D App 截图，告诉我们你想把什么做成 3D 应用，我们一起沉淀为可复用的开源插件。
+2. **渲染、光影与移动端极致能效**：Blender Sidecar Cycles Lightmap 烘焙管线、KTX2 / meshopt 压缩、移动端真机（iOS Safari / Android Chrome）GPU 蒙皮与功耗实测。
+3. **世界外壳（`World`）与 CC0 资产生态**：基于统一扩展口贡献新世界（如海边木屋、深夜工坊、古籍茶室）、标准米制 CC0 扫描物件与真实空间环境录音。
+4. **可组合 3D 空间控件（`Widget`）**：用极少声明扩展更多高频现实隐喻（专注日晷、黑胶唱机、多维看板、智能旋钮与交互仪）。
+5. **外部开源集成（`Model` / `Importer` / `Actor`）**：接入 Ollama / MLX / WebLLM、VRM 虚拟人、Notion / Linear / Excel 导入与多模态截图识别。
 
 欢迎直接提 [Issue](https://github.com/lisihao/forma/issues)、讨论新皮肤/新领域构想，或提交 Pull Request！
 
