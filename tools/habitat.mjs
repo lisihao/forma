@@ -4,6 +4,9 @@ import { createReadStream } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { performance } from 'node:perf_hooks'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { extname, resolve } from 'node:path'
 
 async function input(name, sdk) {
   const parts = []
@@ -14,11 +17,11 @@ async function input(name, sdk) {
     parts.push(data)
   }
   const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts))
-  if (/\.csv$/i.test(name)) {
+  if (name !== '-' && extname(name) && extname(name).toLowerCase() !== '.json') {
     const base = JSON.parse(
       await readFile(new URL('../examples/habitat/hello-world.json', import.meta.url), 'utf8'),
     )
-    return sdk.shapeTable(base, sdk.inferTable(text))
+    return sdk.importHabitat(base, text, name)
   }
   return JSON.parse(text)
 }
@@ -31,12 +34,19 @@ const commands = [
   'pack',
   'init',
   'serve',
+  'create-plugin',
+  'check-plugin',
 ]
-const usage = 'node tools/habitat.mjs <' + commands.join('|') + '> [应用.json|表格.csv|-] [皮肤]'
+const usage =
+  'node tools/habitat.mjs <' +
+  commands.join('|') +
+  '> [应用.json|表格.csv|-] [皮肤]\n' +
+  'node tools/habitat.mjs create-plugin <widget|world|importer|model|lens|actor> <name>\n' +
+  'node tools/habitat.mjs check-plugin <dir>'
 async function pack(sdk, session, skin) {
   const load = (p, encoding) => readFile(new URL('../dist/' + p, import.meta.url), encoding)
   const assets = await Promise.all(
-    sdk.habitatPaths.map(async (path) => [path, await load(path.slice(1))]),
+    sdk.habitatResourcePaths().map(async (path) => [path, await load(path.slice(1))]),
   )
   return sdk.packageHabitat(
     sdk.saveHabitat(session, skin),
@@ -45,6 +55,32 @@ async function pack(sdk, session, skin) {
   )
 }
 async function run([cmd, source, arg, ...extra]) {
+  if (cmd === 'create-plugin') {
+    if (!source || !arg || extra.length) throw Error(usage)
+    const { createPlugin } = await import('./plugin-create.mjs')
+    return createPlugin(source, arg)
+  }
+  if (cmd === 'check-plugin') {
+    if (!source || arg || extra.length) throw Error(usage)
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        fileURLToPath(new URL('./plugin-check.ts', import.meta.url)),
+        resolve(source),
+      ],
+      {
+        encoding: 'utf8',
+        cwd: fileURLToPath(new URL('..', import.meta.url)),
+        timeout: 45000,
+        maxBuffer: 2 * 1024 * 1024,
+      },
+    )
+    if (result.error) throw result.error
+    if (result.status !== 0) throw Error(result.stderr.trim() || `plugin check exited ${result.status}`)
+    return JSON.parse(result.stdout)
+  }
   if (
     !commands.includes(cmd) ||
     extra.length ||
@@ -59,19 +95,27 @@ async function run([cmd, source, arg, ...extra]) {
     return { ok: true, file: source }
   }
   const sdk = await import('../dist/composer.mjs')
-  if (cmd === 'describe')
+  if (cmd === 'describe') {
+    const schema = sdk.describeHabitat()
     return {
       protocol: 'forma.habitat/1',
       usage,
       commands,
-      inputs: ['HabitatSpec', 'forma.habitat/1', 'CSV file'],
-      examples: ['hello-world', 'personal-study', 'studio-ops', 'sprint-board', 'cafe-day'].map(
-        (id) => 'examples/habitat/' + id + '.json',
-      ),
-      skins: ['jiangnan-study', 'modern-studio'],
-      schema: sdk.describeHabitat(),
+      inputs: ['HabitatSpec', 'forma.habitat/1', 'CSV, TSV or Markdown file'],
+      examples: [
+        'hello-world',
+        'personal-study',
+        'studio-ops',
+        'sprint-board',
+        'cafe-day',
+        'focus-desk',
+      ].map((id) => 'examples/habitat/' + id + '.json'),
+      skins: schema.skins,
+      cameras: schema.cameras,
+      schema,
       offline: 'pack writes a single HTML document to stdout',
     }
+  }
   async function read() {
     return sdk.openHabitat(await input(source, sdk))
   }
@@ -107,7 +151,7 @@ async function run([cmd, source, arg, ...extra]) {
   const v = sdk.readHabitat(session.current)
   if (cmd === 'compile') return sdk.compileHabitat(v.spec)
   if (cmd === 'switch-skin') {
-    if (!['jiangnan-study', 'modern-studio'].includes(arg)) throw Error('未知皮肤')
+    if (!sdk.describeHabitat().skins.includes(arg)) throw Error('未知皮肤')
     return sdk.saveHabitat(session, arg)
   }
   if (cmd === 'diff-futures') return new sdk.FutureBranchController(session).inspect()

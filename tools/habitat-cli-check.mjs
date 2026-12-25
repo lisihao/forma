@@ -2,7 +2,7 @@
 /** Run after npm run build. Exercises the public CLI and saves one player for offline browser checks. */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { performance } from 'node:perf_hooks'
@@ -52,12 +52,16 @@ assert.deepEqual(info.commands, [
   'pack',
   'init',
   'serve',
+  'create-plugin',
+  'check-plugin',
 ])
-assert.deepEqual(info.skins, ['jiangnan-study', 'modern-studio'])
+assert.deepEqual(info.skins, info.schema.skins)
+assert.deepEqual(info.cameras, info.schema.cameras)
+assert.ok(info.skins.includes('jiangnan-study') && info.skins.includes('modern-studio'))
 assert.ok(info.schema?.json)
 
 const cases = []
-for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day']) {
+for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day', 'focus-desk']) {
   const source = `examples/habitat/${name}.json`
   const raw = await readFile(resolve(root, source), 'utf8')
   const spec = JSON.parse(raw)
@@ -89,7 +93,8 @@ for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day'])
   assert.deepEqual(inspected.tokens, { input: 0, output: 0 })
   assert.ok(Number.isFinite(inspected.ms) && inspected.ms >= 0)
 
-  const target = spec.meta.skin === 'jiangnan-study' ? 'modern-studio' : 'jiangnan-study'
+  const target = info.skins.find((skin) => skin !== spec.meta.skin)
+  assert.ok(target)
   const original = json(['switch-skin', source, spec.meta.skin]).value
   const switched = json(['switch-skin', '-', target], raw).value
   assert.equal(switched.format, 'forma.habitat/1')
@@ -102,8 +107,12 @@ for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day'])
   assert.deepEqual(roundTrip, original)
 
   const futures = json(['diff-futures', source]).value
-  assert.equal(futures.length, 2)
-  for (let i = 0; i < 2; i++) {
+  assert.equal(futures.length, spec.portals.length || 2)
+  for (const future of futures) {
+    assert.ok(typeof future.title === 'string' && future.title.length > 0)
+    assert.equal(future.budget, spec.meta.budget)
+  }
+  for (let i = 0; i < spec.portals.length; i++) {
     const choice = spec.portals[i]
     const edited = spec.ledger.map((row) =>
       row.id === choice.ledgerId ? { ...row, included: choice.included } : row,
@@ -156,6 +165,18 @@ for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day'])
   })
 }
 
+const pluginCases = []
+for (const entry of await readdir(resolve(root, 'plugins'), { withFileTypes: true })) {
+  if (!entry.isDirectory()) continue
+  try {
+    await readFile(resolve(root, 'plugins', entry.name, 'plugin.json'))
+  } catch (error) {
+    if (error.code === 'ENOENT') continue
+    throw error
+  }
+  pluginCases.push(json(['check-plugin', `plugins/${entry.name}`]).value)
+}
+
 const invalid = [
   [['unknown'], undefined],
   [['describe', 'examples/habitat/personal-study.json'], undefined],
@@ -173,6 +194,7 @@ console.log(
       ok: true,
       commands: info.commands,
       cases,
+      pluginCases,
       rejectedCases: invalid.length,
       offlineHtml: '.local/habitat/checks/cli.html',
       note: 'The exported file requires a separate offline browser test.',
