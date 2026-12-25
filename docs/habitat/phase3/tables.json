@@ -1,0 +1,135 @@
+{
+  "time": "2026-12-25T07:33:48.811Z",
+  "chrome": "159.0.8154.113",
+  "node": "v24.13.0",
+  "examples": {
+    "personal-study": {
+      "lines": 41,
+      "bytes": 6860609,
+      "spent": 11400,
+      "budget": 8000,
+      "over": 3400,
+      "unit": "¥"
+    },
+    "sprint-board": {
+      "lines": 40,
+      "bytes": 6860673,
+      "spent": 25,
+      "budget": 20,
+      "over": 5,
+      "unit": "点"
+    },
+    "cafe-day": {
+      "lines": 41,
+      "bytes": 6861155,
+      "spent": 1790,
+      "budget": 1600,
+      "over": 190,
+      "unit": "¥"
+    },
+    "studio-ops": {
+      "lines": 41,
+      "bytes": 6860735,
+      "spent": 55800,
+      "budget": 50000,
+      "over": 5800,
+      "unit": "¥"
+    }
+  },
+  "files": [
+    {
+      "name": "Sprint-Board",
+      "bytes": 6860673,
+      "estimate": 6860673,
+      "sha256": "acd123dae6aab5b0f1aa7d4e724aa9ec4a18b1be88004a2186f8e073cbf7f109",
+      "domain": "sprint-board",
+      "skin": "modern-studio",
+      "unit": "点",
+      "spent": 25,
+      "http": 0,
+      "models": 0
+    },
+    {
+      "name": "With-Rule",
+      "bytes": 6861049,
+      "estimate": 6861049,
+      "sha256": "42a4cd21d5527baee6ff39486e0903bab55b49384126bf7d7101742778ee8633",
+      "domain": "personal-study",
+      "skin": "jiangnan-study",
+      "unit": "¥",
+      "spent": 11400,
+      "http": 0,
+      "models": 0
+    },
+    {
+      "name": "desktop-csv",
+      "bytes": 6859336,
+      "estimate": 6859336,
+      "sha256": "1a3e27d8ef827509f19cc822256f2bc9b5b1c672b7d08ebd31bef477db70915c",
+      "domain": "table-project",
+      "skin": "modern-studio",
+      "unit": "min",
+      "spent": 82.45,
+      "http": 0,
+      "models": 0
+    },
+    {
+      "name": "phone-tsv",
+      "bytes": 6859359,
+      "estimate": 6859359,
+      "sha256": "99de1d8c7d6d51c7387d5def70b67536c8967cca45b5a86f725155f05afcec0e",
+      "domain": "table-project",
+      "skin": "modern-studio",
+      "unit": "升",
+      "spent": 7,
+      "http": 0,
+      "models": 0
+    }
+  ],
+  "imports": [
+    {
+      "name": "desktop-csv",
+      "unit": "min",
+      "totals": {
+        "spent": 82.45,
+        "budget": 80,
+        "income": 80,
+        "surplus": -2.45,
+        "pending": 1,
+        "completed": 0,
+        "totalTasks": 1,
+        "over": 2.45
+      },
+      "drawCalls": 22,
+      "requests": 0
+    },
+    {
+      "name": "phone-tsv",
+      "unit": "升",
+      "totals": {
+        "spent": 7,
+        "budget": 6.5,
+        "income": 6.5,
+        "surplus": -0.5,
+        "pending": 1,
+        "completed": 0,
+        "totalTasks": 1,
+        "over": 0.5
+      },
+      "drawCalls": 22,
+      "requests": 0
+    }
+  ],
+  "checks": [
+    "Sprint-Board export, byte estimate, offline workspace, tap, undo and skin",
+    "With-Rule export, byte estimate, offline workspace, tap, undo and skin",
+    "all four declarations, independent histories, warnings and environment bindings",
+    "strict UTF-8, stale file callback and editable mapping",
+    "desktop-csv export, byte estimate, offline workspace, tap, undo and skin",
+    "desktop-csv preview, malformed inputs, one undo, redo, mapping, rules and skin",
+    "file drop, auto threshold, undo, return to the exact original session",
+    "phone-tsv export, byte estimate, offline workspace, tap, undo and skin",
+    "phone-tsv preview, malformed inputs, one undo, redo, mapping, rules and skin"
+  ],
+  "errors": []
+}

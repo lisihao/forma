@@ -1,0 +1,333 @@
+{
+  "time": "2026-12-25T07:33:18.106Z",
+  "chrome": "159.0.8154.113",
+  "shots": {
+    "phase2-rain": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 22,
+        "triangles": 201445,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 1,
+        "frames": 2,
+        "idleRedraws": null,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 46.71633970489604,
+        "p5": 5.1102578076062635,
+        "p50": 44.0553762863534,
+        "p95": 159.41065288590605,
+        "S50": 31.098112428842192,
+        "S90": 76.79678789377154,
+        "darkA": 6.627860197080885,
+        "darkB": 6.651466458828846,
+        "hf50": 13.072234915508428,
+        "flat": 4.5,
+        "samples": {
+          "saturation": 323658,
+          "dark": 222893,
+          "tiles": 200
+        }
+      }
+    },
+    "phase2-portrait": {
+      "yaw": 0.32499993896484397,
+      "zoom": 1.7,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 21,
+        "triangles": 192037,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 1,
+        "frames": 4,
+        "idleRedraws": null,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 27.664528839704897,
+        "p5": 8.023817561521252,
+        "p50": 79.96483355704694,
+        "p95": 175.2188599105145,
+        "S50": 22.47557003257329,
+        "S90": 71.60594660076418,
+        "darkA": 5.8969063613021175,
+        "darkB": 6.815189568545738,
+        "hf50": 17.272595655066592,
+        "flat": 10,
+        "samples": {
+          "saturation": 401575,
+          "dark": 131993,
+          "tiles": 200
+        }
+      }
+    },
+    "phase2-desk": {
+      "yaw": -6.103515602262633e-8,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 20,
+        "triangles": 176125,
+        "shadowDraws": 0,
+        "totalCalls": 20,
+        "shadowUpdates": 1,
+        "frames": 7,
+        "idleRedraws": 7,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 44.769240442655935,
+        "p5": 14.83861167785235,
+        "p50": 42.37689217002238,
+        "p95": 105.86458912751677,
+        "S50": 66.70834287553464,
+        "S90": 89.1430355106801,
+        "darkA": 13.487321223816094,
+        "darkB": 12.412849929713193,
+        "hf50": 6.287206428770407,
+        "flat": 6.5,
+        "samples": {
+          "saturation": 364191,
+          "dark": 213603,
+          "tiles": 200
+        }
+      }
+    },
+    "phase2-sweep": {
+      "yaw": -1.2207031204525266e-7,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 22,
+        "triangles": 201445,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 1,
+        "frames": 8,
+        "idleRedraws": 6,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 29.19559020791415,
+        "p5": 8.598109351230416,
+        "p50": 76.68416666666667,
+        "p95": 178.8122803803132,
+        "S50": 21.985744980991228,
+        "S90": 80.46631650644606,
+        "darkA": 6.063526069720983,
+        "darkB": 7.846944717663791,
+        "hf50": 20.191280957338257,
+        "flat": 7.5,
+        "samples": {
+          "saturation": 400372,
+          "dark": 139298,
+          "tiles": 200
+        }
+      }
+    },
+    "phase2-window": {
+      "yaw": -1.2207031204525266e-7,
+      "zoom": 1.6199999999999999,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 22,
+        "triangles": 201445,
+        "shadowDraws": 0,
+        "totalCalls": 22,
+        "shadowUpdates": 1,
+        "frames": 9,
+        "idleRedraws": 5,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0,
+        "d40": 29.19559020791415,
+        "p5": 8.598109351230416,
+        "p50": 76.68416666666667,
+        "p95": 178.8122803803132,
+        "S50": 21.985744980991228,
+        "S90": 80.46631650644606,
+        "darkA": 6.063526069720983,
+        "darkB": 7.846944717663791,
+        "hf50": 20.191280957338257,
+        "flat": 7.5,
+        "samples": {
+          "saturation": 400372,
+          "dark": 139298,
+          "tiles": 200
+        }
+      }
+    },
+    "phase2-sun": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 21,
+        "triangles": 199397,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 3,
+        "frames": 98,
+        "idleRedraws": 61,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.00670690811535882,
+        "d40": 38.454476861167,
+        "p5": 6.83571071588367,
+        "p50": 58.73286152125284,
+        "p95": 184.58090143176736,
+        "S50": 41.05297559760956,
+        "S90": 85.51830586006378,
+        "darkA": 9.68470813701834,
+        "darkB": 8.285086690392065,
+        "hf50": 15.767935680340631,
+        "flat": 1,
+        "samples": {
+          "saturation": 349303,
+          "dark": 183474,
+          "tiles": 200
+        }
+      }
+    },
+    "phase2-modern": {
+      "yaw": 0,
+      "zoom": 1,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 21,
+        "triangles": 174604,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 4,
+        "frames": 100,
+        "idleRedraws": 34,
+        "dpr": 1,
+        "viewport": "1440 × 745",
+        "pixels": "1440 × 745",
+        "probes": 1,
+        "queued": false
+      },
+      "stats": {
+        "width": 960,
+        "height": 497,
+        "pixels": 477120,
+        "over": 0.0025150905432595573,
+        "d40": 5.795397384305835,
+        "p5": 36.35568123042529,
+        "p50": 121.77939395973152,
+        "p95": 217.5470821923937,
+        "S50": 26.242809030722466,
+        "S90": 88.3217066966765,
+        "darkA": 8.413372160960211,
+        "darkB": 10.055508740823381,
+        "hf50": 15.228136253318599,
+        "flat": 4.5,
+        "samples": {
+          "saturation": 462334,
+          "dark": 27651,
+          "tiles": 200
+        }
+      }
+    },
+    "phase2-face": {
+      "yaw": 0.32499993896484397,
+      "zoom": 1.7,
+      "metrics": {
+        "renderer": "WebGL2 · AgX · ASTC",
+        "drawCalls": 21,
+        "triangles": 192037,
+        "shadowDraws": 0,
+        "totalCalls": 21,
+        "shadowUpdates": 1,
+        "frames": 2,
+        "idleRedraws": null,
+        "dpr": 2,
+        "viewport": "1440 × 745",
+        "pixels": "2880 × 1490",
+        "probes": 1,
+        "queued": false
+      },
+      "clip": {
+        "x": 61,
+        "y": 129,
+        "width": 250,
+        "height": 300
+      },
+      "stats": {
+        "width": 500,
+        "height": 600,
+        "pixels": 300000,
+        "over": 0,
+        "d40": 35.81966666666667,
+        "p5": 4.381,
+        "p50": 88.084,
+        "p95": 165.298,
+        "S50": 22.093023255813954,
+        "S90": 58.99280575539569,
+        "darkA": 4.4652148517211545,
+        "darkB": 3.1041242319978437,
+        "hf50": 8.896837179456515,
+        "flat": 0,
+        "samples": {
+          "saturation": 219364,
+          "dark": 107459,
+          "tiles": 120
+        }
+      }
+    }
+  },
+  "idle": {}
+}
