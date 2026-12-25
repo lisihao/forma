@@ -87,17 +87,23 @@ export class FutureBranchController {
   constructor(origin: StudioSession) {
     this.origin = origin
     this.revision = origin.revision
-    const { spec, focus } = readHabitat(origin.current)
+    const { spec, focus, tasks } = readHabitat(origin.current)
+    const book = tasks[0]
     const choices = spec.portals.length
       ? spec.portals
       : [true, false].map((included) => ({
-          title: focus ? (included ? '计入' : '移出') + focus.name : '自定义方案',
+          title: focus
+            ? (included ? '计入' : '移出') + focus.name
+            : book
+              ? (included ? '待办' : '完成') + book.name
+              : '自定义方案',
           ledgerId: focus?.id,
           included,
         }))
     this.branches = choices.map((choice) => {
       const session = origin.fork()
       if (choice.ledgerId) includeEntry(session, choice.ledgerId, choice.included)
+      else if (book && book.done === choice.included) changeTask(session, book.id, !choice.included)
       return Object.freeze({ session, title: choice.title })
     })
     Object.freeze(this.branches)
@@ -111,8 +117,8 @@ export class FutureBranchController {
   close() {
     this.phase = 'closed'
   }
-  commit(index: number) {
-    const branch = this.branches[index]
+  private checkedBranch(index: number) {
+    const branch = index === 0 || index === 1 ? this.branches[index] : undefined
     if (
       !branch ||
       this.phase !== 'open' ||
@@ -121,7 +127,50 @@ export class FutureBranchController {
       this.origin.revision !== this.revision
     )
       throw Error('分叉点已变或未来已关闭，请重新对比')
-    const approval = this.origin.load(this.origin.begin(), branch.session.save())
+    return branch.session
+  }
+  /** Copy one object's live state into the other branch as a single undo step.
+   * Resolve by stable key, not instance order. Task coordinates in HabitatView
+   * are rounded for display, so take the exact pose from the workspace. */
+  transfer(from: number, key: string): boolean {
+    const source = this.checkedBranch(from)
+    const target = this.checkedBranch(1 - from)
+    if (typeof key !== 'string' || !/^(entry|task)\/[a-z][a-z0-9_]{0,23}$/.test(key))
+      throw Error('无效的跨门条目')
+    const [kind, id] = key.split('/')
+    const read = (session: StudioSession) => {
+      const view = readHabitat(session.current)
+      const value =
+        kind === 'entry'
+          ? view.ledger.find((x) => x.id === id)?.included
+          : view.tasks.find((x) => x.id === id)?.done
+      const obj = session.current.state.layout.objects.find((x) => x.key === key)
+      if (value === undefined || !obj) throw Error('未来中缺少该条目')
+      return { value, instance: obj.id, pose: obj.pose }
+    }
+    const item = read(source),
+      before = read(target)
+    const samePose = ({ pose }: typeof item) =>
+      kind === 'entry' ||
+      (item.pose.x === pose.x && item.pose.z === pose.z && item.pose.yaw === pose.yaw)
+    if (item.value === before.value && samePose(before)) return false
+
+    // Validate the whole edit before publishing either the flag or the pose.
+    const draft = target.fork()
+    if (item.value !== before.value) {
+      if (kind === 'entry') includeEntry(draft, id, item.value)
+      else changeTask(draft, id, item.value)
+    }
+    if (!samePose(before)) draft.apply({ op: 'move', id: before.instance, pose: { ...item.pose } })
+    const after = read(draft)
+    if (after.value !== item.value || !samePose(after)) throw Error('无法同步该条目')
+    const archive = draft.save()
+    target.adopt(target.load(target.begin(), archive))
+    return true
+  }
+  commit(index: number) {
+    const archive = this.checkedBranch(index).save()
+    const approval = this.origin.load(this.origin.begin(), archive)
     this.origin.adopt(approval)
     this.close()
   }
