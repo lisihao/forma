@@ -103,6 +103,10 @@ export function widgetSurface(
     visible(value: boolean) {
       for (const { group } of mounted.values()) if (group) group.visible = value
     },
+    capture(id: string) {
+      const lease = mounted.get(id)?.instance
+      return () => !!lease?.active && mounted.get(id)?.instance === lease
+    },
     pick(ray: THREE.Raycaster) {
       for (const [id, { instance }] of mounted) {
         const action = instance.call('pick', (widget) => widget.pick?.(ray))

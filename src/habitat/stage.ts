@@ -248,12 +248,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   const { assets, person, maps, stage } = await prepare()
   const { scene, camera, renderer } = stage
-  const exterior = createWeather(scene, stage.atmosphere),
-    tree = createPersimmonTree(17, assets.bark)
+  let exterior: ReturnType<typeof createWeather>
+  const tree = createPersimmonTree(17, assets.bark)
   const daylight = { center: new V(), radius: 2 }
   let actor: Mount<ActorInstance> | undefined, actorId: string | undefined
   const widgets = [0, 1].map((i) =>
-    widgetSurface(stage, (id, action) => hooks.widget(id, action, split ? i : undefined)),
+    widgetSurface(stage, (id, action) => hooks.widget(id, action, branches() ? i : undefined)),
   )
   tree.group.position.set(4.34, -0.22, -1.51)
   scene.add(tree.group)
@@ -271,7 +271,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   let speechEnd = 0,
     drag: Drag | undefined
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const originalShadow = exterior.sun.shadow
+  let originalShadow: ReturnType<typeof createWeather>['sun']['shadow']
   type Split = {
     rooms: [RoomState, RoomState]
     active: number
@@ -282,6 +282,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     motion: { kind: 'opening' | 'closing'; start: number; to: number; from: number } | { kind: 'open' }
   }
   let split: Split | undefined
+  // Adoption closes the fork immediately. During the visual collapse the
+  // expanding pane already belongs to the single session and its first layer.
+  const branches = () => (split?.motion.kind === 'closing' ? undefined : split)
+  const layerIndex = (pane: number) =>
+    split?.motion.kind === 'closing' ? Number(pane !== split.active) : pane
   type Angle = [yaw: number, elevation: number, zoom: number]
   const angle = (): Angle => [yaw, elevation, zoom]
   type Shot = { start: number; ms: number } & (
@@ -352,7 +357,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     points.pan = screen(room.pan, pane)
     points.desk = screen(new V(3.06, desk.top + 0.01, 3.09), pane)
     points.player = screen(new V(desk.x + 1.27, desk.top + 0.068, desk.z - 0.49), pane)
-    for (const [key, at] of widgets[index].centers()) points[key] = screen(at, pane)
+    for (const [key, at] of widgets[layerIndex(index)].centers()) points[key] = screen(at, pane)
     const head = actor?.call('head', (a) => a.head?.())
     if (head) points.host = screen(head, pane)
     return points
@@ -386,7 +391,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (!full) return
     exterior.sun.shadow = index ? split.otherShadow : originalShadow
     split.rail.place(camera, yaw, elevation, 1 - Math.abs(split.position))
-    widgets.forEach((layer, i) => layer.visible(index === i))
+    widgets.forEach((layer, i) => layer.visible(layerIndex(index) === i))
     applyRoom(split.rooms[index])
   }
   function finishSplit() {
@@ -472,6 +477,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (split && (split.motion.kind === 'closing' || switched)) finishSplit()
     if (switched) {
       world?.dispose()
+      // A world may retain its lighting references in an asynchronous callback.
+      // Give the next mount its own rig, including the shadow map and sky.
+      exterior?.dispose()
+      exterior = createWeather(scene, stage.atmosphere)
+      originalShadow = exterior.sun.shadow
       skin = style.id
       modern = false
       lightmap = undefined
@@ -491,7 +501,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
               if (!signal.aborted) stage.request()
             },
             lighting: exterior.lighting,
-            atmosphere: stage.atmosphere,
+            atmosphere:
+              stage.atmosphere &&
+              ((sun, mist) => {
+                if (!signal.aborted) stage.atmosphere?.(sun, mist)
+              }),
             furnish(options) {
               if (kit || signal.aborted) throw Error('World already furnished or detached')
               modern = options.modern
@@ -547,7 +561,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
             assets: person,
             camera,
             daylight,
-            error: hooks.error,
+            error(message) {
+              if (!signal.aborted) hooks.error(message)
+            },
           }),
         () => root.removeFromParent(),
       )
@@ -647,7 +663,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const room = split?.rooms[index] ?? single
     if (placed !== room) placeItems(room)
     point(x, y, index)
-    const picked = widgets[index].pick(ray)
+    const picked = widgets[layerIndex(index)].pick(ray)
     if (picked) return picked
     if (actor?.call('pick', (a) => a.pick?.(ray))) return 'host'
     if (!kit || !room.shown.size) return
@@ -716,7 +732,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     pick,
     hover: (key, mode) => hooks.hover(key, mode, hoverPane),
     canEdit: hooks.canEdit,
-    gestureOwner: hooks.gestureOwner,
+    gestureOwner(key) {
+      const sameSession = hooks.gestureOwner()
+      if (!key?.startsWith('widget:')) return sameSession
+      const sameMount = widgets[layerIndex(split?.active ?? 0)].capture(key.split(':')[1])
+      const pressedWorld = world
+      return () => sameSession() && sameMount() && world === pressedWorld
+    },
     orbit(dx, dy) {
       orbit(yaw - dx * 0.005, elevation + dy * 0.004, zoom)
     },
@@ -751,7 +773,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       try {
         if (key.startsWith('widget:')) {
           const [, id, action] = key.split(':')
-          if (!moved) hooks.widget(id, action, split?.active)
+          if (!moved) hooks.widget(id, action, branches()?.active)
           return
         }
         const index = indexAt(x, y)
@@ -887,7 +909,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       for (const map of maps.values()) map.dispose()
       tree.dispose()
       loader.dispose()
-      exterior.dispose()
+      exterior?.dispose()
       assets.dispose()
       stage.dispose()
     },

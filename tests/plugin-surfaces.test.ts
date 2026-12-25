@@ -67,11 +67,17 @@ test('actual widget surface detaches failed roots and rejects stale dispatch aft
       ['mount', 'update', 'dispose'],
     )
     const stale = dispatch
+    const ownsPress = surface.capture('good')
+    assert.ok(ownsPress())
     dispatch()
     surface.sync(view, session.fork())
+    assert.equal(ownsPress(), false)
+    const ownsReplacement = surface.capture('good')
+    assert.ok(ownsReplacement())
     stale()
     dispatch()
     assert.ok(plugins.disable(plugin.id))
+    assert.equal(ownsReplacement(), false)
     dispatch()
     assert.equal(scene.children.length, 0)
     assert.deepEqual(events, ['updated', 'good tap', 'updated', 'good tap'])

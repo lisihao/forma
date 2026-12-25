@@ -191,6 +191,55 @@ async function composeFromInspector(p) {
     undoRedo: true,
   }
 }
+async function checkReplacedPress(p) {
+  const initial = await state(p)
+  const position = initial.stage.coords['widget/focus']
+  const box = await p.locator('#scene').boundingBox()
+  await p.mouse.move(box.x + position.x, box.y + position.y)
+  await p.mouse.down()
+  const toggle = p.locator('[data-toggle="widget-focus-dial"]')
+  for (const value of ['false', 'true']) {
+    await toggle.focus()
+    await p.keyboard.press('Space')
+    await ready(p)
+    assert.equal(await toggle.getAttribute('aria-checked'), value)
+  }
+  await p.mouse.up()
+  await ready(p)
+  const final = await state(p)
+  assert.equal(final.revision, initial.revision, 'the replaced widget still owned the old press')
+  assert.deepEqual(final.archive, initial.archive)
+}
+
+async function checkClosingPanes(p) {
+  for (const index of [0, 1]) {
+    const initial = await state(p)
+    await p.click('#compare')
+    await ready(p)
+    await p.click('[data-adopt="' + index + '"]')
+    // Sample a real, moving aperture. No synthetic time or direct state writes.
+    await p.waitForTimeout(36)
+    const target = await p.evaluate((i) => {
+      const { stage, revision } = window.__habitat
+      const bounds = document.querySelector('#scene').getBoundingClientRect()
+      const pane = stage.portals?.panes[i]
+      const dial = pane?.coords['widget/focus']
+      if (!dial?.visible || stage.portals.phase !== 'closing') return
+      return { x: bounds.left + dial.x, y: bounds.top + dial.y, revision }
+    }, index)
+    assert.ok(target, 'the expanding pane lost its widget')
+    await p.mouse.click(target.x, target.y)
+    await ready(p)
+    const edited = await state(p)
+    assert.equal(edited.revision, target.revision + 1, 'the closing pane dropped the click')
+    assert.equal(edited.spec.widgets[0].config.minutes, 45)
+    await p.click('#undo')
+    await p.click('#undo')
+    await ready(p)
+    assert.deepEqual((await state(p)).archive, initial.archive)
+  }
+}
+
 async function run(mode) {
   const mobile = mode === 'phone-file'
   const portable = mode !== 'production'
@@ -343,6 +392,7 @@ async function run(mode) {
     assert.equal(clips, 0)
     if (portable) await capture(p, mobile ? 'phone-plugins' : 'plugins-inspector')
     const handles = await checkHandles(p, mobile ? 3 : 4)
+    if (mode === 'desktop-file') await checkReplacedPress(p)
     await toggle(p, 'model-openai-compat')
     assert.equal((await state(p)).plugins.find((p) => p.id === 'model-openai-compat').enabled, false)
     await toggle(p, 'model-openai-compat')
@@ -353,6 +403,10 @@ async function run(mode) {
     await p.click('#law')
     if (portable) assert.deepEqual(await p.locator('#channel option').allTextContents(), ['离线规则'])
     await p.click('#close')
+    if (mode === 'desktop-file') {
+      await checkClosingPanes(p)
+      report.ownership = { stalePressRejected: true, closingPaneClicks: ['left', 'right'] }
+    }
     const final = await state(p)
     assert.deepEqual(final.pluginErrors, [])
     assert.equal(final.bill.calls, 0)

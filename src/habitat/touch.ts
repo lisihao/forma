@@ -2,7 +2,7 @@ type Hook = {
   pick: (x: number, y: number, press?: boolean) => string | undefined
   hover: (key?: string, mode?: 'focus' | 'peek') => void
   canEdit: () => boolean
-  gestureOwner?: () => () => boolean
+  gestureOwner?: (key?: string) => () => boolean
   orbit: (dx: number, dy: number) => void
   zoom: (factor: number) => void
   drag: (key: string, x: number, y: number) => void
@@ -64,7 +64,7 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
         key,
         x: e.clientX,
         y: e.clientY,
-        current: h.gestureOwner?.(),
+        current: h.gestureOwner?.(key),
       }
       canvas.style.cursor = 'grabbing'
       if (e.pointerType !== 'touch') h.hover(key)
