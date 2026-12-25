@@ -1,206 +1,262 @@
 # Forma · 赋形
 
-> **让意图成形，让世界可用。**
->
+> **让意图成形，让世界可用。**  
 > *Give intent form. Make the world interactive.*
+>
+> **Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.**  
+> *Built by AI once. Verifiable forever. Zero tokens to live in.*
 
-**3D video game is app.** 写下你想做的事，Forma 把数据、物件和操作组合成能直接使用的三维应用。你可以拖动物件改变数值、在空间里看见约束，也可以现场增加一条原来没有的计算关系。先看预览，再决定是否采用。
+[![CI](https://github.com/lisihao/forma/actions/workflows/ci.yml/badge.svg)](https://github.com/lisihao/forma/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-1d6f5c.svg)](LICENSE)
+[![Node >= 22.14](https://img.shields.io/badge/Node-%3E%3D22.14-3c873a.svg)](package.json)
 
-[活体故居与验收图](docs/habitat.md) · [看 62 秒空间应用实录](docs/spatial-studio.mp4) · [摄影棚与商品试摆](docs/spatial-models.md) · [新题结果与成本](docs/spatial-results.md) · [客厅生成](docs/world-studio.mp4) · [室外配载](docs/field-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [A1–A5 记录](docs/studio-validation.md)
+[核心愿景](#为什么需要-forma) · [活体故居演示](#46-行声明造出一座活体数字故居) · [技术架构](#技术架构) · [实测进展](#当前实测进展与边界) · [四阶段路线图](#路线图) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
 
-## FORMA 的五个核心要素
+![相机移出铜秤后，江南书房雨停天晴，窗外柿树低枝亮起一颗红柿子](docs/habitat/sun.png)
 
-**Fields · Objects · Rules · Motion · Agents**
+---
 
-Forma 取「赋形」之意，给人的意图一个看得见、能操作的空间形态。五个字母分别代表框架的五个核心要素。
+## 为什么需要 Forma
 
-| 字母 | 含义 | 在空间应用中做什么 |
-| --- | --- | --- |
-| **F** | **Fields · 场** | 用符号距离场（SDF）描述物体表面和空间边界，用密度场描述物质在空间中的分布。 |
-| **O** | **Objects · 物件** | 让物件承载数据与应用功能。沙发有价格和尺寸，货箱有重量和卸货批次。 |
-| **R** | **Rules · 规则** | 把物理约束和业务逻辑变成可执行、可验证的规则，例如检查通道是否被挡住。 |
-| **M** | **Motion · 动作** | 让自然动作成为应用操作。拿起货箱换个位置，两排的载重随之更新。 |
-| **A** | **Agents · 智能体** | 理解用户意图，复用已有代码与资产，按需生成或修改应用。 |
+**为什么到了今天，人类每天还要活在 1973 年施乐帕克研究中心（Xerox PARC）发明的“二维纸片隐喻”里？**
 
-这五个要素定义了 Forma 的长期方向。当前原型支持在已有能力范围内组合场景和行为，详见[架构与实现](docs/architecture.md)。
+窗口、文件夹、列表、勾选框、下拉菜单——这套范式诞生于硬件连一个三维球体都画不出来的年代。人类大脑进化了一亿年，天生擅长**空间记忆宫殿、物理重量、光影情绪、声音氛围与面对面交谈**，但现代软件把我们的人生切碎关进了 47 个彼此孤立的扁平矩形框里。
 
-![同一份应用描述生成有进深的房间、可拆沙发、价格标签、导购和通道检查。](docs/world-room-pbr.jpg)
+**Forma 的信念很简单：3D Game is App.**  
+但我们拒绝两种死胡同：
+- **不做“只有画面、不能算账”的纯视频世界模型**——画素流无法承载精准的物件身份、预算拦截、撤销重做与离线严肃业务；
+- **不做“越改越崩、疯狂烧 Token”的一次性 Vibe Coding**——每次改规则都要云端大模型重写几千行面条代码，高成本且充满幻觉。
 
-## 先试一间会计算的摄影棚
+**Forma 的解法是「确定性空间事务运行时 + 可验证低 Token AI 编排」**：AI 只做创世者与立法者，把自然语言、表格和声明编译成**受宿主数学与算例校验的可执行空间应用**；一旦采用，后续所有点击、拖拽、算账、换世与撤销全部在本地 **0 Token、低 GPU 开销、断网可运行**。
 
-安装 Node.js 22.14 或更高版本，安装仓库依赖并启动本机服务。已解压 SDK 体验包的用户可直接运行 `node start.mjs`。使用 `node start.mjs --offline` 可跳过本机模型的准备工作。
+---
+
+## FORMA 五大核心要素
+
+| 字母 | 含义 | 在 Forma 中承担的职责 |
+| :-: | :--- | :--- |
+| **F** | **Fields · 场** | 用有符号距离场（SDF）与空间场表达几何边界、通道净空、遮挡与物理环境响应。 |
+| **O** | **Objects · 物件** | 物件即应用本体：铜秤筹码承载金额，线装书承载待办与标签关联，可拆沙发靠垫保留独立身份与整体计价。 |
+| **R** | **Rules · 规则** | 统一有界表达式编译器 + 独立算例防幻觉验算，将预算、通道、物理约束与天气/环境反馈变成可证伪的可执行法则。 |
+| **M** | **Motion · 动作** | 拖拽、放上秤盘、移近连线、归架、试坐等自然动作直接驱动原子事务，步步可预览、可撤销、可重放。 |
+| **A** | **Agents · 智能体** | 强 Coding Agent 负责跨领域构建与世界编译；本机小模型（~500–1,200 token）负责使用中现场立规矩与局部修补。 |
+
+---
+
+## 46 行声明，造出一座「活体数字故居」
+
+在传统前端里，做一个带 3D 场景、物理倾斜铜秤、2D/3D 双向同步表格、自然语言立规矩、平行未来对比、一键换肤、撤销重做和离线单文件导出的应用，通常需要数千行散落胶水代码。
+
+在 Forma 里，开发者或 AI 只需编写一份 **46 行** 的声明（[personal-study.json](examples/habitat/personal-study.json)）：**0 行渲染循环、0 行 Raycaster 拾取代码、0 行撤销栈、0 行 2D 表格同步胶水。**
+
+```json
+{
+  "meta": {
+    "id": "personal-study",
+    "title": "个人月度账本",
+    "skin": "jiangnan-study",
+    "currency": "CNY",
+    "budget": 8000,
+    "monthlyIncome": 12000
+  },
+  "ledger": [
+    {"id":"rent","name":"房租","amount":3200,"included":true,"category":"居住"},
+    {"id":"food","name":"日常餐食","amount":1050,"included":true,"category":"餐饮"},
+    {"id":"travel","name":"通勤","amount":350,"included":true,"category":"出行"},
+    {"id":"camera","name":"复古胶片相机","amount":6800,"included":true,"category":"爱好"}
+  ],
+  "tasks": [
+    {"id":"edit","name":"校对书稿","urgency":3,"done":false,"tags":["出版"]},
+    {"id":"cover","name":"绘制封面","urgency":2,"done":false,"tags":["出版"]},
+    {"id":"print","name":"冲洗照片","urgency":1,"done":false,"tags":["影像"]},
+    {"id":"post","name":"寄送样片","urgency":2,"done":false,"tags":["影像"]}
+  ],
+  "envBindings": [
+    {"id":"balance","title":"收支天平","when":"budget > 0","target":"scaleTilt","value":"max(-0.28,min(0.28,(spent / budget - 1) * 0.6))","unit":"rad"},
+    {"id":"lamp","title":"超支警示","when":"over > 0","target":"lampGlow","value":"1"}
+  ],
+  "portals": [
+    {"title":"留下相机","ledgerId":"camera","included":true},
+    {"title":"退回相机","ledgerId":"camera","included":false}
+  ]
+}
+```
+
+### 五大断层能力实拍（全部真实运行截图，非概念渲染）
+
+| 1. 雨天超支 · 铜秤压斜 & 管家预警 | 2. 一键换世 · 现代极简画室（0 字节数据丢失） |
+| :---: | :---: |
+| ![雨天超支，复古相机压斜铜秤，桌面红光预警，林岚提示超支](docs/habitat/rain.png) | ![一键换世到现代极简画室，账本、书册关联与柿子树状态 0 字节丢失](docs/habitat/modern.png) |
+| **3. 手机竖屏 `390×844` · 稳态 21 Draw Calls** | **4. 内置开发者透视台 · 热改声明 & 实时 GPU 监控** |
+| ![手机 390x844 竖屏活体故居](docs/habitat/phone.png) | ![手机端开发者透视台，实时查看 48 行源码与 21 Draw Calls、0 静止重绘](docs/habitat/phone-inspector.png) |
+
+- **吞噬 2D 表格**：点击「表格」直接编辑或粘贴 CSV 账单/待办，点「赋形」回到 3D 书房，2D 与 3D 共用同一份 `Workspace` 实时同步（[table.png](docs/habitat/table.png)）。
+- **现实即代码（现场立规矩）**：对书房说「*月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子*」——Apple 本机小模型仅耗 **530 入 / 69 出 token**（也支持 0 token 离线规则），宿主用 3 组独立算例防幻觉验算后采纳（[apple.png](docs/habitat/apple.png)）；拖下相机木牌，雨声渐歇、暖阳透过木格窗洒满案头、窗外低枝亮出红柿子，**后续所有操作 0 token**。
+- **平行未来对比**：一键分叉出两个真实可操作的 `Workspace` 未来（「留下相机」vs「退回相机」），自由穿行试验后点击「就活在这个未来」原子提交，一步撤销（[futures.png](docs/habitat/futures.png)）。
+- **零渲染代码跨领域复用**：同一运行时直接切换至 43 行的[工作室季度经费与里程碑声明](examples/habitat/studio-ops.json)，0 行渲染代码修改。
+- **离线永生导出**：一键导出独立 HTML，在断网 `file://` 下双击打开，0 HTTP 请求、0 模型请求，账目、规则、皮肤切换与撤销重做全部活着。
+
+详见[活体故居完整开发指南与实测记录](docs/habitat.md)。
+
+---
+
+## 技术架构
+
+Forma 采用**「编译期声明与校验」与「运行期零 Token 确定性执行」彻底解耦**的分层设计：
+
+```mermaid
+flowchart TB
+  subgraph IN["输入与创作层（自然语言 / 2D 表格 / 极简声明）"]
+    U["用户自然语言 / CSV 表格"]
+    D["开发者 / Coding Agent\n(< 100 行 HabitatSpec / SceneScript)"]
+  end
+
+  subgraph AI["可验证编译与防幻觉门禁"]
+    M["本机小模型（Apple Foundation Models）\n或离线确定性规则"]
+    V["Schema 校验 · 量纲检查\n独立算例反证 · 预览确认"]
+  end
+
+  subgraph CORE["唯一状态与事务主干（0 Token 本地运行）"]
+    W["StudioSession + Workspace\n不可变版本化状态 · 原子提交 · 撤销/重做\n平行未来分支 · 表达式与约束引擎"]
+  end
+
+  subgraph PROJ["多态投影层（数据与表现完全解耦）"]
+    R3D["单画布 WebGL 2（AgX + PMREM）\n静态合批 · 脏标阴影 · 静止 0 重绘\n原生预留 UV2 Lightmap 接口"]
+    R2D["同源 2D 表格 / 货位图\nLive Dev Inspector"]
+    SKIN["WorldSkin 世界皮肤\n（江南书房 ⇄ 现代画室 · 0 字节状态耦合）"]
+    AUD["Web Audio 空间环境音\n（雨声 / 鸟鸣 / 落桌拟音）"]
+    CLI["无头 Node CLI &\n离线单文件 HTML 打包"]
+  end
+
+  U --> M
+  D --> V
+  M --> V
+  V -->|预览 → 用户采纳| W
+  W --> R3D
+  W --> R2D
+  W --> AUD
+  W --> CLI
+  SKIN -.热切换外观.-> R3D
+  SKIN -.热切换音景.-> AUD
+  R3D -->|拖拽 / 点击 / 归架| W
+  R2D -->|表格编辑 / CSV 导入| W
+```
+
+### 面向手机与生产环境的 5 条工程铁律
+1. **单画布 WebGL 2 + 极低 GPU 调用**：静态几何合批将稳态压至 **21 Draw Calls**；阴影按脏标更新（纯环视新增阴影更新 **0 次**）；过渡动画收敛后立即停帧（静置 1 秒新增绘制 **0 次**），为移动端低能耗铺路。
+2. **宿主不信任 AI，算例与量纲兜底**：AI 永远只输出受限结构化草案，无权执行任意脚本或联网写外部服务；公式与规则必须通过全仓唯一的[有界表达式编译器](src/engine/expression.ts)与独立算例验算，预览确认后方能进入 `Workspace`。
+3. **资产、身份、承托与计价分离**：支持静态 glTF/GLB 导入（含线性空间 PBR 贴图与第二套纹理坐标 `TEXCOORD_1` / Lightmap 槽位）、部件稳定身份与跨版本替换；拆下沙发靠垫或挪动物件不破坏商品归属与计价。
+4. **视觉皮肤与业务状态零耦合**：`WorldSkin` 仅保存在外层信封；实测「江南书房 ⇄ 现代画室」切换前后，6,188 字节 `Workspace` 业务快照逐字节差异为 **0**。
+5. **诚实度量、拒绝自嗨**：所有基准严格区分冻结盲测首跑与迭代回归，如实公布失败用例、包体短板、未测项（如实体手机功耗与真人样本为 0）。
+
+深入设计见[架构文档](docs/architecture.md)与[空间 SDK 指南](docs/spatial-sdk.md)。
+
+---
+
+## 更多已验证的多领域空间应用（同一套运行时）
+
+除「活体故居」外，仓库已用同一套核心运行时验证了另外 3 类差异巨大的真实空间领域：
+
+| 领域演示 | 实拍预览 | 验证的核心能力 | 详细报告 |
+| :--- | :---: | :--- | :--- |
+| **日光摄影棚 & 空间建模**<br>`studio.html?optics` | ![日光摄影棚功率优化](docs/spatial-lighting.jpg) | 依据三维真实距离实时推导光照约束、多目标功率优化（80W+20W ↔ 55W+55W）、标定失效自动拦截与从网页引入商品试摆 | [spatial-models.md](docs/spatial-models.md)<br>[spatial-results.md](docs/spatial-results.md) |
+| **自然语言生成客厅**<br>`studio.html?world&fresh` | ![自然语言生成阳光客厅](docs/world-room-pbr.jpg) | 一段话经 Apple 本机模型（1,213 入 / 184 出 token）生成真 3D 房间 + 13 部件可拆 PBR 沙发 + GNM 导购林岚 + 预算拦截 + 现场自动修正错式 | [world-validation.md](docs/world-validation.md)<br>[实录 MP4](docs/world-studio.mp4) |
+| **室外货船 / 音乐节配载**<br>`field.html?fresh` | ![室外货船甲板配载](docs/field-deck.jpg) | 同一份货单 3D 甲板 ↔ 2D 分层货位图实时同步；不改产品代码换 854 字节音乐节清单（518 入 / 61 出 token）切 3 列 3 层堆场 | [field-study.md](docs/field-study.md)<br>[field-sdk.md](docs/field-sdk.md) |
+
+---
+
+## 当前实测进展与边界
+
+所有数据实测于 Apple M4（16 GB）、macOS 27.2、Chrome 159、Node.js 24、Rust 1.99，对应提交 `4e632f2`（[CI 全绿记录](https://github.com/lisihao/forma/actions)）。
+
+| 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
+| :--- | :--- | :--- |
+| **自动化验证** | TypeScript 测试 **612/612**（含浏览器可选项 0 跳过）、Rust 渲染器 **46/46**、生产构建与 GitHub CI 全绿 | 实体手机真机帧率/功耗与跨品牌 GPU 矩阵尚未覆盖 |
+| **手机低 GPU 调用** | 活体故居桌面/390×844 竖屏稳态 **21 Draw Calls**；纯环视阴影更新 **0 次**；过渡收敛后静置 1 秒重绘 **0 次** | 手机数据目前来自桌面 Chrome 触屏模拟，未采实体机整机功耗 |
+| **低 Token 现场立法** | 活体故居 Apple 本机模型 **530 入 / 69 出 token**（3.37s），离线规则 **3.21 ms**，采用后交互 **0 token** | 复杂开放域首跑泛化仍有误解/漏项（室内首测 4/6、2/6；配载首测 5/8），需配合预览核对 |
+| **声明复用度** | 活体故居「个人月账（46 行）」与「工作室季账（43 行）」0 渲染改动共用同一运行时；换世快照 **0 字节差异** | 跨出既有原型组件的新造型仍需补充资产与通用空间组件库 |
+| **离线永生包** | 导出单文件 HTML 断网 `file://` 打开 **0 HTTP、0 模型请求**，全部交互与撤销可用 | 当前含规则离线包约 **13.3 MB**（人物纹理仍为 PNG），正在 Phase 2 压缩至 **≤ 8 MB** |
+| **2D vs 3D 效率** | 已跑通屏幕代理双视图对照并修正 3D 初始遮挡（6/48 → 0） | **真人用户对照样本目前为 0**，3D 在何种任务上效率领先 2D 仍需真人实证 |
+
+---
+
+## 路线图
+
+- [x] **Phase 1 · 活体故居骨架与 T0 声明式开发能力**：`< 50 行` 声明驱动全应用、Live Dev Inspector、双领域零渲染改动切换、2D/3D 双向表格、铜秤/线装书/柿子树/管家联动、现场立规矩与独立算例验算、平行未来分支、一键换世、离线导出、稳态 21 Draw Calls 与静止 0 重绘。
+- [ ] **Phase 2 · 电影级画质跃迁 & 离线包 ≤ 8 MB 瘦身（进行中）**：江南院落建筑细节升级（粉墙黛瓦/青石地坪）、可选外部 **Blender Sidecar（独立进程隔离 GPLv3）Cycles Metal 烘焙 2K UV2 Lightmap**、人物与几何压缩（WebP/KTX2 + meshopt）将单文件离线包压至 **≤ 8 MB**、真实 CC0 空间环境录音替换。
+- [ ] **Phase 3 · 空间传送门 & 多模态世界吞噬 & 移动端深化**：房间内真 3D 平行宇宙传送门镜框（跨门拖物合并）、图片/视频/旧 2D App 截图多模态翻建与 3D 重建适配器、按手机实测数据推进 GPU 蒙皮与真机功耗剖析。
+- [ ] **Phase 4 · 90 秒标杆实录 & 真人任务对照 & 核心收敛**：一镜到底 90 秒核弹级演示、小样本真人 2D/3D 任务对照、收敛统一对外 SDK 与 `.forma` 开放格式规范。
+
+---
+
+## 3 分钟上手
+
+需要 Node.js 22.14 或更高版本。
 
 ```sh
+git clone https://github.com/lisihao/forma.git
+cd forma
 npm ci
 npm run build
 npm start
 ```
 
-打开[日光摄影棚](http://127.0.0.1:5350/studio.html?optics)。两盏灯，目标补光 460 lx。点“求最低总功率”，确认 80 W 和 20 W。再点“换目标”，选择最高单项，重新求解得到 55 W 和 55 W。撤销两次，把主灯拖近展品，再试总功率。模型按实际三维距离计算，数值仅用于演示。
-
-![把灯架移近展品后，同一个补光目标只需 65 W](docs/spatial-lighting.jpg)
-
-要看[现场建模](http://127.0.0.1:5350/studio.html?optics&blank)，点击“建立模型”。本机模型可以起草目标，框架用标定数据推导约束，再用另一组数据核对。没有本机模型也能从标定推导。点右上角“文件与开发工具”中的“从网页布置房间”，可将页面里的商品变成能调整部件和加入购物篮的物件。
-
-摄影棚、[配发点](examples/spatial-trial/A.json)和[维修间](examples/spatial-trial/Z.json)都使用同一份创作台。新应用用声明定义物件、数值关系与允许的操作。[独立试用记录](docs/spatial-results.md)区分首次失败和修复后复测。自由口语直接写整套公式仍不可靠。
-
-## 把月账变成一间书房
-
-打开[活体故居](http://127.0.0.1:5350/habitat.html)，在“表格”里改账，点“赋形”回到桌前。点“立规矩”，验算并采纳默认句子，再把相机木牌拖下铜秤。结余从 600 元变成 7,400 元，窗外转晴，柿树多结一颗果子。点击左上角账本名称可切换到[季度经费示例](examples/habitat/studio-ops.json)。[开发指南和实测记录](docs/habitat.md)包含两份声明、CLI、离线导出与手机视口数据。
-
-## 用一段话生成客厅
-
-打开[客厅回放](http://127.0.0.1:5350/studio.html?world&fresh)可直接操作，启动时不调用模型。要看现场生成，在[空间创作台](http://127.0.0.1:5350/studio.html)选“本机模型”，输入这段话。在支持 Apple Foundation Models 的 Mac 上完成过实测。
-
-> 做一个阳光客厅，房间 5.6 米宽 3.4 米深，放一件可拆靠垫的亚麻三人沙发 6800 元、一张橡木茶几 1800 元，预算 8000 元，超过预算拒绝加入购物篮，加一位导购林岚在旁边，点击家具可切换选中，每 5 秒检查一次通道通畅并记录状态。
-
-1. 对照原文核对物件、价格和行为。点「核对空间」可以在本机修正草案。确认后采用，打开「生成记录」查看模型回复、token 和框架编译用时。
-2. 点沙发价格并放入购物篮，再加茶几。合计 8,600 元超出预算，购物篮保持原来的 6,800 元。拖出靠垫，商品依然只计一次。
-3. 把茶几拖进右侧通道。红色提示和林岚的答复会随布局变化。点「一键整理通道」，撤销，再重做。请林岚试坐。打开「新工具」，用[独立算例](examples/readout.json)核验人均费用，再把含新工具的应用导出为离线 HTML。
-
-![拖动靠垫后，沙发计价主体保持不变。](docs/world-sofa-closeup.jpg)
-
-模型可从七种资产类型中选取一到八件，房间与摆放由框架构建，网格和人物已预制。模型仍可能漏项或把价格配错。查看[两组新题的首测与回归](docs/world-validation.md)。
-
-## 把最后两箱装上船
-
-打开[配载工作台](http://127.0.0.1:5350/field.html?fresh)。把 8 吨饮料和 6 吨瓷器拖上甲板，避免先卸的货被压住，让左右两排重量相差不超过 2 吨。切到二维检查每一层，再导出配载单。它只做本地规则模拟，不可用于实际装运。
-
-![直接在甲板上搬货，使用同一份配载单核验规则](docs/field-deck.jpg)
-
-模型只收需求文字，库存留在工作台。可重新设置场地、格数、层数、重量和取用规则。第一轮封存题有 5/8 道正题完全符合预期。沿用这套能力换成[音乐节器材清单](examples/field/festival/inventory.json)，实测一次 518 入、61 出，约 2.40 秒到预览。应用开发成本、这次复用的边界和[二维与三维对照](docs/field-study.md)分开记录。[开发接口](docs/field-sdk.md)中有直接运行的命令。
-
-## 不调用模型也可以试用
-
-回到[空间创作台](http://127.0.0.1:5350/studio.html)，选择“本地规则”，输入下面这段话。
-
-> 做一个野餐选购空间。面包15元、果汁8元、奶酪22元，每样可选一份，预算40元，实时显示总价和是否超预算，初始未选。
-
-1. 采用预览。点面包和奶酪，合计 37 元。加上果汁后可以试选，界面提示超预算 5 元。
-2. 输入“总价不能超过40元”前，先移除果汁。采用新的上限后再加果汁，这一次整笔修改被拒绝。检查金额与已选物件，撤销后恢复提醒模式。
-3. 打开生成记录，核对模型给了什么、框架纠正了什么、用了多少 token。打开文件菜单，导出独立应用。离线 HTML 内含场景、动作、当前状态与渲染器。
-
-## 换一份数据，还是同一套运行时
-
-| 想试什么 | 从哪里开始 | 怎么判断 |
-| --- | --- | --- |
-| 把物件当作输入 | [混水实验](examples/studio/mixing.json) · [版画工作室](examples/studio/print-5.json) | 在创作台打开声明。调整水量或作品数量，观察派生仪表和约束，再改变假设并重新求解。 |
-| 把现成模型做成有行为的商品 | [资产装配](http://127.0.0.1:5350/objects.html) · [GLB 子集](docs/asset-import.md) | 将甲的音箱移到乙，移动乙。音箱随乙走，价格仍归甲。再预演换版、撤销和重做。 |
-| 把表达式变成新工具 | [创作台指南](docs/studio.md) · [独立算例](docs/formula-examples.md) | 给出一句计算需求和独立算例，检查原式、试算和拒绝原因。 |
-| 把网站商品带进房间 | [客厅](http://127.0.0.1:5350/home.html) · [客厅实录](https://raw.githubusercontent.com/lisihao/forma/main/docs/home-demo.mp4) | 核对商品覆盖、预算和占地，问导购哪里挡路，在本地篮核价。 |
-
-![用同一个实验声明重新求解，调整容器初温后，最优热水和冷水分别为 2 kg 和 4 kg。](docs/studio-mix-updated.jpg)
-
-这里验证的是概念原型。程序化微缩模型、SDF 家具、照片投影和骨骼网格各有用途。自然语言、模型导入和求解都有明确边界。对未见口语请求的首测表现、修复后回归结果及用户研究缺口，见[验收记录](docs/studio-validation.md)。
-
-## A5 在客厅里试摆
-
-![客厅中的沙发、人物、价格和通道](docs/home.jpg)
-
-运行下方启动命令，打开[客厅](http://127.0.0.1:5350/home.html)。默认使用 10 款宜家中国商品的本地快照。也可以点“宜家中国”读取一个公开商品页，或从其他网站粘贴带商品结构化数据的 HTML。点房间名可换成自己的空房照片。设置实测尺寸、核对墙线，确认后开始试摆。
-
-1. 拖动沙发，观察越过通道的部分变红。点“挡住通道”试试再留 10 厘米。每次建议先显示预览。长按靠垫，把它放到地上或另一张沙发，整件商品只计一次。
-2. 把林岚拖到沙发上。她会寻找完整坐垫、绕开家具、转身坐下。把她拖回空地，她会先站起再走过去。点击姓名可看[人物近景](docs/home-guide.jpg)，左右拖动视角，观察讲解时的表情。人物使用 [Google GNM Body 的离线衍生网格](docs/home-assets.md)，姿态、交互与渲染由本机完成。
-3. 点“新工具”，要求“每次移动家具后，如果通道通畅，把最近三个不同布局保存在墙上，点击可恢复”。查看草案，安装后拖动沙发三次，再点墙上的缩影。已安装的程序在本地处理这些动作。
-4. 选“重放一次算错的模型草案”。小模型把运费算了三份。框架只用原有数字和运算符，找到了通过三组独立算例的写法。核对后把它装到房间，清单变化时人均金额跟着变。
-
-| 试坐时核对坐面高度 | 拖入通道时检查侵入 |
-| --- | --- |
-| ![导购在选定的坐面上试坐](docs/home-sit.jpg) | ![红色标出发生通道冲突的范围](docs/home-aisle.jpg) |
-
-打开[空间应用开发台](http://127.0.0.1:5350/workshop.html)，试试工位、双测点和厘米级展板。它们使用同一套拾取、测量、约束、状态与恢复接口。开发者也可以用 `node tools/space.mjs new` 创建第一个 JSON 应用，修改字段和公式后运行 `check`、`patch` 和 `replay`。
-
-![Forma 画廊。两幅画分别要求 300 和 260 lx，预览功率 11.49 W。](docs/gallery.jpg)
-
-## 先用一分钟试试空间建模
-
-启动后打开[空间建模实验室](http://127.0.0.1:5350/lab.html)。点画作近看，拖动空白处环看，上下拖画调节目标照度。
-
-1. 采纳 11.49 W 的灯光方案。把左灯沿轨道拖到尽头，原来的标定立即失效。点击“重新测量”，在新的光路下需要 18.40 W。
-2. 打开“试一试”，要求左画至少 521 lx。两灯全开仍差 1 lx。再试平方响应，看看哪次测量推翻了模型。
-3. 打开“建模台”，查看 139 字符的解析式与独立下界，替换一份模型，或让本机小模型生成一条电费公式。拖动画作，电费随之重算。
-
-同一数值接口还用于[非线性摆钟](http://127.0.0.1:5350/lab.html?scene=clock)和[步道规划](http://127.0.0.1:5350/lab.html?scene=trail)。程序生成的步道地形可选择 WebGL2 或 CPU 绘制。打开[交互剖面](http://127.0.0.1:5350/lab.html?scene=trail&explain=field)，拖动坡度比较场值与距离。
-
-| 摆钟按节拍反求摆长 | 步道同时检查日照和饮水 |
-| --- | --- |
-| ![摆钟](docs/pendulum.jpg) | ![步道](docs/trail.jpg) |
-
-要写新功能，从[数值 SDK 与编程代理指南](docs/modeling.md)开始。这里有[失败版本和修订过程](examples/trail)、[实测数据](docs/verification.md)以及[为何只借鉴 Mote 的部分设计](docs/mote.md)。
-
-## 在旧物店换一套业务规则
-
-![Forma 旧物店。黄铜瓶与铜鲸同在右盘，相距 21.3 厘米时共计 1,024 元。](docs/shop.jpg)
-
-在下方输入框中写下“右盘的两件铜器相距 32 厘米以内，都打八折”。确认预览，再把黄铜瓶和铜鲸放到右盘。靠近时合计 ¥1,024，拉开后恢复 ¥1,280。试着把 32 改成 25，再看相同位置会得到什么结果。
-
-接着输入“换成装箱台，左盘限重 900 克，右盘限重 2500 克”。保持原来的摆放，右盘的读数会变成 2,490 克。再把青花瓶放进左盘，超重的放置会被拒绝。打开清单可以取回物品，或导出带场景和逐件读数的 JSON。
-
-**可以做的第三件事**是现场改变规则。输入“左盘改成寄存，按标价的 17% 收费，每件另加 11 元，最多 3 件”。也可以在开发台里写表达式。换景时试试“画室，亚麻布台阶上展示陶壶、罗盘和铜鲸”。每份变更都先预演，再由用户确认。
-
-## 运行
-
-需要 Node.js 22.14 或更高版本。仓库包含已构建的 WebAssembly 渲染器。
+无需本机模型也可完整离线体验（使用内置离线规则与演示数据）：
 
 ```sh
-npm ci
-npm run build
-npm start
+npm start -- --offline
 ```
 
-- [旧物店](http://127.0.0.1:5350/) 支持点击近看、旋转缩放、拖放、撤销、规则试算和清单导出。可点底部星形按钮选择一条示例再改写。
-- [实验室](http://127.0.0.1:5350/lab.html) 支持画廊、摆钟和步道，可选择 WebGL2 加速，也能在禁用 GPU 时运行。
-- [发货台](http://127.0.0.1:5350/scale.html) 从 [一个浏览器模块](examples/scale.mjs) 挂载。把茶样和样册放到秤上，再修改限重重新试一次。
-- [Places](http://127.0.0.1:5350/places.html) 包含陶坊、书房、展廊、可交互角色与可携带的计数工具。可以改变器形、导出 STL，或导入文本阅读。
+启动后打开以下入口（默认端口 `5350`，可用 `FORMA_PORT` 修改）：
+- **活体数字故居（推荐首看）**：`http://127.0.0.1:5350/habitat.html`
+- **日光摄影棚与空间创作台**：`http://127.0.0.1:5350/studio.html?optics`
+- **自然语言生成客厅回放**：`http://127.0.0.1:5350/studio.html?world&fresh`
+- **室外货船与音乐节配载（2D/3D 同源）**：`http://127.0.0.1:5350/field.html?fresh`
+- **GLB 资产部件装配与版本换版**：`http://127.0.0.1:5350/objects.html`
 
-`npm start -- --offline` 跳过本机模型并关闭直接读取商家网址的服务。仍可打开快照、粘贴 HTML、使用规则或编辑 JSON。`npm run dev` 启动开发服务器，地址以终端输出为准。开发包用 `node start.mjs` 启动，端口可用 `FORMA_PORT` 修改。
-
-## 框架与模型的分工
-
-| 部分 | 负责的工作 |
-| --- | --- |
-| 开发者 | 定义资产目录、物件字段、单位、区域、可用动作与界面外壳。 |
-| 编程代理 | 可通过公开问题说明交付 JSON 模型卡，包含假设、反例和受限表达式。验收样本和检查器由应用拥有。 |
-| 可选的本机模型 | 返回场地、布局、物件、简单费率、照度目标或新的只读指标。当前适配器使用兼容 Mac 上的 Apple 本机模型，需要可用的系统模型和 Swift 工具链。 |
-| Forma | 校验字段，生成承托面和陈列，测算碰撞、距离与金额，管理历史、存档与渲染。拖动、计价、撤销无需模型调用。 |
-| 用户 | 核对原始草案、试算和修正后决定是否应用。开发台可查看用量、耗时和渲染信息。 |
-
-本地指令可以识别有限的中文表达。旧物店的组合折扣、限重等明确指令由本地编译器处理，Shift + Enter 仅用本地指令。开发台允许编辑受限的规则数据，不能执行任意生成代码。
-
-旧物店用 12 件已准备的三维物件、三处全景环境和四种摆法进行组合。Rust / WebAssembly 在 CPU 上绘制解析几何、SDF 和带材质的网格。全景只提供远景。物件细节、镜头范围和分辨率都有上限。尚未实现任意照片或网页到完整三维世界的转换。价格、照度和行程为演示数据，没有真实交易或设备控制。
-
-## 开发与复现
-
-创作台和资产装配的测试命令见[本轮复现](docs/studio-validation.md#复现)。
-
-- [空间 SDK 和编程代理契约](docs/spatial-sdk.md) · [客厅实测](docs/home-validation.md) · [人物与商品素材](docs/home-assets.md)
-
-- [架构与设计取舍](docs/architecture.md) · [SDK 入门](docs/sdk.md) · [测试和实测数据](docs/verification.md)
-- [建模与独立验算](src/modeling) · [表面采样与绘制](src/fields) · [画廊与步道的素材来源](docs/lab-assets.md)
-- [区域与规则实现](src/capabilities/zones.ts) · [实例与公开入口](src/places/index.ts) · [空间事务](src/places/place.ts) · [CPU 渲染器](renderer/src/places)
-- [物件来源](docs/assets.md) · [全景](docs/places/scenery.md) · [人物](docs/places/characters.md) · [木纹](docs/places/wood.md) · [第三方许可](public/NOTICES.txt)
+### 无头 CLI（面向开发者与 Coding Agent）
 
 ```sh
-npm test
-npm run test:contracts
-npm run verify
+# 查看 HabitatSpec 声明契约与字段说明
+node tools/habitat.mjs describe
+
+# 编译并检查 43 行工作室声明
+node tools/habitat.mjs inspect examples/habitat/studio-ops.json
+
+# 对比两个平行未来的账目与环境状态差异
+node tools/habitat.mjs diff-futures examples/habitat/personal-study.json
+
+# 一键换世并打包为可断网双击运行的独立单文件 HTML
+node tools/habitat.mjs switch-skin examples/habitat/personal-study.json modern-studio \
+  | node tools/habitat.mjs pack - > my-habitat.html
 ```
 
-`verify` 额外需要 Rust 和 `wasm32-unknown-unknown` 目标。它执行 Rust 测试、重建 WASM、运行 TypeScript 测试并构建前端。以下检查需要已启动的本机服务和已安装的 Chrome。模型与基准测试分开运行。
+### 运行测试
 
 ```sh
-npm run test:browser
-npm run test:lab
-npm run test:models
-npm run bench:lab
-npm run test:local
-npm run bench:table
+npm run check           # TypeScript 静态类型检查
+npm test                # 核心单元测试（默认跳过需本机浏览器的 4 项）
+npm run test:render     # Rust 渲染器单元测试（46 项）
+npm run test:habitat    # 活体故居全流程浏览器 + CLI + 离线 HTML 验收
 ```
 
-`test:local` 会实际请求本机模型。`bench:table` 的进程级计量依赖 macOS 和 C 编译器。`npm run bundle` 在构建后生成离线 HTML 和 SDK ZIP，需要系统提供 `zip`。`npm run test:file` 直接打开生成的 HTML 跑交互检查。`npm run record` 用 Chrome 和 FFmpeg 录制实际操作，增加 `-- --device` 才启用本机推理。
+---
 
-`npm run bundle` 同时生成实验室单文件 `deliverables/Forma/Forma-Lab.html`。通过 `npm run test:lab -- --file` 验证离线交互。用 `npm run record:lab` 录制实际操作，加上 `-- --device` 会请求一次兼容 Mac 的本机模型。
+## 加入共建
 
-当前仓库以概念验证为目标，接口可能调整。素材与依赖适用各自的许可。
+我们正在寻找同样厌倦“把人类关在 47 个二维矩形框里”、相信 **3D Game is App** 的开发者、图形工程师、设计师与 AI 研究者一起共建 Forma。无论你擅长哪个方向，都有清晰可切入的硬核议题：
 
-`npm run bundle` 也会生成可直接双击的 `deliverables/Forma/Forma-World.html`（创作台的三维房间）、`Forma-Home.html`（原客厅试摆）和带服务器、开发台、CLI 的 `Forma-SDK.zip`。原客厅使用 WebGL 2 绘制 SDF 家具，浏览器禁用 GPU 时切换到 Rust / Wasm 和软件人物绘制。默认底图为[生成的空房图](docs/home-assets.md)，也可换成自己的照片。未拍到的细节不可恢复。商品背面、靠垫划分和材料表观有估计成分。购物篮只在本机保存，不会向商家提交订单。
+1. **渲染、光影与移动端极致能效**：Blender Sidecar Cycles Lightmap 烘焙管线、KTX2 / meshopt 压缩、移动端真机（iOS Safari / Android Chrome）GPU 蒙皮与功耗实测。
+2. **世界皮肤（`WorldSkin`）与 CC0 资产生态**：基于统一接口贡献新皮肤（如海边木屋、赛博工坊、古籍茶室）、标准米制 CC0 扫描物件与真实空间环境录音。
+3. **声明式空间组件与交互原语**：用极少声明支持更多高频现实隐喻（日程日晷、物理黑胶唱机、多维看板、3D 空间传送门镜框）。
+4. **多模态吞噬与本地小模型适配**：对接更多本地/开源小模型（Ollama / MLX / WebLLM），提升自由口语、2D App 截图与实景照片到 `SceneScript` 的一次生成准确率。
+5. **真实人类可用性研究**：用开源测试协议开展 2D vs 3D 真人任务对照，找出 3D 真正不可替代的场景边界。
+
+欢迎直接提 [Issue](https://github.com/lisihao/forma/issues)、讨论新皮肤/新领域构想，或提交 Pull Request！
+
+---
+
+## 开源许可与致谢
+
+- 代码采用 [MIT License](LICENSE) 开源。
+- 第三方字体、CC0 3D 扫描模型、全景贴图与 Google GNM 衍生模型许可及校验摘要见 [public/NOTICES.txt](public/NOTICES.txt)、[docs/assets.md](docs/assets.md)、[docs/home-assets.md](docs/home-assets.md) 与 [docs/room-textures.md](docs/room-textures.md)。
