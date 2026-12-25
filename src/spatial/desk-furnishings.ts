@@ -312,7 +312,7 @@ export function createWritingDesk(
     woodMaterial.roughnessMap = swatch(maps.polish)
     woodMaterial.normalMap = swatch(maps.grain)
     woodMaterial.normalScale.set(0.8, -0.8)
-    woodMaterial.roughness = modern ? 0.86 : 0.73
+    woodMaterial.roughness = modern ? 1.05 : 0.98
   }
   const detailMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true,

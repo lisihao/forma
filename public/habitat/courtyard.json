@@ -9,17 +9,17 @@
   "width": 2048,
   "height": 2048,
   "skylight": {
-    "seconds": 4.508,
+    "seconds": 5.341,
     "samples": 160,
     "percentiles": [
       0,
       0,
-      0.77797,
+      0.77742,
       0.82516
     ]
   },
   "contact": {
-    "seconds": 1.259,
+    "seconds": 1.267,
     "samples": 16,
     "percentiles": [
       0,
@@ -31,20 +31,20 @@
   "diffuseBounces": 4,
   "aoDistance": 0.24,
   "sun": {
-    "seconds": 7.514,
+    "seconds": 7.346,
     "samples": 160,
     "percentiles": [
       0,
       0,
-      0.38758,
+      0.38755,
       1.01993
     ]
   },
   "charts": 2826,
   "encodedHeight": 1600,
-  "sourceSha256": "ec70ef74e783df9c052107bebda3f755e2843117abd6c59171f5d096b494152d",
+  "sourceSha256": "37a49108ee79809065c72d232ce26b8722b95c505bd5f0e4f31b08770ca7bc2d",
   "bakerSha256": "c4ed9a6282b3fed32839e31024afafe8b0451ae2ed2f09e1bb50a6bdc0d10c03",
-  "textureSha256": "e990912bfcae00ae50ba4d6fd12bbaddfa57bef619dc75d2357307abf777a513",
+  "textureSha256": "fafcb59e41e951d5bf3b5a3024674212f8d510f812cafe4d27ed5c88bf59ca44",
   "encoder": "cwebp 1.6.0\nlibsharpyuv: 0.4.2",
   "options": [
     "-quiet",

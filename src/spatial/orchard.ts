@@ -75,21 +75,34 @@ export function createPersimmonTree(
   const addLeaf = (p: THREE.Vector3, direction: THREE.Vector3, scale: number) => {
     // Curved blades taper towards both ends and fold about a centre vein.
     const geometry = new THREE.BufferGeometry()
-    const blade: number[] = []
-    const curl = (random() - 0.58) * 0.074
-    function v(t: number, side: number) {
-      const w = 0.039 * Math.sin(Math.PI * t) ** 0.75 * (0.87 + 0.3 * t)
-      return [w * side, 0.151 * t, curl * t * t + (side === 0 ? 0.29 * w : 0)]
+    // Share the two halves of each blade so light flows smoothly over the
+    // midrib. Sharp per-triangle normals made the canopy look folded.
+    const blade: number[] = [],
+      triangles: number[] = [],
+      tints: number[] = []
+    const base = new THREE.Color(palette[Math.floor(random() * palette.length)])
+    const curl = (random() - 0.63) * 0.095,
+      bend = (random() - 0.5) * 0.043
+    function vertex(t: number, side: number) {
+      const spread = 0.041 * Math.sin(Math.PI * t) ** 0.8 * (0.85 + 0.32 * t)
+      const ridge = side === 0 ? 0.23 * spread : 0
+      const sway = Math.sin(t * Math.PI) * bend
+      blade.push(spread * side + sway, 0.151 * t, curl * t * t + ridge)
+      const tint = 0.71 + t * 0.36 + (side === 0 ? 0.12 : 0)
+      tints.push(base.r * tint, base.g * tint, base.b * tint)
     }
-    for (let j = 0; j < 5; j++) {
-      const t = j / 5,
-        next = t + 0.2
-      for (const side of [-1, 1]) {
-        if (j > 0) blade.push(...v(t, 0), ...v(t, side), ...v(next, 0))
-        if (j < 4) blade.push(...v(t, side), ...v(next, side), ...v(next, 0))
-      }
+    vertex(0, 0)
+    for (let j = 1; j <= 6; j++) {
+      for (const side of [-1, 0, 1]) vertex(j / 7, side)
+      const left = 3 * j - 2
+      if (j === 1) triangles.push(0, left + 1, left, 0, left + 2, left + 1)
+      else for (const k of [left, left + 1]) triangles.push(k - 3, k - 2, k, k, k - 2, k + 1)
     }
+    vertex(1, 0)
+    triangles.push(16, 17, 19, 17, 18, 19)
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3))
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3))
+    geometry.setIndex(triangles)
     geometry.computeVertexNormals()
     geometry.scale(scale, scale, scale)
     geometry.applyQuaternion(
@@ -98,8 +111,14 @@ export function createPersimmonTree(
     geometry.applyQuaternion(
       new THREE.Quaternion().setFromAxisAngle(direction.clone().normalize(), random() * Math.PI * 2),
     )
+    const pos = geometry.getAttribute('position')
+    for (let i = 0; i < pos.count; i++) {
+      const t = i === 0 ? 0 : i === 19 ? 1 : Math.ceil(i / 3) / 7
+      pos.setY(i, pos.getY(i) - scale * t * t * 0.046)
+    }
+    geometry.computeVertexNormals()
     geometry.translate(p.x, p.y, p.z)
-    leafParts.push(paint(geometry, new THREE.Color(palette[Math.floor(random() * palette.length)])))
+    leafParts.push(geometry)
   }
   // Hand-shaped old scaffold, with the crown sweeping left from the main trunk.
   const trunks: [number[], number, number][] = [
@@ -226,7 +245,8 @@ export function createPersimmonTree(
   }
   const leafMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.9,
+    roughness: 0.76,
+    emissive: 0x374519,
     side: THREE.DoubleSide,
   })
   const wood = new THREE.Mesh(woodGeometry, woodMaterial)
@@ -277,6 +297,7 @@ export function createPersimmonTree(
   const set = (count: number, sun: number) => {
     const n = THREE.MathUtils.clamp(Number.isFinite(count) ? count : 0, 0, 8)
     const light = THREE.MathUtils.clamp(Number.isFinite(sun) ? sun : 0, 0, 1)
+    leafMaterial.emissiveIntensity = 0.055 + light * 0.25
     fruitMaterial.color.setRGB(1, 0.8 + 0.2 * light, 0.74 + 0.26 * light)
     fruitSites.forEach((p, i) => {
       const size = THREE.MathUtils.clamp(n - i, 0, 1)

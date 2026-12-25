@@ -21,7 +21,7 @@ type Hooks = {
   error: (text: string) => void
   orient: (radians: number) => void
   drop: (key: string, point?: [number, number] | boolean) => void
-  hover: (key?: string, mode?: 'focus') => void
+  hover: (key?: string, mode?: 'focus' | 'peek') => void
   canEdit: () => boolean
 }
 function furnish(

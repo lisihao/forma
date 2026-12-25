@@ -261,15 +261,15 @@ async function exportApp() {
   }
 }
 let hintTimer: ReturnType<typeof setTimeout> | undefined
-function hover(key?: string, mode?: 'focus') {
+function hover(key?: string, mode?: 'focus' | 'peek') {
   if (hintTimer !== undefined) clearTimeout(hintTimer)
   hintTimer = undefined
   const tip = byId('hint')
   const id = key?.split('/')[1]
   const entry = view.ledger.find((t) => 'entry/' + t.id === key)
   const task = key?.startsWith('task/') ? view.tasks.find((t) => t.id === id) : undefined
-  tip.classList.toggle('touch-focus', mode === 'focus')
-  if (mode === 'focus') {
+  tip.classList.toggle('touch-focus', !!mode)
+  if (mode) {
     const title = entry?.name ?? task?.name ?? (key === 'budget' ? '预算' : '')
     const detail = entry
       ? money(entry.amount) + ' · ' + (entry.included ? '已计入支出' : '未计入支出')
@@ -284,7 +284,8 @@ function hover(key?: string, mode?: 'focus') {
           : ''
     tip.hidden = !title
     tip.replaceChildren(el('strong', title), el('span', detail))
-    if (title) hintTimer = setTimeout(() => hover(), 3200)
+    if (mode === 'peek') tip.append(el('span', '滑动查看，松手不修改'))
+    else if (title) hintTimer = setTimeout(() => hover(), 3200)
     return
   }
   const text = entry

@@ -517,12 +517,40 @@ async function offline(file, expected) {
   await context.close()
   check('offline ' + (expected ? 'browser export' : 'CLI export') + ' under file://')
 }
+async function readByTouch(p) {
+  const session = await p.context().newCDPSession(p)
+  const start = await point(p, 'entry/camera'),
+    book = await point(p, 'task/edit')
+  const before = await state(p),
+    draws = await p.evaluate(() => window.draws)
+  const dispatch = (type, at) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ ...at, id: 7 }] : [] })
+  try {
+    await dispatch('touchStart', start)
+    await p.waitForFunction(() => document.querySelector('#hint')?.textContent.includes('松手不修改'))
+    assert.match(await p.innerText('#hint'), /复古胶片相机[\s\S]*¥6,800.*已计入支出/)
+    await dispatch('touchMove', book)
+    await p.waitForFunction(() => document.querySelector('#hint')?.textContent.includes('校对书稿'))
+    assert.match(await p.innerText('#hint'), /在桌上/)
+    await shot(p, 'phone-peek', true)
+    await dispatch('touchEnd')
+    await ready(p)
+    const after = await state(p)
+    assert.deepEqual(after.archive, before.archive)
+    assert.equal(after.revision, before.revision)
+    assert.equal(await p.evaluate(() => window.draws), draws)
+    check('hold and slide to inspect a purchase and book without editing or painting')
+  } finally {
+    await session.detach()
+  }
+}
 async function phone() {
   const { p, context } = await open({ mobile: true })
   await click(p, 'toggle-view')
   await shot(p, 'phone-table')
   await click(p, 'enter')
   await ready(p)
+  await readByTouch(p)
   await prepareLaw(p)
   await touch(p, 'entry/camera', true)
   assert.equal((await state(p)).environment.weather, 1)

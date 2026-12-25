@@ -1,6 +1,6 @@
 type Hook = {
   pick: (x: number, y: number) => string | undefined
-  hover: (key?: string, mode?: 'focus') => void
+  hover: (key?: string, mode?: 'focus' | 'peek') => void
   canEdit: () => boolean
   orbit: (dx: number, dy: number) => void
   zoom: (factor: number) => void
@@ -9,18 +9,26 @@ type Hook = {
 }
 type Gesture =
   | { kind: 'idle' }
-  | { kind: 'press' | 'orbit' | 'drag'; id: number; x: number; y: number; key?: string }
+  | { kind: 'press' | 'peek' | 'orbit' | 'drag'; id: number; x: number; y: number; key?: string }
   | { kind: 'pinch'; span: number }
 export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
   const contacts = new Map<number, PointerEvent>()
   const controller = new AbortController(),
     opts = { signal: controller.signal }
   let gesture: Gesture = { kind: 'idle' }
+  let hold: ReturnType<typeof setTimeout> | undefined
+  const cancelHold = () => {
+    if (hold !== undefined) clearTimeout(hold)
+    hold = undefined
+  }
+  const readable = (key?: string) =>
+    key === 'budget' || key?.startsWith('entry/') || key?.startsWith('task/')
   const span = () => {
     const [a, b] = [...contacts.values()]
     return Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))
   }
   const reset = () => {
+    cancelHold()
     if (gesture.kind === 'drag') h.end(undefined, 0, 0, true)
     gesture = { kind: 'idle' }
     contacts.clear()
@@ -31,6 +39,7 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
     'pointerdown',
     (e) => {
       if (e.button || contacts.size >= 2) return
+      cancelHold()
       canvas.setPointerCapture(e.pointerId)
       contacts.set(e.pointerId, e)
       if (contacts.size === 2) {
@@ -44,6 +53,15 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
       gesture = { kind: 'press', id: e.pointerId, key, x: e.clientX, y: e.clientY }
       canvas.style.cursor = 'grabbing'
       if (e.pointerType !== 'touch') h.hover(key)
+      else if (readable(key)) {
+        const start = gesture
+        hold = setTimeout(() => {
+          hold = undefined
+          if (gesture !== start) return
+          gesture = { ...start, kind: 'peek' }
+          h.hover(key, 'peek')
+        }, 380)
+      }
     },
     opts,
   )
@@ -66,10 +84,19 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
         return
       }
       if (gesture.kind === 'idle' || gesture.id !== e.pointerId) return
+      if (gesture.kind === 'peek') {
+        const next = h.pick(e.clientX, e.clientY)
+        if (readable(next) && next !== gesture.key) {
+          gesture.key = next
+          h.hover(next, 'peek')
+        }
+        return
+      }
       const dx = e.clientX - gesture.x,
         dy = e.clientY - gesture.y
       if (gesture.kind === 'press') {
         if (Math.hypot(dx, dy) < 5) return
+        cancelHold()
         const key = gesture.key
         gesture = { ...gesture, kind: key?.includes('/') && h.canEdit() ? 'drag' : 'orbit' }
       }
@@ -84,6 +111,7 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
     'pointerup',
     (e) => {
       if (!contacts.delete(e.pointerId)) return
+      cancelHold()
       const current = gesture
       gesture = { kind: 'idle' }
       if ((current.kind === 'press' || current.kind === 'drag') && current.id === e.pointerId)
@@ -92,11 +120,9 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
       canvas.style.cursor = 'grab'
       if (
         e.pointerType === 'touch' &&
-        current.kind === 'press' &&
+        (current.kind === 'press' || current.kind === 'peek') &&
         current.id === e.pointerId &&
-        (current.key === 'budget' ||
-          current.key?.startsWith('entry/') ||
-          current.key?.startsWith('task/'))
+        readable(current.key)
       )
         h.hover(current.key, 'focus')
       else h.hover()
@@ -127,6 +153,16 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
     },
     { passive: false, ...opts },
   )
+  canvas.addEventListener(
+    'contextmenu',
+    (event) => {
+      if (gesture.kind === 'peek') event.preventDefault()
+    },
+    opts,
+  )
   window.addEventListener('blur', reset, opts)
-  return () => controller.abort()
+  return () => {
+    cancelHold()
+    controller.abort()
+  }
 }

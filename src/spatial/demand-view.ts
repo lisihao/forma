@@ -91,10 +91,22 @@ export function demandView(
   function request() {
     if (!disposed && !raf) raf = requestAnimationFrame(draw)
   }
+  const configuredSize = new THREE.Vector2()
   function resize() {
     const w = Math.max(1, canvas.clientWidth),
       h = Math.max(1, canvas.clientHeight)
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1))
+    // Revealing the same canvas after the table fires ResizeObserver even
+    // when its drawing buffer is unchanged. Do not clear or paint it again.
+    const ratio = Math.min(2, devicePixelRatio || 1)
+    renderer.getSize(configuredSize)
+    if (
+      frames &&
+      configuredSize.x === w &&
+      configuredSize.y === h &&
+      renderer.getPixelRatio() === ratio
+    )
+      return
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()

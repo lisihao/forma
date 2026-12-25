@@ -70,7 +70,7 @@ export function createRoomLens(renderer: THREE.WebGLRenderer, camera: THREE.Pers
         vec3 p=atEye(vUv,depth);
         vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
         if(depth<5.5) light*=proximity(p,normal);
-        float coc=smoothstep(4.8,15.6,depth);
+        float coc=.41*smoothstep(4.7,9.6,depth)+.59*smoothstep(7.2,15.7,depth);
         if(coc>.002){
           float radius=coc*clamp(size.x*.0019,1.25,4.3);
           vec2 delta=vec2(radius,0.);
