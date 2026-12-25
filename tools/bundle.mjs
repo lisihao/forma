@@ -328,12 +328,27 @@ try {
       'native/StackSchema.swift',
       'native/HabitatSchema.swift',
       'tools/habitat.mjs',
+      'examples/habitat/hello-world.json',
       'examples/habitat/personal-study.json',
       'examples/habitat/studio-ops.json',
       'examples/habitat/sprint-board.json',
       'examples/habitat/cafe-day.json',
       'tools/photoreal-ruler.mjs',
       'docs/habitat.md',
+      'docs/developer-quickstart.md',
+      'docs/habitat/phase4.md',
+      ...[
+        'Forma-Demo-contact.jpg',
+        'before-transfer.webp',
+        'hybrid.webp',
+        'phone-portals.webp',
+        'portals.webp',
+        'tour-proof.webp',
+        'tour-harvest.webp',
+        'tour-carry.webp',
+        'tour-idle.webp',
+        'measurements.json',
+      ].map((name) => 'docs/habitat/phase4/' + name),
       'docs/habitat/results.json',
       'docs/habitat/phase3.md',
       ...[
@@ -548,7 +563,8 @@ try {
 
 用浏览器打开 http://127.0.0.1:5350/ 。Ctrl+C 关闭。端口被占用时可用 FORMA_PORT=5354 node start.mjs 。
 
-- 在 /habitat.html 拖入表格，或切换月账、研发 Sprint、咖啡馆和工作室示例。试试实拍镜头、透视台和离线导出。命令行用 node tools/habitat.mjs describe 查看声明。入门见 docs/habitat.md，镜头对照和实测见 docs/habitat/phase3.md。
+- 打开 /habitat.html，选「90 秒全景演示」。点画布即可接管。打开「平行未来」，把一块木牌拖到另一扇门，采纳后试试撤销。使用说明和实测见 docs/habitat.md 和 docs/habitat/phase4.md。
+- 在本目录执行 node tools/habitat.mjs init my-space.json，再执行 node tools/habitat.mjs serve my-space.json。也可以直接预览 CSV。详见 docs/developer-quickstart.md。
 - 在 /field.html 试用室外配载。自由操作可试算、导入货单、重新生成规则。在 /field.html?study 进入两种界面计时对照。开发接口见 docs/field-sdk.md。
 - 从 /studio.html?world&fresh 开始，直接打开一次本机模型曾生成的房间。试着拆下靠垫、移动茶几、试坐、核对报价和通道。回放不调用模型。详见 docs/world-validation.md。
 - 空间创作台位于 /studio.html。支持本机模型时可输入自己的房间需求，核对预览后采用。文件菜单可将当前应用导出为离线 HTML。

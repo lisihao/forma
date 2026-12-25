@@ -4,9 +4,11 @@
 
 打开 [habitat.html](http://127.0.0.1:5350/habitat.html) 后，点击左上方的“表格赋形”，也可以把表格拖到画面上，或直接粘贴从电子表格复制的内容。确认字段和阈值后，表格里的度量会压到天平上，阻塞事项会摆上书桌。试试点一块木牌，切回表格核对数值，再撤销。
 
-[Phase 3 实测和使用边界](habitat/phase3.md) · [同机位对照页，下载后打开](habitat/phase3/Compare.html) · [Sprint 透视台](habitat/phase3/sprint-inspector.png) · [手机赋形预览](habitat/phase3/phone-tsv-preview.png) · [Phase 2 记录](habitat/phase2.md)
+第一次体验可直接点「90 秒全景演示」。点画布、拖动、滚轮或按键都能立即接管，当前演示里的改动可以撤销。点击「退出」会回到演示前的工作区和历史。要带走接管后的成果，请在退出前导出。
 
-![研发冲刺看板的实时渲染读数、可编辑声明和桌面任务](habitat/phase3/sprint-inspector.png)
+[24 行入门 / Quickstart](developer-quickstart.md) · [Phase 4 双门实测与录制](habitat/phase4.md) · [Phase 3 镜头与表格](habitat/phase3.md) · [同机位对照页，下载后打开](habitat/phase3/Compare.html) · [Phase 2 烘焙](habitat/phase2.md)
+
+![个人月账的两种未来同时出现在一张画布上，左侧雨天超支，右侧放晴结柿](habitat/phase4/portals.webp)
 
 ## 从一张陌生表开始
 
@@ -29,7 +31,7 @@ M31,Ha,13.25,done,P1
 1. 点[表格](habitat/table.png)，改金额、增删账目和待办，或导入一张表。取消计入相机，点“进入空间”回到房间。表格和房间共用当前工作区。
 2. 把相机木牌拖到左秤盘。观察秤杆、桌沿和林岚的话，再点一本书归架。切回表格确认勾选状态，试试撤销和重做。点击木牌也能切换是否计入。移动有共同标签的未完成书册，距离不超过 0.56 米时会连线。拖空白处环视，滚轮或双指缩放。在手机上按住木牌或书册可[滑动查看](habitat/phase2/phone-peek.png)，松手不修改。轻点会执行原操作，随后显示[金额](habitat/phase2/phone-focus.png)或[书册状态](habitat/phase2/phone-book.png)。
 3. 点“立规矩”。保留默认句子“月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子”。选离线规则，或在支持的 Mac 本机服务上选 Apple 本机模型。[预览](habitat/phase2/apple.png)用 2,700、3,000、3,300 元分别核对不触发、不触发、触发。采纳后移出相机，确认天气、果实、对白和账目一起变化。撤销按操作顺序逐笔恢复。
-4. 点[平行未来](habitat/futures.png)，在两条分支分别操作。比如只在“退回相机”一侧归架一本书。切回“留下相机”，会看到那本书仍在桌上。“回到现在”放弃两份试算。“就活在这个未来”先核对分叉点，再把当前分支的修改作为一笔事务写回，可一步撤销。
+4. 点[平行未来](habitat/phase4/portals.webp)，空白处拖动会让两侧同步转动。只在 B 门点一下「校对书稿」归架，再把 A 门的「复古胶片相机」木牌拖进 B。手机上在底部选相机，点「A → B」。[合成未来 C](habitat/phase4/hybrid.webp) 留下相机，书稿也已完成。选某扇门里的「就活在这个未来」将整份结果作为一笔事务提交，撤销一次回到分叉前。「回到现在」会丢弃两侧试算。
 5. 点窗景右上角的房间名切换书房与画室。点唱机或音量键开启本地空间环境音。用“导出”保存当前应用的离线 HTML，断网后双击即可运行。文件包含当前账目、待办、规则、皮肤和所需资源。打开后可继续操作、撤销、重做和重新导出。旧页面的撤销栈、未采纳草案和模型账单不随文件转移。文件含明文数据，分享前请核对内容。
 
 ### 导入自己的数据
@@ -68,7 +70,7 @@ M31,Ha,13.25,done,P1
 
 ### 无头使用
 
-在有 `dist/` 的仓库或 SDK 根目录运行。输入可以是声明、导出用 JSON 快照或标准输入 `-`。只有 `pack` 的标准输出是 HTML。
+在有 `dist/` 的仓库或 SDK 根目录运行。`init` 创建一份新声明，`serve` 在本机预览 JSON 或 CSV，刷新时重新读取。其他命令也支持从标准输入 `-` 读取 JSON。只有 `pack` 的标准输出是 HTML。
 
 ```sh
 node tools/habitat.mjs describe
@@ -116,9 +118,9 @@ npm run test:render
 npm run test:habitat
 ```
 
-最后一项要求本机 Chrome，会启动临时回环预览服务，运行 CLI、五幕、双领域和离线文件检查，截图与记录写入 `test-results/habitat/`。在支持本机模型的 Mac 上先执行 `npm run native`，再用 `npm run test:habitat -- --device` 追加真实模型核对。只需验证音频生命周期时执行 `node tools/habitat-audio-check.mjs`。
+最后一项需要本机 Chrome，会启动临时回环服务，检查 CLI、表格、镜头、双门、可接管的全长剧场和离线文件。分项记录写入 `test-results/habitat*/`。在支持本机模型的 Mac 上先执行 `npm run native`，再用 `npm run test:habitat -- --device` 追加真实模型核对。独立音频检查用 `npm run test:habitat:audio`。
 
-默认 `npm test` 跳过 4 项可选浏览器检查。另开终端在 5527 端口运行 `npm run dev -- --port 5527 --strictPort`，再执行以下命令可包含这 4 项。Phase 2 全开通过 630 项，跳过 0 项。Rust 渲染器测试通过 46 项。
+默认 `npm test` 跳过 4 项可选浏览器检查。另开终端在 5527 端口运行 `node_modules/.bin/vite --host 127.0.0.1 --port 5527 --strictPort`，再执行以下命令可包含这 4 项。Phase 4 全开通过 679 项，跳过 0 项。Rust 渲染器通过 46 项。
 
 ```sh
 FORMA_GPU_TEST=1 FORMA_PREVIEW_TEST=1 FORMA_FIELD_TOUCH_TEST=1 FORMA_URL=http://127.0.0.1:5527 npm test

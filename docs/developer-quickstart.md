@@ -1,8 +1,8 @@
 # 第一个 Forma 空间 / Your first Forma space
 
-在仓库根目录打开终端，使用 Node.js 22.14+ 和支持 WebGL 2 的浏览器。
+在仓库根目录打开终端，使用 Node.js 22.14+ 和支持 WebGL 2 的浏览器。已解压的 Forma SDK 自带生产构建，可跳过前两条命令。
 
-Start at the repository root with Node.js 22.14+ and a WebGL 2 browser.
+Start at the repository root with Node.js 22.14+ and a WebGL 2 browser. The extracted Forma SDK includes the production build, so skip the first two commands there.
 
 ```sh
 npm ci

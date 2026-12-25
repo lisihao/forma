@@ -12,7 +12,11 @@
 
 [核心愿景](#为什么需要-forma) · [40 行声明与实拍引擎](#40-行声明一张任意表格造出实拍级-3d-应用) · [技术架构](#技术架构) · [实测进展](#当前实测进展与边界) · [路线图](#路线图) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
 
-![40 行声明直出研发 Sprint 3D 看板：实拍镜头引擎、23 Draw Calls、静止 0 重绘、6.86 MB 单文件离线运行](docs/habitat/phase3/sprint-inspector.png)
+![同一间江南书房里，左门留相机，右门退相机，支出相差 6,800 元](docs/habitat/phase4/portals.webp)
+
+**留下这台相机，还是退掉它？** 打开 `habitat.html`，点「90 秒全景演示」。等两扇门出现，拖动空白处就能接管镜头。把左边的相机木牌拖进右边，看看铜秤、窗光和结余怎样一起变化。选定未来，再撤销一次。
+
+[从 24 行 JSON 开始 / Quickstart](docs/developer-quickstart.md) · [12 帧实录预览](docs/habitat/phase4/Forma-Demo-contact.jpg) · [双门与互动剧场实测](docs/habitat/phase4.md)
 
 ---
 
@@ -47,7 +51,7 @@
 
 在传统前端里，做一个带实拍光影、物理联动天平、2D/3D 双向同步表格、自然语言立规矩、平行未来对比、一键换肤、空间录音、撤销重做与离线单文件导出的应用，通常需要数千行散落胶水代码。
 
-在 Forma 里，开发者或 AI 只需编写一份 **40 行** 的声明（例如 [sprint-board.json](examples/habitat/sprint-board.json) 或 [personal-study.json](examples/habitat/personal-study.json)）：**0 行渲染循环、0 行 Raycaster 拾取代码、0 行撤销栈、0 行 2D 表格同步胶水**，只需一句 `"camera": "handheld-real"` 即可启用框架内置的实时实拍镜头引擎。
+下面是 [研发 Sprint 看板](examples/habitat/sprint-board.json) 的全部 **40 行** 声明。改动预算、工作量、环境规则或分叉选项，空间会据此变化。框架提供渲染循环、三维拾取、撤销和表格同步，`"camera": "handheld-real"` 启用实拍镜头。
 
 ```json
 {
@@ -56,24 +60,38 @@
     "title": "研发 Sprint 看板",
     "skin": "modern-studio",
     "camera": "handheld-real",
-    "measure": { "unit": "点", "amount": "工作量", "budget": "容量", "surplus": "余量", "over": "超载", "tasks": "阻塞" },
-    "budget": 20
+    "budget": 20,
+    "measure": {"unit":"点","amount":"工作量","budget":"容量","surplus":"余量","over":"超载","tasks":"阻塞"}
   },
   "ledger": [
-    { "id": "login", "name": "登录流程", "amount": 5, "included": true, "category": "主链" },
-    { "id": "search", "name": "搜索改进", "amount": 5, "included": true, "category": "主链" },
-    { "id": "pay", "name": "支付联调", "amount": 7, "included": true, "category": "结算" },
-    { "id": "export", "name": "报表导出", "amount": 8, "included": true, "category": "后台" }
+    {"id":"login","name":"登录流程","amount":5,"included":true,"category":"研发"},
+    {"id":"search","name":"搜索改进","amount":5,"included":true,"category":"研发"},
+    {"id":"payment","name":"支付联调","amount":7,"included":true,"category":"研发"},
+    {"id":"report","name":"报表导出","amount":8,"included":true,"category":"研发"}
   ],
   "tasks": [
-    { "id": "api", "name": "等待接口契约", "urgency": 3, "done": false, "tags": ["联调"] },
-    { "id": "fixture", "name": "准备测试数据", "urgency": 2, "done": false, "tags": ["联调"] },
-    { "id": "accept", "name": "确认验收口径", "urgency": 3, "done": false, "tags": ["发布"] }
+    {"id":"api","name":"等待接口契约","urgency":3,"done":false,"tags":["联调"]},
+    {"id":"testdata","name":"准备测试数据","urgency":2,"done":false,"tags":["联调"]},
+    {"id":"review","name":"确认验收口径","urgency":2,"done":false,"tags":["验收"]}
   ],
+  "character": {
+    "name": "林岚",
+    "role": "迭代伙伴",
+    "greeting": "还有 {pending} 项阻塞待处理。",
+    "lines": [
+      {"when":"total > budget","say":"超载 {over} 点，可调整报表导出。"},
+      {"when":"total == budget","say":"容量已排满，留意阻塞。"}
+    ]
+  },
   "envBindings": [
-    { "id": "balance", "title": "负载天平", "when": "budget > 0", "target": "scaleTilt", "value": "max(-0.28,min(0.28,(spent / budget - 1) * 0.6))", "unit": "rad" },
-    { "id": "lamp", "title": "超载警示", "when": "over > 0", "target": "lampGlow", "value": "1" },
-    { "id": "sky", "title": "余量放晴", "when": "over == 0", "target": "weather", "value": "1" }
+    {"id":"balance","title":"负载天平","when":"budget > 0","target":"scaleTilt","value":"max(-0.28,min(0.28,(spent / budget - 1) * 0.6))","unit":"rad"},
+    {"id":"sun","title":"容量有余时放晴","when":"surplus > 0","target":"weather","value":"1"},
+    {"id":"overload","title":"超载亮灯","when":"over > 0","target":"lampGlow","value":"1"},
+    {"id":"blocked","title":"阻塞提醒","when":"pending > 2","target":"deskFog","value":"0.15"}
+  ],
+  "portals": [
+    {"title":"本轮做报表","ledgerId":"report","included":true},
+    {"title":"报表移至下轮","ledgerId":"report","included":false}
   ]
 }
 ```
@@ -90,9 +108,10 @@
 - **任意 2D 表格一键「赋形」**：拖入或粘贴任意 UTF-8 CSV / TSV / Markdown 表格（哪怕是天文观测日志或仓库托盘清单），本地 0 token 确定性推断字段、单位与阈值，一键映射为可撤销 3D 空间；内置 **4 个截然不同领域示例**（[个人月账](examples/habitat/personal-study.json) / [研发 Sprint 看板](examples/habitat/sprint-board.json) / [咖啡馆日营](examples/habitat/cafe-day.json) / [工作室季账](examples/habitat/studio-ops.json)），各自约 40 行声明，0 行渲染代码改动。
 - **现实即代码（现场立规矩）**：对空间说「*月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子*」——Apple 本机小模型仅耗 **530 入 / 69 出 token**（也支持 0 token 离线规则），宿主用多组独立算例防幻觉验算后采纳（[apple.png](docs/habitat/phase2/apple.png)）；拖下木牌即刻放晴结柿，**后续所有操作 0 token**。
 - **Cycles Metal 离线烘焙 + 真实空间录音 + 一键换世**：可选隔离式 Blender 4.5.9 LTS Cycles Metal 子进程烘焙 2K UV2 天光与 24 cm 接触 AO（运行时零 `bpy` 依赖），纹理经 KTX2（UASTC + Zstd，实测 ASTC 4×4 / BC7 / ETC2 / RGBA8）与 meshopt 压缩，配 3 轨 CC0 实景 Opus 录音（上海雨声 / 杭州鸟鸣 / 林间风声）；「江南书房 ⇄ 现代画室」热切换业务快照 **0 字节差异**，连续 6 次换世无 WebGL 资源泄漏。
-- **平行未来对比 & 6.86 MB 离线永生导出**：一键分叉真实可操作未来并原子采纳（[futures.png](docs/habitat/futures.png)）；导出独立单文件 HTML（**6.86 MB**），在断网 `file://` 下双击即玩，**0 HTTP 请求、0 模型请求**，手机竖屏支持长按 380 ms 滑读预览不误触（[phone-retina.png](docs/habitat/phase3/phone-retina.png)）。
+- **同一画布里的两个未来**。桌面左右并排，[竖屏上下排列](docs/habitat/phase4/phone-portals.webp)。拖动空白处联动环视，拖动物件跨门同步，也可以点方向键。两侧分别试算，采纳时只提交一次，支持一步撤销。
+- **可接管的现场演示**。应用用 87 秒演示表格赋形、扫窗测光、离线立规矩、跨门采纳和换世。随时点击、拖动或按键接管。导出的独立 HTML 也带完整剧场，两份示例各约 6.88 MB，断网双击运行。
 
-详见开发与实测报告：[上手指南](docs/habitat.md) · [Phase 2 烘焙与压缩](docs/habitat/phase2.md) · [Phase 3 实拍镜头与表格赋形](docs/habitat/phase3.md)。
+[操作指南](docs/habitat.md) · [Phase 4 双门、剧场与复现步骤](docs/habitat/phase4.md) · [Phase 3 实拍镜头与表格赋形](docs/habitat/phase3.md) · [Phase 2 烘焙与压缩](docs/habitat/phase2.md)
 
 ---
 
@@ -121,7 +140,7 @@ flowchart TB
     R2D["同源 2D 表格 / 任意 CSV·TSV 赋形\nLive Dev Inspector（40 行热改）"]
     SKIN["WorldSkin 世界皮肤\n（江南书房 ⇄ 现代画室 · 0 字节状态耦合）"]
     AUD["Web Audio 空间环境音\n（CC0 实景 Opus 雨声 / 鸟鸣 / 林风）"]
-    CLI["无头 Node CLI · Photoreal Ruler\n离线单文件 HTML 打包（6.86 MB）"]
+    CLI["无头 Node CLI · Photoreal Ruler\nJSON / CSV 预览与离线单文件打包"]
   end
 
   U --> M
@@ -163,16 +182,16 @@ flowchart TB
 
 ## 当前实测进展与边界
 
-所有数据实测于 Apple M4（16 GB）、macOS 27.2、Chrome 159、Node.js 24、Rust 1.99，对应 Phase 3 交付提交 `99889ed`（[CI 全绿记录](https://github.com/lisihao/forma/actions)）。
+[Phase 4 实测](docs/habitat/phase4.md) 使用 Apple M4（16 GB）、macOS 27.2、Chrome 159 和 Node.js 24。历史测试与本次读数分开列出。
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | TypeScript 测试 **663/663**（含浏览器可选项 0 跳过）、Rust 渲染器 **46/46**、生产浏览器检查 **29 项** 与 GitHub CI 全绿 | 实体手机真机帧率/温升/功耗与跨品牌 GPU 矩阵尚未覆盖 |
-| **实时渲染与低开销** | 稳态 **22–23 Draw Calls**；M4 桌面/手机模拟均 **60.0 fps**（实拍模式 GPU p50 5.85 / 6.47 ms）；纯环视阴影更新 **0 次**；收敛后静止 1 秒 rAF 与 GL 绘制 **0 次** | 实拍模式活动期 p95 GPU 耗时高于标准模式（10.04 / 11.72 ms）；手机读数仍来自桌面 Chrome 触屏模拟 |
+| **自动化验证** | 本机 TypeScript **679/679**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。两份离线文件各跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 使用 Linux 默认测试。WebGL、录制和触屏验收在本机完成 |
+| **实时渲染与低开销** | 雨晴双门完整场景 **47 次绘制**。桌面 / 竖屏模拟联动环视约 60 fps，GPU p50 为 6.94 / 7.63 ms，阴影更新 0 次。开门与关门收敛后各静置 1.1 秒，rAF 与 GL 绘制均为 0 | 动态测光等会让实际每帧达到 45–51 次绘制。手机读数来自桌面 Chrome 模拟，实体机温升、续航与帧率待测 |
 | **实拍镜头 & 光影烘焙** | Blender 4.5.9 LTS Cycles Metal 2K UV2 烘焙 + Real-Camera ISP；雨天同机位饱和度中位 `31.1% → 18.5%`，暗部色偏由黄转青（`b* −1.12`），动态 AE 扫窗 `+1.28 → +0.45 EV` | 林岚底层造型仍为原 GNM 模型，近距特写可辨认 3D 风格；录音经自动解码验证，未经实体手机扬声器人工听审 |
 | **任意表格赋形与声明复用** | 支持拖入/粘贴任意 UTF-8 CSV / TSV / Markdown 表格（0 token 自动推断字段、单位与阈值并原子撤销）；4 份内置跨领域声明仅 **40–41 行**，0 渲染改动共用同一运行时；换世快照 **0 字节差异** | 暂不读取 `.xlsx` 工作簿或执行 Excel 公式；跨出既有空间原语的新物件造型仍需扩充组件库 |
-| **低 Token 现场立法** | Apple 本机模型 **530 入 / 69 出 token**（4.0s），离线规则 **3.94 ms**，多组独立算例验算防幻觉，采用后所有交互 **0 token** | 复杂开放域首跑泛化仍有误解/漏项（室内首测 4/6、2/6；配载首测 5/8），需配合预览核对 |
-| **离线永生包** | 含规则月账 / Sprint 看板单文件 HTML 均 **6.86 MB**（较 Phase 1 缩减 48.6%），KTX2 验证 ASTC / BC7 / ETC2 / RGBA8，断网 `file://` 打开 **0 HTTP、0 模型请求** | 连续换世已确认无 WebGL 句柄泄漏，但未在低内存老旧实体手机上压测 Safari 单文件解析峰值 |
+| **现场立规矩** | 剧场以本地规则验算 3 组输入，0 模型调用、0 token。本次独立规则测试用时 3.55 ms 与 3.32 ms | 现场规则支持有限的条件和效果。[Apple 本机模型测试](docs/habitat/phase3.md) 沿用历史记录 |
+| **离线单文件** | 带规则月账 6,883,482 字节，Sprint 看板 6,883,106 字节。KTX2 实测 ASTC / BC7 / ETC2 / RGBA8。离线 `file://` 回放 0 HTTP、0 模型请求、0 脚本错误 | 连续开关门及换世未观察到存活句柄增长。尚未测量低内存手机的 Safari 解析峰值 |
 | **2D vs 3D 效率** | 已跑通屏幕代理双视图对照并修正 3D 初始遮挡（6/48 → 0） | **真人用户对照样本目前为 0**，3D 在何种任务上效率领先 2D 仍需真人实证 |
 
 ---
@@ -182,7 +201,8 @@ flowchart TB
 - [x] **Phase 1 · 活体故居骨架与 T0 声明式开发能力**：`< 50 行` 声明驱动全应用、Live Dev Inspector、双领域零渲染改动切换、2D/3D 双向表格、铜秤/线装书/柿子树/管家联动、现场立规矩与独立算例验算、平行未来分支、一键换世、离线导出、稳态 21 Draw Calls 与静止 0 重绘。
 - [x] **Phase 2 · Cycles Metal 2K 烘焙 + 移动端压缩 + CC0 实景录音**：重做江南粉墙黛瓦与现代极简双院落、可选隔离式 Blender Cycles Metal 2K UV2 天光与接触 AO 烘焙、KTX2 + meshopt + WebP 将离线包从 13.35 MB 压至 **6.84 MB**、接入 3 轨 CC0 实景 Opus 录音与手机长按滑读。
 - [x] **Phase 3 · 通用实拍镜头引擎 + 任意表格一键赋形 + 开发者透视台**：内置 `Forma Real-Camera ISP`（动态 AE 滞后、窗口溢光、手机色调曲线、微光学特征）、[`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 真照片尺子、任意 CSV/TSV/Markdown 表格 0-token 自动赋形、新增 Sprint 看板与咖啡馆日营 40 行声明示例、实时 GPU/体积/声明透视台。
-- [ ] **Phase 4 · 空间平行宇宙传送门 + 一镜到底体验剧场 + 真机/真人实测 & 开发者 SDK 收敛**：房间内实时 3D 平行宇宙门框（支持跨门对比与物件拖拽杂交）、一键 90 秒互动导览剧场（无需剪辑即可演示全部五大断层）、真机与多端兼容验证、收敛极简对外开发者 SDK。
+- [x] **Phase 4 · 空间平行宇宙门、互动剧场与开发者上手**。同屏联动环视、跨门搬运、原子采纳与撤销、90 秒导览、生产浏览器实录、JSON / CSV 一键预览和离线打包。
+- [ ] **真机和真人验证**。在实体 iOS、Android 设备上复测帧时间、发热和功耗，再进行真人操作对照。
 
 ---
 
@@ -191,7 +211,7 @@ flowchart TB
 需要 Node.js 22.14 或更高版本。
 
 ```sh
-git clone https://github.com/lisihao/forma.git
+git clone --branch feat/spatial-portals-demo https://github.com/lisihao/forma.git
 cd forma
 npm ci
 npm run build
@@ -211,6 +231,17 @@ npm start -- --offline
 - **室外货船与音乐节配载（2D/3D 同源）**：`http://127.0.0.1:5350/field.html?fresh`
 - **GLB 资产部件装配与版本换版**：`http://127.0.0.1:5350/objects.html`
 
+### 创建自己的 3D 应用
+
+在已构建的仓库或解压后的 SDK 根目录执行以下命令。打开终端打印的本机地址，改一行 JSON、保存并刷新即可。也可以把文件名换成 CSV。详见[中英文快速上手](docs/developer-quickstart.md)。
+
+```sh
+node tools/habitat.mjs init my-space.json
+node tools/habitat.mjs serve my-space.json
+# 按 Ctrl+C 结束预览
+node tools/habitat.mjs pack my-space.json > my-space.html
+```
+
 ### 无头 CLI（面向开发者与 Coding Agent）
 
 ```sh
@@ -223,7 +254,7 @@ node tools/habitat.mjs inspect examples/habitat/sprint-board.json
 # 对比两个平行未来的账目与环境状态差异
 node tools/habitat.mjs diff-futures examples/habitat/personal-study.json
 
-# 一键换世并打包为可断网双击运行的独立单文件 HTML（6.86 MB）
+# 一键换世并打包为可断网双击运行的独立单文件 HTML
 node tools/habitat.mjs switch-skin examples/habitat/personal-study.json modern-studio \
   | node tools/habitat.mjs pack - > my-habitat.html
 
@@ -239,6 +270,7 @@ npm test                    # 核心单元测试（默认跳过需本机浏览�
 npm run test:render         # Rust 渲染器单元测试（46 项）
 npm run test:habitat        # 活体空间全流程浏览器 + CLI + 任意表格赋形 + 离线验收
 npm run test:habitat:audio  # 3 轨 CC0 Opus 空间音频解码与启停竞态验收
+npm run bake:habitat -- --check  # 比对现有烘焙资产和当前几何
 ```
 
 ---
