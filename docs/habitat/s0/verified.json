@@ -1,0 +1,402 @@
+{
+  "verifiedAt": "2026-12-25T15:59:30.545Z",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "chrome": "159.0.8154.113",
+  "source": "60d68885776c096bee93583ccccf2405ed635051",
+  "file": "Focus-Atelier.html",
+  "bytes": 6906185,
+  "sha256": "4ba33d0396a0e0d99b85d4f8b73ddc3578fb3ba40441433779de30634342f782",
+  "runtimeSha256": "1486df3d21e728b7ed3c2a4aff36e31d3a08965a25f451d24cbde6fdbc0692f4",
+  "example": {
+    "file": "examples/habitat/focus-desk.json",
+    "sha256": "f9e2e534d09486b4e2a066ef231d19317d5800bb86a48eb36b75ce6b10759f1a",
+    "lines": 15
+  },
+  "checks": [
+    {
+      "mode": "desktop-file",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceScaleFactor": 1,
+      "dpr": 1,
+      "sceneCalls": 59,
+      "sceneTriangles": 143545,
+      "controls": {
+        "dialMinutes": [
+          25,
+          45
+        ],
+        "panelMinutes": [
+          45,
+          15
+        ],
+        "undoRedo": true,
+        "elapsedBeforePauseMs": 1053,
+        "rimStartStop": true
+      },
+      "skins": [
+        "jiangnan-study",
+        "modern-studio",
+        "night-atelier"
+      ],
+      "workspaceBytes": 2671,
+      "differentBytes": 0,
+      "handles": {
+        "warmups": 2,
+        "cycles": 4,
+        "toggles": 24,
+        "live": {
+          "withoutDial": {
+            "Texture": 26,
+            "Buffer": 192,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 64,
+            "Program": 27,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "both": {
+            "Texture": 28,
+            "Buffer": 256,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 80,
+            "Program": 30,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "withoutAtelier": {
+            "Texture": 31,
+            "Buffer": 150,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 46,
+            "Program": 28,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "restored": {
+            "Texture": 28,
+            "Buffer": 256,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 74,
+            "Program": 30,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          }
+        },
+        "end": {
+          "Texture": 28,
+          "Buffer": 256,
+          "Framebuffer": 44,
+          "Renderbuffer": 2,
+          "VertexArray": 74,
+          "Program": 30,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        }
+      },
+      "orbit": {
+        "frames": 12,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1103.2000000476837,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "requests": {
+        "http": 0,
+        "models": 0
+      },
+      "scriptErrors": 0
+    },
+    {
+      "mode": "phone-file",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "deviceScaleFactor": 3,
+      "dpr": 2,
+      "sceneCalls": 59,
+      "sceneTriangles": 143545,
+      "controls": {
+        "dialMinutes": [
+          25,
+          45
+        ],
+        "panelMinutes": [
+          45,
+          15
+        ],
+        "undoRedo": true,
+        "elapsedBeforePauseMs": 1053,
+        "rimStartStop": true
+      },
+      "skins": [
+        "jiangnan-study",
+        "modern-studio",
+        "night-atelier"
+      ],
+      "workspaceBytes": 2671,
+      "differentBytes": 0,
+      "handles": {
+        "warmups": 2,
+        "cycles": 3,
+        "toggles": 20,
+        "live": {
+          "withoutDial": {
+            "Texture": 26,
+            "Buffer": 192,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 64,
+            "Program": 27,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "both": {
+            "Texture": 28,
+            "Buffer": 256,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 80,
+            "Program": 30,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "withoutAtelier": {
+            "Texture": 31,
+            "Buffer": 150,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 46,
+            "Program": 28,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "restored": {
+            "Texture": 28,
+            "Buffer": 256,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 74,
+            "Program": 30,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          }
+        },
+        "end": {
+          "Texture": 28,
+          "Buffer": 256,
+          "Framebuffer": 44,
+          "Renderbuffer": 2,
+          "VertexArray": 74,
+          "Program": 30,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        }
+      },
+      "orbit": {
+        "frames": 13,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1104.3000001907349,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "requests": {
+        "http": 0,
+        "models": 0
+      },
+      "scriptErrors": 0
+    },
+    {
+      "mode": "production",
+      "viewport": {
+        "width": 1440,
+        "height": 1024
+      },
+      "deviceScaleFactor": 1,
+      "dpr": 1,
+      "sceneCalls": 59,
+      "sceneTriangles": 143545,
+      "controls": {
+        "dialMinutes": [
+          25,
+          45
+        ],
+        "panelMinutes": [
+          45,
+          15
+        ],
+        "undoRedo": true,
+        "elapsedBeforePauseMs": 1051,
+        "rimStartStop": true
+      },
+      "skins": [
+        "jiangnan-study",
+        "modern-studio",
+        "night-atelier"
+      ],
+      "workspaceBytes": 2671,
+      "differentBytes": 0,
+      "handles": {
+        "warmups": 2,
+        "cycles": 4,
+        "toggles": 24,
+        "live": {
+          "withoutDial": {
+            "Texture": 26,
+            "Buffer": 192,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 64,
+            "Program": 27,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "both": {
+            "Texture": 28,
+            "Buffer": 256,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 80,
+            "Program": 30,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "withoutAtelier": {
+            "Texture": 31,
+            "Buffer": 150,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 46,
+            "Program": 28,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "restored": {
+            "Texture": 28,
+            "Buffer": 256,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 74,
+            "Program": 30,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          }
+        },
+        "end": {
+          "Texture": 28,
+          "Buffer": 256,
+          "Framebuffer": 44,
+          "Renderbuffer": 2,
+          "VertexArray": 74,
+          "Program": 30,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        }
+      },
+      "orbit": {
+        "frames": 12,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1105.0099999904633,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "requests": {
+        "http": 56,
+        "models": 0
+      },
+      "scriptErrors": 0
+    }
+  ],
+  "images": {
+    "night-atelier.webp": {
+      "bytes": 128382,
+      "sha256": "cad54ccd76660f865ddefbc9ffbb1fb77a157bc4e5bc6e9e0a28d6b273eb533e"
+    },
+    "focus-dial.webp": {
+      "bytes": 56108,
+      "sha256": "fc9cddd67e180a8c2a344a655cadb37097f6f12ce93e3e5eea71087a3de4ed9a"
+    },
+    "plugins-inspector.webp": {
+      "bytes": 129710,
+      "sha256": "8d8475ad8aa5f7f5a6aeae9f488c3011970c4787b6f12435b999b563b7f1f28c"
+    },
+    "phone-plugins.webp": {
+      "bytes": 151918,
+      "sha256": "6676d7a291cbe3e9d7c0eb6b4dd0c1319216b9b82e6bf18e3aae016c4ca2f226"
+    }
+  },
+  "ownership": {
+    "stalePressRejected": true,
+    "closingPaneClicks": [
+      "left",
+      "right"
+    ]
+  },
+  "composition": {
+    "base": "personal-study",
+    "keyboard": true,
+    "add": true,
+    "changeWorld": true,
+    "undoRedo": true
+  },
+  "model": {
+    "transport": "loopback mock",
+    "requests": 4,
+    "proofCases": 3,
+    "rejected": [
+      "wrong comparator",
+      "malformed response",
+      "timeout"
+    ],
+    "undo": true,
+    "credentialsExported": false
+  },
+  "finishedAt": "2026-12-25T16:00:43.112Z"
+}

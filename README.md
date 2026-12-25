@@ -105,13 +105,14 @@
 | ![粘贴陌生天文观测 CSV，0 token 自动推断名称、度量、单位与阈值并赋形为 3D 空间](docs/habitat/phase3/desktop-csv-preview.png) | ![Blender Cycles Metal 2K UV2 天光与接触阴影烘焙，结余达标放晴结柿](docs/habitat/phase2/sun.png) |
 
 - **通用 `Forma Real-Camera ISP` 实拍镜头引擎**：内置 `"handheld-real"` / `"cinema"` / `"clean"` 预设，合并 1/4 分辨率窗口溢光（Glare）、按需异步测光 + 临界阻尼自动曝光（AE 滞后）、真实手机色调曲线、暗部青色天光偏移与微光学特征；**收敛静止后强制 0 rAF、0 重绘**，支持页面一键「标准 3D vs 实拍镜头」实时对比，并配套纯 Node 真照片量化尺子 [`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs)。
-- **任意 2D 表格一键「赋形」**：拖入或粘贴任意 UTF-8 CSV / TSV / Markdown 表格（哪怕是天文观测日志或仓库托盘清单），本地 0 token 确定性推断字段、单位与阈值，一键映射为可撤销 3D 空间；内置 **4 个截然不同领域示例**（[个人月账](examples/habitat/personal-study.json) / [研发 Sprint 看板](examples/habitat/sprint-board.json) / [咖啡馆日营](examples/habitat/cafe-day.json) / [工作室季账](examples/habitat/studio-ops.json)），各自约 40 行声明，0 行渲染代码改动。
+- **任意 2D 表格一键「赋形」**：拖入或粘贴任意 UTF-8 CSV / TSV / Markdown 表格（哪怕是天文观测日志或仓库托盘清单），本地 0 token 确定性推断字段、单位与阈值，一键映射为可撤销 3D 空间；内置 **4 个账目与任务示例**（[个人月账](examples/habitat/personal-study.json) / [研发 Sprint 看板](examples/habitat/sprint-board.json) / [咖啡馆日营](examples/habitat/cafe-day.json) / [工作室季账](examples/habitat/studio-ops.json)），各自约 40 行声明，0 行渲染代码改动。
 - **现实即代码（现场立规矩）**：对空间说「*月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子*」——Apple 本机小模型仅耗 **530 入 / 69 出 token**（也支持 0 token 离线规则），宿主用多组独立算例防幻觉验算后采纳（[apple.png](docs/habitat/phase2/apple.png)）；拖下木牌即刻放晴结柿，**后续所有操作 0 token**。
 - **Cycles Metal 离线烘焙 + 真实空间录音 + 一键换世**：可选隔离式 Blender 4.5.9 LTS Cycles Metal 子进程烘焙 2K UV2 天光与 24 cm 接触 AO（运行时零 `bpy` 依赖），纹理经 KTX2（UASTC + Zstd，实测 ASTC 4×4 / BC7 / ETC2 / RGBA8）与 meshopt 压缩，配 3 轨 CC0 实景 Opus 录音（上海雨声 / 杭州鸟鸣 / 林间风声）；「江南书房 ⇄ 现代画室」热切换业务快照 **0 字节差异**，连续 6 次换世无 WebGL 资源泄漏。
 - **同一画布里的两个未来**。桌面左右并排，[竖屏上下排列](docs/habitat/phase4/phone-portals.webp)。拖动空白处联动环视，拖动物件跨门同步，也可以点方向键。两侧分别试算，采纳时只提交一次，支持一步撤销。
 - **可接管的现场演示**。应用用 87 秒演示表格赋形、扫窗测光、离线立规矩、跨门采纳和换世。随时点击、拖动或按键接管。导出的独立 HTML 也带完整剧场，两份示例各约 6.88 MB，断网双击运行。
+- **开放插件**。用 [15 行声明](examples/habitat/focus-desk.json)把专注表盘装进深夜暖灯工坊。点表盘中央选时长，点外圈启停。打开「透视台 → 插件」，关掉表盘或工坊，再一键恢复。表格、三维和撤销共用同一笔事务。
 
-[操作指南](docs/habitat.md) · [Phase 4 双门、剧场与复现步骤](docs/habitat/phase4.md) · [Phase 3 实拍镜头与表格赋形](docs/habitat/phase3.md) · [Phase 2 烘焙与压缩](docs/habitat/phase2.md)
+[插件开发指南 / Plugins](docs/plugins.md) · [S0 实测与截图](docs/habitat/s0.md) · [操作指南](docs/habitat.md) · [Phase 4 双门、剧场与复现步骤](docs/habitat/phase4.md) · [Phase 3 实拍镜头与表格赋形](docs/habitat/phase3.md) · [Phase 2 烘焙与压缩](docs/habitat/phase2.md)
 
 ---
 
@@ -182,16 +183,17 @@ flowchart TB
 
 ## 当前实测进展与边界
 
-[Phase 4 实测](docs/habitat/phase4.md) 使用 Apple M4（16 GB）、macOS 27.2、Chrome 159 和 Node.js 24。历史测试与本次读数分开列出。
+[S0 插件验收](docs/habitat/s0.md)和 [Phase 4 实测](docs/habitat/phase4.md)使用 Apple M4（16 GB）、macOS 27.2、Chrome 159 和 Node.js 24。历史测试与本次读数分开列出。
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | 本机 TypeScript **679/679**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。两份离线文件各跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 使用 Linux 默认测试。WebGL、录制和触屏验收在本机完成 |
-| **实时渲染与低开销** | 双方案同屏完整场景 **47 次绘制**（单屏稳态 22–23 次）。桌面 / 竖屏模拟联动环视约 60 fps，GPU p50 为 6.94 / 7.63 ms，阴影更新 0 次。开启与关闭对照收敛后各静置 1.1 秒，rAF 与 GL 绘制均为 0 | 动态测光等会让实际每帧达到 45–51 次绘制。手机读数来自桌面 Chrome 模拟，实体机温升、续航与帧率待测 |
+| **自动化验证** | 本机 TypeScript **712/712**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。S0 离线文件已跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 使用 Linux 默认测试。WebGL、录制和触屏验收在本机完成 |
+| **插件生命周期** | 六个扩展口、三个独立插件、十个内置插件。反复停启表盘和工坊，预热后同状态下的 WebGL 句柄数一致，静置 1.1 秒无 rAF 和 GL 绘制 | 手机为 Chrome 触屏模拟。兼容模型用回环 mock 服务验收。三套世界都是桌面尺度 |
+| **实时渲染与低开销** | Phase 4 双方案同屏完整场景 **47 次绘制**（单屏稳态 22–23 次）。桌面 / 竖屏模拟联动环视约 60 fps，GPU p50 为 6.94 / 7.63 ms，阴影更新 0 次。开启与关闭对照收敛后各静置 1.1 秒，rAF 与 GL 绘制均为 0 | 动态测光等会让实际每帧达到 45–51 次绘制。手机读数来自桌面 Chrome 模拟，实体机温升、续航与帧率待测 |
 | **实拍镜头 & 光影烘焙** | Blender 4.5.9 LTS Cycles Metal 2K UV2 烘焙 + Real-Camera ISP；雨天同机位饱和度中位 `31.1% → 18.5%`，暗部色偏由黄转青（`b* −1.12`），动态 AE 扫窗 `+1.28 → +0.45 EV` | 林岚底层造型仍为原 GNM 模型，近距特写可辨认 3D 风格；录音经自动解码验证，未经实体手机扬声器人工听审 |
-| **任意表格赋形与声明复用** | 支持拖入/粘贴任意 UTF-8 CSV / TSV / Markdown 表格（0 token 自动推断字段、单位与阈值并原子撤销）；4 份内置跨领域声明仅 **40–41 行**，0 渲染改动共用同一运行时；换世快照 **0 字节差异** | 暂不读取 `.xlsx` 工作簿或执行 Excel 公式；跨出既有空间原语的新物件造型仍需扩充组件库 |
-| **现场立规矩** | 剧场以本地规则验算 3 组输入，0 模型调用、0 token。本次独立规则测试用时 3.55 ms 与 3.32 ms | 现场规则支持有限的条件和效果。[Apple 本机模型测试](docs/habitat/phase3.md) 沿用历史记录 |
-| **离线单文件** | 带规则月账 6,883,482 字节，Sprint 看板 6,883,106 字节。KTX2 实测 ASTC / BC7 / ETC2 / RGBA8。离线 `file://` 回放 0 HTTP、0 模型请求、0 脚本错误 | 连续开关门及换世未观察到存活句柄增长。尚未测量低内存手机的 Safari 解析峰值 |
+| **任意表格赋形与声明复用** | 支持拖入/粘贴任意 UTF-8 CSV / TSV / Markdown 表格（0 token 自动推断字段、单位与阈值并原子撤销）。4 份跨领域声明各 **40–41 行**，共用同一运行时。换世快照 **0 字节差异** | 暂不读取 `.xlsx` 工作簿或执行 Excel 公式。新造型可用 Widget 插件增加 |
+| **现场立规矩** | Phase 4 剧场以本地规则验算 3 组输入，0 模型调用、0 token。独立规则测试用时 3.55 ms 与 3.32 ms | 现场规则支持有限的条件和效果。[Apple 本机模型测试](docs/habitat/phase3.md) 沿用历史记录 |
+| **离线单文件** | Phase 4 带规则月账 6,883,482 字节，Sprint 看板 6,883,106 字节。KTX2 实测 ASTC / BC7 / ETC2 / RGBA8。离线 `file://` 回放 0 HTTP、0 模型请求、0 脚本错误 | 连续开关门及换世未观察到存活句柄增长。尚未测量低内存手机的 Safari 解析峰值 |
 | **2D vs 3D 效率** | 已跑通屏幕代理双视图对照并修正 3D 初始遮挡（6/48 → 0） | **真人用户对照样本目前为 0**，3D 在何种任务上效率领先 2D 仍需真人实证 |
 
 ---
@@ -202,7 +204,7 @@ flowchart TB
 - [x] **Phase 2 · Cycles Metal 2K 烘焙 + 移动端压缩 + CC0 实景录音**：重做江南粉墙黛瓦与现代极简双院落、可选隔离式 Blender Cycles Metal 2K UV2 天光与接触 AO 烘焙、KTX2 + meshopt + WebP 将离线包从 13.35 MB 压至 **6.84 MB**、接入 3 轨 CC0 实景 Opus 录音与手机长按滑读。
 - [x] **Phase 3 · 通用实拍镜头引擎 + 任意表格一键赋形 + 开发者透视台**：内置 `Forma Real-Camera ISP`（动态 AE 滞后、窗口溢光、手机色调曲线、微光学特征）、[`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 真照片尺子、任意 CSV/TSV/Markdown 表格 0-token 自动赋形、新增 Sprint 看板与咖啡馆日营 40 行声明示例、实时 GPU/体积/声明透视台。
 - [x] **Phase 4 · 双方案同屏对照、互动剧场与开发者极速上手**：同画布实时双方案联动环视、跨屏物件迁入合成新方案、原子采纳与撤销、87 秒可打断互动导览、88.87 秒生产浏览器实录、24 行 `hello-world.json`、`init` / `serve` / `pack` 一键预览与离线打包。
-- [ ] **S0 · 开放可扩展插件与外部开源集成架构（下一阶段主攻）**：收敛极薄不可变内核，开放 `Widget` / `World（多尺度 desk·room·world）` / `Importer` / `Model` / `Lens` / `Actor` 六大扩展口与 Sidecar 隔离协议，内置能力全部迁移吃狗粮，配套单目录插件脚手架与自检契约，让社区与优秀开源项目即插即用、不破坏主架构。
+- [x] **S0 · [开放插件与外部开源集成](docs/habitat/s0.md)**。Widget、World、Importer、Model、Lens、Actor 共用注册表和生命周期。提供多尺度声明、Sidecar 协议、单目录脚手架与自检。新增专注表盘、深夜暖灯工坊和 OpenAI 兼容模型。
 - [ ] **多模态泛化与真机/真人验证**：图片/2D App 截图一键赋形、可组合多形态 3D 应用生长（Component Scaling），并在实体 iOS、Android 设备上复测帧时间、发热与功耗，开展真人对照与在线可点体验站。
 
 ---
@@ -243,6 +245,15 @@ node tools/habitat.mjs serve my-space.json
 node tools/habitat.mjs pack my-space.json > my-space.html
 ```
 
+### 开发一个插件
+
+在源码仓库里创建控件并运行自检。照[双语指南](docs/plugins.md)把插件加入 `plugins/index.ts`，重新构建后即可在网页和离线文件中使用。
+
+```sh
+node tools/habitat.mjs create-plugin widget signal-block
+node tools/habitat.mjs check-plugin plugins/signal-block
+```
+
 ### 无头 CLI（面向开发者与 Coding Agent）
 
 ```sh
@@ -270,6 +281,8 @@ npm run check               # TypeScript 静态类型检查
 npm test                    # 核心单元测试（默认跳过需本机浏览器的 4 项）
 npm run test:render         # Rust 渲染器单元测试（46 项）
 npm run test:habitat        # 活体空间全流程浏览器 + CLI + 任意表格赋形 + 离线验收
+npm run test:habitat:plugins  # 插件切换、离线回放、触屏与回环模型服务，已包含在上项
+node tools/habitat-author-check.mjs  # 在临时副本里验证六种新插件均无需修改核心
 npm run test:habitat:audio  # 3 轨 CC0 Opus 空间音频解码与启停竞态验收
 npm run bake:habitat -- --check  # 比对现有烘焙资产和当前几何
 ```

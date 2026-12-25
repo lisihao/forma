@@ -45,3 +45,9 @@ After Ctrl+C, choose one command to package a source file. To keep edits made in
 node tools/habitat.mjs pack my-space.json > my-space.html
 node tools/habitat.mjs pack my-table.csv > my-table.html
 ```
+
+## 增加控件 / Add a widget
+
+想在同一张桌子上放一个可操作的计时器，可以打开[夜间专注书桌](../examples/habitat/focus-desk.json)。从源码开发自己的控件，见[五分钟插件指南](plugins.md)。
+
+Open the [focus desk](../examples/habitat/focus-desk.json) to try a working clock. To create your own widget from source, follow the [five-minute plugin guide](plugins.md).

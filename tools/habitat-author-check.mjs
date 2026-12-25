@@ -139,13 +139,11 @@ async function replay() {
     await ready(p)
     assert.deepEqual((await state()).archive, start.archive)
     await p.click('#shape-open')
-    await p
-      .locator('#shape-file')
-      .setInputFiles({
-        name: 'list.txt',
-        mimeType: 'text/plain',
-        buffer: Buffer.from('- Read\n- Write\n'),
-      })
+    await p.locator('#shape-file').setInputFiles({
+      name: 'list.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('- Read\n- Write\n'),
+    })
     await p.waitForSelector('#shape-confirm:enabled')
     assert.deepEqual((await state()).workspace, start.workspace)
     await p.click('#shape-confirm')
