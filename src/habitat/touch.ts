@@ -1,5 +1,5 @@
 type Hook = {
-  pick: (x: number, y: number) => string | undefined
+  pick: (x: number, y: number, press?: boolean) => string | undefined
   hover: (key?: string, mode?: 'focus' | 'peek') => void
   canEdit: () => boolean
   orbit: (dx: number, dy: number) => void
@@ -49,7 +49,7 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
         return
       }
       h.hover()
-      const key = h.pick(e.clientX, e.clientY)
+      const key = h.pick(e.clientX, e.clientY, true)
       gesture = { kind: 'press', id: e.pointerId, key, x: e.clientX, y: e.clientY }
       canvas.style.cursor = 'grabbing'
       if (e.pointerType !== 'touch') h.hover(key)

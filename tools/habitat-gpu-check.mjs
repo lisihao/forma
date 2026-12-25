@@ -165,3 +165,72 @@ export async function failedImage(browser, origin, filename) {
     await p.close()
   }
 }
+
+export async function instrumentLifetime(page) {
+  await page.addInitScript(() => {
+    // Count WebGL handles, not an estimated VRAM total. Weak sets do
+    // not pin deleted or unreachable allocations during the probe.
+    window.liveGL = {}
+    const proto = WebGL2RenderingContext.prototype
+    for (const key of [
+      'Texture',
+      'Buffer',
+      'Framebuffer',
+      'Renderbuffer',
+      'VertexArray',
+      'Program',
+      'Shader',
+      'Sampler',
+      'Query',
+      'TransformFeedback',
+    ]) {
+      const live = new WeakSet()
+      const create = proto['create' + key],
+        remove = proto['delete' + key]
+      window.liveGL[key] = 0
+      proto['create' + key] = function (...args) {
+        const handle = create.apply(this, args)
+        if (handle) {
+          live.add(handle)
+          window.liveGL[key]++
+        }
+        return handle
+      }
+      proto['delete' + key] = function (handle) {
+        if (live.delete(handle)) window.liveGL[key]--
+        return remove.call(this, handle)
+      }
+    }
+    window.frameRequests = 0
+    const original = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (callback) => {
+      window.frameRequests++
+      return original(callback)
+    }
+  })
+}
+
+/** Read only counters after settling. waitForFunction itself can use rAF, so
+ * the timed window contains no polling, screenshot or synthetic events. */
+export async function measureQuiet(page) {
+  await waitForHabitat(page)
+  const sample = () =>
+    page.evaluate(() => ({
+      time: performance.now(),
+      requests: window.frameRequests,
+      draws: window.draws,
+      frames: window.__habitat.stage.metrics.frames,
+    }))
+  const before = await sample()
+  await page.waitForTimeout(1100)
+  const after = await sample()
+  const delta = {
+    ms: after.time - before.time,
+    requests: after.requests - before.requests,
+    draws: after.draws - before.draws,
+    frames: after.frames - before.frames,
+  }
+  assert.ok(delta.ms >= 1000)
+  for (const k of ['requests', 'draws', 'frames']) assert.equal(delta[k], 0, JSON.stringify(delta))
+  return delta
+}

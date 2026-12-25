@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Viewport } from './viewports'
 import { barrel } from './camera-profile'
 import { lensScatter } from './lens-scatter'
 import { lightMeter } from './light-meter'
@@ -133,10 +134,16 @@ export function createRoomLens(
       air.set(sun, mist)
     },
     meter,
-    render(scene: THREE.Scene, now: number, full: boolean) {
+    render(scene: THREE.Scene, now: number, full: boolean, pane?: Viewport) {
       if (full) {
         frustum.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5])
-        renderer.getDrawingBufferSize(size)
+        if (pane) {
+          const ratio = renderer.getPixelRatio()
+          size.set(
+            Math.max(1, Math.round(pane.bufferWidth * ratio)),
+            Math.max(1, Math.round(pane.bufferHeight * ratio)),
+          )
+        } else renderer.getDrawingBufferSize(size)
         target.setSize(size.x, size.y)
         renderer.setRenderTarget(target)
         renderer.render(scene, camera)

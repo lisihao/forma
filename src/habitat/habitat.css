@@ -3,6 +3,7 @@
 @import '@fontsource-variable/geist/index.css';
 @import '../table/tokens.css';
 @import './shape-dialog.css';
+@import './portals.css';
 :root {
   --pale: #f1f3f1;
   --edge: #b7bfba;
@@ -218,6 +219,7 @@ main {
   min-width: 0;
   min-height: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   container: room / inline-size;
 }
@@ -335,8 +337,7 @@ footer {
   color: var(--light);
   background: var(--error);
 }
-.actions,
-#futures > .row {
+.actions {
   flex: none;
 }
 #compare,
@@ -348,34 +349,6 @@ footer {
 }
 #toggle-view {
   display: none;
-}
-#choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  flex: 1;
-  max-width: 880px;
-}
-#choices button {
-  display: grid;
-  text-align: left;
-  justify-content: stretch;
-  gap: 2px;
-  white-space: normal;
-  padding: 8px 16px;
-  border: 1px solid var(--rule);
-  overflow-wrap: anywhere;
-}
-#choices button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--positive);
-}
-#choices span {
-  font-size: 13px;
-  color: var(--muted);
-}
-#choices strong {
-  font-size: 15px;
 }
 textarea,
 input:not([type='checkbox']),
@@ -699,25 +672,16 @@ dialog::backdrop {
   gap: 4px;
 }
 @container room (max-width:825px) {
-  #normal,
-  #futures {
+  #normal {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
   }
-  .actions,
-  #futures > .row {
+  .actions {
     justify-content: flex-end;
   }
   #numbers {
     gap: 4px 16px;
-  }
-  #choices button {
-    padding: 8px;
-    font-size: 13px;
-  }
-  #choices span {
-    font-size: 12px;
   }
 }
 @container room (max-width:600px) {

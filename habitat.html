@@ -32,7 +32,12 @@
         <button type="button" id="table" aria-pressed="false">表格</button>
         <button type="button" id="space" aria-pressed="true">空间</button>
       </div>
+      <div id="portal-help" hidden>
+        <strong>平行未来</strong>
+        <span>拖动空白处联动环视，拖动物件跨门</span>
+      </div>
       <div class="tools">
+        <button type="button" id="portal-home" title="双门回到全景" aria-label="双门回到全景" hidden></button>
         <button type="button" id="undo" title="撤销" aria-label="撤销" disabled></button>
         <button type="button" id="redo" title="重做" aria-label="重做" disabled></button>
         <span class="rule"></span>
@@ -75,6 +80,16 @@
             <button type="button" id="skin" title="一键换世"><span></span></button>
             <button type="button" id="home" title="回到全景" aria-label="回到全景"></button>
           </div>
+          <div id="portal-ui" hidden>
+            <div id="choices" role="group" aria-label="选择操作的未来">
+              <button type="button" id="choice-0"></button>
+              <button type="button" id="choice-1"></button>
+            </div>
+            <div id="door-actions">
+              <button type="button" data-adopt="0">就活在这个未来</button>
+              <button type="button" data-adopt="1">就活在这个未来</button>
+            </div>
+          </div>
           <div id="hint" aria-live="polite" aria-atomic="true" hidden></div>
         </div>
         <section id="ledger" aria-label="应用表格" hidden>
@@ -95,11 +110,17 @@
         <div id="feedback" role="status" hidden></div>
         <footer>
           <div id="futures" hidden>
-            <div id="choices"></div>
-            <div class="row">
-              <button type="button" id="back">回到现在</button>
-              <button type="button" id="live" class="primary">就活在这个未来</button>
+            <div class="portal-summary" aria-live="polite">
+              <strong id="portal-delta"></strong>
+              <span id="transfer-hint"></span>
             </div>
+            <div class="migration">
+              <label for="transfer-key">跨门迁入</label>
+              <select id="transfer-key"></select>
+              <button type="button" id="transfer-0"></button>
+              <button type="button" id="transfer-1"></button>
+            </div>
+            <button type="button" id="back">回到现在</button>
           </div>
           <div id="normal">
             <div class="voice">

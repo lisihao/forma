@@ -36,7 +36,6 @@ import {
 import {
   editHabitat,
   changeTask,
-  FutureBranchController,
   includeEntry,
   openHabitat,
   saveHabitat,
@@ -56,6 +55,7 @@ import { mountHabitat, type HabitatStage } from './stage'
 import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
 import { createInspector } from './inspector'
+import { PortalPair } from './portals'
 import { createLawDialog } from './law'
 
 const embedded = document.getElementById('portable')
@@ -79,9 +79,9 @@ const worlds = examples.map((v, i) => {
 })
 if (slot < 0) worlds.push({ ...initial, defaultSkin: initialMeta.skin })
 let domain = slot < 0 ? worlds.length - 1 : slot
-let future: { fork: FutureBranchController; index: number } | undefined
+let future: PortalPair | undefined
 const world = () => worlds[domain]
-const current = () => (future ? future.fork.branches[future.index].session : world().session)
+const current = () => future?.session ?? world().session
 const skinInView = () =>
   view.spec.meta.skin !== world().defaultSkin ? view.spec.meta.skin : world().skin
 const audio = createHabitatAudio({
@@ -140,44 +140,32 @@ async function toggleAudio() {
 }
 function renderFutures() {
   byId('normal').hidden = !!future
-  byId('futures').hidden = !future
-  if (!future) return
-  const labels = measureOf(view.spec)
-  const choices = byId('choices')
-  const buttons = future.fork.inspect().map((f, i) => {
-    const b = button('', () => {
-      if (!future) return
-      future.index = i
-      refresh()
-      byId('choices').querySelectorAll('button')[i]?.focus()
-    })
-    b.setAttribute('aria-pressed', String(future?.index === i))
-    b.append(
-      el('strong', f.title),
-      el(
-        'span',
-        labels.surplus +
-          ' ' +
-          amountText(view, f.surplus) +
-          '　' +
-          (f.over ? labels.over + ' ' + amountText(view, f.over) : labels.budget + '内'),
-      ),
-      el(
-        'span',
-        (f.weather ? '晴天' : '雨天') +
-          (f.fruitCount ? '，柿子 ' + f.fruitCount + ' 颗' : '') +
-          '，' +
-          labels.tasks +
-          ' ' +
-          f.pending +
-          ' 项',
-      ),
-    )
-    return b
-  })
-  choices.replaceChildren(...buttons)
+  byId('portal-help').hidden = btn('portal-home').hidden = !future
+  byId('portal-ui').hidden = byId('futures').hidden = !future
+  future?.render()
 }
-function renderView() {
+function selectPortal(index: number) {
+  if (!future || future.index === index) return
+  future.index = index
+  refresh()
+}
+function transfer(from: number, key: string) {
+  if (!future || !future.transfer(from, key)) {
+    feedback('两侧已经一致，先在一扇门内改变物件。', false, 1800)
+    return false
+  }
+  audio.impact(from ? -0.6 : 0.6)
+  refresh()
+  return true
+}
+function leavePortals(index?: number) {
+  if (!future) return
+  if (index === undefined) future.fork.close()
+  else future.fork.commit(index)
+  future = undefined
+  refresh(index)
+}
+function renderView(adopted?: number) {
   hover()
   const space = mode === 'space'
   btn('table').setAttribute('aria-pressed', String(!space))
@@ -185,10 +173,11 @@ function renderView() {
   byId('ledger').hidden = space
   byId('room').hidden = !space
   btn('toggle-view').hidden = !space
-  if (space) stage?.show(view, skinInView())
+  if (space)
+    stage?.show(view, skinInView(), future && { views: future.views, active: future.index }, adopted)
   else table(view)
 }
-function refresh() {
+function refresh(adopted?: number) {
   const session = current(),
     ready = session.status === 'idle'
   const previous = view
@@ -203,7 +192,7 @@ function refresh() {
   const name = worldSkins[skin].title
   const camera = spec.meta.camera ?? defaultCamera
   const available = !stage || stage.opticsAvailable
-  btn('camera').disabled = !ready || !available
+  btn('camera').disabled = !ready || !available || !!future
   btn('camera').textContent =
     camera === 'clean' || !available ? '标准 3D' : camera === 'cinema' ? '电影镜头' : '实拍镜头'
   btn('camera').title = available
@@ -231,7 +220,8 @@ function refresh() {
   btn('redo').disabled = !ready || !session.canRedo
   for (const id of ['choose-domain', 'law', 'compare', 'export']) btn(id).disabled = !ready || !!future
   btn('inspect').disabled = !!future
-  for (const id of ['skin', 'table', 'space', 'enter', 'toggle-view']) btn(id).disabled = !ready
+  for (const id of ['skin', 'table', 'space', 'enter', 'toggle-view'])
+    btn(id).disabled = !ready || !!future
   byId('ledger').inert = !ready
   btn('skin').title =
     '换世到' + worldSkins[skin === 'jiangnan-study' ? 'modern-studio' : 'jiangnan-study'].title
@@ -262,10 +252,10 @@ function refresh() {
   byId('numbers').replaceChildren(...summary)
   audioScene()
   renderFutures()
-  renderView()
+  renderView(adopted)
   inspector.render(view)
   if (inspector.open()) estimateExport()
-  if (previous && line !== previous.line && mode === 'space') stage?.speak()
+  if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
 }
 function showMode(next: typeof mode) {
   mode = next
@@ -396,21 +386,22 @@ async function exportApp() {
   }
 }
 let hintTimer: ReturnType<typeof setTimeout> | undefined
-function hover(key?: string, mode?: 'focus' | 'peek') {
+function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
   if (hintTimer !== undefined) clearTimeout(hintTimer)
   hintTimer = undefined
   const tip = byId('hint')
+  const shown = pane === undefined ? view : (future?.views[pane] ?? view)
   const id = key?.split('/')[1]
-  const entry = view.ledger.find((t) => 'entry/' + t.id === key)
-  const task = key?.startsWith('task/') ? view.tasks.find((t) => t.id === id) : undefined
+  const entry = shown.ledger.find((t) => 'entry/' + t.id === key)
+  const task = key?.startsWith('task/') ? shown.tasks.find((t) => t.id === id) : undefined
   tip.classList.toggle('touch-focus', !!mode)
   if (mode) {
-    const title = entry?.name ?? task?.name ?? (key === 'budget' ? measureOf(view.spec).budget : '')
+    const title = entry?.name ?? task?.name ?? (key === 'budget' ? measureOf(shown.spec).budget : '')
     const detail = entry
-      ? amountText(view, entry.amount) +
+      ? amountText(shown, entry.amount) +
         ' · ' +
         (entry.included ? '已计入' : '未计入') +
-        measureOf(view.spec).amount
+        measureOf(shown.spec).amount
       : task
         ? (task.tags.length ? task.tags.join('、') : '无标签') +
           ' · 紧急度 ' +
@@ -418,7 +409,7 @@ function hover(key?: string, mode?: 'focus' | 'peek') {
           ' · ' +
           (task.done ? '已归架' : '在桌上')
         : key === 'budget'
-          ? amountText(view, view.facts.budget)
+          ? amountText(shown, view.facts.budget)
           : ''
     tip.hidden = !title
     tip.replaceChildren(el('strong', title), el('span', detail))
@@ -427,7 +418,10 @@ function hover(key?: string, mode?: 'focus' | 'peek') {
     return
   }
   const text = entry
-    ? entry.name + ' ' + amountText(view, entry.amount) + (entry.included ? '，点击移出' : '，点击计入')
+    ? entry.name +
+      ' ' +
+      amountText(shown, entry.amount) +
+      (entry.included ? '，点击移出' : '，点击计入')
     : task
       ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
       : key === 'player'
@@ -435,7 +429,7 @@ function hover(key?: string, mode?: 'focus' | 'peek') {
         : key === 'host'
           ? view.guide.name
           : key === 'budget'
-            ? measureOf(view.spec).budget + ' ' + amountText(view, view.facts.budget)
+            ? measureOf(shown.spec).budget + ' ' + amountText(shown, view.facts.budget)
             : ''
   tip.hidden = !text
   tip.textContent = text
@@ -469,6 +463,7 @@ function bind() {
     law: ScrollText,
     compare: Columns2,
     home: Focus,
+    'portal-home': Focus,
     'toggle-view': Table2,
     enter: Box,
   }
@@ -510,6 +505,7 @@ function bind() {
   for (const id of ['space', 'enter']) on(id, () => showMode('space'))
   for (const id of ['table', 'toggle-view']) on(id, () => showMode('table'))
   on('home', () => stage?.home())
+  on('portal-home', () => stage?.home())
   on('skin', changeSkin)
   on('isp', () => btn('camera').click())
   on('camera', () => {
@@ -526,28 +522,34 @@ function bind() {
   })
   on('compare', () => {
     if (inspector.open()) btn('hide').click()
-    const fork = new FutureBranchController(current())
-    const same = fork.inspect().findIndex((f) => f.spent === view.facts.spent)
-    future = { fork, index: Math.max(0, same) }
+    future = new PortalPair(current())
     mode = 'space'
     refresh()
   })
-  on('back', () => {
-    future?.fork.close()
-    future = undefined
-    refresh()
-  })
-  on('live', () => {
-    if (future) {
-      future.fork.commit(future.index)
-      future = undefined
-      refresh()
+  on('back', () => leavePortals())
+  for (const i of [0, 1]) {
+    on('choice-' + i, () => selectPortal(i))
+    on('transfer-' + i, () => future && transfer(i, future.key))
+    const choose = document.querySelector<HTMLButtonElement>('[data-adopt="' + i + '"]')!
+    choose.onclick = () => {
+      try {
+        leavePortals(i)
+      } catch (e) {
+        report(e)
+      }
     }
-  })
+  }
+  const item = byId<HTMLSelectElement>('transfer-key')
+  item.onchange = () => {
+    if (!future) return
+    future.key = item.value
+    future.render()
+  }
   on('export', exportApp)
   on('pack', exportApp)
   document.addEventListener('keydown', (e) => {
     if (byId<HTMLDialogElement>('sheet').open) return
+    if (e.key === 'Escape' && future) leavePortals()
     if (e.key === 'Escape' && inspector.open()) btn('hide').click()
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
@@ -569,6 +571,13 @@ async function start() {
     hover,
     drop,
     canEdit: () => current().status === 'idle',
+    select: selectPortal,
+    transfer,
+    dragging(to) {
+      const layer = byId('portal-ui')
+      if (to === undefined) delete layer.dataset.target
+      else layer.dataset.target = String(to)
+    },
   })
   stage.show(view, world().skin)
   refresh()

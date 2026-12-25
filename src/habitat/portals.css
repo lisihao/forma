@@ -1,0 +1,269 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom Forma · signature: linked timber portals · v2.0.0 */
+/* Critique: the two sightlines and the pan positions must stay visible when reading the delta. */
+:root {
+  --brass: #f5d6a2;
+  --brass-ink: #30210e;
+  --door: rgba(25, 29, 25, 0.94);
+  --door-muted: #e5e6df;
+  --door-border: #847965;
+}
+#room {
+  container: scene / size;
+}
+#room:has(#portal-ui:not([hidden])) :is(.room-tools, #shape-open) {
+  display: none;
+}
+#portal-ui,
+#choices,
+#door-actions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#portal-ui {
+  --inset: clamp(27px, 4.5cqh, 54px);
+  animation: enter-portals 0.5s ease-out;
+}
+@keyframes enter-portals {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+/* Two equal apertures, no gutter. WebGL uses the same orientation breakpoint. */
+#choices,
+#door-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+#portal-ui button {
+  pointer-events: auto;
+  margin: var(--inset);
+  min-width: 0;
+  max-width: calc(100% - 2 * var(--inset));
+  background: var(--door);
+  color: var(--light);
+  border: 1px solid var(--door-border);
+  outline-offset: 2px;
+}
+#portal-ui button:focus-visible {
+  outline-color: var(--brass);
+}
+#choices button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 3px 14px;
+  text-align: left;
+  padding: 11px 16px;
+  align-self: start;
+  justify-self: start;
+}
+#choices strong {
+  font-size: 24px;
+  font-weight: 500;
+  grid-row: span 2;
+  color: var(--brass);
+}
+.portal-title {
+  font-size: 16px;
+  font-weight: 590;
+}
+.portal-title,
+.portal-metrics {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.portal-metrics {
+  font-size: 14px;
+  color: var(--door-muted);
+  grid-column: 2 / 4;
+}
+.climate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--brass);
+}
+#choices button[aria-pressed='true'],
+#choices button:hover {
+  border-color: var(--brass);
+  background: var(--dark);
+}
+#door-actions button {
+  justify-self: center;
+  align-self: end;
+  font-size: 15px;
+  min-height: 44px;
+  padding: 0 22px;
+}
+#door-actions button:hover,
+#portal-ui[data-target='0'] #choice-0,
+#portal-ui[data-target='1'] #choice-1 {
+  color: var(--brass-ink);
+  background: var(--brass);
+  border-color: var(--brass);
+}
+#portal-ui[data-target='0'] #choice-0 *,
+#portal-ui[data-target='1'] #choice-1 * {
+  color: inherit;
+}
+#room:has(#portal-ui:not([hidden])) #hint {
+  bottom: 15%;
+}
+.portal-summary {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.portal-summary strong {
+  font-size: 16px;
+  font-weight: 580;
+}
+.portal-summary span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.migration {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.migration label {
+  white-space: nowrap;
+}
+.migration select {
+  width: 240px;
+  flex-shrink: 1;
+  text-overflow: ellipsis;
+}
+.migration button {
+  flex: none;
+  background: var(--dark);
+  color: var(--on-dark);
+}
+.migration button:hover:not(:disabled) {
+  background: var(--accent);
+}
+.migration button:disabled {
+  background: var(--hover);
+  color: var(--muted);
+  opacity: 1;
+}
+#back {
+  flex: none;
+}
+@container scene (aspect-ratio < 1) {
+  #choices,
+  #door-actions {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+@container scene (max-width: 960px) {
+  #portal-ui {
+    --inset: clamp(18px, 4.9cqw, 26px);
+  }
+  #choices button {
+    gap: 0 10px;
+    padding: 5px 10px;
+  }
+  #choices strong {
+    font-size: 19px;
+  }
+  .portal-title {
+    font-size: 14px;
+  }
+  .portal-metrics,
+  .climate {
+    font-size: 12px;
+  }
+  #door-actions button {
+    font-size: 13px;
+    padding: 0 16px;
+  }
+}
+@container room (max-width: 825px) {
+  footer #futures {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .migration {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: 6px;
+  }
+  .migration select {
+    flex: 1;
+    height: 44px;
+  }
+  .migration button {
+    gap: 4px;
+    padding: 0 10px;
+  }
+  .portal-summary {
+    gap: 0;
+  }
+  .portal-summary strong {
+    font-size: 14px;
+  }
+}
+@container room (max-width: 390px) {
+  .migration label {
+    font-size: 13px;
+  }
+  .migration button {
+    padding: 0 6px;
+  }
+  .migration select {
+    padding: 0 4px;
+    font-size: 14px;
+  }
+}
+@container scene (max-height: 425px) and (aspect-ratio >= 1) {
+  #portal-ui {
+    --inset: 16px;
+  }
+  #door-actions button {
+    min-height: 36px;
+    margin-bottom: 12px;
+  }
+}
+
+header:has(#portal-help:not([hidden])) :is(.modes, #jump, #export, #inspect, #choose-domain svg) {
+  display: none;
+}
+header:has(#portal-help:not([hidden])) #choose-domain {
+  color: var(--ink);
+  opacity: 1;
+}
+#portal-help {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  gap: 16px;
+  font-size: 13px;
+}
+#portal-help strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+@media (max-width: 950px) {
+  #portal-help span {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  header:has(#portal-help:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #portal-help {
+    display: none;
+  }
+}

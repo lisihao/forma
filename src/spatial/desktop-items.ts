@@ -34,7 +34,7 @@ function paint(
   i: number,
   scans?: CoverScans,
 ) {
-  const { kind, label, note, marked, level } = item,
+  const { kind, label, note, level } = item,
     book = kind === 'book',
     weight = kind === 'weight'
   const cover = book
@@ -103,8 +103,7 @@ function paint(
     g.fillStyle = ink
     g.font = font(31)
     g.fillText(note, 241, 268, 309)
-    for (let j = 0; j < level; j++)
-      rect(marked ? '#f4e8be' : '#efab4c', 224 + (j - (level - 1) / 2) * 31, 304, 18, 18)
+    for (let j = 0; j < level; j++) rect('#efab4c', 224 + (j - (level - 1) / 2) * 31, 304, 18, 18)
     rect('#cfb68c', 0, 403, 512, 90)
     for (let j = 0; j < 58; j++)
       rect(rnd() < 0.5 ? '#e9d9b766' : '#5a382738', 0, 406 + 82 * rnd(), 512, 1)
@@ -113,13 +112,7 @@ function paint(
     rect(cover, 0, 485, 512, 19)
     rect('#38281544', 0, 406, 512, 7)
     if (!modern) for (const pos of [50, 57, 453]) rect('#e0c698', pos, 400, 4, 94)
-    rect(
-      marked ? '#64776e' : level === 3 ? '#ffa442' : level === 2 ? '#ce8952' : '#8b8970',
-      0,
-      494,
-      512,
-      7,
-    )
+    rect(level === 3 ? '#ffa442' : level === 2 ? '#ce8952' : '#8b8970', 0, 494, 512, 7)
   } else {
     line(ink, 13, 13, 486, 364, 4)
     line(ink, 22, 22, 468, 346, 1.5)
@@ -129,7 +122,7 @@ function paint(
     g.fillText(label, 256, 159, 437)
     g.font = font(86)
     g.fillText(note, 256, 283, 435)
-    rect(marked ? '#9c2919' : '#536050', 222, 313, 68, 10)
+    rect('#536050', 222, 313, 68, 10)
     rect(weight ? '#79522b' : '#73421f', 0, 397, 512, 115)
     for (let j = 0; j < 110; j++) rect('#ecd3a02e', 0, 400 + rnd() * 110, 512, 1)
     rect('#cea461', 0, 415, 512, 4)
@@ -160,14 +153,33 @@ export function createDesktopItems(modern: boolean, scans?: CoverScans) {
     )
   }
   const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.82, metalness: 0.015 })
-  const slots = new THREE.InstancedBufferAttribute(new Float32Array(20 * 2), 2)
+  // A single lettering atlas serves both portals. Only the tiny state stamp
+  // differs between two otherwise identical labels. Keep that in instance data.
+  const slots = new THREE.InstancedBufferAttribute(new Float32Array(20 * 3), 3)
+  slots.setUsage(THREE.DynamicDrawUsage)
   geo.setAttribute('cell', slots)
   mat.onBeforeCompile = (shader) => {
+    const stamp = 'varying vec3 vStamp;\n'
     shader.vertexShader =
-      'attribute vec2 cell;\n' +
+      stamp +
+      'attribute vec3 cell;\n' +
       shader.vertexShader.replace(
         '#include <uv_vertex>',
-        '#include <uv_vertex>\nvMapUv=(vMapUv+cell)/vec2(4.,5.);',
+        `#include <uv_vertex>
+        vStamp = vec3(vMapUv.x, 1. - vMapUv.y, cell.z);
+        vMapUv = (vMapUv + cell.xy) / vec2(4.,5.);`,
+      )
+    shader.fragmentShader =
+      stamp +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+      vec2 pStamp = vStamp.xy * 512.;
+      if (vStamp.z > 1.5) {
+        if (pStamp.y > 494. && pStamp.y < 501.) diffuseColor.rgb = vec3(.127,.184,.156);
+      } else if (vStamp.z > .5 && abs(pStamp.x - 256.) < 34. && abs(pStamp.y - 318.) < 5.) {
+        diffuseColor.rgb = vec3(.332,.022,.010);
+      }`,
       )
   }
   const mesh = new THREE.InstancedMesh(geo, mat, 20)
@@ -218,19 +230,22 @@ export function createDesktopItems(modern: boolean, scans?: CoverScans) {
     tmp = new THREE.Vector3()
   const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
   function update(next: DesktopItem[]) {
-    const signature = JSON.stringify(next)
-    if (signature === key) return
+    if (items === next) return
+    const signature = JSON.stringify(next, ['kind', 'key', 'label', 'note', 'level'])
     items = next
-    key = signature
     mesh.count = next.length
     next.forEach((item, i) => {
-      slots.setXY(i, i % 4, 4 - Math.floor(i / 4))
+      slots.setXYZ(i, i % 4, 4 - Math.floor(i / 4), item.marked ? (item.kind === 'book' ? 2 : 1) : 0)
+    })
+    slots.needsUpdate = true
+    if (signature === key) return
+    key = signature
+    next.forEach((item, i) => {
       g.save()
       g.translate((i % 4) * 512, Math.floor(i / 4) * 512)
       paint(g, item, modern, i, scans)
       g.restore()
     })
-    slots.needsUpdate = true
     atlas.needsUpdate = true
   }
   function place(rests: Map<string, Rest>, links: string[][], ground: number, warning: number) {

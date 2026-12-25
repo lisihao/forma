@@ -4,6 +4,12 @@ import type { MeterState } from './light-meter'
 import { createRoomLens } from './room-lens'
 import { createAssetRenderer } from './asset-view'
 import { daylightProbe } from './daylight'
+import type { Viewport } from './viewports'
+
+type Comparison = {
+  panes: [Viewport, Viewport]
+  prepare: (index: number, pane: Viewport, full: boolean) => void
+}
 
 export type FrameMetrics = {
   renderer: string
@@ -43,6 +49,9 @@ export function demandView(
     new URLSearchParams(location.search).get('lens') === 'off'
       ? undefined
       : createRoomLens(renderer, camera, resolve)
+  let comparison: Comparison | undefined
+  let secondary: typeof lens,
+    activeLens = lens
   let dirty = true,
     sceneCalls = 0,
     sceneTriangles = 0,
@@ -62,7 +71,11 @@ export function demandView(
   let calls = 0,
     triangles = 0,
     shadowDraws = 0,
-    shadowTriangles = 0
+    shadowTriangles = 0,
+    startCalls = 0,
+    startTriangles = 0,
+    passShadows = 0,
+    passShadowTriangles = 0
   let probe: ReturnType<typeof daylightProbe>
   function setupEnvironment(group: THREE.Group, w: number, d: number) {
     if (probes) return
@@ -76,8 +89,8 @@ export function demandView(
     root.traverse((m) => {
       if (!m.castShadow) return
       m.onAfterShadow = () => {
-        shadowDraws = renderer.info.render.calls
-        shadowTriangles = renderer.info.render.triangles
+        passShadows = renderer.info.render.calls - startCalls
+        passShadowTriangles = renderer.info.render.triangles - startTriangles
       }
     })
   }
@@ -90,13 +103,42 @@ export function demandView(
     const full = dirty || !lens
     dirty = false
     const more = full && paint(time)
-    shadowDraws = shadowTriangles = 0
+    shadowDraws = shadowTriangles = scatterDraws = meterDraws = 0
     renderer.info.reset()
-    const resolved = lens?.render(scene, time, full)
-    if (!lens) renderer.render(scene, camera)
-    scatterDraws = Number(!!resolved?.scattered)
-    meterDraws = Number(!!resolved?.measured)
-    if (shadowDraws) shadowUpdates++
+    let adapting = false
+    const render = (optics: typeof lens, pane?: Viewport) => {
+      startCalls = renderer.info.render.calls
+      startTriangles = renderer.info.render.triangles
+      passShadows = passShadowTriangles = 0
+      const result = optics?.render(scene, time, full, pane)
+      if (!optics) renderer.render(scene, camera)
+      if (passShadows) shadowUpdates++
+      shadowDraws += passShadows
+      shadowTriangles += passShadowTriangles
+      if (result?.scattered) scatterDraws++
+      if (result?.measured) meterDraws++
+      if (result?.moving) adapting = true
+    }
+    if (comparison) {
+      const { panes, prepare } = comparison
+      const { clientWidth: w, clientHeight: h } = canvas
+      renderer.setScissorTest(true)
+      try {
+        for (const [index, pane] of panes.entries()) {
+          const { x, y, width, height } = pane
+          renderer.setViewport(x, h - y - height, width, height)
+          renderer.setScissor(x, h - y - height, width, height)
+          activeLens = index ? secondary : lens
+          prepare(index, pane, full)
+          render(activeLens, pane)
+        }
+      } finally {
+        activeLens = lens
+        renderer.setScissorTest(false)
+        renderer.setViewport(0, 0, w, h)
+        renderer.setScissor(0, 0, w, h)
+      }
+    } else render(lens)
     calls = renderer.info.render.calls
     triangles = renderer.info.render.triangles
     if (full) {
@@ -107,7 +149,7 @@ export function demandView(
     recent.push(performance.now())
     countLastSecond(recent.at(-1)!)
     if (more) request()
-    else if (resolved?.moving) resolve()
+    else if (adapting) resolve()
     onRender()
   }
   function request() {
@@ -154,7 +196,7 @@ export function demandView(
       viewport: canvas.clientWidth + ' × ' + canvas.clientHeight,
       pixels: canvas.width + ' × ' + canvas.height,
       probes,
-      queued: !!raf || !!lens?.meter.pending,
+      queued: !!raf || !!lens?.meter.pending || !!secondary?.meter.pending,
       camera: lens?.meter.camera ?? 'clean',
       ae: lens?.meter.status() ?? { state: 'unavailable', ev: 0, target: 0, samples: 0 },
       scatterDraws,
@@ -169,10 +211,24 @@ export function demandView(
     camera,
     setupEnvironment,
     setCamera(preset: CameraPreset) {
-      if (lens?.meter.setCamera(preset)) resolve()
+      const a = lens?.meter.setCamera(preset)
+      const b = secondary?.meter.setCamera(preset)
+      if (a || b) resolve()
     },
+    compare(next?: Comparison) {
+      if (next && !comparison && lens) {
+        secondary = createRoomLens(renderer, camera, resolve)
+        secondary?.meter.setCamera(lens.meter.camera)
+      } else if (!next) {
+        secondary?.dispose()
+        secondary = undefined
+      }
+      comparison = next
+      request()
+    },
+    exposure: (index: number) => (index ? secondary : lens)?.meter.status(),
     optical: () => !!lens && lens.meter.camera !== 'clean',
-    atmosphere: lens?.atmosphere,
+    atmosphere: lens ? (sun: number, mist: number) => activeLens?.atmosphere(sun, mist) : undefined,
     watchCasters,
     request,
     resize,
@@ -182,6 +238,7 @@ export function demandView(
       disposed = true
       cancelAnimationFrame(raf)
       probe?.dispose()
+      secondary?.dispose()
       lens?.dispose()
       renderer.dispose()
     },

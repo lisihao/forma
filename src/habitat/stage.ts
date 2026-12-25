@@ -10,11 +10,13 @@ import { defaultCamera, displayScale, lensScale } from '../spatial/camera-profil
 import { demandView } from '../spatial/demand-view'
 import { createWeather } from '../spatial/sky-weather'
 import { WorldFigures } from '../spatial/world-figure'
-import { createDesktopItems, type Rest } from '../spatial/desktop-items'
+import { createDesktopItems } from '../spatial/desktop-items'
 import { decodeVessel } from '../spatial/window-bay'
 import { createCourtyard } from '../spatial/courtyard'
 import { createPersimmonTree } from '../spatial/orchard'
-import { balanceOrigin, desktopLabels, desktopLayout, tweenRest } from './layout'
+import { RoomState, ease, type Drag } from './room-state'
+import { pairedViews, paneAt, type Viewport } from '../spatial/viewports'
+import { portalFrame } from './portal-frame'
 import { installGestures } from './touch'
 
 type Hooks = {
@@ -22,8 +24,11 @@ type Hooks = {
   error: (text: string) => void
   orient: (radians: number) => void
   drop: (key: string, point?: [number, number] | boolean) => void
-  hover: (key?: string, mode?: 'focus' | 'peek') => void
+  hover: (key?: string, mode?: 'focus' | 'peek', pane?: number) => void
   canEdit: () => boolean
+  select: (index: number) => void
+  transfer: (from: number, key: string) => boolean
+  dragging: (to?: number) => void
 }
 function furnish(
   view: HabitatView,
@@ -182,7 +187,6 @@ async function finishes() {
     },
   }
 }
-const ease = (v: number) => v * v * (3 - 2 * v)
 const clamp = THREE.MathUtils.clamp
 export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const loader = createWorldAssetLoader(async (path) => {
@@ -204,7 +208,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     try {
       const [assets, person] = await Promise.all([textures, loader.character('/guide/lin.fgm')])
       view = demandView(canvas, paint, () => {
-        if (began !== undefined && !transition && !speechEnd) {
+        if (began !== undefined && !moving()) {
           settledMs = performance.now() - began
           began = undefined
         }
@@ -237,23 +241,35 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   let yaw = 0,
     elevation = 0.335,
     zoom = 1,
-    skin: WorldSkinId,
-    featured: string | undefined
-  let kit: ReturnType<typeof furnish>
-  let view: HabitatView,
-    shown = new Map<string, Rest>(),
-    from = shown,
-    source: HabitatView['environment'],
-    frame: HabitatView['environment']
-  let transition: { start: number; ms: number } | undefined,
-    speechEnd = 0,
-    drag: { key: string; at: THREE.Vector3 } | undefined
-  let lastSignature = '',
+    skin: WorldSkinId
+  let kit: ReturnType<typeof furnish>, single: RoomState
+  let speechEnd = 0,
+    drag: Drag | undefined,
     lastCharacter = ''
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  function pose() {
-    const narrow = camera.aspect < 0.78
-    target.set(desk.x - 0.08, narrow ? 1.32 : 1.165, desk.z - 0.12)
+  const originalShadow = exterior.sun.shadow
+  type Split = {
+    rooms: [RoomState, RoomState]
+    active: number
+    panes: [Viewport, Viewport]
+    rail: ReturnType<typeof portalFrame>
+    otherShadow: typeof originalShadow
+    progress: number
+    motion:
+      { kind: 'opening' | 'closing'; start: number; anchor: number; from: number } | { kind: 'open' }
+  }
+  let split: Split | undefined
+  const moving = () =>
+    (!!split && split.motion.kind !== 'open') ||
+    (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
+    !!speechEnd
+  const selected = () => (split ? split.rooms[split.active] : single)
+  function pose(pane?: Viewport) {
+    if (pane) camera.aspect = pane.width / pane.height
+    else if (canvas.clientWidth && canvas.clientHeight)
+      camera.aspect = canvas.clientWidth / canvas.clientHeight
+    const vertical = THREE.MathUtils.smoothstep(camera.aspect, 0.57, 0.86)
+    target.set(desk.x - 0.08, THREE.MathUtils.lerp(1.32, 1.165, vertical), desk.z - 0.12)
     const angle = Math.min(
       96,
       Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(0.537 / camera.aspect))),
@@ -272,12 +288,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       Math.min(3.37, target.y + radius * Math.sin(elevation)),
       target.z + Math.cos(yaw) * across,
     )
-    camera.zoom = zoom
+    camera.zoom = zoom * (1 - 0.09 * (split?.progress ?? 0))
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }
-  function screen(world: THREE.Vector3) {
+  function screen(world: THREE.Vector3, pane?: Viewport) {
     const p = world.clone().project(camera)
     if (stage.optical()) {
       const scale = displayScale(p.x, p.y)
@@ -285,75 +301,105 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       p.y *= scale
     }
     return {
-      x: ((1 + p.x) * canvas.clientWidth) / 2,
-      y: ((1 - p.y) * canvas.clientHeight) / 2,
+      x: (pane?.x ?? 0) + ((1 + p.x) * (pane?.width ?? canvas.clientWidth)) / 2,
+      y: (pane?.y ?? 0) + ((1 - p.y) * (pane?.height ?? canvas.clientHeight)) / 2,
       visible: p.z <= 1 && p.z >= -1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1,
     }
   }
-  function coords() {
+  function coords(index = split?.active ?? 0) {
+    const room = split?.rooms[index] ?? single,
+      pane = split?.panes[index]
+    if (pane) pose(pane)
     const points: Record<string, ReturnType<typeof screen>> = {}
-    for (const [id, t] of shown) points[id] = screen(t.at)
-    points.pan = screen(
-      kit.balance.left.position
-        .clone()
-        .add(balanceOrigin)
-        .add(new V(0, 0.05, 0)),
-    )
-    points.desk = screen(new V(3.06, desk.top + 0.01, 3.09))
-    points.player = screen(new V(desk.x + 1.27, desk.top + 0.068, desk.z - 0.49))
+    for (const [id, t] of room.shown) points[id] = screen(t.at, pane)
+    points.pan = screen(room.pan, pane)
+    points.desk = screen(new V(3.06, desk.top + 0.01, 3.09), pane)
+    points.player = screen(new V(desk.x + 1.27, desk.top + 0.068, desk.z - 0.49), pane)
     const head = figures.characters()[0]?.head
-    if (head) points.host = screen(new V(head.x, head.y - 0.18, head.z))
+    if (head) points.host = screen(new V(head.x, head.y - 0.18, head.z), pane)
     return points
   }
-  function arrange(t: number) {
-    const { balance, items, garden } = kit
-    frame = { ...view.environment }
-    for (const k of Object.keys(frame) as (keyof typeof frame)[])
-      frame[k] = THREE.MathUtils.lerp(source[k], frame[k], t)
-    balance.set(frame.scaleTilt, frame.lampGlow)
-    const poses = desktopLayout(view, balance.left.position, balance.right.position, featured)
-    for (const [k, r] of poses) {
-      tweenRest(r, from.get(k), t)
-      if (drag?.key === k) {
-        r.at.copy(drag.at)
-        r.rotation.x = 0.39
-      }
-    }
-    shown = poses
-    items.place(shown, view.links, desk.top, frame.lampGlow)
+  let placed: RoomState | undefined
+  function placeItems(room: RoomState) {
+    kit.items.update(room.labels)
+    kit.items.place(room.shown, room.view.links, desk.top, room.frame.lampGlow)
+    placed = room
+  }
+  function applyRoom(room: RoomState) {
+    const frame = room.frame
+    kit.balance.set(frame.scaleTilt, frame.lampGlow)
+    placeItems(room)
     tree.set(frame.fruitCount, frame.weather)
-    garden.set(frame.weather)
-    // Editing a ledger row must not jump the whole rain field back up.
-    exterior.set(frame, worldSkins[skin].modern, source.rain === view.environment.rain ? 1 : t)
+    kit.garden.set(frame.weather)
+    exterior.set(frame, worldSkins[skin].modern, room.rainPhase)
+    if (room.dirtyShadow) {
+      room.dirtyShadow = false
+      stage.shadow()
+    }
+  }
+  function preparePane(index: number, pane: Viewport, full: boolean) {
+    if (!split) return
+    pose(pane)
+    if (!full) return
+    exterior.sun.shadow = index ? split.otherShadow : originalShadow
+    split.rail.place(camera, yaw, elevation, split.progress)
+    applyRoom(split.rooms[index])
+  }
+  function finishSplit() {
+    if (!split) return
+    stage.compare()
+    split.rail.dispose()
+    exterior.sun.shadow = originalShadow
+    split.otherShadow.dispose()
+    split = undefined
+    placed = undefined
+    single.dirtyShadow = true
+    pose()
   }
   function paint(now: number) {
-    if (!view) return false
-    if (transition) {
-      const t = transition.ms ? clamp((now - transition.start) / transition.ms, 0, 1) : 1
-      arrange(ease(t))
-      if (t >= 1) {
-        transition = undefined
-        stage.shadow()
+    if (!single) return false
+    if (split) {
+      const motion = split.motion
+      if (motion.kind !== 'open') {
+        const t = reduced ? 1 : ease(clamp((now - motion.start) / 520, 0, 1))
+        split.progress = THREE.MathUtils.lerp(motion.from, motion.kind === 'closing' ? 0 : 1, t)
+        split.panes = pairedViews(
+          canvas.clientWidth,
+          canvas.clientHeight,
+          motion.anchor,
+          split.progress,
+        )
+        if (t === 1) {
+          if (motion.kind === 'closing') finishSplit()
+          else split.motion = { kind: 'open' }
+        }
       }
-    } else if (drag) arrange(1)
+    }
+    if (split) {
+      split.rooms.forEach((room, i) => {
+        if (!room.shown.size || room.moving || drag)
+          room.advance(now, kit.balance, drag?.index === i ? drag : undefined)
+      })
+    } else if (!single.shown.size || single.moving || drag || single.dirtyShadow || placed !== single) {
+      single.advance(now, kit.balance, drag)
+      applyRoom(single)
+    }
     if (speechEnd) {
       figures.tick(now / 1000, camera.position)
       if (now >= speechEnd) speechEnd = 0
     }
-    return !!transition || !!speechEnd
+    return moving()
   }
-  function show(next: HabitatView, nextSkin: WorldSkinId) {
+  function show(
+    next: HabitatView,
+    nextSkin: WorldSkinId,
+    pair?: { views: [HabitatView, HabitatView]; active: number },
+    adopted?: number,
+  ) {
     const style = worldSkins[nextSkin]
     stage.setCamera(next.spec.meta.camera ?? defaultCamera)
-    const signature = JSON.stringify([
-      { ...next.spec, meta: { ...next.spec.meta, camera: undefined } },
-      nextSkin,
-      featured,
-    ])
-    if (signature === lastSignature && !drag) return
-    lastSignature = signature
     const switched = skin !== nextSkin
-    if (view?.spec.meta.id !== next.spec.meta.id) featured = undefined
+    if (split && (split.motion.kind === 'closing' || switched)) finishSplit()
     if (switched) {
       kit?.dispose()
       skin = nextSkin
@@ -366,6 +412,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       scene.environmentIntensity = style.reflection
       renderer.toneMappingExposure = style.exposure
       stage.watchCasters(kit.group)
+      single = new RoomState(next)
     }
     const characterKey = JSON.stringify([next.guide.name, next.guide.pose])
     if (lastCharacter !== characterKey) {
@@ -378,69 +425,135 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       lastCharacter = characterKey
       stage.watchCasters(cast)
     }
-    const changeSky = frame && frame.weather !== next.environment.weather
-    source = frame ?? next.environment
-    from = shown
-    view = next
-    kit.items.update(desktopLabels(view))
-    began = performance.now()
-    transition = { start: began, ms: switched || reduced ? 0 : changeSky ? 890 : 410 }
+    let changed = switched
+    if (pair) {
+      if (!split) {
+        const rail = portalFrame(kit.room.oak)
+        scene.add(rail.mesh)
+        const otherShadow = originalShadow.clone()
+        // The second shadow covers only a half-screen. Neither shadow is
+        // invalidated by a view change, including the opening animation.
+        otherShadow.mapSize.set(1024, 1024)
+        split = {
+          rooms: [new RoomState(pair.views[0]), new RoomState(pair.views[1])],
+          active: pair.active,
+          panes: pairedViews(canvas.clientWidth, canvas.clientHeight, pair.active, 0),
+          rail,
+          otherShadow,
+          progress: 0,
+          motion: { kind: 'opening', start: performance.now(), anchor: pair.active, from: 0 },
+        }
+        const opening = split
+        stage.compare({
+          get panes() {
+            return opening.panes
+          },
+          prepare: preparePane,
+        })
+        changed = true
+      } else {
+        split.active = pair.active
+        split.rooms.forEach((room, i) => {
+          if (room.show(pair.views[i], reduced, !!drag && drag.index === i)) {
+            if (!room.moving) room.advance(performance.now(), kit.balance)
+            changed = true
+          }
+        })
+      }
+    } else if (split) {
+      const anchor = adopted ?? split.active
+      single = split.rooms[anchor]
+      single.show(next, reduced)
+      split.motion = { kind: 'closing', start: performance.now(), anchor, from: split.progress }
+      changed = true
+    } else {
+      if (single.view.spec.meta.id !== next.spec.meta.id) single.featured = undefined
+      if (single.show(next, switched || reduced, !!drag)) changed = true
+    }
     drag = undefined
+    if (!changed) return
+    began = performance.now()
     stage.request()
   }
-  function point(x: number, y: number) {
-    const r = canvas.getBoundingClientRect()
-    pointer.set((2 * (x - r.left)) / r.width - 1, 1 - (2 * (y - r.top)) / r.height)
+  function indexAt(x: number, y: number) {
+    if (!split) return 0
+    const box = canvas.getBoundingClientRect()
+    return paneAt(split.panes, x - box.left, y - box.top)
+  }
+  function point(x: number, y: number, index: number) {
+    const r = canvas.getBoundingClientRect(),
+      pane = split?.panes[index]
+    if (pane) pose(pane)
+    pointer.set(
+      (2 * (x - r.left - (pane?.x ?? 0))) / (pane?.width ?? r.width) - 1,
+      1 - (2 * (y - r.top - (pane?.y ?? 0))) / (pane?.height ?? r.height),
+    )
     if (stage.optical()) pointer.multiplyScalar(lensScale(pointer.x, pointer.y))
     ray.setFromCamera(pointer, camera)
   }
-  function pick(x: number, y: number) {
-    if (!kit) return
-    point(x, y)
+  let hoverPane: number | undefined
+  function pick(x: number, y: number, press = false) {
+    if (!kit || split?.motion.kind === 'closing') return
+    const index = indexAt(x, y)
+    if (index < 0) return
+    hoverPane = split ? index : undefined
+    if (split && press && index !== split.active) hooks.select(index)
+    const room = split?.rooms[index] ?? single
+    if (!room.shown.size) return
+    if (placed !== room) placeItems(room)
+    point(x, y, index)
     const tile = ray.intersectObject(kit.items.mesh, false)[0]
     if (tile?.instanceId !== undefined) return kit.items.at(tile.instanceId)
     if (ray.intersectObject(kit.table.phonograph, false).length) return 'player'
     if (ray.intersectObjects(figures.meshes(), false).length) return 'host'
   }
-  function local(x: number, y: number, height: number) {
-    point(x, y)
+  function local(x: number, y: number, height: number, index: number) {
+    point(x, y, index)
     return ray.ray.intersectPlane(new THREE.Plane(new V(0, 1, 0), -height), new V())
   }
   function animateSpeech() {
-    if (!view || reduced) return
+    if (!single || reduced) return
     const now = performance.now()
     figures.speak('host', now / 1000, 1)
     began ??= now
     speechEnd = now + 990
     stage.request()
   }
+  function orbit(y: number, pitch: number, magnification: number) {
+    yaw = y
+    elevation = clamp(pitch, 0.06, 1.21)
+    zoom = clamp(magnification, 0.74, 3.5)
+    pose(split?.panes[split.active])
+    hooks.orient(yaw)
+    stage.request()
+  }
   const gestures = installGestures(canvas, {
     pick,
-    hover: hooks.hover,
+    hover: (key, mode) => hooks.hover(key, mode, hoverPane),
     canEdit: hooks.canEdit,
     orbit(dx, dy) {
-      yaw -= dx * 0.005
-      elevation = clamp(elevation + dy * 0.004, 0.06, 1.21)
-      pose()
-      hooks.orient(yaw)
-      stage.request()
+      orbit(yaw - dx * 0.005, elevation + dy * 0.004, zoom)
     },
     zoom(f) {
-      zoom = clamp(zoom * f, 0.74, 3.5)
-      pose()
-      stage.request()
+      orbit(yaw, elevation, zoom * f)
     },
     drag(key, x, y) {
-      const p = local(x, y, desk.top + 0.219)
+      const index = indexAt(x, y)
+      if (index < 0) return
+      const p = local(x, y, desk.top + 0.219, index)
       if (p) {
-        drag = { key, at: p }
+        drag = { key, at: p, index }
+        if (split) hooks.dragging(index === split.active ? undefined : index)
         stage.request()
       }
     },
     end(key, x, y, moved) {
+      hooks.dragging()
       const restore = () => {
         drag = undefined
-        arrange(1)
+        if (split) {
+          for (const room of split.rooms) room.advance(performance.now(), kit.balance)
+        } else placed = undefined
         stage.request()
       }
       if (!key) {
@@ -452,22 +565,24 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         hooks.drop(key)
         return
       }
-      if (!hooks.canEdit()) {
+      if (!hooks.canEdit() || split?.motion.kind === 'closing') {
         restore()
         return
       }
       try {
+        const index = indexAt(x, y)
+        if (split && moved && index !== split.active) {
+          if (index < 0 || !hooks.transfer(split.active, key)) restore()
+          return
+        }
+        const room = selected(),
+          view = room.view
         const id = key.split('/')[1]
         if (key.startsWith('entry/')) {
           const pan = coords().pan,
             r = canvas.getBoundingClientRect()
           const radius = Math.abs(
-            screen(
-              kit.balance.left.position
-                .clone()
-                .add(balanceOrigin)
-                .add(new V(0.3, 0.05, 0)),
-            ).x - pan.x,
+            screen(room.pan.clone().add(new V(0.3, 0, 0)), split?.panes[split.active]).x - pan.x,
           )
           const inTray = Math.hypot(x - r.left - pan.x, y - r.top - pan.y) < Math.max(32, radius)
           const was = view.ledger.find((l) => l.id === id)?.included
@@ -476,18 +591,18 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
             restore()
             return
           }
-          const previous = featured
-          featured = id
+          const previous = room.featured
+          room.featured = id
           try {
             hooks.drop(key, include)
           } catch (e) {
-            featured = previous
+            room.featured = previous
             throw e
           }
         } else if (key.startsWith('task/')) {
           if (!moved) hooks.drop(key, !view.tasks.find((t) => t.id === id)?.done)
           else {
-            const p = local(x, y, desk.top + 0.03)
+            const p = local(x, y, desk.top + 0.03, index)
             if (!p) {
               restore()
               return
@@ -504,7 +619,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const resize = () => {
     if (canvas.clientWidth && canvas.clientHeight) {
       stage.resize()
-      pose()
+      if (split)
+        split.panes = pairedViews(canvas.clientWidth, canvas.clientHeight, split.active, split.progress)
+      pose(split?.panes[split.active])
     }
   }
   resize()
@@ -530,14 +647,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     metrics,
     coords,
     speak: animateSpeech,
-    home() {
-      yaw = 0
-      elevation = 0.335
-      zoom = 1
-      pose()
-      hooks.orient(yaw)
-      stage.request()
-    },
+    orbit,
+    home: () => orbit(0, 0.335, 1),
     diagnostics: () => {
       const light = maps.get(skin)
       return {
@@ -553,19 +664,32 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         metrics: metrics(),
         coords: coords(),
         lens: !!stage.atmosphere,
-        frame,
+        frame: selected().frame,
+        portals: split && {
+          phase: split.motion.kind,
+          active: split.active,
+          progress: split.progress,
+          panes: split.rooms.map((room, i) => ({
+            viewport: split!.panes[i],
+            coords: coords(i),
+            frame: room.frame,
+            tilt: room.tilt,
+            ae: stage.exposure(i),
+          })),
+        },
         skin,
         yaw,
         zoom,
         settledMs,
-        animated: !!transition || !!speechEnd,
+        animated: moving(),
         guide: figures.characters()[0],
-        tilt: kit.balance.left.position.y - kit.balance.right.position.y,
+        tilt: selected().tilt,
       }
     },
     dispose() {
       observer.disconnect()
       gestures()
+      finishSplit()
       kit?.dispose()
       for (const map of maps.values()) map.dispose()
       tree.dispose()

@@ -3,7 +3,12 @@ import assert from 'node:assert/strict'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
-import { waitForHabitat as ready, instrumentGL, checkLighting } from './habitat-gpu-check.mjs'
+import {
+  waitForHabitat as ready,
+  instrumentGL,
+  checkLighting,
+  instrumentLifetime,
+} from './habitat-gpu-check.mjs'
 
 const devices = [
   { name: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
@@ -53,36 +58,7 @@ export async function verifyOffline(browser, directory) {
       })
       await context.route(/^https?:/, (route) => route.abort())
       await instrumentGL(page)
-      await page.addInitScript(() => {
-        // Count WebGL handles, not an estimated VRAM total. Weak sets do
-        // not pin deleted or unreachable allocations during the probe.
-        window.liveGL = {}
-        const proto = WebGL2RenderingContext.prototype
-        for (const key of ['Texture', 'Buffer', 'Framebuffer', 'Renderbuffer']) {
-          const live = new WeakSet()
-          const create = proto['create' + key],
-            remove = proto['delete' + key]
-          window.liveGL[key] = 0
-          proto['create' + key] = function (...args) {
-            const handle = create.apply(this, args)
-            if (handle) {
-              live.add(handle)
-              window.liveGL[key]++
-            }
-            return handle
-          }
-          proto['delete' + key] = function (handle) {
-            if (live.delete(handle)) window.liveGL[key]--
-            return remove.call(this, handle)
-          }
-        }
-        window.frameRequests = 0
-        const original = window.requestAnimationFrame.bind(window)
-        window.requestAnimationFrame = (callback) => {
-          window.frameRequests++
-          return original(callback)
-        }
-      })
+      await instrumentLifetime(page)
       const check = async (name, run) => {
         try {
           const details = await run()
