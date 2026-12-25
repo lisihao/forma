@@ -27,7 +27,7 @@
   background: var(--door);
   color: var(--brass);
   border-radius: 6px;
-  padding: 9px 14px;
+  padding: 8px 16px;
   font-size: 14px;
   pointer-events: none;
 }
@@ -77,10 +77,15 @@ body[data-tour='playing'][data-cue='table'] #ledger-table tr[data-id='camera'] {
   background: var(--warn);
 }
 @media (min-width: 961px) {
-  body[data-tour='playing'] #inspector {
-    width: min(46%, 760px);
+  body:is([data-tour='playing'], [data-tour='finished']) #inspector {
+    width: min(52%, 760px);
   }
-  body[data-tour='playing']:is([data-cue='source'], [data-cue='idle']) #inspector {
+  body:is([data-tour='playing'], [data-tour='finished']):is(
+      [data-cue='source'],
+      [data-cue='idle'],
+      [data-cue='end']
+    )
+    #inspector {
     .samples,
     .package-info,
     .optics,
@@ -91,14 +96,15 @@ body[data-tour='playing'][data-cue='table'] #ledger-table tr[data-id='camera'] {
       margin: 8px 0 4px;
     }
     .heading {
-      padding-block: 6px;
+      padding-block: 4px;
     }
     #source {
       resize: none;
-      white-space: pre;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
       font-size: 12px;
-      line-height: 1.26;
-      height: calc(100dvh - 263px);
+      line-height: 14px;
+      height: calc(100dvh - 259px);
     }
     #idle {
       color: var(--accent);
@@ -141,7 +147,7 @@ body[data-tour='playing'][data-cue='table'] #ledger-table tr[data-id='camera'] {
     font-size: 13px;
   }
   #tour-strip {
-    padding-inline: 10px 4px;
+    padding-inline: 8px 4px;
   }
   #tour-meter {
     font-size: 12px;
@@ -151,6 +157,19 @@ body[data-tour='playing'][data-cue='table'] #ledger-table tr[data-id='camera'] {
 @media (max-width: 350px) {
   #tour-caption {
     font-size: 12px;
+  }
+}
+@media (max-width: 309px) {
+  #tour-caption {
+    font-size: 11px;
+  }
+  #tour-controls button {
+    width: 40px;
+  }
+}
+@container scene (max-width: 600px) {
+  #hint.touch-focus {
+    bottom: 72px;
   }
 }
 @media (max-height: 420px) {
