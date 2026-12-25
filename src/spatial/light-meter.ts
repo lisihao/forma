@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { Exposure, exposureTarget, meterHeight, meterWidth } from './exposure'
 import { defaultCamera, type CameraPreset } from './camera-profile'
+import { builtinLensDefinitions } from '../plugins/builtin-lenses'
+import type { LensExtension } from '../plugins/types'
 
 export type MeterState = {
   state: 'off' | 'unavailable' | 'metering' | 'adapting' | 'locked'
@@ -16,6 +18,14 @@ type Reading =
   | { kind: 'scheduled'; timer: ReturnType<typeof setTimeout> }
   | { kind: 'failed'; error: string }
   | { kind: 'disposed' }
+
+export function resolveLens(id: string, lens?: LensExtension): LensExtension {
+  const value =
+    lens ?? builtinLensDefinitions.find((item) => item.id === id) ?? builtinLensDefinitions[0]
+  if (![0, 1, 2].includes(value.mode) || !Number.isFinite(value.barrel))
+    throw Error(`Invalid lens optics: ${id}`)
+  return { ...value }
+}
 
 /** This is a 768-byte meter, never another full-size image. The finishing
  * shader is the only pass over the drawable. One GPU read may be outstanding.
@@ -47,16 +57,23 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
   })
   const quad = new FullScreenQuad(material)
   let preset: CameraPreset = defaultCamera
+  let optics = resolveLens(defaultCamera)
   let exposure = new Exposure()
   let reading: Reading = { kind: 'ready' }
   let seen = '',
     samples = 0,
     nextSample = 0
-  function setCamera(value: CameraPreset) {
-    if (reading.kind === 'disposed' || value === preset) return false
+  function setCamera(value: CameraPreset, lens?: LensExtension) {
+    const next = resolveLens(value, lens)
+    if (
+      reading.kind === 'disposed' ||
+      (value === preset && next.mode === optics.mode && next.barrel === optics.barrel)
+    )
+      return false
     if (reading.kind === 'scheduled') clearTimeout(reading.timer)
     nextSample = 0
     preset = value
+    optics = next
     exposure = new Exposure()
     reading = { kind: 'ready' }
     seen = ''
@@ -67,7 +84,7 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
       clearTimeout(reading.timer)
       reading = { kind: 'ready' }
     }
-    if (preset === 'clean' || reading.kind !== 'ready' || key === seen) return false
+    if (optics.mode === 0 || reading.kind !== 'ready' || key === seen) return false
     // Throttle readbacks, not the scene. A single trailing wake measures
     // the final view even when the user stops between sample instants.
     if (now < nextSample) {
@@ -113,6 +130,9 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
     get camera() {
       return preset
     },
+    get optics() {
+      return optics
+    },
     get pending() {
       return reading.kind === 'reading' || reading.kind === 'scheduled'
     },
@@ -122,7 +142,7 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
     status(): MeterState {
       return {
         state:
-          preset === 'clean'
+          optics.mode === 0
             ? 'off'
             : reading.kind === 'failed'
               ? 'unavailable'

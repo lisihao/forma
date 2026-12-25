@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import type { Viewport } from './viewports'
-import { barrel } from './camera-profile'
 import { lensScatter } from './lens-scatter'
 import { lightMeter } from './light-meter'
 import { realCameraShader } from './real-camera'
@@ -25,7 +24,8 @@ export function createRoomLens(
   const scatter = lensScatter(renderer, target.texture)
   const meter = lightMeter(renderer, target.texture, wake)
   const mode = { value: 1 },
-    gain = { value: 1 }
+    gain = { value: 1 },
+    distortion = { value: 0.005 }
   const size = new THREE.Vector2()
   const frustum = new THREE.Vector2(),
     air = new THREE.Vector2()
@@ -35,6 +35,7 @@ export function createRoomLens(
     uniforms: {
       cameraMode: mode,
       gain,
+      distortion,
       frustum: { value: frustum },
       air: { value: air },
       beauty: { value: target.texture },
@@ -55,6 +56,7 @@ export function createRoomLens(
       uniform sampler2D beauty;
       uniform sampler2D zBuffer;
       uniform vec2 size;
+      uniform float distortion;
       uniform vec2 clip,frustum,air;
       ${realCameraShader}
       float depthAt(vec2 p) {
@@ -84,7 +86,7 @@ export function createRoomLens(
       void main(){
         vec2 q=vUv*2.-1.;
         float r2=dot(q,q)*.5;
-        vec2 uv=vUv+q*(cameraMode>0. ? ${barrel / 2}*(r2-1.) : 0.);
+        vec2 uv=vUv+q*(cameraMode>0. ? distortion*.5*(r2-1.) : 0.);
         vec3 light=texture2D(beauty,uv).rgb;
         float depth=depthAt(uv);
         vec3 p=atEye(uv,depth);
@@ -149,7 +151,7 @@ export function createRoomLens(
         renderer.render(scene, camera)
         renderer.setRenderTarget(null)
       }
-      const { exposure, camera: preset } = meter
+      const { exposure, optics } = meter
       const key = [
         ...camera.matrixWorld.elements,
         frustum.x,
@@ -158,10 +160,11 @@ export function createRoomLens(
         Math.round(air.y * 8),
         renderer.toneMappingExposure,
       ].join(',')
-      const scattered = scatter.update(size, full, preset !== 'clean')
+      const scattered = scatter.update(size, full, optics.mode !== 0)
       const measured = meter.sample(key)
       exposure.advance(now)
-      mode.value = preset === 'clean' ? 0 : preset === 'cinema' ? 2 : 1
+      mode.value = optics.mode
+      distortion.value = optics.barrel
       gain.value = renderer.toneMappingExposure * 2 ** exposure.ev
       quad.render(renderer)
       return { measured, scattered, moving: exposure.moving }

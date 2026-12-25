@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { CameraPreset } from './camera-profile'
+import type { LensExtension } from '../plugins/types'
 import type { MeterState } from './light-meter'
 import { createRoomLens } from './room-lens'
 import { createAssetRenderer } from './asset-view'
@@ -184,7 +185,7 @@ export function demandView(
   }
   function metrics(): FrameMetrics {
     return {
-      renderer: !lens || lens.meter.camera === 'clean' ? 'WebGL2 · AgX' : 'WebGL2 · ISP',
+      renderer: !lens || lens.meter.optics.mode === 0 ? 'WebGL2 · AgX' : 'WebGL2 · ISP',
       drawCalls: calls - shadowDraws,
       triangles: triangles - shadowTriangles,
       shadowDraws,
@@ -210,15 +211,15 @@ export function demandView(
     scene,
     camera,
     setupEnvironment,
-    setCamera(preset: CameraPreset) {
-      const a = lens?.meter.setCamera(preset)
-      const b = secondary?.meter.setCamera(preset)
+    setCamera(preset: CameraPreset, config?: LensExtension) {
+      const a = lens?.meter.setCamera(preset, config)
+      const b = secondary?.meter.setCamera(preset, config)
       if (a || b) resolve()
     },
     compare(next?: Comparison) {
       if (next && !comparison && lens) {
         secondary = createRoomLens(renderer, camera, resolve)
-        secondary?.meter.setCamera(lens.meter.camera)
+        secondary?.meter.setCamera(lens.meter.camera, lens.meter.optics)
       } else if (!next) {
         secondary?.dispose()
         secondary = undefined
@@ -227,7 +228,8 @@ export function demandView(
       request()
     },
     exposure: (index: number) => (index ? secondary : lens)?.meter.status(),
-    optical: () => !!lens && lens.meter.camera !== 'clean',
+    optical: () => !!lens && lens.meter.optics.mode !== 0,
+    lensBarrel: () => activeLens?.meter.optics.barrel ?? 0,
     atmosphere: lens ? (sun: number, mist: number) => activeLens?.atmosphere(sun, mist) : undefined,
     watchCasters,
     request,
