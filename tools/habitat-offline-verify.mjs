@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
-import { instrumentGL, checkLighting } from './habitat-gpu-check.mjs'
+import { waitForHabitat as ready, instrumentGL, checkLighting } from './habitat-gpu-check.mjs'
 
 const devices = [
   { name: 'desktop', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
@@ -16,13 +16,6 @@ const devices = [
   },
 ]
 const state = (page) => page.evaluate(() => window.__habitat)
-const ready = (page) =>
-  page.waitForFunction(
-    () =>
-      window.__habitat?.stage.metrics.frames > 0 &&
-      !window.__habitat.stage.animated &&
-      !window.__habitat.stage.metrics.queued,
-  )
 const click = (page, id) => page.locator('#' + id).click()
 
 /** Each item is independently opened offline. No output files are written. */
@@ -193,7 +186,10 @@ export async function verifyOffline(browser, directory) {
           for await (const chunk of stream) bytes += chunk.length
           assert.equal(bytes, estimate)
           await click(page, 'hide')
-          return { estimate, bytes }
+          await ready(page)
+          const width = await page.locator('#scene').evaluate((c) => c.clientWidth)
+          assert.equal(width, device.viewport.width)
+          return { estimate, bytes, restoredWidth: width }
         })
         await check('primary-item-and-undo', async () => {
           await ready(page)

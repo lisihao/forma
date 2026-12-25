@@ -1,5 +1,24 @@
 import assert from 'node:assert/strict'
 
+// ResizeObserver runs after layout. A freshly closed inspector may already
+// report full CSS width while the old camera and drawing buffer are still in
+// use. Never read a 3D hit position across those two views.
+export async function waitForHabitat(page) {
+  await page.waitForFunction(() => {
+    const view = window.__habitat
+    const m = view?.stage?.metrics
+    if (!m?.frames || view.stage.animated || m.queued) return false
+    if (view.mode === 'table') return true
+    const canvas = document.querySelector('#scene')
+    return (
+      canvas.clientWidth > 0 &&
+      canvas.clientHeight > 0 &&
+      canvas.width === Math.floor(canvas.clientWidth * m.dpr) &&
+      canvas.height === Math.floor(canvas.clientHeight * m.dpr)
+    )
+  })
+}
+
 // Observe actual GL uploads and submissions, not just renderer.info. When
 // testing a fallback we only hide extensions. We never advertise support.
 export async function instrumentGL(page, hidden = []) {

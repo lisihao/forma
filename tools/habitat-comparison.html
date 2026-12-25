@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    />
+    <title>Forma · 同机位镜头对照</title>
+    <style>
+      /* Hallmark · app screen · Forma field viewer */
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light;
+        --ink: #172823;
+        --dim: #53625d;
+        --edge: #d5dbd7;
+        --green: #164c3e;
+        --gap: clamp(16px, 3vw, 48px);
+        background: #f8f9f7;
+        color: var(--ink);
+        font:
+          15px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      body,
+      h1,
+      p,
+      figure {
+        margin: 0;
+      }
+      header,
+      nav,
+      section,
+      footer,
+      .brand,
+      .modes,
+      .readings,
+      .side {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header {
+        background: #fff;
+        border-bottom: 1px solid var(--edge);
+        padding: 12px var(--gap);
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .brand {
+        gap: 8px;
+        font-size: 20px;
+        font-weight: 650;
+        letter-spacing: -0.04em;
+      }
+      .brand svg {
+        width: 26px;
+        height: 26px;
+      }
+      h1 {
+        font-size: 16px;
+        font-weight: 550;
+        letter-spacing: 0;
+        border-left: 1px solid var(--edge);
+        padding-left: 16px;
+        margin-left: 8px;
+      }
+      button {
+        -webkit-tap-highlight-color: transparent;
+        font: inherit;
+        font-size: 14px;
+        color: var(--dim);
+        background: none;
+        border: 0;
+        border-radius: 6px;
+        padding: 0 12px;
+        min-height: 40px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button:focus-visible,
+      #compare:has(input:focus-visible) {
+        outline: 3px solid #25846b;
+        outline-offset: 3px;
+      }
+      button:hover {
+        background: #e3eae6;
+        color: var(--ink);
+      }
+      .modes {
+        padding: 4px;
+        background: #eef1ee;
+        border-radius: 9px;
+        gap: 4px;
+      }
+      .modes button[aria-pressed='true'] {
+        background: var(--ink);
+        color: white;
+        font-weight: 600;
+      }
+      main {
+        padding: 0 var(--gap) 24px;
+        margin: auto;
+        max-width: 1720px;
+      }
+      nav {
+        gap: 4px;
+        flex-wrap: wrap;
+        padding: 12px 0;
+      }
+      nav button[aria-pressed='true'] {
+        color: var(--green);
+        font-weight: 650;
+        background: #e1ece6;
+      }
+      .hint {
+        color: var(--dim);
+        margin-left: auto;
+        font-size: 13px;
+      }
+      #compare {
+        --split: 50%;
+        position: relative;
+        aspect-ratio: 1440 / 745;
+        width: min(100%, calc((100svh - 286px) * 1440 / 745));
+        max-width: 1440px;
+        margin: auto;
+        isolation: isolate;
+        overflow: hidden;
+        border-radius: 8px;
+        background: #15201d;
+        user-select: none;
+      }
+      #compare.face {
+        aspect-ratio: 5/6;
+        width: min(100%, 500px, calc((100svh - 274px) * 5 / 6));
+      }
+      #compare img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #left {
+        clip-path: inset(0 calc(100% - var(--split)) 0 0);
+      }
+      .tag {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        color: white;
+        background: rgb(10 18 15 / 0.8);
+        border: 1px solid rgb(255 255 255 / 0.28);
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 550;
+        pointer-events: none;
+      }
+      #tag-right {
+        left: auto;
+        right: 14px;
+      }
+      .line {
+        position: absolute;
+        left: var(--split);
+        top: 0;
+        bottom: 0;
+        border-left: 2px solid white;
+        transform: translateX(-50%);
+        pointer-events: none;
+      }
+      .line svg {
+        position: absolute;
+        top: 50%;
+        left: -1px;
+        transform: translate(-50%, -50%);
+        width: 42px;
+        border-radius: 50%;
+        box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
+      }
+      #split {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        margin: 0;
+        cursor: ew-resize;
+        touch-action: pan-y;
+      }
+      #metrics {
+        margin: 16px auto 0;
+        max-width: 1440px;
+      }
+      .readings {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: stretch;
+        gap: 0;
+      }
+      .side {
+        justify-content: center;
+        flex-wrap: wrap;
+        font-size: 14px;
+        gap: 4px 16px;
+      }
+      .side + .side {
+        border-left: 1px solid var(--edge);
+      }
+      .side strong {
+        color: var(--green);
+        font-weight: 650;
+      }
+      .side span {
+        white-space: nowrap;
+        color: var(--dim);
+      }
+      .side b {
+        color: var(--ink);
+        font-weight: 550;
+      }
+      footer {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--edge);
+        justify-content: space-between;
+        color: var(--dim);
+        font-size: 13px;
+        flex-wrap: wrap;
+      }
+      footer p {
+        flex: 1;
+        min-width: min(340px, 100%);
+      }
+      #detail {
+        font-weight: 550;
+        color: var(--ink);
+      }
+      #views {
+        display: flex;
+        gap: 4px;
+      }
+      #views button {
+        min-width: 52px;
+        padding: 0 8px;
+        border: 1px solid var(--edge);
+      }
+      #views button[aria-pressed='true'] {
+        color: var(--green);
+        background: #e1ece6;
+        border-color: #bbccbf;
+      }
+      @media (max-width: 1050px), (max-height: 650px) {
+        .hint {
+          display: none;
+        }
+        #compare {
+          width: 100%;
+        }
+        #compare.face {
+          width: min(500px, 100%);
+        }
+        .side {
+          padding: 0 10px;
+        }
+      }
+      @media (max-width: 720px) {
+        header {
+          gap: 12px;
+        }
+        .modes {
+          width: 100%;
+          justify-content: space-between;
+        }
+        button {
+          padding: 0 8px;
+          min-height: 44px;
+          font-size: 13px;
+        }
+        .modes button {
+          flex: 1;
+          padding: 0 4px;
+        }
+        nav {
+          gap: 4px;
+          padding: 8px 0;
+        }
+        nav button {
+          flex: 1;
+        }
+        .tag {
+          font-size: 11px;
+          top: 8px;
+          left: 8px;
+          padding: 3px 6px;
+        }
+        #tag-right {
+          right: 8px;
+        }
+        .line svg {
+          width: 34px;
+        }
+        .side {
+          display: grid;
+          grid-template-columns: 1fr;
+          font-size: 13px;
+          gap: 4px;
+          padding: 0 12px;
+        }
+        .side span {
+          display: flex;
+          justify-content: space-between;
+          gap: 4px;
+        }
+        .side strong {
+          margin-bottom: 4px;
+        }
+        footer {
+          gap: 12px;
+        }
+        #views {
+          width: 100%;
+        }
+        #views button {
+          flex: 1;
+        }
+      }
+      @media (max-width: 370px) {
+        :root {
+          --gap: 10px;
+        }
+        .modes button {
+          font-size: 12px;
+          padding: 0 2px;
+        }
+        .side {
+          padding: 0 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <!--FORMA_MARK-->Forma
+        <h1>同机位镜头对照</h1>
+      </div>
+      <div class="modes" role="group" aria-label="对照方式">
+        <button data-mode="phase">Phase 2 / Phase 3</button>
+        <button data-mode="isp">标准 3D / 实拍</button>
+        <button data-mode="ae">扫窗测光</button>
+      </div>
+    </header>
+    <main>
+      <nav aria-label="选择机位">
+        <button data-view="rain">雨中书房</button><button data-view="sun">放晴后</button>
+        <button data-view="modern">现代画室</button><button data-view="face">林岚特写</button>
+        <button data-view="portrait">人物与窗</button><button data-view="desk">暗桌面</button>
+        <button data-view="sweep">扫窗瞬间</button><button data-view="window">曝光锁定</button>
+        <span class="hint">拖动画面，或用左右键移动分界线</span>
+      </nav>
+      <figure id="compare">
+        <img id="right" alt="右侧画面" draggable="false" />
+        <img id="left" alt="左侧画面" draggable="false" />
+        <div id="tag-left" class="tag"></div>
+        <div id="tag-right" class="tag"></div>
+        <div class="line" aria-hidden="true">
+          <svg viewBox="0 0 44 44" fill="none">
+            <circle cx="22" cy="22" r="21" fill="white" />
+            <path
+              d="m17 16-6 6 6 6m10-12 6 6-6 6"
+              stroke="#172823"
+              stroke-width="2"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+        <input id="split" type="range" min="0" max="100" value="50" aria-label="左侧画面占比" />
+      </figure>
+      <div id="metrics">
+        <section class="readings" aria-label="截图测量结果" aria-live="polite">
+          <div id="values-left" class="side"></div>
+          <div id="values-right" class="side"></div>
+        </section>
+        <footer>
+          <p><span id="detail"></span><br />数值来自原始 PNG。全景以 WebP 展示，特写保留原始像素。</p>
+          <div id="views" role="group" aria-label="选择显示比例">
+            <button data-pct="100">只看左图</button><button data-pct="50">对半</button
+            ><button data-pct="0">只看右图</button>
+          </div>
+        </footer>
+      </div>
+    </main>
+    <script type="application/json" id="frames">
+      null
+    </script>
+    <script>
+      const get = (id) => document.getElementById(id)
+      const shots = JSON.parse(get('frames').textContent)
+      const range = get('split')
+      const compare = get('compare')
+      let mode = 'phase',
+        view = 'rain',
+        previous = 'phase'
+      function split() {
+        const part = Number(range.value)
+        compare.style.setProperty('--split', part + '%')
+        range.setAttribute('aria-valuetext', '左图 ' + part + '%，右图 ' + (100 - part) + '%')
+        get('tag-left').hidden = part < 20
+        get('tag-right').hidden = part > 80
+        for (const b of document.querySelectorAll('[data-pct]'))
+          b.setAttribute('aria-pressed', String(Number(b.dataset.pct) === part))
+      }
+      function side(id, key, label) {
+        const s = shots[key]
+        const img = get(id)
+        img.src = s.uri ?? shots[s.same].uri
+        img.dataset.key = key
+        img.alt =
+          label +
+          ' · ' +
+          document.querySelector(
+            '[data-view="' + (mode === 'ae' ? (id === 'left' ? 'sweep' : 'window') : view) + '"]',
+          ).textContent
+        get('tag-' + id).textContent = label
+        const el = get('values-' + id)
+        const heading = document.createElement('strong')
+        heading.textContent = label
+        el.replaceChildren(heading)
+        for (const [name, value] of [
+          ['近黑', s.d40.toFixed(1) + '%'],
+          ['亮度中位', s.p50.toFixed(1)],
+          ['饱和度中位', s.S50.toFixed(1) + '%'],
+          ['曝光', s.ev === null ? '固定' : (s.ev >= 0 ? '+' : '') + s.ev.toFixed(2) + ' EV'],
+        ]) {
+          const row = document.createElement('span')
+          const number = document.createElement('b')
+          number.textContent = value
+          row.append(name + ' ', number)
+          el.append(row)
+        }
+      }
+      function render() {
+        const ae = mode === 'ae'
+        compare.classList.toggle('face', !ae && view === 'face')
+        side(
+          'left',
+          ae ? 'handheld-real-sweep' : (mode === 'phase' ? 'phase2-' : 'clean-') + view,
+          ae ? '扫到窗边' : mode === 'phase' ? 'Phase 2' : '标准 3D',
+        )
+        side(
+          'right',
+          'handheld-real-' + (ae ? 'window' : view),
+          ae ? '曝光锁定' : mode === 'phase' ? 'Phase 3' : '实拍镜头',
+        )
+        for (const b of document.querySelectorAll('[data-mode]'))
+          b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
+        for (const b of document.querySelectorAll('[data-view]'))
+          b.setAttribute(
+            'aria-pressed',
+            String(ae ? ['sweep', 'window'].includes(b.dataset.view) : b.dataset.view === view),
+          )
+        get('detail').textContent = ae
+          ? '从暗桌面扫到亮窗。左图是转向后的第一帧，右图是同机位测光收敛后的画面。'
+          : mode === 'isp'
+            ? '同一套光照和材质，只切换 camera 配置，在 clean 与 handheld-real 之间对照。'
+            : '左图来自存档的 Phase 2。右图沿用两套烘焙场景，更新了明暗关系、人物受光和镜头处理。'
+        range.value = '50'
+        split()
+      }
+      for (const b of document.querySelectorAll('[data-mode]'))
+        b.onclick = () => {
+          mode = b.dataset.mode
+          if (mode !== 'ae') previous = mode
+          render()
+        }
+      for (const b of document.querySelectorAll('[data-view]'))
+        b.onclick = () => {
+          view = b.dataset.view
+          mode = previous
+          render()
+        }
+      for (const b of document.querySelectorAll('[data-pct]'))
+        b.onclick = () => {
+          range.value = b.dataset.pct
+          split()
+        }
+      range.oninput = split
+      render()
+    </script>
+  </body>
+</html>

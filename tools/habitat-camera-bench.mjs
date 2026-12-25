@@ -7,7 +7,7 @@ import { mkdir, open, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
-import { instrumentGL } from './habitat-gpu-check.mjs'
+import { waitForHabitat as ready, instrumentGL } from './habitat-gpu-check.mjs'
 
 const out = resolve('test-results/habitat-camera')
 await mkdir(out, { recursive: true })
@@ -50,13 +50,6 @@ if (process.platform === 'darwin') {
   report.host.os = execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim()
   report.host.memoryBytes = Number(execFileSync('sysctl', ['-n', 'hw.memsize'], { encoding: 'utf8' }))
 }
-const ready = (p) =>
-  p.waitForFunction(
-    () =>
-      window.__habitat?.stage.metrics.frames > 0 &&
-      !window.__habitat.stage.animated &&
-      !window.__habitat.stage.metrics.queued,
-  )
 async function run(phone, preset) {
   const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }
   const context = await browser.newContext({

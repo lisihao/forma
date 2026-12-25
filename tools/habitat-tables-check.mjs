@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { instrumentGL } from './habitat-gpu-check.mjs'
+import { waitForHabitat as ready, instrumentGL } from './habitat-gpu-check.mjs'
 
 const out = resolve('test-results/habitat-tables')
 await mkdir(out, { recursive: true })
@@ -34,13 +34,6 @@ const check = (s) => {
   report.checks.push(s)
   console.log('✓', s)
 }
-const ready = (p) =>
-  p.waitForFunction(
-    () =>
-      window.__habitat?.stage.metrics.frames > 0 &&
-      !window.__habitat.stage.animated &&
-      !window.__habitat.stage.metrics.queued,
-  )
 async function open(file, phone = false) {
   const context = await browser.newContext({
     locale: 'zh-CN',

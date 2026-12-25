@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { instrumentGL } from './habitat-gpu-check.mjs'
+import { waitForHabitat, instrumentGL } from './habitat-gpu-check.mjs'
 import { measureFile } from './photoreal-ruler.mjs'
 
 const baseline = process.argv.includes('--baseline')
@@ -59,13 +59,7 @@ async function capture(preset, detail = false) {
       return original(callback)
     }
   })
-  const ready = () =>
-    page.waitForFunction(
-      () =>
-        window.__habitat?.stage.metrics.frames > 0 &&
-        !window.__habitat.stage.animated &&
-        !window.__habitat.stage.metrics.queued,
-    )
+  const ready = () => waitForHabitat(page)
   await page.goto(url + '?diagnostics')
   await ready()
   if (preset === 'clean') {

@@ -6,7 +6,15 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { instrumentGL, checkLighting, astc, bc7, etc2, failedImage } from './habitat-gpu-check.mjs'
+import {
+  waitForHabitat as ready,
+  instrumentGL,
+  checkLighting,
+  astc,
+  bc7,
+  etc2,
+  failedImage,
+} from './habitat-gpu-check.mjs'
 
 const device = process.argv.includes('--device')
 const out = resolve('test-results/habitat')
@@ -33,14 +41,6 @@ const check = (label) => {
 }
 const state = (p) => p.evaluate(() => window.__habitat)
 const click = (p, id) => p.locator('#' + id).click()
-async function ready(p) {
-  await p.waitForFunction(
-    () =>
-      window.__habitat?.stage.metrics.frames > 0 &&
-      !window.__habitat.stage.animated &&
-      !window.__habitat.stage.metrics.queued,
-  )
-}
 async function open({ mobile = false, file, model = false, dpr = 1, hidden = [], unlit = false } = {}) {
   const context = await browser.newContext({
     locale: 'zh-CN',
