@@ -59,6 +59,7 @@ export function createLawDialog(refresh: () => void) {
     choice.setAttribute('aria-label', '生成方式')
     choice.add(new Option(channels[0], 'rules'))
     if (
+      !document.getElementById('portable') &&
       location.protocol !== 'file:' &&
       ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
     )

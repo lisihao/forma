@@ -74,10 +74,18 @@ function embeddedFiles() {
     throw Error('内嵌资源数据无效')
   }
 }
+// A portable player keeps its deny-by-default CSP even when served on loopback.
+// Never fall back to network requests for missing or malformed embedded files.
+function usesEmbeddedFiles() {
+  return (
+    location.protocol === 'file:' ||
+    (typeof document !== 'undefined' && !!document.getElementById('forma-world-resources'))
+  )
+}
 export function supportsWorldResource(path: string) {
   assertWorldResource(path)
   if (typeof location === 'undefined') return false
-  if (location.protocol !== 'file:') return ['http:', 'https:'].includes(location.protocol)
+  if (!usesEmbeddedFiles()) return ['http:', 'https:'].includes(location.protocol)
   const data = embeddedFiles()
   return !!data && typeof data === 'object' && !Array.isArray(data) && Object.hasOwn(data, path)
 }
@@ -85,7 +93,7 @@ export function supportsWorldResource(path: string) {
 export async function readWorldResource(path: string): Promise<Uint8Array> {
   assertWorldResource(path)
   if (typeof location === 'undefined') throw Error('当前环境无法读取本机资源：' + path)
-  if (location.protocol === 'file:') {
+  if (usesEmbeddedFiles()) {
     const data = embeddedFiles()
     if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.hasOwn(data, path))
       throw Error('离线应用缺少资源：' + path)

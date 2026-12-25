@@ -1,0 +1,24 @@
+{
+  "meta": {
+    "id": "hello-world",
+    "title": "我的咖啡预算",
+    "skin": "jiangnan-study",
+    "currency": "CNY",
+    "budget": 50,
+    "monthlyIncome": 100
+  },
+  "ledger": [
+    { "id": "coffee", "name": "咖啡", "amount": 30, "included": true, "category": "日常" }
+  ],
+  "tasks": [],
+  "character": {
+    "name": "小林",
+    "greeting": "已花 ¥{spent}，预算 ¥{budget}。{weather}",
+    "lines": []
+  },
+  "envBindings": [
+    { "id": "scale", "title": "预算天平", "when": "1", "target": "scaleTilt", "value": "max(-0.28,min(0.28,spent / budget - 1))" },
+    { "id": "sun", "title": "预算内放晴", "when": "spent <= budget", "target": "weather", "value": "1" }
+  ],
+  "portals": []
+}

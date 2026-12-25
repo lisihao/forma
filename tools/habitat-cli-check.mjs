@@ -50,6 +50,8 @@ assert.deepEqual(info.commands, [
   'switch-skin',
   'diff-futures',
   'pack',
+  'init',
+  'serve',
 ])
 assert.deepEqual(info.skins, ['jiangnan-study', 'modern-studio'])
 assert.ok(info.schema?.json)

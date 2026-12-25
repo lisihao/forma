@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-/** Same compiler as /habitat.html. Reads one declaration or portable snapshot. */
+/** Same compiler as /habitat.html. Reads a declaration, snapshot, or CSV table. */
 import { createReadStream } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { performance } from 'node:perf_hooks'
 
-async function input(name) {
+async function input(name, sdk) {
   const parts = []
   let size = 0
   for await (const data of name === '-' ? process.stdin : createReadStream(name)) {
@@ -12,35 +13,97 @@ async function input(name) {
     if (size > 2_000_000) throw Error('声明超过 2 MB')
     parts.push(data)
   }
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts)))
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts))
+  if (/\.csv$/i.test(name)) {
+    const base = JSON.parse(
+      await readFile(new URL('../examples/habitat/hello-world.json', import.meta.url), 'utf8'),
+    )
+    return sdk.shapeTable(base, sdk.inferTable(text))
+  }
+  return JSON.parse(text)
 }
-const commands = ['describe', 'compile', 'inspect', 'switch-skin', 'diff-futures', 'pack']
+const commands = [
+  'describe',
+  'compile',
+  'inspect',
+  'switch-skin',
+  'diff-futures',
+  'pack',
+  'init',
+  'serve',
+]
+const usage = 'node tools/habitat.mjs <' + commands.join('|') + '> [应用.json|表格.csv|-] [皮肤]'
+async function pack(sdk, session, skin) {
+  const load = (p, encoding) => readFile(new URL('../dist/' + p, import.meta.url), encoding)
+  const assets = await Promise.all(
+    sdk.habitatPaths.map(async (path) => [path, await load(path.slice(1))]),
+  )
+  return sdk.packageHabitat(
+    sdk.saveHabitat(session, skin),
+    await load('forma-habitat-runtime.html', 'utf8'),
+    Object.fromEntries(assets),
+  )
+}
 async function run([cmd, source, arg, ...extra]) {
-  const usage = 'node tools/habitat.mjs <' + commands.join('|') + '> [应用.json|-] [皮肤]'
   if (
     !commands.includes(cmd) ||
     extra.length ||
     (cmd === 'describe') !== !source ||
-    (cmd === 'switch-skin') !== !!arg
+    (cmd === 'switch-skin') !== !!arg ||
+    (['init', 'serve'].includes(cmd) && source === '-')
   )
     throw Error(usage)
+  if (cmd === 'init') {
+    const template = await readFile(new URL('../examples/habitat/hello-world.json', import.meta.url))
+    await writeFile(source, template, { flag: 'wx' })
+    return { ok: true, file: source }
+  }
   const sdk = await import('../dist/composer.mjs')
   if (cmd === 'describe')
     return {
       protocol: 'forma.habitat/1',
       usage,
       commands,
-      inputs: ['HabitatSpec', 'forma.habitat/1'],
-      examples: ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day'].map(
+      inputs: ['HabitatSpec', 'forma.habitat/1', 'CSV file'],
+      examples: ['hello-world', 'personal-study', 'studio-ops', 'sprint-board', 'cafe-day'].map(
         (id) => 'examples/habitat/' + id + '.json',
       ),
       skins: ['jiangnan-study', 'modern-studio'],
       schema: sdk.describeHabitat(),
       offline: 'pack writes a single HTML document to stdout',
     }
-  const raw = await input(source),
-    start = performance.now()
-  const { session, skin } = sdk.openHabitat(raw)
+  async function read() {
+    return sdk.openHabitat(await input(source, sdk))
+  }
+  const start = performance.now()
+  const { session, skin } = await read()
+  if (cmd === 'serve') {
+    // Validate all resources before advertising the address. Reload source on refresh.
+    await pack(sdk, session, skin)
+    const server = createServer(async (req, res) => {
+      if (req.method !== 'GET' || req.url?.split('?')[0] !== '/') {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found')
+        return
+      }
+      try {
+        const current = await read()
+        const html = await pack(sdk, current.session, current.skin)
+        res
+          .writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+          .end(html)
+      } catch (e) {
+        res
+          .writeHead(500, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+          .end(e instanceof Error ? e.message : String(e))
+      }
+    })
+    await new Promise((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolve)
+    })
+    process.stdout.write(`http://127.0.0.1:${server.address().port}/\n`)
+    return
+  }
   const v = sdk.readHabitat(session.current)
   if (cmd === 'compile') return sdk.compileHabitat(v.spec)
   if (cmd === 'switch-skin') {
@@ -62,19 +125,12 @@ async function run([cmd, source, arg, ...extra]) {
       tokens: { input: 0, output: 0 },
       ms: performance.now() - start,
     }
-  const load = (p, encoding) => readFile(new URL('../dist/' + p, import.meta.url), encoding)
-  const assets = await Promise.all(
-    sdk.habitatPaths.map(async (path) => [path, await load(path.slice(1))]),
-  )
-  return sdk.packageHabitat(
-    sdk.saveHabitat(session, skin),
-    await load('forma-habitat-runtime.html', 'utf8'),
-    Object.fromEntries(assets),
-  )
+  return pack(sdk, session, skin)
 }
 try {
   const result = await run(process.argv.slice(2))
-  process.stdout.write(typeof result === 'string' ? result : JSON.stringify(result, null, 2) + '\n')
+  if (result !== undefined)
+    process.stdout.write(typeof result === 'string' ? result : JSON.stringify(result, null, 2) + '\n')
 } catch (e) {
   process.stderr.write(
     JSON.stringify({ ok: false, error: e instanceof Error ? e.message : String(e) }) + '\n',
