@@ -63,13 +63,15 @@ export function installTour(host: Host) {
       case 'proof':
         if (byId<HTMLSelectElement>('channel').value !== 'rules') throw Error('演示只使用离线规则')
         click('test-law')
+        break
+      case 'accept':
+        // The shared planner may finish asynchronously. Check the actual proof
+        // at the adoption boundary, never in the click's initiating stack.
         if (
           !document.getElementById('accept-law') ||
           document.querySelectorAll('#proof .cases > div').length !== 3
         )
           throw Error('规则未通过三组验算')
-        break
-      case 'accept':
         click('accept-law')
         stage.travel([0.085, 0.41, 1.17], 2100)
         break
@@ -122,6 +124,7 @@ export function installTour(host: Host) {
       case 'inspect':
         stage.home()
         click('inspect')
+        if (btn('plugins').getAttribute('aria-pressed') === 'true') click('plugins')
         break
       case 'source':
       case 'idle':

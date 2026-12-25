@@ -132,6 +132,11 @@ async function walkthrough(r, prefix) {
     return delay ? state(p) : s
   }
   const base = await state(p)
+  // A returning developer may have left the inspector on its plugin tab.
+  await click('#inspect')
+  await click('#plugins')
+  assert.ok(await p.isVisible('#plugin-list'))
+  await click('#hide')
   await click('#tour')
   const table = await observe('table', 400)
   assert.equal(table.mode, 'table')
@@ -223,6 +228,7 @@ async function walkthrough(r, prefix) {
     polling: 150,
   })
   await observe('source', 1000)
+  assert.ok(await p.isVisible('#source'))
   const src = await p.inputValue('#source')
   assert.deepEqual(JSON.parse(src), sprint.spec)
   record.sourceLines = src.split('\n').length
