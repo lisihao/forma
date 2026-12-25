@@ -2,7 +2,10 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 /** A self-contained, low-draw-call courtyard tree. Coordinates are metres. */
-export function createPersimmonTree(seed = 17): {
+export function createPersimmonTree(
+  seed = 17,
+  bark?: ImageBitmap,
+): {
   group: THREE.Group
   set(count: number, sun: number): void
   dispose(): void
@@ -37,39 +40,56 @@ export function createPersimmonTree(seed = 17): {
     )
     geometry.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
     woodParts.push(paint(geometry, new THREE.Color('#675440')))
-    if (r0 > 0.025) {
-      const joint = new THREE.SphereGeometry(r0 * 0.96, 7, 5)
-      joint.translate(a.x, a.y, a.z)
-      woodParts.push(paint(joint, new THREE.Color('#675440')))
-      const axis = b.clone().sub(a).normalize()
-      const tangent = new THREE.Vector3().crossVectors(axis, vec(0, 0, 1)).normalize()
-      const bitangent = new THREE.Vector3().crossVectors(axis, tangent).normalize()
-      for (let k = 0; k < 3; k++) {
-        const angle = (k * Math.PI * 2) / 3 + random() * 0.3
-        const offset = tangent
-          .clone()
-          .multiplyScalar(Math.cos(angle))
-          .addScaledVector(bitangent, Math.sin(angle))
-        const start = a.clone().addScaledVector(offset, r0 * 0.98)
-        const end = b.clone().addScaledVector(offset, r1 * 0.98)
-        const streak = new THREE.CylinderGeometry(0.0018, 0.003, start.distanceTo(end), 4)
-        streak.applyQuaternion(
-          new THREE.Quaternion().setFromUnitVectors(vec(0, 1, 0), end.clone().sub(start).normalize()),
-        )
-        streak.translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2)
-        woodParts.push(paint(streak, new THREE.Color('#463b31')))
+  }
+  // Smooth, irregular trunk sections with a continuous physical bark UV.
+  // Only the fine twigs and roots need individual tapered cylinders.
+  const bough = (points: THREE.Vector3[], r0: number, r1: number) => {
+    const curve = new THREE.CatmullRomCurve3(points)
+    const count = points.length * 4,
+      segments = r0 > 0.08 ? 12 : 8
+    const tube = new THREE.TubeGeometry(curve, count, 1, segments, false)
+    const pos = tube.getAttribute('position'),
+      uv = tube.getAttribute('uv')
+    const p = new THREE.Vector3(),
+      centre = new THREE.Vector3()
+    for (let i = 0; i <= count; i++) {
+      const t = i / count
+      curve.getPointAt(t, centre)
+      const radius = THREE.MathUtils.lerp(r0, r1, t)
+      for (let j = 0; j <= segments; j++) {
+        const index = i * (segments + 1) + j,
+          angle = j / segments
+        const f = 1 + 0.047 * Math.cos(angle * 31.416 + t * 2) + 0.025 * Math.sin(angle * 18.85 - t * 7)
+        p.fromBufferAttribute(pos, index)
+          .sub(centre)
+          .multiplyScalar(radius * f)
+          .add(centre)
+        pos.setXYZ(index, p.x, p.y, p.z)
+        uv.setXY(index, angle, t * curve.getLength() * 0.97)
       }
     }
+    tube.computeVertexNormals()
+    woodParts.push(paint(tube, new THREE.Color('#635340')))
   }
-  const palette = ['#59683c', '#778047', '#92954e', '#b2aa60', '#a47943', '#495c39']
+  const palette = ['#3e5b26', '#627636', '#82933b', '#a19c48', '#78472e', '#33432e']
   const addLeaf = (p: THREE.Vector3, direction: THREE.Vector3, scale: number) => {
-    // A folded, pointed leaf: a central ridge catches light differently from its edges.
+    // Curved blades taper towards both ends and fold about a centre vein.
     const geometry = new THREE.BufferGeometry()
-    const positions = new Float32Array([
-      0, 0, 0, -0.032, 0.055, 0, 0, 0.064, 0.012, 0, 0, 0, 0, 0.064, 0.012, 0.032, 0.055, 0, -0.032,
-      0.055, 0, 0, 0.125, 0, 0, 0.064, 0.012, 0, 0.064, 0.012, 0, 0.125, 0, 0.032, 0.055, 0,
-    ])
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    const blade: number[] = []
+    const curl = (random() - 0.58) * 0.074
+    function v(t: number, side: number) {
+      const w = 0.039 * Math.sin(Math.PI * t) ** 0.75 * (0.87 + 0.3 * t)
+      return [w * side, 0.151 * t, curl * t * t + (side === 0 ? 0.29 * w : 0)]
+    }
+    for (let j = 0; j < 5; j++) {
+      const t = j / 5,
+        next = t + 0.2
+      for (const side of [-1, 1]) {
+        if (j > 0) blade.push(...v(t, 0), ...v(t, side), ...v(next, 0))
+        if (j < 4) blade.push(...v(t, side), ...v(next, side), ...v(next, 0))
+      }
+    }
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3))
     geometry.computeVertexNormals()
     geometry.scale(scale, scale, scale)
     geometry.applyQuaternion(
@@ -138,17 +158,10 @@ export function createPersimmonTree(seed = 17): {
   for (const [coords, startRadius, endRadius] of trunks) {
     const points: THREE.Vector3[] = []
     for (let i = 0; i < coords.length; i += 3) points.push(vec(coords[i], coords[i + 1], coords[i + 2]))
+    bough(points, startRadius, endRadius)
     for (let i = 0; i < points.length - 1; i++) {
       const a = points[i],
         b = points[i + 1]
-      const t0 = i / (points.length - 1),
-        t1 = (i + 1) / (points.length - 1)
-      branch(
-        a,
-        b,
-        THREE.MathUtils.lerp(startRadius, endRadius, t0),
-        THREE.MathUtils.lerp(startRadius, endRadius, t1),
-      )
       if (b.y < 1.85) continue
       // Uneven sprays, deliberately leaving sky between boughs.
       for (let side = 0; side < 2; side++) {
@@ -200,6 +213,17 @@ export function createPersimmonTree(seed = 17): {
   const leafGeometry = mergeGeometries(leafParts)!
   for (const part of [...woodParts, ...leafParts]) part.dispose()
   const woodMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+  if (bark) {
+    const map = new THREE.Texture(bark)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.flipY = false
+    map.wrapS = map.wrapT = THREE.RepeatWrapping
+    map.needsUpdate = true
+    woodMaterial.map = map
+    woodMaterial.color.setRGB(3.7, 4.03, 4.4)
+    woodMaterial.bumpMap = map
+    woodMaterial.bumpScale = 0.003
+  }
   const leafMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.9,
@@ -224,7 +248,7 @@ export function createPersimmonTree(seed = 17): {
     pos.setXYZ(i, x * 0.1 * lobe, y * 0.078 - 0.006 * (1 - y * y), z * 0.1 * lobe)
   }
   fruit.computeVertexNormals()
-  const fruitColor = new THREE.Color('#c95320')
+  const fruitColor = new THREE.Color('#d7440e')
   paint(fruit, fruitColor)
   const fruitParts: THREE.BufferGeometry[] = [fruit]
   for (let i = 0; i < 4; i++) {
@@ -275,6 +299,7 @@ export function createPersimmonTree(seed = 17): {
       woodGeometry.dispose()
       leafGeometry.dispose()
       fruitGeometry.dispose()
+      woodMaterial.map?.dispose()
       woodMaterial.dispose()
       leafMaterial.dispose()
       fruitMaterial.dispose()

@@ -10,7 +10,7 @@ import { demandView } from '../spatial/demand-view'
 import { createWeather } from '../spatial/sky-weather'
 import { WorldFigures } from '../spatial/world-figure'
 import { createDesktopItems, type Rest } from '../spatial/desktop-items'
-import { decodeVessel, type BayAssets } from '../spatial/window-bay'
+import { decodeVessel } from '../spatial/window-bay'
 import { createCourtyard } from '../spatial/courtyard'
 import { createPersimmonTree } from '../spatial/orchard'
 import { balanceOrigin, desktopLabels, desktopLayout, tweenRest } from './layout'
@@ -24,10 +24,18 @@ type Hooks = {
   hover: (key?: string, mode?: 'focus') => void
   canEdit: () => boolean
 }
-function furnish(view: HabitatView, assets: BayAssets, modern: boolean, light?: THREE.Texture) {
+function furnish(
+  view: HabitatView,
+  assets: Awaited<ReturnType<typeof finishes>>,
+  modern: boolean,
+  light?: THREE.Texture,
+) {
   const interior = createHabitatInterior(view.projection.room, assets, modern)
-  const garden = createCourtyard(modern),
-    items = createDesktopItems(modern)
+  const garden = createCourtyard(modern, {
+      surfaces: assets.masonry,
+      lighting: light ? (modern ? assets.gallery : assets.courtyard) : undefined,
+    }),
+    items = createDesktopItems(modern, { walnut: assets.deskMaps.walnut, linen: assets.linen })
   const { group, room, balance, surfaces } = interior
   if (light) {
     // The KTX alpha is contact AO. Reuse the lightmap sample for occlusion
@@ -95,9 +103,28 @@ async function loadLighting(renderer: THREE.WebGLRenderer) {
 }
 const V = THREE.Vector3
 const image = async (key: string) =>
-  createImageBitmap(new Blob([(await readWorldResource(key)).slice()], { type: 'image/jpeg' }))
+  createImageBitmap(
+    new Blob([(await readWorldResource(key)).slice()], {
+      type: key.endsWith('.webp') ? 'image/webp' : 'image/jpeg',
+    }),
+    { colorSpaceConversion: 'none', premultiplyAlpha: 'none' },
+  )
 async function finishes() {
-  const [oak, art, vessel, glaze, normal] = await Promise.all([
+  const [
+    oak,
+    art,
+    vessel,
+    glaze,
+    normal,
+    walnut,
+    polish,
+    grain,
+    masonry,
+    courtyard,
+    gallery,
+    bark,
+    linen,
+  ] = await Promise.all([
     readWorldResource('/habitat/oak.webp').then((b) => decodeImage(b, 1280)),
     readWorldResource('/habitat/art.webp').then((b) => decodeImage(b, 512)),
     readWorldResource('/habitat/vase.fgp')
@@ -105,8 +132,45 @@ async function finishes() {
       .then(decodeVessel),
     image('/objects/vase.jpg'),
     image('/objects/vase-normal.jpg'),
+    image('/habitat/walnut.webp'),
+    image('/habitat/polish.webp'),
+    image('/habitat/polish-normal.webp'),
+    image('/habitat/court-finish.webp'),
+    image('/habitat/courtyard.webp'),
+    image('/habitat/studio-court.webp'),
+    image('/habitat/bark.webp'),
+    image('/habitat/linen.webp'),
   ])
-  return { oak, art, vessel, glaze, normal }
+  return {
+    oak,
+    art,
+    vessel,
+    glaze,
+    normal,
+    deskMaps: { walnut, polish, grain },
+    masonry,
+    courtyard,
+    gallery,
+    bark,
+    linen,
+    dispose() {
+      for (const bitmap of [
+        oak,
+        art,
+        glaze,
+        normal,
+        walnut,
+        polish,
+        grain,
+        masonry,
+        courtyard,
+        gallery,
+        bark,
+        linen,
+      ])
+        if ('close' in bitmap) bitmap.close()
+    },
+  }
 }
 const ease = (v: number) => v * v * (3 - 2 * v)
 const clamp = THREE.MathUtils.clamp
@@ -136,12 +200,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const maps = await loadLighting(renderer).catch((e) => {
     loader.dispose()
     stage.dispose()
-    for (const image of [assets.oak, assets.art, assets.glaze, assets.normal])
-      if ('close' in image) image.close()
+    assets.dispose()
     throw e
   })
-  const exterior = createWeather(scene),
-    tree = createPersimmonTree(),
+  const exterior = createWeather(scene, stage.atmosphere),
+    tree = createPersimmonTree(17, assets.bark),
     cast = new THREE.Group()
   const figures = new WorldFigures(cast, hooks.error)
   tree.group.position.set(4.34, -0.22, -1.51)
@@ -233,7 +296,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     items.place(shown, view.links, desk.top, frame.lampGlow)
     tree.set(frame.fruitCount, frame.weather)
     garden.set(frame.weather)
-    exterior.set(frame, worldSkins[skin].modern, t)
+    // Editing a ledger row must not jump the whole rain field back up.
+    exterior.set(frame, worldSkins[skin].modern, source.rain === view.environment.rain ? 1 : t)
   }
   function paint(now: number) {
     if (!view) return false
@@ -411,9 +475,21 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   resize()
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
+  const format = (light: THREE.Texture) =>
+    light.format === THREE.RGBA_ASTC_4x4_Format
+      ? 'ASTC'
+      : light.format === THREE.RGBA_BPTC_Format
+        ? 'BC7'
+        : 'RGBA8'
+  function metrics() {
+    const live = stage.metrics()
+    const light = maps.get(skin)
+    if (light) live.renderer += ' · ' + format(light)
+    return live
+  }
   return {
     show,
-    metrics: stage.metrics,
+    metrics,
     coords,
     speak: animateSpeech,
     home() {
@@ -429,19 +505,16 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       return {
         lighting: light
           ? {
-              format:
-                light.format === THREE.RGBA_ASTC_4x4_Format
-                  ? 'ASTC'
-                  : light.format === THREE.RGBA_BPTC_Format
-                    ? 'BC7'
-                    : 'RGBA8',
+              format: format(light),
+              courtyard: [kit.garden.atlas.size, Math.ceil(kit.garden.atlas.height / 64) * 64],
               size: light.mipmaps![0].width,
               mipLevels: light.mipmaps!.length,
               channel: light.channel,
             }
           : null,
-        metrics: stage.metrics(),
+        metrics: metrics(),
         coords: coords(),
+        lens: !!stage.atmosphere,
         frame,
         skin,
         yaw,
@@ -461,7 +534,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       figures.clear()
       loader.dispose()
       exterior.dispose()
-      for (const a of [assets.oak, assets.art, assets.glaze, assets.normal]) if ('close' in a) a.close()
+      assets.dispose()
       stage.dispose()
     },
   }

@@ -42,9 +42,9 @@ export function createWindowBay(room: Room, assets: BayAssets, modern: boolean) 
   oak.anisotropy = 8
   oak.needsUpdate = true
   const pieces: THREE.BufferGeometry[] = []
-  const walnut = modern ? 0xf5dfba : 0x6f3921,
-    deep = modern ? 0x474949 : 0x442417,
-    trim = modern ? 0xe5d3b5 : 0x9a6744
+  const walnut = modern ? 0xf5dfba : 0x84502e,
+    deep = modern ? 0x474949 : 0x543120,
+    trim = modern ? 0xe5d3b5 : 0x976444
   const block = (
     x: number,
     y: number,
@@ -140,8 +140,17 @@ export function createWindowBay(room: Room, assets: BayAssets, modern: boolean) 
   if (!modern) {
     block(0.64, 1.29, 0.22, 0.16, 2.58, 0.21, deep)
     block(w - 0.64, 1.29, 0.22, 0.16, 2.58, 0.21, deep)
-    for (let i = 0; i < 10; i++)
-      block(0.39, 0.042 + i * 0.07, 0.76, 0.57, 0.067, 0.44, i % 2 ? walnut : deep)
+    // A small plan chest. A recessed runner and brass index pull give
+    // each drawer its own contact shadow under the window.
+    block(0.39, 0.354, 0.742, 0.566, 0.679, 0.424, deep)
+    block(0.39, 0.706, 0.756, 0.608, 0.033, 0.464, walnut)
+    for (let i = 0; i < 5; i++) {
+      const y = 0.088 + i * 0.134
+      block(0.39, y, 0.968, 0.534, 0.123, 0.033, i % 2 ? walnut : 0x77503a)
+      block(0.39, y + 0.012, 0.994, 0.131, 0.038, 0.021, 0xc5a668)
+      block(0.39, y + 0.012, 1.008, 0.084, 0.022, 0.011, 0x583728)
+      block(0.39, y - 0.009, 1.013, 0.099, 0.009, 0.021, 0xe0ba74)
+    }
   }
   const wood = new THREE.Mesh(
     mergeGeometries(pieces),

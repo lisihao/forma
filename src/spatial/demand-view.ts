@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createRoomLens } from './room-lens'
 import { createAssetRenderer } from './asset-view'
 import { daylightProbe } from './daylight'
 
@@ -30,6 +31,10 @@ export function demandView(
   renderer.info.autoReset = false
   const scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(42, 1, 0.025, 70)
+  const lens =
+    new URLSearchParams(location.search).get('lens') === 'off'
+      ? undefined
+      : createRoomLens(renderer, camera)
   let raf = 0,
     frames = 0,
     disposed = false,
@@ -72,7 +77,8 @@ export function demandView(
     const more = paint(time)
     shadowDraws = shadowTriangles = 0
     renderer.info.reset()
-    renderer.render(scene, camera)
+    if (lens) lens.render(scene)
+    else renderer.render(scene, camera)
     if (shadowDraws) shadowUpdates++
     calls = renderer.info.render.calls
     triangles = renderer.info.render.triangles
@@ -116,6 +122,7 @@ export function demandView(
     scene,
     camera,
     setupEnvironment,
+    atmosphere: lens?.atmosphere,
     watchCasters,
     request,
     resize,
@@ -125,6 +132,7 @@ export function demandView(
       disposed = true
       cancelAnimationFrame(raf)
       probe?.dispose()
+      lens?.dispose()
       renderer.dispose()
     },
   }

@@ -58,7 +58,7 @@ export function desktopLayout(
         key,
         rest(
           desk.x - 1.316 + (i % columns) * (small ? 0.291 : 0.366),
-          desk.top + 0.042 + Math.floor(i / columns) * 0.037,
+          desk.top + 0.037 + Math.floor(i / columns) * 0.037,
           desk.z + 0.48 - Math.floor(i / columns) * 0.128,
           small ? 0.254 : 0.33,
           0.038,
@@ -80,10 +80,10 @@ export function desktopLayout(
         key,
         rest(
           desk.x + task.x,
-          desk.top + 0.037 + Math.floor(i / 6) * 0.072,
+          desk.top + 0.0255 + Math.floor(i / 6) * 0.052,
           desk.z + task.z,
           0.412,
-          0.07,
+          0.048,
           0.408,
           0,
           [0.03, -0.047, 0.063, -0.017][i % 4],

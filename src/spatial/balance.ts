@@ -2,7 +2,10 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /** Dimensions are in metres; the group's origin is the supporting tabletop. */
-export function createBalance(modern: boolean): {
+export function createBalance(
+  modern: boolean,
+  wear?: ImageBitmap,
+): {
   group: THREE.Group
   left: THREE.Group
   right: THREE.Group
@@ -17,6 +20,18 @@ export function createBalance(modern: boolean): {
     metalness: modern ? 0.85 : 0.82,
     roughness: modern ? 0.32 : 0.29,
   })
+  if (wear) {
+    // Share the neutral abrasion scan on both pans and the turned column.
+    const map = new THREE.Texture(wear)
+    map.flipY = false
+    map.wrapS = map.wrapT = THREE.RepeatWrapping
+    map.repeat.set(2.5, 1.5)
+    map.needsUpdate = true
+    metal.roughnessMap = map
+    metal.roughness = modern ? 0.43 : 0.405
+    metal.bumpMap = map
+    metal.bumpScale = 0.00024
+  }
   const warningMetal = metal.clone()
   warningMetal.emissive.setRGB(0.28, 0.008, 0.004)
   warningMetal.emissiveIntensity = 0
@@ -336,6 +351,7 @@ export function createBalance(modern: boolean): {
       if (disposed) return
       disposed = true
       geometries.forEach((g) => g.dispose())
+      metal.roughnessMap?.dispose()
       metal.dispose()
       warningMetal.dispose()
     },

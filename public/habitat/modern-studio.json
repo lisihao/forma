@@ -9,17 +9,17 @@
   "width": 2048,
   "height": 2048,
   "skylight": {
-    "seconds": 19.338,
+    "seconds": 18.762,
     "samples": 384,
     "percentiles": [
       0,
       0,
-      0.47264,
+      0.47314,
       1.39921
     ]
   },
   "contact": {
-    "seconds": 1.132,
+    "seconds": 1.131,
     "samples": 16,
     "percentiles": [
       0,
@@ -31,9 +31,10 @@
   "diffuseBounces": 4,
   "aoDistance": 0.24,
   "charts": 263,
-  "sourceSha256": "b51e6dca41c99049fe051427743cfa1d042c5a5e1a0bb1f33e1709ee9ed6eb9c",
-  "bakerSha256": "274775d876a7f72293dab203eb9892de5067021cb171331add9bbf615c210642",
-  "textureSha256": "472bf56a67e3fcd42c70e2be7c04ac585b085994315bce959fc1c85da54c3e02",
+  "encodedHeight": 2048,
+  "sourceSha256": "f297a26927e9f02b59fbaa7a309372b727546da75bac02bbbc372c82af33811f",
+  "bakerSha256": "c4ed9a6282b3fed32839e31024afafe8b0451ae2ed2f09e1bb50a6bdc0d10c03",
+  "textureSha256": "64b948c371a72facaa72cb5f892ce32e4b8092230bb34a5823e487a30bfa961c",
   "encoder": "ktx version: v4.4.2",
   "options": [
     "create",

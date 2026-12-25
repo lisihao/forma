@@ -69,3 +69,35 @@ test('UV2 assignment preserves the colour UVs and rejects insufficient atlas spa
   mesh.geometry.dispose()
   mesh.material.dispose()
 })
+
+for (const skin of ['courtyard', 'studio-court'] as const) {
+  test(skin + ' has an independent Cycles sky, sun and contact bake with complete UV2 charts', () => {
+    const { json, hash, atlas } = bakeScene(skin)
+    const meta = JSON.parse(readFileSync('public/habitat/' + skin + '.json', 'utf8'))
+    assert.equal(meta.sourceSha256, hash)
+    assert.equal(meta.textureSha256, digest('public/habitat/' + skin + '.webp'))
+    assert.equal(meta.bakerSha256, digest('tools/lightmap/bake.py'))
+    assert.equal(meta.backend, 'METAL')
+    assert.ok(meta.sun.samples > 0 && meta.skylight.samples > 0 && meta.contact.samples > 0)
+    assert.equal(meta.width, atlas.size)
+    assert.equal(meta.encodedHeight, Math.ceil(atlas.height / 64) * 64)
+    assert.equal(meta.charts, atlas.rects.length)
+    const { meshes } = JSON.parse(json)
+    const [lit, occluder] = meshes
+    assert.ok(lit.indices.length > 500 && occluder.indices.length > 500)
+    assert.ok(
+      lit.indices.every(
+        (i: number) =>
+          lit.uv[2 * i] > 0 &&
+          lit.uv[2 * i] < 1 &&
+          lit.uv[2 * i + 1] > 0 &&
+          lit.uv[2 * i + 1] * atlas.size < meta.encodedHeight,
+      ),
+    )
+    assert.equal(occluder.uv, null)
+    assert.deepEqual(
+      meshes.slice(2).map((v: { name: string }) => v.name),
+      ['wood', 'leaves'],
+    )
+  })
+}

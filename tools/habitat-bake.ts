@@ -12,6 +12,8 @@ const blender =
   (process.platform === 'darwin' ? '/Applications/Blender.app/Contents/MacOS/Blender' : 'blender')
 const ktx = process.env.KTX_BIN || 'ktx'
 const flags = process.argv.slice(2)
+const courtOnly = flags[0] === '--courtyard'
+if (courtOnly) flags.shift()
 if (flags.some((f) => !['--check', '--encode'].includes(f)) || flags.length > 1)
   throw Error(
     'Use no flag to bake, --encode for a matching saved bake, or --check to verify shipped maps',
@@ -31,8 +33,8 @@ const cmd = (program: string, args: string[]) => {
     throw Error(program + ' exited ' + (result.status ?? result.signal) + '\n' + log.slice(-2400))
   return log
 }
-const samples = 384
-const args = [
+const samplesInterior = 384
+const ktxOptions = [
   'create',
   '--format',
   'R8G8B8A8_UNORM',
@@ -59,12 +61,35 @@ const args = [
   '18',
 ]
 const completed: (() => void)[] = []
-for (const skin of ['jiangnan-study', 'modern-studio'] as const) {
+const queue = courtOnly
+  ? (['courtyard', 'studio-court'] as const)
+  : (['jiangnan-study', 'modern-studio', 'courtyard', 'studio-court'] as const)
+for (const skin of queue) {
+  const garden = skin === 'courtyard' || skin === 'studio-court'
+  const ext = garden ? '.webp' : '.ktx2'
+  const samples = garden ? 160 : samplesInterior
   const { json, atlas, hash } = bakeScene(skin)
+  // Crop unused atlas rows only. Preserve every chart and its guard texels.
+  const encodedHeight = garden ? Math.ceil(atlas.height / 64) * 64 : atlas.size
+  const args = garden
+    ? [
+        '-quiet',
+        '-sharp_yuv',
+        '-m',
+        '6',
+        '-q',
+        '81',
+        '-crop',
+        '0',
+        '0',
+        String(atlas.size),
+        String(encodedHeight),
+      ]
+    : ktxOptions
   const input = join(scratch, skin + '.input.json'),
     png = join(scratch, skin + '.png'),
     receipt = join(scratch, skin + '.json')
-  const shipping = join(out, skin + '.ktx2'),
+  const shipping = join(out, skin + ext),
     meta = join(out, skin + '.json')
   if (flags[0] === '--check') {
     const data = JSON.parse(readFileSync(meta, 'utf8'))
@@ -74,6 +99,7 @@ for (const skin of ['jiangnan-study', 'modern-studio'] as const) {
       data.textureSha256 !== digest(shipping) ||
       data.width !== atlas.size ||
       data.height !== atlas.size ||
+      data.encodedHeight !== encodedHeight ||
       data.skin !== skin ||
       data.engine !== 'CYCLES' ||
       data.backend !== 'METAL' ||
@@ -110,7 +136,7 @@ for (const skin of ['jiangnan-study', 'modern-studio'] as const) {
     ])
     writeFileSync(join(scratch, skin + '.log'), log)
     const traces = log.split('\n').filter((s) => s.includes('Path tracing on:'))
-    if (traces.length < 2 || traces.some((s) => !s.includes('(Metal)')))
+    if (traces.length < (garden ? 3 : 2) || traces.some((s) => !s.includes('(Metal)')))
       throw Error('Both passes must use Metal')
     writeFileSync(fingerprint, identity())
   } else if (!existsSync(fingerprint) || readFileSync(fingerprint, 'utf8') !== identity())
@@ -126,17 +152,21 @@ for (const skin of ['jiangnan-study', 'modern-studio'] as const) {
     data.skylight.samples !== samples
   )
     throw Error('Invalid bake receipt')
-  const dest = join(scratch, skin + '.ktx2')
-  cmd(ktx, [...args, png, dest])
-  cmd(ktx, ['validate', dest])
+  const dest = join(scratch, skin + ext)
+  if (garden) cmd('cwebp', [...args, png, '-o', dest])
+  else {
+    cmd(ktx, [...args, png, dest])
+    cmd(ktx, ['validate', dest])
+  }
   const textureSha256 = digest(dest)
   const info = {
     ...data,
     charts: atlas.rects.length,
+    encodedHeight,
     sourceSha256: hash,
     bakerSha256,
     textureSha256,
-    encoder: cmd(ktx, ['--version']).trim(),
+    encoder: garden ? 'cwebp ' + cmd('cwebp', ['-version']).trim() : cmd(ktx, ['--version']).trim(),
     options: args,
   }
   completed.push(() => {

@@ -13,6 +13,7 @@ import time
 import zlib
 
 import bpy
+from mathutils import Vector
 import numpy as np
 
 
@@ -172,38 +173,57 @@ def run():
     scene.world.use_nodes = True
     world = scene.world.node_tree.nodes.get("Background")
     world.inputs["Color"].default_value = (0.82, 0.92, 1, 1)
-    world.inputs["Strength"].default_value = 1.7
+    garden = data["skin"] in ("courtyard", "studio-court")
+    world.inputs["Strength"].default_value = 1.0 if garden else 1.7
     mat = material()
     receiver = make_object("Receivers", [m for m in data["meshes"] if m["uv"]], mat, True)
-    w, d, h = data["room"]
     props = [m for m in data["meshes"] if not m["uv"]]
     # Close the ceiling above the camera. No direct lamp or movable shadow
     # enters this pass; the only light path is through the modeled window.
-    props.append(
-        {
-            "points": [[0, 0, h], [w, 0, h], [w, -d, h], [0, -d, h]],
-            "indices": [0, 1, 2, 0, 2, 3],
-            "colors": [[0.72, 0.68, 0.62]] * 4,
-        }
-    )
+    if not garden:
+        w, d, h = data["room"]
+        props.append(
+            {
+                "points": [[0, 0, h], [w, 0, h], [w, -d, h], [0, -d, h]],
+                "indices": [0, 1, 2, 0, 2, 3],
+                "colors": [[0.72, 0.68, 0.62]] * 4,
+            }
+        )
     make_object("Static casters", props, material(), False)
     bpy.ops.object.select_all(action="DESELECT")
     receiver.select_set(True)
     bpy.context.view_layer.objects.active = receiver
     size, margin = data["size"], data["margin"]
     light, light_stats = bake(scene, mat, size, margin - 1, False)
+    if garden:
+        # Keep the sky and direct sun separate for weather transitions.
+        # Three.js has Y up and looks along -Z, Blender has Z up.
+        world.inputs["Strength"].default_value = 0
+        lamp = bpy.data.lights.new("Late sun", "SUN")
+        lamp.energy = 3.0
+        lamp.angle = 0.105
+        sun = bpy.data.objects.new("Late sun", lamp)
+        sun.rotation_euler = Vector((-2.85, -5.24, -2.62)).to_track_quat("-Z", "Y").to_euler()
+        bpy.context.collection.objects.link(sun)
+        direct, direct_stats = bake(scene, mat, size, margin - 1, False)
     occ, ao_stats = bake(scene, mat, size, margin - 1, True)
     # Retain linear radiance, with room for a highlight. Angular/distance
     # changes of the direct light remain the renderer's responsibility.
     atlas = np.empty((size, size, 4), dtype=np.float32)
-    # Quantize the mean, keeping the colour ratios. Rounding each RGB
-    # channel independently produces tinted bands in the walnut shadows.
-    rgb = smooth(light[:, :, :3], 10) * 1.65
-    mean = np.maximum(rgb.mean(axis=2), 1e-6)
-    atlas[:, :, :3] = rgb * (np.rint(mean * 63) / (mean * 63))[:, :, None]
-    atlas[:, :, 3] = np.rint(smooth(occ[:, :, 0], 5) * 63) / 63
-    if np.std(atlas[:712, :740, 3]) < 0.005 or np.std(atlas[:690, :730, 0]) < 0.01:
-        raise ValueError("Unvarying light or occlusion")
+    if garden:
+        atlas[:, :, 0] = smooth(light[:, :, 1], 2)
+        atlas[:, :, 1] = smooth(direct[:, :, 1], 2)
+        atlas[:, :, 2] = smooth(occ[:, :, 0], 2)
+        atlas[:, :, 3] = 1
+    else:
+        # Quantize the mean, keeping the colour ratios. Rounding each RGB
+        # channel independently produces tinted bands in the walnut shadows.
+        rgb = smooth(light[:, :, :3], 10) * 1.65
+        mean = np.maximum(rgb.mean(axis=2), 1e-6)
+        atlas[:, :, :3] = rgb * (np.rint(mean * 63) / (mean * 63))[:, :, None]
+        atlas[:, :, 3] = np.rint(smooth(occ[:, :, 0], 5) * 63) / 63
+        if np.std(atlas[:712, :740, 3]) < 0.005 or np.std(atlas[:690, :730, 0]) < 0.01:
+            raise ValueError("Unvarying light or occlusion")
     write_png(args.output, np.clip(np.rint(atlas * 255), 0, 255).astype(np.uint8))
     info = {
         "skin": data["skin"],
@@ -218,6 +238,8 @@ def run():
         "diffuseBounces": scene.cycles.diffuse_bounces,
         "aoDistance": 0.24,
     }
+    if garden:
+        info["sun"] = direct_stats
     args.output.with_suffix(".json").write_text(json.dumps(info, indent=2) + "\n")
 
 

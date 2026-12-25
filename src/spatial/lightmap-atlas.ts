@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 type Surface = {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
-  layout: 'planes' | 'quads'
+  layout: 'planes' | 'quads' | 'facets'
   density: number
   /** Give the most visible horizontal surface of a desk extra texels. */
   topDensity?: number
@@ -51,7 +51,61 @@ export function lightmapAtlas(surfaces: Surface[], size = 2048, margin = 6) {
         },
       })
     }
-    if (layout === 'quads') {
+    if (layout === 'facets') {
+      // A batched outdoor mesh can contain many tiny casters. Only unwrap
+      // receiver faces. An all-zero UV2 marks trim or foliage that casts only.
+      if (g.index || pos.count % 3) throw Error('Split triangles required for facade lightmaps')
+      const region = g.getAttribute('finish')
+      const points = Array.from({ length: 6 }, () => new THREE.Vector3())
+      const u = new THREE.Vector3(),
+        v = new THREE.Vector3(),
+        n = new THREE.Vector3()
+      const coord = new THREE.Vector3()
+      for (let i = 0; i < pos.count;) {
+        const first = i
+        i += 3
+        if (region.getX(first) < 1 || region.getX(first) > 3) continue
+        for (let j = 0; j < 3; j++) points[j].fromBufferAttribute(pos, first + j)
+        n.fromBufferAttribute(normal, first)
+        if (n.z < -0.9 || n.y < -0.9 || n.lengthSq() < 0.95) continue
+        const centre = (points[0].x + points[1].x + points[2].x) / 3
+        if (centre < -5.6 || centre > 11.5) continue
+        if (
+          i < pos.count &&
+          region.getX(first) === region.getX(i) &&
+          coord.fromBufferAttribute(normal, i).dot(n) > 0.9999
+        ) {
+          let common = 0
+          for (let j = 3; j < 6; j++) {
+            const p = points[j].fromBufferAttribute(pos, first + j)
+            if (p.equals(points[0]) || p.equals(points[1]) || p.equals(points[2])) common++
+          }
+          if (common === 2) i += 3
+        }
+        // Axis-aligned charts are stable for split boxes and gently curved panels.
+        const a = Math.abs(n.x),
+          b = Math.abs(n.y),
+          c = Math.abs(n.z)
+        u.set(a > Math.max(b, c) ? 0 : 1, 0, a > Math.max(b, c) ? 1 : 0)
+        v.set(0, b > Math.max(a, c) ? 0 : 1, b > Math.max(a, c) ? 1 : 0)
+        const bounds = new THREE.Box2()
+        const verts: [number, number, number][] = []
+        for (let j = 0; j < i - first; j++) {
+          const x = points[j].dot(u),
+            y = points[j].dot(v)
+          bounds.expandByPoint(new THREE.Vector2(x, y))
+          verts.push([first + j, x, y])
+        }
+        const { x: w, y: h } = bounds.getSize(new THREE.Vector2())
+        if (w * h < 0.001 || Math.min(w, h) < 0.006 || Math.max(w, h) > 11) continue
+        add(
+          w,
+          h,
+          verts.map(([j, x, y]) => [j, (x - bounds.min.x) / w, (y - bounds.min.y) / h]),
+          density,
+        )
+      }
+    } else if (layout === 'quads') {
       if (pos.count % 4) throw Error('Split box faces required')
       const origin = new THREE.Vector3(),
         tmp = new THREE.Vector3()

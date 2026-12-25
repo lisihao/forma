@@ -136,3 +136,22 @@ https://freesound.org/people/NomadApe/sounds/444919/
 
 Forma used short, filtered, crossfaded excerpts of the authors' recordings
 and encoded them to Ogg Opus. See docs/habitat/audio.md for source checksums.
+
+Photographic surface maps in Forma Habitat · Poly Haven · CC0 1.0
+https://polyhaven.com/license
+
+- Black Walnut Veneer 02, Jenelle van Heerden
+  https://polyhaven.com/a/black_walnut_veneer_02
+- Wood Table Worn, Dimitrios Savva and Rico Cilliers (normal and roughness)
+  https://polyhaven.com/a/wood_table_worn
+- Worn Mossy Plasterwall, Amal Kumar
+  https://polyhaven.com/a/worn_mossy_plasterwall
+- Grey Roof Tiles, White Plaster Rough 01 and Bark Brown 02, Rob Tuytel
+  https://polyhaven.com/a/grey_roof_tiles
+  https://polyhaven.com/a/white_plaster_rough_01
+  https://polyhaven.com/a/bark_brown_02
+- Rough Linen, colormass and Rico Cilliers
+  https://polyhaven.com/a/rough_linen
+
+Forma combined, cropped, resized and compressed the maps. The outdoor atlas
+also contains a strip of the Epping Forest 01 panorama credited above.

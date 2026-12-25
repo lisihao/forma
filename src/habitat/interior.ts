@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { desk } from '../composer/habitat'
 import { createWindowBay, type BayAssets } from '../spatial/window-bay'
 import { createBalance } from '../spatial/balance'
-import { createWritingDesk } from '../spatial/desk-furnishings'
+import { createWritingDesk, type DeskMaps } from '../spatial/desk-furnishings'
 import { lightmapAtlas } from '../spatial/lightmap-atlas'
 import type { Room } from '../spatial/floor'
 import { balanceOrigin } from './layout'
@@ -10,10 +10,14 @@ import { balanceOrigin } from './layout'
 /** Physical assembly shared by the preview and the optional Blender process.
  * Only permanent objects cast baked occlusion. The moving trays, guide, books
  * and budget tiles stay in the dynamic shadow pass. */
-export function createHabitatInterior(definition: Room, assets: BayAssets, modern: boolean) {
+export function createHabitatInterior(
+  definition: Room,
+  assets: BayAssets & { deskMaps?: DeskMaps },
+  modern: boolean,
+) {
   const room = createWindowBay(definition, assets, modern)
-  const table = createWritingDesk(modern, room.oak),
-    balance = createBalance(modern)
+  const table = createWritingDesk(modern, room.oak, assets.deskMaps),
+    balance = createBalance(modern, assets.deskMaps?.polish)
   table.group.position.set(desk.x, 0, desk.z)
   balance.group.position.copy(balanceOrigin)
   const group = new THREE.Group()

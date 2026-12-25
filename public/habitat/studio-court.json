@@ -1,0 +1,62 @@
+{
+  "skin": "studio-court",
+  "engine": "CYCLES",
+  "backend": "METAL",
+  "devices": [
+    "Apple M4 (GPU - 10 cores)"
+  ],
+  "blender": "4.5.9 LTS",
+  "width": 2048,
+  "height": 2048,
+  "skylight": {
+    "seconds": 2.275,
+    "samples": 160,
+    "percentiles": [
+      0,
+      0,
+      0.74792,
+      0.82
+    ]
+  },
+  "contact": {
+    "seconds": 0.778,
+    "samples": 16,
+    "percentiles": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  "diffuseBounces": 4,
+  "aoDistance": 0.24,
+  "sun": {
+    "seconds": 3.28,
+    "samples": 160,
+    "percentiles": [
+      0,
+      0,
+      0.38401,
+      0.87332
+    ]
+  },
+  "charts": 241,
+  "encodedHeight": 512,
+  "sourceSha256": "a5500297f632bb6a57a76aacb22c7cd8881e491e5e505fcf8250ccbaa683cb95",
+  "bakerSha256": "c4ed9a6282b3fed32839e31024afafe8b0451ae2ed2f09e1bb50a6bdc0d10c03",
+  "textureSha256": "40c713d4af6db9b6fcabadf1c4531ea2e9fe9a7b2a05695f5619748420ffe6e8",
+  "encoder": "cwebp 1.6.0\nlibsharpyuv: 0.4.2",
+  "options": [
+    "-quiet",
+    "-sharp_yuv",
+    "-m",
+    "6",
+    "-q",
+    "81",
+    "-crop",
+    "0",
+    "0",
+    "2048",
+    "512"
+  ]
+}

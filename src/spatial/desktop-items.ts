@@ -26,7 +26,14 @@ export const rest = (
   rotation: new THREE.Euler(pitch, yaw, 0, 'YXZ'),
 })
 const serif = '"Songti SC","STSong","Noto Serif CJK SC",serif'
-function paint(g: CanvasRenderingContext2D, item: DesktopItem, modern: boolean, i: number) {
+type CoverScans = { walnut: ImageBitmap; linen: ImageBitmap }
+function paint(
+  g: CanvasRenderingContext2D,
+  item: DesktopItem,
+  modern: boolean,
+  i: number,
+  scans?: CoverScans,
+) {
   const { kind, label, note, marked, level } = item,
     book = kind === 'book',
     weight = kind === 'weight'
@@ -56,7 +63,17 @@ function paint(g: CanvasRenderingContext2D, item: DesktopItem, modern: boolean, 
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  for (let k = 0; k < 680; k++) {
+  if (scans) {
+    const scan = book ? scans.linen : scans.walnut
+    g.save()
+    g.globalAlpha = book ? 0.63 : 0.69
+    g.globalCompositeOperation = book ? 'soft-light' : 'overlay'
+    const x = Math.floor(rnd() * scan.width * 0.28),
+      y = Math.floor(rnd() * scan.height * 0.48)
+    g.drawImage(scan, x, y, scan.width * 0.7, scan.height * 0.5, 0, 0, 512, 394)
+    g.restore()
+  }
+  for (let k = 0; k < (scans ? 165 : 680); k++) {
     const v = rnd() * 390
     g.strokeStyle = 'rgba(' + (rnd() > 0.45 ? '255,248,206' : '10,7,3') + ',' + rnd() * 0.18 + ')'
     g.lineWidth = rnd() * 1.9
@@ -66,7 +83,7 @@ function paint(g: CanvasRenderingContext2D, item: DesktopItem, modern: boolean, 
     g.stroke()
   }
   if (book) {
-    for (let k = 0; k < 512; k += 3) rect('#ffffff0d', k, 0, 1, 389)
+    for (let k = 0; k < 512; k += 3) rect('#ffffff09', k, 0, 1, 389)
     line('#d1b880', 15, 15, 482, 355, 3)
     if (!modern) {
       for (const x of [50, 57]) rect('#af9b6b', x, 12, 1.5, 362)
@@ -91,7 +108,11 @@ function paint(g: CanvasRenderingContext2D, item: DesktopItem, modern: boolean, 
     rect('#cfb68c', 0, 403, 512, 90)
     for (let j = 0; j < 58; j++)
       rect(rnd() < 0.5 ? '#e9d9b766' : '#5a382738', 0, 406 + 82 * rnd(), 512, 1)
-    if (!modern) for (let j = 0; j < 5; j++) rect('#eee1c4', 42 + j * 107, 394, 5, 104)
+    // Cloth wraps around the edges of the compressed paper block.
+    rect(cover, 0, 393, 512, 15)
+    rect(cover, 0, 485, 512, 19)
+    rect('#38281544', 0, 406, 512, 7)
+    if (!modern) for (const pos of [50, 57, 453]) rect('#e0c698', pos, 400, 4, 94)
     rect(
       marked ? '#64776e' : level === 3 ? '#ffa442' : level === 2 ? '#ce8952' : '#8b8970',
       0,
@@ -118,7 +139,7 @@ function paint(g: CanvasRenderingContext2D, item: DesktopItem, modern: boolean, 
 
 /** A single instanced picking surface. Each object indexes one atlas cell.
  * Moving a book only uploads instance transforms, never its lettering. */
-export function createDesktopItems(modern: boolean) {
+export function createDesktopItems(modern: boolean, scans?: CoverScans) {
   const group = new THREE.Group(),
     canvas = document.createElement('canvas')
   canvas.width = 2048
@@ -138,7 +159,7 @@ export function createDesktopItems(modern: boolean) {
       top ? 0.248 + uv.getY(i) * 0.744 : 0.015 + uv.getY(i) * 0.188,
     )
   }
-  const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.66, metalness: 0.04 })
+  const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.82, metalness: 0.015 })
   const slots = new THREE.InstancedBufferAttribute(new Float32Array(20 * 2), 2)
   geo.setAttribute('cell', slots)
   mat.onBeforeCompile = (shader) => {
@@ -155,12 +176,21 @@ export function createDesktopItems(modern: boolean) {
   mesh.castShadow = mesh.receiveShadow = true
   group.add(mesh)
   const ink = contactFalloff()
+  // Match the actual rectangular footprint of each binding or ledger tile.
+  const contact = contactFalloff()
+  const data = contact.image.data as Uint8Array
+  for (let i = 0; i < data.length / 4; i++) {
+    const x = Math.abs(((i % 64) + 0.5) / 32 - 1),
+      z = Math.abs((Math.floor(i / 64) + 0.5) / 32 - 1)
+    const d = Math.hypot(Math.max(0, x - 0.68), Math.max(0, z - 0.68))
+    data[i * 4 + 3] = Math.round(255 * (1 - THREE.MathUtils.smoothstep(d, 0.005, 0.308)))
+  }
   const shade = (glow: boolean) => {
     const material = new THREE.MeshBasicMaterial({
-      map: ink,
+      map: glow ? ink : contact,
       color: glow ? 0xff8a36 : 0x150c07,
       transparent: true,
-      opacity: glow ? 0.54 : 0.71,
+      opacity: glow ? 0.065 : 0.68,
       blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
       depthWrite: false,
     })
@@ -197,7 +227,7 @@ export function createDesktopItems(modern: boolean) {
       slots.setXY(i, i % 4, 4 - Math.floor(i / 4))
       g.save()
       g.translate((i % 4) * 512, Math.floor(i / 4) * 512)
-      paint(g, item, modern, i)
+      paint(g, item, modern, i, scans)
       g.restore()
     })
     slots.needsUpdate = true
@@ -210,9 +240,10 @@ export function createDesktopItems(modern: boolean) {
       mesh.setMatrixAt(i, mat4.compose(at, q.setFromEuler(rotation), size))
       if (item.kind === 'weight' || at.y > ground + 0.165) return
       tmp.set(at.x, ground + 0.002, at.z)
+      flat.setFromEuler(new THREE.Euler(-Math.PI / 2, rotation.y, 0, 'YXZ'))
       shadows.setMatrixAt(
         shadows.count++,
-        mat4.compose(tmp, flat, s.set(size.x * 1.84, size.z * 1.9, 1)),
+        mat4.compose(tmp, flat, s.set(size.x * 1.31, size.z * 1.34, 1)),
       )
       if (item.kind === 'book' && !item.marked && item.level > 1) {
         tmp.set(at.x, ground + 0.009, at.z + size.z * 0.5)
@@ -224,7 +255,7 @@ export function createDesktopItems(modern: boolean) {
     })
     if (warning > 0) {
       tmp.set(2.4, ground + 0.004, 3.33)
-      glows.setMatrixAt(glows.count++, mat4.compose(tmp, flat, s.set(2 * warning, 0.18, 1)))
+      glows.setMatrixAt(glows.count++, mat4.compose(tmp, flat, s.set(1.58 * warning, 0.125, 1)))
     }
     for (const m of [mesh, shadows, glows]) {
       m.instanceMatrix.needsUpdate = true
@@ -261,6 +292,7 @@ export function createDesktopItems(modern: boolean) {
       lines.geometry.dispose()
       lines.material.dispose()
       ink.dispose()
+      contact.dispose()
       atlas.dispose()
     },
   }
