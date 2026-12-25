@@ -789,7 +789,6 @@ dialog::backdrop {
   #hint.touch-focus {
     bottom: 12px;
     max-width: calc(100% - 32px);
-    padding: 10px 14px;
     text-align: left;
     line-height: 1.4;
   }

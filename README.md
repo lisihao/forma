@@ -6,7 +6,7 @@
 
 **3D video game is app.** 写下你想做的事，Forma 把数据、物件和操作组合成能直接使用的三维应用。你可以拖动物件改变数值、在空间里看见约束，也可以现场增加一条原来没有的计算关系。先看预览，再决定是否采用。
 
-[活体故居与验收图](docs/habitat.md) · [看 62 秒空间应用实录](docs/spatial-studio.mp4) · [摄影棚与商品试摆](docs/spatial-models.md) · [新题结果与成本](docs/spatial-results.md) · [客厅生成](docs/world-studio.mp4) · [室外配载](docs/field-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [A1–A5 记录](docs/studio-validation.md)
+[活体故居与验收图](docs/habitat.md) · [Phase 2 光照与离线包](docs/habitat/phase2.md) · [看 62 秒空间应用实录](docs/spatial-studio.mp4) · [摄影棚与商品试摆](docs/spatial-models.md) · [新题结果与成本](docs/spatial-results.md) · [客厅生成](docs/world-studio.mp4) · [室外配载](docs/field-demo.mp4) · [开发者上手](docs/studio.md) · [架构](docs/architecture.md) · [A1–A5 记录](docs/studio-validation.md)
 
 ## FORMA 的五个核心要素
 

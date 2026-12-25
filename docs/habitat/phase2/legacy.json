@@ -1,0 +1,66 @@
+[
+  {
+    "name": "index",
+    "status": 200,
+    "visible": 1,
+    "controls": 18,
+    "action": null,
+    "errors": []
+  },
+  {
+    "name": "studio",
+    "status": 200,
+    "visible": 1,
+    "controls": 23,
+    "action": "俯视",
+    "errors": []
+  },
+  {
+    "name": "field",
+    "status": 200,
+    "visible": 3,
+    "controls": 32,
+    "action": "二维",
+    "errors": []
+  },
+  {
+    "name": "home",
+    "status": 200,
+    "visible": 3,
+    "controls": 40,
+    "action": null,
+    "errors": []
+  },
+  {
+    "name": "objects",
+    "status": 200,
+    "visible": 1,
+    "controls": 14,
+    "action": "俯视",
+    "errors": []
+  },
+  {
+    "name": "places",
+    "status": 200,
+    "visible": 1,
+    "controls": 24,
+    "action": null,
+    "errors": []
+  },
+  {
+    "name": "workshop",
+    "status": 200,
+    "visible": 2,
+    "controls": 14,
+    "action": "双测点",
+    "errors": []
+  },
+  {
+    "name": "lab",
+    "status": 200,
+    "visible": 1,
+    "controls": 22,
+    "action": "摆钟",
+    "errors": []
+  }
+]

@@ -1,0 +1,66 @@
+{
+  "time": "2026-12-25T05:12:00.943Z",
+  "chrome": "159.0.8154.113",
+  "records": [
+    {
+      "filename": "Forma-Habitat.html",
+      "sha256": "ad6ecad5ca1a0751e0df1b83a1bb0d43a4cdd12f0a034704839536b84163dc3c",
+      "bytes": 6834801,
+      "format": "ASTC",
+      "domain": "personal-study",
+      "before": 11400,
+      "after": 4600,
+      "undo": true,
+      "skin": true,
+      "audio": true,
+      "domainRoundTrip": true,
+      "http": 0,
+      "errors": []
+    },
+    {
+      "filename": "With-Rule.html",
+      "sha256": "a82ce3a3b4094e55da7a4f65fc8a5706fa784ded101e98e59d5878b0bf3f27ea",
+      "bytes": 6835365,
+      "format": "ASTC",
+      "domain": "personal-study",
+      "before": 11400,
+      "after": 4600,
+      "undo": true,
+      "skin": true,
+      "audio": true,
+      "domainRoundTrip": true,
+      "http": 0,
+      "errors": []
+    },
+    {
+      "filename": "Repacked.html",
+      "sha256": "e8b07697c76d6cd5e2c3163d490e67e76bc622db92345fc052077dd593e59582",
+      "bytes": 6835156,
+      "format": "ASTC",
+      "domain": "personal-study",
+      "before": 4600,
+      "after": 11400,
+      "undo": true,
+      "skin": true,
+      "audio": true,
+      "domainRoundTrip": true,
+      "http": 0,
+      "errors": []
+    },
+    {
+      "filename": "Studio-Ops.html",
+      "sha256": "2d9afb829664b0c9d50ec2796fc0058dd781e4438a3b71e48369fd7682d8fcaa",
+      "bytes": 6834927,
+      "format": "ASTC",
+      "domain": "studio-ops",
+      "before": 55800,
+      "after": 33300,
+      "undo": true,
+      "skin": true,
+      "audio": true,
+      "domainRoundTrip": true,
+      "http": 0,
+      "errors": []
+    }
+  ]
+}
