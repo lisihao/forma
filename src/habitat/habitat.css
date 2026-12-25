@@ -1068,27 +1068,24 @@ dialog::backdrop {
 #plugins {
   color: var(--accent);
   background: var(--pale);
-  padding-inline: 13px;
+  padding-inline: 12px;
   font-size: 14px;
 }
-#plugin-list h3,
+.plugin-heading,
 .plugin-row,
 #widget-panel section {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-#plugin-list h3 {
+.plugin-heading {
   justify-content: space-between;
-  margin: 18px 0 6px;
-}
-#plugin-list h3 span {
-  font-weight: 400;
+  margin: 16px 0 4px;
 }
 .plugin-row {
   border-bottom: 1px solid var(--rule);
-  min-height: 54px;
-  padding: 7px 0;
+  min-height: 56px;
+  padding: 8px 0;
 }
 .plugin-row > div {
   flex: 1;
@@ -1103,18 +1100,39 @@ dialog::backdrop {
   font-weight: 550;
 }
 .plugin-row > button {
-  padding: 0 10px;
+  padding: 0 8px;
   font-size: 13px;
   flex: none;
   color: var(--accent);
 }
 .plugin-row [role='switch'] {
-  background: var(--pale);
+  position: relative;
   color: var(--muted);
+  padding-right: 48px;
+}
+.plugin-row [role='switch']::before,
+.plugin-row [role='switch']::after {
+  content: '';
+  position: absolute;
+  border-radius: 12px;
+}
+.plugin-row [role='switch']::before {
+  right: 8px;
+  width: 32px;
+  height: 20px;
+  background: currentColor;
+}
+.plugin-row [role='switch']::after {
+  right: 22px;
+  width: 16px;
+  height: 16px;
+  background: var(--paper);
 }
 .plugin-row [aria-checked='true'] {
   color: var(--accent);
-  background: var(--positive);
+}
+.plugin-row [aria-checked='true']::after {
+  right: 10px;
 }
 .plugin-row > button:hover:not(:disabled),
 #plugins:hover {
@@ -1130,12 +1148,11 @@ dialog::backdrop {
 @media (max-width: 700px) {
   .plugin-row > button {
     min-height: 44px;
-    padding-inline: 8px;
   }
 }
 .model-settings:not(:empty) {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .model-settings label {
   display: grid;

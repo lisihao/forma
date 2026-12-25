@@ -147,6 +147,50 @@ async function orbit(p, mobile) {
   return { frames: after.metrics.frames - before.metrics.frames, shadowUpdates }
 }
 
+/** Existing apps can opt in without editing a declaration or starting a new session. */
+async function composeFromInspector(p) {
+  const initial = await state(p)
+  assert.equal(initial.spec.meta.id, 'personal-study')
+  await p.click('#inspect')
+  await p.click('#plugins')
+  const control = p.locator('[data-toggle="widget-focus-dial"]')
+  await control.focus()
+  for (const next of ['false', 'true']) {
+    await p.keyboard.press('Space')
+    assert.equal(await control.getAttribute('aria-checked'), next)
+    assert.ok(await control.evaluate((el) => el === document.activeElement))
+  }
+  await p.click('[data-use="focus-dial"]')
+  await ready(p)
+  const added = await state(p)
+  const dial = added.spec.widgets.find((widget) => widget.type === 'focus-dial')
+  assert.ok(added.stage.coords['widget/' + dial.id]?.visible)
+  assert.equal(added.revision, initial.revision + 1)
+  assert.notDeepEqual(added.workspace, initial.workspace)
+  await p.click('[data-use="night-atelier"]')
+  await ready(p)
+  const switched = await state(p)
+  assert.equal(switched.stage.skin, 'night-atelier')
+  assert.deepEqual(switched.workspace, added.workspace)
+  await p.click('#undo')
+  await ready(p)
+  assert.deepEqual((await state(p)).archive, initial.archive)
+  await p.click('#redo')
+  await ready(p)
+  assert.deepEqual((await state(p)).archive, added.archive)
+  await p.click('#undo')
+  await p.click('#plugins')
+  await p.click('#hide')
+  await ready(p)
+  assert.deepEqual((await state(p)).pluginErrors, [])
+  report.composition = {
+    base: initial.spec.meta.id,
+    keyboard: true,
+    add: true,
+    changeWorld: true,
+    undoRedo: true,
+  }
+}
 async function run(mode) {
   const mobile = mode === 'phone-file'
   const portable = mode !== 'production'
@@ -184,6 +228,7 @@ async function run(mode) {
     await p.goto((portable ? pathToFileURL(file).href : origin + '/habitat.html') + '?diagnostics')
     await ready(p)
     if (!portable) {
+      await composeFromInspector(p)
       await p.click('#choose-domain')
       await p.locator('[data-world="focus-desk"]').click()
       await ready(p)

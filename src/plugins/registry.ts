@@ -99,7 +99,10 @@ class Lifetime implements Disposable {
       if (!this.pending.delete(dispose)) return
       try {
         const result: unknown = cleanup()
-        if (result instanceof Promise) result.catch((error) => this.report('dispose', error))
+        if (result instanceof Promise) {
+          this.report('dispose', Error('dispose must be synchronous'))
+          void result.catch((error) => this.report('dispose', error))
+        }
       } catch (error) {
         this.report('dispose', error)
       }

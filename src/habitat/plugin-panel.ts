@@ -41,8 +41,9 @@ export function pluginPanel(
     for (const builtin of [false, true]) {
       const items = inventory.filter((item) => item.builtin === builtin)
       if (!items.length) continue
-      const heading = el('h3', builtin ? '内置插件' : '可选插件')
+      const heading = el('div', undefined, 'plugin-heading')
       heading.append(
+        el('h3', builtin ? '内置插件' : '可选插件'),
         el('span', items.filter((x) => x.enabled).length + ' / ' + items.length + ' 已启用'),
       )
       fragment.append(heading)

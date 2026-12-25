@@ -193,6 +193,8 @@ test('untyped async lifecycle violations cannot leak rejected promises', async (
     },
   }))!
   scope.call('update', (x) => x.update())
+  // A checker must see an asynchronous cleanup violation before the next turn.
+  assert.ok(registry.errors.some((e) => e.message === 'dispose must be synchronous'))
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(scope.active, false)
   assert.ok(registry.errors.some((e) => e.message === 'late rejection'))
