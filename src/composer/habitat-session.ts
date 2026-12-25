@@ -8,6 +8,7 @@ import {
   type HabitatSpec,
   type WorldSkinId,
 } from './habitat'
+import { measureRule } from './measure-rule'
 import { draftEnvironmentRule } from './environment-law'
 import { parseLedgerTable } from './habitat-table'
 import { assertPlainData } from '../modeling/plain-data'
@@ -64,8 +65,8 @@ export function changeTask(session: StudioSession, id: string, change: boolean |
 export function previewLaw(session: StudioSession, turn: Turn, prompt: string, raw?: unknown) {
   try {
     if (!session.awaiting(turn)) throw Error('模型回执已过期')
-    const draft = draftEnvironmentRule(prompt, raw),
-      spec = readHabitat(session.current).spec
+    const spec = readHabitat(session.current).spec
+    const draft = draftEnvironmentRule(measureRule(prompt, spec.meta.measure), raw)
     const ids = new Set(draft.bindings.map((b) => b.id))
     spec.envBindings = [...spec.envBindings.filter((b) => !ids.has(b.id)), ...draft.bindings]
     const approval = previewHabitat(session, turn, spec)

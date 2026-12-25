@@ -36,10 +36,22 @@ export const habitatSchema = z
       title: text(40),
       skin,
       camera: z.enum(cameraPresets).optional(),
-      currency: z.literal('CNY'),
+      measure: z
+        .strictObject({
+          unit: text(12),
+          amount: text(12),
+          budget: text(12),
+          income: text(12).optional(),
+          reference: money.optional(),
+          surplus: text(12),
+          over: text(12),
+          tasks: text(12),
+        })
+        .optional(),
+      currency: z.literal('CNY').optional(),
       period: z.enum(['month', 'quarter']).optional(),
       budget: money.refine((n) => n > 0, '预算要大于零'),
-      monthlyIncome: money,
+      monthlyIncome: money.optional(),
       hardLimit: money.optional(),
     }),
     ledger: z
@@ -73,6 +85,13 @@ export const habitatSchema = z
   })
   .superRefine((s, ctx) => {
     const issue = (msg: string) => ctx.addIssue({ code: 'custom', message: msg })
+    const { measure, currency, monthlyIncome } = s.meta
+    if (measure) {
+      if (currency !== undefined || monthlyIncome !== undefined)
+        issue('自定义度量请在 measure 中指定单位和参照值')
+      if ((measure.reference === undefined) !== (measure.income === undefined))
+        issue('参照值和名称需要同时指定')
+    } else if (currency !== 'CNY' || monthlyIncome === undefined) issue('账本需要币种和收入')
     if (s.tasks.length + s.ledger.length > 16) issue('桌面最多容纳 16 件账目和待办，请减少条目')
     for (const items of [s.ledger, s.tasks])
       if (new Set(items.map((i) => i.id)).size !== items.length) issue('条目标识重复')
@@ -80,11 +99,25 @@ export const habitatSchema = z
       issue('请提供两个引用有效账目的未来，或留空')
   })
 export type HabitatSpec = z.infer<typeof habitatSchema>
+export type HabitatMeasure = NonNullable<HabitatSpec['meta']['measure']>
+export const measureOf = (spec: HabitatSpec): HabitatMeasure =>
+  spec.meta.measure ?? {
+    unit: '¥',
+    amount: '支出',
+    budget: '预算',
+    income: '收入',
+    surplus: '结余',
+    over: '超支',
+    tasks: '待办',
+  }
+const reference = (meta: HabitatSpec['meta']) =>
+  meta.measure?.reference ?? meta.monthlyIncome ?? meta.budget
+
 export function describeHabitat() {
   return {
     json: z.toJSONSchema(habitatSchema),
     maxObjects: 16,
-    dimensions: 'CNY, metres, radians',
+    dimensions: 'fixed point (0.01, CNY or measure.unit), metres, radians',
     cameras: cameraPresets,
     actions: ['basket', 'set done', 'move task'],
   }
@@ -206,7 +239,9 @@ export function compileHabitat(input: unknown): SceneScript {
       catalogue,
       budgetFen: fen(meta.budget),
       uncertainty: 0,
-      constants: { income: { value: meta.monthlyIncome, unit: 'CNY' } },
+      // Workspace v1 uses its fixed-point basket dimension for price,
+      // total and budget. The declaration owns the single application unit.
+      constants: { income: { value: reference(meta), unit: 'CNY' } },
       measurements: {
         done: { unit: 'scalar', min: 0, max: 1, integer: true },
         urgency: { unit: 'scalar', min: 1, max: 3, integer: true },
@@ -237,7 +272,7 @@ export function habitatProject(input: unknown): Project {
 export function habitatFacts(spec: HabitatSpec, w: World, totalFen: number) {
   const pending = w.layout.objects.filter((o) => o.key.startsWith('task/') && !o.fields.done).length
   const totalTasks = spec.tasks.length,
-    income = spec.meta.monthlyIncome
+    income = reference(spec.meta)
   const facts = {
     spent: totalFen / 100,
     budget: w.budgetFen / 100,
@@ -294,8 +329,9 @@ export function readHabitat(app: ApplicationView) {
   const values: Record<string, string | number> = {
     ...facts,
     fruitCount: environment.fruitCount,
-    focus: focus?.name ?? '这笔支出',
-    suggestion: focus?.included ? '可先取下「' + focus.name + '」。' : '可以再看看已计入的账目。',
+    focus: focus?.name ?? '当前条目',
+    unit: measureOf(spec).unit,
+    suggestion: focus?.included ? '可先取下「' + focus.name + '」。' : '可以再看看已计入的条目。',
     weather: environment.weather ? '雨停了，窗外有阳光。' : '窗外还在下雨。',
     harvest: environment.fruitCount ? '树上亮起了 ' + environment.fruitCount + ' 颗柿子。' : '',
   }
@@ -324,8 +360,20 @@ export function habitatSource(input: unknown) {
   const s = parseHabitat(input)
   const block = (key: string, rows: unknown[]) =>
     '  "' + key + '": [\n' + rows.map((r) => '    ' + JSON.stringify(r)).join(',\n') + '\n  ]'
+  // One level of properties per line keeps camera, skin and budget
+  // individually editable. Rows inside character.lines remain legible.
   const struct = (key: string, value: object) =>
-    '  "' + key + '": ' + JSON.stringify(value, null, 2).replaceAll('\n', '\n  ')
+    '  "' +
+    key +
+    '": {\n' +
+    Object.entries(value)
+      .map(([k, v]) =>
+        Array.isArray(v)
+          ? block(k, v).replace(/^/gm, '  ')
+          : '    ' + JSON.stringify(k) + ': ' + JSON.stringify(v),
+      )
+      .join(',\n') +
+    '\n  }'
   return (
     '{\n' +
     [

@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="forma-habitat" content="1" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="description" content="在 Forma 的书房与画室里，用一杆秤和几本书安排收支与待办。" />
+    <meta
+      name="description"
+      content="将表格变成可操作的三维空间，在同一张桌上安排预算、研发负载与库存。"
+    />
     <link rel="icon" href="./forma.svg" />
     <link rel="stylesheet" href="./src/habitat/habitat.css" />
     <title>Forma 活体故居</title>
@@ -17,7 +20,7 @@
         >
         <span class="rule"></span>
         <h1>
-          <button type="button" id="domain"><span>活体故居</span></button>
+          <button type="button" id="choose-domain" aria-haspopup="dialog"><span>活体空间</span></button>
         </h1>
       </div>
       <div class="modes" role="group" aria-label="视图">
@@ -66,13 +69,17 @@
           </div>
           <div id="hint" aria-live="polite" aria-atomic="true" hidden></div>
         </div>
-        <section id="ledger" aria-label="收支与待办表格" hidden>
+        <section id="ledger" aria-label="应用表格" hidden>
           <div class="sheet-area">
             <div class="row heading">
               <h2 id="period">收支表</h2>
-              <button type="button" id="import">导入 CSV / 粘贴</button>
-              <button type="button" id="enter" class="primary">赋形<span>走进活体空间</span></button>
+              <button type="button" id="import">替换分表</button>
+              <button type="button" id="enter" class="primary">进入空间</button>
             </div>
+            <button type="button" id="shape">
+              <strong>拖入或粘贴表格，一键赋形</strong>
+              <span>CSV / TSV / 表格文本</span>
+            </button>
             <div id="summary"></div>
             <div id="rows"></div>
           </div>
@@ -141,16 +148,25 @@
               <dd id="pixels">读取中</dd>
             </div>
           </dl>
+          <div class="package-info">
+            <div><span>单文件估算</span><strong id="estimate">正在计算</strong></div>
+            <button type="button" id="pack">导出 HTML</button>
+          </div>
           <div class="row section-title">
             <h3><label for="source">开发者声明</label></h3>
             <span id="lines"></span>
           </div>
-          <button type="button" id="example" title="切换领域示例"></button>
+          <div class="samples" role="group" aria-label="领域示例">
+            <button type="button" id="domain">月账</button>
+            <button type="button" id="sprint">Sprint</button>
+            <button type="button" id="cafe">咖啡馆</button>
+            <button type="button" id="example">季账</button>
+          </div>
           <textarea
             id="source"
             aria-label="应用声明 JSON"
             spellcheck="false"
-            wrap="off"
+            wrap="soft"
             maxlength="200000"
           ></textarea>
           <div id="changes" role="status" hidden></div>
@@ -164,9 +180,7 @@
           <p id="timing"></p>
           <p>采纳后，日常操作由本地规则执行，消耗 0 token。</p>
           <h3>框架自动接管</h3>
-          <p>
-            同一套渲染代码驱动两个示例。框架负责房间与物件、表格同步、规则验算、分支与撤销、空间音频、换世和离线导出。
-          </p>
+          <p>四个示例共用一套渲染器。修改 camera、skin 或 envBindings，预览后采纳。</p>
           <p id="integrity"></p>
         </div>
       </aside>

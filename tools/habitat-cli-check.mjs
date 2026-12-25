@@ -55,7 +55,7 @@ assert.deepEqual(info.skins, ['jiangnan-study', 'modern-studio'])
 assert.ok(info.schema?.json)
 
 const cases = []
-for (const name of ['personal-study', 'studio-ops']) {
+for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day']) {
   const source = `examples/habitat/${name}.json`
   const raw = await readFile(resolve(root, source), 'utf8')
   const spec = JSON.parse(raw)
@@ -72,7 +72,13 @@ for (const name of ['personal-study', 'studio-ops']) {
   assert.equal(inspected.title, spec.meta.title)
   assert.equal(inspected.skin, spec.meta.skin)
   assert.equal(inspected.facts.budget, spec.meta.budget)
-  assert.equal(inspected.facts.income, spec.meta.monthlyIncome)
+  assert.equal(
+    inspected.facts.income,
+    spec.meta.measure?.reference ?? spec.meta.monthlyIncome ?? spec.meta.budget,
+  )
+  assert.equal(inspected.measure.unit, spec.meta.measure?.unit ?? '¥')
+  assert.equal(inspected.camera, spec.meta.camera)
+  assert.ok(inspected.lines <= 45)
   assert.equal(
     inspected.facts.spent,
     spec.ledger.reduce((n, row) => n + (row.included ? row.amount : 0), 0),

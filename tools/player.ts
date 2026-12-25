@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
+import { habitatPaths } from '../src/composer/world-resources'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 
@@ -51,13 +52,24 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
   const notice = JSON.stringify(
     readFileSync('LICENSE', 'utf-8') + '\n\n' + readFileSync('public/NOTICES.txt', 'utf-8'),
   ).replaceAll('<', '\\u003c')
+  // Count the exact JSON envelope and the padded Base64 size of each
+  // allowlisted binary. The inspector need not read or encode any assets.
+  const resourceSize =
+    surface === 'habitat'
+      ? Buffer.byteLength(JSON.stringify(Object.fromEntries(habitatPaths.map((key) => [key, ''])))) +
+        habitatPaths.reduce((n, key) => n + 4 * Math.ceil(statSync('public' + key).size / 3), 0)
+      : 0
+  const sizeTag = resourceSize
+    ? '<meta name="forma-resource-bytes" content="' + resourceSize + '">'
+    : ''
   const template = readFileSync(surface + '.html', 'utf8')
     .replace(
       /<meta\s+charset="utf-8"\s*\/?>/i,
       () =>
         '<meta charset="utf-8"><meta name="forma-runtime" content="1"><meta http-equiv="Content-Security-Policy" content="' +
         policy +
-        '">',
+        '">' +
+        sizeTag,
     )
     .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
     .replaceAll('./forma.svg', logo)

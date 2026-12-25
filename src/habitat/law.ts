@@ -1,7 +1,8 @@
 import { el, button, byId, close, sheet, model, report, type Receipt } from '../studio/controls'
 import { previewLaw } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
-import { money } from './layout'
+import { amountText } from './layout'
+import { measureOf, readHabitat } from '../composer/habitat'
 
 const duration = (ms: number) => ms.toFixed(2) + ' ms'
 const channels = ['离线规则', 'Apple 本机模型'] as const
@@ -48,7 +49,11 @@ export function createLawDialog(refresh: () => void) {
     prompt.id = 'prompt'
     prompt.maxLength = 500
     prompt.rows = 3
-    prompt.value = example
+    const view = readHabitat(owner.current)
+    const labels = measureOf(view.spec)
+    prompt.value = view.spec.meta.measure
+      ? labels.amount + '超过' + view.facts.budget + '时，桌面起雾'
+      : example
     prompt.setAttribute('aria-label', '环境规则')
     choice.id = 'channel'
     choice.setAttribute('aria-label', '生成方式')
@@ -104,7 +109,7 @@ export function createLawDialog(refresh: () => void) {
             const input = c.facts[law.slot.metric]
             const row = el('div')
             row.append(
-              el('strong', law.slot.metric === 'pending' ? input + ' 项' : money(input)),
+              el('strong', law.slot.metric === 'pending' ? input + ' 项' : amountText(view, input)),
               el('span', c.observed ? '触发' : '不触发'),
             )
             cases.append(row)

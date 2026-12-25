@@ -1,16 +1,20 @@
 import * as THREE from 'three'
-import { desk, type HabitatView } from '../composer/habitat'
+import { desk, measureOf, type HabitatView } from '../composer/habitat'
 import { type DesktopItem, rest, type Rest } from '../spatial/desktop-items'
 
 export const balanceOrigin = new THREE.Vector3(desk.x - 0.69, desk.top, desk.z - 0.19)
-export const money = (n: number) => '¥' + n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+export function amountText(v: HabitatView, n: number) {
+  const { unit } = measureOf(v.spec)
+  const formatted = n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+  return ['¥', '$', '€', '£'].includes(unit) ? unit + formatted : formatted + ' ' + unit
+}
 export function desktopLabels(v: HabitatView): DesktopItem[] {
   return [
     ...v.ledger.map((l) => ({
       kind: 'tile' as const,
       key: 'entry/' + l.id,
       label: l.name,
-      note: money(l.amount),
+      note: amountText(v, l.amount),
       level: 0,
       marked: l.included,
     })),
@@ -25,8 +29,8 @@ export function desktopLabels(v: HabitatView): DesktopItem[] {
     {
       kind: 'weight',
       key: 'budget',
-      label: '预算',
-      note: money(v.facts.budget),
+      label: measureOf(v.spec).budget,
+      note: amountText(v, v.facts.budget),
       level: 0,
       marked: false,
     },

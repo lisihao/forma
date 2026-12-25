@@ -2,6 +2,7 @@
 /* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V3 · weakest: V, give the work surface to the room and pair the guide with its actual balance. */
 @import '@fontsource-variable/geist/index.css';
 @import '../table/tokens.css';
+@import './shape-dialog.css';
 :root {
   --pale: #f1f3f1;
   --edge: #b7bfba;
@@ -181,11 +182,11 @@ header {
   background: var(--rule);
   margin: 0 12px;
 }
-#domain {
+#choose-domain {
   max-width: 100%;
   padding: 0 8px;
 }
-#domain span {
+#choose-domain span {
   text-overflow: ellipsis;
   overflow: hidden;
 }
@@ -548,16 +549,75 @@ dt {
 dd {
   font-weight: 600;
 }
-#example {
-  width: 100%;
-  justify-content: space-between;
-  padding: 0;
-  background: none;
-  color: var(--accent);
+.samples {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 3px;
+  margin-bottom: 10px;
+  background: var(--pale);
+  border-radius: 8px;
+}
+.samples button {
   font-size: 13px;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  padding: 0 5px;
+  min-height: 34px;
+}
+.samples button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--accent);
+  font-weight: 600;
+}
+.domain-list {
+  display: grid;
+  gap: 4px;
+}
+.domain-list button,
+#shape {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
   text-align: left;
+  white-space: normal;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.domain-list span,
+#shape span {
+  font-size: 13px;
+  color: var(--muted);
+}
+#shape {
+  margin: 16px 0;
+  background: var(--pale);
+  width: 100%;
+  min-height: 60px;
+}
+#shape:hover {
+  background: var(--hover);
+}
+@container room (max-width:600px) {
+  #shape {
+    align-items: start;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .sheet-area > .heading {
+    flex-wrap: wrap;
+  }
+  .sheet-area > .heading h2 {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .samples button {
+    min-height: 44px;
+  }
+  .domain-list button {
+    align-items: start;
+    flex-direction: column;
+    gap: 2px;
+  }
 }
 #source,
 code {
@@ -804,7 +864,7 @@ dialog::backdrop {
   #hint.touch-focus span {
     font-size: 13px;
   }
-  #domain {
+  #choose-domain {
     font-size: 14px;
     gap: 4px;
     padding: 0 4px;
@@ -817,7 +877,7 @@ dialog::backdrop {
   }
   #inspector {
     width: 100%;
-    height: 53%;
+    height: 64%;
     border-top: 1px solid var(--rule);
     border-left: 0;
   }
@@ -937,5 +997,43 @@ dialog::backdrop {
   #camera,
   #skin {
     padding: 0 7px;
+  }
+}
+
+.package-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 0;
+  border-block: 1px solid var(--rule);
+}
+.package-info strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#pack {
+  border: 1px solid var(--edge);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  #inspector .section-title {
+    margin: 8px 0 4px;
+  }
+  #inspector .optics {
+    margin-bottom: 6px;
+  }
+  #inspector .package-info {
+    padding-block: 6px;
+    margin-top: 8px;
+  }
+  #performance {
+    row-gap: 1px;
+  }
+  #inspector #source {
+    font-size: 13px;
+    min-height: 170px;
   }
 }

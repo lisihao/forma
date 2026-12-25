@@ -38,7 +38,7 @@ const fail = (line: number, message: string): never => {
   throw new Error(`第 ${line} 行：${message}`)
 }
 
-function readRecords(source: string): { cells: string[]; line: number }[] {
+export function readRecords(source: string): { cells: string[]; line: number }[] {
   const input = source.replace(/^\uFEFF/, '')
   // Choose the first record's unquoted separator. Mixed separators in a record are ambiguous.
   let quoted = false,

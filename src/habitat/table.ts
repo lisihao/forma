@@ -2,9 +2,9 @@ import { Plus, Trash2, Upload } from 'lucide'
 import { btn, button, byId, close, el, report, sheet } from '../studio/controls'
 import { parseTaskTable } from '../composer/habitat-table'
 import { changeTask, editHabitat, includeEntry, replaceLedger } from '../composer/habitat-session'
-import type { HabitatSpec, HabitatView } from '../composer/habitat'
+import { measureOf, type HabitatSpec, type HabitatView } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
-import { money } from './layout'
+import { amountText } from './layout'
 
 type Kind = 'ledger' | 'tasks'
 const label = { ledger: '账目', tasks: '待办' }
@@ -137,38 +137,50 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
     rows.replaceChildren()
     summary.replaceChildren()
     sync.length = 0
+    const labels = measureOf(v.spec)
+    if (!labels.income) {
+      const cell = el('div', '已计入条目'),
+        count = el('strong')
+      cell.append(count)
+      sync.push((x) => {
+        count.textContent = x.ledger.filter((r) => r.included).length + ' / ' + x.ledger.length
+      })
+      summary.append(cell)
+    }
     for (const [key, name] of [
-      ['monthlyIncome', '收入'],
-      ['budget', '预算'],
+      ['monthlyIncome', labels.income],
+      ['budget', labels.budget],
     ] as const) {
-      const cell = el('label', name + ' (¥)')
+      if (!name) continue
+      const cell = el('label', name + ' (' + labels.unit + ')')
       field(
         cell,
         name,
         'number',
-        (x) => x.spec.meta[key],
+        (x) => (key === 'monthlyIncome' ? x.facts.income : x.facts.budget),
         (val) =>
           edit((d) => {
-            d.meta[key] = Number(val)
+            if (key === 'monthlyIncome' && d.meta.measure) d.meta.measure.reference = Number(val)
+            else d.meta[key] = Number(val)
           }),
       )
       summary.append(cell)
     }
     for (const [key, name] of [
       ['spent', '已计入'],
-      ['surplus', '结余'],
+      ['surplus', labels.surplus],
     ] as const) {
       const cell = el('div', name),
         amount = el('strong')
       sync.push((x) => {
-        amount.textContent = money(x.facts[key])
+        amount.textContent = amountText(x, x.facts[key])
       })
       cell.append(amount)
       summary.append(cell)
     }
     for (const kind of ['ledger', 'tasks'] as const) {
       const ledger = kind === 'ledger',
-        name = label[kind]
+        name = ledger ? (v.spec.meta.measure ? labels.amount : label.ledger) : labels.tasks
       const section = el('section'),
         top = el('div', undefined, 'row heading')
       top.append(
@@ -179,7 +191,13 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
             const id = uniqueId(v[kind])
             edit((d) => {
               if (ledger)
-                d.ledger.push({ id, name: '新账目', amount: 0, category: '其他', included: true })
+                d.ledger.push({
+                  id,
+                  name: v.spec.meta.measure ? '新条目' : '新账目',
+                  amount: 0,
+                  category: '其他',
+                  included: true,
+                })
               else d.tasks.push({ id, name: '新待办', urgency: 2, done: false, tags: [] })
             })
             const input = document.querySelector<HTMLInputElement>(
@@ -197,7 +215,13 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
       const head = table.createTHead().insertRow(),
         body = table.createTBody()
       for (const title of ledger
-        ? ['计入', '名称', '类别', '金额 (¥)', '']
+        ? [
+            '计入',
+            '名称',
+            '类别',
+            (v.spec.meta.measure ? '数值' : '金额') + ' (' + labels.unit + ')',
+            '',
+          ]
         : ['完成', '名称', '标签 (用 | 分隔)', '紧急度', ''])
         head.append(el('th', title))
       v[kind].forEach(({ id }, i) => {
@@ -239,7 +263,7 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
           )
           field(
             tr.insertCell(),
-            desc + '金额',
+            desc + (v.spec.meta.measure ? '数值' : '金额'),
             'number',
             (x) => x.ledger[i].amount,
             (val) =>
@@ -294,12 +318,19 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
     }
   }
   return (v: HabitatView) => {
-    const key = JSON.stringify([v.ledger.map((r) => r.id), v.tasks.map((t) => t.id)])
+    const key = JSON.stringify([
+      v.spec.meta.id,
+      { ...measureOf(v.spec), reference: undefined },
+      v.ledger.map((r) => r.id),
+      v.tasks.map((t) => t.id),
+    ])
     if (signature !== key) {
       build(v)
       signature = key
     }
     for (const update of sync) update(v)
-    byId('period').textContent = (v.spec.meta.period === 'quarter' ? '季度' : '月度') + '收支与待办'
+    byId('period').textContent = v.spec.meta.measure
+      ? v.spec.meta.title
+      : (v.spec.meta.period === 'quarter' ? '季度' : '月度') + '收支与待办'
   }
 }

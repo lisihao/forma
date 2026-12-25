@@ -1,9 +1,9 @@
 import { btn, byId, message } from '../studio/controls'
-import { habitatSource, readHabitat, type HabitatView } from '../composer/habitat'
+import { measureOf, habitatSource, readHabitat, type HabitatView } from '../composer/habitat'
 import { previewHabitat } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 import type { FrameMetrics } from '../spatial/demand-view'
-import { money } from './layout'
+import { amountText } from './layout'
 
 export function createInspector(
   owner: () => StudioSession,
@@ -59,17 +59,19 @@ export function createInspector(
     btn('preview').hidden = preview
     btn('adopt').hidden = !preview
     btn('revert').textContent = preview ? '取消' : '还原'
-    btn('example').disabled = preview
-    btn('example').textContent = v.spec.meta.title + '　切换领域'
     if (preview) {
       const old = readHabitat(s.current)
       show(
-        '预览中　预算 ' +
-          money(old.facts.budget) +
+        '预览中　' +
+          measureOf(v.spec).budget +
+          ' ' +
+          amountText(old, old.facts.budget) +
           ' → ' +
-          money(v.facts.budget) +
-          '，结余 ' +
-          money(v.facts.surplus) +
+          amountText(v, v.facts.budget) +
+          '，' +
+          measureOf(v.spec).surplus +
+          ' ' +
+          amountText(v, v.facts.surplus) +
           '，' +
           v.facts.pending +
           ' 项待办',
