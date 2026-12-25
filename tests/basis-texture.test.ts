@@ -16,6 +16,7 @@ test('UASTC Zstd decodes repeatedly to each selected target without a GPU', asyn
   for (const [extension, format] of [
     ['WEBGL_compressed_texture_astc', THREE.RGBA_ASTC_4x4_Format],
     ['EXT_texture_compression_bptc', THREE.RGBA_BPTC_Format],
+    ['WEBGL_compressed_texture_etc', THREE.RGBA_ETC2_EAC_Format],
     ['', THREE.RGBAFormat],
   ] as const) {
     const renderer = {
@@ -32,6 +33,11 @@ test('UASTC Zstd decodes repeatedly to each selected target without a GPU', asyn
     assert.equal(texture.mipmaps![0].width, 2048)
     assert.equal(texture.mipmaps![11].width, 1)
     assert.equal(second.mipmaps!.length, 12)
+    const uploaded = texture.mipmaps!.reduce(
+      (sum, mip) => sum + (mip as { data: Uint8Array }).data.byteLength,
+      0,
+    )
+    assert.equal(uploaded, extension ? 5_592_432 : 22_369_620)
     if (!extension) {
       const image = (texture.mipmaps![0] as { data: Uint8Array }).data
       const texel = (x: number, y: number, channel: number) => image[4 * (2048 * y + x) + channel]

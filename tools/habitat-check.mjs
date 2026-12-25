@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { instrumentGL, checkLighting, astc, bc7, failedImage } from './habitat-gpu-check.mjs'
+import { instrumentGL, checkLighting, astc, bc7, etc2, failedImage } from './habitat-gpu-check.mjs'
 
 const device = process.argv.includes('--device')
 const out = resolve('test-results/habitat')
@@ -613,12 +613,19 @@ async function gpuFallbacks(file) {
   report.compatibility = []
   // Preserve actual extension support; never pretend an unsupported format exists.
   const modes = []
-  if (supported.includes(bc7) && supported.includes(astc)) modes.push([astc])
-  if (supported.length) modes.push([astc, bc7])
-  for (const hidden of modes) {
+  const candidates = [
+    [astc, 'ASTC'],
+    [bc7, 'BC7'],
+    [etc2, 'ETC2'],
+  ].filter(([ext]) => supported.includes(ext))
+  for (let i = 1; i <= candidates.length; i++) {
+    const hidden = candidates.slice(0, i).map(([ext]) => ext)
+    modes.push({ hidden, format: candidates[i]?.[1] ?? 'RGBA8' })
+  }
+  for (const { hidden, format } of modes) {
     const { p, context, http, calls } = await open({ file, hidden })
     const lighting = await checkLighting(p)
-    assert.equal(lighting.format, hidden.includes(bc7) ? 'RGBA8' : 'BC7')
+    assert.equal(lighting.format, format)
     await click(p, 'skin')
     await ready(p)
     assert.equal((await checkLighting(p)).format, lighting.format)

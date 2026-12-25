@@ -21,12 +21,15 @@ export async function createBasisDecoder(
   const module = await BASIS({ wasmBinary })
   module.initializeBasis()
   if (!module.KTX2File) throw new Error('Basis transcoder does not support KTX2')
-  // Basis transcoder_texture_format: ASTC_4x4_RGBA, BC7_RGBA or RGBA32.
+  // Preserve all four channels, including contact occlusion. ETC2/EAC
+  // avoids a full RGBA expansion on mobile GPUs without ASTC or BPTC.
   const target = renderer.extensions.has('WEBGL_compressed_texture_astc')
     ? 10
     : renderer.extensions.has('EXT_texture_compression_bptc')
       ? 7
-      : 13
+      : renderer.extensions.has('WEBGL_compressed_texture_etc')
+        ? 1
+        : 13
   return (bytes: Uint8Array): THREE.Texture => {
     if (
       !(bytes instanceof Uint8Array) ||
@@ -139,7 +142,11 @@ export async function createBasisDecoder(
           mipmaps,
           width,
           height,
-          target === 10 ? THREE.RGBA_ASTC_4x4_Format : THREE.RGBA_BPTC_Format,
+          target === 10
+            ? THREE.RGBA_ASTC_4x4_Format
+            : target === 7
+              ? THREE.RGBA_BPTC_Format
+              : THREE.RGBA_ETC2_EAC_Format,
           THREE.UnsignedByteType,
         )
       }

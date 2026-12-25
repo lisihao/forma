@@ -515,7 +515,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       ? 'ASTC'
       : light.format === THREE.RGBA_BPTC_Format
         ? 'BC7'
-        : 'RGBA8'
+        : light.format === THREE.RGBA_ETC2_EAC_Format
+          ? 'ETC2'
+          : 'RGBA8'
   function metrics() {
     const live = stage.metrics()
     const light = maps.get(skin)

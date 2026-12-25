@@ -55,7 +55,8 @@ export async function instrumentGL(page, hidden = []) {
 }
 
 export const astc = 'WEBGL_compressed_texture_astc',
-  bc7 = 'EXT_texture_compression_bptc'
+  bc7 = 'EXT_texture_compression_bptc',
+  etc2 = 'WEBGL_compressed_texture_etc'
 
 export async function checkLighting(page) {
   const { lighting, extensions, uploads, error } = await page.evaluate(() => {
@@ -68,14 +69,20 @@ export async function checkLighting(page) {
     }
   })
   assert.equal(error, 0, 'WebGL error after lightmap upload')
-  const format = extensions.includes(astc) ? 'ASTC' : extensions.includes(bc7) ? 'BC7' : 'RGBA8'
+  const format = extensions.includes(astc)
+    ? 'ASTC'
+    : extensions.includes(bc7)
+      ? 'BC7'
+      : extensions.includes(etc2)
+        ? 'ETC2'
+        : 'RGBA8'
   assert.equal(lighting.format, format)
   assert.equal(lighting.size, 2048)
   assert.equal(lighting.mipLevels, 12)
   assert.equal(lighting.channel, 1)
   assert.equal(lighting.courtyard[0], 2048)
   assert.ok(lighting.courtyard[1] > 0 && lighting.courtyard[1] <= 2048)
-  const channels = { ASTC: 0x93b0, BC7: 0x8e8c, RGBA8: 0x1908 }
+  const channels = { ASTC: 0x93b0, BC7: 0x8e8c, ETC2: 0x9278, RGBA8: 0x1908 }
   const chain = uploads.filter(
     (u) => u.format === channels[format] || (format === 'RGBA8' && u.format === 0x8058),
   )
@@ -92,7 +99,7 @@ export async function checkLighting(page) {
   return {
     ...lighting,
     uploadBytesPerMap: bytes,
-    supported: [astc, bc7].filter((ext) => extensions.includes(ext)),
+    supported: [astc, bc7, etc2].filter((ext) => extensions.includes(ext)),
   }
 }
 
