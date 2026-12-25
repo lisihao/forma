@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import type { CameraPreset } from './camera-profile'
+import type { MeterState } from './light-meter'
 import { createRoomLens } from './room-lens'
 import { createAssetRenderer } from './asset-view'
 import { daylightProbe } from './daylight'
@@ -17,6 +19,11 @@ export type FrameMetrics = {
   pixels: string
   probes: number
   queued: boolean
+  camera: CameraPreset
+  ae: MeterState
+  meterDraws: number
+  sceneCalls: number
+  sceneTriangles: number
 }
 
 /** No perpetual loop. A transition may explicitly request its next paint.
@@ -34,7 +41,11 @@ export function demandView(
   const lens =
     new URLSearchParams(location.search).get('lens') === 'off'
       ? undefined
-      : createRoomLens(renderer, camera)
+      : createRoomLens(renderer, camera, resolve)
+  let dirty = true,
+    sceneCalls = 0,
+    sceneTriangles = 0,
+    meterDraws = 0
   let raf = 0,
     frames = 0,
     disposed = false,
@@ -74,21 +85,35 @@ export function demandView(
   function draw(time: number) {
     raf = 0
     if (disposed) return
-    const more = paint(time)
+    const full = dirty || !lens
+    dirty = false
+    const more = full && paint(time)
     shadowDraws = shadowTriangles = 0
     renderer.info.reset()
-    if (lens) lens.render(scene)
-    else renderer.render(scene, camera)
+    const resolved = lens?.render(scene, time, full)
+    if (!lens) renderer.render(scene, camera)
+    meterDraws = Number(!!resolved?.measured)
     if (shadowDraws) shadowUpdates++
     calls = renderer.info.render.calls
     triangles = renderer.info.render.triangles
+    if (full) {
+      sceneCalls = calls - shadowDraws - meterDraws
+      sceneTriangles = triangles - shadowTriangles - meterDraws
+    }
     frames++
     recent.push(performance.now())
     countLastSecond(recent.at(-1)!)
     if (more) request()
+    else if (resolved?.moving) resolve()
     onRender()
   }
   function request() {
+    dirty = true
+    resolve()
+  }
+  // The exposure tail reuses the linear image and depth. It cannot advance
+  // scene animation, invalidate shadows or start a new render loop on its own.
+  function resolve() {
     if (!disposed && !raf) raf = requestAnimationFrame(draw)
   }
   const configuredSize = new THREE.Vector2()
@@ -114,7 +139,7 @@ export function demandView(
   }
   function metrics(): FrameMetrics {
     return {
-      renderer: 'WebGL2 · AgX',
+      renderer: !lens || lens.meter.camera === 'clean' ? 'WebGL2 · AgX' : 'WebGL2 · ISP',
       drawCalls: calls - shadowDraws,
       triangles: triangles - shadowTriangles,
       shadowDraws,
@@ -126,7 +151,12 @@ export function demandView(
       viewport: canvas.clientWidth + ' × ' + canvas.clientHeight,
       pixels: canvas.width + ' × ' + canvas.height,
       probes,
-      queued: !!raf,
+      queued: !!raf || !!lens?.meter.pending,
+      camera: lens?.meter.camera ?? 'clean',
+      ae: lens?.meter.status() ?? { state: 'unavailable', ev: 0, target: 0, samples: 0 },
+      meterDraws,
+      sceneCalls,
+      sceneTriangles,
     }
   }
   return {
@@ -134,6 +164,10 @@ export function demandView(
     scene,
     camera,
     setupEnvironment,
+    setCamera(preset: CameraPreset) {
+      if (lens?.meter.setCamera(preset)) resolve()
+    },
+    optical: () => !!lens && lens.meter.camera !== 'clean',
     atmosphere: lens?.atmosphere,
     watchCasters,
     request,

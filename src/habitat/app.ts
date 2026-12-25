@@ -20,6 +20,7 @@ import personal from '../../examples/habitat/personal-study.json'
 import studio from '../../examples/habitat/studio-ops.json'
 import { btn, button, byId, el, feedback, icon, message, report } from '../studio/controls'
 import {
+  editHabitat,
   changeTask,
   FutureBranchController,
   includeEntry,
@@ -31,6 +32,7 @@ import { worldSkins } from '../composer/world-skins'
 import { packageHabitatWithResources } from '../composer/portable'
 import { habitatRecordings, readWorldResource } from '../composer/world-resources'
 import { createHabitatAudio } from '../spatial/habitat-audio'
+import { defaultCamera } from '../spatial/camera-profile'
 import { money } from './layout'
 import { mountHabitat, type HabitatStage } from './stage'
 import { createTable } from './table'
@@ -163,6 +165,17 @@ function refresh() {
   }
   const skin = skinInView()
   const name = worldSkins[skin].title
+  const camera = spec.meta.camera ?? defaultCamera
+  const available = !stage || stage.opticsAvailable
+  btn('camera').disabled = !ready || !available
+  btn('camera').textContent =
+    camera === 'clean' || !available ? '标准 3D' : camera === 'cinema' ? '电影镜头' : '实拍镜头'
+  btn('camera').title = available
+    ? camera === 'clean'
+      ? '切换到实拍镜头'
+      : '切换到标准 3D'
+    : '当前设备不支持浮点镜头，使用标准 3D'
+  btn('camera').setAttribute('aria-pressed', String(available && camera !== 'clean'))
   btn('domain').querySelector('span')!.textContent = spec.meta.title
   btn('domain').title = '切换到' + readHabitat(worlds[1 - domain].session.current).spec.meta.title
   btn('undo').disabled = !ready || !session.canUndo
@@ -348,6 +361,13 @@ function bind() {
   for (const id of ['table', 'toggle-view']) on(id, () => showMode('table'))
   on('home', () => stage?.home())
   on('skin', changeSkin)
+  on('isp', () => btn('camera').click())
+  on('camera', () => {
+    editHabitat(current(), (d) => {
+      d.meta.camera = d.meta.camera === 'clean' ? 'handheld-real' : 'clean'
+    })
+    refresh()
+  })
   on('audio', toggleAudio)
   on('speak', () => stage?.speak())
   on('law', () => {
@@ -400,6 +420,7 @@ async function start() {
     canEdit: () => current().status === 'idle',
   })
   stage.show(view, world().skin)
+  refresh()
   if (new URLSearchParams(location.search).has('diagnostics')) {
     Object.defineProperty(window, '__habitat', {
       get: () => {

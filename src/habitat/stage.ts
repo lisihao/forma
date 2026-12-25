@@ -6,6 +6,7 @@ import { createWorldAssetLoader, decodeImage, loadImageBatch } from '../studio/w
 import { unpackGeometry } from '../spatial/packed-geometry'
 import { createHabitatInterior } from './interior'
 import { createBasisDecoder } from '../spatial/basis-texture'
+import { defaultCamera, displayScale, lensScale } from '../spatial/camera-profile'
 import { demandView } from '../spatial/demand-view'
 import { createWeather } from '../spatial/sky-weather'
 import { WorldFigures } from '../spatial/world-figure'
@@ -44,17 +45,26 @@ function furnish(
       material.lightMap = light
       material.lightMapIntensity = modern ? 2.45 : 5.8
       material.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <aomap_fragment>',
-          `
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <color_fragment>',
+            `
+          #include <color_fragment>
+          float reflectance=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+          diffuseColor.rgb=mix(vec3(reflectance),diffuseColor.rgb,.72);
+        `,
+          )
+          .replace(
+            '#include <aomap_fragment>',
+            `
           #include <aomap_fragment>
           #ifdef USE_LIGHTMAP
             float contact = mix(0.09,1.0,lightMapTexel.a);
-            reflectedLight.indirectDiffuse *= contact;
+            reflectedLight.indirectDiffuse *= contact*vec3(.91,1.,1.095);
             reflectedLight.indirectSpecular *= contact;
           #endif
         `,
-        )
+          )
       }
       material.customProgramCacheKey = () => 'forma-indirect-contact-1'
     }
@@ -217,7 +227,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const exterior = createWeather(scene, stage.atmosphere),
     tree = createPersimmonTree(17, assets.bark),
     cast = new THREE.Group()
-  const figures = new WorldFigures(cast, hooks.error)
+  const daylight = { center: new V(), radius: 2 }
+  const figures = new WorldFigures(cast, hooks.error, daylight)
   tree.group.position.set(4.34, -0.22, -1.51)
   scene.add(tree.group, cast)
   const ray = new THREE.Raycaster(),
@@ -268,6 +279,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   function screen(world: THREE.Vector3) {
     const p = world.clone().project(camera)
+    if (stage.optical()) {
+      const scale = displayScale(p.x, p.y)
+      p.x *= scale
+      p.y *= scale
+    }
     return {
       x: ((1 + p.x) * canvas.clientWidth) / 2,
       y: ((1 - p.y) * canvas.clientHeight) / 2,
@@ -328,7 +344,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   function show(next: HabitatView, nextSkin: WorldSkinId) {
     const style = worldSkins[nextSkin]
-    const signature = JSON.stringify([next.spec, nextSkin, featured])
+    stage.setCamera(next.spec.meta.camera ?? defaultCamera)
+    const signature = JSON.stringify([
+      { ...next.spec, meta: { ...next.spec.meta, camera: undefined } },
+      nextSkin,
+      featured,
+    ])
     if (signature === lastSignature && !drag) return
     lastSignature = signature
     const switched = skin !== nextSkin
@@ -336,6 +357,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (switched) {
       kit?.dispose()
       skin = nextSkin
+      const room = next.projection.room
+      daylight.center.set(room.w * 0.5, room.enclosure!.height * 0.6, 0)
       kit = furnish(next, assets, style.modern, maps.get(skin))
       stage.setupEnvironment(kit.room.group, next.projection.room.w, next.projection.room.d)
       kit.group.add(kit.room.group)
@@ -368,6 +391,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   function point(x: number, y: number) {
     const r = canvas.getBoundingClientRect()
     pointer.set((2 * (x - r.left)) / r.width - 1, 1 - (2 * (y - r.top)) / r.height)
+    if (stage.optical()) pointer.multiplyScalar(lensScale(pointer.x, pointer.y))
     ray.setFromCamera(pointer, camera)
   }
   function pick(x: number, y: number) {
@@ -500,6 +524,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   return {
     show,
+    opticsAvailable: !!stage.atmosphere,
     metrics,
     coords,
     speak: animateSpeech,

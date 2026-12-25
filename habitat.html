@@ -60,6 +60,7 @@
           ></canvas>
           <div id="loading" role="status">正在布置房间…</div>
           <div class="room-tools">
+            <button type="button" id="camera" aria-pressed="true">实拍镜头</button>
             <button type="button" id="skin" title="一键换世"><span></span></button>
             <button type="button" id="home" title="回到全景" aria-label="回到全景"></button>
           </div>
@@ -110,13 +111,17 @@
             <h3>实时渲染</h3>
             <span id="renderer"></span>
           </div>
+          <div class="row optics">
+            <button type="button" id="isp" title="切换标准 3D 与实拍镜头"></button>
+            <span id="ae"></span>
+          </div>
           <dl id="performance">
             <div>
-              <dt>Draw Calls</dt>
+              <dt title="最近完整场景帧，含镜头合成，不含动态测光与阴影">Draw Calls</dt>
               <dd id="calls">读取中</dd>
             </div>
             <div>
-              <dt>Triangles</dt>
+              <dt title="最近完整场景帧">Triangles</dt>
               <dd id="triangles">读取中</dd>
             </div>
             <div>

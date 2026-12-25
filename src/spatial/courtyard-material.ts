@@ -120,6 +120,7 @@ function applyCourtyardLight(
       }`
           : ''
       }
+      outgoingLight *= mix(1.38,1.23,uSun);
       #include <opaque_fragment>
     `,
         )

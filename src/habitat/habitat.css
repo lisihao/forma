@@ -901,3 +901,41 @@ dialog::backdrop {
     transform-origin: center;
   }
 }
+
+.optics {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  justify-content: space-between;
+}
+#isp,
+#camera {
+  font-size: 13px;
+}
+#isp {
+  background: var(--pale);
+}
+#camera:hover,
+#isp:hover {
+  background: var(--hover);
+}
+@container room (max-width: 600px) {
+  .room-tools {
+    gap: 6px;
+  }
+  #camera,
+  #skin {
+    padding: 0 10px;
+  }
+}
+@container room (max-width: 365px) {
+  #skin svg:first-child {
+    display: none;
+  }
+  .room-tools {
+    right: 8px;
+  }
+  #camera,
+  #skin {
+    padding: 0 7px;
+  }
+}

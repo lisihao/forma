@@ -3,6 +3,7 @@
     "id": "studio-ops",
     "title": "独立工作室季度经费",
     "skin": "modern-studio",
+    "camera": "handheld-real",
     "currency": "CNY",
     "period": "quarter",
     "budget": 50000,

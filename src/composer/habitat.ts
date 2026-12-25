@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { assertPlainData } from '../modeling/plain-data'
 import { compileExpression } from '../engine/expression'
+import { cameraPresets } from '../spatial/camera-profile'
 import { units } from '../spatial/program'
 import { characterSpecSchema, type World } from '../spatial/space-contract'
 import {
@@ -34,6 +35,7 @@ export const habitatSchema = z
       id: z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/),
       title: text(40),
       skin,
+      camera: z.enum(cameraPresets).optional(),
       currency: z.literal('CNY'),
       period: z.enum(['month', 'quarter']).optional(),
       budget: money.refine((n) => n > 0, '预算要大于零'),
@@ -83,6 +85,7 @@ export function describeHabitat() {
     json: z.toJSONSchema(habitatSchema),
     maxObjects: 16,
     dimensions: 'CNY, metres, radians',
+    cameras: cameraPresets,
     actions: ['basket', 'set done', 'move task'],
   }
 }

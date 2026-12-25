@@ -10,7 +10,7 @@ export function createWeather(scene: THREE.Scene, atmosphere?: (sun: number, mis
   scene.background = sky
   const hemi = new THREE.HemisphereLight(0xe4f2ff, 0xd5b69d, 1.7)
   const sun = new THREE.DirectionalLight(0xffdf97, 2.38)
-  const fill = new THREE.DirectionalLight(0xffeed4, 1.2)
+  const fill = new THREE.DirectionalLight(0xdbeafa, 1.2)
   fill.position.set(-0.5, 3, 4)
   const lamp = new THREE.PointLight(0xff6832, 0, 2.35, 2)
   lamp.position.set(2.21, 1.18, 3.03)
@@ -70,12 +70,12 @@ export function createWeather(scene: THREE.Scene, atmosphere?: (sun: number, mis
       mix(fog.color, modern ? 0xdce5df : 0xacc4c8, modern ? 0xeeeadc : 0xd0dfda, v)
       fog.near = modern ? 7.9 : 9.1
       fog.far = modern ? 28 + v * 5.4 : 29.3 + v * 4.8
-      mix(hemi.color, modern ? 0xf3f9ff : 0xb3d8ee, 0xffefd6, v)
+      mix(hemi.color, modern ? 0xf3f9ff : 0xb3d8ee, 0xe2edf9, v)
       mix(hemi.groundColor, modern ? 0xe2c8a4 : 0x948e85, 0xb39471, v)
       hemi.intensity = modern ? 1.34 : 0.94
       mix(sun.color, 0xd3eeff, 0xffe5b7, v)
       sun.intensity = (modern ? 1.13 : 0.54) + v * 4.04
-      fill.intensity = (modern ? 0.71 : 0.51) + v * 0.05
+      fill.intensity = (modern ? 0.49 : 0.32) + v * 0.05
       lamp.intensity = frame.lampGlow * 0.095
       atmosphere?.(v, frame.deskFog)
       mist.visible = !atmosphere && frame.deskFog > 0.001
