@@ -255,6 +255,42 @@ async function checkPair(r, source, mobile, first) {
   }
   return entry
 }
+// The live UI isolates the origin while the doors are open. Use the public
+// production SDK for the second writer, with the same declaration in Chrome.
+async function rejectedStaleFork(p) {
+  const result = await p.evaluate(async () => {
+    const { openHabitat, FutureBranchController, includeEntry } = await import('./composer.mjs')
+    const { session } = openHabitat(window.__habitat.spec)
+    const fork = new FutureBranchController(session)
+    const before = JSON.stringify(session.save())
+    const baseRevision = session.revision
+    includeEntry(session, 'camera', false)
+    session.undo()
+    const revision = session.revision
+    const failures = []
+    for (const action of [() => fork.transfer(0, 'entry/camera'), () => fork.commit(1)]) {
+      try {
+        action()
+      } catch (error) {
+        failures.push(error.message)
+      }
+    }
+    return {
+      baseRevision,
+      revision,
+      after: session.revision,
+      failures,
+      sameArchive: before === JSON.stringify(session.save()),
+      canRedo: session.canRedo,
+    }
+  })
+  assert.equal(result.failures.length, 2)
+  assert.ok(result.failures.every((message) => message.includes('分叉点已变')))
+  assert.ok(result.sameArchive && result.canRedo)
+  assert.ok(result.revision > result.baseRevision)
+  assert.equal(result.after, result.revision)
+  return result
+}
 // A pointer captured in a discarded fork cannot issue an edit against reality.
 // Also exercise takeover during the half-second visual collapse, before the
 // surviving view has expanded to fill the canvas.
@@ -356,7 +392,10 @@ async function verify(mobile, file) {
       'dual views, orbit, edit, cross, adopt, undo, idle and handles',
     )
     if (!file) {
+      row.stale = await rejectedStaleFork(p)
       if (!mobile) row.rapid = await rapidInput(p)
+    }
+    if (!file || file === 'With-Rule') {
       for (const id of ['sprint-board', 'cafe-day', 'studio-ops']) {
         await click('#choose-domain')
         await click('[data-world="' + id + '"]')

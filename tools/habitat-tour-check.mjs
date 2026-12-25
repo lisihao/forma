@@ -227,6 +227,18 @@ async function walkthrough(r, prefix) {
   assert.deepEqual(JSON.parse(src), sprint.spec)
   record.sourceLines = src.split('\n').length
   assert.equal(record.sourceLines, 40)
+  if (!r.mobile) {
+    const fits = await p
+      .locator('#source')
+      .evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth + 1 &&
+          el.scrollHeight <= el.clientHeight + 1 &&
+          el.getBoundingClientRect().bottom <=
+            document.querySelector('#tour-strip').getBoundingClientRect().top,
+      )
+    assert.ok(fits, 'The full declaration must fit in the filmed desktop inspector')
+  }
   await observe('idle', 700)
   assert.equal(await p.innerText('#idle'), '0')
   record.quiet = await measureQuiet(p)

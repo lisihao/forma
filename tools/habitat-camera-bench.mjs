@@ -9,37 +9,47 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { waitForHabitat as ready, instrumentGL } from './habitat-gpu-check.mjs'
 
-const out = resolve('test-results/habitat-camera')
+const comparePortals = process.argv[2] === '--portals'
+const out = resolve(comparePortals ? 'test-results/habitat-phase4' : 'test-results/habitat-camera')
 await mkdir(out, { recursive: true })
-const player = resolve(out, 'Personal.html')
-const output = await open(player, 'w')
-try {
-  execFileSync(
-    process.execPath,
-    ['tools/habitat.mjs', 'pack', 'examples/habitat/personal-study.json'],
-    {
-      stdio: ['ignore', output.fd, 'inherit'],
-    },
-  )
-} finally {
-  await output.close()
-}
+const player = comparePortals
+  ? resolve('deliverables/Habitat-Phase4/With-Rule.html')
+  : resolve(out, 'Personal.html')
 const reference = resolve('deliverables/Habitat-Phase2/Forma-Habitat.html')
-const archived = JSON.parse(await readFile('docs/habitat/phase2/verified.json', 'utf8')).records.find(
-  (r) => r.filename === 'Forma-Habitat.html',
-)
 const sha = async (file) =>
   createHash('sha256')
     .update(await readFile(file))
     .digest('hex')
-assert.equal(await sha(reference), archived.sha256)
+const players = {}
+if (comparePortals) {
+  players['With-Rule'] = await sha(player)
+} else {
+  const output = await open(player, 'w')
+  try {
+    execFileSync(
+      process.execPath,
+      ['tools/habitat.mjs', 'pack', 'examples/habitat/personal-study.json'],
+      {
+        stdio: ['ignore', output.fd, 'inherit'],
+      },
+    )
+  } finally {
+    await output.close()
+  }
+  const archived = JSON.parse(await readFile('docs/habitat/phase2/verified.json', 'utf8')).records.find(
+    (r) => r.filename === 'Forma-Habitat.html',
+  )
+  assert.equal(await sha(reference), archived.sha256)
+  players.phase2 = archived.sha256
+  players.phase3 = await sha(player)
+}
 const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
 const report = {
   time: new Date().toISOString(),
   chrome: browser.version(),
   node: process.version,
   host: { platform: process.platform, arch: process.arch },
-  players: { phase2: archived.sha256, phase3: await sha(player) },
+  players,
   runs: [],
   errors: [],
 }
@@ -72,6 +82,16 @@ async function run(phone, preset) {
     await p.click('#camera')
     await ready(p)
   }
+  if (preset === 'portals') {
+    await p.click('#compare')
+    await ready(p)
+    const views = await p.evaluate(() => window.__habitat.stage.portals.panes)
+    assert.equal(views.length, 2)
+    assert.deepEqual(
+      views.map((v) => v.frame.weather),
+      [0, 1],
+    )
+  }
   const frame = () =>
     p.evaluate(() => ({
       ...window.__habitat.stage.metrics,
@@ -84,7 +104,7 @@ async function run(phone, preset) {
     return gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
   })
   const box = await p.locator('#scene').boundingBox()
-  const x = box.x + box.width * 0.47,
+  const x = box.x + box.width * (comparePortals ? 0.29 : 0.47),
     y = box.y + box.height * 0.18
   await p.mouse.move(x, y)
   await p.mouse.down()
@@ -211,7 +231,8 @@ async function run(phone, preset) {
 }
 try {
   for (const phone of [true, false])
-    for (const preset of ['phase2', 'clean', 'handheld-real']) await run(phone, preset)
+    for (const preset of comparePortals ? ['single', 'portals'] : ['phase2', 'clean', 'handheld-real'])
+      await run(phone, preset)
   assert.deepEqual(report.errors, [])
   await writeFile(resolve(out, 'benchmark.json'), JSON.stringify(report, null, 2) + '\n')
 } finally {
