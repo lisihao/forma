@@ -16,6 +16,11 @@ export const daylightPaths = Object.freeze({
   view: '/room-textures/view.webp',
   art: '/room-textures/art.webp',
 } as const)
+export const habitatRecordings = Object.freeze({
+  rain: '/habitat/audio/rain.opus',
+  birds: '/habitat/audio/birds.opus',
+  wind: '/habitat/audio/wind.opus',
+} as const)
 export const habitatLights = Object.freeze({
   'jiangnan-study': '/habitat/jiangnan-study.ktx2',
   'modern-studio': '/habitat/modern-studio.ktx2',
@@ -23,6 +28,7 @@ export const habitatLights = Object.freeze({
 export const habitatPaths = Object.freeze([
   '/habitat/basis.wasm.gzip',
   ...Object.values(habitatLights),
+  ...Object.values(habitatRecordings),
   '/habitat/oak.webp',
   '/habitat/art.webp',
   '/habitat/lin.fgp',

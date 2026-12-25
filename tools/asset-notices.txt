@@ -123,3 +123,16 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Habitat field recordings · Creative Commons Zero 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Rain in Old Bell Park, Shanghai, by rasfrecci_w_donna
+https://freesound.org/people/rasfrecci_w_donna/sounds/347014/
+Birds in the Yong Fu Temple tea garden, Hangzhou, by feeshy
+https://freesound.org/people/feeshy/sounds/402824/
+Wind through trees, Czech Republic, by NomadApe
+https://freesound.org/people/NomadApe/sounds/444919/
+
+Forma used short, filtered, crossfaded excerpts of the authors' recordings
+and encoded them to Ogg Opus. See docs/habitat/audio.md for source checksums.

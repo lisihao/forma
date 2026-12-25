@@ -29,6 +29,7 @@ import {
 import { readHabitat, type HabitatView } from '../composer/habitat'
 import { worldSkins } from '../composer/world-skins'
 import { packageHabitatWithResources } from '../composer/portable'
+import { habitatRecordings, readWorldResource } from '../composer/world-resources'
 import { createHabitatAudio } from '../spatial/habitat-audio'
 import { money } from './layout'
 import { mountHabitat, type HabitatStage } from './stage'
@@ -59,7 +60,16 @@ const world = () => worlds[domain]
 const current = () => (future ? future.fork.branches[future.index].session : world().session)
 const skinInView = () =>
   view.spec.meta.skin !== world().defaultSkin ? view.spec.meta.skin : world().skin
-const audio = createHabitatAudio()
+const audio = createHabitatAudio({
+  async recordings() {
+    const [rain, birds, wind] = await Promise.all([
+      readWorldResource(habitatRecordings.rain),
+      readWorldResource(habitatRecordings.birds),
+      readWorldResource(habitatRecordings.wind),
+    ])
+    return { rain, birds, wind }
+  },
+})
 let stage: HabitatStage | undefined,
   mode: 'space' | 'table' = 'space',
   sound = false
@@ -87,13 +97,16 @@ function audioScene() {
   btn('audio').replaceChildren(icon(sound ? Volume2 : VolumeX))
   btn('audio').title = sound ? '关闭空间音频' : '开启空间音频'
 }
+let audioIntent = 0
 async function toggleAudio() {
+  const intent = ++audioIntent
   sound = !sound
   audioScene()
   if (sound) {
     try {
       await audio.unlock()
     } catch (e) {
+      if (intent !== audioIntent) return
       sound = false
       audioScene()
       throw e
