@@ -104,6 +104,12 @@ test(
       )
       assert.notEqual(run('check-plugin', dir).status, 0)
       await writeFile(index, source)
+      for (const inert of ['', "import { test } from 'node:test'\ntest.skip('skipped', () => {})\n"]) {
+        await writeFile(resolve(dir, 'selftest.test.ts'), inert)
+        const empty = run('check-plugin', dir)
+        assert.notEqual(empty.status, 0)
+        assert.match(empty.stderr, /at least one passing/)
+      }
       await writeFile(resolve(dir, 'selftest.test.ts'), `throw Error('failed selftest')\n`)
       assert.notEqual(run('check-plugin', dir).status, 0)
       await writeFile(resolve(dir, 'selftest.test.ts'), `setInterval(() => {}, 1000)\n`)

@@ -83,6 +83,12 @@ for (const { port, id } of extensions) assert.ok(registry[port].get(id), `enable
 assert.equal(registry.uninstall(manifest.id), true, 'uninstall failed')
 assertPluginClean('uninstall')
 for (const port of ports) assert.equal(registry[port].list().length, 0, `uninstall leaked ${port}`)
+assert.deepEqual(registry.list(), [], 'uninstall leaked manifest')
+assert.deepEqual(registry.resources(), [], 'uninstall leaked resources')
+for (const { port, id } of extensions) {
+  assert.equal(registry.knows(port, id), false, `uninstall retained ${port}/${id}`)
+  if (port === 'widgets') assert.equal(registry.widgetCodec(id), undefined, 'uninstall leaked codec')
+}
 
 const selftest = resolve(dir, 'selftest.test.ts')
 await access(selftest).catch((error) => {
@@ -92,7 +98,9 @@ await access(selftest).catch((error) => {
 })
 const env = { ...process.env }
 delete env.NODE_TEST_CONTEXT
-const run = spawnSync(process.execPath, ['--import', 'tsx', '--test', selftest], {
+// Run the file directly. With --test, Node counts an empty file as a
+// passing file-level test, even if the plugin never ran an assertion.
+const run = spawnSync(process.execPath, ['--import', 'tsx', '--test-reporter=tap', selftest], {
   encoding: 'utf8',
   env,
   timeout: 15000,
@@ -100,4 +108,9 @@ const run = spawnSync(process.execPath, ['--import', 'tsx', '--test', selftest],
 })
 if (run.error) throw Error(`selftest could not complete: ${run.error.message}`)
 assert.equal(run.status, 0, `selftest failed: ${run.stderr}\n${run.stdout}`)
+assert.match(
+  run.stdout,
+  /^# pass [1-9]\d*\s*$/m,
+  'selftest must run at least one passing node:test case',
+)
 process.stdout.write(JSON.stringify({ ok: true, id: manifest.id, extensions, selftest: true }) + '\n')
