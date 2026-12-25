@@ -1,0 +1,64 @@
+{
+  "skin": "modern-studio",
+  "engine": "CYCLES",
+  "backend": "METAL",
+  "devices": [
+    "Apple M4 (GPU - 10 cores)"
+  ],
+  "blender": "4.5.9 LTS",
+  "width": 2048,
+  "height": 2048,
+  "skylight": {
+    "seconds": 19.338,
+    "samples": 384,
+    "percentiles": [
+      0,
+      0,
+      0.47264,
+      1.39921
+    ]
+  },
+  "contact": {
+    "seconds": 1.132,
+    "samples": 16,
+    "percentiles": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  "diffuseBounces": 4,
+  "aoDistance": 0.24,
+  "charts": 263,
+  "sourceSha256": "b51e6dca41c99049fe051427743cfa1d042c5a5e1a0bb1f33e1709ee9ed6eb9c",
+  "bakerSha256": "274775d876a7f72293dab203eb9892de5067021cb171331add9bbf615c210642",
+  "textureSha256": "472bf56a67e3fcd42c70e2be7c04ac585b085994315bce959fc1c85da54c3e02",
+  "encoder": "ktx version: v4.4.2",
+  "options": [
+    "create",
+    "--format",
+    "R8G8B8A8_UNORM",
+    "--assign-tf",
+    "linear",
+    "--assign-texcoord-origin",
+    "top-left",
+    "--generate-mipmap",
+    "--mipmap-filter",
+    "box",
+    "--encode",
+    "uastc",
+    "--uastc-quality",
+    "2",
+    "--uastc-rdo",
+    "--uastc-rdo-l",
+    "3",
+    "--uastc-rdo-b",
+    "2",
+    "--uastc-rdo-d",
+    "16384",
+    "--uastc-rdo-m",
+    "--zstd",
+    "18"
+  ]
+}

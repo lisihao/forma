@@ -24,6 +24,8 @@ const mimes = {
   '.webp': 'image/webp',
   '.fgm': 'application/octet-stream',
   '.fgp': 'application/octet-stream',
+  '.gzip': 'application/octet-stream',
+  '.ktx2': 'image/ktx2',
   '.svg': 'image/svg+xml',
   '.html': 'text/html; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',

@@ -24,6 +24,7 @@
     "space": "node tools/space.mjs",
     "create": "node tools/create.mjs",
     "habitat": "node tools/habitat.mjs",
+    "bake:habitat": "node --import tsx tools/habitat-bake.ts",
     "test:habitat": "node tools/habitat-check.mjs",
     "pack:app": "node tools/pack-app.mjs",
     "test:studio": "node tools/studio-check.mjs && node tools/studio-check.mjs --cpu && node tools/studio-check.mjs --mobile && node tools/studio-math.mjs && node tools/studio-lanes.mjs && node tools/spoken-check.mjs && node tools/studio-print.mjs",

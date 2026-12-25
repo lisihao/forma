@@ -1,16 +1,16 @@
 import * as THREE from 'three'
 import { desk, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { worldSkins } from '../composer/world-skins'
-import { readWorldResource } from '../composer/world-resources'
+import { habitatLights, readWorldResource } from '../composer/world-resources'
 import { createWorldAssetLoader, decodeImage } from '../studio/world-assets'
 import { unpackGeometry } from '../spatial/packed-geometry'
-import { createBalance } from '../spatial/balance'
+import { createHabitatInterior } from './interior'
+import { createBasisDecoder } from '../spatial/basis-texture'
 import { demandView } from '../spatial/demand-view'
 import { createWeather } from '../spatial/sky-weather'
-import { createWritingDesk } from '../spatial/desk-furnishings'
 import { WorldFigures } from '../spatial/world-figure'
 import { createDesktopItems, type Rest } from '../spatial/desktop-items'
-import { createWindowBay, decodeVessel, type BayAssets } from '../spatial/window-bay'
+import { decodeVessel, type BayAssets } from '../spatial/window-bay'
 import { createCourtyard } from '../spatial/courtyard'
 import { createPersimmonTree } from '../spatial/orchard'
 import { balanceOrigin, desktopLabels, desktopLayout, tweenRest } from './layout'
@@ -24,28 +24,74 @@ type Hooks = {
   hover: (key?: string) => void
   canEdit: () => boolean
 }
-function furnish(view: HabitatView, assets: BayAssets, modern: boolean) {
-  const room = createWindowBay(view.projection.room, assets, modern)
+function furnish(view: HabitatView, assets: BayAssets, modern: boolean, light?: THREE.Texture) {
+  const interior = createHabitatInterior(view.projection.room, assets, modern)
   const garden = createCourtyard(modern),
-    table = createWritingDesk(modern, room.oak)
-  const balance = createBalance(modern),
     items = createDesktopItems(modern)
-  table.group.position.set(desk.x, 0, desk.z)
-  balance.group.position.copy(balanceOrigin)
-  const group = new THREE.Group()
-  group.add(room.group, garden.group, table.group, balance.group, items.group)
+  const { group, room, balance, surfaces } = interior
+  if (light) {
+    // The KTX alpha is contact AO. Reuse the lightmap sample for occlusion
+    // instead of requesting another sampler or changing the draw graph.
+    for (const { material } of surfaces) {
+      material.lightMap = light
+      material.lightMapIntensity = modern ? 2.45 : 5.8
+      material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <aomap_fragment>',
+          `
+          #include <aomap_fragment>
+          #ifdef USE_LIGHTMAP
+            float contact = mix(0.09,1.0,lightMapTexel.a);
+            reflectedLight.indirectDiffuse *= contact;
+            reflectedLight.indirectSpecular *= contact;
+          #endif
+        `,
+        )
+      }
+      material.customProgramCacheKey = () => 'forma-indirect-contact-1'
+    }
+  }
+  group.add(garden.group, items.group)
   return {
     group,
     room,
-    garden,
-    table,
     balance,
+    table: interior.table,
+    garden,
     items,
     dispose() {
-      for (const part of [garden, table, balance, items, room]) part.dispose()
-      group.removeFromParent()
+      garden.dispose()
+      items.dispose()
+      interior.dispose()
     },
   }
+}
+async function loadLighting(renderer: THREE.WebGLRenderer) {
+  const maps = new Map<WorldSkinId, THREE.Texture>()
+  if (new URLSearchParams(location.search).get('lightmap') === 'off') return maps
+  const names = Object.keys(habitatLights) as WorldSkinId[]
+  const [decode, bytes] = await Promise.all([
+    readWorldResource('/habitat/basis.wasm.gzip').then((wasm) => createBasisDecoder(renderer, wasm)),
+    Promise.all(names.map((name) => readWorldResource(habitatLights[name]))),
+  ])
+  try {
+    for (const [i, skin] of names.entries()) {
+      const map = decode(bytes[i])
+      maps.set(skin, map)
+      if (
+        map.mipmaps?.[0]?.width !== 2048 ||
+        map.mipmaps?.[0]?.height !== 2048 ||
+        map.mipmaps?.length !== 12
+      )
+        throw Error('不支持的光照图尺寸')
+      map.channel = 1
+      map.name = skin
+    }
+  } catch (error) {
+    for (const map of maps.values()) map.dispose()
+    throw error
+  }
+  return maps
 }
 const V = THREE.Vector3
 const image = async (key: string) =>
@@ -87,6 +133,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     hooks.frame()
   })
   const { scene, camera, renderer } = stage
+  const maps = await loadLighting(renderer).catch((e) => {
+    loader.dispose()
+    stage.dispose()
+    for (const image of [assets.oak, assets.art, assets.glaze, assets.normal])
+      if ('close' in image) image.close()
+    throw e
+  })
   const exterior = createWeather(scene),
     tree = createPersimmonTree(),
     cast = new THREE.Group()
@@ -208,7 +261,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (switched) {
       kit?.dispose()
       skin = nextSkin
-      kit = furnish(next, assets, style.modern)
+      kit = furnish(next, assets, style.modern, maps.get(skin))
       stage.setupEnvironment(kit.room.group, next.projection.room.w, next.projection.room.d)
       kit.group.add(kit.room.group)
       scene.add(kit.group)
@@ -371,22 +424,39 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       hooks.orient(yaw)
       stage.request()
     },
-    diagnostics: () => ({
-      metrics: stage.metrics(),
-      coords: coords(),
-      frame,
-      skin,
-      yaw,
-      zoom,
-      settledMs,
-      animated: !!transition || !!speechEnd,
-      guide: figures.characters()[0],
-      tilt: kit.balance.left.position.y - kit.balance.right.position.y,
-    }),
+    diagnostics: () => {
+      const light = maps.get(skin)
+      return {
+        lighting: light
+          ? {
+              format:
+                light.format === THREE.RGBA_ASTC_4x4_Format
+                  ? 'ASTC'
+                  : light.format === THREE.RGBA_BPTC_Format
+                    ? 'BC7'
+                    : 'RGBA8',
+              size: light.mipmaps![0].width,
+              mipLevels: light.mipmaps!.length,
+              channel: light.channel,
+            }
+          : null,
+        metrics: stage.metrics(),
+        coords: coords(),
+        frame,
+        skin,
+        yaw,
+        zoom,
+        settledMs,
+        animated: !!transition || !!speechEnd,
+        guide: figures.characters()[0],
+        tilt: kit.balance.left.position.y - kit.balance.right.position.y,
+      }
+    },
     dispose() {
       observer.disconnect()
       gestures()
       kit?.dispose()
+      for (const map of maps.values()) map.dispose()
       tree.dispose()
       figures.clear()
       loader.dispose()

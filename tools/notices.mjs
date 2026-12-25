@@ -37,6 +37,9 @@ parts.push(
     'public/guide/lin.fgm is a modified, dressed character. Forma selected an identity, fitted expression controls, retained exposed mesh regions, reduced weights and added original geometry. See docs/home-assets.md.',
   await readFile('tools/gnm/LICENSE', 'utf8'),
 )
+// The hand-curated asset provenance and bundled Basis notices follow the
+// generated dependency list. Updating package licences must preserve them.
+parts.push(await readFile('tools/asset-notices.txt', 'utf8'))
 await writeFile(
   'public/NOTICES.txt',
   parts

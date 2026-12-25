@@ -310,7 +310,9 @@ export function createBalance(modern: boolean): {
     result.receiveShadow = true
     return result
   }
-  group.add(mesh(base, metal), beam, left, right)
+  const foot = mesh(base, metal)
+  foot.name = 'balance-base'
+  group.add(foot, beam, left, right)
   beam.add(mesh(beamParts, metal))
   left.add(mesh(makeTray(), warningMetal))
   right.add(mesh(makeTray(), metal))

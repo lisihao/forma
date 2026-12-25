@@ -211,6 +211,7 @@ export function createWritingDesk(
   })
   const group = new THREE.Group()
   const desk = new THREE.Mesh(merge(woodParts), woodMaterial)
+  desk.name = 'desk'
   const fittings = new THREE.Mesh(merge(details), detailMaterial)
   const phonograph = new THREE.Mesh(merge(player), playerMaterial)
   desk.receiveShadow = fittings.receiveShadow = phonograph.receiveShadow = true

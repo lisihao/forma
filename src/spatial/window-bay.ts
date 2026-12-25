@@ -148,6 +148,7 @@ export function createWindowBay(room: Room, assets: BayAssets, modern: boolean) 
     new THREE.MeshStandardMaterial({ map: oak, vertexColors: true, roughness: 0.71 }),
   )
   pieces.forEach((g) => g.dispose())
+  wood.name = 'joinery'
   wood.castShadow = wood.receiveShadow = true
   group.add(wood)
 

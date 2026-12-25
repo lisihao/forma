@@ -1,41 +1,11 @@
+import { inflateAsset } from './inflate-asset'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 
 // Limits apply before allocation and while streaming gzip output, including malformed input.
 const limit = 16 * 1024 * 1024
-async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
-  if (!bytes.length || bytes.length > limit) throw Error('Packed geometry compressed size is invalid')
-  const stream = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const reader = stream.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  try {
-    while (true) {
-      const { value, done } = await reader.read()
-      if (done) break
-      total += value.length
-      if (total > limit) {
-        await reader.cancel()
-        throw Error('Packed geometry exceeds decompression limit')
-      }
-      chunks.push(value)
-    }
-  } catch (error) {
-    throw Error('Packed geometry gzip is invalid or exceeds limit', { cause: error })
-  } finally {
-    reader.releaseLock()
-  }
-  const data = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    data.set(chunk, offset)
-    offset += chunk.length
-  }
-  return data
-}
-
 /** Decode the bounded FGP1 gzip envelope into the exact original asset bytes. */
 export async function unpackGeometry(bytes: Uint8Array, kind: 'fgm' | 'mesh'): Promise<Uint8Array> {
-  const data = await inflate(bytes)
+  const data = await inflateAsset(bytes, limit, 'Packed geometry')
   const bad = () => Error('Invalid packed geometry envelope')
   if (kind !== 'fgm' && kind !== 'mesh') throw bad()
   if (
