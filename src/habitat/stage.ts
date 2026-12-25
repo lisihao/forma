@@ -26,6 +26,7 @@ type Hooks = {
   drop: (key: string, point?: [number, number] | boolean) => void
   hover: (key?: string, mode?: 'focus' | 'peek', pane?: number) => void
   canEdit: () => boolean
+  gestureOwner: () => () => boolean
   select: (index: number) => void
   transfer: (from: number, key: string) => boolean
   dragging: (to?: number) => void
@@ -254,9 +255,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     panes: [Viewport, Viewport]
     rail: ReturnType<typeof portalFrame>
     otherShadow: typeof originalShadow
-    progress: number
-    motion:
-      { kind: 'opening' | 'closing'; start: number; anchor: number; from: number } | { kind: 'open' }
+    position: number
+    motion: { kind: 'opening' | 'closing'; start: number; to: number; from: number } | { kind: 'open' }
   }
   let split: Split | undefined
   type Angle = [yaw: number, elevation: number, zoom: number]
@@ -302,7 +302,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       Math.min(3.37, target.y + radius * Math.sin(elevation)),
       target.z + Math.cos(yaw) * across,
     )
-    camera.zoom = zoom * (1 - 0.09 * (split?.progress ?? 0))
+    camera.zoom = zoom * (1 - 0.09 * (split ? 1 - Math.abs(split.position) : 0))
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -356,7 +356,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     pose(pane)
     if (!full) return
     exterior.sun.shadow = index ? split.otherShadow : originalShadow
-    split.rail.place(camera, yaw, elevation, split.progress)
+    split.rail.place(camera, yaw, elevation, 1 - Math.abs(split.position))
     applyRoom(split.rooms[index])
   }
   function finishSplit() {
@@ -403,13 +403,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       const motion = split.motion
       if (motion.kind !== 'open') {
         const t = reduced ? 1 : ease(clamp((now - motion.start) / 520, 0, 1))
-        split.progress = THREE.MathUtils.lerp(motion.from, motion.kind === 'closing' ? 0 : 1, t)
-        split.panes = pairedViews(
-          canvas.clientWidth,
-          canvas.clientHeight,
-          motion.anchor,
-          split.progress,
-        )
+        split.position = THREE.MathUtils.lerp(motion.from, motion.to, t)
+        split.panes = pairedViews(canvas.clientWidth, canvas.clientHeight, split.position)
         if (t === 1) {
           if (motion.kind === 'closing') finishSplit()
           else split.motion = { kind: 'open' }
@@ -475,14 +470,15 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         // The second shadow covers only a half-screen. Neither shadow is
         // invalidated by a view change, including the opening animation.
         otherShadow.mapSize.set(1024, 1024)
+        const position = pair.active ? 1 : -1
         split = {
           rooms: [new RoomState(pair.views[0]), new RoomState(pair.views[1])],
           active: pair.active,
-          panes: pairedViews(canvas.clientWidth, canvas.clientHeight, pair.active, 0),
+          panes: pairedViews(canvas.clientWidth, canvas.clientHeight, position),
           rail,
           otherShadow,
-          progress: 0,
-          motion: { kind: 'opening', start: performance.now(), anchor: pair.active, from: 0 },
+          position,
+          motion: { kind: 'opening', start: performance.now(), from: position, to: 0 },
         }
         const opening = split
         stage.compare({
@@ -506,7 +502,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       split.active = anchor
       single = split.rooms[anchor]
       single.show(next, reduced)
-      split.motion = { kind: 'closing', start: performance.now(), anchor, from: split.progress }
+      split.motion = {
+        kind: 'closing',
+        start: performance.now(),
+        from: split.position,
+        to: anchor ? 1 : -1,
+      }
       changed = true
     } else {
       if (single.view.spec.meta.id !== next.spec.meta.id) single.featured = undefined
@@ -535,9 +536,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   let hoverPane: number | undefined
   function pick(x: number, y: number, press = false) {
-    if (!kit || split?.motion.kind === 'closing') return
+    if (!kit) return
     const index = indexAt(x, y)
     if (index < 0) return
+    // Adoption is already atomic. Until the visual collapse finishes, the
+    // expanding pane remains pickable in its actual, still-moving viewport.
+    if (split?.motion.kind === 'closing' && index !== split.active) return
     hoverPane = split ? index : undefined
     if (split && press && index !== split.active) hooks.select(index)
     const room = split?.rooms[index] ?? single
@@ -610,6 +614,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     pick,
     hover: (key, mode) => hooks.hover(key, mode, hoverPane),
     canEdit: hooks.canEdit,
+    gestureOwner: hooks.gestureOwner,
     orbit(dx, dy) {
       orbit(yaw - dx * 0.005, elevation + dy * 0.004, zoom)
     },
@@ -637,13 +642,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         hooks.drop(key)
         return
       }
-      if (!hooks.canEdit() || split?.motion.kind === 'closing') {
+      if (!hooks.canEdit()) {
         release()
         return
       }
       try {
         const index = indexAt(x, y)
-        if (split && moved && index !== split.active) {
+        if (split && split.motion.kind !== 'closing' && moved && index !== split.active) {
           if (index < 0 || !hooks.transfer(split.active, key)) release()
           return
         }
@@ -691,8 +696,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const resize = () => {
     if (canvas.clientWidth && canvas.clientHeight) {
       stage.resize()
-      if (split)
-        split.panes = pairedViews(canvas.clientWidth, canvas.clientHeight, split.active, split.progress)
+      if (split) split.panes = pairedViews(canvas.clientWidth, canvas.clientHeight, split.position)
       pose(split?.panes[split.active])
     }
   }
@@ -745,7 +749,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         portals: split && {
           phase: split.motion.kind,
           active: split.active,
-          progress: split.progress,
+          progress: 1 - Math.abs(split.position),
           panes: split.rooms.map((room, i) => ({
             viewport: split!.panes[i],
             coords: coords(i),

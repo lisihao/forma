@@ -217,8 +217,9 @@ function renderFutures() {
   byId('portal-ui').hidden = byId('futures').hidden = !future
   future?.render()
 }
-function selectPortal(index: number) {
-  if (!future || future.index === index) return
+function selectPortal(index: number, key?: string) {
+  if (!future || (future.index === index && key === undefined)) return
+  if (key) future.key = key
   future.index = index
   refresh()
 }
@@ -520,6 +521,7 @@ function drop(key: string, point?: boolean | [number, number]) {
   if (type === 'entry' && typeof point === 'boolean') includeEntry(current(), id, point)
   else if (type === 'task' && point !== undefined) changeTask(current(), id, point)
   else return
+  if (future) future.key = key
   audio.impact(type === 'entry' ? -0.48 : 0.48)
   refresh()
 }
@@ -646,6 +648,11 @@ async function start() {
     hover,
     drop,
     canEdit: () => current().status === 'idle',
+    gestureOwner() {
+      const owner = current(),
+        revision = owner.revision
+      return () => mode === 'space' && current() === owner && owner.revision === revision
+    },
     select: selectPortal,
     transfer,
     dragging(to) {

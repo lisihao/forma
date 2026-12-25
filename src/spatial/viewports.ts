@@ -12,19 +12,20 @@ export type Viewport = {
 export function pairedViews(
   width: number,
   height: number,
-  anchor: number,
-  fraction: number,
+  // -1 fills the canvas with A, 0 shows both, +1 fills it with B.
+  // Interpolate this one value even when reversing partway through a slide.
+  position: number,
 ): [Viewport, Viewport] {
   const vertical = height > width
   const length = vertical ? height : width
   const a = Math.floor(length / 2),
     b = length - a
-  const seam = anchor ? Math.round(a * fraction) : length - Math.round(b * fraction)
+  const seam = a - Math.round(position * (position > 0 ? a : b))
   const panel = (offset: number, extent: number, buffer: number): Viewport =>
     vertical
       ? { x: 0, y: offset, width, height: extent, bufferWidth: width, bufferHeight: buffer }
       : { x: offset, y: 0, width: extent, height, bufferWidth: buffer, bufferHeight: height }
-  return anchor
+  return position > 0
     ? [panel(seam - a, a, a), panel(seam, length - seam, b)]
     : [panel(0, seam, a), panel(seam, b, b)]
 }

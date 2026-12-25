@@ -159,6 +159,8 @@ async function checkPair(r, source, mobile, first) {
     assert.equal(draft.facts.pending, base.facts.pending - 1)
     assert.equal(draft.futures[0].pending, base.facts.pending)
     assert.deepEqual(draft.reality, base.archive)
+    assert.equal(await p.inputValue('#transfer-key'), 'task/' + book.id)
+    await p.selectOption('#transfer-key', key)
   }
   if (first) await capture(p, slug + 'before-transfer')
   if (first && !mobile) {
@@ -253,6 +255,39 @@ async function checkPair(r, source, mobile, first) {
   }
   return entry
 }
+// A pointer captured in a discarded fork cannot issue an edit against reality.
+// Also exercise takeover during the half-second visual collapse, before the
+// surviving view has expanded to fill the canvas.
+async function rapidInput(p) {
+  const base = await state(p)
+  await p.click('#compare')
+  await ready(p)
+  await p.mouse.move(...(await position(p, 0, 'task/cover')))
+  await p.mouse.down()
+  await p.keyboard.press('Escape')
+  await ready(p)
+  await p.mouse.up()
+  assert.deepEqual((await state(p)).archive, base.archive)
+  await p.click('#compare')
+  await ready(p)
+  await p.click('[data-adopt="1"]')
+  const point = await p.evaluate(() => {
+    const stage = window.__habitat.stage
+    const box = document.querySelector('#scene').getBoundingClientRect()
+    const at = stage.coords['task/edit']
+    return { x: box.x + at.x, y: box.y + at.y, phase: stage.portals?.phase }
+  })
+  assert.equal(point.phase, 'closing')
+  await p.mouse.click(point.x, point.y)
+  await ready(p)
+  assert.equal((await state(p)).facts.pending, base.facts.pending - 1)
+  await p.click('#undo')
+  await p.click('#undo')
+  await ready(p)
+  assert.deepEqual((await state(p)).archive, base.archive)
+  return { staleReleaseDiscarded: true, firstTapInCollapse: true }
+}
+
 async function verify(mobile, file) {
   const name = file ?? 'production'
   const url = file
@@ -321,6 +356,7 @@ async function verify(mobile, file) {
       'dual views, orbit, edit, cross, adopt, undo, idle and handles',
     )
     if (!file) {
+      if (!mobile) row.rapid = await rapidInput(p)
       for (const id of ['sprint-board', 'cafe-day', 'studio-ops']) {
         await click('#choose-domain')
         await click('[data-world="' + id + '"]')

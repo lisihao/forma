@@ -55,3 +55,52 @@ test('touch focus follows the completed tap and survives touch pointerleave', as
     Object.assign(globalThis, { window: previous })
   }
 })
+
+test('a press discarded by a branch change cannot commit into the next session', () => {
+  const previous = globalThis.window
+  Object.assign(globalThis, { window: new EventTarget() })
+  const canvas = Object.assign(new EventTarget(), { style: { cursor: '' }, setPointerCapture() {} })
+  let revision = 0
+  const drops: (string | undefined)[] = []
+  const dispose = installGestures(canvas as unknown as HTMLCanvasElement, {
+    gestureOwner() {
+      const captured = revision
+      return () => revision === captured
+    },
+    pick: () => 'entry/camera',
+    hover() {},
+    zoom() {},
+    orbit() {},
+    drag() {},
+    canEdit: () => true,
+    end: (key) => drops.push(key),
+  })
+  function send(type: string, x = 0) {
+    canvas.dispatchEvent(
+      Object.assign(new Event(type), {
+        pointerId: 1,
+        pointerType: 'mouse',
+        clientX: x,
+        clientY: 0,
+        button: 0,
+      }),
+    )
+  }
+  try {
+    send('pointerdown')
+    revision++
+    send('pointerup')
+    assert.deepEqual(drops, [])
+    send('pointerdown')
+    send('pointermove', 36)
+    revision++
+    send('pointerup', 36)
+    assert.deepEqual(drops, [undefined])
+    send('pointerdown')
+    send('pointerup')
+    assert.deepEqual(drops, [undefined, 'entry/camera'])
+  } finally {
+    dispose()
+    Object.assign(globalThis, { window: previous })
+  }
+})

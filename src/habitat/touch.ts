@@ -2,6 +2,7 @@ type Hook = {
   pick: (x: number, y: number, press?: boolean) => string | undefined
   hover: (key?: string, mode?: 'focus' | 'peek') => void
   canEdit: () => boolean
+  gestureOwner?: () => () => boolean
   orbit: (dx: number, dy: number) => void
   zoom: (factor: number) => void
   drag: (key: string, x: number, y: number) => void
@@ -9,7 +10,14 @@ type Hook = {
 }
 type Gesture =
   | { kind: 'idle' }
-  | { kind: 'press' | 'peek' | 'orbit' | 'drag'; id: number; x: number; y: number; key?: string }
+  | {
+      kind: 'press' | 'peek' | 'orbit' | 'drag'
+      id: number
+      x: number
+      y: number
+      key?: string
+      current?: () => boolean
+    }
   | { kind: 'pinch'; span: number }
 export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
   const contacts = new Map<number, PointerEvent>()
@@ -50,7 +58,14 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
       }
       h.hover()
       const key = h.pick(e.clientX, e.clientY, true)
-      gesture = { kind: 'press', id: e.pointerId, key, x: e.clientX, y: e.clientY }
+      gesture = {
+        kind: 'press',
+        id: e.pointerId,
+        key,
+        x: e.clientX,
+        y: e.clientY,
+        current: h.gestureOwner?.(),
+      }
       canvas.style.cursor = 'grabbing'
       if (e.pointerType !== 'touch') h.hover(key)
       else if (readable(key)) {
@@ -58,6 +73,7 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
         hold = setTimeout(() => {
           hold = undefined
           if (gesture !== start) return
+          if (start.current && !start.current()) return reset()
           gesture = { ...start, kind: 'peek' }
           h.hover(key, 'peek')
         }, 380)
@@ -84,6 +100,7 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
         return
       }
       if (gesture.kind === 'idle' || gesture.id !== e.pointerId) return
+      if (gesture.current && !gesture.current()) return reset()
       if (gesture.kind === 'peek') {
         const next = h.pick(e.clientX, e.clientY)
         if (readable(next) && next !== gesture.key) {
@@ -113,6 +130,9 @@ export function installGestures(canvas: HTMLCanvasElement, h: Hook) {
       if (!contacts.delete(e.pointerId)) return
       cancelHold()
       const current = gesture
+      // A key pressed in a detached future must not be released into reality,
+      // or into the next world that happens to have a key of the same name.
+      if ('current' in current && current.current && !current.current()) return reset()
       gesture = { kind: 'idle' }
       if ((current.kind === 'press' || current.kind === 'drag') && current.id === e.pointerId)
         h.end(current.key, e.clientX, e.clientY, current.kind === 'drag')

@@ -12,9 +12,9 @@ test('paired views partition the canvas at every stage of expansion, including o
   ]) {
     const v = height > width
     for (const anchor of [0, 1]) {
-      const final = pairedViews(width, height, anchor, 1)
+      const final = pairedViews(width, height, 0)
       for (const fraction of [0, 0.01, 0.31, 0.5, 0.87, 0.99, 1]) {
-        const panes = pairedViews(width, height, anchor, fraction)
+        const panes = pairedViews(width, height, (anchor ? 1 : -1) * (1 - fraction))
         for (const [index, p] of panes.entries()) {
           assert.equal(p.bufferWidth, final[index].width)
           assert.equal(p.bufferHeight, final[index].height)
@@ -34,4 +34,17 @@ test('paired views partition the canvas at every stage of expansion, including o
       assert.equal(paneAt(final, -1, 0), -1)
     }
   }
+})
+
+test('reversing into the opposite door crosses the midpoint without a discontinuity', () => {
+  const mid = -0.5
+  let previous = pairedViews(1000, 660, mid)[1].x
+  assert.equal(previous, 750)
+  for (let tick = 1; tick <= 100; tick++) {
+    const position = mid + ((1 - mid) * tick) / 100
+    const seam = pairedViews(1000, 660, position)[1].x
+    assert.ok(previous - seam >= 0 && previous - seam <= 8)
+    previous = seam
+  }
+  assert.equal(previous, 0)
 })

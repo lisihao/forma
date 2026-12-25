@@ -9,7 +9,7 @@ type Host = {
   restore: () => void
   law: () => void
   drop: (key: string, included: boolean) => void
-  select: (index: number) => void
+  select: (index: number, key?: string) => void
   dismiss: () => void
 }
 
@@ -96,7 +96,7 @@ export function installTour(host: Host) {
         host.drop('task/edit', true)
         break
       case 'carry':
-        host.select(0)
+        host.select(0, 'entry/camera')
         stage.carry('entry/camera', 0, 2000)
         break
       case 'mix':
