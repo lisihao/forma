@@ -34,8 +34,29 @@ jobs:
           node tools/habitat.mjs check-plugin plugins/importer-screenshot
           node tools/habitat.mjs check-plugin plugins/actor-vrm
 
-      - name: TypeScript unit tests
-        run: npm test
+      - name: TypeScript unit tests with Chrome
+        shell: bash
+        env:
+          FORMA_GPU_TEST: '1'
+          FORMA_PREVIEW_TEST: '1'
+          FORMA_FIELD_TOUCH_TEST: '1'
+          FORMA_URL: http://127.0.0.1:5527
+        run: |
+          set -euo pipefail
+          CHROME_PATH="$(command -v google-chrome)"
+          export CHROME_PATH
+          "$CHROME_PATH" --version
+          node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5527 --strictPort &
+          vite_pid=$!
+          trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
+          curl -fs --max-time 5 --retry-connrefused --retry 10 --retry-delay 1 "$FORMA_URL/@vite/client" -o /dev/null || {
+            echo "Vite failed to start at $FORMA_URL" >&2
+            exit 1
+          }
+          kill -0 "$vite_pid"
+          npm test | tee "$RUNNER_TEMP/forma-tests.log"
+          # A missing browser or dist fixture must not silently reduce coverage.
+          grep -Eq '^(#|ℹ) skipped 0$' "$RUNNER_TEMP/forma-tests.log"
 
       - name: Rust renderer tests
         run: npm run test:render
