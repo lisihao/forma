@@ -1,0 +1,29 @@
+{
+  "source": "f130b0cdc9f8bd771afa02fe8bb060af82aaca76",
+  "framework": {
+    "files": 272,
+    "sha256": "2a00936b283fab8477693faf699609dcf2e1cf9c2ca4a0ff004eee221071f5f7"
+  },
+  "unchanged": true,
+  "playerBytes": 8616080,
+  "sha256": "4f4ee4447b544c11fe6d64bb50b3ce8689df8f564c35c968cfabeae3b8dee2d4",
+  "chrome": "159.0.8154.113",
+  "modules": [
+    "sample-widget",
+    "sample-world",
+    "sample-importer",
+    "sample-model",
+    "sample-lens",
+    "sample-actor"
+  ],
+  "models": 0,
+  "http": 0,
+  "errors": [],
+  "registered": 22,
+  "idle": {
+    "ms": 1102.7000000476837,
+    "requests": 0,
+    "draws": 0,
+    "frames": 0
+  }
+}
