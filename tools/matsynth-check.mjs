@@ -146,6 +146,7 @@ async function orbit(p) {
 
 async function run(mode, device, exercise, filename = app) {
   const offline = mode !== 'pages'
+  const swatch = mode === 'swatch-file'
   const context = await browser.newContext({
     ...device,
     offline,
@@ -184,7 +185,7 @@ async function run(mode, device, exercise, filename = app) {
   try {
     await instrumentLifetime(p)
     await instrumentGL(p)
-    if (!offline) await installMaterialProbe(p)
+    if (!offline || swatch) await installMaterialProbe(p)
     await p.goto((offline ? fileURL(filename) : site.url + 'habitat.html') + '?diagnostics')
     await ready(p)
     if (!offline) {
@@ -193,8 +194,8 @@ async function run(mode, device, exercise, filename = app) {
       await p.click('#choose-domain')
       await p.click('[data-world="focus-desk"]')
     }
-    const first = await settled(p)
-    assert.equal((await frameState(p)).skin, 'night-atelier')
+    const first = swatch ? await read(p) : await settled(p)
+    assert.equal((await frameState(p)).skin, swatch ? 'jiangnan-study' : 'night-atelier')
     await p.evaluate(() => document.fonts.ready)
     const result = await exercise(p, first)
     const end = await p.evaluate(() => ({
@@ -384,6 +385,80 @@ async function draftProof(p) {
   return { draftKept: true, focusKept: true, commitOnBlur: true, idle: await measureQuiet(p) }
 }
 
+// A different world has no material consumers until its user adds a sample.
+// Fail one worker launch, then exercise the real offline retry, pick and undo.
+async function swatchProof(p, initial) {
+  assert.equal(initial.phase, 'idle')
+  const snapshot = () =>
+    p.evaluate(() => ({
+      archive: window.__habitat.archive,
+      revision: window.__habitat.revision,
+      widget: window.__habitat.spec.widgets?.find((w) => w.type === 'matsynth-swatch'),
+      uploads: window.__materialProbe.snapshot().map((t) => t.id),
+      textures: window.liveGL.Texture,
+      jobs: window.__materialProbe.jobs,
+    }))
+  const before = await snapshot()
+  assert.equal(before.jobs.compiled, 0)
+  await openControls(p)
+  await p.evaluate(() => {
+    const Native = window.Worker
+    window.Worker = class extends Native {
+      constructor(url, options) {
+        if (options?.name === 'Matsynth') {
+          window.Worker = Native
+          throw Error('fixture: blocked first worker launch')
+        }
+        super(url, options)
+      }
+    }
+  })
+  await p.click('[data-use=matsynth-swatch]')
+  await ready(p)
+  const failed = await read(p)
+  assert.equal(failed.phase, 'error')
+  assert.match(failed.error, /blocked first worker launch/)
+  assert.deepEqual((await snapshot()).uploads, [])
+  await p.click('[data-matsynth=retry]')
+  await ready(p)
+  await p.click('#hide')
+  await ready(p)
+  const added = await snapshot()
+  assert.equal(added.revision, before.revision + 1)
+  assert.equal(added.uploads.length, 3)
+  assert.equal((await read(p)).materials[0].material, 'granite')
+  const b = await p.locator('#scene').boundingBox()
+  const center = (await frameState(p)).coords['widget/' + added.widget.id]
+  assert.ok(center.visible)
+  await p.mouse.click(b.x + center.x, b.y + center.y)
+  await ready(p)
+  const changed = await snapshot()
+  assert.equal(changed.revision, added.revision + 1)
+  assert.equal(changed.widget.config.material, 'quartz')
+  assert.equal((await read(p)).materials[0].material, 'quartz')
+  assert.equal(changed.uploads.length, 3)
+  assert.ok(changed.uploads.every((id) => !added.uploads.includes(id)))
+  await p.click('#undo')
+  await ready(p)
+  assert.equal((await read(p)).materials[0].material, 'granite')
+  await p.click('#undo')
+  await ready(p)
+  const end = await snapshot()
+  assert.deepEqual(end.archive, before.archive)
+  assert.deepEqual(end.uploads, [])
+  assert.equal(end.textures, before.textures)
+  assert.equal((await read(p)).phase, 'idle')
+  assert.deepEqual(end.jobs, { compiled: 1, created: 3, terminated: 3, peak: 1 })
+  return {
+    skin: 'jiangnan-study',
+    failedLaunchRecovered: true,
+    picked: ['granite', 'quartz'],
+    restored: true,
+    jobs: end.jobs,
+    idle: await measureQuiet(p),
+  }
+}
+
 async function compareScreen(device) {
   const context = await browser.newContext({ ...device, offline: true, acceptDownloads: true })
   const p = await context.newPage()
@@ -464,6 +539,11 @@ try {
   await writeFile(path('timer.json'), JSON.stringify(fixture))
   await writeFile(path('timer.html'), node('tools/habitat.mjs', 'pack', path('timer.json')))
   await run('timer-fixture', desktop, draftProof, 'timer.html')
+  await writeFile(
+    path('sample.html'),
+    node('tools/habitat.mjs', 'pack', 'examples/habitat/personal-study.json'),
+  )
+  await run('swatch-file', desktop, swatchProof, 'sample.html')
   const ruler = JSON.parse(
     node('tools/photoreal-ruler.mjs', ...imageNames.map((n) => path(n + '.png'))),
   )

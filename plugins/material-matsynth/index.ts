@@ -14,7 +14,8 @@ const schema = z.strictObject({
   material: z.enum(materials).default('granite'),
   position: z
     .tuple([z.number().min(-1.35).max(1.35), z.number().min(-0.58).max(0.58)])
-    .default([-0.72, 0.3]),
+    // Leave clearance between the balance foot and the front row of ledger tiles.
+    .default([-0.61, 0.12]),
 })
 export function materialPlugin(library: MaterialLibrary): FormaPlugin {
   return {
