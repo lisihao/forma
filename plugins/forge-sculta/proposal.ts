@@ -50,6 +50,51 @@ export const forgeProposal = z.strictObject({
   click: z.enum(['turn', 'lift', 'tilt', 'glow']),
 })
 export type ForgeProposal = z.infer<typeof forgeProposal>
+// Refinements carry the current data only, never the packed mesh, prior
+// requests, receipts, endpoint or ledger. A missing key means keep it.
+const current = forgeProposal
+  .extend({
+    parts: z.array(binding.shape.part).min(1).max(24).refine(unique),
+  })
+  .superRefine((value, ctx) => {
+    try {
+      checkBindings(value.materials, value.parts)
+      verifyRule(value.rule)
+    } catch (error) {
+      ctx.addIssue({ code: 'custom', message: String(error) })
+    }
+  })
+export type RefineContext = z.infer<typeof current>
+const patch = forgeProposal
+  .partial()
+  .extend({
+    materials: z
+      .array(binding.partial().required({ part: true }))
+      .min(1)
+      .max(24)
+      .refine((xs) => unique(xs.map((x) => x.part)), '部件名重复')
+      .optional(),
+    rule: rule.partial().optional(),
+  })
+  .refine((p) => Object.keys(p).length > 0, '未返回雕琢内容')
+
+export function refineProposal(base: RefineContext, raw: unknown): ForgeProposal {
+  const { parts: _, ...original } = base
+  const change = patch.parse(raw)
+  const byPart = new Map(original.materials.map((m) => [m.part, m]))
+  for (const row of change.materials ?? [])
+    byPart.set(row.part, binding.parse({ ...byPart.get(row.part), ...row }))
+  const next = forgeProposal.parse({
+    ...original,
+    ...change,
+    materials: [...byPart.values()],
+    rule: { ...original.rule, ...change.rule },
+  })
+  if (JSON.stringify(next) === JSON.stringify(original))
+    throw Error('雕琢没有改变作品，请仅返回要改的字段。')
+  return next
+}
+
 export const ruleRepair = forgeProposal.pick({ rule: true })
 export const geometryRepair = forgeProposal.pick({ source: true, materials: true })
 export const finishRepair = forgeProposal.pick({ materials: true })
@@ -82,9 +127,8 @@ export function checkBindings(bindings: ForgeProposal['materials'], parts: reado
     )
 }
 
-// This independent oracle reads only the declared intent slots. The executable
-// condition always comes from the model and goes through the host compiler.
-function expected(op: ForgeRule['op'], value: number, boundary: number) {
+// This comparison is independent of the host expression compiler.
+export function expected(op: ForgeRule['op'], value: number, boundary: number) {
   switch (op) {
     case '>':
       return value > boundary
@@ -98,7 +142,9 @@ function expected(op: ForgeRule['op'], value: number, boundary: number) {
       return value === boundary
   }
 }
-export function verifyRule({ metric, when, op, threshold }: ForgeRule) {
+// Keep the original triplet first so the signed-off Apple recording can be
+// checked verbatim. Probe farther inside the range and at its legal extremes.
+export function ruleValues(metric: ForgeRule['metric'], threshold: number) {
   const tasks = metric === 'pending' || metric === 'completed'
   const scale = tasks ? 1 : 100
   const min = metric === 'surplus' ? -999999900 : 0
@@ -106,11 +152,16 @@ export function verifyRule({ metric, when, op, threshold }: ForgeRule) {
   const boundary = Math.round(threshold * scale)
   if (boundary / scale !== threshold || boundary < min || boundary > max)
     throw Error(tasks ? '任务阈值须为 0 到 12 的整数' : '金额或数量阈值超界，最多两位小数')
-  const compiled = compileExpression(when, { [metric]: tasks ? { task: 1 } : { amount: 1 } })
-  // At 0 and other domain edges use three distinct admissible values.
   const first = Math.min(max - 2, Math.max(min, boundary - 1))
-  const checks = [first, first + 1, first + 2].map((n) => {
-    const value = n / scale
+  const probes = [first, first + 1, first + 2, boundary - 2, boundary + 2, min, max, 0]
+  return [...new Set(probes)].filter((n) => n >= min && n <= max).map((n) => n / scale)
+}
+
+export function verifyRule({ metric, when, op, threshold }: ForgeRule) {
+  const values = ruleValues(metric, threshold)
+  const tasks = metric === 'pending' || metric === 'completed'
+  const compiled = compileExpression(when, { [metric]: tasks ? { task: 1 } : { amount: 1 } })
+  const checks = values.map((value) => {
     const want = expected(op, value, threshold)
     const result = compiled.evaluate({ [metric]: value })
     if (result !== Number(want))
@@ -119,7 +170,7 @@ export function verifyRule({ metric, when, op, threshold }: ForgeRule) {
   })
   if (checks.every((c) => c.observed === checks[0].observed))
     throw Error('规则在指标有效边界上恒真或恒假')
-  // Three matching samples alone cannot prove an arbitrary function safe on
+  // Matching samples alone cannot prove an arbitrary function safe on
   // every future revision. Accept only a direct comparison with the same slots.
   const sides = when.split(op)
   if (
@@ -152,9 +203,53 @@ export const attemptSchema = z
     error: z.string().min(1).max(4096).optional(),
   })
   .refine((x) => (x.stage === 'verified') === !x.error, '尝试结果与诊断矛盾')
-export const limit = { attempts: 3, output: 1600, total: 16_000 } as const
+export const limit = { attempts: 3, output: 4096, total: 32_768 } as const
+export const ruleChecks = z
+  .array(
+    z.strictObject({
+      value: z.number(),
+      expected: z.boolean(),
+      observed: z.boolean(),
+    }),
+  )
+  .min(3)
+  .max(8)
+const resultOf = <T extends z.ZodRawShape>(details: T) =>
+  z.union([
+    z.strictObject({ status: z.literal('passed'), ...details }),
+    z.strictObject({ status: z.enum(['pending', 'failed']) }),
+  ])
+const verification = z.strictObject({
+  geometry: resultOf({
+    strict: z.literal(true),
+    watertight: z.literal(true),
+    parts: z.int().positive(),
+  }),
+  rule: resultOf({
+    when: rule.shape.when,
+    checks: ruleChecks,
+    intent: z.enum(['passed', 'repaired', 'manual']),
+  }),
+  materials: resultOf({
+    recipes: z.array(binding.shape.matter).min(1).max(24),
+    emitters: z.array(binding.shape.part).max(24),
+  }),
+  interaction: resultOf({ click: forgeProposal.shape.click, actions: rule.shape.actions }),
+})
+export type Verification = z.infer<typeof verification>
+
+export function finishEvidence(materials: ForgeProposal['materials']) {
+  return {
+    status: 'passed' as const,
+    recipes: [...new Set(materials.map((b) => b.matter))],
+    emitters: materials.filter((b) => b.emitter).map((b) => b.part),
+  }
+}
 export const receiptSchema = z
   .strictObject({
+    // Older offline works and the immutable Apple recording predate these fields.
+    mode: z.enum(['generate', 'refine']).optional(),
+    verification: verification.optional(),
     prompt: label(500),
     provider: extensionId,
     model: label(120),
@@ -208,7 +303,7 @@ export function forgeModels(models: readonly ModelExtension[]) {
     .sort((a, b) => Number(endpointModel(b)) - Number(endpointModel(a)))
 }
 
-export const generateRequest = z.strictObject({
+const request = z.strictObject({
   provider: extensionId,
   prompt: label(500),
   workspace: fields,
@@ -222,6 +317,10 @@ export const generateRequest = z.strictObject({
     )
     .optional(),
 })
+export const generateRequest = z.union([
+  request.extend({ mode: z.literal('generate').default('generate') }),
+  request.extend({ mode: z.literal('refine'), current }),
+])
 export type GenerateRequest = z.infer<typeof generateRequest>
 
 export function validSettings(model: ModelExtension, settings: GenerateRequest['settings']) {

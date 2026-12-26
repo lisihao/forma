@@ -7,8 +7,8 @@ import { generateSculta, aiForgeMiddleware } from '../tools/sculta-ai.mjs'
 import type { ScultaEvidence } from '../tools/sculta-forge.mjs'
 import { createLibrary } from '../plugins/forge-sculta/artifact'
 import { materials } from '../plugins/material-matsynth/kernel'
-import { forgeProposal, verifyRule, type ForgeProposal } from '../plugins/forge-sculta/proposal'
-import { openHabitat } from '../src/composer/habitat-session'
+import { forgeProposal, limit, verifyRule, type ForgeProposal } from '../plugins/forge-sculta/proposal'
+import { editWidget, openHabitat } from '../src/composer/habitat-session'
 import base from '../examples/habitat/personal-study.json'
 
 // This transport fixture uses an already audited GLB/quad. The scripted
@@ -49,7 +49,11 @@ const compile = async (code: string) => {
 }
 type Reply = { draft?: unknown; usage?: unknown; status?: number; content?: string }
 // Exercise the registered OpenAI-compatible adapter through a real loopback socket.
-async function run(replies: Reply[], custom = compile) {
+async function run(
+  replies: Reply[],
+  custom = compile,
+  input: { prompt: string; mode?: 'refine'; current?: unknown } = { prompt: '编一件新作品' },
+) {
   const requests: string[] = []
   const server = createServer(async (req, res) => {
     let body = ''
@@ -59,10 +63,11 @@ async function run(replies: Reply[], custom = compile) {
     assert.ok(!body.includes('local-secret-only'))
     const { model, messages, max_tokens } = JSON.parse(body)
     assert.equal(model, 'loopback')
-    assert.equal(max_tokens, 1600)
+    assert.equal(max_tokens, limit.output)
     assert.match(messages[0].content, /ForgeProposal/)
-    assert.match(messages[1].content, /编一件新作品/)
-    for (const material of materials) assert.ok(messages[1].content.includes(material))
+    assert.ok(messages[1].content.includes(input.prompt))
+    if (!requests.length)
+      for (const material of materials) assert.ok(messages[1].content.includes(material))
     const item = replies[requests.length] ?? replies.at(-1)!
     requests.push(messages[1].content)
     res.statusCode = item.status ?? 200
@@ -84,7 +89,7 @@ async function run(replies: Reply[], custom = compile) {
       apiKey: 'local-secret-only',
     }
     const result = await generateSculta(
-      { provider: 'openai-compat', settings, workspace, prompt: '编一件新作品' },
+      { provider: 'openai-compat', settings, workspace, ...input },
       { compile: custom },
     )
     assert.doesNotMatch(JSON.stringify(result), /local-secret-only|127\.0\.0\.1/)
@@ -105,14 +110,14 @@ test('S0 HTTP plan → strict review → portable archive, without any native de
   assert.ok(attempt.elapsedMs >= attempt.modelMs && attempt.modelMs > 0)
   assert.deepEqual(
     result.checks.map((c) => c.observed),
-    [false, true, true],
+    [false, true, true, true],
   )
   const artifact = await createLibrary().inspect(result.design)
   assert.equal(artifact.receipt.source, source)
   assert.deepEqual(artifact.receipt.sha256, sha256)
   assert.equal(artifact.receipt.format, format)
 })
-test('each rejected draft or diagnostic is fed back before another full verification', async () => {
+test('each rejected section receives its exact diagnostic before verification', async () => {
   for (const [bad, stage, reason] of [
     [{ ...proposal, source: 'broken' }, 'geometry', /non-manifold result/],
     [{ ...proposal, rule: { ...proposal.rule, when: 'window.alert(0)' } }, 'rule', /量纲|位置/],
@@ -120,7 +125,13 @@ test('each rejected draft or diagnostic is fed back before another full verifica
     [{ ...proposal, materials: proposal.materials.slice(1) }, 'materials', /brass_boiler/],
     [{ ...proposal, execute: 'payload' }, 'draft', /execute/],
   ] as const) {
-    const { result, requests } = await run([{ draft: bad }, { draft: proposal }])
+    const fix = {
+      rule: { rule: proposal.rule },
+      geometry: { source, materials: proposal.materials },
+      materials: { materials: proposal.materials },
+      draft: proposal,
+    }[stage]
+    const { result, requests } = await run([{ draft: bad }, { draft: fix }])
     assert.ok(result.ok, stage)
     assert.equal(requests.length, 2)
     assert.match(requests[1], reason)
@@ -142,7 +153,10 @@ test('each rejected draft or diagnostic is fed back before another full verifica
 test('stop at two repairs, account failed calls and never publish a partial design', async () => {
   const { session } = openHabitat(base)
   const snapshot = session.save()
-  const { result, requests } = await run([{ draft: { ...proposal, source: 'broken' } }])
+  const { result, requests } = await run([
+    { draft: { ...proposal, source: 'broken' } },
+    { draft: { source: 'broken', materials: proposal.materials } },
+  ])
   assert.ok(!result.ok)
   assert.equal(requests.length, 3)
   assert.deepEqual(
@@ -155,7 +169,9 @@ test('stop at two repairs, account failed calls and never publish a partial desi
   const unavailable = await run([{ status: 503 }])
   assert.equal(unavailable.requests.length, 1)
   assert.ok(!unavailable.result.ok && unavailable.result.receipt.attempts[0].usage === null)
-  const over = await run([{ draft: proposal, usage: { prompt_tokens: 100, completion_tokens: 1601 } }])
+  const over = await run([
+    { draft: proposal, usage: { prompt_tokens: 100, completion_tokens: limit.output + 1 } },
+  ])
   assert.equal(over.requests.length, 1)
   assert.ok(!over.result.ok && over.result.receipt.attempts[0].stage === 'budget')
   const unknown = await run([{ draft: proposal, usage: null }])
@@ -163,16 +179,19 @@ test('stop at two repairs, account failed calls and never publish a partial desi
   const limited = await run([
     {
       draft: { ...proposal, source: 'broken' },
-      usage: { prompt_tokens: 14500, completion_tokens: 800 },
+      usage: { prompt_tokens: limit.total - 1500, completion_tokens: 800 },
     },
   ])
   assert.ok(!limited.result.ok)
   assert.match(limited.result.error, /预算/)
   assert.equal(limited.requests.length, 1)
-  const floating = await run([{ draft: proposal }], async () => ({
-    ...native,
-    lint: { ...native.lint, contacts: [] },
-  }))
+  const floating = await run(
+    [{ draft: proposal }, { draft: { source, materials: proposal.materials } }],
+    async () => ({
+      ...native,
+      lint: { ...native.lint, contacts: [] },
+    }),
+  )
   assert.ok(!floating.result.ok)
   assert.match(floating.result.error, /装配未接触/)
 })
@@ -193,10 +212,11 @@ test('independent boundary oracle, decimal and task domains, single bounded expr
       when: metric + ' ' + op + ' ' + threshold,
     })
     assert.deepEqual(
-      checks.map((c) => c.observed),
+      checks.slice(0, 3).map((c) => c.observed),
       results,
     )
-    assert.equal(new Set(checks.map((c) => c.value)).size, 3)
+    assert.ok(checks.length > 3)
+    assert.equal(new Set(checks.map((c) => c.value)).size, checks.length)
     assert.ok(checks.every((c) => c.observed === c.expected))
   }
   for (const when of [
@@ -243,7 +263,7 @@ test('no offline rule channel, cancelled turn or foreign browser can start a gen
       ['application/json', 'https://example.test', '{}', 403],
       ['text/plain', origin, '{}', 415],
       ['application/json', origin, 'x', 400],
-      ['application/json', origin, 'x'.repeat(17000), 413],
+      ['application/json', origin, 'x'.repeat(50000), 413],
     ] as const) {
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -306,7 +326,7 @@ test('Apple repairs are strict projections of model output, never host-authored 
       },
     )
     assert.ok(value.ok, scope)
-    assert.equal(compiles, 2)
+    assert.equal(compiles, scope === 'materials' || scope === 'rule' ? 1 : 2)
     assert.deepEqual(attempts, ['initial', scope])
     assert.deepEqual(value.app.rule, proposal.rule)
     assert.deepEqual(value.app.materials, proposal.materials)
@@ -396,4 +416,80 @@ test('geometry repairs keep the actual diagnostic and give the model its rejecte
   assert.ok(calls[2].includes('non-manifold'))
   assert.ok(calls.every((text) => text.includes('设计独立的几何造型')))
   assert.equal(result.app.receipt.attempts[0].error, diagnostic)
+})
+
+test('a sparse refinement keeps other parts, emitter and interaction, with a single undo', async () => {
+  const original = {
+    ...proposal,
+    materials: proposal.materials.map((m, i) => ({ ...m, emitter: i === 1 })),
+  }
+  const { result: before } = await run([{ draft: original }])
+  assert.ok(before.ok)
+  const current = { ...original, parts: native.parts }
+  const change = { materials: [{ part: native.parts[0], matter: 'granite' }] }
+  const { result, requests } = await run([{ draft: change }], compile, {
+    mode: 'refine',
+    current,
+    prompt: '只换石座，保留原规则',
+  })
+  assert.ok(result.ok)
+  assert.deepEqual(JSON.parse(requests[0].match(/^当前作品 (.+)$/m)![1]), current)
+  assert.equal(result.app.materials[0].matter, 'granite')
+  assert.equal(result.app.materials[0].tint, original.materials[0].tint)
+  assert.deepEqual(result.app.materials.slice(1), original.materials.slice(1))
+  assert.deepEqual(result.app.rule, original.rule)
+  assert.equal(result.app.click, original.click)
+  const review = await createLibrary().verify(result)
+  assert.equal(review.receipt.source, source)
+  const { session } = openHabitat(base)
+  editWidget(session, 'forge', { design: before.design, app: before.app })
+  const placed = session.save()
+  const revision = session.revision
+  editWidget(session, 'forge', { design: result.design, app: result.app })
+  assert.equal(session.revision, revision + 1)
+  assert.ok(session.undo())
+  assert.deepEqual(session.save(), placed)
+})
+test('an internally consistent wrong condition is rejected at 2 and only the rule can change', async () => {
+  const rule = {
+    ...proposal.rule,
+    metric: 'pending',
+    op: '<',
+    threshold: 4,
+    when: 'pending < 4',
+    actions: ['lift'],
+  }
+  const wrong = { ...rule, op: '==', threshold: 3, when: 'pending == 3' }
+  const { result, requests } = await run(
+    [{ draft: { ...proposal, rule: wrong } }, { draft: { rule } }],
+    compile,
+    { prompt: '待办少于 4 项时升起' },
+  )
+  assert.ok(result.ok)
+  assert.match(requests[1], /pending=2.*不触发/)
+  assert.match(requests[1], /仅修复规则/)
+  const { attempts, verification } = result.app.receipt
+  assert.equal(attempts[0].stage, 'rule')
+  assert.equal(attempts[1].repair, 'rule')
+  assert.equal(attempts[1].compileMs, undefined)
+  assert.ok(verification?.rule.status === 'passed')
+  assert.equal(verification.rule.intent, 'repaired')
+  assert.deepEqual(
+    [4, 3, 2].map((v) => result.checks.find((c) => c.value === v)?.observed),
+    [false, true, true],
+  )
+})
+test('a repair cannot collapse a multi-part assembly into a single solid', async () => {
+  const replies = [
+    { draft: { ...proposal, source: 'broken' } },
+    { draft: { source, materials: [proposal.materials[0]] } },
+  ]
+  const { result, requests } = await run(replies, async (code) => ({
+    ...(await compile(code)),
+    parts: [native.parts[0]],
+  }))
+  assert.ok(!result.ok)
+  assert.match(requests[1], /保留装配结构/)
+  assert.match(result.error, /多部件装配/)
+  assert.equal(result.receipt.verification?.geometry.status, 'failed')
 })

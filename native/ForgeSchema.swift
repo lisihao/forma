@@ -21,11 +21,6 @@ enum ForgeSchema {
       .init(name: "tint", schema: S(name: "Tint", anyOf: ["natural", "brass", "copper", "ebony", "ivory"])),
     ]
     let unit = S.Property(name: "units", description: "设计使用的长度单位", schema: S(name: "Units", anyOf: ["mm", "cm", "m"]))
-    if repair == "geometry" {
-      // A geometry-only retry has a single statement. Keep the code outside
-      // the materials array so the decoder need not repeat the entire assembly.
-      return try GenerationSchema(root: S(name: "Solid", properties: [unit] + columns), dependencies: [])
-    }
     let material = S(name: "ForgeMaterial", properties: columns)
     if repair == "materials" {
       return try GenerationSchema(root: S(name: "Finishes", properties: [
@@ -48,9 +43,12 @@ enum ForgeSchema {
     }
     let solids: [S.Property] = [
       unit,
-      .init(name: "materials", description: "每个部件独立写一行源码，按从下到上排列。所有参数写数字", schema: S(arrayOf: material, minimumElements: 1, maximumElements: repair == nil ? 7 : 1)),
+      .init(name: "materials", description: "每个部件独立写一行源码，按从下到上排列。所有参数写数字", schema: S(arrayOf: material, minimumElements: 1, maximumElements: 24)),
     ]
 
+    if repair == "geometry" {
+      return try GenerationSchema(root: S(name: "Assembly", properties: solids), dependencies: [])
+    }
     return try GenerationSchema(root: S(name: "Forge", properties: [
       .init(name: "title", schema: S(type: String.self)),
       .init(name: "click", description: "只看点击动作。点击转动 turn、点击亮灯 glow、点击抬起 lift、点击倾斜 tilt。未指定填 turn", schema: S(name: "Click", anyOf: ["turn", "lift", "tilt", "glow"])),
@@ -67,7 +65,6 @@ enum ForgeSchema {
     if repair == "rule" || repair == "materials" { return draft }
     guard let units = draft.removeValue(forKey: "units") as? String
     else { throw Invalid(reason: "模型缺少单位") }
-    if repair == "geometry" { draft = ["materials": [draft]] }
     guard var rows = draft["materials"] as? [[String: Any]]
     else { throw Invalid(reason: "模型未返回完整的造物草案") }
     var lines = ["units(\"\(units)\")"]
