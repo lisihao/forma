@@ -83,7 +83,6 @@ export async function loopbackModel() {
     res.end(
       JSON.stringify({
         choices: [{ message: { content: JSON.stringify(next) } }],
-        usage: { prompt_tokens: 413, completion_tokens: 586 },
       }),
     )
   })
