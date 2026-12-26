@@ -152,6 +152,8 @@ function add(g, b, material, expression, name) {
         weights[i * 4 + 1] = shoulderMix
       }
     }
+    // glTF pads unused influence lanes with joint 0 as well as weight 0.
+    for (let j = i * 4; j < i * 4 + 4; j++) if (weights[j] === 0) indices[j] = 0
     if (expression === 'eye') blink[i * 3 + 1] = (1.585 - y) * 0.94
     if (expression === 'mouth') aa[i * 3 + 1] = (y - 1.53) * 5
   }
@@ -195,6 +197,13 @@ for (let i = 0; i < cloth.count; i++) {
   cloth.setZ(i, cloth.getZ(i) * depth)
 }
 coat.computeVertexNormals()
+// The collapsed rings have a degenerate edge at the cut in the lathe.
+// Supply a cap normal on both sides of that seam.
+const coatNormals = coat.getAttribute('normal')
+for (let i = 0; i < cloth.count; i++) {
+  if (Math.hypot(cloth.getX(i), cloth.getZ(i)) < 1e-6)
+    coatNormals.setXYZ(i, 0, cloth.getY(i) < 1 ? -1 : 1, 0)
+}
 add(coat, spine, jacket, null, 'tailored coat')
 ellipsoid('stand collar', neck, [0, 1.425, 0], [0.075, 0.041, 0.067], jacket)
 ellipsoid('collar piping', neck, [0, 1.444, 0.003], [0.077, 0.009, 0.069], trim)
@@ -302,7 +311,7 @@ for (const group of groups.values()) {
   geometry.morphTargetsRelative = !!group[0].expression
   const mesh = new THREE.SkinnedMesh(geometry, group[0].material)
   mesh.name = 'Surface' + meshId++
-  root.add(mesh)
+  scene.add(mesh)
   mesh.bind(skeleton)
   if (group[0].expression) {
     mesh.morphTargetDictionary = { blink: 0, aa: 1 }
