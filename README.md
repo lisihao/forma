@@ -209,13 +209,13 @@ flowchart TB
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | TypeScript **768/768**（0 跳过）+ Rust **46/46** + Linux GitHub CI 全绿 + Pages `/forma/` **170 路径 0 404** | WebGL 性能、原生 Sculta 编译与触屏验收在本机 M4 完成 |
+| **自动化验证** | TypeScript **775/775**（0 跳过）+ Rust **46/46** + Linux GitHub CI 全绿 + Pages `/forma/` **170 路径 0 404** | WebGL 性能、原生 Sculta 编译与触屏验收在本机 M4 完成 |
 | **S0 插件与开源集成** | 6 大扩展口 + 10 内置插件 + 7 独立示范插件（专注表盘、深夜工坊、OpenAI 兼容、截图赋形、`@pixiv/three-vrm`、`Matsynth`、`Sculta`）；新增 6 类插件核心 272 文件 **0 改动** | 新增前端插件目前需写入 `plugins/index.ts` 并构建；现有 3 套世界均为 `desk` 桌面尺度 |
 | **Sculta 原生热造物** | 原生 `sculta v0.5.1` 编译摩卡壶（14 部件）**20.7 ms**、江南小亭（89 部件）**9.1 ms**；完整热替换中位数 **338.9 ms**；16 次热变体 + 8 次卸载 0 句柄增长 | 原生编译需本机安装 `sculta`（AI 可按声明自动装）；静态页与离线包展示已核验成品 |
 | **Matsynth 程序 PBR** | **88,577 字节** WASM 涵盖 27 种通体材质；7 种整批合成 `512²` **891 ms**、`1024²` **3,368 ms**（最高支持 `4096²`）；禁用释放全部 21 张纹理 | 计时不含 GPU 上传；极近距部分自然表面仍有程序感 |
 | **实时渲染与停帧** | 单屏稳态 **22–23 Draw Calls**，双方案同屏 **47 次**；桌面与竖屏模拟均约 **60 fps**；环视 **0 阴影更新**；静置 1.1s **0 rAF / 0 GL 绘制** | 手机指标来自 Chrome 390×844 触屏模拟，**实体 iOS/Android 真机帧率、Safari 内存与发热待实测** |
 | **实拍镜头 & 离线包** | Real-Camera ISP 将雨天饱和度中位从 `31.1%` 压至 `18.5%`，暗部转青；离线单文件（6.88–9.78 MB）断网 `file://` 回放 **0 HTTP / 0 模型请求 / 0 报错** | 林岚底层造型与内置示范 VRM 近看仍偏模型感；录音经自动解码验证，未经实体手机扬声器人工听审 |
-| **AI 造物与真人效率** | Apple 本机模型规则立法 **530 入 / 69 出 token**；截图 Vision 与 OpenAI 模型通道均经回环 mock 验证 | 真实 Vision 模型识别准确率尚未实测；**真人 2D vs 3D 对照样本仍为 0**；“一句话 AI 自动写 Sculta + 绑规则自修复”正在推进 |
+| **AI 造物与持续雕琢** | 一句话造物、局部持续雕琢（16 部件水密保留 + 3D 前后对比 + 一步撤销）、四维透明校验与多点意图反例拦截已跑通 | 面向 ≥ Qwen4-35B 的 OpenAI 兼容端点目前以回环 mock 验穿；真实 Vision 与高阶模型端到端创作待接真实端点实测 |
 
 ---
 
@@ -230,9 +230,9 @@ flowchart TB
 - [x] **S4 × S0 · Matsynth 88.5 KB WASM 无限缩放程序 PBR 材质管线**（[matsynth.md](docs/habitat/matsynth.md)）
 - [x] **AI 原生能力装配 + 原生 Sculta 0.5.1 水密造物与 338.9 ms 热注入管线**（[sculta-forge.md](docs/habitat/sculta-forge.md)）
 - [x] **S2 × S3 · 一句话 AI 驱动铁三角闭环（`Sculta-Pipe` + Matsynth PBR + 规则自修复热注入）**（[ai-forge.md](docs/habitat/ai-forge.md)）
+- [x] **AI 持续雕琢 + 四维意图校验 + S0 轻量解耦**（[ai-refine.md](docs/habitat/ai-refine.md)）
 
-### 进行中 & Backlog（[docs/BACKLOG.md](docs/BACKLOG.md)）
-- [ ] **进行中 · 持续雕琢与意图验证（面向 ≥ Qwen4-35B 兼容模型）**：支持用户接着对 AI 造出的物件做自然语言局部修改（如“灯座换旧木头、只让灯芯亮、保留原预算规则”），保留多部件造型不退化、补齐独立意图反例校验，并剪断宿主回流耦合。
+### Backlog（[docs/BACKLOG.md](docs/BACKLOG.md)）
 - [ ] **Backlog #1（S5 · 面向未来）· `mote` 密度场 3DGS / WebGPU 宏观开放世界插件**：将 [`3merillon/mote`](https://github.com/3merillon/mote) 代表的密度场 3DGS / WebGPU 宏观星球与开放地形能力纳入 `scale: 'world'` 可选世界插件，面向桌面与未来高算力移动端展示下一代空间应用天花板。
 - [ ] **Backlog #2（S6 × S7 · 对外引爆与真机补齐）· 终极 90 秒全能力实录 + 实体手机/真人验证**：重录涵盖「实拍镜头 + 表格/截图赋形 + VRM + Matsynth 88 KB 微距 + Sculta 热造物 + AI 造物闭环」的 90 秒标杆视频，补齐实体 iOS/Android 真机性能功耗实测与真人对照。
 
