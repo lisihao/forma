@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { extensionId } from '../../src/plugins/registry'
+import type { ModelExtension } from '../../src/plugins/types'
 import { compileExpression } from '../../src/engine/expression'
 import { materials } from '../material-matsynth/kernel'
 
@@ -154,7 +156,7 @@ export const limit = { attempts: 3, output: 1600, total: 16_000 } as const
 export const receiptSchema = z
   .strictObject({
     prompt: label(500),
-    provider: z.enum(['device', 'openai-compat']),
+    provider: extensionId,
     model: label(120),
     attempts: z.array(attemptSchema).min(1).max(limit.attempts),
     elapsedMs: duration,
@@ -190,12 +192,44 @@ const fields = z.strictObject({
   tasks: label(12),
 })
 export type WorkspaceLabels = z.infer<typeof fields>
-const request = z.strictObject({ prompt: label(500), workspace: fields })
-export const generateRequest = z.discriminatedUnion('provider', [
-  request.extend({ provider: z.literal('device') }),
-  request.extend({
-    provider: z.literal('openai-compat'),
-    settings: z.strictObject({
+// S0 already declares transport and settings. Keep discovery identical on
+// the client and server, regardless of the name of the installed provider.
+export function endpointModel(model: ModelExtension) {
+  return (
+    model.mode === 'remote' &&
+    ['baseUrl', 'model'].every((key) =>
+      model.settings?.some((field) => field.key === key && !field.secret),
+    )
+  )
+}
+export function forgeModels(models: readonly ModelExtension[]) {
+  return models
+    .filter((m) => m.mode !== 'offline')
+    .sort((a, b) => Number(endpointModel(b)) - Number(endpointModel(a)))
+}
+
+export const generateRequest = z.strictObject({
+  provider: extensionId,
+  prompt: label(500),
+  workspace: fields,
+  settings: z
+    .record(
+      z.string().min(1).max(120),
+      z
+        .string()
+        .max(2048)
+        .regex(/^[^\x00-\x1f\x7f]*$/),
+    )
+    .optional(),
+})
+export type GenerateRequest = z.infer<typeof generateRequest>
+
+export function validSettings(model: ModelExtension, settings: GenerateRequest['settings']) {
+  if (Object.keys(settings ?? {}).some((key) => !model.settings?.some((m) => m.key === key)))
+    return false
+  if (!endpointModel(model)) return true
+  return z
+    .object({
       baseUrl: label(512),
       model: label(120),
       apiKey: z
@@ -204,7 +238,6 @@ export const generateRequest = z.discriminatedUnion('provider', [
         .regex(/^[\x20-\x7e]*$/)
         .optional(),
       timeoutMs: z.string().max(6).optional(),
-    }),
-  }),
-])
-export type GenerateRequest = z.infer<typeof generateRequest>
+    })
+    .safeParse(settings).success
+}

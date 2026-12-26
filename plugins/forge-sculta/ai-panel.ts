@@ -2,7 +2,15 @@ import { plugins } from '../../src/plugins/runtime'
 import type { HabitatMeasure } from '../../src/composer/habitat'
 import type { WidgetEditorContext } from '../../src/plugins/types'
 import { generated, readBounded, type Config, type Library } from './artifact'
-import { generateRequest, verifyRule, type ForgeApp, type ForgeReceipt } from './proposal'
+import {
+  endpointModel,
+  forgeModels,
+  generateRequest,
+  validSettings,
+  verifyRule,
+  type ForgeApp,
+  type ForgeReceipt,
+} from './proposal'
 
 export const composer = `
   <div class="forge-title">
@@ -27,7 +35,7 @@ export const composer = `
 const actions = { lift: '升起', tilt: '倾斜', spin: '转动', glow: '亮灯', turn: '旋转 45°' }
 // Page-local, scoped to this plugin registration. Never retain a key, and
 // never serialize an endpoint to a project, storage, receipt or export.
-type Endpoint = { baseUrl: string; model: string; timeoutMs: string }
+type Endpoint = { provider: string; baseUrl: string; model: string; timeoutMs: string }
 const recent = new WeakMap<Library, Endpoint[]>()
 const color = { amber: '琥珀光', warm: '暖光', mint: '薄荷绿光', blue: '蓝光' }
 const step = {
@@ -150,14 +158,14 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
   const fields = new Map<string, HTMLInputElement>()
   // The live client owns the selected model lifetime. Inference itself uses
   // the same S0 provider on loopback so a local server never needs browser CORS.
-  const providers = plugins.models.list().filter((m) => m.id === 'device' || m.id === 'openai-compat')
+  const providers = forgeModels(plugins.models.list())
   function choices() {
     model.replaceChildren()
-    for (const provider of providers) model.add(new Option(provider.title, provider.id))
-    if (providers.some((p) => p.id === 'openai-compat')) {
-      for (const [i, entry] of (recent.get(library) ?? []).entries())
+    for (const provider of providers)
+      model.add(new Option(provider.title + (endpointModel(provider) ? '（推荐）' : ''), provider.id))
+    for (const [i, entry] of (recent.get(library) ?? []).entries())
+      if (providers.some((p) => p.id === entry.provider))
         model.add(new Option(entry.model + ' / ' + new URL(entry.baseUrl).host, 'recent-' + i))
-    }
   }
   choices()
   const preset = () =>
@@ -167,9 +175,13 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
     fields.clear()
     settings.replaceChildren()
     const entry = preset()
-    const provider = providers.find((p) => p.id === (entry ? 'openai-compat' : model.value))
+    const provider = providers.find((p) => p.id === (entry?.provider ?? model.value))
     connection.hidden = !provider?.settings?.length
     connection.open = !connection.hidden
+    if (provider && endpointModel(provider))
+      settings.append(
+        element('p', '推荐 Qwen4-35B 及以上。可接 Ollama、MLX 或 DeepSeek 的 OpenAI 兼容端点。'),
+      )
     for (const field of provider?.settings ?? []) {
       const label = element('label', field.title)
       const input = document.createElement('input')
@@ -199,13 +211,14 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
     const { unit, amount, surplus, over, tasks } = labels
     const request = generateRequest.safeParse({
       prompt: prompt.value.trim().replace(/[\r\n]+/g, ' '),
-      provider: preset() ? 'openai-compat' : model.value,
+      provider: preset()?.provider ?? model.value,
       workspace: { unit, amount, surplus, over, tasks },
       ...(fields.size
         ? { settings: Object.fromEntries([...fields].map(([k, v]) => [k, v.value.trim()])) }
         : {}),
     })
-    if (!request.success) {
+    const provider = providers.find((p) => p.id === request.data?.provider)
+    if (!request.success || !provider || !validSettings(provider, request.data.settings)) {
       if (fields.size) connection.open = true
       throw Error('请检查一句话需求、API 地址和模型名称。')
     }
@@ -241,19 +254,19 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
     if (
       receipt.prompt !== payload.prompt ||
       receipt.provider !== payload.provider ||
-      (payload.provider === 'openai-compat' && receipt.model !== payload.settings.model)
+      (endpointModel(provider) && receipt.model !== payload.settings?.model)
     )
       throw Error('造物回执与原请求不符')
     const review = await accept(result)
     signal.throwIfAborted()
-    if (payload.provider === 'openai-compat') {
+    if (endpointModel(provider) && payload.settings && URL.canParse(payload.settings.baseUrl)) {
       const { baseUrl, model: name, timeoutMs = '' } = payload.settings
       const old = recent.get(library) ?? []
       recent.set(
         library,
         [
-          { baseUrl, model: name, timeoutMs },
-          ...old.filter((x) => x.baseUrl !== baseUrl || x.model !== name),
+          { provider: provider.id, baseUrl, model: name, timeoutMs },
+          ...old.filter((x) => x.provider !== provider.id || x.baseUrl !== baseUrl || x.model !== name),
         ].slice(0, 4),
       )
       choices()

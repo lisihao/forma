@@ -27,7 +27,7 @@ export function forgePrompt(
   // Foundation Models already sees all 27 materials and action enums in
   // ForgeSchema. Keep its short-context grammar card free of a complete item.
   const card =
-    input.provider === 'device'
+    !input.settings
       ? `Design this new tabletop object in Sculta-Pipe: ${JSON.stringify(input.prompt)}
 Prefer ONE material row for a single turned solid. Draw a unique silhouette for this item. Field line is a SINGLE assignment in this syntax, invent the name and radii: shape = revolve([(0,0),(R,0),(r,h),(R,H),(0,H)],segs=32)
 Use concrete (radius,height) numbers. Start and end on the axis. All middle radii positive. For flat designs: name = box(width,depth,height,z0=bottom) or name = cyl(radius,height,z0=bottom). Z up, mm. Adjacent solids must touch without overlap. Write the name and = at the start of line. End line with ) and nothing after it. No trailing comma.

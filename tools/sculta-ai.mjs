@@ -17,6 +17,7 @@ function runtime() {
   // dev, production and tests, without shipping Node code in the web player.
   return (modules ??= Promise.all([
     tsImport('../src/plugins/plan.ts', import.meta.url),
+    tsImport('../src/plugins/catalog.ts', import.meta.url),
     tsImport('../plugins/forge-sculta/prompt.ts', import.meta.url),
     tsImport('../plugins/forge-sculta/proposal.ts', import.meta.url),
     tsImport('../plugins/forge-sculta/artifact.ts', import.meta.url),
@@ -93,14 +94,16 @@ export async function generateSculta(
   if (!request.success) throw reject(400, '请检查需求、模型配置与空间字段。')
   const input = request.data
   const { limit, instruction } = api
-  const settings = input.provider === 'openai-compat' ? input.settings : undefined
+  const { settings } = input
+  const provider = api.forgeModels(api.plugins.models.list()).find((m) => m.id === input.provider)
+  if (!provider || !api.validSettings(provider, settings)) throw reject(400, '请检查模型配置。')
   const attempts = []
   const start = clock()
   const receipt = () =>
     api.receiptSchema.parse({
       prompt: input.prompt,
       provider: input.provider,
-      model: settings?.model.trim() || 'Apple Foundation Models',
+      model: api.endpointModel(provider) ? settings.model.trim() : provider.title,
       attempts,
       elapsedMs: elapsed(start),
     })
@@ -186,7 +189,7 @@ export async function generateSculta(
         ['draft', 'materials', 'rule', 'preview'].includes(attempt.stage) ||
         (attempt.stage === 'geometry' && (error.status === 422 || !error.status))
       let nextScope
-      if (input.provider === 'device') {
+      if (provider.mode === 'device') {
         if (attempt.stage === 'rule') nextScope = 'rule'
         if (attempt.stage === 'geometry' || attempt.stage === 'materials')
           nextScope = validRule ? attempt.stage : 'assembly'
