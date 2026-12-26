@@ -3,6 +3,7 @@
 @import '@fontsource-variable/geist/index.css';
 @import '../table/tokens.css';
 @import './shape-dialog.css';
+@import '../../plugins/index.css';
 @import './portals.css';
 @import './tour.css';
 :root {

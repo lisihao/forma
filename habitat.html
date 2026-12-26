@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta
       name="description"
-      content="将表格变成可操作的三维空间，在同一张桌上安排预算、研发负载与库存。"
+      content="将截图和表格变成可操作的三维空间，在同一张桌上安排预算、研发负载与库存。"
     />
     <link rel="icon" href="./forma.svg" />
     <link rel="stylesheet" href="./src/habitat/habitat.css" />
@@ -72,8 +72,8 @@
             tabindex="0"
           ></canvas>
           <div id="loading" role="status">正在布置房间…</div>
-          <button type="button" id="shape-open" aria-haspopup="dialog" title="拖入或粘贴表格，一键赋形">
-            <span>表格</span>赋形
+          <button type="button" id="shape-open" aria-haspopup="dialog" title="从截图或表格赋形">
+            <span>截图或表格</span>赋形
           </button>
           <div class="room-tools">
             <button type="button" id="camera" aria-pressed="true">实拍镜头</button>
@@ -102,8 +102,8 @@
               <button type="button" id="enter" class="primary">进入空间</button>
             </div>
             <button type="button" id="shape">
-              <strong>拖入或粘贴表格，一键赋形</strong>
-              <span>支持 .csv、.tsv 和表格文本</span>
+              <strong>从截图或表格赋形</strong>
+              <span>拖入图片、CSV、TSV 或粘贴表格文本</span>
             </button>
             <div id="widget-panel"></div>
             <div id="summary"></div>

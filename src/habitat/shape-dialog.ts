@@ -7,7 +7,9 @@ import {
   type TableInferenceOptions,
 } from '../composer/table-inference'
 import { findImporter, inferImport, prepareImport } from '../plugins/import'
-import type { ImportInput } from '../plugins/types'
+import { plugins } from '../plugins/catalog'
+import type { Mount } from '../plugins/registry'
+import type { ImportInput, ImportReview } from '../plugins/types'
 import type { StudioSession } from '../composer/studio'
 
 const limit = 200_000
@@ -45,6 +47,11 @@ export function installShapeDialog(
       keyof Omit<TableInferenceOptions, 'unit' | 'threshold'>,
       HTMLSelectElement
     >()
+    const tabs = el('div', undefined, 'shape-tabs')
+    const table = el('div', undefined, 'shape-table')
+    const editor = el('div', undefined, 'shape-editor')
+    const interactive = plugins.importers.list().filter((x) => x.review)
+    let review: Mount<ImportReview> | undefined
     let result: HabitatSpec | undefined
     let source: ImportInput | undefined
     let fileRequest = 0
@@ -78,6 +85,7 @@ export function installShapeDialog(
         try {
           if (
             !result ||
+            (table.hidden && !review?.active) ||
             token !== generation ||
             !data.isConnected ||
             !modal.open ||
@@ -85,7 +93,7 @@ export function installShapeDialog(
             session.status !== 'idle' ||
             session.revision !== revision
           )
-            throw Error('空间已更改，请重新打开并核对表格')
+            throw Error('空间已更改，请重新打开并核对数据')
           const next = parseHabitat(result)
           const destination = fork() ? session.fork() : session
           const approval = previewHabitat(destination, destination.begin(), next)
@@ -121,11 +129,76 @@ export function installShapeDialog(
       draft.cancel()
       return spec
     }
-    const update = () => {
+    function clearPreview() {
       result = undefined
       confirm.disabled = true
       preview.replaceChildren()
       error.textContent = ''
+    }
+    // The review plugin gets its own input surface. Neither a File
+    // nor a model reply can bypass prepareImport or open a Studio turn here.
+    function showDraft(id: string, inference: unknown) {
+      clearPreview()
+      if (inference === undefined) return
+      const next = prepareImport(readHabitat(session.current), id, inference)
+      if (owner() !== session || session.status !== 'idle' || session.revision !== revision)
+        throw Error('空间已更改，请重新打开并核对数据')
+      result = preflight(next)
+      preview.append(
+        el('h3', '赋形预览'),
+        el('p', `${next.meta.title}：${next.ledger.length} 条记录，${next.tasks.length} 项待办。`),
+        el('p', `记录：${next.ledger.map((r) => r.name + ' ' + r.amount).join('、') || '无'}`),
+        el('p', `待办：${next.tasks.map((t) => t.name).join('、') || '无'}`),
+      )
+      confirm.disabled = false
+    }
+    function select(id: string) {
+      fileRequest++
+      review?.dispose()
+      review = undefined
+      clearPreview()
+      table.hidden = id !== 'table'
+      editor.hidden = !table.hidden
+      for (const tab of tabs.querySelectorAll('button'))
+        tab.setAttribute('aria-pressed', String(tab.dataset.importer === id))
+      modal.scrollTop = 0
+      if (!table.hidden) return update()
+      // Allocate a fresh root each time so listeners from old reviews cannot
+      // receive events from a later mount, even if a disposer fails.
+      const root = el('div')
+      editor.replaceChildren(root)
+      review = plugins.importers.mount(
+        id,
+        (importer, signal) => {
+          const live = () => !signal.aborted && token === generation && modal.open && root.isConnected
+          return importer.review!({
+            root,
+            signal,
+            offline: location.protocol === 'file:' || !!document.getElementById('portable'),
+            preview(value) {
+              if (!live()) return
+              try {
+                showDraft(id, value)
+              } catch (e) {
+                setError(e)
+              }
+            },
+            error(reason) {
+              if (!live()) return
+              if (reason) setError(reason)
+            },
+          })
+        },
+        () => {
+          root.remove()
+          clearPreview()
+        },
+      )
+      if (!review?.active) setError(plugins.errors.at(-1)?.message ?? '导入方式已停用')
+    }
+    const update = () => {
+      if (table.hidden) return
+      clearPreview()
       if (!data.value.trim() && !source?.bytes?.length) {
         headers = []
         options = {}
@@ -145,21 +218,7 @@ export function installShapeDialog(
           mapping.replaceChildren()
           selects.clear()
           fields.hidden = true
-          const inference = inferImport(id, input)
-          const next = prepareImport(readHabitat(session.current), id, inference)
-          if (owner() !== session || session.status !== 'idle' || session.revision !== revision)
-            throw Error('空间已更改，请重新打开并核对数据')
-          result = preflight(next)
-          preview.append(
-            el('h3', '赋形预览'),
-            el('p', `${next.meta.title}：${next.ledger.length} 条记录，${next.tasks.length} 项待办。`),
-            el(
-              'p',
-              `记录：${next.ledger.map((row) => `${row.name} ${row.amount}`).join('、') || '无'}`,
-            ),
-            el('p', `待办：${next.tasks.map((task) => task.name).join('、') || '无'}`),
-          )
-          confirm.disabled = false
+          showDraft(id, inferImport(id, input))
           return
         }
         if (source?.bytes) {
@@ -309,12 +368,33 @@ export function installShapeDialog(
       if (file.files && file.files.length > 1) {
         fileRequest++
         file.value = ''
-        setError('每次请仅导入一个表格')
+        if (table.hidden) select('table')
+        setError('每次请仅导入一个文件')
         return
       }
       const input = file.files?.[0]
       file.value = ''
       if (!input) return
+      // A review can claim a File by its metadata before any text decoding
+      // or table-size limit is applied. Other importers keep the byte path.
+      try {
+        const plugin = interactive.find(({ id }) =>
+          plugins.importers.invoke(
+            id,
+            (imp) => imp.accept({ text: '', mime: input.type, name: input.name }) === true,
+            'accept',
+          ),
+        )
+        if (plugin) {
+          select(plugin.id)
+          review?.call('file', (r) => r.file(input))
+          return
+        }
+      } catch (e) {
+        setError(e)
+        return
+      }
+      if (table.hidden) select('table')
       const request = ++fileRequest,
         before = data.value
       result = undefined
@@ -368,6 +448,8 @@ export function installShapeDialog(
     panel.ondrop = onDrop
     modal.addEventListener('close', function reset() {
       if (modal.open && data.isConnected) return
+      review?.dispose()
+      fileRequest++
       if (panel.ondrop === onDrop) {
         panel.ondragover = null
         panel.ondrop = null
@@ -383,13 +465,25 @@ export function installShapeDialog(
     tuning.append(label('阈值', threshold), label('单位', unit))
     const footer = el('div', undefined, 'shape-footer')
     footer.append(button('取消', close), confirm)
+    tabs.setAttribute('role', 'group')
+    tabs.setAttribute('aria-label', '选择赋形方式')
+    tabs.hidden = !interactive.length
+    for (const { id, title } of [{ id: 'table', title: '表格' }, ...interactive]) {
+      const tab = button(title, () => {
+        if (tab.getAttribute('aria-pressed') !== 'true') select(id)
+      })
+      tab.dataset.importer = id
+      tab.setAttribute('aria-pressed', String(id === 'table'))
+      tabs.append(tab)
+    }
+    editor.hidden = true
+    table.append(actions, data, fields, tuning)
     sheet(
-      '将表格赋形',
-      el('p', '粘贴或拖入带表头的数据。确认后替换当前数据和规则，可撤销。', 'shape-intro'),
-      actions,
-      data,
-      fields,
-      tuning,
+      '赋形到空间',
+      tabs,
+      el('p', '选择或拖入文件，也可粘贴表格。确认后替换当前数据和规则，可撤销。', 'shape-intro'),
+      table,
+      editor,
       error,
       preview,
       footer,

@@ -1,0 +1,7 @@
+{
+  "id": "importer-screenshot",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "title": "截图",
+  "description": "从图片的真实色彩提取氛围，并人工或通过视觉模型整理内容。"
+}

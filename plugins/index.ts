@@ -3,5 +3,6 @@
 import focusDial from './widget-focus-dial'
 import nightAtelier from './world-night-atelier'
 import openAICompat from './model-openai-compat'
+import screenshot from './importer-screenshot'
 
-export default [focusDial, nightAtelier, openAICompat]
+export default [focusDial, nightAtelier, openAICompat, screenshot]

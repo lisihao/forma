@@ -1,0 +1,231 @@
+#panel .shot-review {
+  display: grid;
+  gap: 10px;
+  color: var(--ink);
+}
+#panel .shot-review p {
+  margin: 3px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+#panel .shot-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#panel .shot-intro strong {
+  font-size: 15px;
+}
+#panel .shot-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  background: var(--surface, #e3ece5);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#panel .shot-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+#panel .shot-examples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#panel .shot-examples button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+}
+#panel .shot-examples button:hover {
+  border-color: var(--accent);
+}
+#panel .shot-examples img {
+  display: block;
+  width: 100%;
+  height: 130px;
+  object-fit: cover;
+  object-position: top;
+}
+#panel .shot-examples span {
+  display: block;
+  width: 100%;
+  padding: 6px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+  line-height: 1.3;
+}
+#panel .shot-examples small {
+  display: inline;
+  margin-left: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+}
+#panel .has-image .shot-examples img {
+  height: 36px;
+  object-position: center;
+}
+#panel .has-image .shot-examples span {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+#panel .has-image .shot-examples small {
+  display: none;
+}
+#panel .shot-review [data-shot-work]:not([hidden]) {
+  display: grid;
+  gap: 9px;
+}
+#panel .shot-review [hidden] {
+  display: none !important;
+}
+#panel .shot-analysis {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+#panel .shot-analysis img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+}
+#panel .shot-summary {
+  padding: 8px 10px;
+  background: var(--surface, #f2f5f2);
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+#panel .shot-selects,
+#panel .shot-config {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#panel .shot-review label:not(.shot-upload):not(.shot-check) {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+#panel .shot-review input:not([type='file']):not([type='checkbox']),
+#panel .shot-review select {
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+#panel .shot-review details {
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+#panel .shot-review summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+#panel .shot-editor[open] {
+  display: grid;
+  gap: 8px;
+}
+#panel .shot-review button:focus-visible,
+#panel .shot-review input:focus-visible,
+#panel .shot-review select:focus-visible,
+#panel .shot-upload:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#panel .shot-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+#panel .shot-section-head button,
+#panel .shot-row button,
+#panel .shot-vision button {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+}
+#panel .shot-vision button {
+  margin-top: 8px;
+}
+#panel .shot-review button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#panel .shot-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.4fr auto auto;
+  align-items: end;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#panel .shot-check {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  #panel .shot-intro p {
+    display: none;
+  }
+  #panel .shot-examples img {
+    height: 92px;
+  }
+  #panel .has-image .shot-examples img {
+    height: 28px;
+  }
+  #panel .shot-examples small {
+    display: none;
+  }
+  #panel .shot-analysis {
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 8px;
+  }
+  #panel .shot-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  #panel .shot-row label:first-child {
+    grid-column: 1/-1;
+  }
+  #panel .shot-config {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

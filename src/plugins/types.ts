@@ -105,7 +105,18 @@ export type ActorInstance = Instance<HabitatView> & {
 export type ActorExtension = Extension & ResourceOwner & { mount(ctx: ActorContext): ActorInstance }
 export type LensExtension = Extension & { mode: 0 | 1 | 2; barrel: number }
 export type ImportInput = { text: string; name?: string; mime?: string; bytes?: Uint8Array }
+export type ImportReviewContext<T> = {
+  root: HTMLElement
+  signal: AbortSignal
+  offline: boolean
+  /** undefined withdraws the current preview, including while a file is being read. */
+  preview(value: T | undefined): void
+  error(message: string): void
+}
+export type ImportReview = Disposable & { file(file: File): void }
 export type ImporterExtension<T = unknown> = Extension & {
+  /** Optional interactive input. Only the host can adopt the resulting preview. */
+  review?(context: ImportReviewContext<T>): ImportReview
   accept(input: ImportInput): boolean
   infer(input: ImportInput, options?: TableInferenceOptions): T
   shape(base: HabitatSpec, inference: T): unknown

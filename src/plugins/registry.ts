@@ -49,7 +49,12 @@ const contracts = {
     actions: z.record(extensionId, callable).optional(),
     bindings: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/), callable).optional(),
   }),
-  importers: common.extend({ accept: callable, infer: callable, shape: callable }),
+  importers: common.extend({
+    accept: callable,
+    infer: callable,
+    shape: callable,
+    review: callable.optional(),
+  }),
   models: common.extend({
     mode: z.enum(['offline', 'device', 'remote']),
     plan: callable,

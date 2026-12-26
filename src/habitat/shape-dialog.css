@@ -177,3 +177,28 @@
     padding-top: 8px;
   }
 }
+
+.shape-table {
+  display: contents;
+}
+.shape-editor {
+  min-width: 0;
+}
+.shape-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4px;
+  gap: 4px;
+  background: var(--pale);
+  border-radius: 8px;
+}
+.shape-tabs button {
+  flex: 1;
+  min-height: 42px;
+  justify-content: center;
+}
+#panel .shape-tabs button[aria-pressed='true'] {
+  color: var(--on-dark);
+  background: var(--dark);
+  font-weight: 600;
+}
