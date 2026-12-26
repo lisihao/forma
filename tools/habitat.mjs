@@ -26,6 +26,8 @@ async function input(name, sdk) {
   return JSON.parse(text)
 }
 const commands = [
+  'capabilities',
+  'install',
   'describe',
   'compile',
   'inspect',
@@ -42,7 +44,9 @@ const usage =
   commands.join('|') +
   '> [应用.json|表格.csv|-] [皮肤]\n' +
   'node tools/habitat.mjs create-plugin <widget|world|importer|model|lens|actor> <name>\n' +
-  'node tools/habitat.mjs check-plugin <dir>'
+  'node tools/habitat.mjs check-plugin <dir>\n' +
+  'node tools/habitat.mjs capabilities [--json]\n' +
+  'node tools/habitat.mjs install sculta'
 async function pack(sdk, session, skin) {
   const load = (p, encoding) => readFile(new URL('../dist/' + p, import.meta.url), encoding)
   const assets = await Promise.all(
@@ -55,6 +59,26 @@ async function pack(sdk, session, skin) {
   )
 }
 async function run([cmd, source, arg, ...extra]) {
+  if (cmd === '--help' && !source && !arg && !extra.length) return usage + '\n'
+  if (cmd === 'capabilities') {
+    if (arg || extra.length || (source && source !== '--json')) throw Error(usage)
+    const { probeCapabilities } = await import('./capabilities.mjs')
+    const results = await probeCapabilities()
+    return source === '--json'
+      ? results
+      : results
+          .map(
+            (r) =>
+              `${r.name}: ${r.status} | version: ${r.version ?? 'unknown'} | license: ${r.license} | path: ${r.path ?? 'none'}\n  ${r.next}`,
+          )
+          .join('\n') + '\n'
+  }
+  if (cmd === 'install') {
+    if (source !== 'sculta' || arg || extra.length)
+      throw Error('Usage: node tools/habitat.mjs install sculta')
+    const { installSculta } = await import('./capabilities.mjs')
+    return installSculta()
+  }
   if (cmd === 'create-plugin') {
     if (!source || !arg || extra.length) throw Error(usage)
     const { createPlugin } = await import('./plugin-create.mjs')

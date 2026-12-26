@@ -1,0 +1,114 @@
+{
+  "formatVersion": 1,
+  "capabilities": {
+    "sculta": {
+      "version": "0.5.1",
+      "license": "GPL-3.0",
+      "description": "Headless procedural 3D modeling",
+      "paths": ["FORMA_SCULTA", "~/.forma/bin/sculta", "PATH"],
+      "install": "node tools/habitat.mjs install sculta",
+      "platforms": {
+        "darwin-arm64": {
+          "archive": {
+            "name": "sculta-macos-aarch64.tar.gz",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-macos-aarch64.tar.gz",
+            "sha256": "2b716db7aa8a5c8d9ea62dedef3061edc72f3fa901c6db7712acef8a886c61db"
+          },
+          "checksum": {
+            "name": "sculta-macos-aarch64.sha256",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-macos-aarch64.sha256",
+            "sha256": "db5294325b31faeca204c43708a5a0f985f2d54270fd405c9365443a432681bc"
+          }
+        },
+        "darwin-x64": {
+          "archive": {
+            "name": "sculta-macos-x86_64.tar.gz",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-macos-x86_64.tar.gz",
+            "sha256": "d4dc8c96ecd2ee7f537faac6452457b242644ac4697608940a7555526304956e"
+          },
+          "checksum": {
+            "name": "sculta-macos-x86_64.sha256",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-macos-x86_64.sha256",
+            "sha256": "a82d0641d3b309d23304ef135d09f2f490bc9661fd28514177d1183cfc862342"
+          }
+        },
+        "linux-arm64": {
+          "archive": {
+            "name": "sculta-linux-aarch64-musl.tar.gz",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-linux-aarch64-musl.tar.gz",
+            "sha256": "0e2cc8826fbde80d574904ae45d0b5c75a0caa07cf60f386275ad9edf77e4a6f"
+          },
+          "checksum": {
+            "name": "sculta-linux-aarch64-musl.sha256",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-linux-aarch64-musl.sha256",
+            "sha256": "349290ac675fdef31f8dd994e22b1badac0eac8983e8fb9fa9ea419513fcbb27"
+          }
+        },
+        "linux-x64": {
+          "archive": {
+            "name": "sculta-linux-x86_64-musl.tar.gz",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-linux-x86_64-musl.tar.gz",
+            "sha256": "21dab1a66b001a521b266c1b82877d50501f5e684f0ff15185d5ae989104d10d"
+          },
+          "checksum": {
+            "name": "sculta-linux-x86_64-musl.sha256",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-linux-x86_64-musl.sha256",
+            "sha256": "281f880d5181239baed8ff9ccc0241885728ae54224d72aba7a4a32286a540a1"
+          }
+        },
+        "win32-x64": {
+          "archive": {
+            "name": "sculta-windows-x86_64.zip",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-windows-x86_64.zip",
+            "sha256": "34cb428eb7bfc8f0e9391e2efd12511395beeaa3183711d9cf2ead05947faf47"
+          },
+          "checksum": {
+            "name": "sculta-windows-x86_64.sha256",
+            "url": "https://github.com/wrong-nebula/sculta/releases/download/v0.5.1/sculta-windows-x86_64.sha256",
+            "sha256": "801e09d48234b4e18890d2a738bad6102c87b5aa96688656c12f548cd9d7263d"
+          }
+        }
+      },
+      "type": "executable"
+    },
+    "blender": {
+      "version": null,
+      "license": "GPL-3.0",
+      "description": "Cycles Metal 2K baking",
+      "paths": ["/Applications/Blender.app/Contents/MacOS/Blender", "PATH"],
+      "install": "Install Blender from https://www.blender.org/download/",
+      "type": "executable"
+    },
+    "matsynth": {
+      "version": "0.1.0",
+      "license": "MPL-2.0",
+      "description": "88.5 KB WASM + Sidecar",
+      "bytes": 88577,
+      "sha256": "eb48282eef2f229a73cf70abcb7d4ac6398704b850f71758913b3074247ac9f4",
+      "paths": ["public/plugins/material-matsynth/matsynth.wasm", "tools/matsynth-sidecar.mjs"],
+      "install": "Run npm run wasm:matsynth to build the WASM.",
+      "type": "wasm-sidecar"
+    },
+    "openai-compat": {
+      "version": null,
+      "license": "LicenseRef-MITNC-1.0",
+      "description": "Local/cloud LLM and Vision OpenAI-compatible adapters",
+      "paths": ["plugins/model-openai-compat/index.ts", "plugins/importer-screenshot/index.ts"],
+      "install": "Configure an endpoint and model in the relevant plugin.",
+      "type": "adapter",
+      "protocol": "openai-compatible",
+      "apiVersion": 1
+    },
+    "mote": {
+      "version": null,
+      "license": "MIT",
+      "description": "Reserved: scale: world, WebGPU macro world",
+      "paths": [],
+      "install": "Future integration; not available yet.",
+      "type": "roadmap",
+      "scale": "world",
+      "runtime": "WebGPU",
+      "stage": "roadmap"
+    }
+  }
+}
