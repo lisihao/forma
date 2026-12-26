@@ -11,7 +11,7 @@ import {
   openHabitat,
   saveHabitat,
 } from '../src/composer/habitat-session'
-import { createLibrary, readBounded, schema } from '../plugins/forge-sculta/artifact'
+import { carryApp, createLibrary, readBounded, schema } from '../plugins/forge-sculta/artifact'
 
 test('placement, turn, replacement, removal and rules join one reversible Studio session', () => {
   const { session, skin } = openHabitat(base)
@@ -91,4 +91,62 @@ test('a native response is validated and reopens from a bounded portable revisio
   assert.equal(copy.receipt.sha256.quad, sha256.quad)
   await assert.rejects(lib.inspect('v1.AAAA'))
   await assert.rejects(readBounded(new Blob(['too large']).stream(), 3), /容量/)
+})
+
+test('manual geometry recompile carries existing AI rule, click action and matching part finishes', async () => {
+  const path = 'public/plugins/forge-sculta/espresso-pot'
+  const { source, format, sha256, lint, ...data } = JSON.parse(await readFile(path + '.json', 'utf8'))
+  assert.equal(format, 1)
+  const lib = createLibrary(() => {
+    throw Error('unexpected resource')
+  })
+  const recompiled = await lib.compile(source, {
+    ...data,
+    lint: { ...lint, contacts: [], findings: [], warnings: [] },
+    glb: (await readFile(path + '.glb')).toString('base64'),
+    quad: (await readFile(path + '.quad.png')).toString('base64'),
+  })
+  const firstPart = recompiled.receipt.parts[0]
+  const carried = carryApp(recompiled, {
+    glb: '0'.repeat(64),
+    title: '定制摩卡壶',
+    materials: [{ part: firstPart, matter: 'pine', tint: 'ebony', emitter: true }],
+    rule: {
+      metric: 'over',
+      op: '>',
+      threshold: 0,
+      when: 'over > 0',
+      actions: ['glow', 'tilt'],
+      color: 'amber',
+      message: '预算超支，注意开支。',
+    },
+    click: 'lift',
+    receipt: {
+      prompt: '造一只摩卡壶',
+      provider: 'openai-compat',
+      model: 'test-model',
+      elapsedMs: 120,
+      attempts: [
+        {
+          stage: 'verified',
+          usage: { input: 100, output: 50 },
+          elapsedMs: 120,
+          modelMs: 100,
+          compileMs: 20,
+        },
+      ],
+    },
+  })
+  assert.ok(carried.app)
+  assert.equal(carried.app.glb, sha256.glb)
+  assert.equal(carried.app.rule.when, 'over > 0')
+  assert.equal(carried.app.rule.message, '预算超支，注意开支。')
+  assert.equal(carried.app.click, 'lift')
+  assert.equal(carried.app.materials.length, recompiled.receipt.parts.length)
+  assert.deepEqual(carried.app.materials.find((m) => m.part === firstPart), {
+    part: firstPart,
+    matter: 'pine',
+    tint: 'ebony',
+    emitter: true,
+  })
 })

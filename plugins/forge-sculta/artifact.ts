@@ -100,6 +100,23 @@ export function withApp(review: Review, app?: ForgeApp): Review {
   }
   return { ...review, app }
 }
+/** Preserve existing rule, click action, steward copy and matching part finishes
+ * when a user manually edits and recompiles Sculta-Pipe geometry. */
+export function carryApp(review: Review, app?: ForgeApp): Review {
+  if (!app) return review
+  const byPart = new Map(app.materials.map((m) => [m.part, m]))
+  const fallback = app.materials[0] ?? { matter: 'brushed' as const, tint: 'brass' as const }
+  const materials = review.receipt.parts.map((part) => {
+    const prev = byPart.get(part)
+    return prev ?? { part, matter: fallback.matter, tint: fallback.tint }
+  })
+  const parsed = applicationSchema.safeParse({
+    ...app,
+    glb: review.asset.digest,
+    materials,
+  })
+  return parsed.success ? withApp(review, parsed.data) : review
+}
 export const displayName = (design: string) => (isSample(design) ? names[design] : '本机作品')
 const isSample = (design: string): design is Sample => Object.hasOwn(names, design)
 

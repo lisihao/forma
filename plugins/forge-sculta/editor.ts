@@ -1,6 +1,7 @@
 import type { WidgetEditorContext, WidgetSelection } from '../../src/plugins/types'
 import { hasLocalBackend } from '../../src/site-url'
 import {
+  carryApp,
   displayName,
   names,
   samples,
@@ -253,7 +254,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       if (action !== 'compile') area.value = value.receipt.source
       if (area.value !== value.receipt.source) throw Error('源码已修改，请重新编译。')
       if (selected?.config.design === value.design) library.reviewed(value)
-      if (value.app) {
+      if (value.app && action !== 'compile') {
         ai.prompt.value = value.app.receipt.prompt
         base = { design: value.design, app: value.app }
       }
@@ -276,7 +277,9 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
   function recompile() {
     if (signal.aborted || !enabled || area.readOnly) return
     const source = area.value
-    void check((signal) => compile(source, signal, library), 'compile')
+    const activeApp =
+      (state.phase === 'review' ? state.value.app : undefined) ?? base?.app ?? selected?.config.app
+    void check(async (signal) => carryApp(await compile(source, signal, library), activeApp), 'compile')
   }
   let enabled = false
   void local(signal).then((available) => {
