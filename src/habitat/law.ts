@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { measureRule } from '../composer/measure-rule'
 import { el, button, byId, close, sheet, model, report, type Receipt } from '../studio/controls'
 import { previewLaw } from '../composer/habitat-session'
@@ -72,7 +73,7 @@ export function createLawDialog(refresh: () => void) {
           (!guided &&
             !document.getElementById('portable') &&
             (entry.mode !== 'device' ||
-              (location.protocol !== 'file:' &&
+              (hasLocalBackend() &&
                 ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)))),
       )
     for (const entry of available) choice.add(new Option(entry.title, entry.id))

@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { z } from 'zod'
 import { compileTool, parseTool, type Tool } from '../spatial/program'
 import { readToolIntent, reviewToolIntent } from '../spatial/tool-intent'
@@ -120,7 +121,7 @@ export function toolPanel(ui: UI, initial = '') {
   text.id = 'brief'
   const fixed = button('用规则解析', () => author(ui, text.value, 'rule'), 'action', 'CodeXml')
   const local = button('用本机模型生成', () => author(ui, text.value, 'model'), 'primary', 'Sparkles')
-  local.disabled = location.protocol === 'file:'
+  local.disabled = !hasLocalBackend()
   open(
     '为客厅做个工具',
     field('描述触发条件、计算和显示位置', text),
@@ -214,6 +215,7 @@ export async function author(ui: UI, prompt: string, source: 'rule' | 'model' | 
   try {
     let result: unknown
     if (source === 'model') {
+      if (!hasLocalBackend()) throw Error('本机服务不可用')
       const r = await fetch('/api/models/author', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

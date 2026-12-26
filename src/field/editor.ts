@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { CircleCheck, History, RefreshCw, Download } from 'lucide'
 import {
   bindStackPolicy,
@@ -242,7 +243,7 @@ export function createEditor(o: Options) {
     if (active || !o.canEdit()) return
     if (!input.trim()) throw Error('请先描述场地、格数、层数和装载规则')
     const prompt = prepareStackPrompt(input)
-    if (location.protocol === 'file:') {
+    if (!hasLocalBackend()) {
       present('打开本机模型', [
         el(
           'p',

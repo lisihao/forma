@@ -1,3 +1,4 @@
+import { siteResource } from '../site-url'
 import { plugins } from '../plugins/runtime'
 /** Only these developer-registered meshes can be loaded into a portable app.
  * Keep earlier revisions available to saved projects. */
@@ -128,7 +129,7 @@ export async function readWorldResource(path: string): Promise<Uint8Array> {
   }
   if (location.protocol !== 'http:' && location.protocol !== 'https:')
     throw Error('当前环境无法读取本机资源：' + path)
-  const response = await fetch(path, { redirect: 'error', credentials: 'same-origin' })
+  const response = await fetch(siteResource(path), { redirect: 'error', credentials: 'same-origin' })
   if (
     !response.ok ||
     response.redirected ||

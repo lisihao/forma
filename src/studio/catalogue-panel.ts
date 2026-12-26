@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import sampleHtml from '../../examples/products.html?raw'
 import { catalogueWorld, prepareCatalogue, type CatalogueChoice } from '../composer/catalogue-world'
 import { maxWorldItems } from '../composer/world-plan'
@@ -235,8 +236,8 @@ export function openCataloguePanel(
   budget.input.addEventListener('input', refresh)
   async function load(url: string, html?: string) {
     if (!live()) return
-    if (location.protocol === 'file:' && html === undefined) {
-      complain('离线文件不能读取网页。请粘贴页面 HTML，或使用示例商品。')
+    if (!hasLocalBackend() && html === undefined) {
+      complain('当前页面不能读取外部网页。请粘贴页面 HTML，或使用示例商品。')
       return
     }
     const loading: Stage = { kind: 'loading', controller: new AbortController() }

@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { readFurniture, type FurnitureItem } from './furniture-page'
 
 type ReadPage = (url: string, signal: AbortSignal) => Promise<{ url: string; html: string }>
@@ -21,6 +22,7 @@ type FurnitureResult = {
 }
 
 async function defaultRead(url: string, signal: AbortSignal): Promise<{ url: string; html: string }> {
+  if (!hasLocalBackend()) throw Error('本机服务不可用')
   const response = await fetch('/api/home/read', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { z } from 'zod'
 import { assetKeys, displayNames, editions, known } from '../catalogue/objects'
 import { layout, placement, rules, settingSchema, type Setting, type Side } from '../catalogue/world'
@@ -364,6 +365,7 @@ const receiptFields = z.object({
   draft: z.unknown().optional(),
 })
 export async function requestModel(mode: 'rule' | 'world', prompt: string, signal: AbortSignal) {
+  if (!hasLocalBackend()) throw Error('本机服务不可用')
   const r = await fetch('/api/forma/plan', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

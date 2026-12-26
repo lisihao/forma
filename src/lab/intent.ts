@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { z } from 'zod'
 import { indicator, type Pair, type TokenUsage, type Values } from '../modeling'
 
@@ -42,7 +43,7 @@ export const variables = [
 export function deviceBridge() {
   const totals: Receipt = { calls: 0, input: 0, output: 0, cached: 0, unknown: 0, elapsedMs: 0 }
   async function status() {
-    if (location.protocol === 'file:') return false
+    if (!hasLocalBackend()) return false
     try {
       const r = await fetch('/api/models/status', { signal: AbortSignal.timeout(6000) })
       return r.ok && (await r.json()).available === true
@@ -51,7 +52,7 @@ export function deviceBridge() {
     }
   }
   async function request(payload: object) {
-    if (location.protocol === 'file:') throw Error('离线文件不连接本机服务')
+    if (!hasLocalBackend()) throw Error('本机服务不可用')
     const start = performance.now()
     totals.calls++
     let used: TokenUsage | undefined

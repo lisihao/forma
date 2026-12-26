@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { calibrate, pixelsOf, type Calibration } from '../spatial/interior'
 import { sourceCoverage } from '../spatial/source-coverage'
 import { wallHint } from '../spatial/wall-hint'
@@ -158,7 +159,7 @@ export function sourcePanel(ui: UI) {
       'choice',
     ),
   )
-  const site = location.protocol === 'file:'
+  const site = !hasLocalBackend()
   if (site) address.placeholder = 'https://example.org/products'
   open(
     '商品来源',

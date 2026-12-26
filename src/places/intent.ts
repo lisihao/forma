@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { z } from 'zod'
 import { bytes, type Usage } from '../engine/runtime'
 import { embedded } from '../spatial/assets'
@@ -95,6 +96,7 @@ export const applePlanner: Planner = {
   async available() {
     if (
       embedded ||
+      !hasLocalBackend() ||
       typeof location === 'undefined' ||
       location.protocol !== 'http:' ||
       !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
@@ -108,6 +110,7 @@ export const applePlanner: Planner = {
     }
   },
   async plan(input, signal) {
+    if (!hasLocalBackend()) throw new PlanError('本机服务不可用')
     const r = await fetch('/api/places/plan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

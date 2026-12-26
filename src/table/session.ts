@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { createForma, type Place, type PlaceCommand, type World, type Fact } from '../places'
 import type { Ticket } from '../engine/runtime'
 import { bytes } from '../engine/runtime'
@@ -185,7 +186,7 @@ export class Desk {
   }
   async start() {
     const signal = this.lifetime.signal
-    if (!embedded)
+    if (!embedded && hasLocalBackend())
       void fetch('/api/forma/status', { signal })
         .then((r) => (r.ok ? r.json() : null))
         .then((s) => {

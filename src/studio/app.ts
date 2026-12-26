@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import {
   ArrowUp,
   ChevronDown,
@@ -1795,7 +1796,7 @@ function init() {
         projectPart: view.stage.projectPart,
       }),
     })
-  if (!embedded && location.protocol !== 'file:' && !q.has('offline'))
+  if (!embedded && hasLocalBackend() && !q.has('offline'))
     fetch('/api/models/status', { signal: AbortSignal.timeout(4000) })
       .then(
         async (r) =>

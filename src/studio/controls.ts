@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { createElement as draw, type IconNode, X } from 'lucide'
 import { z } from 'zod'
 import type { Project } from '../composer/application'
@@ -153,6 +154,7 @@ export async function model(
   options?: { id: string; label: string }[],
 ) {
   const start = performance.now()
+  if (!hasLocalBackend()) throw Error('本机服务不可用')
   const reply = await fetch('/api/models/author', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

@@ -1,3 +1,4 @@
+import { hasLocalBackend } from '../site-url'
 import { type UI, cm, clamp, round } from './context'
 import { author, ledger, toolPanel } from './author'
 import { basket, showDetails } from './catalogue'
@@ -395,7 +396,7 @@ export function request(ui: UI, raw: string) {
     return
   }
   if (/每次|保存在|记住|变化时|移动后|如果|做.{0,5}工具/.test(text)) {
-    if (location.protocol === 'file:') return author(ui, text, 'rule')
+    if (!hasLocalBackend()) return author(ui, text, 'rule')
     return author(ui, text, 'model')
   }
   if (/下单|支付|付款|删除|清空|购买/.test(text)) throw Error('这个原型只支持本机试摆与购物篮')
