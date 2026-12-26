@@ -29,6 +29,11 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Verify screenshot and VRM plugin contracts
+        run: |
+          node tools/habitat.mjs check-plugin plugins/importer-screenshot
+          node tools/habitat.mjs check-plugin plugins/actor-vrm
+
       - name: TypeScript unit tests
         run: npm test
 
