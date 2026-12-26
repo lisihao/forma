@@ -1,0 +1,185 @@
+/* Hallmark · app component · custom Forma · signature: reviewed quad beside the live casting · v2.0.0 */
+/* Keep the casting on the desk visible throughout editing and confirmation. */
+.forge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 18px;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.forge-title,
+.forge-source,
+.forge-actions,
+.forge-measures dl div,
+.forge li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.forge h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.forge button {
+  min-height: 38px;
+  padding-inline: 10px;
+  font-size: var(--small);
+}
+.forge :is(button, textarea, summary):focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: 2px;
+}
+.forge-designs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  background: var(--pale);
+  border-radius: var(--round);
+}
+.forge-designs button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--accent);
+  font-weight: 620;
+}
+.forge-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(116px, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.forge button[data-forge='quad'] {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  background: var(--code-bg);
+  cursor: zoom-in;
+  overflow: clip;
+}
+.forge img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.forge-measures {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.forge-measures dl {
+  font-size: var(--small);
+  line-height: 1.8;
+}
+.forge-measures dt {
+  color: var(--muted);
+}
+.forge-measures button,
+.forge-install button,
+.forge-source button,
+.forge-actions button:not(.primary) {
+  color: var(--accent);
+  border: 1px solid var(--rule);
+}
+.forge-source label {
+  font-weight: 580;
+  margin-right: auto;
+}
+.forge #forge-code {
+  font: 13px/1.6 var(--code);
+  min-height: 120px;
+  height: clamp(150px, 22dvh, 350px);
+  padding: 12px;
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  resize: vertical;
+  tab-size: 2;
+}
+.forge output,
+.forge-install p {
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.forge[data-phase='error'] output {
+  color: var(--error);
+  max-height: 100px;
+  overflow: auto;
+}
+.forge-actions {
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: 0;
+  padding-block: 6px;
+  background: var(--paper);
+  z-index: 1;
+}
+.forge-actions button {
+  min-height: 44px;
+}
+.forge-actions .primary {
+  flex: 1;
+  transition: transform var(--trans);
+}
+.forge-actions button:disabled,
+.forge button:disabled {
+  background: var(--pale);
+  color: var(--muted);
+  opacity: 1;
+}
+.forge-install {
+  display: grid;
+  gap: 8px;
+}
+.forge details {
+  border-top: 1px solid var(--rule);
+}
+.forge summary {
+  cursor: pointer;
+  line-height: 44px;
+  font-weight: 540;
+}
+.forge ol {
+  padding: 0;
+  margin: 8px 0;
+}
+.forge li {
+  padding-block: 7px;
+  border-bottom: 1px solid var(--rule);
+}
+.forge li span {
+  flex: none;
+}
+.forge li code {
+  background: none;
+  overflow-wrap: anywhere;
+}
+.forge dialog.forge-lightbox {
+  width: min(94%, 82dvh, 860px);
+  max-height: 96dvh;
+  padding: 14px 20px 20px;
+}
+.forge-lightbox img {
+  margin-block: 10px;
+  border-radius: 6px;
+}
+@media (max-width: 700px) {
+  .forge {
+    gap: 8px;
+    padding-top: 12px;
+  }
+  .forge button {
+    min-height: 44px;
+  }
+  .forge-review {
+    grid-template-columns: minmax(0, 1fr) minmax(126px, 1fr);
+  }
+  .forge #forge-code {
+    height: 140px;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forge button {
+    transition: none;
+  }
+}

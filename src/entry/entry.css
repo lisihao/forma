@@ -72,6 +72,51 @@ a:focus-visible {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+.entry-nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 28px);
+}
+#agent-setup {
+  font: inherit;
+  font-size: 14px;
+  background: var(--featured);
+  color: var(--ink);
+  border: 0;
+  min-height: 44px;
+  border-radius: 6px;
+  padding-inline: 12px;
+  cursor: pointer;
+}
+#agent-setup:hover {
+  background: var(--hover);
+}
+#agent-setup:focus-visible,
+#setup-prompt:focus-visible {
+  outline: 3px solid var(--focus);
+}
+#setup-prompt {
+  width: 100%;
+  min-height: 110px;
+  font: inherit;
+}
+@media (max-width: 600px) {
+  .entry-nav a[href='#more'] {
+    display: none;
+  }
+  .entry-nav .navlink,
+  #agent-setup {
+    font-size: 13px;
+  }
+  #agent-setup {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 365px) {
+  .brand span {
+    display: none;
+  }
+}
 .opening {
   display: grid;
   grid-template-columns: 36% minmax(0, 64%);

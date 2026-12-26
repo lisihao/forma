@@ -252,8 +252,16 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const tree = createPersimmonTree(17, assets.bark)
   const daylight = { center: new V(), radius: 2 }
   let actor: Mount<ActorInstance> | undefined, actorId: string | undefined, actorFile: File | undefined
+  let subject: { id: string; owner: object } | undefined
   const widgets = [0, 1].map((i) =>
-    widgetSurface(stage, (id, action) => hooks.widget(id, action, branches() ? i : undefined)),
+    widgetSurface(
+      stage,
+      (id, action) => hooks.widget(id, action, branches() ? i : undefined),
+      (id) => {
+        if (subject?.id === id && !split) pose()
+      },
+      hooks.error,
+    ),
   )
   tree.group.position.set(4.34, -0.22, -1.51)
   scene.add(tree.group)
@@ -319,6 +327,16 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.32, 1.165, vertical), desk.top + 0.055, detail),
       desk.z - 0.12 + detail * 0.486,
     )
+    const center =
+      subject && !pane && subject.owner === hooks.owner()
+        ? widgets[0].centers().get('widget/' + subject.id)
+        : undefined
+    if (center) {
+      target.copy(center)
+      // On a phone with a bottom sheet the top strip belongs to room
+      // controls. Keep the subject below it while preserving its scale.
+      if (canvas.clientHeight < 390) target.y += 0.07
+    }
     const angle = Math.min(
       96,
       Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(0.537 / camera.aspect))),
@@ -338,6 +356,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       target.z + Math.cos(yaw) * across,
     )
     camera.zoom = zoom * (1 - 0.09 * (split ? 1 - Math.abs(split.position) : 0))
+    if (center) camera.zoom *= clamp(1.5 / camera.aspect, 1, 1.5)
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -589,6 +608,15 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       stage.watchCasters(root)
     } else actor?.call('update', (a) => a.update(structuredClone(next)))
     const primary = widgets[0].sync(pair?.views[0] ?? next, hooks.owner(pair ? 0 : undefined))
+    if (
+      subject &&
+      (pair ||
+        subject.owner !== hooks.owner() ||
+        !next.spec.widgets?.some((w) => w.id === subject?.id && plugins.widgets.get(w.type)))
+    ) {
+      subject = undefined
+      orbit(0, 0.335, 1)
+    }
     const secondary = pair ? widgets[1].sync(pair.views[1], hooks.owner(1)) : false
     if (!pair) {
       widgets[0].visible(true)
@@ -871,13 +899,24 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     metrics,
     coords,
     speak: animateSpeech,
-    orbit,
+    orbit(yaw: number, pitch: number, zoom: number) {
+      subject = undefined
+      orbit(yaw, pitch, zoom)
+    },
+    frameWidget(id: string) {
+      if (split) return
+      subject = { id, owner: hooks.owner() }
+      orbit(0.36, 0.29, 2.8)
+    },
     angle,
     travel,
     carry,
     stopDirection,
     finishSplit,
-    home: () => orbit(0, 0.335, 1),
+    home() {
+      subject = undefined
+      orbit(0, 0.335, 1)
+    },
     diagnostics: () => {
       const light = lightmap ? maps.get(lightmap) : undefined
       return {
@@ -893,6 +932,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
             : null,
         metrics: metrics(),
         coords: coords(),
+        widgets: widgets[0].diagnostics(),
         lens: !!stage.atmosphere,
         frame: selected().frame,
         portals: split && {

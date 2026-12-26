@@ -1,0 +1,7 @@
+{
+  "id": "forge-sculta",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "title": "Sculta 造物",
+  "description": "核对四视图和命名部件，确认后将作品放上桌。装配本机 Sculta 后可现场改写造型。"
+}

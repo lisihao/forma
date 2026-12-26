@@ -1,8 +1,11 @@
 import { defaultCamera } from '../spatial/camera-profile'
 import { plugins } from '../plugins/catalog'
 import { btn, button, byId, el, message } from '../studio/controls'
-import type { Port } from '../plugins/types'
-import type { HabitatView } from '../composer/habitat'
+import type { Instance, Port, WidgetSelection } from '../plugins/types'
+import type { Mount } from '../plugins/registry'
+import { widgetConfig, type HabitatView } from '../composer/habitat'
+import { editWidget } from '../composer/habitat-session'
+import type { StudioSession } from '../composer/studio'
 
 const names: Record<Port, string> = {
   worlds: '世界',
@@ -21,27 +24,120 @@ export function pluginPanel(
   addWidget: (type: string) => void,
   useActor: (id: string, source?: File | null) => Promise<void>,
   frame: (yaw: number, elevation: number, zoom: number) => void,
+  current: () => StudioSession,
+  focusWidget: (id: string) => void,
 ) {
   const tab = btn('plugins'),
     original = byId('inspect-data'),
-    panel = byId('plugin-list')
+    panel = byId('plugin-list'),
+    drawer = byId('widget-editor'),
+    shortcuts = byId('widget-editors')
+  let editor:
+    { type: string; owner: StudioSession; mount: Mount<Instance<WidgetSelection<unknown>>> } | undefined
   const tools = new Map<
     string,
     { root: HTMLElement; mount: { readonly active: boolean; dispose(): void } }
   >()
-  tab.onclick = () => {
-    panel.hidden = !panel.hidden
-    original.hidden = !panel.hidden
-    tab.setAttribute('aria-pressed', String(!panel.hidden))
-    tab.textContent = panel.hidden ? '插件' : '返回声明'
-    refresh()
-  }
-  function clear() {
+  function clearTools() {
     for (const { mount } of tools.values()) mount.dispose()
     tools.clear()
   }
+  function show(page: 'declaration' | 'list' | 'editor') {
+    if (page !== 'editor') {
+      editor?.mount.dispose()
+      editor = undefined
+    }
+    if (page !== 'list') clearTools()
+    drawer.hidden = page !== 'editor'
+    original.hidden = page !== 'declaration'
+    panel.hidden = page !== 'list'
+    tab.setAttribute('aria-pressed', String(!panel.hidden))
+    tab.textContent = panel.hidden ? '插件' : '返回声明'
+  }
+  function clear() {
+    if (editor) show('declaration')
+    clearTools()
+  }
+  tab.onclick = () => {
+    show(panel.hidden ? 'list' : 'declaration')
+    refresh()
+  }
+  function openEditor(type: string) {
+    if (editor?.type === type) {
+      show('declaration')
+      refresh()
+      return
+    }
+    if (!plugins.widgets.get(type)?.editor || current().status !== 'idle') return
+    clear()
+    const root = el('div')
+    const owner = current()
+    const mount = plugins.widgets.mount(
+      type,
+      (widget, signal) => {
+        const active = () =>
+          !signal.aborted &&
+          !drawer.inert &&
+          editor?.owner === owner &&
+          owner === current() &&
+          owner.status === 'idle'
+        return widget.editor!({
+          root,
+          signal,
+          commit(config) {
+            if (!active()) throw Error('当前编辑已失效，请重新打开')
+            editWidget(owner, type, config)
+            refresh()
+          },
+          frame() {
+            if (!active()) return
+            const item = latestView?.spec.widgets?.find((w) => w.type === type)
+            if (item) focusWidget(item.id)
+          },
+        })
+      },
+      () => root.remove(),
+    )
+    if (!mount) return
+    editor = { type, owner, mount }
+    drawer.replaceChildren(root)
+    drawer.scrollTop = 0
+    drawer.setAttribute('aria-label', plugins.widgets.get(type)!.title)
+    show('editor')
+    refresh()
+  }
+  let latestView: HabitatView | undefined
   function render(view: HabitatView, skin: string, ready: boolean, localName?: string) {
-    if (panel.hidden) return clear()
+    latestView = view
+    if (editor && (!editor.mount.active || editor.owner !== current())) show('declaration')
+    const editors = plugins.widgets.list().filter((w) => w.editor)
+    const links = editors.map((w) => w.id)
+    if (shortcuts.dataset.ids !== links.join(',')) {
+      shortcuts.dataset.ids = links.join(',')
+      shortcuts.hidden = !editors.length
+      shortcuts.replaceChildren(
+        ...editors.map((w) => {
+          const link = button(w.title, () => openEditor(w.id))
+          link.dataset.editor = w.id
+          link.setAttribute('aria-controls', 'widget-editor')
+          return link
+        }),
+      )
+    }
+    for (const link of shortcuts.querySelectorAll('button')) {
+      link.disabled = !ready
+      link.setAttribute('aria-pressed', String(link.dataset.editor === editor?.type))
+    }
+    if (editor) {
+      const w = view.spec.widgets?.find((w) => w.type === editor?.type)
+      drawer.inert = !ready
+      editor.mount.call('editor', (tool) =>
+        tool.update(w ? { id: w.id, config: widgetConfig(w) } : undefined),
+      )
+      if (editor.mount.active) return
+      show('list')
+    }
+    if (panel.hidden) return
     // A timer or transaction can refresh the inventory while the user is
     // editing. Reuse live tool mounts and preserve their uncommitted inputs.
     for (const [id, tool] of tools) if (!tool.mount.active) tools.delete(id)
@@ -150,7 +246,9 @@ export function pluginPanel(
           (view.spec.meta.camera ?? defaultCamera) !== feature.id
         )
           action = button('使用', () => useLens(feature.id))
-        if (
+        const editable = feature?.port === 'widgets' && plugins.widgets.get(feature.id)?.editor
+        if (editable) action = button('打开', () => openEditor(feature.id))
+        else if (
           !builtin &&
           plugin.enabled &&
           feature?.port === 'widgets' &&
@@ -159,7 +257,7 @@ export function pluginPanel(
           action = button('添加', () => addWidget(feature.id))
         if (action) {
           if (feature.port === 'widgets') {
-            action.title = '添加' + feature.title
+            action.title = (editable ? '打开' : '添加') + feature.title
             action.setAttribute('aria-label', action.title)
           }
           action.dataset.use = feature.id
@@ -225,5 +323,5 @@ export function pluginPanel(
         .querySelector<HTMLButtonElement>('[data-toggle="' + focus + '"]')
         ?.focus({ preventScroll: true })
   }
-  return { render, clear }
+  return { render, clear, openEditor }
 }

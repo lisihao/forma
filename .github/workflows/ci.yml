@@ -29,11 +29,13 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Verify screenshot, VRM and Matsynth plugin contracts
+      - name: Verify shipped plugins and pre-forged geometry without a native modeler
         run: |
           node tools/habitat.mjs check-plugin plugins/importer-screenshot
           node tools/habitat.mjs check-plugin plugins/actor-vrm
           node tools/habitat.mjs check-plugin plugins/material-matsynth
+          node tools/habitat.mjs check-plugin plugins/forge-sculta
+          node tools/sculta-examples.mjs --check
 
       - name: TypeScript unit tests with Chrome
         shell: bash

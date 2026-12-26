@@ -1,0 +1,231 @@
+import { z } from 'zod'
+import { readWorldResource } from '../../src/composer/world-resources'
+import { importGlb, type GlbAsset } from '../../src/spatial/glb'
+
+export const names = { 'espresso-pot': '黄铜摩卡壶', 'mini-pavilion': '江南小亭' }
+export type Sample = keyof typeof names
+export const samples = Object.keys(names) as Sample[]
+const path = (id: Sample, ext: string) => '/plugins/forge-sculta/' + id + ext
+export const resources = samples.flatMap((id) =>
+  ['.glb', '.json', '.quad.png'].map((ext) => path(id, ext)),
+)
+const bytes = new TextEncoder()
+const text = new TextDecoder('utf-8', { fatal: true })
+const hash = z.string().regex(/^[a-f0-9]{64}$/)
+const count = z.number().int().nonnegative()
+const vector = z.tuple([z.number(), z.number(), z.number()])
+const geometry = {
+  version: z.literal('0.5.1'),
+  watertight: z.literal(true),
+  parts: z.array(z.string().min(1).max(500)).min(1).max(220),
+  triangles: count.positive().max(500_000),
+  bounds: z.strictObject({ min: vector, max: vector }),
+  unit: z.enum(['m', 'cm', 'mm', 'um', 'in', 'ft']),
+  compileMs: z.number().nonnegative(),
+}
+const receiptSchema = z.strictObject({
+  ...geometry,
+  format: z.literal(1),
+  source: z.string().min(1).max(65536),
+  lint: z.strictObject({
+    clean: z.literal(true),
+    boolean_approximate: z.literal(false),
+    contacts: count,
+    findings: count,
+    warnings: count,
+  }),
+  sha256: z.strictObject({ source: hash, glb: hash, quad: hash }),
+})
+const native = z.strictObject({
+  ...geometry,
+  glb: z.string().min(1).max(22_369_624),
+  quad: z.string().min(1).max(5_592_408),
+  lint: z.object({
+    clean: z.literal(true),
+    boolean_approximate: z.literal(false),
+    contacts: z.array(z.unknown()),
+    findings: z.array(z.unknown()),
+    warnings: z.array(z.unknown()),
+  }),
+})
+// Live data is part of the immutable revision. It survives a detached fork,
+// undo and a second file:// export without a separate unbounded object store.
+const packed = z
+  .string()
+  .max(1_500_000)
+  .regex(/^v1\.[A-Za-z0-9+/]+={0,2}$/)
+export const schema = z.strictObject({
+  design: z.union([z.enum(samples), packed]).default('espresso-pot'),
+  turn: z.number().int().min(0).max(7).default(0),
+  position: z
+    .tuple([z.number().min(-1.2).max(1.2), z.number().min(-0.42).max(0.42)])
+    .default([-0.08, 0.28]),
+})
+export type Config = z.infer<typeof schema>
+export type Receipt = z.infer<typeof receiptSchema>
+export type Review = { design: string; receipt: Receipt; asset: GlbAsset; image: string }
+export const displayName = (design: string) => (isSample(design) ? names[design] : '本机作品')
+const isSample = (design: string): design is Sample => Object.hasOwn(names, design)
+
+function base64(input: Uint8Array) {
+  let binary = ''
+  for (let i = 0; i < input.length; i += 0x8000)
+    binary += String.fromCharCode(...input.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+function decode(value: string) {
+  const raw = atob(value)
+  const result = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i++) result[i] = raw.charCodeAt(i)
+  return result
+}
+async function sha(input: Uint8Array) {
+  const sum = await crypto.subtle.digest('SHA-256', new Uint8Array(input))
+  return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function checkedAsset(record: Receipt, glb: Uint8Array) {
+  const model = await importGlb(glb, { identityMode: 'file-only' })
+  const parts = model.parts.map((p) => p.name)
+  const triangles = model.parts
+    .flatMap((p) => p.primitives)
+    .reduce((sum, p) => sum + p.indices.length / 3, 0)
+  if (
+    model.source.generator !== 'sculta-core 0.5.1' ||
+    model.digest !== record.sha256.glb ||
+    triangles !== record.triangles ||
+    parts.length !== record.parts.length ||
+    new Set(parts).size !== parts.length ||
+    new Set(record.parts).size !== parts.length ||
+    parts.some((name) => !record.parts.includes(name))
+  )
+    throw Error('GLB 与部件清单或摘要不一致')
+  // Sculta reports author-space XYZ (Z up). The GLB is in metres, Y up.
+  const { min, max } = record.bounds
+  const k = { m: 1, cm: 0.01, mm: 0.001, um: 1e-6, in: 0.0254, ft: 0.3048 }[record.unit]
+  const expected = [min[0], min[2], -max[1], max[0], max[2], -min[1]]
+  const actual = [...model.source.bounds.min, ...model.source.bounds.max]
+  if (expected.some((x, i) => Math.abs(k * x - actual[i]) > 1e-5 * Math.max(1, Math.abs(actual[i]))))
+    throw Error('GLB 与原始包围盒不一致')
+  return model
+}
+async function review(
+  design: string,
+  record: Receipt,
+  asset: GlbAsset,
+  image: Uint8Array,
+): Promise<Review> {
+  if (
+    (await sha(image)) !== record.sha256.quad ||
+    (await sha(bytes.encode(record.source))) !== record.sha256.source
+  )
+    throw Error('四视图或源码与摘要不一致')
+  const header = new DataView(image.buffer, image.byteOffset, image.byteLength)
+  if (
+    image.length < 57 ||
+    header.getUint32(0) !== 0x89504e47 ||
+    header.getUint32(4) !== 0x0d0a1a0a ||
+    header.getUint32(16) !== 896 ||
+    header.getUint32(20) !== 896
+  )
+    throw Error('四视图不是有效的工作室预览')
+  return { design, receipt: record, asset, image: 'data:image/png;base64,' + base64(image) }
+}
+
+export async function readBounded(stream: ReadableStream<Uint8Array> | null, max: number) {
+  if (!stream) throw Error('造物数据为空')
+  const reader = stream.getReader()
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let length = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      length += value.length
+      if (length > max) {
+        await reader.cancel()
+        throw Error('作品超出容量，请简化几何')
+      }
+      chunks.push(new Uint8Array(value))
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer())
+}
+
+async function inspectNative(source: string, response: unknown, saved?: string): Promise<Review> {
+  const { glb, quad, lint, ...observation } = native.parse(response)
+  const data = decode(glb)
+  const image = decode(quad)
+  const record = receiptSchema.parse({
+    format: 1,
+    source,
+    ...observation,
+    sha256: { source: await sha(bytes.encode(source)), glb: await sha(data), quad: await sha(image) },
+    lint: {
+      clean: lint.clean,
+      boolean_approximate: lint.boolean_approximate,
+      contacts: lint.contacts.length,
+      findings: lint.findings.length,
+      warnings: lint.warnings.length,
+    },
+  })
+  const asset = await checkedAsset(record, data)
+  let design = saved
+  if (!design) {
+    const raw = new Blob([JSON.stringify({ source, response })])
+    const compressed = await readBounded(
+      raw.stream().pipeThrough(new CompressionStream('gzip')),
+      1_124_990,
+    )
+    design = packed.parse('v1.' + base64(compressed))
+  }
+  return review(design, record, asset, image)
+}
+
+type Read = typeof readWorldResource
+/** One retained review per active plugin, never a history of GPU objects. */
+export function createLibrary(read: Read = readWorldResource) {
+  let last: Review | undefined
+  const cached = new Map<Sample, Promise<{ receipt: Receipt; asset: GlbAsset }>>()
+  function builtin(id: Sample) {
+    if (!cached.has(id)) {
+      const load = Promise.all([read(path(id, '.json')), read(path(id, '.glb'))]).then(
+        async ([meta, mesh]) => {
+          const receipt = receiptSchema.parse(JSON.parse(text.decode(meta)))
+          return { receipt, asset: await checkedAsset(receipt, mesh) }
+        },
+      )
+      cached.set(id, load)
+      void load.catch(() => cached.delete(id))
+    }
+    return cached.get(id)!
+  }
+  async function inspect(design: string) {
+    if (last?.design === design) return last
+    if (isSample(design)) {
+      const [{ receipt, asset }, image] = await Promise.all([
+        builtin(design),
+        read(path(design, '.quad.png')),
+      ])
+      return review(design, receipt, asset, image)
+    }
+    const archive = decode(packed.parse(design).slice(3))
+    const stream = new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip'))
+    const raw = JSON.parse(text.decode(await readBounded(stream, 30_000_000)))
+    return inspectNative(raw.source, raw.response, design)
+  }
+  return {
+    inspect,
+    compile: (source: string, response: unknown) => inspectNative(source, response),
+    retain(value: Review) {
+      last = value
+    },
+    async model(design: string) {
+      if (last?.design === design) return last.asset
+      return isSample(design) ? (await builtin(design)).asset : (await inspect(design)).asset
+    },
+  }
+}
+export type Library = ReturnType<typeof createLibrary>

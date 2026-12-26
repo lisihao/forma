@@ -5,7 +5,7 @@ import type { Mount } from '../plugins/registry'
 import type { WidgetInstance } from '../plugins/types'
 
 type Surface =
-  | { scene: THREE.Scene; request(): void; watchCasters(root: THREE.Group): void }
+  | { scene: THREE.Scene; request(): void; watchCasters(root: THREE.Group): void; shadow?(): void }
   | { panel: HTMLElement }
 type Mounted = {
   type: string
@@ -19,6 +19,8 @@ type Mounted = {
 export function widgetSurface(
   target: Surface,
   dispatch: (id: string, action: string) => boolean | void,
+  changedGeometry?: (id: string) => void,
+  report?: (message: string) => void,
 ) {
   const mounted = new Map<string, Mounted>()
   let owner: object | undefined
@@ -66,6 +68,16 @@ export function widgetSurface(
               request() {
                 if (!signal.aborted && 'scene' in target) target.request()
               },
+              geometryChanged() {
+                if (signal.aborted || owner !== current || !group || !('scene' in target)) return
+                target.watchCasters(group)
+                target.shadow?.()
+                changedGeometry?.(w.id)
+                target.request()
+              },
+              error(message: string) {
+                if (!signal.aborted && owner === current) report?.(message)
+              },
             }
             if ('scene' in target && group) {
               target.scene.add(group)
@@ -106,6 +118,14 @@ export function widgetSurface(
     capture(id: string) {
       const lease = mounted.get(id)?.instance
       return () => !!lease?.active && mounted.get(id)?.instance === lease
+    },
+    diagnostics() {
+      return Object.fromEntries(
+        [...mounted].map(([id, { instance }]) => [
+          id,
+          instance.call('diagnostics', (widget) => widget.diagnostics?.()),
+        ]),
+      )
     },
     pick(ray: THREE.Raycaster) {
       for (const [id, { instance }] of mounted) {

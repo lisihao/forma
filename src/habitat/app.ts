@@ -81,7 +81,6 @@ function embeddedTemplate() {
   return '<!doctype html>\n' + root.outerHTML
 }
 const offline = embedded ? embeddedTemplate() : undefined
-const initial = openHabitat(embedded ? JSON.parse(embedded.textContent ?? 'null') : personal)
 const examples = [
   personal,
   studio,
@@ -89,6 +88,13 @@ const examples = [
   cafe,
   ...optionalExamples.filter((spec) => habitatSchema.safeParse(spec).success),
 ]
+// A reviewed widget editor can link directly to its optional example. Hash
+// input never imports code or displaces an embedded application.
+const entry =
+  !embedded && plugins.widgets.get(location.hash.slice(1))?.editor ? location.hash.slice(1) : undefined
+const example =
+  entry && examples.find((s) => 'widgets' in s && s.widgets?.some((w) => w.type === entry))
+const initial = openHabitat(embedded ? JSON.parse(embedded.textContent ?? 'null') : example || personal)
 const tabs = ['domain', 'example', 'sprint', 'cafe']
 const initialMeta = readHabitat(initial.session.current).spec.meta
 const slot = examples.findIndex((e) => e.meta.id === initialMeta.id)
@@ -221,6 +227,11 @@ const inventory = pluginPanel(
   (yaw, elevation, zoom) => {
     if (mode !== 'space') showMode('space')
     stage?.orbit(yaw, elevation, zoom)
+  },
+  current,
+  (id) => {
+    if (mode !== 'space') showMode('space')
+    stage?.frameWidget(id)
   },
 )
 const inspector = createInspector(current, refresh, () => stage?.metrics())
@@ -486,9 +497,11 @@ function refresh(adopted?: number) {
         /* The registry displays the isolated error. */
       }
     }
-    summary.push(el('span', '已完成 ' + facts.completed + ' / ' + facts.totalTasks))
+    if (facts.totalTasks)
+      summary.push(el('span', '已完成 ' + facts.completed + ' / ' + facts.totalTasks))
   }
-  summary.push(el('span', labels.tasks + ' ' + facts.pending))
+  if (!widgetOnly(spec) || facts.totalTasks)
+    summary.push(el('span', labels.tasks + ' ' + facts.pending))
   byId('numbers').replaceChildren(...summary)
   audioScene()
   renderFutures()
@@ -858,6 +871,11 @@ async function start() {
     },
   })
   refresh()
+  const solo =
+    view.spec.widgets?.length === 1 && !view.spec.ledger.length && !view.spec.tasks.length
+      ? view.spec.widgets[0]
+      : undefined
+  if (solo && plugins.widgets.get(solo.type)?.editor) stage.frameWidget(solo.id)
   if (new URLSearchParams(location.search).has('diagnostics')) {
     Object.defineProperty(window, '__habitat', {
       get: () => {
@@ -892,6 +910,10 @@ async function start() {
   // The static front door links to the same actions used inside Habitat.
   // Portable players always open the saved application without a tour or sheet.
   if (!embedded) {
+    if (entry) {
+      btn('inspect').click()
+      inventory.openEditor(entry)
+    }
     if (location.hash === '#tour') btn('tour').click()
     if (location.hash === '#shape') btn('shape').click()
     if (location.hash === '#plugins') {

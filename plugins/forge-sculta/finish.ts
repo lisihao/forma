@@ -1,0 +1,277 @@
+import * as THREE from 'three'
+import type { MountContext } from '../../src/plugins/types'
+import type { GlbAsset, GlbPrimitive } from '../../src/spatial/glb'
+import { contactFalloff } from '../../src/spatial/daylight'
+import { bindFinish, type FinishOptions } from '../material-matsynth/finish'
+import type { Matter } from '../material-matsynth/kernel'
+
+type Finish = {
+  label: string
+  matter: Matter
+  color: number
+  metalness: number
+  roughness: number
+  relief: number
+}
+const finishes: Record<string, Finish> = {
+  brass: {
+    label: '拉丝黄铜',
+    matter: 'brushed_steel',
+    color: 0xffd486,
+    metalness: 0.78,
+    roughness: 1.12,
+    relief: 6.5,
+  },
+  walnut: {
+    label: '胡桃木',
+    matter: 'oak',
+    color: 0xb88460,
+    metalness: 0,
+    roughness: 0.88,
+    relief: 2.1,
+  },
+  porcelain: {
+    label: '青瓷',
+    matter: 'porcelain',
+    color: 0xb0d4cc,
+    metalness: 0,
+    roughness: 0.82,
+    relief: 0.12,
+  },
+  granite: {
+    label: '花岗岩',
+    matter: 'granite',
+    color: 0xbab9b6,
+    metalness: 0,
+    roughness: 1.35,
+    relief: 1.2,
+  },
+  steel: {
+    label: '拉丝钢',
+    matter: 'brushed_steel',
+    color: 0xb9bfc0,
+    metalness: 0.9,
+    roughness: 0.38,
+    relief: 0.4,
+  },
+  slate: {
+    label: '黛色釉瓦',
+    matter: 'porcelain',
+    color: 0x466167,
+    metalness: 0.02,
+    roughness: 2.7,
+    relief: 0.7,
+  },
+  opal: {
+    label: '暖瓷',
+    matter: 'porcelain',
+    color: 0xffdaa1,
+    metalness: 0,
+    roughness: 1.55,
+    relief: 0.22,
+  },
+  dark: {
+    label: '青灰金属',
+    matter: 'mill_steel',
+    color: 0x547879,
+    metalness: 0.26,
+    roughness: 1.25,
+    relief: 0.8,
+  },
+}
+
+export function finishFor(name: string): Finish {
+  const normalized = name.toLowerCase()
+  if (/^(dark_roof|slate|roof_tile)/.test(normalized)) return finishes.slate
+  if (/^porcelain_(lantern|lamp|light)/.test(normalized)) return finishes.opal
+  const prefix = Object.keys(finishes).find((key) => normalized.startsWith(key + '_'))
+  if (prefix) return finishes[prefix]
+  if (/wood|timber|handle/.test(normalized)) return finishes.walnut
+  if (/ceramic|glaze|cup/.test(normalized)) return finishes.porcelain
+  if (/stone|base/.test(normalized)) return finishes.granite
+  if (/brass|gold/.test(normalized)) return finishes.brass
+  if (/black|dark/.test(normalized)) return finishes.dark
+  return finishes.steel
+}
+
+// Project each triangle along its dominant face normal. Split indexed vertices so
+// adjoining faces can have independent charts without changing their normals.
+function geometryFor(primitive: GlbPrimitive, scale: number) {
+  const geometry = new THREE.BufferGeometry()
+  if (primitive.uvs) {
+    geometry.setAttribute('position', new THREE.BufferAttribute(primitive.positions.slice(), 3))
+    geometry.setAttribute('normal', new THREE.BufferAttribute(primitive.normals.slice(), 3))
+    geometry.setAttribute('uv', new THREE.BufferAttribute(primitive.uvs.slice(), 2))
+    geometry.setIndex(new THREE.BufferAttribute(primitive.indices.slice(), 1))
+    return geometry
+  }
+  const positions = new Float32Array(primitive.indices.length * 3)
+  const normals = new Float32Array(positions.length)
+  const uv = new Float32Array(primitive.indices.length * 2)
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3()
+  for (let i = 0; i < primitive.indices.length; i += 3) {
+    const indices = Array.from(primitive.indices.subarray(i, i + 3))
+    a.fromArray(primitive.positions, indices[0] * 3)
+    b.fromArray(primitive.positions, indices[1] * 3)
+    c.fromArray(primitive.positions, indices[2] * 3)
+    const normal = b.sub(a).cross(c.sub(a))
+    const x = Math.abs(normal.x),
+      y = Math.abs(normal.y),
+      z = Math.abs(normal.z)
+    for (let j = 0; j < 3; j++) {
+      const source = indices[j] * 3,
+        target = (i + j) * 3
+      positions.set(primitive.positions.subarray(source, source + 3), target)
+      normals.set(primitive.normals.subarray(source, source + 3), target)
+      const px = positions[target],
+        py = positions[target + 1],
+        pz = positions[target + 2]
+      const pair =
+        x >= y && x >= z
+          ? [normal.x >= 0 ? -pz : pz, py]
+          : y >= z
+            ? [px, normal.y >= 0 ? -pz : pz]
+            : [normal.z >= 0 ? px : -px, py]
+      uv.set(
+        pair.map((value) => (value * scale) / 0.1),
+        (i + j) * 2,
+      )
+    }
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  return geometry
+}
+
+// Amplify the measured belt grain in both albedo and microfacet roughness.
+// The worker still owns all three maps and their hot-disable fallback.
+const brushed: NonNullable<FinishOptions['overlay']> = (material, map) => {
+  material.map = map
+  material.customProgramCacheKey = () => 'sculta-satin-v2'
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+      #include <map_fragment>
+      float grain = clamp((sampledDiffuseColor.g - .545) * 7.2, -.26, .26);
+      diffuseColor.rgb *= 1.0 + grain;
+    `,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+      #include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor - grain * .36, .19, .52);
+    `,
+      )
+      // A narrow warm and a broad cool studio strip add readable reflections
+      // on flat facets. Both follow the perturbed normal as the viewer orbits.
+      .replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 ray = transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition), normal), viewMatrix);
+        float lobe = max(.0001, dot(ray, normalize(vec3(-.88, -.29, .38))));
+        float fill = max(.0001, dot(ray, normalize(vec3(.74, -.15, .65))));
+        float reflection = pow(lobe, 68.) * 1.15 + pow(fill, 8.) * .48;
+        outgoingLight += reflection * diffuseColor.rgb * (1.0 - .8 * roughnessFactor);
+        #include <opaque_fragment>
+      `,
+      )
+  }
+}
+
+export function buildObject(ctx: Pick<MountContext, 'request' | 'signal'>, asset: GlbAsset) {
+  const group = new THREE.Group()
+  group.name = 'Sculta object'
+  const bounds = asset.source.bounds
+  const extent = Math.max(...bounds.max.map((value, i) => value - bounds.min[i]))
+  if (!Number.isFinite(extent) || extent <= 0) throw Error('Invalid Sculta asset bounds')
+  const scale = 0.5 / extent
+  group.scale.setScalar(scale)
+  const footprint = new THREE.Box3()
+  const materials = new Map<Finish, THREE.MeshPhysicalMaterial>()
+  const geometries: THREE.BufferGeometry[] = []
+  const releases: (() => void)[] = []
+  let disposed = false
+  function dispose() {
+    if (disposed) return
+    disposed = true
+    for (const release of releases) release()
+    for (const geometry of geometries) geometry.dispose()
+    for (const material of materials.values()) material.dispose()
+    group.clear()
+  }
+  try {
+    for (const part of asset.parts) {
+      const finish = finishFor(part.name)
+      let material = materials.get(finish)
+      if (!material) {
+        material = new THREE.MeshPhysicalMaterial({
+          color: finish.color,
+          metalness: finish.metalness,
+          roughness: Math.min(0.54, finish.roughness),
+          envMapIntensity: finish.metalness > 0.7 ? 2.1 : 1,
+          clearcoat: finish === finishes.porcelain ? 0.25 : 0.03,
+          emissive: finish === finishes.opal ? 0xf69e44 : 0,
+          emissiveIntensity: 0.7,
+          clearcoatRoughness: 0.25,
+        })
+        material.name = finish.label
+        materials.set(finish, material)
+        const options: FinishOptions = {
+          color: finish.color,
+          metalness: finish.metalness,
+          roughness: finish.roughness,
+          relief: finish.relief,
+          ...(finish.matter === 'brushed_steel' ? { overlay: brushed } : {}),
+        }
+        releases.push(bindFinish(ctx, material, finish.matter, options))
+      }
+      for (const [index, primitive] of part.primitives.entries()) {
+        // Measure the lower silhouette, ignoring projecting handles and eaves.
+        const p = primitive.positions
+        for (let i = 0; i < p.length; i += 3)
+          if (p[i + 1] < extent * 0.07) footprint.expandByPoint(new THREE.Vector3(p[i], 0, p[i + 2]))
+        const geometry = geometryFor(primitive, scale)
+        geometries.push(geometry)
+        const mesh = new THREE.Mesh(geometry, material)
+        mesh.name = `${part.name} / ${index + 1}`
+        mesh.userData.partKey = part.key
+        mesh.castShadow = mesh.receiveShadow = true
+        group.add(mesh)
+      }
+    }
+    if (!footprint.isEmpty()) {
+      const size = footprint.getSize(new THREE.Vector3())
+      const shadow = contactFalloff()
+      const material = new THREE.MeshBasicMaterial({
+        color: 0x24140e,
+        map: shadow,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+      })
+      const shape = new THREE.PlaneGeometry(size.x * 2.2, size.z * 2.2)
+      const patch = new THREE.Mesh(shape, material)
+      patch.name = 'Contact shadow'
+      patch.raycast = () => {}
+      patch.position.copy(footprint.getCenter(new THREE.Vector3()))
+      patch.position.y = 0.001 / scale
+      patch.rotation.x = -Math.PI / 2
+      group.add(patch)
+      geometries.push(shape)
+      releases.push(() => {
+        shadow.dispose()
+        material.dispose()
+      })
+    }
+  } catch (error) {
+    dispose()
+    throw error
+  }
+  return { group, dispose }
+}

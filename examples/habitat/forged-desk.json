@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "id": "forged-desk",
+    "title": "桌上造物",
+    "skin": "night-atelier",
+    "camera": "handheld-real",
+    "budget": 1,
+    "measure": { "unit": "件", "amount": "陈列", "budget": "展位", "surplus": "空位", "over": "超出", "tasks": "待办" }
+  },
+  "ledger": [],
+  "tasks": [],
+  "character": {
+    "name": "林岚",
+    "role": "工坊主人",
+    "greeting": "点一下作品就能转动它。打开透视台里的「造物」，试试另一件。",
+    "lines": []
+  },
+  "widgets": [{ "id": "forge", "type": "forge", "config": { "design": "espresso-pot" } }],
+  "envBindings": [],
+  "portals": []
+}

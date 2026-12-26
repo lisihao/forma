@@ -44,6 +44,8 @@ function embedded(html, id) {
 const info = json(['describe']).value
 assert.equal(info.protocol, 'forma.habitat/1')
 assert.deepEqual(info.commands, [
+  'capabilities',
+  'install',
   'describe',
   'compile',
   'inspect',
@@ -61,7 +63,14 @@ assert.ok(info.skins.includes('jiangnan-study') && info.skins.includes('modern-s
 assert.ok(info.schema?.json)
 
 const cases = []
-for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day', 'focus-desk']) {
+for (const name of [
+  'personal-study',
+  'studio-ops',
+  'sprint-board',
+  'cafe-day',
+  'focus-desk',
+  'forged-desk',
+]) {
   const source = `examples/habitat/${name}.json`
   const raw = await readFile(resolve(root, source), 'utf8')
   const spec = JSON.parse(raw)
@@ -70,7 +79,10 @@ for (const name of ['personal-study', 'studio-ops', 'sprint-board', 'cafe-day', 
   const compiled = json(['compile', source]).value
   assert.equal(compiled.version, 1)
   assert.equal(compiled.definition.space, spec.meta.id)
-  assert.equal(compiled.definition.catalogue.length, spec.ledger.length + spec.tasks.length)
+  // An empty ledger with a single widget still has the neutral desk platform.
+  const items = spec.ledger.length + spec.tasks.length
+  assert.equal(compiled.definition.catalogue.length, items || 1)
+  if (!items) assert.equal(compiled.definition.catalogue[0].key, 'empty')
   assert.deepEqual(json(['compile', '-'], raw).value, compiled)
 
   const inspected = json(['inspect', source]).value

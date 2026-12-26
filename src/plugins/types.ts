@@ -30,6 +30,9 @@ export type WidgetContext = MountContext & {
   title: string
   finish?: { modern: boolean; scans?: { walnut: ImageBitmap; linen: ImageBitmap } }
   dispatch(action: string): boolean | void
+  /** Invalidate shadows only when async geometry or a caster pose changes. */
+  geometryChanged?(): void
+  error?(message: string): void
 }
 export type WidgetPanelContext = Omit<WidgetContext, 'root'> & { root: HTMLElement }
 export type WidgetState<T = unknown> = {
@@ -41,10 +44,21 @@ export type WidgetState<T = unknown> = {
 export type Instance<S> = Disposable & { update(state: S): void }
 export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   pick?(ray: THREE.Raycaster): string | undefined
+  diagnostics?(): unknown
+}
+export type WidgetSelection<T> = { id: string; config: T } | undefined
+export type WidgetEditorContext<T> = {
+  root: HTMLElement
+  signal: AbortSignal
+  /** Adopt exactly one validated edit. null removes the selected instance. */
+  commit(config: T | null): void
+  frame(): void
 }
 export type WidgetExtension<T = unknown> = Extension &
   ResourceOwner & {
     schema: ZodType<T>
+    /** A dedicated review surface can stage work before its first placement. */
+    editor?(context: WidgetEditorContext<T>): Instance<WidgetSelection<T>>
     /** Optional page-local tools, separate from the saved widget state. */
     inspector?(context: {
       root: HTMLElement

@@ -328,6 +328,13 @@ try {
       'native/StackSchema.swift',
       'native/HabitatSchema.swift',
       'tools/habitat.mjs',
+      'forma.capabilities.json',
+      'tools/capabilities.mjs',
+      'tools/capabilities.d.mts',
+      'tools/sculta-forge.mjs',
+      'tools/sculta-forge.d.mts',
+      'tools/sculta-examples.mjs',
+      'docs/agent-setup.md',
       'tools/plugin-create.mjs',
       'tools/habitat-author-check.mjs',
       'tools/habitat-plugins-check.mjs',
@@ -345,6 +352,9 @@ try {
         .map((name) => 'src/plugins/' + name),
       'plugins/index.ts',
       'plugins/index.css',
+      ...['artifact.ts', 'editor.ts', 'editor.css', 'finish.ts', 'setup.ts'].map(
+        (file) => 'plugins/forge-sculta/' + file,
+      ),
       'plugins/world-night-atelier/finishes.ts',
       ...['finish.ts', 'kernel.ts', 'library.ts', 'worker.ts', 'inspector.ts', 'inspector.css'].map(
         (file) => 'plugins/material-matsynth/' + file,
@@ -359,6 +369,7 @@ try {
       // outside the composition root must never be swept into a handout.
       ...[
         'material-matsynth',
+        'forge-sculta',
         'widget-focus-dial',
         'world-night-atelier',
         'model-openai-compat',
@@ -368,6 +379,10 @@ try {
         ['plugin.json', 'index.ts', 'selftest.test.ts'].map((file) => `plugins/${name}/${file}`),
       ),
       'examples/habitat/optional.ts',
+      'examples/habitat/forged-desk.json',
+      'examples/sculta/espresso-pot.sculta',
+      'examples/sculta/mini-pavilion.sculta',
+      'examples/sculta/README.md',
       'examples/habitat/focus-desk.json',
       'examples/habitat/hello-world.json',
       'examples/habitat/personal-study.json',

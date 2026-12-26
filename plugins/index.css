@@ -1,3 +1,4 @@
 /* Optional UI contributions, bundled into both Habitat players. */
 @import './importer-screenshot/review.css';
 @import './material-matsynth/inspector.css';
+@import './forge-sculta/editor.css';

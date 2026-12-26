@@ -143,11 +143,13 @@
       <aside id="inspector" aria-label="开发者透视台" hidden>
         <div class="row heading">
           <h2>开发者透视台</h2>
+          <div id="widget-editors" class="row" hidden></div>
           <button type="button" id="plugins" aria-controls="plugin-list" aria-pressed="false">
             插件
           </button>
           <button type="button" id="hide" aria-label="收起透视台" title="收起透视台"></button>
         </div>
+        <section class="inspect-body" id="widget-editor" hidden></section>
         <section class="inspect-body" id="plugin-list" aria-label="插件" hidden></section>
         <div class="inspect-body" id="inspect-data">
           <div class="row section-title">
@@ -203,7 +205,7 @@
             aria-label="应用声明 JSON"
             spellcheck="false"
             wrap="soft"
-            maxlength="200000"
+            maxlength="2000000"
           ></textarea>
           <div id="changes" role="status" hidden></div>
           <div class="row edits">

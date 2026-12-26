@@ -40,6 +40,28 @@ export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) =
   const review = previewHabitat(session, session.begin(), next)
   session.adopt(review)
 }
+/** Scope an editor to its own first instance. Existing IDs, titles and rule
+ * references survive replacement. Invalid changes fail before adoption. */
+export function editWidget(session: StudioSession, type: string, config: unknown) {
+  if (!plugins.widgets.get(type)?.editor) throw Error('控件编辑器不可用')
+  assertPlainData(config)
+  const next = z.json().parse(config)
+  editHabitat(session, (spec) => {
+    const widgets = (spec.widgets ??= [])
+    const index = widgets.findIndex((w) => w.type === type)
+    if (next === null) {
+      if (index < 0) throw Error('桌上没有这件物品')
+      widgets.splice(index, 1)
+      if (!widgets.length) delete spec.widgets
+    } else if (index >= 0) widgets[index].config = next
+    else {
+      const stem = type.replaceAll('-', '_').slice(0, 14)
+      let id = stem
+      for (let i = 2; widgets.some((w) => w.id === id); i++) id = stem + i
+      widgets.push({ type, id, config: next })
+    }
+  })
+}
 export function dispatchWidget(session: StudioSession, id: string, action: string, now = Date.now()) {
   if (!Number.isSafeInteger(now) || now < 0) throw Error('无效的控件时间')
   editHabitat(session, (spec) => {

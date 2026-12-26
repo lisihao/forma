@@ -487,6 +487,23 @@ textarea::placeholder {
 #inspector h2 {
   font-size: 17px;
 }
+#widget-editors {
+  margin-left: auto;
+  gap: 4px;
+}
+#widget-editors button {
+  padding-inline: 10px;
+  min-height: 44px;
+  color: var(--accent);
+}
+#widget-editor {
+  flex: 1;
+}
+@media (max-width: 380px) {
+  #inspector:has(#widget-editors:not([hidden])) > .heading h2 {
+    font-size: 14px;
+  }
+}
 .inspect-body {
   overflow: auto;
   padding: 0 24px 24px;

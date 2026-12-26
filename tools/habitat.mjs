@@ -133,6 +133,7 @@ async function run([cmd, source, arg, ...extra]) {
         'sprint-board',
         'cafe-day',
         'focus-desk',
+        'forged-desk',
       ].map((id) => 'examples/habitat/' + id + '.json'),
       skins: schema.skins,
       cameras: schema.cameras,
