@@ -154,7 +154,7 @@ export async function model(
   options?: { id: string; label: string }[],
 ) {
   const start = performance.now()
-  if (!hasLocalBackend()) throw Error('本机服务不可用')
+  if (typeof location !== 'undefined' && !hasLocalBackend()) throw Error('本机服务不可用')
   const reply = await fetch('/api/models/author', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
