@@ -55,9 +55,19 @@ jobs:
             exit 1
           }
           kill -0 "$vite_pid"
-          npm test | tee "$RUNNER_TEMP/forma-tests.log"
+          # Large TAP bursts from the browser suite can hit EAGAIN on the
+          # runner's stdout pipe. Keep the entire result in a regular file.
+          log="$RUNNER_TEMP/forma-tests.log"
+          result=0
+          npm test >"$log" 2>&1 || result=$?
+          if (( result != 0 )); then
+            grep -A 40 -E '^(not ok |✖)' "$log" || true
+            tail -n 100 "$log"
+            exit "$result"
+          fi
+          tail -n 12 "$log"
           # A missing browser or dist fixture must not silently reduce coverage.
-          grep -Eq '^(#|ℹ) skipped 0$' "$RUNNER_TEMP/forma-tests.log"
+          grep -Eq '^(#|ℹ) skipped 0$' "$log"
 
       - name: Rust renderer tests
         run: npm run test:render
