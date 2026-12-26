@@ -12,6 +12,10 @@
 
 [核心愿景](#为什么需要-forma) · [40 行声明与实拍引擎](#40-行声明一张任意表格造出实拍级-3d-应用) · [技术架构](#技术架构) · [实测进展](#当前实测进展与边界) · [路线图](#路线图) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
 
+**在线试玩（预留地址，首次部署后生效）**　[首页](https://lisihao.github.io/forma/) · [活体 3D 空间](https://lisihao.github.io/forma/habitat.html) · [90 秒剧场](https://lisihao.github.io/forma/habitat.html#tour) · [截图与表格赋形](https://lisihao.github.io/forma/habitat.html#shape) · [插件](https://lisihao.github.io/forma/habitat.html#plugins)
+
+先试「截图 → 个人消费账单」。核对 3 笔共 1,280 元，再点「赋形到空间」。打开「透视台 → 插件」切换 VRM 角色，点人物查看账目反馈，最后用「导出」保存可断网打开的 HTML。随包示例附作者编写的参考数据，全程无需 API 密钥。见 [A+B 实测、截图与发布条件](docs/habitat/ab.md)。
+
 ![同一间书房的实时双方案同屏对照：左屏留下相机雨天超支，右屏退回相机天晴结柿，支出相差 6,800 元](docs/habitat/phase4/portals.webp)
 
 **留下这台相机，还是退掉它？** 打开 `habitat.html`，点「90 秒全景演示」。进入双方案同屏对照后，拖动空白处可联动环视，把左边的相机木牌迁入右边实时合成新方案，看看铜秤、窗光和结余怎样一起变化，再选定生效并一步撤销。
@@ -106,10 +110,12 @@
 
 - **通用 `Forma Real-Camera ISP` 实拍镜头引擎**：内置 `"handheld-real"` / `"cinema"` / `"clean"` 预设，合并 1/4 分辨率窗口溢光（Glare）、按需异步测光 + 临界阻尼自动曝光（AE 滞后）、真实手机色调曲线、暗部青色天光偏移与微光学特征；**收敛静止后强制 0 rAF、0 重绘**，支持页面一键「标准 3D vs 实拍镜头」实时对比，并配套纯 Node 真照片量化尺子 [`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs)。
 - **任意 2D 表格一键「赋形」**：拖入或粘贴任意 UTF-8 CSV / TSV / Markdown 表格（哪怕是天文观测日志或仓库托盘清单），本地 0 token 确定性推断字段、单位与阈值，一键映射为可撤销 3D 空间；内置 **4 个账目与任务示例**（[个人月账](examples/habitat/personal-study.json) / [研发 Sprint 看板](examples/habitat/sprint-board.json) / [咖啡馆日营](examples/habitat/cafe-day.json) / [工作室季账](examples/habitat/studio-ops.json)），各自约 40 行声明，0 行渲染代码改动。
+- **[截图赋形](plugins/importer-screenshot/)**。选择或拖入 PNG、JPEG、WebP，本地分析主色、冷暖和明暗分布，推荐世界与镜头。自选图片的文字由你填写，也可明确选择兼容的视觉服务并发送原图。核对预览后一次提交，支持换世与撤销。
+- **[VRM 角色](plugins/actor-vrm/)**。用 `@pixiv/three-vrm` 加载随包原创角色或自己的本地 `.vrm`，在「透视台 → 插件」与林岚的 GNM 形象切换。呼吸、眨眼、说话结束后停帧。导出所选角色会把模型写入文件，分享前请核对授权。
 - **现实即代码（现场立规矩）**：对空间说「*月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子*」——Apple 本机小模型仅耗 **530 入 / 69 出 token**（也支持 0 token 离线规则），宿主用多组独立算例防幻觉验算后采纳（[apple.png](docs/habitat/phase2/apple.png)）；拖下木牌即刻放晴结柿，**后续所有操作 0 token**。
 - **Cycles Metal 离线烘焙 + 真实空间录音 + 一键换世**：可选隔离式 Blender 4.5.9 LTS Cycles Metal 子进程烘焙 2K UV2 天光与 24 cm 接触 AO（运行时零 `bpy` 依赖），纹理经 KTX2（UASTC + Zstd，实测 ASTC 4×4 / BC7 / ETC2 / RGBA8）与 meshopt 压缩，配 3 轨 CC0 实景 Opus 录音（上海雨声 / 杭州鸟鸣 / 林间风声）；「江南书房 ⇄ 现代画室」热切换业务快照 **0 字节差异**，连续 6 次换世无 WebGL 资源泄漏。
 - **同一画布里的两个未来**。桌面左右并排，[竖屏上下排列](docs/habitat/phase4/phone-portals.webp)。拖动空白处联动环视，拖动物件跨门同步，也可以点方向键。两侧分别试算，采纳时只提交一次，支持一步撤销。
-- **可接管的现场演示**。应用用 87 秒演示表格赋形、扫窗测光、离线立规矩、跨门采纳和换世。随时点击、拖动或按键接管。导出的独立 HTML 也带完整剧场，两份示例各约 6.88 MB，断网双击运行。
+- **可接管的现场演示**。应用用 87 秒演示表格赋形、扫窗测光、离线立规矩、跨门采纳和换世。随时点击、拖动或按键接管。导出的独立 HTML 也带完整剧场，Phase 4 的两份示例各约 6.88 MB，断网双击运行。
 - **开放插件**。用 [15 行声明](examples/habitat/focus-desk.json)把专注表盘装进深夜暖灯工坊。点表盘中央选时长，点外圈启停。打开「透视台 → 插件」，关掉表盘或工坊，再一键恢复。表格、三维和撤销共用同一笔事务。
 
 [插件开发指南 / Plugins](docs/plugins.md) · [S0 实测与截图](docs/habitat/s0.md) · [操作指南](docs/habitat.md) · [Phase 4 双门、剧场与复现步骤](docs/habitat/phase4.md) · [Phase 3 实拍镜头与表格赋形](docs/habitat/phase3.md) · [Phase 2 烘焙与压缩](docs/habitat/phase2.md)
@@ -159,7 +165,7 @@ flowchart TB
 ```
 
 ### 面向手机与生产环境的 5 条工程铁律
-1. **单画布 WebGL 2 + 按需 Real-Camera ISP**：静态几何合批 + 2K UV2 KTX2 硬件压缩（ASTC/BC7/ETC2）将稳态控制在 **22–23 Draw Calls**；阴影按脏标更新（纯环视新增阴影更新 **0 次**）；动态 AE 与动画收敛后彻底停帧（静置 1 秒新增 rAF 与 GL 绘制 **0 次**），为移动端低能耗铺路。
+1. **单画布 WebGL 2 + 按需 Real-Camera ISP**：静态几何合批 + 2K UV2 KTX2 硬件压缩（ASTC/BC7/ETC2）在 Phase 4 单屏场景实测 **22–23 次绘制**。装入额外模型后按场景重新测量；阴影按脏标更新（纯环视新增阴影更新 **0 次**）；动态 AE 与动画收敛后彻底停帧（静置 1 秒新增 rAF 与 GL 绘制 **0 次**），为移动端低能耗铺路。
 2. **宿主不信任 AI，算例与量纲兜底**：AI 永远只输出受限结构化草案，无权执行任意脚本或联网写外部服务；公式与规则必须通过全仓唯一的[有界表达式编译器](src/engine/expression.ts)与独立算例验算，预览确认后方能进入 `Workspace`。
 3. **资产、身份、承托与计价分离**：支持静态 glTF/GLB 导入（含线性空间 PBR 贴图与 `TEXCOORD_1` / Lightmap 槽位）、部件稳定身份与跨版本替换；拆下沙发靠垫或挪动物件不破坏商品归属与计价。
 4. **视觉皮肤与业务状态零耦合**：`WorldSkin` 仅保存在外层信封；实测「江南书房 ⇄ 现代画室」切换前后，6,188 字节 `Workspace` 业务快照逐字节差异为 **0**，连续 6 次离线换世无 WebGL 对象增长。
@@ -183,17 +189,17 @@ flowchart TB
 
 ## 当前实测进展与边界
 
-[S0 插件验收](docs/habitat/s0.md)和 [Phase 4 实测](docs/habitat/phase4.md)使用 Apple M4（16 GB）、macOS 27.2、Chrome 159 和 Node.js 24。历史测试与本次读数分开列出。
+[A+B 截图与 VRM 验收](docs/habitat/ab.md)、[S0 插件验收](docs/habitat/s0.md)和 [Phase 4 实测](docs/habitat/phase4.md)使用 Apple M4（16 GB）、macOS 27.2、Chrome 159 和 Node.js 24。历史测试与本次读数分开列出。
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | 本机 TypeScript **712/712**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。S0 离线文件已跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 使用 Linux 默认测试。WebGL、录制和触屏验收在本机完成 |
-| **插件生命周期** | 六个扩展口、三个独立插件、十个内置插件。反复停启表盘和工坊，预热后同状态下的 WebGL 句柄数一致，静置 1.1 秒无 rAF 和 GL 绘制 | 手机为 Chrome 触屏模拟。兼容模型用回环 mock 服务验收。三套世界都是桌面尺度 |
+| **自动化验证** | 本机 TypeScript **724/724**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。A+B 离线文件已跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 使用 Linux 默认测试。WebGL、录制和触屏验收在本机完成 |
+| **插件生命周期** | 六个扩展口、五个独立插件、十个内置插件。反复切换角色并停启 VRM，预热后同状态下的 WebGL 句柄数一致，静置 1.1 秒无 rAF 和 GL 绘制 | 手机为 Chrome 触屏模拟。视觉接口用回环 mock 服务验收，未测真实模型识别率。三套世界都是桌面尺度 |
 | **实时渲染与低开销** | Phase 4 双方案同屏完整场景 **47 次绘制**（单屏稳态 22–23 次）。桌面 / 竖屏模拟联动环视约 60 fps，GPU p50 为 6.94 / 7.63 ms，阴影更新 0 次。开启与关闭对照收敛后各静置 1.1 秒，rAF 与 GL 绘制均为 0 | 动态测光等会让实际每帧达到 45–51 次绘制。手机读数来自桌面 Chrome 模拟，实体机温升、续航与帧率待测 |
 | **实拍镜头 & 光影烘焙** | Blender 4.5.9 LTS Cycles Metal 2K UV2 烘焙 + Real-Camera ISP；雨天同机位饱和度中位 `31.1% → 18.5%`，暗部色偏由黄转青（`b* −1.12`），动态 AE 扫窗 `+1.28 → +0.45 EV` | 林岚底层造型仍为原 GNM 模型，近距特写可辨认 3D 风格；录音经自动解码验证，未经实体手机扬声器人工听审 |
 | **任意表格赋形与声明复用** | 支持拖入/粘贴任意 UTF-8 CSV / TSV / Markdown 表格（0 token 自动推断字段、单位与阈值并原子撤销）。4 份跨领域声明各 **40–41 行**，共用同一运行时。换世快照 **0 字节差异** | 暂不读取 `.xlsx` 工作簿或执行 Excel 公式。新造型可用 Widget 插件增加 |
 | **现场立规矩** | Phase 4 剧场以本地规则验算 3 组输入，0 模型调用、0 token。独立规则测试用时 3.55 ms 与 3.32 ms | 现场规则支持有限的条件和效果。[Apple 本机模型测试](docs/habitat/phase3.md) 沿用历史记录 |
-| **离线单文件** | Phase 4 带规则月账 6,883,482 字节，Sprint 看板 6,883,106 字节。KTX2 实测 ASTC / BC7 / ETC2 / RGBA8。离线 `file://` 回放 0 HTTP、0 模型请求、0 脚本错误 | 连续开关门及换世未观察到存活句柄增长。尚未测量低内存手机的 Safari 解析峰值 |
+| **离线单文件** | A+B 的 `With-VRM.html` 为 8,407,313 字节，含完整角色、账单数据、插件与剧场。KTX2 实测 ASTC / BC7 / ETC2 / RGBA8。离线 `file://` 回放 0 HTTP、0 模型请求、0 脚本错误 | 连续开关门及换世未观察到存活句柄增长。尚未测量低内存手机的 Safari 解析峰值 |
 | **2D vs 3D 效率** | 已跑通屏幕代理双视图对照并修正 3D 初始遮挡（6/48 → 0） | **真人用户对照样本目前为 0**，3D 在何种任务上效率领先 2D 仍需真人实证 |
 
 ---
@@ -205,13 +211,14 @@ flowchart TB
 - [x] **Phase 3 · 通用实拍镜头引擎 + 任意表格一键赋形 + 开发者透视台**：内置 `Forma Real-Camera ISP`（动态 AE 滞后、窗口溢光、手机色调曲线、微光学特征）、[`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 真照片尺子、任意 CSV/TSV/Markdown 表格 0-token 自动赋形、新增 Sprint 看板与咖啡馆日营 40 行声明示例、实时 GPU/体积/声明透视台。
 - [x] **Phase 4 · 双方案同屏对照、互动剧场与开发者极速上手**：同画布实时双方案联动环视、跨屏物件迁入合成新方案、原子采纳与撤销、87 秒可打断互动导览、88.87 秒生产浏览器实录、24 行 `hello-world.json`、`init` / `serve` / `pack` 一键预览与离线打包。
 - [x] **S0 · [开放插件与外部开源集成](docs/habitat/s0.md)**。Widget、World、Importer、Model、Lens、Actor 共用注册表和生命周期。提供多尺度声明、Sidecar 协议、单目录脚手架与自检。新增专注表盘、深夜暖灯工坊和 OpenAI 兼容模型。
-- [ ] **多模态泛化与真机/真人验证**：图片/2D App 截图一键赋形、可组合多形态 3D 应用生长（Component Scaling），并在实体 iOS、Android 设备上复测帧时间、发热与功耗，开展真人对照与在线可点体验站。
+- [x] **A+B · [静态试玩站与两个独立插件](docs/habitat/ab.md)**。完成 Pages 工作流、本地 `/forma/` 子路径验收、截图赋形和真实 `@pixiv/three-vrm` 角色集成。
+- [ ] **发布与真机验证**。首次部署后复核公网地址，在实体 iOS、Android 设备上测试帧时间、发热与功耗。继续验证真实视觉模型的识别质量、真人效率与多形态应用组合。
 
 ---
 
 ## 3 分钟上手
 
-需要 Node.js 22.14 或更高版本。
+需要 Node.js 22.14 或更高版本。A+B 合入默认分支前，在 `cd forma` 后执行 `git switch feat/pages-and-open-plugins`。
 
 ```sh
 git clone https://github.com/lisihao/forma.git
@@ -228,11 +235,14 @@ npm start -- --offline
 ```
 
 启动后打开以下入口（默认端口 `5350`，可用 `FORMA_PORT` 修改）：
+- **试玩首页**　`http://127.0.0.1:5350/`，原旧物店移到 `/table.html`
 - **活体数字故居（推荐首看）**：`http://127.0.0.1:5350/habitat.html`
 - **日光摄影棚与空间创作台**：`http://127.0.0.1:5350/studio.html?optics`
 - **自然语言生成客厅回放**：`http://127.0.0.1:5350/studio.html?world&fresh`
 - **室外货船与音乐节配载（2D/3D 同源）**：`http://127.0.0.1:5350/field.html?fresh`
 - **GLB 资产部件装配与版本换版**：`http://127.0.0.1:5350/objects.html`
+
+本机 SDK 服务限制外部连接。若要试用视觉端点，可使用 `npm run dev` 打印的开发地址，先确认服务允许该网页来源。详见[视觉配置与隐私说明](docs/plugins.md#截图赋形--screenshot-import)。
 
 ### 创建自己的 3D 应用
 
@@ -282,6 +292,9 @@ npm test                    # 核心单元测试（默认跳过需本机浏览�
 npm run test:render         # Rust 渲染器单元测试（46 项）
 npm run test:habitat        # 活体空间全流程浏览器 + CLI + 任意表格赋形 + 离线验收
 npm run test:habitat:plugins  # 插件切换、离线回放、触屏与回环模型服务，已包含在上项
+node tools/habitat.mjs check-plugin plugins/importer-screenshot
+node tools/habitat.mjs check-plugin plugins/actor-vrm
+node tools/pages-check.mjs  # 构建后运行，需本机 Chrome，覆盖 /forma/ 与断网回放
 node tools/habitat-author-check.mjs  # 在临时副本里验证六种新插件均无需修改核心
 npm run test:habitat:audio  # 3 轨 CC0 Opus 空间音频解码与启停竞态验收
 npm run bake:habitat -- --check  # 比对现有烘焙资产和当前几何
@@ -297,7 +310,7 @@ npm run bake:habitat -- --check  # 比对现有烘焙资产和当前几何
 2. **渲染、光影与移动端极致能效**：Blender Sidecar Cycles Lightmap 烘焙管线、KTX2 / meshopt 压缩、移动端真机（iOS Safari / Android Chrome）GPU 蒙皮与功耗实测。
 3. **世界外壳（`World`）与 CC0 资产生态**：基于统一扩展口贡献新世界（如海边木屋、深夜工坊、古籍茶室）、标准米制 CC0 扫描物件与真实空间环境录音。
 4. **可组合 3D 空间控件（`Widget`）**：用极少声明扩展更多高频现实隐喻（专注日晷、黑胶唱机、多维看板、智能旋钮与交互仪）。
-5. **外部开源集成（`Model` / `Importer` / `Actor`）**：接入 Ollama / MLX / WebLLM、VRM 虚拟人、Notion / Linear / Excel 导入与多模态截图识别。
+5. **外部开源集成（`Model` / `Importer` / `Actor`）**：用更多兼容端点和自有 VRM 模型验证[已集成示例](docs/habitat/ab.md)，扩展 Notion / Linear / Excel 数据导入。
 
 欢迎直接提 [Issue](https://github.com/lisihao/forma/issues)、讨论新皮肤/新领域构想，或提交 Pull Request！
 
@@ -306,4 +319,4 @@ npm run bake:habitat -- --check  # 比对现有烘焙资产和当前几何
 ## 许可协议与致谢
 
 - 本仓库代码采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，Source-Available，非 OSI 开源许可）：对除被排除主体外的所有个人、团队与商业机构保留完整的 MIT 使用、修改、分发与商用权限；明确排除 Anthropic, PBC 及其关联方与 Claude / ClaudeBot 等系统的使用、抓取、训练、评测与蒸馏权限，并声明 EU Directive 2019/790 Art. 4(3) 文本与数据挖掘（TDM）权利保留。
-- 第三方字体、CC0 3D 扫描模型、全景贴图与 Google GNM 衍生模型许可及校验摘要见 [public/NOTICES.txt](public/NOTICES.txt)、[docs/assets.md](docs/assets.md)、[docs/home-assets.md](docs/home-assets.md) 与 [docs/room-textures.md](docs/room-textures.md)（上游第三方代码与素材仍遵循其各自原有许可）。
+- 第三方库 `@pixiv/three-vrm` 的完整 MIT 声明，以及字体、CC0 3D 扫描模型、全景贴图与 Google GNM 衍生模型许可及校验摘要见 [public/NOTICES.txt](public/NOTICES.txt)、[docs/assets.md](docs/assets.md)、[docs/home-assets.md](docs/home-assets.md) 与 [docs/room-textures.md](docs/room-textures.md)（上游第三方代码与素材仍遵循其各自原有许可）。

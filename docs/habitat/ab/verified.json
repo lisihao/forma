@@ -1,0 +1,1194 @@
+{
+  "started": "2026-12-26T03:37:34.020Z",
+  "source": "17e61e3199b29e877c0c45b29e66d62f5263ecfb",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "dependencies": {
+    "three": "0.187.0",
+    "@pixiv/three-vrm": "3.7.0",
+    "playwright-core": "1.66.1"
+  },
+  "inputs": {
+    "package-lock.json": "8f66d23d23a2addfee39a4adb28d9639748b69e9668a4876461ff00f19fb31d4",
+    "tools/pages-check.mjs": "80e4995ec26dd3bcb48038bb1ab96c6c5a465c9da0711ef09c4cc3205788cdcf",
+    "tools/pages-static.mjs": "7db3ef9eb06c9c08a1753dcfee4a4068c09bb230e6cda70f244403f462666e47",
+    "tools/pages-actor-check.mjs": "8a369a39113db1a400e474939ccec6169eba57071fdf91449e1df66b01cec960",
+    "tools/pages-import-check.mjs": "a4c08ffd938466d25c3f762e5cfafb870bce7e5a1dc52c199d786ef5e7aedb64",
+    "tools/habitat-gpu-check.mjs": "2b6e44802c18be448c24d4716ae73bb3a81853f86b9da91d2078e063fb172928"
+  },
+  "runtimeSha256": "401ade9abbe906d77e6a32ae2fefde8ba33a9c2284c69487dac99170b26491fd",
+  "demoSha256": "90840a0fad13543b8ecd80ef6c2d9963410af9b86bdb42d390263670b824fb2f",
+  "file": "With-VRM.html",
+  "images": {
+    "pages-home.webp": {
+      "bytes": 72356,
+      "sha256": "3956a2078c18987c0bca3aefa5a5e49f9b57c396411ccbd6efc858164c6b23d7"
+    },
+    "screenshot-import.webp": {
+      "bytes": 86922,
+      "sha256": "a869ff2320e49710f468df2b6c6871e2b09f08e92b10188818d186d0795b834b"
+    },
+    "vrm-actor.webp": {
+      "bytes": 144356,
+      "sha256": "ac124e1d4f185dc2042afada1ea72cfda29aa4a35bacd407643ca30a129d0cc6"
+    },
+    "phone-vrm.webp": {
+      "bytes": 51704,
+      "sha256": "1b18317af50471a2dc69639fcc583345246c6ebb258531c4a578ac641a23114b"
+    }
+  },
+  "pages": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "counts": {
+        "http": 781,
+        "model": 5,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      },
+      "home": {
+        "entries": [
+          {
+            "path": "/forma/habitat.html",
+            "x": 32,
+            "y": 573,
+            "right": 374.5,
+            "bottom": 687,
+            "fits": true
+          },
+          {
+            "path": "/forma/habitat.html#tour",
+            "x": 376.5,
+            "y": 573,
+            "right": 719,
+            "bottom": 687,
+            "fits": true
+          },
+          {
+            "path": "/forma/habitat.html#shape",
+            "x": 721,
+            "y": 573,
+            "right": 1063.5,
+            "bottom": 687,
+            "fits": true
+          },
+          {
+            "path": "/forma/habitat.html#plugins",
+            "x": 1065.5,
+            "y": 573,
+            "right": 1408,
+            "bottom": 687,
+            "fits": true
+          }
+        ],
+        "otherPages": [
+          "/forma/table.html",
+          "/forma/home.html",
+          "/forma/studio.html",
+          "/forma/field.html",
+          "/forma/objects.html",
+          "/forma/places.html",
+          "/forma/lab.html",
+          "/forma/workshop.html"
+        ],
+        "idleRequests": 0
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc",
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "idle": {
+        "ms": 1104.5999999046326,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "imports": {
+        "bill": {
+          "title": "个人消费账单",
+          "spent": 1280,
+          "pending": 0,
+          "skin": "modern-studio",
+          "camera": "clean",
+          "switchBytes": 2934
+        },
+        "tasks": {
+          "title": "团队任务看板",
+          "spent": 0,
+          "pending": 3,
+          "skin": "night-atelier",
+          "camera": "cinema",
+          "switchBytes": 3982
+        },
+        "images": [
+          {
+            "mime": "image/png",
+            "sha256": "2c37a2a34ec13a5db72284bb885e6a2632b8ed57e88d75d9245db9a98eb364e0",
+            "pixels": "主色 #d09070 · 暖色 · 平均亮度 166/255 · 暗/中/亮 0 / 100 / 0%",
+            "skin": "jiangnan-study",
+            "camera": "handheld-real"
+          },
+          {
+            "mime": "image/jpeg",
+            "sha256": "4757cbb9744e4c7a309802367b0a76142ce4dab9027dfd38e70ecac7c4b7b1e6",
+            "pixels": "主色 #b0d0f0 · 冷色 · 平均亮度 195/255 · 暗/中/亮 0 / 0 / 100%",
+            "skin": "modern-studio",
+            "camera": "clean"
+          },
+          {
+            "mime": "image/webp",
+            "sha256": "df2a1b4f6d1b66bcc108aa174bad7409f95e520fc4e19bdbb1fb95294462ace9",
+            "pixels": "主色 #103030 · 冷色 · 平均亮度 33/255 · 暗/中/亮 100 / 0 / 0%",
+            "skin": "night-atelier",
+            "camera": "cinema"
+          }
+        ],
+        "manual": {
+          "title": "手动核对",
+          "spent": 0,
+          "pending": 1,
+          "skin": "night-atelier",
+          "camera": "cinema",
+          "switchBytes": 2104
+        },
+        "mock": {
+          "title": "逐项核对账单",
+          "spent": 346.75,
+          "pending": 1,
+          "skin": "jiangnan-study",
+          "camera": "handheld-real",
+          "switchBytes": 2552
+        },
+        "visionRequests": [
+          {
+            "mode": "json",
+            "bytes": 43494,
+            "sha256": "b2733805fdface3b1a16ddc9318289db0f9b6c3191fb23851901f62267371a2d"
+          },
+          {
+            "mode": "range",
+            "bytes": 43494,
+            "sha256": "b2733805fdface3b1a16ddc9318289db0f9b6c3191fb23851901f62267371a2d"
+          },
+          {
+            "mode": "missing",
+            "bytes": 43494,
+            "sha256": "b2733805fdface3b1a16ddc9318289db0f9b6c3191fb23851901f62267371a2d"
+          },
+          {
+            "mode": "late",
+            "bytes": 298,
+            "sha256": "6878cf587c58a8de2d0789ccb520879bf199415ad3692822bc082caf8c780d29"
+          },
+          {
+            "mode": "late",
+            "bytes": 43494,
+            "sha256": "b2733805fdface3b1a16ddc9318289db0f9b6c3191fb23851901f62267371a2d"
+          }
+        ],
+        "staleReplyDiscarded": true
+      },
+      "actor": {
+        "guide": {
+          "ready": true,
+          "name": "Atelier",
+          "vrm": "1",
+          "meshes": 14,
+          "bones": 53,
+          "blink": 0,
+          "mouth": 0,
+          "breath": 0
+        },
+        "peak": {
+          "blink": 0.9500000000000383,
+          "mouth": 0.9573898060041657,
+          "breath": 0.02099997259350714
+        },
+        "dpr": 1,
+        "pixels": "1440 × 745",
+        "calls": 33,
+        "triangles": 101203,
+        "handles": {
+          "warmups": 2,
+          "rounds": 3,
+          "switches": 20,
+          "first": {
+            "lin": {
+              "Texture": 29,
+              "Buffer": 95,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 33,
+              "Program": 25,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "vrm": {
+              "Texture": 34,
+              "Buffer": 173,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 26,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "disabled": {
+              "Texture": 28,
+              "Buffer": 89,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 31,
+              "Program": 24,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 34,
+              "Buffer": 173,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 26,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          },
+          "last": {
+            "lin": {
+              "Texture": 29,
+              "Buffer": 95,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 33,
+              "Program": 25,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "vrm": {
+              "Texture": 34,
+              "Buffer": 173,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 26,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "disabled": {
+              "Texture": 28,
+              "Buffer": 89,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 31,
+              "Program": 24,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 34,
+              "Buffer": 173,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 26,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          }
+        },
+        "orbit": {
+          "frames": 11,
+          "shadowUpdates": 0
+        },
+        "idle": {
+          "ms": 1103.7999999523163,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "custom": {
+        "bytes": 963660,
+        "packedBytes": 8409862,
+        "embeddedBytesMatch": true,
+        "staleFileDiscarded": true,
+        "invalidFilePreservedActor": true
+      },
+      "download": {
+        "sha256": "85dde8c9332d8e291b4f0c69259e0e1ffab433ea226d3458ddb78710f50855e1",
+        "bytes": 8407313
+      },
+      "tour": {
+        "elapsedMs": 86765,
+        "complete": true
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "deviceScaleFactor": 3,
+      "isMobile": true,
+      "hasTouch": true,
+      "counts": {
+        "http": 781,
+        "model": 5,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      },
+      "home": {
+        "entries": [
+          {
+            "path": "/forma/habitat.html",
+            "x": 16,
+            "y": 433.8125,
+            "right": 194,
+            "bottom": 501.8125,
+            "fits": true
+          },
+          {
+            "path": "/forma/habitat.html#tour",
+            "x": 196,
+            "y": 433.8125,
+            "right": 374,
+            "bottom": 501.8125,
+            "fits": true
+          },
+          {
+            "path": "/forma/habitat.html#shape",
+            "x": 16,
+            "y": 503.8125,
+            "right": 194,
+            "bottom": 571.8125,
+            "fits": true
+          },
+          {
+            "path": "/forma/habitat.html#plugins",
+            "x": 196,
+            "y": 503.8125,
+            "right": 374,
+            "bottom": 571.8125,
+            "fits": true
+          }
+        ],
+        "otherPages": [
+          "/forma/table.html",
+          "/forma/home.html",
+          "/forma/studio.html",
+          "/forma/field.html",
+          "/forma/objects.html",
+          "/forma/places.html",
+          "/forma/lab.html",
+          "/forma/workshop.html"
+        ],
+        "idleRequests": 0
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "lighting": {
+        "format": "ASTC",
+        "courtyard": [
+          2048,
+          1600
+        ],
+        "size": 2048,
+        "mipLevels": 12,
+        "channel": 1,
+        "uploadBytesPerMap": 5592432,
+        "supported": [
+          "WEBGL_compressed_texture_astc",
+          "EXT_texture_compression_bptc",
+          "WEBGL_compressed_texture_etc"
+        ]
+      },
+      "idle": {
+        "ms": 1103.2000000476837,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "imports": {
+        "bill": {
+          "title": "个人消费账单",
+          "spent": 1280,
+          "pending": 0,
+          "skin": "modern-studio",
+          "camera": "clean",
+          "switchBytes": 2934
+        },
+        "tasks": {
+          "title": "团队任务看板",
+          "spent": 0,
+          "pending": 3,
+          "skin": "night-atelier",
+          "camera": "cinema",
+          "switchBytes": 3982
+        },
+        "images": [
+          {
+            "mime": "image/png",
+            "sha256": "2c37a2a34ec13a5db72284bb885e6a2632b8ed57e88d75d9245db9a98eb364e0",
+            "pixels": "主色 #d09070 · 暖色 · 平均亮度 166/255 · 暗/中/亮 0 / 100 / 0%",
+            "skin": "jiangnan-study",
+            "camera": "handheld-real"
+          },
+          {
+            "mime": "image/jpeg",
+            "sha256": "4757cbb9744e4c7a309802367b0a76142ce4dab9027dfd38e70ecac7c4b7b1e6",
+            "pixels": "主色 #b0d0f0 · 冷色 · 平均亮度 195/255 · 暗/中/亮 0 / 0 / 100%",
+            "skin": "modern-studio",
+            "camera": "clean"
+          },
+          {
+            "mime": "image/webp",
+            "sha256": "df2a1b4f6d1b66bcc108aa174bad7409f95e520fc4e19bdbb1fb95294462ace9",
+            "pixels": "主色 #103030 · 冷色 · 平均亮度 33/255 · 暗/中/亮 100 / 0 / 0%",
+            "skin": "night-atelier",
+            "camera": "cinema"
+          }
+        ],
+        "manual": {
+          "title": "手动核对",
+          "spent": 0,
+          "pending": 1,
+          "skin": "night-atelier",
+          "camera": "cinema",
+          "switchBytes": 2104
+        },
+        "mock": {
+          "title": "逐项核对账单",
+          "spent": 346.75,
+          "pending": 1,
+          "skin": "jiangnan-study",
+          "camera": "handheld-real",
+          "switchBytes": 2552
+        },
+        "visionRequests": [
+          {
+            "mode": "json",
+            "bytes": 43494,
+            "sha256": "b2733805fdface3b1a16ddc9318289db0f9b6c3191fb23851901f62267371a2d"
+          },
+          {
+            "mode": "range",
+            "bytes": 43494,
+            "sha256": "b2733805fdface3b1a16ddc9318289db0f9b6c3191fb23851901f62267371a2d"
+          },
+          {
+            "mode": "missing",
+            "bytes": 43494,
+            "sha256": "b2733805fdface3b1a16ddc9318289db0f9b6c3191fb23851901f62267371a2d"
+          },
+          {
+            "mode": "late",
+            "bytes": 298,
+            "sha256": "6878cf587c58a8de2d0789ccb520879bf199415ad3692822bc082caf8c780d29"
+          },
+          {
+            "mode": "late",
+            "bytes": 43494,
+            "sha256": "b2733805fdface3b1a16ddc9318289db0f9b6c3191fb23851901f62267371a2d"
+          }
+        ],
+        "staleReplyDiscarded": true
+      },
+      "actor": {
+        "guide": {
+          "ready": true,
+          "name": "Atelier",
+          "vrm": "1",
+          "meshes": 14,
+          "bones": 53,
+          "blink": 0,
+          "mouth": 0,
+          "breath": 0
+        },
+        "peak": {
+          "blink": 0.9214285701513151,
+          "mouth": 0.9473664787650812,
+          "breath": 0.020999359760166328
+        },
+        "dpr": 2,
+        "pixels": "780 × 1288",
+        "calls": 33,
+        "triangles": 101203,
+        "handles": {
+          "warmups": 2,
+          "rounds": 3,
+          "switches": 20,
+          "first": {
+            "lin": {
+              "Texture": 29,
+              "Buffer": 95,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 33,
+              "Program": 25,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "vrm": {
+              "Texture": 34,
+              "Buffer": 173,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 26,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "disabled": {
+              "Texture": 28,
+              "Buffer": 89,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 31,
+              "Program": 24,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 34,
+              "Buffer": 173,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 26,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          },
+          "last": {
+            "lin": {
+              "Texture": 29,
+              "Buffer": 95,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 33,
+              "Program": 25,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "vrm": {
+              "Texture": 34,
+              "Buffer": 173,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 26,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "disabled": {
+              "Texture": 28,
+              "Buffer": 89,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 31,
+              "Program": 24,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 34,
+              "Buffer": 173,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 26,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          }
+        },
+        "orbit": {
+          "frames": 11,
+          "shadowUpdates": 0
+        },
+        "idle": {
+          "ms": 1103.7000000476837,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "custom": {
+        "bytes": 963660,
+        "packedBytes": 8409862,
+        "embeddedBytesMatch": true,
+        "staleFileDiscarded": true,
+        "invalidFilePreservedActor": true
+      },
+      "download": {
+        "sha256": "85dde8c9332d8e291b4f0c69259e0e1ffab433ea226d3458ddb78710f50855e1",
+        "bytes": 8407313
+      },
+      "tour": {
+        "elapsedMs": 87182,
+        "complete": true
+      }
+    }
+  ],
+  "offline": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "counts": {
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      },
+      "actor": {
+        "guide": {
+          "ready": true,
+          "name": "Atelier",
+          "vrm": "1",
+          "meshes": 14,
+          "bones": 53,
+          "blink": 0,
+          "mouth": 0,
+          "breath": 0
+        },
+        "peak": {
+          "blink": 0.9508928558656135,
+          "mouth": 0.9581599309537476,
+          "breath": 0.020980026993658907
+        },
+        "dpr": 1,
+        "pixels": "1440 × 745",
+        "calls": 33,
+        "triangles": 101203,
+        "handles": {
+          "warmups": 2,
+          "rounds": 2,
+          "switches": 16,
+          "first": {
+            "lin": {
+              "Texture": 29,
+              "Buffer": 99,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 56,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "vrm": {
+              "Texture": 34,
+              "Buffer": 177,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 82,
+              "Program": 32,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "disabled": {
+              "Texture": 28,
+              "Buffer": 93,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 54,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 34,
+              "Buffer": 177,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 82,
+              "Program": 32,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          },
+          "last": {
+            "lin": {
+              "Texture": 29,
+              "Buffer": 99,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 56,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "vrm": {
+              "Texture": 34,
+              "Buffer": 177,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 82,
+              "Program": 32,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "disabled": {
+              "Texture": 28,
+              "Buffer": 93,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 54,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 34,
+              "Buffer": 177,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 82,
+              "Program": 32,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          }
+        },
+        "orbit": {
+          "frames": 12,
+          "shadowUpdates": 0
+        },
+        "idle": {
+          "ms": 1103.5999999046326,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "customIdle": {
+        "ms": 1103.5999999046326,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "localImage": {
+        "mime": "image/webp",
+        "sha256": "df2a1b4f6d1b66bcc108aa174bad7409f95e520fc4e19bdbb1fb95294462ace9",
+        "pixels": "主色 #103030 · 冷色 · 平均亮度 33/255 · 暗/中/亮 100 / 0 / 0%",
+        "skin": "night-atelier",
+        "camera": "cinema"
+      },
+      "offlineReviewAndUndo": true
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "deviceScaleFactor": 3,
+      "isMobile": true,
+      "hasTouch": true,
+      "counts": {
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      },
+      "actor": {
+        "guide": {
+          "ready": true,
+          "name": "Atelier",
+          "vrm": "1",
+          "meshes": 14,
+          "bones": 53,
+          "blink": 0,
+          "mouth": 0,
+          "breath": 0
+        },
+        "peak": {
+          "blink": 0.8857142852885387,
+          "mouth": 0.9634628496434332,
+          "breath": 0.02098147865052805
+        },
+        "dpr": 2,
+        "pixels": "780 × 1288",
+        "calls": 33,
+        "triangles": 101203,
+        "handles": {
+          "warmups": 2,
+          "rounds": 2,
+          "switches": 16,
+          "first": {
+            "lin": {
+              "Texture": 29,
+              "Buffer": 99,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 56,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "vrm": {
+              "Texture": 34,
+              "Buffer": 177,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 82,
+              "Program": 32,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "disabled": {
+              "Texture": 28,
+              "Buffer": 93,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 54,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 34,
+              "Buffer": 177,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 82,
+              "Program": 32,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          },
+          "last": {
+            "lin": {
+              "Texture": 29,
+              "Buffer": 99,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 56,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "vrm": {
+              "Texture": 34,
+              "Buffer": 177,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 82,
+              "Program": 32,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "disabled": {
+              "Texture": 28,
+              "Buffer": 93,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 54,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 34,
+              "Buffer": 177,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 82,
+              "Program": 32,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          }
+        },
+        "orbit": {
+          "frames": 34,
+          "shadowUpdates": 0
+        },
+        "idle": {
+          "ms": 1104.4000000953674,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "customIdle": {
+        "ms": 1103,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "localImage": {
+        "mime": "image/webp",
+        "sha256": "df2a1b4f6d1b66bcc108aa174bad7409f95e520fc4e19bdbb1fb95294462ace9",
+        "pixels": "主色 #103030 · 冷色 · 平均亮度 33/255 · 暗/中/亮 100 / 0 / 0%",
+        "skin": "night-atelier",
+        "camera": "cinema"
+      },
+      "offlineReviewAndUndo": true
+    }
+  ],
+  "chrome": "159.0.8154.113",
+  "bytes": 8407313,
+  "sha256": "85dde8c9332d8e291b4f0c69259e0e1ffab433ea226d3458ddb78710f50855e1",
+  "assets": [
+    "/forma/",
+    "/forma/assets/BufferGeometryUtils-C8arb5eU.js",
+    "/forma/assets/RoundedBoxGeometry-Eo5yzQ4O.js",
+    "/forma/assets/annotation-D7r1-bZi.js",
+    "/forma/assets/armchair-snjOFuKC.js",
+    "/forma/assets/arrow-left-DzwwkN3G.js",
+    "/forma/assets/arrow-left-right-BlHUGl0C.js",
+    "/forma/assets/asset-session-pxWIFDG1.js",
+    "/forma/assets/asset-view-BzwYw-FF.js",
+    "/forma/assets/assets-BG6X1WIk.js",
+    "/forma/assets/assets-BwoH32cV.js",
+    "/forma/assets/box-gq_kaH8J.js",
+    "/forma/assets/braces-CcbkS1tG.js",
+    "/forma/assets/capability-BWtIDGDD.js",
+    "/forma/assets/chevron-left-n_0hU_Tv.js",
+    "/forma/assets/circle-check-U4T8yScl.js",
+    "/forma/assets/circle-question-mark-Cg-OixhT.js",
+    "/forma/assets/daylight-CHFoyzoz.js",
+    "/forma/assets/download-DGaAaIh0.js",
+    "/forma/assets/expression-Clb8SP3t.js",
+    "/forma/assets/field-DhuONbfT.css",
+    "/forma/assets/field-Fq2scarm.js",
+    "/forma/assets/furniture-source-BJ0g90nq.js",
+    "/forma/assets/geist-D1U_O5rX.css",
+    "/forma/assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+    "/forma/assets/gpu-CC0EsJhp.js",
+    "/forma/assets/habitat-B93e0sVn.css",
+    "/forma/assets/habitat-BWBi1hgG.js",
+    "/forma/assets/habitat-audio-5eNWSaWq.js",
+    "/forma/assets/home-C6u6DGYA.js",
+    "/forma/assets/home-DC5uQhiA.css",
+    "/forma/assets/index-B1U_LYpi.css",
+    "/forma/assets/induce-BO-PBd58.js",
+    "/forma/assets/inspection-camera-BN1Knopu.js",
+    "/forma/assets/lab-D3CgJ0KH.js",
+    "/forma/assets/lab-Dsswx7H2.css",
+    "/forma/assets/layers-B11HucEC.js",
+    "/forma/assets/modulepreload-polyfill-BonPLR5H.js",
+    "/forma/assets/motion-CRRyk0I6.js",
+    "/forma/assets/objects-Ba-LqJJs.js",
+    "/forma/assets/objects-CqOKoTUF.css",
+    "/forma/assets/places-CTt8K27s.js",
+    "/forma/assets/places-D7u0TIOg.js",
+    "/forma/assets/plan-MBKBniRb.js",
+    "/forma/assets/portable-DUzsEWBC.js",
+    "/forma/assets/preload-helper-R788qrqa.js",
+    "/forma/assets/readout-proof-CPHKh5cQ.js",
+    "/forma/assets/refresh-cw-CG-cXUPk.js",
+    "/forma/assets/render-ZdyT4eaL.js",
+    "/forma/assets/rig-BwE3Gp1J.js",
+    "/forma/assets/rolldown-runtime-P3Pd_6ND.js",
+    "/forma/assets/room-kit-DUgQ2khf.js",
+    "/forma/assets/rotate-ccw-DfJ5gdZ1.js",
+    "/forma/assets/rotate-ccw-clock-C_wQUxT7.js",
+    "/forma/assets/shopping-bag-S-SmwiaR.js",
+    "/forma/assets/site-url-RXrL04ke.js",
+    "/forma/assets/sliders-horizontal-CtyWFO-I.js",
+    "/forma/assets/solid-DQ3woodB.js",
+    "/forma/assets/spatial-CAJg__3G.js",
+    "/forma/assets/splats-Cmq096wD.js",
+    "/forma/assets/spoken-gZF3PZqS.js",
+    "/forma/assets/square-code-4vwb3LbO.js",
+    "/forma/assets/stack-plan-910OOSQn.js",
+    "/forma/assets/stacks-DwLp42ox.js",
+    "/forma/assets/studio-Bfynzb41.css",
+    "/forma/assets/studio-uouoQi_y.js",
+    "/forma/assets/symbolic-unit-D8SYfVKi.js",
+    "/forma/assets/table-CM3C_XGD.js",
+    "/forma/assets/table-aVYOBDZ6.css",
+    "/forma/assets/three.core-BHdBCD_d.js",
+    "/forma/assets/three.module-DbC6YNJh.js",
+    "/forma/assets/tile-worker-Cfc2wEkP.js",
+    "/forma/assets/trash-CGsQOX3d.js",
+    "/forma/assets/trial-intent-Cv9gx9Su.js",
+    "/forma/assets/triangle-exclamation-point-Cr3NnHS5.js",
+    "/forma/assets/upload-CSmSsoGx.js",
+    "/forma/assets/verified-BP0lGi07.js",
+    "/forma/assets/wand-sparkles-Du6kJcYF.js",
+    "/forma/assets/workshop-DtiLUWG5.css",
+    "/forma/assets/workshop-VEnUEnuM.js",
+    "/forma/assets/workspace-CQOV_fWF.js",
+    "/forma/assets/world-assets-FUnJ7VGY.js",
+    "/forma/assets/world-skins-BHZ9Qyzt.js",
+    "/forma/assets/x-DB56dX_2.js",
+    "/forma/assets/zoom-in-BK91kUHr.js",
+    "/forma/entry/habitat.webp",
+    "/forma/field.html",
+    "/forma/forma-habitat-runtime.html",
+    "/forma/forma-runtime.html",
+    "/forma/forma.mjs",
+    "/forma/forma.svg",
+    "/forma/forma.wasm",
+    "/forma/guide/lin.fgm",
+    "/forma/guide/lin.png",
+    "/forma/guide/wardrobe.png",
+    "/forma/habitat.html",
+    "/forma/habitat/art.webp",
+    "/forma/habitat/audio/birds.opus",
+    "/forma/habitat/audio/rain.opus",
+    "/forma/habitat/audio/wind.opus",
+    "/forma/habitat/bark.webp",
+    "/forma/habitat/basis.wasm.gzip",
+    "/forma/habitat/court-finish.webp",
+    "/forma/habitat/courtyard.webp",
+    "/forma/habitat/jiangnan-study.ktx2",
+    "/forma/habitat/lin.fgp",
+    "/forma/habitat/lin.webp",
+    "/forma/habitat/linen.webp",
+    "/forma/habitat/modern-studio.ktx2",
+    "/forma/habitat/oak.webp",
+    "/forma/habitat/polish-normal.webp",
+    "/forma/habitat/polish.webp",
+    "/forma/habitat/studio-court.webp",
+    "/forma/habitat/vase.fgp",
+    "/forma/habitat/walnut.webp",
+    "/forma/habitat/wardrobe.webp",
+    "/forma/home.html",
+    "/forma/home/sunroom.png",
+    "/forma/home/views/00618511.webp",
+    "/forma/home/views/09306765.webp",
+    "/forma/home/views/19443050.webp",
+    "/forma/home/views/19469484.webp",
+    "/forma/home/views/30245044.webp",
+    "/forma/home/views/49640252.webp",
+    "/forma/home/views/59477378.webp",
+    "/forma/home/views/79443373.webp",
+    "/forma/home/views/79619193.webp",
+    "/forma/home/views/90620350.webp",
+    "/forma/lab.html",
+    "/forma/lab/irises.jpg",
+    "/forma/lab/wheat.jpg",
+    "/forma/models.mjs",
+    "/forma/objects.html",
+    "/forma/objects/brass-arm.jpg",
+    "/forma/objects/brass-normal.jpg",
+    "/forma/objects/brass.jpg",
+    "/forma/objects/brass.mesh",
+    "/forma/objects/compass-arm.jpg",
+    "/forma/objects/compass-normal.jpg",
+    "/forma/objects/compass.jpg",
+    "/forma/objects/compass.mesh",
+    "/forma/objects/elephant-arm.jpg",
+    "/forma/objects/elephant-normal.jpg",
+    "/forma/objects/elephant.jpg",
+    "/forma/objects/elephant.mesh",
+    "/forma/objects/forma-console-v1.glb",
+    "/forma/objects/forma-console-v2.glb",
+    "/forma/objects/vase-arm.jpg",
+    "/forma/objects/vase-normal.jpg",
+    "/forma/objects/vase.jpg",
+    "/forma/objects/vase.mesh",
+    "/forma/objects/whale-arm.jpg",
+    "/forma/objects/whale-normal.jpg",
+    "/forma/objects/whale.jpg",
+    "/forma/objects/whale.mesh",
+    "/forma/places.html",
+    "/forma/places/coast.jpg",
+    "/forma/places/grove.jpg",
+    "/forma/places/potter.glb",
+    "/forma/places/sunset.jpg",
+    "/forma/places/wood.jpg",
+    "/forma/plugins/actor-vrm/atelier.vrm",
+    "/forma/scale.html",
+    "/forma/scale.mjs",
+    "/forma/studio.html",
+    "/forma/table.html",
+    "/forma/workshop.html",
+    "/forma/zones.mjs"
+  ],
+  "finished": "2026-12-26T03:43:44.004Z"
+}

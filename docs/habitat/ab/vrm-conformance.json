@@ -1,0 +1,358 @@
+{
+  "source": "17e61e3199b29e877c0c45b29e66d62f5263ecfb",
+  "samples": "https://github.com/vrm-c/vrm-specification/tree/94e82dd346fa6cf0337c4421728640e5252dd38e/samples",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "deviceScaleFactor": 1
+  },
+  "case": "File selection on static /forma/habitat.html, four disable-enable cycles, export original bytes, disconnect, reopen, repeat four cycles. No third-party VRM files are distributed.",
+  "results": [
+    {
+      "f": "VRM1_Constraint_Twist_Sample.vrm",
+      "bytes": 10776032,
+      "sha256": "12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2",
+      "name": "VRM1_Constraint_Twist_Sample",
+      "ext": [
+        "VRMC_springBone",
+        "VRMC_vrm",
+        "KHR_materials_unlit",
+        "VRMC_materials_mtoon",
+        "VRMC_node_constraint"
+      ],
+      "chrome": "159.0.8154.113",
+      "root": true,
+      "status": [
+        {
+          "offline": false,
+          "initial": {
+            "guide": {
+              "ready": true,
+              "name": "VRM1_Constraint_Twist_Sample",
+              "vrm": "1",
+              "meshes": 13,
+              "bones": 54,
+              "blink": 0,
+              "mouth": 0,
+              "breath": 0
+            },
+            "host": {
+              "x": 97.6134830133173,
+              "y": 216.2587772923716,
+              "visible": true
+            },
+            "errors": [],
+            "draws": 42,
+            "gl": {
+              "Texture": 55,
+              "Buffer": 182,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 97,
+              "Program": 38,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          },
+          "quiet": {
+            "ms": 1103.7999999523163,
+            "requests": 0,
+            "draws": 0,
+            "frames": 0
+          },
+          "cycles": 4,
+          "final": {
+            "unloaded": {
+              "Texture": 29,
+              "Buffer": 104,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 64,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 55,
+              "Buffer": 182,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 97,
+              "Program": 38,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          }
+        },
+        {
+          "offline": true,
+          "initial": {
+            "guide": {
+              "ready": true,
+              "name": "VRM1_Constraint_Twist_Sample",
+              "vrm": "1",
+              "meshes": 13,
+              "bones": 54,
+              "blink": 0,
+              "mouth": 0,
+              "breath": 0
+            },
+            "host": {
+              "x": 251.71781033733296,
+              "y": 191.79508932620956,
+              "visible": true
+            },
+            "errors": [],
+            "draws": 42,
+            "gl": {
+              "Texture": 55,
+              "Buffer": 182,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 83,
+              "Program": 37,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          },
+          "quiet": {
+            "ms": 1105.5,
+            "requests": 0,
+            "draws": 0,
+            "frames": 0
+          },
+          "cycles": 4,
+          "final": {
+            "unloaded": {
+              "Texture": 29,
+              "Buffer": 104,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 64,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 55,
+              "Buffer": 182,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 97,
+              "Program": 38,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          }
+        }
+      ],
+      "errors": [],
+      "packedBytes": 21493027
+    },
+    {
+      "f": "VRMC_materials_mtoon_UV_Animation_Test.vrm",
+      "bytes": 61732,
+      "sha256": "23933c7aa9f2b1515bf44835d50080baa8d9698202cf20eb652f28c3d4537c81",
+      "name": "VRMC_materials_mtoon UV Animation Test",
+      "ext": [
+        "VRMC_vrm",
+        "KHR_materials_unlit",
+        "VRMC_materials_mtoon"
+      ],
+      "chrome": "159.0.8154.113",
+      "root": true,
+      "status": [
+        {
+          "offline": false,
+          "initial": {
+            "guide": {
+              "ready": true,
+              "name": "VRMC_materials_mtoon UV Animation Test",
+              "vrm": "1",
+              "meshes": 3,
+              "bones": 53,
+              "blink": null,
+              "mouth": null,
+              "breath": 0
+            },
+            "host": {
+              "x": 89.26222077173541,
+              "y": 155.95729752051437,
+              "visible": true
+            },
+            "errors": [],
+            "draws": 25,
+            "gl": {
+              "Texture": 32,
+              "Buffer": 108,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          },
+          "quiet": {
+            "ms": 1105.5,
+            "requests": 0,
+            "draws": 0,
+            "frames": 0
+          },
+          "cycles": 4,
+          "final": {
+            "unloaded": {
+              "Texture": 29,
+              "Buffer": 104,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 57,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 32,
+              "Buffer": 108,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          }
+        },
+        {
+          "offline": true,
+          "initial": {
+            "guide": {
+              "ready": true,
+              "name": "VRMC_materials_mtoon UV Animation Test",
+              "vrm": "1",
+              "meshes": 3,
+              "bones": 53,
+              "blink": null,
+              "mouth": null,
+              "breath": 0
+            },
+            "host": {
+              "x": 242.11303906186626,
+              "y": 122.08017102281961,
+              "visible": true
+            },
+            "errors": [],
+            "draws": 25,
+            "gl": {
+              "Texture": 32,
+              "Buffer": 108,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 52,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          },
+          "quiet": {
+            "ms": 1103.2999999523163,
+            "requests": 0,
+            "draws": 0,
+            "frames": 0
+          },
+          "cycles": 4,
+          "final": {
+            "unloaded": {
+              "Texture": 29,
+              "Buffer": 104,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 57,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            "restored": {
+              "Texture": 32,
+              "Buffer": 108,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 59,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          }
+        }
+      ],
+      "errors": [],
+      "packedBytes": 7207294
+    }
+  ],
+  "offlineReExport": [
+    {
+      "isMobile": false,
+      "offline": true,
+      "original": "85dde8c9332d8e291b4f0c69259e0e1ffab433ea226d3458ddb78710f50855e1",
+      "idle": {
+        "ms": 1103.7999999523163,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "localBytes": 963660,
+      "packedBytes": 8407450,
+      "after": {
+        "ms": 1102.7000000476837,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "errors": []
+    },
+    {
+      "isMobile": true,
+      "offline": true,
+      "original": "85dde8c9332d8e291b4f0c69259e0e1ffab433ea226d3458ddb78710f50855e1",
+      "idle": {
+        "ms": 1102.2999999523163,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "localBytes": 963660,
+      "packedBytes": 8407450,
+      "after": {
+        "ms": 1103.6000001430511,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "errors": []
+    }
+  ]
+}

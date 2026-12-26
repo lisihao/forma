@@ -4,7 +4,7 @@
 
 Put each capability in one directory. JSON selects registered contributions. `StudioSession` owns previews and history, `Workspace` owns committed data, and the same expression engine serves clicks, undo and offline replay.
 
-[插件契约 / API](../src/plugins/types.ts) · [注册表 / Registry](../src/plugins/registry.ts) · [实测 / Measurements](habitat/s0.md) · [示例 / Example](../examples/habitat/focus-desk.json)
+[插件契约 / API](../src/plugins/types.ts) · [注册表 / Registry](../src/plugins/registry.ts) · [S0](habitat/s0.md) · [A+B 实测 / Measurements](habitat/ab.md) · [预留试玩地址 / Planned site](https://lisihao.github.io/forma/) · [示例 / Example](../examples/habitat/focus-desk.json)
 
 ## 五分钟做一个控件 / Five-minute widget walkthrough
 
@@ -32,7 +32,7 @@ Review the code, then add the import and append the value to the existing array 
 ```ts
 import signalBlock from './signal-block'
 // Keep the existing imports. Replace the single default export.
-export default [focusDial, nightAtelier, openAICompat, signalBlock]
+export default [focusDial, nightAtelier, openAICompat, screenshot, vrm, signalBlock]
 ```
 
 **3. 放到桌上 / Put it on a desk**
@@ -120,10 +120,10 @@ Lifecycle hooks are synchronous. For asynchronous reads, honor `ctx.signal`, che
 | --- | --- |
 | [widgets](../plugins/widget-focus-dial/index.ts) | `schema` 解析配置，`mount` 挂载立体部件，`pick(ray)` 返回动作名，`render2d` 使用同一状态。Use pure `actions` and numeric `bindings` for host-owned edits and rules. |
 | [worlds](../plugins/world-night-atelier/index.ts) | `scale` 可为 `desk`、`room` 或 `world`。复用 `ctx.furnish` 或向 `ctx.root` 自行添加内容。Configure light, reflection, ambience and optional full-scene submission. |
-| [importers](../src/plugins/import.ts) | `accept` 识别文本、文件名、MIME 或字节，`infer` 生成纯数据，`shape` 返回候选声明。The host validates the draft, previews it and adopts it in one undoable revision. |
+| [importers](../src/plugins/import.ts) | `accept` 识别文本、文件名、MIME 或字节，`infer` 生成纯数据，`shape` 返回候选声明。可选的 `review(ctx)` 支持文件和交互式核对。The host validates the draft, previews it and adopts it in one undoable revision. |
 | [models](../src/plugins/plan.ts) | `plan(prompt, context)` 只返回结构化草案。The host checks schema, evidence in the request and three independent boundary cases before approval. |
 | [lenses](../src/plugins/builtin-lenses.ts) | `mode` 为 0、1 或 2，分别选择标准、实拍和电影光学流程。The `barrel` coefficient controls both optical distortion and inverse picking. |
-| [actors](../src/plugins/builtin-actors.ts) | `character.actor` 选择常驻角色，省略时使用 `lin`。Mount under the supplied root, update from the view and implement optional interaction or speech hooks. |
+| [actors](../src/plugins/builtin-actors.ts) | `character.actor` 选择常驻角色，省略时使用 `lin`。Optional `file` support lets the host validate an asset before mounting it. Use the host clock for animation and speech. |
 
 每种能力都能单独试用。下面是空桌的 `widgets` 数组示例。两个表盘共享一种实现，位置以桌心为原点，单位为米。规则引用 `实例名_数值名`，例如 `focus_minutes >= 45`。字段名最多 31 个字符。配置、实例键和表达式均在采用前校验。示例采用绝对截止时间，倒计时期间按秒刷新，暂停后不轮询。
 
@@ -145,6 +145,51 @@ The registry resolves `meta.skin` and `meta.camera`. Switching the shell leaves 
 纯几何插件无需额外文件。声明 `resources: ['/plugins/my-plugin/mesh.bin']` 时把文件放在 `public/plugins/my-plugin/mesh.bin`。用 [readWorldResource](../src/composer/world-resources.ts) 读取，组件卸载后丢弃迟到的数据。打包会收集已注册资源，包括可在离线页重新启用的插件。缺少内嵌资源时会报错。不要把脚本、密钥或服务地址写入配置。
 
 Procedural plugins need no additional files. Put declared bytes under `public/plugins/<name>/` and read them through `readWorldResource`. Ignore late reads after unmount. Packaging includes registered resources even when a plugin is hot-disabled. The portable player refuses missing embedded bytes and has no network fallback. Keep executable code, credentials and service settings out of declarations.
+
+## 截图赋形 / Screenshot import
+
+打开 `habitat.html#shape`，选择「截图」。可直接点随包账单或看板，也可拖入 PNG、JPEG、WebP。示例的表格来自[作者编写的参考数据](../plugins/importer-screenshot/analysis.ts)，选择自己的文件会清空参考行。浏览器解码图片后，按比例采样到最长边 256 像素，统计可见像素的主色、红蓝差、平均亮度和暗中亮占比。它只推荐世界和镜头。自选图片默认没有识别出的文字，请填阈值和至少一条记录，或主动选择视觉服务。
+
+Open `habitat.html#shape` and select 截图. Try the two bundled examples or drop a PNG, JPEG or WebP. The example rows are author-supplied. For a new image the browser recommends a World and Lens from actual pixels and starts with empty rows. No OCR runs locally. Add a positive threshold and at least one item, then review the preview before adopting it.
+
+**使用视觉服务。** 在「配置视觉模型并提取文字」中填入兼容 Chat Completions 的 API 根地址、模型名和可选密钥。例如，本机服务已提供 `qwen2.5vl` 时，可填 `http://127.0.0.1:11434/v1` 和该服务实际加载的模型名。也可使用支持图像输入的 LM Studio 或 HTTPS 云端接口。浏览器需要服务端允许当前来源，连接回环服务还可能需要本地网络权限。`npm start` 的 SDK 使用同源连接策略，跨源服务请用 `npm run dev` 或静态站测试。
+
+点击「发送图片并提取」会把**原图**以 `image_url` 的 data URL 发给所填服务。请先遮盖敏感信息并确认服务费用。只允许 HTTPS 或本机 HTTP，拒绝重定向。默认超时 30 秒。换图和关闭弹窗会取消本地等待，服务端可能已收到请求。没有自动重试。只有明确返回的 token 才显示用量。地址和密钥留在当前弹窗，单文件不保存自选截图或模型设置。离线回放禁用网络提取，仍可选图、编辑、确认和撤销。
+
+**Optional Vision.** Configure an image-capable OpenAI-compatible endpoint, model and optional key. Only 发送图片并提取 sends the original file. Check origin permissions, privacy and cost first. A cancelled request may already have reached the provider. The browser never retries it automatically. Offline HTML retains the approved data and local editor. It excludes user screenshots, endpoint settings and keys. Verification used a separate loopback HTTP mock.
+
+[截图插件](../plugins/importer-screenshot/index.ts) 的 `review(ctx)` 同步返回 `{ file, dispose }`，在 `ctx.root` 挂载表单。每次换图或开始提取都调用 `ctx.preview(undefined)` 撤回旧草案，异步结果要核对 `ctx.signal` 和请求代次。`ctx.offline` 为真时关闭网络能力。样式从 [plugins/index.css](../plugins/index.css) 装配。无交互的文本导入仍由 `accept → infer → shape` 处理。
+
+The optional `review(ctx)` hook receives a private element, a lifetime signal and host callbacks. Withdraw the old preview before each asynchronous read. Publish plain data with `ctx.preview(draft)`. The [host](../src/habitat/shape-dialog.ts) calls [prepareImport](../src/plugins/import.ts), validates the resulting HabitatSpec with Zod, checks the active rules and tries it on a fork. Confirmation creates one undoable revision. Neither the plugin nor a model receives a session to mutate.
+
+模型响应的 `choices[0].message.content` 应是下列结构的 JSON 字符串。看不到阈值时可返回 `budget: null`，用户补填之前无法确认。阈值须大于 0，数值上限为 9,999,999，最多两位小数。账目和任务合计 1 至 16 条，其中任务最多 12 条。模型只能提供数据，环境规则由插件生成。
+
+A minimal example of the JSON text inside the response follows. A missing threshold may be represented by `null` and blocks adoption until a user supplies it. The [strict schema](../plugins/importer-screenshot/analysis.ts) rejects unknown fields and out-of-range numbers.
+
+```json
+{
+  "title": "材料账单",
+  "unit": "元",
+  "budget": 900,
+  "ledger": [{"name": "相纸", "amount": 346.25, "category": "材料", "included": true}],
+  "tasks": [{"name": "整理凭证", "done": false, "urgency": 2, "tags": ["财务"]}],
+  "atmosphere": "暖色室内光"
+}
+```
+
+## 外部角色库实战 / A working three-vrm Actor
+
+在 `habitat.html#plugins` 的「常驻角色」中选择「VRM 开源虚拟人」，或点「载入本地 .vrm」。切换的是表现模型，人物姓名、台词和工作区数据沿用应用声明。点人物可触发表情。选「林岚（GNM 内置）」切回原模型，也可以禁用和重新启用 VRM 插件。替换本地文件后可点「恢复随包模型」。想让应用默认使用 VRM，在已有 `character` 对象中增加 `"actor": "vrm"`，省略时使用 `lin`。
+
+At `habitat.html#plugins`, select the VRM actor or load a local `.vrm`. The actor controls appearance. The name and dialogue belong to the application. Click the figure to see a speech gesture. Select the built-in actor to switch back or toggle the plugin off and on. A declaration selects `character.actor` by id and cannot specify executable code.
+
+[注册模块](../plugins/actor-vrm/index.ts) 只声明一个资源键和一个可选文件入口。已注册的 Actor 可以实现 `file: { accept, resource, validate }`，`resource` 必须属于它声明的 `resources`。宿主先复制、校验文件并核对会话版本，才替换角色。挂载使用 `ctx.file` 或 `readWorldResource`。模型读取失败时原角色保留。导出使用当前模型的原始字节替换该资源键，文件体积随模型变化。**导出前请确认自己有权再分发该角色。**
+
+The optional Actor file hook validates a local file before it replaces the active asset. Use a self-contained binary VRM 1.0 or supported legacy VRM with embedded buffers and textures. External references are refused. Export includes the selected model bytes. Check the model's redistribution terms before sharing. Self-contained VRM 1.0 files were exercised in Chrome. Third-party rigs, shaders and expressions may vary.
+
+[骨架实现](../plugins/actor-vrm/rig.ts) 按需引入 [@pixiv/three-vrm](https://github.com/pixiv/three-vrm) 3.7.0 与宿主的 Three.js 0.187.0。通过 `GLTFLoader.register` 加载 `VRMLoaderPlugin`，用 [VRMUtils](https://pixiv.github.io/three-vrm/docs/classes/three-vrm.VRMUtils.html) 合并骨架、处理旧版朝向并清理资源。PBR 材质复用窗口天光参数，MToon 保留自身的场景灯光响应。挂载时请求 `ctx.request({ animate: 1.65, shadow: true })`，台词触发有限时长的呼吸、眨眼与口型。插件不自建常驻帧循环。卸载时回收网格、骨架、材质、纹理和位图，迟到的解析结果也会释放。
+
+The live site loads the rig module on demand. The portable build includes it inline. The normalized skeleton drives the resting pose, and available expressions drive blink and mouth motion. The host schedules a finite burst of frames. Unmount detaches the scene and releases resources. The [procedural generator](../plugins/actor-vrm/generate.mjs) produces the original Atelier demo. The library's MIT notice is in [NOTICES.txt](../public/NOTICES.txt). Model permissions are separate.
 
 ## 模型与数据 / Models and data
 
@@ -202,15 +247,15 @@ const response = await runSidecar('python3', ['adapter.py'], request, { timeoutM
 
 | 项目 / Project | 接入做法 / Integration path |
 | --- | --- |
-| [VRM / three-vrm](https://github.com/pixiv/three-vrm) | 用 Actor 加载获准使用的本地模型，绑定 `character.actor`，卸载时清理骨骼、纹理和混合器。Load approved local assets in an Actor and release the rig, textures and mixer on disposal. |
+| [VRM / three-vrm](https://github.com/pixiv/three-vrm) | [已集成的 Actor](../plugins/actor-vrm/index.ts) 支持热切换、本地模型与离线导出。Shipped through the Actor port with an original VRM 1.0 sample. |
 | [3DGS / Spark](https://sparkjs.dev/docs/) | 在 World 中挂载点云，按需请求帧，实测移动端拾取、显存和静止绘制。Mount splats under the world root. Validate picking, memory use and idle draws on the target device. |
 | [Notion 数据源 / data source](https://developers.notion.com/reference/query-a-data-source) | 在授权的服务端读取数据，Importer 只接收清理过的行，映射后交给用户预览。Keep credentials on the authorized service and send sanitized rows through importer review. |
 | [Blender 后台模式 / background mode](https://docs.blender.org/manual/en/5.0/advanced/command_line/arguments.html) | 用独立适配器转换网格和烘焙结果。沿用 [现有几何边界](../tools/lightmap/scene.ts)，只传三角形、材质与 UV。Wrap the existing geometry export in an adapter. Keep native programs and authoring dependencies outside the player. |
 | [VGGT](https://github.com/facebookresearch/vggt) | 将授权图像交给独立本地任务，核对坐标、尺度和资源格式再引入。Run reconstruction separately. Verify coordinates, scale and asset formats before importing. |
 
-表中是接入建议。当前未捆绑这些外部项目，也未把已有 Blender 与 Apple 服务的专有报文改成 v1。接入时由独立适配器完成协议转换。Forma 保留 [MITNC-1.0](../LICENSE)。单独检查外部代码、权重、素材和输出的许可。进程隔离本身不能证明许可兼容。
+VRM 已在浏览器与离线包中运行。其余各行是扩展建议。现有 Blender 与 Apple 服务仍使用各自的报文。接入时由独立适配器完成协议转换。Forma 保留 [MITNC-1.0](../LICENSE)。单独检查外部代码、权重、素材和输出的许可。进程隔离本身不能证明许可兼容。
 
-These are integration recipes. The existing Blender and Apple service formats remain intact and need adapters to use v1. Forma keeps its [MITNC-1.0 license](../LICENSE). Check external code, weights, assets and outputs separately. Process isolation alone cannot establish license compatibility.
+The VRM integration ships with the app. Other rows describe possible adapters. The existing Blender and Apple service formats remain intact and need adapters to use v1. Forma keeps its [MITNC-1.0 license](../LICENSE). Check external code, weights, assets and outputs separately. Process isolation alone cannot establish license compatibility.
 
 ## 交付前 / Before shipping
 
@@ -218,15 +263,18 @@ These are integration recipes. The existing Blender and Apple service formats re
 node tools/habitat.mjs check-plugin plugins/widget-focus-dial
 node tools/habitat.mjs check-plugin plugins/world-night-atelier
 node tools/habitat.mjs check-plugin plugins/model-openai-compat
+node tools/habitat.mjs check-plugin plugins/importer-screenshot
+node tools/habitat.mjs check-plugin plugins/actor-vrm
 npm run check
 npm run build
 npm test
 npm run test:habitat:plugins
+node tools/pages-check.mjs
 ```
 
-最后一项使用本机 Chrome，覆盖生产页面、断网文件、触屏模拟、热开关、GL 句柄与本机 mock HTTP。想替换样例的某个插件时，给自测添加自己的可观察断言，并照同一路径检查导出的文件。
+最后两项使用本机 Chrome，覆盖生产页面、静态子路径、断网文件、触屏模拟、热开关、GL 句柄与本机 mock HTTP。想替换样例的某个插件时，给自测添加自己的可观察断言，并照同一路径检查导出的文件。
 
-The last command needs local Chrome. It exercises the production page, disconnected files, touch emulation, hot switches, GL lifetimes and a loopback mock. For another plugin, add assertions for its visible behavior and replay the exported bytes.
+The final two commands need local Chrome. They exercise the production page, disconnected files, touch emulation, hot switches, GL lifetimes and a loopback mock. For another plugin, add assertions for its visible behavior and replay the exported bytes.
 
 ### 证明无需修改核心 / Prove the core stays unchanged
 
