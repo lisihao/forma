@@ -7,4 +7,4 @@ import openAICompat from './model-openai-compat'
 import screenshot from './importer-screenshot'
 import vrm from './actor-vrm'
 
-export default [focusDial, nightAtelier, matsynth, openAICompat, screenshot, vrm]
+export default [matsynth, focusDial, nightAtelier, openAICompat, screenshot, vrm]

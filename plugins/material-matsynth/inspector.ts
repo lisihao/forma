@@ -40,7 +40,8 @@ export function inspect(
   seed.oninput = () => seed.setCustomValidity('')
   seed.onchange = size.onchange = retry.onclick = update
   controls.querySelector<HTMLButtonElement>('[data-matsynth=next]')!.onclick = () => {
-    seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000)
+    const next = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000
+    seed.value = String(next === library.diagnostics().seed ? (next + 1) % 1_000_000 : next)
     update()
   }
   controls.querySelector<HTMLButtonElement>('[data-matsynth=detail]')!.onclick = detail

@@ -61,3 +61,6 @@ jobs:
 
       - name: Rust renderer tests
         run: npm run test:render
+
+      - name: Check all Matsynth solid boundaries offline
+        run: cargo test --locked --offline --manifest-path third_party/matsynth/Cargo.toml

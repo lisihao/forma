@@ -25,7 +25,10 @@ export function pluginPanel(
   const tab = btn('plugins'),
     original = byId('inspect-data'),
     panel = byId('plugin-list')
-  const tools: { dispose(): void }[] = []
+  const tools = new Map<
+    string,
+    { root: HTMLElement; mount: { readonly active: boolean; dispose(): void } }
+  >()
   tab.onclick = () => {
     panel.hidden = !panel.hidden
     original.hidden = !panel.hidden
@@ -34,17 +37,20 @@ export function pluginPanel(
     refresh()
   }
   function clear() {
-    for (const mount of tools.splice(0)) mount.dispose()
+    for (const { mount } of tools.values()) mount.dispose()
+    tools.clear()
   }
   function render(view: HabitatView, skin: string, ready: boolean, localName?: string) {
-    clear()
-    if (panel.hidden) return
+    if (panel.hidden) return clear()
+    // A timer or transaction can refresh the inventory while the user is
+    // editing. Reuse live tool mounts and preserve their uncommitted inputs.
+    for (const [id, tool] of tools) if (!tool.mount.active) tools.delete(id)
     const active = document.activeElement
     const focus =
       active instanceof HTMLButtonElement && panel.contains(active) ? active.dataset.toggle : undefined
     const offline = !!document.getElementById('portable')
     const inventory = plugins.list()
-    const fragment = document.createDocumentFragment()
+    const rows: HTMLElement[] = []
     const actorId = view.spec.character.actor ?? 'lin'
     const actors = plugins.actors.list()
     if (actors.length > 1 || !plugins.actors.get(actorId)) {
@@ -98,7 +104,7 @@ export function pluginPanel(
         }
         picker.append(tools, label)
       }
-      fragment.append(picker)
+      rows.push(picker)
     }
     for (const builtin of [false, true]) {
       const items = inventory.filter((item) => item.builtin === builtin)
@@ -108,7 +114,7 @@ export function pluginPanel(
         el('h3', builtin ? '内置插件' : '可选插件'),
         el('span', items.filter((x) => x.enabled).length + ' / ' + items.length + ' 已启用'),
       )
-      fragment.append(heading)
+      rows.push(heading)
       for (const plugin of items) {
         const row = el('div', undefined, 'plugin-row')
         row.dataset.plugin = plugin.id
@@ -171,37 +177,49 @@ export function pluginPanel(
             ),
           )
         if (unavailable && !builtin) label.append(el('span', '离线包不调用外部服务'))
-        fragment.append(row)
+        rows.push(row)
         for (const { port, id } of plugin.extensions) {
           if (port !== 'widgets' || !plugins.widgets.get(id)?.inspector) continue
-          const root = el('div')
-          const mount = plugins.widgets.mount(
-            id,
-            (widget, signal) =>
-              widget.inspector!({
-                root,
-                signal,
-                frame(yaw, elevation, zoom) {
-                  if (signal.aborted || !ready) return
-                  if (![yaw, elevation, zoom].every(Number.isFinite)) throw Error('无效的镜头参数')
-                  frame(yaw, elevation, zoom)
-                },
-              }),
-            () => root.remove(),
-          )
-          if (mount) {
-            tools.push(mount)
-            fragment.append(root)
+          let tool = tools.get(id)
+          if (!tool) {
+            const root = el('div')
+            const mount = plugins.widgets.mount(
+              id,
+              (widget, signal) =>
+                widget.inspector!({
+                  root,
+                  signal,
+                  frame(yaw, elevation, zoom) {
+                    if (signal.aborted || root.inert) return
+                    if (![yaw, elevation, zoom].every(Number.isFinite)) throw Error('无效的镜头参数')
+                    frame(yaw, elevation, zoom)
+                  },
+                }),
+              () => root.remove(),
+            )
+            if (!mount) continue
+            tool = { root, mount }
+            tools.set(id, tool)
           }
+          tool.root.inert = !ready
+          rows.push(tool.root)
         }
       }
     }
     const last = plugins.errors.at(-1)
     if (last)
-      fragment.append(
+      rows.push(
         el('p', '最近的插件错误　' + last.pluginId + ' / ' + last.phase + '　' + last.message, 'hot'),
       )
-    panel.replaceChildren(fragment)
+    // Moving a focused input through a DocumentFragment fires change in
+    // Chrome. Leave retained roots attached and insert fresh rows around them.
+    const keep = new Set<Element>(rows)
+    for (const child of Array.from(panel.children)) if (!keep.has(child)) child.remove()
+    let cursor = panel.firstElementChild
+    for (const row of rows) {
+      if (row === cursor) cursor = cursor.nextElementSibling
+      else panel.insertBefore(row, cursor)
+    }
     if (focus)
       panel
         .querySelector<HTMLButtonElement>('[data-toggle="' + focus + '"]')

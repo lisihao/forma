@@ -345,6 +345,10 @@ try {
         .map((name) => 'src/plugins/' + name),
       'plugins/index.ts',
       'plugins/index.css',
+      'plugins/world-night-atelier/finishes.ts',
+      ...['finish.ts', 'kernel.ts', 'library.ts', 'worker.ts', 'inspector.ts', 'inspector.css'].map(
+        (file) => 'plugins/material-matsynth/' + file,
+      ),
       'plugins/actor-vrm/rig.ts',
       'plugins/actor-vrm/generate.mjs',
       'plugins/importer-screenshot/review.css',
@@ -354,6 +358,7 @@ try {
       // Ship the reviewed examples as reference source. Local experiments
       // outside the composition root must never be swept into a handout.
       ...[
+        'material-matsynth',
         'widget-focus-dial',
         'world-night-atelier',
         'model-openai-compat',
