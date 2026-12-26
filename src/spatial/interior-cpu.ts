@@ -87,45 +87,53 @@ class CpuInterior implements InteriorRenderer {
     try {
       const response = await fetch(resource('/forma.wasm'))
       if (!response.ok) throw new Error('没有找到 CPU 渲染模块')
-      const module = await WebAssembly.compile(await response.arrayBuffer())
+      const wasmBytes = await response.arrayBuffer()
+      const module = await WebAssembly.compile(wasmBytes)
       if (this.stopped) throw new Error('渲染器已停止')
       const count = Math.max(1, Math.min(7, (navigator.hardwareConcurrency || 5) - 1))
-      await Promise.all(
-        Array.from(
-          { length: count },
-          () =>
-            new Promise<void>((resolve, reject) => {
-              const worker = scripts?.interior
-                ? new Worker(scripts.interior)
-                : new Worker(new URL('./interior-worker.ts', import.meta.url), { type: 'module' })
-              const lane = { worker, busy: false }
-              this.lanes.push(lane)
-              let initialized = false
-              this.initializers.add(reject)
-              worker.onerror = (e) => {
-                const message = e.message || '无法启动渲染线程'
-                if (!initialized) reject(new Error(message))
-                this.fatal(message)
-              }
-              worker.onmessage = ({ data }: MessageEvent<{ type: string; message?: string }>) => {
-                if (data.type === 'ready') {
-                  initialized = true
-                  this.initializers.delete(reject)
-                  resolve()
-                  return
-                }
-                if (data.type === 'error') {
-                  const message = data.message || '渲染线程停止'
-                  if (!initialized) reject(new Error(message))
-                  this.fatal(message)
-                  return
-                }
-                if (data.type === 'tile') this.receive(lane, data as unknown as Tile)
-              }
-              worker.postMessage({ type: 'init', module })
-            }),
-        ),
-      )
+      const bootLane = () =>
+        new Promise<void>((resolve, reject) => {
+          const worker = scripts?.interior
+            ? new Worker(scripts.interior)
+            : new Worker(new URL('./interior-worker.ts', import.meta.url), { type: 'module' })
+          const lane = { worker, busy: false }
+          this.lanes.push(lane)
+          let initialized = false
+          this.initializers.add(reject)
+          worker.onerror = (e) => {
+            const message = e.message || '无法启动渲染线程'
+            if (!initialized) reject(new Error(message))
+            this.fatal(message)
+          }
+          worker.onmessageerror = () => {
+            const message = '渲染线程消息解析失败'
+            if (!initialized) reject(new Error(message))
+            this.fatal(message)
+          }
+          worker.onmessage = ({ data }: MessageEvent<{ type: string; message?: string }>) => {
+            if (data.type === 'ready') {
+              initialized = true
+              this.initializers.delete(reject)
+              resolve()
+              return
+            }
+            if (data.type === 'error') {
+              const message = data.message || '渲染线程停止'
+              if (!initialized) reject(new Error(message))
+              this.fatal(message)
+              return
+            }
+            if (data.type === 'tile') this.receive(lane, data as unknown as Tile)
+          }
+          try {
+            worker.postMessage({ type: 'init', module })
+          } catch {
+            worker.postMessage({ type: 'init', bytes: new Uint8Array(wasmBytes) })
+          }
+        })
+      await bootLane()
+      if (this.stopped) throw new Error('渲染器已停止')
+      if (count > 1) await Promise.all(Array.from({ length: count - 1 }, bootLane))
       if (this.stopped) throw new Error('渲染器已停止')
       this.ready = true
       if (this.photo) this.sendPhoto(this.photo)

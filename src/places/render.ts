@@ -293,40 +293,50 @@ export class Renderer implements RenderBackend {
     try {
       const r = await fetch(resource('/forma.wasm'))
       if (!r.ok) throw Error('未找到 CPU 渲染器')
-      const program = await WebAssembly.compile(await r.arrayBuffer())
+      const wasmBytes = await r.arrayBuffer()
+      const program = await WebAssembly.compile(wasmBytes)
       if (this.stopped) return
       this.composer = new MeshComposer(program)
       const max = Math.min(7, Math.max(1, (navigator.hardwareConcurrency || 5) - 1))
-      await Promise.all(
-        Array.from(
-          { length: max },
-          () =>
-            new Promise<void>((resolve, reject) => {
-              const worker = loadWorker(),
-                lane: Lane = { worker, busy: false, id: 0 }
-              this.lanes.push(lane)
-              const timer = window.setTimeout(() => reject(Error('本机工作线程启动超时')), 12000)
-              worker.onerror = (e) => {
-                clearTimeout(timer)
-                this.fail(e.message || '渲染线程无法启动')
-                reject(Error(e.message))
-              }
-              worker.onmessage = ({ data }: MessageEvent<Result>) => {
-                if (data.type === 'ready') {
-                  clearTimeout(timer)
-                  resolve()
-                }
-                if (data.type === 'error') {
-                  clearTimeout(timer)
-                  reject(Error(data.message))
-                  this.fail(data.message)
-                }
-                if (data.type === 'stripe') this.got(lane, data)
-              }
-              post(worker, { type: 'init', module: program })
-            }),
-        ),
-      )
+      const bootLane = () =>
+        new Promise<void>((resolve, reject) => {
+          const worker = loadWorker(),
+            lane: Lane = { worker, busy: false, id: 0 }
+          this.lanes.push(lane)
+          const timer = window.setTimeout(() => reject(Error('本机工作线程启动超时')), 12000)
+          worker.onerror = (e) => {
+            clearTimeout(timer)
+            this.fail(e.message || '渲染线程无法启动')
+            reject(Error(e.message))
+          }
+          worker.onmessageerror = () => {
+            clearTimeout(timer)
+            this.fail('渲染线程消息解析失败')
+            reject(Error('渲染线程消息解析失败'))
+          }
+          worker.onmessage = ({ data }: MessageEvent<Result>) => {
+            if (data.type === 'ready') {
+              clearTimeout(timer)
+              resolve()
+            }
+            if (data.type === 'error') {
+              clearTimeout(timer)
+              reject(Error(data.message))
+              this.fail(data.message)
+            }
+            if (data.type === 'stripe') this.got(lane, data)
+          }
+          try {
+            post(worker, { type: 'init', module: program })
+          } catch {
+            post(worker, { type: 'init', bytes: new Uint8Array(wasmBytes) })
+          }
+        })
+      // Warm one worker first so the browser caches the worker script before fanning out
+      // remaining lanes (avoids 7-way concurrent fetch starvation over HTTPS/proxy tunnels).
+      await bootLane()
+      if (this.stopped) return
+      if (max > 1) await Promise.all(Array.from({ length: max - 1 }, bootLane))
     } catch (e) {
       this.stop()
       throw e

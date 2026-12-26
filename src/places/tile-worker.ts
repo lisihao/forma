@@ -1,6 +1,6 @@
 /** No browser APIs beyond the worker mailbox. No GPU context and no model. */
 export type Work =
-  | { type: 'init'; module: WebAssembly.Module }
+  | { type: 'init'; module?: WebAssembly.Module; bytes?: Uint8Array }
   | { type: 'texture'; id: number; w: number; h: number; data: Uint8ClampedArray }
   | { type: 'scene'; data: Float32Array }
   | { type: 'trim'; keep: number }
@@ -40,10 +40,13 @@ let api: Engine,
 function send(msg: Result) {
   self.postMessage(msg, { transfer: msg.type === 'stripe' ? [msg.data] : [] })
 }
-self.onmessage = ({ data: m }: MessageEvent<Work>) => {
+self.onmessage = async ({ data: m }: MessageEvent<Work>) => {
   try {
     if (m.type === 'init') {
-      api = new WebAssembly.Instance(m.module, {}).exports as unknown as Engine
+      const instance = m.module
+        ? new WebAssembly.Instance(m.module, {})
+        : (await WebAssembly.instantiate(m.bytes!, {})).instance
+      api = instance.exports as unknown as Engine
       configPtr = api.reserve(48 * 4)
       if (!configPtr) throw Error('相机内存分配失败')
       handle = api.make_places()

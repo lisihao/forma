@@ -211,14 +211,15 @@ flowchart TB
 - [x] **Phase 3 · 通用实拍镜头引擎 + 任意表格一键赋形 + 开发者透视台**：内置 `Forma Real-Camera ISP`（动态 AE 滞后、窗口溢光、手机色调曲线、微光学特征）、[`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 真照片尺子、任意 CSV/TSV/Markdown 表格 0-token 自动赋形、新增 Sprint 看板与咖啡馆日营 40 行声明示例、实时 GPU/体积/声明透视台。
 - [x] **Phase 4 · 双方案同屏对照、互动剧场与开发者极速上手**：同画布实时双方案联动环视、跨屏物件迁入合成新方案、原子采纳与撤销、87 秒可打断互动导览、88.87 秒生产浏览器实录、24 行 `hello-world.json`、`init` / `serve` / `pack` 一键预览与离线打包。
 - [x] **S0 · [开放插件与外部开源集成](docs/habitat/s0.md)**。Widget、World、Importer、Model、Lens、Actor 共用注册表和生命周期。提供多尺度声明、Sidecar 协议、单目录脚手架与自检。新增专注表盘、深夜暖灯工坊和 OpenAI 兼容模型。
-- [x] **A+B · [静态试玩站与两个独立插件](docs/habitat/ab.md)**。完成 Pages 工作流、本地 `/forma/` 子路径验收、截图赋形和真实 `@pixiv/three-vrm` 角色集成。
-- [ ] **发布与真机验证**。首次部署后复核公网地址，在实体 iOS、Android 设备上测试帧时间、发热与功耗。继续验证真实视觉模型的识别质量、真人效率与多形态应用组合。
+- [x] **A+B · [在线试玩站与两个独立插件](docs/habitat/ab.md)**：已上线 [GitHub Pages 在线体验站](https://lisihao.github.io/forma/)，完成 `/forma/` 子路径 168 路径零 404 验收、截图赋形插件和真实 `@pixiv/three-vrm` 角色热切换插件。
+- [ ] **S4 · Matsynth 程序化无限缩放 PBR 材质管线（进行中）**：基于 S0 扩展体系接入 [`xirtus/Matsynth`](https://github.com/xirtus/Matsynth)（WASM / Sidecar，遵循 MPL-2.0 隔离），用几十 KB 数学合成取代大体积照片贴图，让任意新生成的 3D 世界自带高质感木纹、石材、织物与拉丝金属 PBR。
+- [ ] **面向未来的宏观世界（`mote` 密度场 3DGS / WebGPU）与多形态生长**：将 [`3merillon/mote`](https://github.com/3merillon/mote) 代表的密度场 3DGS / WebGPU 宏观开放世界能力纳入 `scale: 'world'` 可选世界插件主线，面向桌面与未来高算力移动端展示下一代空间应用天花板，同步补齐实体机与真人验证。
 
 ---
 
 ## 3 分钟上手
 
-需要 Node.js 22.14 或更高版本。A+B 合入默认分支前，在 `cd forma` 后执行 `git switch feat/pages-and-open-plugins`。
+需要 Node.js 22.14 或更高版本。也可以先直接打开在线体验站：[https://lisihao.github.io/forma/](https://lisihao.github.io/forma/)。
 
 ```sh
 git clone https://github.com/lisihao/forma.git

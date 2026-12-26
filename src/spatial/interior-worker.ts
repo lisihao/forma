@@ -14,7 +14,7 @@ type Kernel = {
   ): number
 }
 type Input =
-  | { type: 'init'; module: WebAssembly.Module }
+  | { type: 'init'; module?: WebAssembly.Module; bytes?: Uint8Array }
   | { type: 'photo'; pixels: Uint8ClampedArray; width: number; height: number }
   | { type: 'tile'; id: number; config: number[]; from: number; to: number }
 const capacityFloats = 30 + 220 * 18 + 512 * 2 + 2 // includes the source lens
@@ -27,7 +27,10 @@ const send = (data: unknown, transfer: Transferable[] = []) => self.postMessage(
 self.onmessage = async ({ data }: MessageEvent<Input>) => {
   try {
     if (data.type === 'init') {
-      kernel = (await WebAssembly.instantiate(data.module, {})).exports as unknown as Kernel
+      const instantiated = data.module
+        ? await WebAssembly.instantiate(data.module, {})
+        : (await WebAssembly.instantiate(data.bytes!, {})).instance
+      kernel = instantiated.exports as unknown as Kernel
       params = kernel.reserve(capacityFloats * 4)
       send({ type: 'ready' })
     } else if (data.type === 'photo') {
