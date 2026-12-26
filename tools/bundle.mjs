@@ -339,9 +339,22 @@ try {
         .filter((name) => name.endsWith('.ts'))
         .map((name) => 'src/plugins/' + name),
       'plugins/index.ts',
+      'plugins/index.css',
+      'plugins/actor-vrm/rig.ts',
+      'plugins/actor-vrm/generate.mjs',
+      'plugins/importer-screenshot/review.css',
+      'plugins/importer-screenshot/analysis.ts',
+      'plugins/importer-screenshot/sample-images.ts',
+      'plugins/importer-screenshot/generate-samples.mjs',
       // Ship the reviewed examples as reference source. Local experiments
       // outside the composition root must never be swept into a handout.
-      ...['widget-focus-dial', 'world-night-atelier', 'model-openai-compat'].flatMap((name) =>
+      ...[
+        'widget-focus-dial',
+        'world-night-atelier',
+        'model-openai-compat',
+        'importer-screenshot',
+        'actor-vrm',
+      ].flatMap((name) =>
         ['plugin.json', 'index.ts', 'selftest.test.ts'].map((file) => `plugins/${name}/${file}`),
       ),
       'examples/habitat/optional.ts',

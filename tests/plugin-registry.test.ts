@@ -201,3 +201,41 @@ test('untyped async lifecycle violations cannot leak rejected promises', async (
   assert.ok(registry.errors.some((e) => e.message === 'cleanup rejected'))
   assert.ok(registry.errors.some((e) => e.message === 'update rejected'))
 })
+
+test('interactive ports reject non-callable reviews and undeclared local file slots', () => {
+  const registry = new PluginRegistry()
+  assert.equal(
+    registry.install(
+      plugin('bad-input', (host) => {
+        host.importers.register({
+          id: 'broken',
+          title: 'Broken',
+          accept: () => true,
+          infer: () => ({}),
+          shape: (base) => base,
+          review: 'not a function' as never,
+        })
+      }),
+    ),
+    false,
+  )
+  assert.equal(
+    registry.install(
+      plugin('bad-asset', (host) => {
+        host.actors.register({
+          id: 'broken',
+          title: 'Broken',
+          resources: ['/plugins/guest/default.bin'],
+          file: { accept: '.bin', resource: '/plugins/other/default.bin', async validate() {} },
+          mount() {
+            throw Error('mount should never run')
+          },
+        })
+      }),
+    ),
+    false,
+  )
+  assert.equal(registry.errors.length, 2)
+  assert.deepEqual(registry.resources(), [])
+  assert.deepEqual(registry.list(), [])
+})

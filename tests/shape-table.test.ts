@@ -12,7 +12,7 @@ import {
   saveHabitat,
   includeEntry,
 } from '../src/composer/habitat-session'
-import { habitatPaths } from '../src/composer/world-resources'
+import { habitatResourcePaths } from '../src/composer/world-resources'
 import { estimateHabitatBytes, habitatRuntimeBytes, packageHabitat } from '../src/composer/portable'
 import { amountText, desktopLabels } from '../src/habitat/layout'
 
@@ -104,6 +104,7 @@ test('export estimate counts escaped UTF-8 payloads even for large players', () 
   const source = '饰品,库存(件)\n</script>&,3'
   const { session, skin } = openHabitat(shapeTable(parseHabitat(personal), inferTable(source)))
   const archive = saveHabitat(session, skin)
+  const habitatPaths = habitatResourcePaths()
   const resources = Object.fromEntries(habitatPaths.map((path) => [path, new Uint8Array([1, 2])]))
   const size = Buffer.byteLength(
     JSON.stringify(Object.fromEntries(habitatPaths.map((path) => [path, 'AQI=']))),
@@ -112,6 +113,11 @@ test('export estimate counts escaped UTF-8 payloads even for large players', () 
   const packed = packageHabitat(archive, template, resources)
   assert.doesNotMatch(packed, /<\/script>&/)
   assert.equal(estimateHabitatBytes(habitatRuntimeBytes(template), archive), Buffer.byteLength(packed))
+  const delta = 10_000_000
+  assert.equal(
+    habitatRuntimeBytes(template, delta),
+    habitatRuntimeBytes(template) + delta + String(size + delta).length - String(size).length,
+  )
   const large = template + '字'.repeat(2_670_000)
   assert.equal(
     estimateHabitatBytes(habitatRuntimeBytes(large), archive),

@@ -71,7 +71,8 @@ const record = async (file) => {
   return { file, bytes: data.length, sha256: digest(data) }
 }
 const apps = ['With-Rule', 'Sprint-Board']
-const { habitatPaths } = await import('../dist/composer.mjs')
+const { habitatResourcePaths } = await import('../dist/composer.mjs')
+const habitatPaths = habitatResourcePaths()
 const htmlSha256 = await sha('dist/habitat.html')
 const runtimeSha256 = await sha('dist/forma-habitat-runtime.html')
 const exportRun = await json(join(tables, 'tables.json'))

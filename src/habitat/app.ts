@@ -69,6 +69,7 @@ import { createInspector } from './inspector'
 import { PortalPair } from './portals'
 import { createLawDialog } from './law'
 import { installTour } from './guide'
+import type { StudioSession } from '../composer/studio'
 
 const embedded = document.getElementById('portable')
 function embeddedTemplate() {
@@ -142,6 +143,62 @@ function widgetAction(id: string, action: string, pane?: number) {
   }
 }
 const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
+// The declaration holds the actor id. File bytes stay outside the transaction
+// log and only replace that actor's allowlisted resource on explicit export.
+type LocalActor = { id: string; resource: string; file: File; sizeDelta: number }
+const actorFiles = new WeakMap<StudioSession, LocalActor>()
+let choosing: AbortController | undefined
+function activeFile() {
+  const asset = actorFiles.get(world().session)
+  return asset?.id === view.spec.character.actor ? asset : undefined
+}
+async function useActor(id: string, file?: File | null) {
+  choosing?.abort()
+  const request = new AbortController()
+  choosing = request
+  const session = current(),
+    rev = session.revision
+  let next: LocalActor | undefined
+  if (file) {
+    const asset = plugins.actors.get(id)?.file
+    if (!asset) throw Error('此角色不支持本地文件')
+    // Snapshot the chosen file once. A later edit on disk cannot silently
+    // change a validated model during a switch or an offline export.
+    const local = new File([await file.arrayBuffer()], file.name, { type: file.type })
+    if (request.signal.aborted) return
+    const [, original] = await Promise.all([
+      plugins.actors.run(id, (actor, signal) =>
+        actor.file!.validate(local, AbortSignal.any([signal, request.signal])),
+      ),
+      readWorldResource(asset.resource),
+    ])
+    next = {
+      id,
+      file: local,
+      resource: asset.resource,
+      sizeDelta: 4 * (Math.ceil(local.size / 3) - Math.ceil(original.length / 3)),
+    }
+  }
+  if (
+    request.signal.aborted ||
+    current() !== session ||
+    rev !== session.revision ||
+    session.status !== 'idle' ||
+    future ||
+    !plugins.actors.get(id)
+  )
+    return
+  if (id !== (view.spec.character.actor ?? 'lin')) {
+    editHabitat(session, (s) => {
+      if (id === 'lin') delete s.character.actor
+      else s.character.actor = id
+    })
+  }
+  if (next) actorFiles.set(session, next)
+  if (file === null) actorFiles.delete(session)
+  mode = 'space'
+  refresh()
+}
 const inventory = pluginPanel(
   refresh,
   changeSkin,
@@ -160,6 +217,7 @@ const inventory = pluginPanel(
     })
     refresh()
   },
+  useActor,
 )
 const inspector = createInspector(current, refresh, () => stage?.metrics())
 const law = createLawDialog(refresh)
@@ -318,7 +376,13 @@ function renderView(adopted?: number) {
   btn('toggle-view').hidden = !space
   if (space) {
     widgetPanel.clear()
-    stage?.show(view, skinInView(), future && { views: future.views, active: future.index }, adopted)
+    stage?.show(
+      view,
+      skinInView(),
+      future && { views: future.views, active: future.index },
+      adopted,
+      activeFile()?.file,
+    )
   } else {
     stage?.suspendWidgets()
     widgetPanel.sync(view, current())
@@ -326,6 +390,10 @@ function renderView(adopted?: number) {
   }
 }
 function refresh(adopted?: number) {
+  // Replacing the panel also ends any file choice owned by its previous
+  // inputs. Returning to the same session and revision cannot revive it.
+  choosing?.abort()
+  choosing = undefined
   const session = current(),
     ready = session.status === 'idle'
   const previous = view
@@ -423,7 +491,7 @@ function refresh(adopted?: number) {
   renderView(adopted)
   inspector.render(view)
   if (inspector.open()) {
-    inventory.render(view, skin, ready && !future)
+    inventory.render(view, skin, ready && !future, activeFile()?.file.name)
     estimateExport()
   }
   if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
@@ -508,7 +576,7 @@ async function templateHtml() {
     })
   return player
 }
-let playerBytes: number | undefined,
+let playerBytes: { delta: number; bytes: number } | undefined,
   estimateRevision = 0
 async function estimateExport() {
   const ticket = ++estimateRevision
@@ -521,10 +589,15 @@ async function estimateExport() {
     return
   }
   try {
-    if (playerBytes === undefined) playerBytes = habitatRuntimeBytes(await templateHtml())
+    const delta = activeFile()?.sizeDelta ?? 0
+    const bytes =
+      playerBytes?.delta === delta
+        ? playerBytes.bytes
+        : habitatRuntimeBytes(await templateHtml(), delta)
     if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
       return
-    const size = estimateHabitatBytes(playerBytes, saveHabitat(s, skinInView()))
+    playerBytes = { delta, bytes }
+    const size = estimateHabitatBytes(bytes, saveHabitat(s, skinInView()))
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
     output.title = size.toLocaleString('en-US') + ' B'
@@ -542,8 +615,15 @@ async function exportApp() {
   if (target.hasAttribute('aria-busy')) return
   target.setAttribute('aria-busy', 'true')
   try {
-    const html = await packageHabitatWithResources(snapshot, await templateHtml())
-    if (current() !== s || s.revision !== rev || skin !== skinInView() || s.status !== 'idle')
+    const asset = activeFile()
+    const html = await packageHabitatWithResources(snapshot, await templateHtml(), asset)
+    if (
+      current() !== s ||
+      s.revision !== rev ||
+      asset !== activeFile() ||
+      skin !== skinInView() ||
+      s.status !== 'idle'
+    )
       throw Error('数据已更改，请重新导出')
     const a = el('a'),
       blob = new Blob([html], { type: 'text/html;charset=utf-8' })
@@ -661,6 +741,8 @@ function bind() {
       if (domain < examples.length) {
         // Keep all built-in sessions and their undo stacks independent. The
         // imported session starts as a fork, with one undo back to its source.
+        const source = activeFile()
+        if (source) actorFiles.set(next, source)
         worlds.push({ ...world(), session: next })
         domain = worlds.length - 1
       }
@@ -812,6 +894,7 @@ async function start() {
   }
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
+      choosing?.abort()
       tour.interrupt()
       widgetPanel.clear()
       stage?.dispose()

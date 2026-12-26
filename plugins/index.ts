@@ -4,5 +4,6 @@ import focusDial from './widget-focus-dial'
 import nightAtelier from './world-night-atelier'
 import openAICompat from './model-openai-compat'
 import screenshot from './importer-screenshot'
+import vrm from './actor-vrm'
 
-export default [focusDial, nightAtelier, openAICompat, screenshot]
+export default [focusDial, nightAtelier, openAICompat, screenshot, vrm]

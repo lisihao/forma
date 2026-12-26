@@ -1,6 +1,6 @@
 import { defaultCamera } from '../spatial/camera-profile'
 import { plugins } from '../plugins/catalog'
-import { btn, button, byId, el } from '../studio/controls'
+import { btn, button, byId, el, message } from '../studio/controls'
 import type { Port } from '../plugins/types'
 import type { HabitatView } from '../composer/habitat'
 
@@ -19,6 +19,7 @@ export function pluginPanel(
   useWorld: (id: string) => void,
   useLens: (id: string) => void,
   addWidget: (type: string) => void,
+  useActor: (id: string, source?: File | null) => Promise<void>,
 ) {
   const tab = btn('plugins'),
     original = byId('inspect-data'),
@@ -30,7 +31,7 @@ export function pluginPanel(
     tab.textContent = panel.hidden ? '插件' : '返回声明'
     refresh()
   }
-  function render(view: HabitatView, skin: string, ready: boolean) {
+  function render(view: HabitatView, skin: string, ready: boolean, localName?: string) {
     if (panel.hidden) return
     const active = document.activeElement
     const focus =
@@ -38,6 +39,61 @@ export function pluginPanel(
     const offline = !!document.getElementById('portable')
     const inventory = plugins.list()
     const fragment = document.createDocumentFragment()
+    const actorId = view.spec.character.actor ?? 'lin'
+    const actors = plugins.actors.list()
+    if (actors.length > 1 || !plugins.actors.get(actorId)) {
+      const picker = el('section', undefined, 'actor-picker')
+      picker.setAttribute('aria-label', '选择常驻角色')
+      picker.append(el('h3', '常驻角色'))
+      const buttons = el('div', undefined, 'actor-choices')
+      picker.append(buttons)
+      for (const actor of actors) {
+        const current = actor.id === actorId
+        const select = button(actor.title, () => useActor(actor.id))
+        select.dataset.use = actor.id
+        select.disabled = !ready
+        select.setAttribute('aria-pressed', String(current))
+        buttons.append(select)
+        const source = actor.file
+        if (!source) continue
+        const file = el('input')
+        file.type = 'file'
+        file.hidden = true
+        file.accept = source.accept
+        file.dataset.actorFile = actor.id
+        const label = el('p', '文件只在本机读取。导出该角色时会包含模型，请确认有权分享。')
+        label.setAttribute('role', 'status')
+        const load = button('载入本地 ' + source.accept, () => file.click())
+        load.disabled = !ready
+        load.dataset.loadActor = actor.id
+        file.onchange = async () => {
+          const next = file.files?.[0]
+          file.value = ''
+          if (!next || !file.isConnected) return
+          label.textContent = '正在检查 ' + next.name + '…'
+          load.disabled = true
+          try {
+            await useActor(actor.id, next)
+          } catch (e) {
+            label.textContent = message(e)
+            label.className = 'hot'
+          } finally {
+            load.disabled = !ready
+          }
+        }
+        const tools = el('div', undefined, 'actor-tools')
+        tools.append(load, file)
+        if (current && localName) {
+          const reset = button('恢复随包模型', () => useActor(actor.id, null))
+          reset.disabled = !ready
+          reset.dataset.resetActor = actor.id
+          tools.append(reset)
+          label.textContent = '导出将包含 ' + localName + '，请确认有权分享。'
+        }
+        picker.append(tools, label)
+      }
+      fragment.append(picker)
+    }
     for (const builtin of [false, true]) {
       const items = inventory.filter((item) => item.builtin === builtin)
       if (!items.length) continue

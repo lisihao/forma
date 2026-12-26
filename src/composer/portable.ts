@@ -57,7 +57,7 @@ export function packageApplication(
 const bytes = (s: string) => new TextEncoder().encode(s).length
 /** The two null placeholders in the runtime will be replaced by the resource
  * dictionary and the escaped snapshot. This estimate never allocates Base64. */
-export function habitatRuntimeBytes(runtimeHtml: string) {
+export function habitatRuntimeBytes(runtimeHtml: string, resourceDelta = 0) {
   const size = Number(runtimeHtml.match(/<meta name="forma-resource-bytes" content="(\d+)">/)?.[1])
   if (
     !Number.isSafeInteger(size) ||
@@ -66,7 +66,9 @@ export function habitatRuntimeBytes(runtimeHtml: string) {
     !runtimeHtml.includes(resourceMarker)
   )
     throw Error('播放器缺少资源大小信息')
-  return bytes(runtimeHtml) + size - 8
+  const next = size + resourceDelta
+  if (!Number.isSafeInteger(next) || next <= 0) throw Error('资源大小无效')
+  return bytes(runtimeHtml) + next + String(next).length - String(size).length - 8
 }
 export function estimateHabitatBytes(base: number, snapshot: ReturnType<typeof saveHabitat>) {
   return base + bytes(json(snapshot))
@@ -80,14 +82,28 @@ export function packageHabitat(
   if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
   return embed(saveHabitat(session, skin), runtimeHtml, habitatResourcePaths(), resources)
 }
-async function collectResources(paths: readonly string[]) {
+type ResourceFile = { resource: string; file: Blob }
+async function collectResources(paths: readonly string[], asset?: ResourceFile) {
+  if (asset && !paths.includes(asset.resource)) throw Error('未注册的本地资源')
   const entries = await Promise.all(
-    paths.map(async (path) => [path, await readWorldResource(path)] as const),
+    paths.map(
+      async (path) =>
+        [
+          path,
+          path === asset?.resource
+            ? new Uint8Array(await asset.file.arrayBuffer())
+            : await readWorldResource(path),
+        ] as const,
+    ),
   )
   return Object.fromEntries(entries)
 }
-export async function packageHabitatWithResources(value: unknown, runtimeHtml: string) {
-  return packageHabitat(value, runtimeHtml, await collectResources(habitatResourcePaths()))
+export async function packageHabitatWithResources(
+  value: unknown,
+  runtimeHtml: string,
+  asset?: ResourceFile,
+) {
+  return packageHabitat(value, runtimeHtml, await collectResources(habitatResourcePaths(), asset))
 }
 function embed(
   archive: unknown,
@@ -115,10 +131,18 @@ function embed(
     marker,
     () => '<script type="application/json" id="portable">' + payload + '</script>',
   )
-  return html.replace(
-    resourceMarker,
-    () => '<script type="application/json" id="forma-world-resources">' + json(files) + '</script>',
-  )
+  const encoded = json(files)
+  // A local replacement can differ in size from the bundled resource. Let
+  // re-exported players estimate the bytes of their own resource dictionary.
+  return html
+    .replace(
+      /<meta name="forma-resource-bytes" content="\d+">/,
+      '<meta name="forma-resource-bytes" content="' + encoded.length + '">',
+    )
+    .replace(
+      resourceMarker,
+      () => '<script type="application/json" id="forma-world-resources">' + encoded + '</script>',
+    )
 }
 
 export async function packageApplicationWithResources(

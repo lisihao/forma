@@ -108,7 +108,7 @@ export async function readWorldResource(path: string): Promise<Uint8Array> {
     const encoded = (data as Record<string, unknown>)[path]
     if (
       typeof encoded !== 'string' ||
-      encoded.length > 24_000_000 ||
+      (encoded.length > 24_000_000 && !plugins.actors.list().some((a) => a.file?.resource === path)) ||
       encoded.length % 4 !== 0 ||
       /[^A-Za-z0-9+/=]/.test(encoded) ||
       encoded.slice(0, -2).includes('=')

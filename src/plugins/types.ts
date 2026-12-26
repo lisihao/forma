@@ -89,7 +89,10 @@ export type WorldExtension = Extension &
     audio?: { air: number; rain: number; birds: number; wind: number }
     mount(ctx: WorldContext): WorldInstance
   }
-export type ActorContext = MountContext & {
+export type ActorContext = Omit<MountContext, 'request'> & {
+  /** A finite tick window for a newly loaded pose. No independent frame loop. */
+  request(options?: { animate?: number; shadow?: boolean }): void
+  file?: File
   camera: THREE.PerspectiveCamera
   assets: WorldCast['assets']
   daylight: FigureDaylight
@@ -102,7 +105,16 @@ export type ActorInstance = Instance<HabitatView> & {
   tick?(seconds: number): void
   diagnostics?(): unknown
 }
-export type ActorExtension = Extension & ResourceOwner & { mount(ctx: ActorContext): ActorInstance }
+export type ActorExtension = Extension &
+  ResourceOwner & {
+    /** A user-selected file may replace one of this actor's declared portable assets. */
+    file?: {
+      accept: string
+      resource: string
+      validate(file: File, signal: AbortSignal): Promise<void>
+    }
+    mount(ctx: ActorContext): ActorInstance
+  }
 export type LensExtension = Extension & { mode: 0 | 1 | 2; barrel: number }
 export type ImportInput = { text: string; name?: string; mime?: string; bytes?: Uint8Array }
 export type ImportReviewContext<T> = {

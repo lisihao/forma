@@ -251,7 +251,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   let exterior: ReturnType<typeof createWeather>
   const tree = createPersimmonTree(17, assets.bark)
   const daylight = { center: new V(), radius: 2 }
-  let actor: Mount<ActorInstance> | undefined, actorId: string | undefined
+  let actor: Mount<ActorInstance> | undefined, actorId: string | undefined, actorFile: File | undefined
   const widgets = [0, 1].map((i) =>
     widgetSurface(stage, (id, action) => hooks.widget(id, action, branches() ? i : undefined)),
   )
@@ -268,7 +268,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   let world: Mount<WorldInstance> | undefined
   let modern = false,
     lightmap: string | undefined
-  let speechEnd = 0,
+  let actorUntil = 0,
     drag: Drag | undefined
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let originalShadow: ReturnType<typeof createWeather>['sun']['shadow']
@@ -304,7 +304,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     !!shot ||
     (!!split && split.motion.kind !== 'open') ||
     (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
-    !!speechEnd
+    !!actorUntil
   const selected = () => (split ? split.rooms[split.active] : single)
   function pose(pane?: Viewport) {
     if (pane) camera.aspect = pane.width / pane.height
@@ -457,9 +457,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       single.advance(now, kit?.balance, drag)
       applyRoom(single)
     }
-    if (speechEnd) {
+    if (actorUntil) {
       actor?.call('tick', (a) => a.tick?.(now / 1000))
-      if (now >= speechEnd) speechEnd = 0
+      if (now >= actorUntil) actorUntil = 0
     }
     return moving()
   }
@@ -468,6 +468,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     nextSkin: WorldSkinId,
     pair?: { views: [HabitatView, HabitatView]; active: number },
     adopted?: number,
+    file?: File,
   ) {
     const style = plugins.worlds.get(nextSkin) ?? plugins.worlds.list()[0]
     const lens =
@@ -542,9 +543,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       single = new RoomState(next)
     }
     const nextActor = next.spec.character.actor ?? 'lin'
-    const actorChanged = actorId !== nextActor || !actor?.active
+    const actorChanged = actorId !== nextActor || file !== actorFile || !actor?.active
     if (actorChanged) {
       actor?.dispose()
+      actorUntil = 0
+      actorFile = file
       actorId = nextActor
       const root = new THREE.Group()
       scene.add(root)
@@ -555,8 +558,16 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
             root,
             desk,
             signal,
-            request: () => {
-              if (!signal.aborted) stage.request()
+            file,
+            request: ({ animate = 0, shadow } = {}) => {
+              if (signal.aborted) return
+              if (shadow) {
+                stage.watchCasters(root)
+                stage.shadow()
+              }
+              if (!reduced && Number.isFinite(animate) && animate > 0)
+                actorUntil = Math.max(actorUntil, performance.now() + 1000 * animate)
+              stage.request()
             },
             assets: person,
             camera,
@@ -680,7 +691,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const now = performance.now()
     actor?.call('speak', (a) => a.speak?.(now / 1000))
     began ??= now
-    speechEnd = now + 990
+    actorUntil = Math.max(actorUntil, now + 990)
     stage.request()
   }
   function orbit(y: number, pitch: number, magnification: number) {

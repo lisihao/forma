@@ -1,0 +1,7 @@
+{
+  "id": "actor-vrm",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "title": "VRM 开源虚拟人",
+  "description": "用 @pixiv/three-vrm 驱动原创人偶或本地 VRM 文件，支持骨骼、眨眼和对白口型。"
+}

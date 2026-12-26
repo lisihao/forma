@@ -32,6 +32,7 @@ const mimes = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.wasm': 'application/wasm',
   '.glb': 'model/gltf-binary',
+  '.vrm': 'model/gltf-binary',
   '.woff2': 'font/woff2',
   '.json': 'application/json; charset=utf-8',
 }
@@ -46,7 +47,7 @@ const server = createServer({ maxHeaderSize: 12000, requestTimeout: 35000 }, asy
   if (host !== '127.0.0.1:' + port && host !== 'localhost:' + port) return fail(403, '仅限本机')
   res.setHeader(
     'content-security-policy',
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   )
   res.setHeader('x-content-type-options', 'nosniff')
   res.setHeader('cross-origin-opener-policy', 'same-origin')

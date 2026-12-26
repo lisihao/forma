@@ -27,7 +27,17 @@ const contracts = {
     mode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     barrel: z.number().min(-0.25).max(0.25),
   }),
-  actors: mountable,
+  actors: mountable
+    .extend({
+      file: z
+        .strictObject({
+          accept: label,
+          resource: z.string().startsWith('/plugins/'),
+          validate: callable,
+        })
+        .optional(),
+    })
+    .refine((a) => !a.file || a.resources?.includes(a.file.resource), 'Undeclared actor file resource'),
   worlds: mountable.extend({
     scale: z.enum(['desk', 'room', 'world']),
     exposure: z.number().positive().optional(),

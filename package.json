@@ -84,6 +84,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
+    "@pixiv/three-vrm": "3.7.0",
     "linkedom": "0.18.15",
     "lucide": "1.94.0",
     "meshoptimizer": "1.1.1",

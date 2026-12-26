@@ -22,7 +22,6 @@ import {
 import { packageHabitat } from '../src/composer/portable'
 import {
   assertWorldResource,
-  habitatPaths,
   habitatResourcePaths,
 } from '../src/composer/world-resources'
 import focus from '../examples/habitat/focus-desk.json'
@@ -174,6 +173,7 @@ test('only registered schemas can provide unique, finite, namespaced scalar bind
 })
 
 test('registered asset bytes are included during hot disable and forgotten on uninstall', () => {
+  const before = habitatResourcePaths()
   const path = '/plugins/sample/texture.bin'
   const asset: FormaPlugin = {
     id: 'resource-plugin',
@@ -199,7 +199,7 @@ test('registered asset bytes are included during hot disable and forgotten on un
     assert.doesNotThrow(() => assertWorldResource(path))
     const template =
       '<head><meta name="forma-runtime" content="1"><meta name="forma-habitat" content="1"></head><script type="application/json" id="portable">null</script><script type="application/json" id="forma-world-resources">null</script>'
-    const resources = Object.fromEntries(habitatPaths.map((key) => [key, new Uint8Array([42])]))
+    const resources = Object.fromEntries(before.map((key) => [key, new Uint8Array([42])]))
     assert.throws(() => packageHabitat(focus, template, resources), /texture.bin/)
     assert.ok(habitatResourcePaths().includes(path))
     const html = packageHabitat(focus, template, { ...resources, [path]: new Uint8Array([1, 2, 3]) })
@@ -208,7 +208,7 @@ test('registered asset bytes are included during hot disable and forgotten on un
     plugins.uninstall(asset.id)
   }
   assert.throws(() => assertWorldResource(path))
-  assert.deepEqual(habitatResourcePaths(), habitatPaths)
+  assert.deepEqual(habitatResourcePaths(), before)
 })
 
 test('the registered offline backend produces a draft, verified by the common law engine', async () => {

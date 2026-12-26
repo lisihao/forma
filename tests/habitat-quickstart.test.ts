@@ -5,7 +5,7 @@ import { resolve, dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { once } from 'node:events'
 import { test } from 'node:test'
-import { habitatPaths } from '../src/composer/world-resources'
+import { habitatResourcePaths } from '../src/composer/index'
 
 // Isolated CLI fixture imports the actual source; no shared dist or build is required.
 test(
@@ -34,7 +34,7 @@ test(
         resolve(dist, 'forma-habitat-runtime.html'),
         '<!doctype html><head><meta name="forma-runtime" content="1"><meta name="forma-habitat" content="1"></head><script type="application/json" id="portable">null</script><script type="application/json" id="forma-world-resources">null</script>',
       )
-      for (const path of habitatPaths) {
+      for (const path of habitatResourcePaths()) {
         const asset = resolve(dist, '.' + path)
         await mkdir(dirname(asset), { recursive: true })
         await writeFile(asset, 'fixture')

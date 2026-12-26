@@ -1165,3 +1165,45 @@ dialog::backdrop {
   color: var(--ink);
   min-height: 40px;
 }
+
+.actor-picker {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.actor-choices,
+.actor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.actor-picker button {
+  min-height: 40px;
+  font-size: 13px;
+  padding-inline: 10px;
+  background: var(--pale);
+}
+.actor-choices button {
+  flex: 1 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: center;
+}
+.actor-choices button[aria-pressed='true'] {
+  background: var(--dark);
+  color: var(--on-dark);
+}
+.actor-picker p {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.actor-picker .hot {
+  color: var(--error);
+}
+@media (max-width: 700px) {
+  .actor-picker button {
+    min-height: 44px;
+  }
+}

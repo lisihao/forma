@@ -6,12 +6,12 @@ export const lin: FormaPlugin = {
   id: 'actor-lin',
   apiVersion: 1,
   version: '0.1.0',
-  title: '林岚',
+  title: '林岚（GNM 内置）',
   description: '桌边常驻向导、姿态和对白。',
   register(host) {
     host.actors.register({
       id: 'lin',
-      title: '林岚',
+      title: '林岚（GNM 内置）',
       resources: ['/habitat/lin.fgp', '/habitat/lin.webp', '/habitat/wardrobe.webp'],
       mount({ root, camera, assets, daylight, error }) {
         const figures = new WorldFigures(root, error, daylight)
