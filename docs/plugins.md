@@ -32,7 +32,7 @@ Review the code, then add the import and append the value to the existing array 
 ```ts
 import signalBlock from './signal-block'
 // Keep the existing imports. Replace the single default export.
-export default [matsynth, focusDial, nightAtelier, openAICompat, screenshot, vrm, signalBlock]
+export default [matsynth, forge, focusDial, nightAtelier, openAICompat, screenshot, vrm, signalBlock]
 ```
 
 **3. 放到桌上 / Put it on a desk**
@@ -145,6 +145,39 @@ The registry resolves `meta.skin` and `meta.camera`. Switching the shell leaves 
 纯几何插件无需额外文件。声明 `resources: ['/plugins/my-plugin/mesh.bin']` 时把文件放在 `public/plugins/my-plugin/mesh.bin`。用 [readWorldResource](../src/composer/world-resources.ts) 读取，组件卸载后丢弃迟到的数据。打包会收集已注册资源，包括可在离线页重新启用的插件。缺少内嵌资源时会报错。不要把脚本、密钥或服务地址写入配置。
 
 Procedural plugins need no additional files. Put declared bytes under `public/plugins/<name>/` and read them through `readWorldResource`. Ignore late reads after unmount. Packaging includes registered resources even when a plugin is hot-disabled. The portable player refuses missing embedded bytes and has no network fallback. Keep executable code, credentials and service settings out of declarations.
+
+## 造物台 / Sculta forge
+
+打开 `/habitat.html#forge` 进入[造物桌](../examples/habitat/forged-desk.json)，或在已打开的空间选「透视台 → 造物」。选壶或亭子，点开四视图，检查部件和材质，确认后才改变桌面。要写 [Sculta-Pipe](../examples/sculta/)，先按[装配手册](agent-setup.md)启用本机服务。网页、CLI 和导出文件共用同一套声明。
+
+Open `/habitat.html#forge` or choose 透视台 → 造物 in an existing space. Inspect the four views and part list, then confirm placement. The [forge widget](../plugins/forge-sculta/) uses a separate native CLI for authoring. Static sites and exported files can preview and exchange the two supplied objects without running Sculta. [Measurements and screenshots](habitat/sculta-forge.md).
+
+```json
+{
+  "widgets": [
+    {"type":"forge","id":"forge","config":{"design":"espresso-pot","turn":0,"position":[-0.08,0.28]}}
+  ],
+  "envBindings": [
+    {"id":"lamp","title":"转动亮灯","target":"lampGlow","when":"forge_turn >= 2","value":"1"}
+  ]
+}
+```
+
+将这两个字段放进已有声明。点两次物件，角度到 90° 时亮灯。`turn` 从 0 到 7 循环。`forge_custom` 在本机新作品上为 1，在预制样例上为 0。前缀取自实例 id。替换保留身份、位置和角度。规则仍引用物件时，先调整规则再移走。上例的绑定是可选的，随包造物桌允许直接移走。
+
+Use these two properties in an existing app. Each click turns the object 45°. The rule lights the lamp on turns 2 through 7. The instance id prefixes the numeric fields. Replacement preserves that id, position and rotation. A dangling rule blocks removal. The supplied desk has no such rule.
+
+### S0 控件编辑器 / Widget editor
+
+- 可选的 `editor(ctx)` 返回 `update(selection)` 与 `dispose()`。宿主传入同类首个实例的 id 和校验后的配置，尚未放置时传入 `undefined`。编辑器在自己的 `ctx.root` 内保存草案，检查 `ctx.signal` 和本次请求身份，忽略迟到的预览。
+- `ctx.commit(config)` 提交或替换一件，`ctx.commit(null)` 移走它。宿主验证完整声明后写入一次会话历史。`ctx.frame()` 只取景。异步几何就绪或姿态改变时调用挂载上下文的 `ctx.geometryChanged?.()`，卸载时释放网格和全部 `bindFinish()` 返回的清理函数。
+- 成品用 `espresso-pot` 或 `mini-pavilion` 引用。已批准的新作品以有界的 `v1.` 压缩数据随配置保存，含源码、GLB、四视图和自检结果。分享文件前检查源码中的注释。切勿写入密钥。
+
+An optional `editor(ctx)` returns a synchronous instance with `update(selection)` and `dispose()`. Selection is the first matching instance or `undefined`. Keep drafts local. Only `ctx.commit(config)` or `ctx.commit(null)` changes the workspace. The host validates the entire revision and owns undo. Cancel stale work on disposal. Call `ctx.frame()` for a close-up and the mount's `ctx.geometryChanged?.()` when geometry or its pose changes. Release all finish bindings. An approved custom revision carries its source, GLB, quad and diagnostics, so review source comments before sharing.
+
+部件名以 `brass_`、`walnut_`、`porcelain_`、`granite_` 开头，可选拉丝黄铜、胡桃木、瓷器和花岗岩。[材质映射](../plugins/forge-sculta/finish.ts)为缺少 UV 的面补投影，使用同一套 Matsynth 材质接口。桌面摆件最长边按 0.50 米展示，面板显示创作单位下的原始尺寸。
+
+Prefix part names with `brass_`, `walnut_`, `porcelain_` or `granite_` to select finishes. Brass and walnut use tinted brushed-steel and oak recipes. The longest display dimension is 0.50 m. The inspector preserves author-space measurements.
 
 ## 程序材质 / Procedural materials
 
@@ -310,6 +343,7 @@ const response = await runSidecar('python3', ['adapter.py'], request, { timeoutM
 
 | 项目 / Project | 接入做法 / Integration path |
 | --- | --- |
+| [Sculta 0.5.1](https://github.com/wrong-nebula/sculta/releases/tag/v0.5.1) | [本机编译器适配](../tools/sculta-forge.mjs)仅接收文本，核对原生 CLI 输出后交给控件预览。Only generated data travels with the player. |
 | [Matsynth](https://github.com/xirtus/Matsynth) | [独立材质模块](../plugins/material-matsynth/)在浏览器和 Node 中共用一份 WASM。The S0 sidecar exports four PNGs per recipe. |
 | [VRM / three-vrm](https://github.com/pixiv/three-vrm) | [已集成的 Actor](../plugins/actor-vrm/index.ts) 支持热切换、本地模型与离线导出。Shipped through the Actor port with an original VRM 1.0 sample. |
 | [3DGS / Spark](https://sparkjs.dev/docs/) | 在 World 中挂载点云，按需请求帧，实测移动端拾取、显存和静止绘制。Mount splats under the world root. Validate picking, memory use and idle draws on the target device. |
@@ -317,9 +351,9 @@ const response = await runSidecar('python3', ['adapter.py'], request, { timeoutM
 | [Blender 后台模式 / background mode](https://docs.blender.org/manual/en/5.0/advanced/command_line/arguments.html) | 用独立适配器转换网格和烘焙结果。沿用 [现有几何边界](../tools/lightmap/scene.ts)，只传三角形、材质与 UV。Wrap the existing geometry export in an adapter. Keep native programs and authoring dependencies outside the player. |
 | [VGGT](https://github.com/facebookresearch/vggt) | 将授权图像交给独立本地任务，核对坐标、尺度和资源格式再引入。Run reconstruction separately. Verify coordinates, scale and asset formats before importing. |
 
-Matsynth 与 VRM 已在浏览器与离线包中运行。其余各行是扩展建议。现有 Blender 与 Apple 服务仍使用各自的报文。接入时由独立适配器完成协议转换。Forma 保留 [MITNC-1.0](../LICENSE)。单独检查外部代码、权重、素材和输出的许可。进程隔离本身不能证明许可兼容。
+Matsynth 与 VRM 已在浏览器与离线包中运行。Sculta 通过仓库外的独立进程创作。其余各行是扩展建议。现有 Blender 与 Apple 服务仍使用各自的报文。接入时由独立适配器完成协议转换。Forma 保留 [MITNC-1.0](../LICENSE)。单独检查外部代码、权重、素材和输出的许可。进程隔离本身不能证明许可兼容。
 
-Matsynth and VRM ship with the app. Other rows describe possible adapters. The existing Blender and Apple service formats remain intact and need adapters to use v1. Forma keeps its [MITNC-1.0 license](../LICENSE). Check external code, weights, assets and outputs separately. Process isolation alone cannot establish license compatibility.
+Matsynth and VRM ship with the app. Sculta runs as a separately installed authoring process. Other rows describe possible adapters. The existing Blender and Apple service formats remain intact and need adapters to use v1. Forma keeps its [MITNC-1.0 license](../LICENSE). Check external code, weights, assets and outputs separately. Process isolation alone cannot establish license compatibility.
 
 ## 交付前 / Before shipping
 
@@ -330,17 +364,20 @@ node tools/habitat.mjs check-plugin plugins/model-openai-compat
 node tools/habitat.mjs check-plugin plugins/importer-screenshot
 node tools/habitat.mjs check-plugin plugins/actor-vrm
 node tools/habitat.mjs check-plugin plugins/material-matsynth
+node tools/habitat.mjs check-plugin plugins/forge-sculta
+node tools/sculta-examples.mjs --check
 npm run check
 npm run build
 npm test
 npm run test:habitat:plugins
 npm run test:habitat:matsynth
+npm run test:habitat:sculta
 node tools/pages-check.mjs
 ```
 
-最后三项使用本机 Chrome，覆盖生产页面、静态子路径、断网文件、触屏模拟、热开关、GL 句柄与本机 mock HTTP。想替换样例的某个插件时，给自测添加自己的可观察断言，并照同一路径检查导出的文件。
+最后四项使用本机 Chrome，覆盖生产页面、静态子路径、断网文件、触屏模拟、热开关、GL 句柄与本机 mock HTTP。想替换样例的某个插件时，给自测添加自己的可观察断言，并照同一路径检查导出的文件。
 
-The final three commands need local Chrome. They exercise the production page, disconnected files, touch emulation, hot switches, GL lifetimes and a loopback mock. For another plugin, add assertions for its visible behavior and replay the exported bytes.
+The final four commands need local Chrome. They exercise the production page, disconnected files, touch emulation, hot switches, GL lifetimes and a loopback mock. For another plugin, add assertions for its visible behavior and replay the exported bytes.
 
 ### 证明无需修改核心 / Prove the core stays unchanged
 

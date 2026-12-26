@@ -19,3 +19,19 @@ Give the following line to an agent working at the root of a Forma checkout. It 
 2. The installer selects the platform archive and its checksum file from the manifest, downloads them to a temporary directory, verifies both pinned SHA-256 digests, then checks the exact archive entry in the checksum file. Any mismatch stops installation.
 3. Only the CLI is extracted. Its version is checked before and after installation in `~/.forma/bin/`. Existing files are preserved. An absolute `FORMA_SCULTA` override takes priority over the user bin directory and PATH. Keep the GPL-3.0 tool, its source, archives and WASM outside the project and every player.
 4. Verify `status: available` and `version: 0.5.1` in the inventory. The browser self-check in the prompt exercises strict export, geometric lint and four-view rendering. Network and setup time vary.
+
+## 终端自检 / Terminal smoke test
+
+在 macOS 或 Linux 的源码目录里，先做不需要 Sculta 的成品审计。装配完成后，再把摩卡壶导出到新的临时目录。原生命令会写入指定文件，请选用独立的输出路径。
+
+From a macOS or Linux source checkout, first check the shipped assets without Sculta. Once the CLI is installed, use a fresh output path to compile the pot. The native command writes to the path you specify.
+
+```sh
+node tools/sculta-examples.mjs --check
+out="$(mktemp -d)" &&
+  node tools/sculta-forge.mjs examples/sculta/espresso-pot.sculta "$out/pot.glb" > "$out/receipt.json"
+```
+
+确认命令退出码为 0，`receipt.json` 中有 14 个部件、1,252 个三角面、`watertight: true` 和 `lint.clean: true`。检查 `pot.glb.png` 的四视图。失败时查看标准错误，保留原工作区。终端命令不向网页提交作品，热替换由造物抽屉确认。[实拍与完整复现](habitat/sculta-forge.md)
+
+Check for exit code 0, 14 parts, 1,252 triangles, `watertight: true` and `lint.clean: true` in `receipt.json`. Inspect the four views in `pot.glb.png`. On failure, report stderr and keep the current workspace. The CLI only writes local files. Confirm a live replacement inside the forge drawer.

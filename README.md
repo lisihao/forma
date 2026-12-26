@@ -14,6 +14,10 @@
 
 **在线试玩（预留地址，首次部署后生效）**　[首页](https://lisihao.github.io/forma/) · [活体 3D 空间](https://lisihao.github.io/forma/habitat.html) · [90 秒剧场](https://lisihao.github.io/forma/habitat.html#tour) · [截图与表格赋形](https://lisihao.github.io/forma/habitat.html#shape) · [插件](https://lisihao.github.io/forma/habitat.html#plugins)
 
+**把这一行交给 AI，开启本机造物台**　[中英装配手册](docs/agent-setup.md) · [能力清单](forma.capabilities.json) · [实拍与验收](docs/habitat/sculta-forge.md)
+
+> 请在 https://github.com/lisihao/forma 中读取 forma.capabilities.json 和 docs/agent-setup.md（默认分支尚无清单时另取 feat/ai-native-sculta-forge），装配造物台，缺少依赖时执行 npm ci，运行 node tools/habitat.mjs capabilities --json，缺少 Sculta 0.5.1 时用 node tools/habitat.mjs install sculta 核验 SHA-256 并安装到用户目录，复验后启动 npm run dev 打开 /habitat.html#forge，修改 knob_r 并编译四视图，等我确认后再放上桌。
+
 先试「截图 → 个人消费账单」。核对 3 笔共 1,280 元，再点「赋形到空间」。打开「透视台 → 插件」切换 VRM 角色，点人物查看账目反馈，最后用「导出」保存可断网打开的 HTML。随包示例附作者编写的参考数据，全程无需 API 密钥。见 [A+B 实测、截图与发布条件](docs/habitat/ab.md)。
 
 ![同一间书房的实时双方案同屏对照：左屏留下相机雨天超支，右屏退回相机天晴结柿，支出相差 6,800 元](docs/habitat/phase4/portals.webp)
@@ -118,6 +122,14 @@
 - **可接管的现场演示**。应用用 87 秒演示表格赋形、扫窗测光、离线立规矩、跨门采纳和换世。随时点击、拖动或按键接管。导出的独立 HTML 也带完整剧场，Phase 4 的两份示例各约 6.88 MB，断网双击运行。
 - **开放插件**。用 [15 行声明](examples/habitat/focus-desk.json)把专注表盘装进深夜暖灯工坊。点表盘中央选时长，点外圈启停。打开「透视台 → 插件」，关掉表盘或工坊，再一键恢复。表格、三维和撤销共用同一笔事务。
 
+### 在同一张桌上改一把壶
+
+打开 `/habitat.html#forge`。把 [摩卡壶](examples/sculta/espresso-pot.sculta) 的 `knob_r = 8` 改成 `knob_r = 11`。核对壶盖、把手和壶嘴的四视图，点「确认替换」。点壶转动 45°，撤销会逐步退回旧角度和旧几何。换成 [江南小亭](examples/sculta/mini-pavilion.sculta)，看台阶、檐瓦与木柱分别贴上花岗岩、瓷釉和木纹。
+
+[![用原生 Sculta 修改壶盖旋钮后，Matsynth 在桌面渲染的黄铜摩卡壶](docs/habitat/sculta/forged-closeup.webp)](docs/habitat/sculta-forge.md)
+
+创作用本机独立安装的 Sculta 0.5.1。静态网页与断网 HTML 直接读取已核验的 GLB，保留成品切换、源码与四视图。仓库和播放器均不包含 Sculta 实现、二进制或 WASM。[造物插件接口](docs/plugins.md#造物台--sculta-forge) · [桌面声明](examples/habitat/forged-desk.json) · [生成数据说明](examples/sculta/README.md)
+
 ### 近看深夜暖灯工坊
 
 在「夜间专注书桌 → 透视台 → 插件」找到 **Matsynth 程序材质**，点「桌面特写」。先看木节旁的暖光，再沿表圈看高光里的拉丝。关闭插件可对照基础材质。保持机位和种子不动，把 512² 提到 1024²，浏览器会在后台重新计算七种表面。导出的 HTML 断网也能换种子。
@@ -201,8 +213,9 @@ flowchart TB
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | 本机 TypeScript **736/736**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。A+B 离线文件已跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 在 Linux 上启用 Chrome 可选测试，出现跳过即失败。性能和静置读数来自本机 |
-| **插件生命周期** | 六个扩展口、六个独立插件、十个内置插件。反复切换角色并停启 VRM，预热后同状态下的 WebGL 句柄数一致，静置 1.1 秒无 rAF 和 GL 绘制 | 手机为 Chrome 触屏模拟。视觉接口用回环 mock 服务验收，未测真实模型识别率。三套世界都是桌面尺度 |
+| **自动化验证** | 本机 TypeScript **752/752**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。A+B 离线文件已跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 在 Linux 上启用 Chrome 可选测试，出现跳过即失败。性能和静置读数来自本机 |
+| **插件生命周期** | 六个扩展口、七个独立插件、十个内置插件。反复切换角色并停启 VRM，预热后同状态下的 WebGL 句柄数一致，静置 1.1 秒无 rAF 和 GL 绘制 | 手机为 Chrome 触屏模拟。视觉接口用回环 mock 服务验收，未测真实模型识别率。三套世界都是桌面尺度 |
+| **[Sculta 造物台](docs/habitat/sculta-forge.md)** | 两件示例合计 103 个具名水密部件，6,666 个三角面。确认放置、转动、替换和移走都可撤销 | 原生编译仅在本机创作服务可用。Linux CI 用受控进程替身、成品网格复核与浏览器回放 |
 | **[程序 PBR](docs/habitat/matsynth.md)** | 88,577 字节 WASM。Apple M4 上七种材质整批合成中位数为 512² **891 ms**、1024² **3,368 ms**。禁用时释放 21 张程序纹理，静置 1.1 秒 0 rAF、0 GL 绘制 | 计时含内核和输出复制，未计 GPU 上传。近看可重新采样，固定分辨率和重复纹理都有上限 |
 | **实时渲染与低开销** | Phase 4 双方案同屏完整场景 **47 次绘制**（单屏稳态 22–23 次）。桌面 / 竖屏模拟联动环视约 60 fps，GPU p50 为 6.94 / 7.63 ms，阴影更新 0 次。开启与关闭对照收敛后各静置 1.1 秒，rAF 与 GL 绘制均为 0 | 动态测光等会让实际每帧达到 45–51 次绘制。手机读数来自桌面 Chrome 模拟，实体机温升、续航与帧率待测 |
 | **实拍镜头 & 光影烘焙** | Blender 4.5.9 LTS Cycles Metal 2K UV2 烘焙 + Real-Camera ISP；雨天同机位饱和度中位 `31.1% → 18.5%`，暗部色偏由黄转青（`b* −1.12`），动态 AE 扫窗 `+1.28 → +0.45 EV` | 林岚底层造型仍为原 GNM 模型，近距特写可辨认 3D 风格；录音经自动解码验证，未经实体手机扬声器人工听审 |
@@ -290,6 +303,10 @@ node tools/habitat.mjs diff-futures examples/habitat/personal-study.json
 node tools/habitat.mjs switch-skin examples/habitat/personal-study.json modern-studio \
   | node tools/habitat.mjs pack - > my-habitat.html
 
+# 诊断本机能力。体验预制壶与亭子无需安装 Sculta
+node tools/habitat.mjs capabilities --json
+node tools/habitat.mjs pack examples/habitat/forged-desk.json > Forged-Desk.html
+
 # 离线工坊与木纹 PNG。请选择没有同名贴图的输出目录
 node tools/habitat.mjs pack examples/habitat/focus-desk.json > Matsynth-Atelier.html
 node tools/matsynth-sidecar.mjs --material floorboard --size 1024 --seed 7 --out test-results/wood-7
@@ -309,6 +326,8 @@ npm run test:habitat:plugins  # 插件切换、离线回放、触屏与回环模
 node tools/habitat.mjs check-plugin plugins/importer-screenshot
 node tools/habitat.mjs check-plugin plugins/actor-vrm
 node tools/habitat.mjs check-plugin plugins/material-matsynth
+node tools/habitat.mjs check-plugin plugins/forge-sculta
+npm run test:habitat:sculta    # 静态子路径与断网文件。加 -- --native 验收本机编译与热替换
 npm run test:habitat:matsynth  # 构建后用 Chrome 验收生产页、GPU 纹理与离线重算
 node tools/pages-check.mjs  # 构建后运行，需本机 Chrome，覆盖 /forma/ 与断网回放
 node tools/habitat-author-check.mjs  # 在临时副本里验证六种新插件均无需修改核心

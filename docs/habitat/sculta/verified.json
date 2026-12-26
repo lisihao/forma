@@ -1,0 +1,830 @@
+{
+  "date": "2026-12-26T08:53:18.551Z",
+  "source": "871ad510df318d658525af28d7e258ed28496bcd",
+  "node": "v24.13.0",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M4",
+  "runtime": "acacae992c61d8ddde0e78f9a7e9e49bb0dc1b1c3dc1367b27c164dd722c49b6",
+  "lock": "8f66d23d23a2addfee39a4adb28d9639748b69e9668a4876461ff00f19fb31d4",
+  "native": true,
+  "images": {
+    "sculta-pipe-live.webp": {
+      "bytes": 231802,
+      "sha256": "7b0b6864ba6516136e4564e00e82b8d4226ffa8b82c49afa0c55ceed910bf867"
+    },
+    "forged-closeup.webp": {
+      "bytes": 262012,
+      "sha256": "024537671037d65f8f66e9469775b789accd0d2fe18463f09eb2f1917e992a58"
+    },
+    "quad-verify.webp": {
+      "bytes": 154994,
+      "sha256": "e64fe22c53c3555fe2e56b991084ad8a46b22179107b13fbd99bb938ebde8433"
+    },
+    "phone-forged.webp": {
+      "bytes": 309824,
+      "sha256": "cc721c2a099ad70737e3f76279fdc4d3aba65143ee4e81ee6758223176a01b02"
+    }
+  },
+  "runs": [
+    {
+      "mode": "native",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "counts": {
+        "http": 100,
+        "model": 0,
+        "native": 5,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "modelCalls": 0,
+      "initial": {
+        "phase": "ready",
+        "digest": "a36ad0f9beaae0e90837d8a7f468c7fd298cc9b42488d7f3b65176ff5cc5dd0b",
+        "turn": 0,
+        "meshes": 14,
+        "finished": 14,
+        "finishes": [
+          "brushed_steel",
+          "mill_steel",
+          "oak"
+        ]
+      },
+      "edits": [
+        {
+          "radius": 10,
+          "compileMs": 13.1,
+          "previewMs": 264.02500009536743,
+          "replaceMs": 74.85000014305115,
+          "activeMs": 338.8750002384186,
+          "digest": "cd1da084aaba31afaa18634ba9290a18c7ee161b196f2774e2477c9ca5973415",
+          "handles": {
+            "Texture": 44,
+            "Buffer": 183,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 76,
+            "Program": 21,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          }
+        },
+        {
+          "radius": 12,
+          "compileMs": 12.5,
+          "previewMs": 279.3399999141693,
+          "replaceMs": 72.62999987602234,
+          "activeMs": 351.96999979019165,
+          "digest": "6801a8ca4dae50c321e861a2c550ea47636383e2bb6b71aaf243f056f75173e0",
+          "handles": {
+            "Texture": 44,
+            "Buffer": 183,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 76,
+            "Program": 21,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          }
+        },
+        {
+          "radius": 11,
+          "compileMs": 20.7,
+          "previewMs": 281.9300000667572,
+          "replaceMs": 54.875,
+          "activeMs": 336.8050000667572,
+          "digest": "fa0d91840de792ef0c5cd11c62202af96a100a37d0d39ce6a9c4367e35e342cb",
+          "handles": {
+            "Texture": 44,
+            "Buffer": 183,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 76,
+            "Program": 21,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          }
+        }
+      ],
+      "click": {
+        "turns": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "restored": true
+      },
+      "orbit": {
+        "frames": 10,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1103.0299999713898,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "pages",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "counts": {
+        "http": 175,
+        "model": 0,
+        "native": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "modelCalls": 0,
+      "initial": {
+        "phase": "ready",
+        "digest": "a36ad0f9beaae0e90837d8a7f468c7fd298cc9b42488d7f3b65176ff5cc5dd0b",
+        "turn": 0,
+        "meshes": 14,
+        "finished": 14,
+        "finishes": [
+          "brushed_steel",
+          "mill_steel",
+          "oak"
+        ]
+      },
+      "replaced": {
+        "phase": "ready",
+        "digest": "73eb9387eec9bd29f5287be14b4ee56ca10c9f6407f7ad1714a1fcec49070ea7",
+        "turn": 0,
+        "meshes": 89,
+        "finished": 89,
+        "finishes": [
+          "brushed_steel",
+          "granite",
+          "oak",
+          "porcelain"
+        ]
+      },
+      "handles": {
+        "cycles": 10,
+        "stableAfterWarmup": true,
+        "samples": {
+          "pot": [
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 49,
+              "Buffer": 264,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 122,
+              "Program": 30,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          ],
+          "pavilion": [
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 46,
+              "Buffer": 489,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 269,
+              "Program": 29,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          ],
+          "removed": [
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          ],
+          "disabled": [
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 42,
+              "Buffer": 218,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 90,
+              "Program": 27,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          ]
+        }
+      },
+      "orbit": {
+        "frames": 10,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1102.7000000476837,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "file-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "counts": {
+        "http": 0,
+        "model": 0,
+        "native": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "modelCalls": 0,
+      "initial": {
+        "phase": "ready",
+        "digest": "fa0d91840de792ef0c5cd11c62202af96a100a37d0d39ce6a9c4367e35e342cb",
+        "turn": 0,
+        "meshes": 14,
+        "finished": 14,
+        "finishes": [
+          "brushed_steel",
+          "mill_steel",
+          "oak"
+        ]
+      },
+      "click": {
+        "turns": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "restored": true
+      },
+      "orbit": {
+        "frames": 10,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1103.7000000476837,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "file-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "isMobile": true,
+      "hasTouch": true,
+      "deviceScaleFactor": 3,
+      "counts": {
+        "http": 0,
+        "model": 0,
+        "native": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "modelCalls": 0,
+      "initial": {
+        "phase": "ready",
+        "digest": "fa0d91840de792ef0c5cd11c62202af96a100a37d0d39ce6a9c4367e35e342cb",
+        "turn": 0,
+        "meshes": 14,
+        "finished": 14,
+        "finishes": [
+          "brushed_steel",
+          "mill_steel",
+          "oak"
+        ]
+      },
+      "click": {
+        "turns": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "restored": true
+      },
+      "orbit": {
+        "frames": 34,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1103.7000000476837,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    }
+  ],
+  "executable": {
+    "version": "0.5.1",
+    "sha256": "9484e666d458ed818d4321fc40791a1c0df8aac7cd284b370ff2d98e394c341a"
+  },
+  "nativeRejections": [
+    "illegal",
+    "open",
+    "intersection",
+    "outside"
+  ],
+  "chrome": "159.0.8154.113",
+  "blockedInvalidEdit": true,
+  "custom": {
+    "phase": "ready",
+    "digest": "6b4af9d54dec39ac60374c61316e80145ca1002b18e486b9bc2eaf2d5110faa7",
+    "turn": 0,
+    "meshes": 4,
+    "finished": 4,
+    "finishes": [
+      "brushed_steel",
+      "granite",
+      "oak",
+      "porcelain"
+    ]
+  },
+  "player": {
+    "name": "With-Forged-Object.html",
+    "bytes": 9782087,
+    "sha256": "b80ab5b997032c282f2b8d7a61406cb9d2511fc39a1ca58f5f3c35415865f9f7",
+    "glb": "fa0d91840de792ef0c5cd11c62202af96a100a37d0d39ce6a9c4367e35e342cb",
+    "cliEqualsBrowser": true,
+    "matsynthBytes": 88577,
+    "scultaResources": [
+      "/plugins/forge-sculta/espresso-pot.glb",
+      "/plugins/forge-sculta/espresso-pot.json",
+      "/plugins/forge-sculta/espresso-pot.quad.png",
+      "/plugins/forge-sculta/mini-pavilion.glb",
+      "/plugins/forge-sculta/mini-pavilion.json",
+      "/plugins/forge-sculta/mini-pavilion.quad.png"
+    ],
+    "wasmAndArchives": [
+      "/habitat/basis.wasm.gzip",
+      "/plugins/material-matsynth/matsynth.wasm",
+      "/plugins/material-matsynth/source.zip"
+    ]
+  }
+}
