@@ -657,7 +657,7 @@ async function live(p, mock) {
 // A separate, explicit holdout. Send only the request text. The expected
 // behavior stays in Node and never participates in planning or repair.
 async function onDevice(target) {
-  const cases = JSON.parse(await readFile('docs/habitat/ai-forge/holdout.json', 'utf8'))
+  const cases = JSON.parse(await readFile('tests/fixtures/ai-forge-holdout.json', 'utf8'))
   assert.equal(cases.length, 3)
   const probe = await probeSculta()
   assert.equal(probe.status, 'available', probe.next)

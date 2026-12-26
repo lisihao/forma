@@ -17,7 +17,7 @@ if (process.argv.length !== 4 || process.argv[2] !== '--device')
 const target = resolve(process.argv[3])
 const digest = (b) => createHash('sha256').update(b).digest('hex')
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'))
-const prompts = await json('docs/habitat/ai-forge/requests.json')
+const prompts = await json('tests/fixtures/ai-forge-requests.json')
 assert.equal(new Set(prompts).size, 3)
 assert.ok(
   prompts.length === 3 && prompts.every((p) => typeof p === 'string' && p.trim() && p.length <= 500),

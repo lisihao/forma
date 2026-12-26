@@ -397,6 +397,15 @@ try {
       'docs/habitat.md',
       'docs/developer-quickstart.md',
       'docs/plugins.md',
+      'docs/BACKLOG.md',
+      'docs/habitat/ai-forge.md',
+      ...[
+        'prompt-to-preview.webp',
+        'repair-receipt.webp',
+        'rule-linked-object.webp',
+        'phone-ai-forge.webp',
+        'verified.json',
+      ].map((name) => 'docs/habitat/ai-forge/' + name),
       'docs/habitat/sculta-forge.md',
       ...[
         'forged-closeup.webp',
@@ -656,6 +665,7 @@ try {
 - 打开 /habitat.html，选「90 秒全景演示」。点画布即可接管。打开「平行未来」，把一块木牌拖到另一扇门，采纳后试试撤销。使用说明和实测见 docs/habitat.md 和 docs/habitat/phase4.md。
 - 打开「夜间专注书桌」可体验表盘和工坊，透视台内可开关插件。见 docs/habitat/s0.md。开发和自检新插件需要完整源码及其依赖，见 docs/plugins.md。
 - 打开 /habitat.html#forge，核对四视图并切换摩卡壶与江南小亭。体验包不含 Sculta。要自己改写几何，请在完整源码仓库按 docs/agent-setup.md 装配。实测见 docs/habitat/sculta-forge.md。
+- 在个人月度账本选「透视台 → 造物 → 回放 Apple 实录」，核对后放上桌。完成待办看线轴亮灯。用自己的话现场创作需要完整源码、本机 Sculta 和模型服务。见 docs/habitat/ai-forge.md 和 docs/BACKLOG.md。
 - 在本目录执行 node tools/habitat.mjs init my-space.json，再执行 node tools/habitat.mjs serve my-space.json。也可以直接预览 CSV。详见 docs/developer-quickstart.md。
 - 在 /field.html 试用室外配载。自由操作可试算、导入货单、重新生成规则。在 /field.html?study 进入两种界面计时对照。开发接口见 docs/field-sdk.md。
 - 从 /studio.html?world&fresh 开始，直接打开一次本机模型曾生成的房间。试着拆下靠垫、移动茶几、试坐、核对报价和通道。回放不调用模型。详见 docs/world-validation.md。

@@ -167,6 +167,26 @@ Open `/habitat.html#forge` or choose 透视台 → 造物 in an existing space. 
 
 Use these two properties in an existing app. Each click turns the object 45°. The rule lights the lamp on turns 2 through 7. The instance id prefixes the numeric fields. Replacement preserves that id, position and rotation. A dangling rule blocks removal. The supplied desk has no such rule.
 
+### 一句话造新物 / Prompt to object
+
+在个人月度账本打开「透视台 → 造物」。静态站和离线 HTML 可用「回放 Apple 实录」重看原始需求、生成的作品和逐轮账单。点「确认放上桌」，再办完最后一项待办，核对暖光和管家台词。点线轴旋转，点撤销回到上一个版本。随包的壶和亭子是人工编写的独立示例。
+
+In the personal ledger, open the forge and replay the recorded Apple turn. Review it before placement. Finish the last task to see the warm glow and guide line, then try clicking and undoing. Pages and portable players do no inference. The pot and pavilion remain separately authored examples.
+
+现场创作需完整源码、依赖和独立安装的 Sculta 0.5.1。用 `npm run dev`，或先 `npm run build` 再 `npm start`。选择 Apple 本机模型或提供 Chat Completions 的 OpenAI 兼容端点。造物通过同源回环服务 `POST /api/forma/sculta/generate` 使用已注册的 `device` 或 `openai-compat`。可重新选择本页最近验证通过的四个端点，切换时需重新输入密钥。仅在明确接受服务商的隐私与计费条件后发出请求。
+
+Live authoring requires the full checkout, dependencies and the separate native compiler. The local route invokes the registered model on the server. The provider sees the request, schema, workspace labels and repair diagnostics, including prior draft data where needed. Ledger rows and values are excluded unless you type them. The last four successful endpoint configurations stay in the running plugin without keys. Switching clears secret inputs. The accepted prompt, design, rule, diagnostics and usage do travel with the export. Review them before sharing.
+
+1. [模型协议](../plugins/forge-sculta/prompt.ts)和 [Zod 草案](../plugins/forge-sculta/proposal.ts)限制源码、部件、27 种材质、色调、点击动作和一条条件规则。AI 作品逐件指定材质，优先于旧示例的名称前缀。可用 `emitter: true` 选中发光部件，未标注时作用于全部部件。
+2. [本机编排器](../tools/sculta-ai.mjs)核对严格编译、装配、lint、四视图与 GLB。宿主只接收一个直接比较，由 `compileExpression` 执行。独立比较器用模型声明的指标、运算符和阈值计算三个预期结果。算例能发现公式和声明不一致，二者也可能一起误读原话。
+3. 初稿加最多两次修复。单次输出上限 1,600 Token，总预算 16,000。用量未知时显示未知并保守预留。网络结果不明时不自动重发。核对通过后，用户确认才会提交一笔可撤销的工作区事务。导出仍包含需求和诊断，分享前请检查。
+
+The model authors each statement and chooses its finish and interaction. A valid proposal has one comparison over `spent`, `surplus`, `over`, `pending` or `completed`. Conditional actions are `lift`, `tilt`, `spin` and `glow`. Clicks can turn by 45° or toggle lift, tilt or glow. A spin uses a finite animation. Three boundary tests compare the compiled expression against an independent evaluator of the declared slots. This verifies internal consistency. Check the original wording and silhouette yourself. At most two repairs can follow the initial draft. An unknown transport outcome ends the attempt.
+
+S0 新增三个可选接口。`ModelContext.output` 传入结构化生成指令与输出上限。`editor(ctx)` 用 `ctx.measure?.()` 读取当前空间的单位和字段标签。`widget.guide?(config, facts)` 从当前投影返回管家台词，按实例顺序选首条有效文本，停用或撤销后重新计算。插件只读事实，不能通过这些接口改写账本。
+
+The optional S0 hooks supply a JSON instruction and output limit, label-only editor context, and a read-only widget guide projection. The first active nonempty guide line of at most 120 characters wins. Undo and disablement re-evaluate the projection. See [measured results and limitations](habitat/ai-forge.md) and the [backlog](BACKLOG.md).
+
 ### S0 控件编辑器 / Widget editor
 
 - 可选的 `editor(ctx)` 返回 `update(selection)` 与 `dispose()`。宿主传入同类首个实例的 id 和校验后的配置，尚未放置时传入 `undefined`。编辑器在自己的 `ctx.root` 内保存草案，检查 `ctx.signal` 和本次请求身份，忽略迟到的预览。
@@ -372,6 +392,7 @@ npm test
 npm run test:habitat:plugins
 npm run test:habitat:matsynth
 npm run test:habitat:sculta
+npm run test:habitat:ai-forge -- --ci
 node tools/pages-check.mjs
 ```
 
