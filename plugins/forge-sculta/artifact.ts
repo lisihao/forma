@@ -5,6 +5,8 @@ import {
   applicationSchema,
   checkBindings,
   receiptSchema as aiReceipt,
+  ruleChecks,
+  finishEvidence,
   verifyRule,
   type ForgeApp,
 } from './proposal'
@@ -88,9 +90,7 @@ export const generated = z.discriminatedUnion('ok', [
     ok: z.literal(true),
     design: packed,
     app: applicationSchema,
-    checks: z
-      .array(z.strictObject({ value: z.number(), expected: z.boolean(), observed: z.boolean() }))
-      .length(3),
+    checks: ruleChecks,
   }),
 ])
 export function withApp(review: Review, app?: ForgeApp): Review {
@@ -279,17 +279,28 @@ export function createLibrary(read: Read = readWorldResource) {
       return generated.parse(JSON.parse(text.decode(data)))
     },
     async verify(value: Extract<z.infer<typeof generated>, { ok: true }>) {
-      const { checks } = verifyRule(value.app.rule)
-      if (
-        checks.some(
-          (c, i) =>
-            c.value !== value.checks[i].value ||
-            c.expected !== value.checks[i].expected ||
-            c.observed !== value.checks[i].observed,
-        )
-      )
+      const { app } = value
+      const { checks } = verifyRule(app.rule)
+      const proof = app.receipt.verification
+      const expected = app.receipt.mode ? checks : checks.slice(0, 3)
+      if (JSON.stringify(value.checks) !== JSON.stringify(expected))
         throw Error('模型回执的边界算例与宿主复核不一致')
-      return withApp(await inspect(value.design), value.app)
+      const review = withApp(await inspect(value.design), app)
+      if (
+        app.receipt.mode &&
+        (!proof ||
+          proof.geometry.status !== 'passed' ||
+          proof.geometry.parts !== review.receipt.parts.length ||
+          proof.rule.status !== 'passed' ||
+          proof.rule.when !== app.rule.when ||
+          JSON.stringify(proof.rule.checks) !== JSON.stringify(checks) ||
+          JSON.stringify(proof.materials) !== JSON.stringify(finishEvidence(app.materials)) ||
+          proof.interaction.status !== 'passed' ||
+          proof.interaction.click !== app.click ||
+          JSON.stringify(proof.interaction.actions) !== JSON.stringify(app.rule.actions))
+      )
+        throw Error('四维核验回执与作品不符')
+      return review
     },
     onReview(listener: (value: Review) => void) {
       listeners.add(listener)

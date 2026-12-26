@@ -1,5 +1,6 @@
 // Production and disconnected acceptance. --ci needs no model or Sculta.
 // --native adds controlled HTTP completions + the real unmodified Sculta.
+// --refine runs one short native + loopback creation/refinement/offline demo.
 // --deliver keeps screenshots and the Apple-recorded app, never a fake provider.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
@@ -28,9 +29,10 @@ import {
 } from '../tests/fixtures/ai-forge-loopback.mjs'
 
 const ci = process.argv.includes('--ci')
+const refine = process.argv.includes('--refine')
 const deliver = process.argv.includes('--deliver')
 const native = deliver || process.argv.includes('--native')
-const scratch = resolve('test-results/ai-forge')
+const scratch = resolve(refine ? 'test-results/ai-refine' : 'test-results/ai-forge')
 await mkdir(scratch, { recursive: true })
 const app = 'AI-Forged-App.html'
 const linked = 'Loopback-App.html'
@@ -91,7 +93,7 @@ async function production() {
 }
 
 async function snap(p, name) {
-  if (!deliver && !process.argv.includes('--inspect')) return
+  if (!refine && !deliver && !process.argv.includes('--inspect')) return
   await ready(p)
   await p.mouse.move(0, 0)
   await p.evaluate(() => document.fonts.ready)
@@ -265,8 +267,8 @@ async function review(p, phase = 'review') {
 }
 async function approve(p, digest) {
   const before = await state(p)
-  assert.equal(await p.innerText(action('place')), '确认放上桌')
-  assert.equal(await p.locator('.forge-cases > div').count(), 3)
+  assert.match(await p.innerText(action('place')), /^确认(放上桌|替换)$/)
+  assert.ok((await p.locator('.forge-cases button').count()) >= 4)
   assert.equal(await p.innerText(action('lint')), '通过')
   assert.match(await p.innerText(action('topology')), /水密/)
   const start = await p.evaluate(() => performance.now())
@@ -278,18 +280,18 @@ async function approve(p, digest) {
   assert.equal(await p.isEnabled(action('place')), false)
   return { ...after, approveToSettledMs: await p.evaluate((t) => performance.now() - t, start) }
 }
-async function point(p, key, touch = false) {
+async function point(p, key, touch = false, offsetY = 0) {
   await ready(p)
   const pos = (await state(p)).coords[key]
   assert.ok(pos?.visible, key + ' must be visible')
   const box = await p.locator('#scene').boundingBox()
-  if (touch) await p.touchscreen.tap(box.x + pos.x, box.y + pos.y)
-  else await p.mouse.click(box.x + pos.x, box.y + pos.y)
+  if (touch) await p.touchscreen.tap(box.x + pos.x, box.y + pos.y + offsetY * box.height)
+  else await p.mouse.click(box.x + pos.x, box.y + pos.y + offsetY * box.height)
   await ready(p)
 }
-async function clickObject(p, touch = false) {
+async function clickObject(p, touch = false, offsetY = 0) {
   const before = await settled(p)
-  await point(p, 'widget/forge', touch)
+  await point(p, 'widget/forge', touch, offsetY)
   const clicked = await settled(p)
   assert.equal(clicked.revision, before.revision + 1, '3D click did not commit once')
   assert.equal(clicked.turn, (before.turn + 1) % 8)
@@ -447,7 +449,7 @@ async function offline(p, device, mock = false) {
   await inspect(p)
   assert.equal(await p.isVisible(action('generate')), false)
   assert.equal(await p.locator('#forge-prompt').evaluate((t) => t.readOnly), true)
-  assert.equal(await p.locator('.forge-cases > div').count(), 3)
+  assert.ok((await p.locator('.forge-cases button').count()) >= 4)
   assert.equal(await p.locator(action('parts') + ' li').count(), start.object.meshes)
   await p.click(action('frame'))
   await ready(p)
@@ -487,6 +489,7 @@ async function generate(p, mock, drafts, ok = true) {
   const before = await state(p)
   const initial = mock.requests.length
   mock.queue(...drafts)
+  if (await p.isVisible(action('new'))) await p.click(action('new'))
   await p.fill('#forge-prompt', prompt)
   assert.ok(!(await p.isEnabled(action('place'))))
   const start = await p.evaluate(() => performance.now())
@@ -510,7 +513,7 @@ async function generate(p, mock, drafts, ok = true) {
     assert.equal(turn.url, '/v1/chat/completions')
     assert.ok(turn.authenticated)
     assert.equal(turn.body.model, modelName)
-    assert.equal(turn.body.max_tokens, 1600)
+    assert.equal(turn.body.max_tokens, 4096)
     const content = turn.body.messages.at(-1).content
     assert.ok(content.includes(prompt))
     assert.doesNotMatch(content, /fixture-only|复古胶片相机|房租/)
@@ -521,12 +524,15 @@ async function generate(p, mock, drafts, ok = true) {
       )
   }
   if (ok) {
-    assert.equal(await p.inputValue('#forge-code'), drafts.at(-1).source)
-    assert.equal(await p.locator(action('parts') + ' li').count(), drafts.at(-1).materials.length)
+    assert.equal(await p.inputValue('#forge-code'), drafts.findLast((d) => d.source).source)
+    assert.equal(
+      await p.locator(action('parts') + ' li').count(),
+      drafts.findLast((d) => d.materials).materials.length,
+    )
     assert.ok(await p.innerText(action('parts')).then((t) => t.includes('brushed_steel / brass')))
     assert.deepEqual(
       result.checks.map((c) => c.observed),
-      [false, true, true],
+      [false, true, true, true],
     )
   } else assert.equal(await p.isVisible(action('quad')), false)
   return {
@@ -577,7 +583,10 @@ async function live(p, mock) {
     source: 'open_sheet = sheet([[(0,0,0),(1,0,0)],[(0,1,0),(1,1,0)]],open=true)',
   }
   const illegal = { ...lamp(1), rule: { ...lamp(1).rule, when: 'unseen_metric > 0' } }
-  const first = await generate(p, mock, [broken, lamp()])
+  const first = await generate(p, mock, [
+    broken,
+    { source: lamp().source, materials: lamp().materials },
+  ])
   assert.match(first.receipt.attempts[0].error, /WT=false/)
   assert.equal(first.receipt.attempts[0].stage, 'geometry')
   const placed = await approve(p, first.digest)
@@ -598,17 +607,18 @@ async function live(p, mock) {
   assert.equal(await p.inputValue('[data-setting=model]'), modelName)
   assert.equal(await p.inputValue('[data-setting=apiKey]'), '')
   await p.fill('[data-setting=apiKey]', 'fixture-only')
-  const second = await generate(p, mock, [illegal, lamp(1)])
+  const second = await generate(p, mock, [illegal, { rule: lamp(1).rule }])
   assert.match(second.receipt.attempts[0].error, /unseen_metric/)
   assert.equal(second.receipt.attempts[0].stage, 'rule')
   assert.notEqual(second.digest, first.digest)
   await p.locator('#widget-editor').evaluate((el) => (el.scrollTop = 0))
   await snap(p, 'prompt-to-preview')
   await approve(p, second.digest)
-  const abort = await generate(p, mock, [broken, illegal, broken], false)
+  const reject = { source: broken.source, materials: broken.materials }
+  const abort = await generate(p, mock, [broken, reject, reject], false)
   assert.deepEqual(
     abort.receipt.attempts.map((a) => a.stage),
-    ['geometry', 'rule', 'geometry'],
+    ['geometry', 'geometry', 'geometry'],
   )
   assert.equal((await settled(p)).object.digest, second.digest)
   await p.click('#undo')
@@ -634,9 +644,9 @@ async function live(p, mock) {
   await review(p)
   assert.equal((await state(p)).workspace, before.workspace)
   assert.equal(mock.requests.length, count + 1)
-  assert.equal(await p.inputValue('#forge-prompt'), recording.app.receipt.prompt)
+  assert.ok((await p.innerText(action('bill'))).includes(recording.app.receipt.prompt))
   return {
-    provider: 'scripted loopback HTTP, synthetic token counts',
+    provider: 'scripted loopback HTTP, no inference or token counts',
     calls: mock.requests.length,
     first,
     second,
@@ -768,6 +778,176 @@ async function onDevice(target) {
   }
 }
 
+// The port supplies scripted patches only. All geometry, pixels, adoption,
+// clicks and undo/redo below run through the shipped application.
+async function refinement() {
+  const probe = await probeSculta()
+  assert.equal(probe.status, 'available', probe.next)
+  report.native = true
+  report.executable = { version: probe.version, sha256: sha(await readFile(probe.path)) }
+  const mock = await loopbackModel()
+  const service = await production()
+  const name = 'Beacon.html'
+  const draft = lamp()
+  draft.materials.find((m) => m.part === 'stripe').emitter = true
+  const patch = {
+    source: draft.source
+      .replace('(25,24),(22,47)', '(21,24),(20,28),(16,31),(13,47)')
+      .replace('(22,47),(20,62)', '(13,47),(11,62)')
+      .replace('(20,62),(17,85)', '(11,62),(10,78),(14,85)'),
+    materials: [
+      { part: 'foot', matter: 'oak' },
+      { part: 'base', tint: 'natural' },
+      { part: 'stripe', emitter: false },
+    ],
+  }
+  let approved
+  async function turn(p, text, ...responses) {
+    const before = await state(p)
+    mock.queue(...responses)
+    await p.fill('#forge-prompt', text)
+    const [res] = await Promise.all([
+      p.waitForResponse((r) => r.url().endsWith('/api/forma/sculta/generate')),
+      p.click(action('generate')),
+    ])
+    const result = await res.json()
+    assert.ok(result.ok, result.error)
+    await review(p)
+    assert.equal((await state(p)).workspace, before.workspace)
+    assert.equal(await p.locator('[data-check]').count(), 4)
+    assert.equal(result.app.receipt.attempts.length, responses.length)
+    assert.ok(result.app.receipt.attempts.every((a) => a.usage === null))
+    return result.app
+  }
+  async function photograph(p, name, anchor) {
+    await p.waitForSelector('#feedback', { state: 'hidden' })
+    await p.locator('#widget-editor').evaluate((el, anchor) => {
+      el.scrollTop +=
+        el.querySelector(anchor).getBoundingClientRect().top - el.getBoundingClientRect().top - 12
+    }, anchor)
+    await snap(p, name)
+  }
+  try {
+    await visit('refine-loopback', desktop, service.url + 'habitat.html?diagnostics', async (p) => {
+      await selectModel(p, mock)
+      const first = await turn(p, prompt, draft)
+      const placed = await approve(p, first.glb)
+      assert.equal(placed.object.finished, 16)
+      assert.deepEqual(placed.object.litParts.sort(), ['lens', 'stripe'])
+      await p.click(action('frame'))
+      await photograph(p, 'initial', '.forge-review')
+      assert.equal(await p.getAttribute(action('refine'), 'aria-pressed'), 'true')
+      approved = await turn(
+        p,
+        '把底座换成旧木头，灯身做细一点，只让灯芯亮，保留原来的预算规则。',
+        patch,
+      )
+      assert.equal(approved.receipt.mode, 'refine')
+      assert.equal(approved.receipt.verification.rule.intent, 'passed')
+      assert.notEqual(approved.glb, first.glb)
+      assert.deepEqual(approved.rule, first.rule)
+      assert.equal(approved.click, first.click)
+      assert.equal(approved.materials.find((m) => m.part === 'foot').matter, 'oak')
+      const context = JSON.parse(mock.requests[1].body.messages[1].content.match(/^当前作品 (.+)$/m)[1])
+      assert.deepEqual(context, { ...draft, parts: context.parts })
+      assert.deepEqual(context.parts.sort(), draft.materials.map((m) => m.part).sort())
+      await p.click(action('trial'))
+      assert.equal(await p.getAttribute(action('trial'), 'data-turn'), '1')
+      assert.equal((await state(p)).workspace, placed.workspace)
+      await p.click('.forge-cases [data-active=true]')
+      const replaced = await approve(p, approved.glb)
+      assert.deepEqual(replaced.object.litParts, ['lens'])
+      assert.equal(replaced.object.finished, 16)
+      await photograph(p, 'refined', '.forge-review')
+      await p.click('#undo')
+      assert.equal((await settled(p, first.glb)).workspace, placed.workspace)
+      await p.click('#redo')
+      assert.equal((await settled(p, approved.glb)).workspace, replaced.workspace)
+      await review(p)
+
+      const rule = {
+        ...draft.rule,
+        metric: 'pending',
+        op: '<',
+        threshold: 4,
+        when: 'pending < 4',
+        actions: ['lift', 'glow'],
+        message: '还有不到四项待办。',
+      }
+      const wrong = { ...rule, op: '==', threshold: 3, when: 'pending == 3' }
+      const corrected = await turn(p, '待办少于 4 项时升起并亮灯。', { rule: wrong }, { rule })
+      const { attempts, verification } = corrected.receipt
+      assert.match(attempts[0].error, /pending=2.*不触发/)
+      assert.equal(attempts[1].repair, 'rule')
+      assert.equal(verification.rule.intent, 'repaired')
+      assert.match(mock.requests[3].body.messages[1].content, /pending=2[\s\S]*仅修复规则/)
+      assert.equal(corrected.glb, approved.glb)
+      assert.deepEqual(corrected.materials, approved.materials)
+      for (const value of [4, 3, 2]) {
+        const sample = '.forge-cases [data-value="' + value + '"]'
+        await p.click(sample)
+        assert.equal(await p.getAttribute(action('trial'), 'data-active'), String(value < 4))
+      }
+      await photograph(p, 'rule-proof', action('trial'))
+      await approve(p, corrected.glb)
+      await p.click('#hide')
+      await p.click('#home')
+      const transitions = []
+      for (const task of [null, 'edit', 'cover']) {
+        if (task) await point(p, 'task/' + task)
+        const { facts, object } = await settled(p)
+        transitions.push([facts.pending, object.active, object.lift > 0.1])
+      }
+      assert.deepEqual(transitions, [
+        [4, false, false],
+        [3, true, true],
+        [2, true, true],
+      ])
+      // Undo the two task edits and the rule experiment, export the refined budget lamp.
+      for (let i = 0; i < 3; i++) await p.click('#undo')
+      assert.equal((await settled(p)).workspace, replaced.workspace)
+      const file = await download(p, name)
+      assert.equal(mock.requests.length, 4)
+      assert.ok(
+        mock.requests.every((r) => r.authenticated && !JSON.stringify(r.body).includes('fixture-only')),
+      )
+      return {
+        provider: 'scripted loopback, no inference',
+        calls: mock.requests.length,
+        first: first.receipt,
+        refined: approved.receipt,
+        repaired: corrected.receipt,
+        transitions,
+        file,
+      }
+    })
+  } finally {
+    await service.close()
+    await mock.close()
+  }
+  await visit('file-refine', desktop, pathToFileURL(path(name)).href + '?diagnostics', async (p) => {
+    const start = await settled(p, approved.glb)
+    assert.deepEqual(start.object.litParts, ['lens'])
+    const saved = await p.evaluate(
+      () => window.__habitat.spec.widgets.find((w) => w.type === 'forge').config.app,
+    )
+    assert.deepEqual(saved, approved)
+    await inspect(p)
+    assert.equal(await p.inputValue('#forge-code'), patch.source)
+    assert.equal(await p.isVisible(action('generate')), false)
+    await p.click('#hide')
+    // The tilted, tapered stem is off the bounding-box center. Click its
+    // visible oak foot in the fixed desktop home view.
+    return {
+      object: start.object,
+      click: await clickObject(p, false, 0.09),
+      budget: await budgetLink(p),
+    }
+  })
+  await writeFile(path('verified.json'), JSON.stringify(report, null, 2) + '\n')
+  console.log(report.runs[0].file, report.runs[0].transitions)
+}
+
 async function regression() {
   if (native) {
     const probe = await probeSculta()
@@ -839,7 +1019,8 @@ async function regression() {
   console.log(report.artifact)
 }
 try {
-  if (process.argv.includes('--device')) {
+  if (refine) await refinement()
+  else if (process.argv.includes('--device')) {
     if (process.argv.length !== 4 || process.argv[2] !== '--device')
       throw Error('node tools/ai-forge-check.mjs --device NEW_OUTPUT_DIR')
     await onDevice(resolve(process.argv[3]))

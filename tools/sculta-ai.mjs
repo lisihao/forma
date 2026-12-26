@@ -17,8 +17,10 @@ function runtime() {
   // dev, production and tests, without shipping Node code in the web player.
   return (modules ??= Promise.all([
     tsImport('../src/plugins/plan.ts', import.meta.url),
+    tsImport('../src/plugins/catalog.ts', import.meta.url),
     tsImport('../plugins/forge-sculta/prompt.ts', import.meta.url),
     tsImport('../plugins/forge-sculta/proposal.ts', import.meta.url),
+    tsImport('../plugins/forge-sculta/intent.ts', import.meta.url),
     tsImport('../plugins/forge-sculta/artifact.ts', import.meta.url),
   ]).then((parts) => Object.assign({}, ...parts)))
 }
@@ -84,6 +86,16 @@ function checkAssembly({ parts, lint }) {
     )
 }
 
+// A rejected draft can have an incomplete material list and no native output.
+// Remember the distinct part assignments from the prompt's line grammar too.
+function proposedAssembly(draft) {
+  const bindings = Array.isArray(draft?.materials) ? draft.materials : []
+  if (new Set(bindings.map((m) => m?.part).filter(Boolean)).size > 1) return true
+  if (typeof draft?.source !== 'string') return false
+  const solids = draft.source.matchAll(/^[ \t]*([A-Za-z]\w*)\s*=\s*\w+\(/gm)
+  return new Set(Array.from(solids, (m) => m[1])).size > 1
+}
+
 export async function generateSculta(
   raw,
   { signal = new AbortController().signal, compile = forgeSculta, device = apple, observe } = {},
@@ -93,14 +105,22 @@ export async function generateSculta(
   if (!request.success) throw reject(400, '请检查需求、模型配置与空间字段。')
   const input = request.data
   const { limit, instruction } = api
-  const settings = input.provider === 'openai-compat' ? input.settings : undefined
+  const { settings } = input
+  const provider = api.forgeModels(api.plugins.models.list()).find((m) => m.id === input.provider)
+  if (!provider || !api.validSettings(provider, settings)) throw reject(400, '请检查模型配置。')
   const attempts = []
+  const current = input.mode === 'refine' ? input.current : undefined
+  let preserveAssembly = (current?.parts.length ?? 0) > 1
+  let conflict = false
+  let compiled, verification
   const start = clock()
   const receipt = () =>
     api.receiptSchema.parse({
+      mode: input.mode,
+      verification,
       prompt: input.prompt,
       provider: input.provider,
-      model: settings?.model.trim() || 'Apple Foundation Models',
+      model: api.endpointModel(provider) ? settings.model.trim() : provider.title,
       attempts,
       elapsedMs: elapsed(start),
     })
@@ -113,7 +133,10 @@ export async function generateSculta(
     // before each call. Unknown usage is charged at that reservation locally,
     // but always reported as unknown, never as measured tokens.
     const reserve = Buffer.byteLength(prompt + instruction) + limit.output + 1024
-    if (spent + reserve > limit.total) break
+    if (spent + reserve > limit.total) {
+      if (!attempts.length) throw reject(400, '当前作品与需求超出本次造物输入预算。')
+      break
+    }
     const at = clock()
     const scope = previous?.scope
     const attempt = { stage: 'model', usage: null, modelMs: 0, ...(scope ? { repair: scope } : {}) }
@@ -121,6 +144,12 @@ export async function generateSculta(
       attempt.usage = usage
     }
     let rawDraft, verified, message, proposal, parts
+    verification = {
+      geometry: { status: 'pending' },
+      rule: { status: 'pending' },
+      materials: { status: 'pending' },
+      interaction: { status: 'pending' },
+    }
     try {
       try {
         rawDraft = await api.planWithModel(input.provider, prompt, signal, {
@@ -140,29 +169,64 @@ export async function generateSculta(
       }
       signal.throwIfAborted()
       attempt.stage = 'draft'
-      // Replace only failed sections with model output. Never calculate a
-      // formula, fill a missing field or alter any line of model code here.
+      // The host only merges explicitly proposed fields. Repair replies
+      // cannot change a different section of the accepted draft.
       const section = {
         rule: api.ruleRepair,
         geometry: api.geometryRepair,
         materials: api.finishRepair,
       }[scope]
-      proposal = api.forgeProposal.parse(
-        section ? { ...previous.proposal, ...section.parse(rawDraft) } : rawDraft,
-      )
+      proposal = section
+        ? api.forgeProposal.parse({ ...previous.proposal, ...section.parse(rawDraft) })
+        : current
+          ? api.refineProposal(current, rawDraft)
+          : api.forgeProposal.parse(rawDraft)
       attempt.stage = 'geometry'
-      const native = await compile(proposal.source, { signal })
-      signal.throwIfAborted()
-      attempt.compileMs = native.compileMs
-      checkAssembly(native)
-      attempt.stage = 'materials'
+      if (compiled?.source !== proposal.source) {
+        const native = await compile(proposal.source, { signal })
+        signal.throwIfAborted()
+        attempt.compileMs = native.compileMs
+        checkAssembly(native)
+        compiled = { source: proposal.source, native }
+      }
+      const { native } = compiled
       parts = native.parts
+      if (preserveAssembly && parts.length === 1)
+        throw Error('多部件装配被合并成单个实体。保留原有部件和各自的名称，分别修正几何。')
+      const missing = current?.parts.filter((name) => !parts.includes(name))
+      if (missing?.length) throw Error('雕琢丢失原部件，请保留名称：' + missing.join(', '))
+      verification.geometry = {
+        status: 'passed',
+        strict: true,
+        watertight: native.watertight,
+        parts: parts.length,
+      }
+      attempt.stage = 'materials'
       api.checkBindings(proposal.materials, parts)
+      verification.materials = api.finishEvidence(proposal.materials)
       attempt.stage = 'rule'
       const { checks } = api.verifyRule(proposal.rule)
+      let intent
+      try {
+        intent = api.checkIntent(input.prompt, proposal.rule, current?.rule, input.workspace)
+      } catch (error) {
+        conflict = true
+        throw error
+      }
+      verification.rule = {
+        status: 'passed',
+        when: proposal.rule.when,
+        checks,
+        intent: conflict && intent === 'passed' ? 'repaired' : intent,
+      }
       attempt.stage = 'preview'
       const review = await api.createLibrary().compile(proposal.source, native)
       signal.throwIfAborted()
+      verification.interaction = {
+        status: 'passed',
+        click: proposal.click,
+        actions: proposal.rule.actions,
+      }
       const { source, ...behavior } = proposal
       verified = { review, behavior, checks }
       attempt.stage = 'verified'
@@ -171,6 +235,8 @@ export async function generateSculta(
       // Only a received draft or native diagnostic can justify a repair.
       // Network errors, unknown delivery, busy workers and missing tools stop.
       if (attempt.stage === 'model' && error?.invalidDraft) attempt.stage = 'draft'
+      if (attempt.stage in verification) verification[attempt.stage] = { status: 'failed' }
+      if (attempt.stage === 'preview') verification.geometry = { status: 'failed' }
       message = errorText(error)
       let validRule = false
       if (proposal && ['geometry', 'materials'].includes(attempt.stage)) {
@@ -186,19 +252,18 @@ export async function generateSculta(
         ['draft', 'materials', 'rule', 'preview'].includes(attempt.stage) ||
         (attempt.stage === 'geometry' && (error.status === 422 || !error.status))
       let nextScope
-      if (input.provider === 'device') {
-        if (attempt.stage === 'rule') nextScope = 'rule'
-        if (attempt.stage === 'geometry' || attempt.stage === 'materials')
-          nextScope = validRule ? attempt.stage : 'assembly'
-        if (attempt.stage === 'draft') {
-          if (!scope) proposal = api.verifiedInteraction(rawDraft)
-          nextScope = scope ?? (proposal ? 'geometry' : 'assembly')
-        }
+      if (attempt.stage === 'rule') nextScope = 'rule'
+      if (attempt.stage === 'preview') nextScope = 'geometry'
+      if (attempt.stage === 'geometry' || attempt.stage === 'materials')
+        nextScope = validRule ? attempt.stage : 'assembly'
+      if (attempt.stage === 'draft') {
+        if (!scope && !current) proposal = api.verifiedInteraction(rawDraft)
+        nextScope = scope ?? (proposal ? 'geometry' : 'assembly')
       }
+      if (repairable) preserveAssembly ||= parts?.length > 1 || proposedAssembly(rawDraft)
       previous = repairable
         ? {
-            round: round + 1,
-            draft: rawDraft,
+            draft: proposal?.source ? proposal : rawDraft,
             error: message,
             scope: nextScope,
             proposal: proposal ?? previous?.proposal,

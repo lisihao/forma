@@ -5,7 +5,7 @@ import { contactFalloff } from '../../src/spatial/daylight'
 import { bindFinish, type FinishOptions } from '../material-matsynth/finish'
 import { materials as matters, type Matter } from '../material-matsynth/kernel'
 
-import type { ForgeProposal } from './proposal'
+import type { ForgeApp, ForgeProposal } from './proposal'
 export type PartFinish = ForgeProposal['materials'][number]
 
 const tintColors: Record<PartFinish['tint'], number> = {
@@ -205,6 +205,21 @@ const brushed: NonNullable<FinishOptions['overlay']> = (material, map) => {
         #include <opaque_fragment>
       `,
       )
+  }
+}
+
+// Both the preview and the desk use the same click/rule composition.
+export function objectPose(app: ForgeApp | undefined, turn: number, triggered: boolean) {
+  const click = app?.click ?? 'turn'
+  const on = (key: 'glow' | 'lift' | 'tilt') =>
+    (triggered && !!app?.rule.actions.includes(key)) !== (click === key && turn % 2 === 1)
+  return {
+    lift: (on('lift') ? 0.105 : 0) + (on('tilt') ? 0.028 : 0),
+    yaw:
+      (click === 'turn' ? (turn * Math.PI) / 4 : 0) +
+      (triggered && app?.rule.actions.includes('spin') ? Math.PI / 2 : 0),
+    tilt: on('tilt') ? -0.24 : 0,
+    glow: app && on('glow') ? app.rule.color : null,
   }
 }
 
