@@ -45,7 +45,7 @@ self.onmessage = async ({ data: m }: MessageEvent<Work>) => {
     if (m.type === 'init') {
       const instance = m.module
         ? new WebAssembly.Instance(m.module, {})
-        : (await WebAssembly.instantiate(m.bytes!, {})).instance
+        : (await WebAssembly.instantiate(m.bytes as BufferSource, {})).instance
       api = instance.exports as unknown as Engine
       configPtr = api.reserve(48 * 4)
       if (!configPtr) throw Error('相机内存分配失败')

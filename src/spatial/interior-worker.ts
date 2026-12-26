@@ -29,7 +29,7 @@ self.onmessage = async ({ data }: MessageEvent<Input>) => {
     if (data.type === 'init') {
       const instantiated = data.module
         ? await WebAssembly.instantiate(data.module, {})
-        : (await WebAssembly.instantiate(data.bytes!, {})).instance
+        : (await WebAssembly.instantiate(data.bytes as BufferSource, {})).instance
       kernel = instantiated.exports as unknown as Kernel
       params = kernel.reserve(capacityFloats * 4)
       send({ type: 'ready' })
