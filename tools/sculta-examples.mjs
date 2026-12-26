@@ -8,6 +8,29 @@ import { forgeSculta } from './sculta-forge.mjs'
 const { importGlb } = await tsImport('../src/spatial/glb.ts', import.meta.url)
 const output = new URL('../public/plugins/forge-sculta/', import.meta.url)
 const sha = (data) => createHash('sha256').update(data).digest('hex')
+// GLB exporters split vertices at hard normals. Weld by exact XYZ within a
+// named solid, then require one use in each direction for every undirected edge.
+// This independently checks the shipped triangles even without the native CLI.
+function checkEdges(part) {
+  const pairs = new Map()
+  for (const { positions, indices } of part.primitives) {
+    const key = (i) => positions.subarray(i * 3, i * 3 + 3).join(',')
+    for (let i = 0; i < indices.length; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = key(indices[i + j])
+        const b = key(indices[i + ((j + 1) % 3)])
+        assert.notEqual(a, b, part.name + ' has a collapsed edge')
+        const edge = a < b ? a + '/' + b : b + '/' + a
+        const uses = pairs.get(edge) ?? [0, 0]
+        uses[a < b ? 0 : 1]++
+        pairs.set(edge, uses)
+      }
+    }
+  }
+  for (const [a, b] of pairs.values())
+    assert.ok(a === 1 && b === 1, part.name + ' has an unpaired or non-manifold edge')
+  return pairs.size
+}
 const write = process.argv[2] === '--write'
 if (!write && process.argv[2] !== '--check')
   throw Error('Use --write to forge, --check to audit the saved files.')
@@ -44,11 +67,12 @@ for (const key of ['espresso-pot', 'mini-pavilion']) {
   const record = JSON.parse(await readFile(path('.json'), 'utf8'))
   const mesh = await readFile(path('.glb')),
     png = await readFile(path('.quad.png'))
-  await verify(record, mesh, png)
+  const edges = await verify(record, mesh, png)
   console.log(
     key,
     record.parts.length + ' water-tight parts,',
     record.triangles + ' triangles,',
+    edges + ' paired edges,',
     mesh.length + ' B GLB,',
     png.length + ' B PNG,',
     record.compileMs + ' ms strict export',
@@ -80,5 +104,6 @@ for (const key of ['espresso-pot', 'mini-pavilion']) {
         .filter((n) => n.mesh !== undefined)
         .every((n) => n.extras.sculta.watertight && !n.extras.sculta.non_manifold_edges),
     )
+    return model.parts.reduce((sum, part) => sum + checkEdges(part), 0)
   }
 }

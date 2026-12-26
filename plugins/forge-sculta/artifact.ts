@@ -188,6 +188,7 @@ type Read = typeof readWorldResource
 /** One retained review per active plugin, never a history of GPU objects. */
 export function createLibrary(read: Read = readWorldResource) {
   let last: Review | undefined
+  const listeners = new Set<(value: Review) => void>()
   const cached = new Map<Sample, Promise<{ receipt: Receipt; asset: GlbAsset }>>()
   function builtin(id: Sample) {
     if (!cached.has(id)) {
@@ -218,6 +219,15 @@ export function createLibrary(read: Read = readWorldResource) {
   }
   return {
     inspect,
+    onReview(listener: (value: Review) => void) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    // Re-selecting an already approved object can restore a failed mount
+    // after a transient asset read. It never commits a new design.
+    reviewed(value: Review) {
+      for (const listener of listeners) listener(value)
+    },
     compile: (source: string, response: unknown) => inspectNative(source, response),
     retain(value: Review) {
       last = value

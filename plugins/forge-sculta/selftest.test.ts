@@ -115,3 +115,44 @@ test('late A → B → A completions, abort and disposal cannot revive a mesh or
   assert.equal(root.children.length, 0)
   assert.equal(geometry, 2)
 })
+
+test('a failed mount recovers only after rechecking the same approved design', async () => {
+  const root = new THREE.Group(),
+    owner = new AbortController()
+  let reads = 0,
+    errors = 0
+  const library = createLibrary(async (path) => {
+    if (path.endsWith('.glb') && ++reads === 1) throw Error('interrupted read')
+    return file(path)
+  })
+  const instance = mountObject(
+    {
+      root,
+      signal: owner.signal,
+      id: 'forge',
+      title: 'Test',
+      desk: { x: 0, z: 0, top: 0 },
+      dispatch() {},
+      request() {},
+      error() {
+        errors++
+      },
+    },
+    library,
+  )
+  const view = readHabitat(openHabitat(example).session.current)
+  const state = { view, config: schema.parse({}) }
+  instance.update(state)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(errors, 1)
+  instance.update(state)
+  assert.equal(reads, 1)
+  library.reviewed(await library.inspect('mini-pavilion'))
+  assert.equal(root.children.length, 0)
+  const valid = await library.inspect('espresso-pot')
+  library.reviewed(valid)
+  assert.equal(root.children.length, 1)
+  owner.abort()
+  library.reviewed(valid)
+  assert.equal(root.children.length, 0)
+})

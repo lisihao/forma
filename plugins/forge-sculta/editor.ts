@@ -81,12 +81,6 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
         <button type="button" data-forge="enlarge">核对四视图</button>
       </div>
     </div>
-    <div class="forge-source">
-      <label for="forge-code">Sculta-Pipe</label>
-      <button type="button" data-forge="compile" hidden title="Ctrl / ⌘ + Enter">编译预览</button>
-      <button type="button" data-forge="reset">还原</button>
-    </div>
-    <textarea id="forge-code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" maxlength="65536" readonly></textarea>
     <output role="status" aria-live="polite" data-forge="status"></output>
     <div class="forge-actions">
       <button type="button" class="primary" data-forge="place" disabled>确认放置</button>
@@ -98,6 +92,12 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       <button type="button" data-forge="copy">复制给 AI 的装配指令</button>
       <textarea readonly hidden aria-label="给 AI 的装配指令"></textarea>
     </div>
+    <div class="forge-source">
+      <label for="forge-code">Sculta-Pipe</label>
+      <button type="button" data-forge="compile" hidden title="Ctrl / ⌘ + Enter">编译预览</button>
+      <button type="button" data-forge="reset">还原</button>
+    </div>
+    <textarea id="forge-code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" maxlength="65536" readonly></textarea>
     <details data-forge="parts">
       <summary>部件与材质</summary>
       <p data-forge="bounds"></p>
@@ -111,7 +111,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
   const find = <T extends HTMLElement = HTMLElement>(key: string) =>
     root.querySelector<T>('[data-forge="' + key + '"]')!
   const button = (key: string) => find<HTMLButtonElement>(key)
-  const area = root.querySelector('textarea')!
+  const area = root.querySelector<HTMLTextAreaElement>('#forge-code')!
   const preview = button('quad').querySelector('img')!
   const status = find('status')
   const dialog = root.querySelector('dialog')!
@@ -215,6 +215,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       if (state !== request || signal.aborted) return
       if (replaceText) area.value = value.receipt.source
       if (area.value !== value.receipt.source) throw Error('源码已修改，请重新编译。')
+      if (selected?.config.design === value.design) library.reviewed(value)
       change({ phase: 'review', value })
     } catch (error) {
       if (state === request && !signal.aborted) change({ phase: 'error', message: failure(error) })
@@ -242,7 +243,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
   })
   area.oninput = () => {
     change({ phase: 'editing' })
-    if (enabled) timer = window.setTimeout(recompile, 220)
+    if (enabled) timer = window.setTimeout(recompile, 180)
   }
   area.onkeydown = (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {

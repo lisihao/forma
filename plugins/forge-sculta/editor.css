@@ -3,7 +3,7 @@
 .forge {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding-top: 18px;
+  padding-top: 16px;
   gap: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -23,17 +23,20 @@
 }
 .forge button {
   min-height: 38px;
-  padding-inline: 10px;
+  padding-inline: 8px;
   font-size: var(--small);
 }
 .forge :is(button, textarea, summary):focus-visible {
   outline: 2px solid var(--stroke);
   outline-offset: 2px;
 }
+.forge button:active:not(:disabled) {
+  transform: translateY(1px);
+}
 .forge-designs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 3px;
+  padding: 4px;
   background: var(--pale);
   border-radius: var(--round);
 }
@@ -45,7 +48,7 @@
 .forge-review {
   display: grid;
   grid-template-columns: minmax(0, 1.38fr) minmax(116px, 1fr);
-  gap: 14px;
+  gap: 16px;
   align-items: center;
 }
 .forge button[data-forge='quad'] {
@@ -63,7 +66,7 @@
 }
 .forge-measures {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .forge-measures dl {
@@ -90,7 +93,7 @@
   height: clamp(150px, 22dvh, 350px);
   padding: 12px;
   background: var(--code-bg);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--faint);
   resize: vertical;
   tab-size: 2;
 }
@@ -107,11 +110,8 @@
 }
 .forge-actions {
   flex-wrap: wrap;
-  position: sticky;
-  bottom: 0;
-  padding-block: 6px;
+  padding-block: 4px;
   background: var(--paper);
-  z-index: 1;
 }
 .forge-actions button {
   min-height: 44px;
@@ -125,6 +125,7 @@
   background: var(--pale);
   color: var(--muted);
   opacity: 1;
+  cursor: not-allowed;
 }
 .forge-install {
   display: grid;
@@ -143,7 +144,7 @@
   margin: 8px 0;
 }
 .forge li {
-  padding-block: 7px;
+  padding-block: 8px;
   border-bottom: 1px solid var(--rule);
 }
 .forge li span {
@@ -156,10 +157,10 @@
 .forge dialog.forge-lightbox {
   width: min(94%, 82dvh, 860px);
   max-height: 96dvh;
-  padding: 14px 20px 20px;
+  padding: 16px 20px 20px;
 }
 .forge-lightbox img {
-  margin-block: 10px;
+  margin-block: 8px;
   border-radius: 6px;
 }
 @media (max-width: 700px) {

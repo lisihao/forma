@@ -73,6 +73,9 @@ jobs:
           # A missing browser or dist fixture must not silently reduce coverage.
           grep -Eq '^(#|ℹ) skipped 0$' "$log"
 
+      - name: Replay the static forge and offline exports with Chrome
+        run: npm run test:habitat:sculta -- --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

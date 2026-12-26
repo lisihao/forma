@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { FormaPlugin, WidgetContext, WidgetInstance } from '../../src/plugins/types'
+import type { GlbAsset } from '../../src/spatial/glb'
 import { createLibrary, displayName, resources, schema, type Config, type Library } from './artifact'
 import { buildObject } from './finish'
 import { edit } from './editor'
@@ -15,7 +16,7 @@ type MountState =
 
 export function mountObject(
   ctx: WidgetContext,
-  library: Pick<Library, 'model'>,
+  library: Pick<Library, 'model'> & Partial<Pick<Library, 'onReview'>>,
 ): WidgetInstance<Config> {
   let state: MountState = { phase: 'empty' }
   let config: Config
@@ -36,8 +37,19 @@ export function mountObject(
     display.group.rotation.y = (config.turn * Math.PI) / 4
     ctx.geometryChanged?.()
   }
+  function attach(design: string, asset: GlbAsset) {
+    const display = { ...buildObject(ctx, asset), digest: asset.digest }
+    ctx.root.add(display.group)
+    release(visible())
+    state = { phase: 'ready', design, display }
+    pose(display)
+  }
+  const unwatch = library.onReview?.(({ design, asset }) => {
+    if (!ctx.signal.aborted && state.phase === 'error' && state.design === design) attach(design, asset)
+  })
   function dispose() {
     if (state.phase === 'disposed') return
+    unwatch?.()
     release(visible())
     state = { phase: 'disposed' }
     ctx.signal.removeEventListener('abort', dispose)
@@ -66,11 +78,7 @@ export function mountObject(
           // A→B→A still has three distinct owners. A late callback from the
           // first A must not allocate any GL handle for the last A.
           if (state !== request || ctx.signal.aborted) return
-          const display = { ...buildObject(ctx, asset), digest: asset.digest }
-          ctx.root.add(display.group)
-          release(request.previous)
-          state = { phase: 'ready', design: request.design, display }
-          pose(display)
+          attach(request.design, asset)
         })
         .catch((error) => {
           if (state !== request || ctx.signal.aborted) return

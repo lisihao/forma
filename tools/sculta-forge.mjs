@@ -241,10 +241,8 @@ function verifyPng(png) {
       if (!depths[png[offset + 17]]?.includes(png[offset + 16]))
         throw fail('Invalid PNG color format', 422)
       if (
-        !width ||
-        !height ||
-        width > 2048 ||
-        height > 2048 ||
+        width !== 896 ||
+        height !== 896 ||
         png[offset + 18] !== 0 ||
         png[offset + 19] !== 0 ||
         png[offset + 20] > 1

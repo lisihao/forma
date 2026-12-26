@@ -25,6 +25,7 @@ const mimes = {
   '.fgm': 'application/octet-stream',
   '.fgp': 'application/octet-stream',
   '.gzip': 'application/octet-stream',
+  '.zip': 'application/zip',
   '.ktx2': 'image/ktx2',
   '.opus': 'audio/ogg; codecs=opus',
   '.svg': 'image/svg+xml',

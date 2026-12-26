@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { createServer, request } from 'node:http'
 import { forgeSculta, scultaMiddleware } from '../tools/sculta-forge.mjs'
 
@@ -18,7 +18,12 @@ const args = process.argv.slice(2); let src=''; process.stdin.setEncoding('utf8'
   if (src.includes('hang')) return setTimeout(() => {}, 30000);
   if (src.includes('invalid')) { console.error('invalid source'); process.exit(3) }
   if (args[0] === 'lint') return console.log(JSON.stringify({boolean_approximate:false,clean:!src.includes('dirty'),contacts:[],findings:[],warnings:[]}));
-  if (args[0] === 'render') return fs.writeFileSync('quad.png', src.includes('badpng') ? Buffer.from([137,80,78,71,13,10,26,10]) : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
+  if (args[0] === 'render') {
+    if (!args.includes('quad') || !args.includes('896')) process.exit(10);
+    if (src.includes('badpng')) return fs.writeFileSync('quad.png', Buffer.from([137,80,78,71,13,10,26,10]));
+    if (src.includes('tiny')) return fs.writeFileSync('quad.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
+    return fs.copyFileSync(${JSON.stringify(resolve('public/plugins/forge-sculta/espresso-pot.quad.png'))}, 'quad.png');
+  }
   const obj={asset:{generator:'sculta-core 0.5.1',extras:{sculta_version:'0.5.1',sculta_unit:'m'}},nodes:[{name:'base',mesh:0,extras:{sculta:{watertight:!src.includes('badglb'),non_manifold_edges:0,tris:12}}}],buffers:[{byteLength:168,...(src.includes('uri') ? {uri:'file:///etc/passwd'} : {})}],bufferViews:[{buffer:0,byteOffset:0,byteLength:96},{buffer:0,byteOffset:96,byteLength:72}],accessors:[{bufferView:0,componentType:5126,count:8,type:'VEC3'},{bufferView:1,componentType:5123,count:36,type:'SCALAR'}],meshes:[{primitives:[{attributes:{POSITION:0},indices:1}]}]};
   let j=Buffer.from(JSON.stringify(obj)); let len=Math.ceil(j.length/4)*4; let b=Buffer.alloc(20+len+8+168); b.fill(32,20,20+len); b.write('glTF',0); b.writeUInt32LE(2,4); b.writeUInt32LE(b.length,8); b.writeUInt32LE(len,12); b.write('JSON',16); j.copy(b,20); b.writeUInt32LE(168,20+len); b.write('BIN\0',24+len); const offset=28+len; const verts=[0,0,0, 1,0,0, 1,1,0, 0,1,0, 0,0,1, 1,0,1, 1,1,1, 0,1,1]; verts.forEach((v,i)=>b.writeFloatLE(v,offset+i*4)); const indices=[0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]; indices.forEach((v,i)=>b.writeUInt16LE(v,offset+96+i*2)); fs.writeFileSync('scene.glb',b);
   console.log(JSON.stringify({ok:true,boolean_approximate:src.includes('approx'),parts:{base:{watertight:!src.includes('open'),consistent_winding:true,non_manifold_edges:0,non_manifold_verts:0,boundary_edges:0,degenerate_faces:0,nan_verts:0,tris:12,volume:1,bbox_min:[0,0,0],bbox_max:[1,1,1]}}}));
@@ -39,7 +44,7 @@ const args = process.argv.slice(2); let src=''; process.stdin.setEncoding('utf8'
     assert.equal(result.lint.clean, true)
     assert.ok(result.compileMs >= 0)
     assert.equal(Buffer.from(result.glb, 'base64').toString('ascii', 0, 4), 'glTF')
-    for (const bad of ['invalid', 'open', 'approx', 'dirty', 'badglb', 'badpng', 'uri'])
+    for (const bad of ['invalid', 'open', 'approx', 'dirty', 'badglb', 'badpng', 'tiny', 'uri'])
       await assert.rejects(forgeSculta(bad))
     await assert.rejects(forgeSculta('x'.repeat(65537)))
     process.env.FORMA_SCULTA = join(dir, 'missing')
