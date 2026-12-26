@@ -39,7 +39,7 @@ export function createLawDialog(refresh: () => void) {
       outcome: r.outcome,
     }
     byId('cost').textContent =
-      '本页已知输入 ' +
+      '规则生成已知输入 ' +
       bill.input +
       ' / 输出 ' +
       bill.output +
@@ -47,7 +47,7 @@ export function createLawDialog(refresh: () => void) {
       (bill.unknown ? '，另有 ' + bill.unknown + ' 次未收到用量' : '')
     byId('timing').textContent = '上次' + r.source + ' ' + duration(r.elapsed) + '，' + r.outcome
   }
-  byId('cost').textContent = '本页输入 0 / 输出 0 token'
+  byId('cost').textContent = '规则生成输入 0 / 输出 0 token'
   function open(owner: StudioSession, guided = false) {
     const prompt = el('textarea'),
       choice = el('select'),
@@ -73,8 +73,7 @@ export function createLawDialog(refresh: () => void) {
           (!guided &&
             !document.getElementById('portable') &&
             (entry.mode !== 'device' ||
-              (hasLocalBackend() &&
-                ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)))),
+              (hasLocalBackend() && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)))),
       )
     for (const entry of available) choice.add(new Option(entry.title, entry.id))
     if (available.some((entry) => entry.id === 'rules')) choice.value = 'rules'

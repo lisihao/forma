@@ -325,15 +325,27 @@ function review(ctx: ImportReviewContext<Draft>) {
     image = ''
     root.querySelector('.shot-review')?.classList.remove('has-image')
     el<HTMLElement>('[data-shot-work]').hidden = true
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type) || f.size > 10_000_000 || !f.size) {
+    if (f.size > 10_000_000 || !f.size) {
       ctx.error('请选择不超过 10 MB 的 PNG、JPEG 或 WebP 图片')
       return
     }
     const token = epoch
     const reader = new FileReader()
     reader.onload = () => {
-      if (!dead && token === epoch && typeof reader.result === 'string')
-        void load(reader.result, f.name)
+      if (dead || token !== epoch || typeof reader.result !== 'string') return
+      // A browser may leave File.type empty. Derive the network MIME from
+      // the actual signature and still require a successful pixel decode.
+      const base64 = reader.result.slice(reader.result.indexOf(',') + 1)
+      const signature = atob(base64.slice(0, 16))
+      const mime = signature.startsWith('\x89PNG\r\n\x1a\n')
+        ? 'png'
+        : signature.startsWith('\xff\xd8\xff')
+          ? 'jpeg'
+          : signature.startsWith('RIFF') && signature.slice(8, 12) === 'WEBP'
+            ? 'webp'
+            : undefined
+      if (!mime) return ctx.error('读取图片失败，请检查 PNG、JPEG 或 WebP 文件。')
+      void load('data:image/' + mime + ';base64,' + base64, f.name)
     }
     reader.onerror = () => {
       if (!dead && token === epoch) ctx.error('读取图片失败')
