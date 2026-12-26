@@ -272,25 +272,90 @@
   color: var(--accent);
   font-weight: 600;
 }
-.forge-cases {
+.forge-mode {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--round);
+  background: var(--pale);
+}
+.forge-mode button {
+  flex: 1;
+}
+.forge-mode button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--accent);
+  font-weight: 620;
+}
+.forge[data-ai='true'] .forge-review {
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 12px;
+}
+.forge[data-ai='true'] .forge-measures {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.forge[data-ai='true'] .forge-measures :is(dl, [data-forge='topology']) {
+  display: none;
+}
+.forge button[data-forge='trial'] {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: stretch;
+  gap: 0;
+  width: 100%;
+  background: var(--pale);
+  padding: 0 0 8px;
+}
+.forge [data-forge='trial'] canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2;
+}
+.forge [data-forge='trial']:hover span {
+  color: var(--accent);
+}
+.forge [data-forge='rule'] {
   gap: 4px;
 }
-.forge-cases div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 8px;
-  justify-content: space-between;
-  background: var(--pale);
-  border-radius: 5px;
-  padding: 7px 9px;
+.forge [data-check] {
+  align-items: baseline;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.forge [data-check] b {
+  font-size: var(--mid);
+  font-weight: 580;
+  flex: none;
+}
+.forge [data-check] strong {
+  text-align: right;
+}
+.forge [data-forge='rule'] .forge-manual strong {
   color: var(--muted);
 }
-.forge-cases div[data-active='true'] {
+.forge-cases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-block: 4px;
+}
+.forge-cases button {
+  flex: 1 0 auto;
+  justify-content: center;
+  gap: 5px;
+  background: var(--pale);
+  padding: 6px 9px;
+  color: var(--muted);
+}
+.forge-cases button[data-active='true'] {
   background: var(--positive);
   color: var(--accent);
+}
+.forge-cases button span {
+  color: inherit;
+}
+.forge-cases button:is([aria-pressed='true'], :hover) {
+  outline: 1px solid var(--stroke);
+  outline-offset: -1px;
 }
 .forge [data-forge='bill'] summary {
   line-height: 1.5;

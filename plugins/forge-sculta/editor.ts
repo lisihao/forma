@@ -14,15 +14,17 @@ import {
 } from './artifact'
 import { finishFor } from './finish'
 import { copySetup } from './setup'
-import { aiPanel, composer, showBill, showRule } from './ai-panel'
+import { aiPanel, composer, showBill, showVerification } from './ai-panel'
+import { createPreview } from './preview'
 import type { ForgeApp, ForgeReceipt } from './proposal'
 
+type Origin = Pick<Config, 'design' | 'app'> | Review
 type Draft =
-  | { phase: 'editing' | 'prompt' }
-  | { phase: 'checking'; owner: AbortController; action: Action }
-  | { phase: 'review'; value: Review; action: Action }
-  | { phase: 'error'; message: string; receipt?: ForgeReceipt }
-type Action = 'generate' | 'replay' | 'select' | 'compile'
+  | { phase: 'editing' }
+  | { phase: 'checking'; owner: AbortController; action: Action; origin?: Origin }
+  | { phase: 'review'; value: Review; action: Action; previous?: Review }
+  | { phase: 'error'; message: string; receipt?: ForgeReceipt; origin?: Origin }
+type Action = 'generate' | 'refine' | 'replay' | 'select' | 'compile'
 const same = (a?: Pick<Config, 'design' | 'app'>, b?: Pick<Config, 'design' | 'app'>) =>
   a?.design === b?.design && JSON.stringify(a?.app) === JSON.stringify(b?.app)
 const endpoint = '/__forma/sculta'
@@ -87,7 +89,10 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
         <button type="button" data-forge="enlarge">核对四视图</button>
       </div>
     </div>
-    <section data-forge="rule" hidden></section>
+    <button type="button" data-forge="trial" hidden>
+      <canvas aria-hidden="true"></canvas><span></span>
+    </button>
+    <section data-forge="rule" aria-label="四维核验" hidden></section>
     <output role="status" aria-live="polite" data-forge="status"></output>
     <div class="forge-actions">
       <button type="button" class="primary" data-forge="place" disabled>确认放置</button>
@@ -102,7 +107,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
     </details>
     <div class="forge-install" hidden>
       <strong>连接本机模型 + Sculta 现场造物</strong>
-      <p>本页只回放已记录的作品。用完整项目运行 npm run dev，装配 Sculta 0.5.1，选择 Apple 本机模型或 OpenAI 兼容端点。</p>
+      <p>本页只回放已记录的作品。用完整项目运行 npm run dev，装配 Sculta 0.5.1，推荐使用 Qwen4-35B 及以上的 OpenAI 兼容端点。</p>
       <button type="button" data-forge="copy">复制给 AI 的装配指令</button>
       <textarea readonly hidden aria-label="给 AI 的装配指令"></textarea>
     </div>
@@ -129,6 +134,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
   const place = button('place')
   const compileButton = button('compile')
   const ai = aiPanel(ctx, library)
+  const trial = createPreview(button('trial'), signal)
   const tabs = samples.map((id) => {
     const tab = document.createElement('button')
     tab.type = 'button'
@@ -142,6 +148,13 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
   let selected: WidgetSelection<Config>
   let base: Pick<Config, 'design' | 'app'> | undefined
   let state: Draft = { phase: 'editing' }
+  let mode: 'refine' | 'generate' = 'generate'
+  function subject() {
+    if (state.phase === 'review' && state.value.app) return state.value
+    if ((state.phase === 'checking' || state.phase === 'error') && state.origin?.app)
+      return state.origin
+    return selected?.config.app ? selected.config : undefined
+  }
   let timer = 0
   function change(next: Draft) {
     clearTimeout(timer)
@@ -153,11 +166,23 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
     const value = state.phase === 'review' ? state.value : undefined
     const record = value?.receipt
     const installed = !!selected && same(value, selected.config)
-    const generating = state.phase === 'checking' && state.action === 'generate'
-    ai.update(enabled, generating)
+    const generating =
+      state.phase === 'checking' && (state.action === 'generate' || state.action === 'refine')
+    const target = subject()
+    ai.update(enabled, generating, target?.app?.title, !!target && mode === 'refine')
     const app = value?.app
-    showRule(find('rule'), app, app ? ctx.measure?.() : undefined)
-    showBill(find('bill'), app?.receipt ?? (state.phase === 'error' ? state.receipt : undefined))
+    const problem = state.phase === 'error' ? state.receipt : undefined
+    root.dataset.ai = String(!!app)
+    trial.show(app ? value : undefined, state.phase === 'review' ? state.previous : undefined)
+    showVerification(
+      find('rule'),
+      value,
+      app ? ctx.measure?.() : undefined,
+      trial.trigger,
+      installed,
+      problem,
+    )
+    showBill(find('bill'), app?.receipt ?? problem)
     root.dataset.phase = state.phase
     root.dataset.installed = String(installed)
     for (const tab of tabs)
@@ -166,7 +191,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       'aria-pressed',
       String(state.phase === 'review' && state.action === 'replay'),
     )
-    area.readOnly = !enabled || (state.phase === 'checking' && !area.value)
+    area.readOnly = !enabled || generating || (state.phase === 'checking' && !area.value)
     compileButton.disabled = state.phase === 'checking'
     button('quad').disabled = button('enlarge').disabled = !value
     preview.hidden = !value
@@ -178,8 +203,16 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
     find('lint').textContent = record?.lint.clean ? '通过' : '—'
     find('triangles').textContent = record ? record.triangles.toLocaleString('en-US') : '—'
     find('time').textContent = record ? record.compileMs.toFixed(1) + ' ms' : '—'
-    place.textContent = installed ? '已在桌上' : app ? '确认放上桌' : selected ? '确认替换' : '确认放置'
-    place.disabled = installed || !value
+    place.textContent = installed
+      ? '已在桌上'
+      : selected && state.phase === 'review' && state.action === 'refine'
+        ? '确认替换'
+        : app
+          ? '确认放上桌'
+          : selected
+            ? '确认替换'
+            : '确认放置'
+    place.disabled = installed || !value || (enabled && !!ai.prompt.value.trim())
     button('frame').disabled = button('remove').disabled = !selected
     status.textContent =
       state.phase === 'error'
@@ -188,20 +221,15 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
           ? generating
             ? '模型正在设计并验算，遇到错误最多自动修复两次。'
             : '正在核对几何与四视图…'
-          : state.phase === 'prompt'
-            ? '生成前不会改变桌上的作品。'
-            : state.phase === 'editing'
-              ? '源码已修改，等待重新编译。'
-              : app
-                ? (state.phase === 'review' && state.action === 'replay'
-                    ? 'Apple 真机实录回放，未请求模型。'
-                    : '') +
-                  (installed
-                    ? '已随当前空间的数据联动。'
-                    : '请对照原话核对造型、材质、触发条件和点击动作。')
-                : installed
-                  ? '点击桌上作品，每次转动 45°。'
-                  : '请核对四视图，确认后再放上桌。'
+          : state.phase === 'editing'
+            ? '源码已修改，等待重新编译。'
+            : app
+              ? (state.phase === 'review' && state.action === 'replay'
+                  ? 'Apple 真机实录回放，未请求模型。'
+                  : '') + (installed ? '已放上桌，可随时撤销。' : '请对照原话核对造型和交互。')
+              : installed
+                ? '点击桌上作品，每次转动 45°。'
+                : '请核对四视图，确认后再放上桌。'
     find('parts').hidden = !record
     if (record) {
       const { min, max } = record.bounds
@@ -239,11 +267,23 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       }
     }
   }
-  async function check(job: (signal: AbortSignal) => Promise<Review>, action: Action) {
-    const request = { phase: 'checking', owner: new AbortController(), action } as const
+  async function check(
+    job: (signal: AbortSignal, previous?: Review) => Promise<Review>,
+    action: Action,
+    origin?: Origin,
+  ) {
+    const request = { phase: 'checking', owner: new AbortController(), action, origin } as const
     change(request)
     try {
-      const value = await job(request.owner.signal)
+      // Resolve a placed work from its own archive, never from the editable textarea.
+      const previous =
+        action === 'refine' && origin
+          ? 'asset' in origin
+            ? origin
+            : withApp(await library.inspect(origin.design), origin.app)
+          : undefined
+      if (state !== request || signal.aborted) return
+      const value = await job(request.owner.signal, previous)
       if (state !== request || signal.aborted) return
       // A syntactically valid PNG is not a visible preview until the browser
       // has decoded it. Nothing can be adopted prior to this boundary.
@@ -254,15 +294,15 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       if (action !== 'compile') area.value = value.receipt.source
       if (area.value !== value.receipt.source) throw Error('源码已修改，请重新编译。')
       if (selected?.config.design === value.design) library.reviewed(value)
-      if (value.app && action !== 'compile') {
-        ai.prompt.value = value.app.receipt.prompt
-        base = { design: value.design, app: value.app }
-      }
-      change({ phase: 'review', value, action })
+      ai.prompt.value = !enabled && value.app ? value.app.receipt.prompt : ''
+      mode = value.app || selected?.config.app ? 'refine' : 'generate'
+      if (value.app && action !== 'compile') base = { design: value.design, app: value.app }
+      change({ phase: 'review', value, action, previous })
     } catch (error) {
       if (state === request && !signal.aborted)
         change({
           phase: 'error',
+          origin,
           message: failure(error),
           receipt:
             error instanceof Error && 'receipt' in error ? (error.receipt as ForgeReceipt) : undefined,
@@ -285,6 +325,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
   void local(signal).then((available) => {
     if (signal.aborted) return
     enabled = available
+    if (available && state.phase === 'review' && state.value.app) ai.prompt.value = ''
     find('engine').textContent = available ? '本机实时 / Sculta 0.5.1' : '仅回放，不调用模型'
     if (!available) ai.prompt.placeholder = '选择 Apple 真机实录，查看当时的需求、作品和验算结果。'
     install.hidden = available
@@ -292,17 +333,33 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
     button('reset').hidden = !available
     render()
   })
+  ai.refine.onclick = () => {
+    mode = 'refine'
+    render()
+    ai.prompt.focus()
+  }
+  ai.fresh.onclick = () => {
+    mode = 'generate'
+    render()
+    ai.prompt.focus()
+  }
   ai.prompt.oninput = () => {
     if (!enabled || ai.prompt.readOnly) return
-    change({ phase: 'prompt' })
+    ai.submit.disabled = !ai.prompt.value.trim()
+    place.disabled =
+      !!ai.prompt.value.trim() || state.phase !== 'review' || same(state.value, selected?.config)
   }
   ai.submit.onclick = () => {
     if (!enabled || state.phase === 'checking' || signal.aborted) return
-    area.value = ''
-    void check(ai.generate, 'generate')
+    const origin = subject()
+    void check(ai.generate, mode === 'refine' && origin ? 'refine' : 'generate', origin)
   }
   ai.cancel.onclick = () =>
-    change({ phase: 'error', message: '已停止等待。已发出的请求可能产生用量，不会自动重发。' })
+    change({
+      phase: 'error',
+      origin: subject(),
+      message: '已停止等待。已发出的请求可能产生用量，不会自动重发。',
+    })
   button('replay').onclick = () => {
     area.value = ''
     void check(ai.replay, 'replay')
@@ -344,7 +401,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       const first = !selected
       ctx.commit({
         position: config.position,
-        turn: value.app || config.app ? 0 : config.turn,
+        turn: state.action === 'refine' ? config.turn : value.app || config.app ? 0 : config.turn,
         design: value.design,
         ...(value.app ? { app: value.app } : {}),
       })
@@ -364,6 +421,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
     },
     dispose() {
       ai.dispose()
+      trial.dispose()
       clearTimeout(timer)
       if (state.phase === 'checking') state.owner.abort()
       if (dialog.open) dialog.close()

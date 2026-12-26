@@ -1,21 +1,26 @@
 import { plugins } from '../../src/plugins/runtime'
 import type { HabitatMeasure } from '../../src/composer/habitat'
 import type { WidgetEditorContext } from '../../src/plugins/types'
-import { generated, readBounded, type Config, type Library } from './artifact'
+import { generated, readBounded, type Config, type Library, type Review } from './artifact'
 import {
   endpointModel,
   forgeModels,
   generateRequest,
   validSettings,
   verifyRule,
-  type ForgeApp,
+  finishEvidence,
+  type Verification,
   type ForgeReceipt,
 } from './proposal'
 
 export const composer = `
   <div class="forge-title">
-    <h3><label for="forge-prompt">一句话造新物</label></h3>
+    <h3><label for="forge-prompt">AI 造物</label></h3>
     <span data-forge="engine">检查本机能力…</span>
+  </div>
+  <div class="forge-mode" role="group" aria-label="创作方式" hidden>
+    <button type="button" data-forge="refine">继续雕琢</button>
+    <button type="button" data-forge="new">新建物件</button>
   </div>
   <textarea id="forge-prompt" rows="2" maxlength="500" autocomplete="off" readonly
     placeholder="描述造型、材质和触发条件，例如超支时倾斜并亮起琥珀光"></textarea>
@@ -55,17 +60,52 @@ function element(tag: string, text: string) {
   return node
 }
 
-export function showRule(root: HTMLElement, app?: ForgeApp, labels?: HabitatMeasure) {
-  root.hidden = !app
+export function showVerification(
+  root: HTMLElement,
+  review: Review | undefined,
+  labels: HabitatMeasure | undefined,
+  simulate: (value: boolean) => void,
+  installed: boolean,
+  failure?: ForgeReceipt,
+) {
+  const app = review?.app
+  const proof = (app?.receipt ?? failure)?.verification
+  root.hidden = !app && !proof
   root.replaceChildren()
-  if (!app) return
+  const titles = {
+    geometry: '几何与编译',
+    rule: '规则与反例',
+    materials: '材质与发光',
+    interaction: '点击与状态',
+  }
+  function row(key: keyof Verification, status: string, detail?: string) {
+    const line = element('div', '')
+    line.className = 'forge-title'
+    line.dataset.check = key
+    line.append(element('b', titles[key]), element('strong', status))
+    root.append(line)
+    if (detail) root.append(element('p', detail))
+  }
+  if (!app || !review) {
+    if (proof)
+      for (const key of Object.keys(titles) as (keyof Verification)[])
+        row(key, { passed: '通过', failed: '未通过', pending: '未核验' }[proof[key].status])
+    return
+  }
+  const { receipt } = review
+  row(
+    'geometry',
+    receipt.parts.length + ' 个部件水密',
+    'Sculta ' + receipt.version + ' --strict 通过，' + receipt.triangles.toLocaleString() + ' 个三角面',
+  )
+  const intent = proof?.rule.status === 'passed' ? proof.rule.intent : 'manual'
+  const { checks } = verifyRule(app.rule)
+  row('rule', { passed: '原话核对通过', repaired: '冲突已修', manual: '需人工目视确认' }[intent])
+  if (intent === 'manual') root.lastElementChild!.classList.add('forge-manual')
   const { rule } = app
   const effects = rule.actions
     .map((a) => (a === 'glow' ? '亮起' + color[rule.color] : actions[a]))
     .join('、')
-  const title = element('div', '')
-  title.className = 'forge-title'
-  title.append(element('strong', '公式通过 3 组验算'), element('span', '点击时' + actions[app.click]))
   const formula = element('p', '')
   const metric = {
     spent: labels?.amount ?? '支出',
@@ -85,14 +125,36 @@ export function showRule(root: HTMLElement, app?: ForgeApp, labels?: HabitatMeas
   )
   const cases = element('div', '')
   cases.className = 'forge-cases'
-  for (const { value, observed } of verifyRule(rule).checks) {
-    const row = element('div', '')
-    row.dataset.active = String(observed)
-    row.append(element('b', String(value)), element('span', observed ? '触发' : '不触发'))
-    cases.append(row)
+  // Put the threshold, first step and second step on the requested side together.
+  const direction = rule.op.startsWith('>') ? 1 : -1
+  const distance = (n: number) => (n - rule.threshold) * direction
+  const rank = (n: number) => (distance(n) >= 0 ? distance(n) : Infinity)
+  checks.sort((a, b) => rank(a.value) - rank(b.value))
+  for (const { value, observed } of checks) {
+    const sample = document.createElement('button')
+    sample.type = 'button'
+    sample.dataset.active = String(observed)
+    sample.dataset.value = String(value)
+    sample.append(element('b', String(value)), element('span', observed ? '触发' : '不触发'))
+    sample.onclick = () => {
+      simulate(observed)
+      for (const item of cases.children) item.setAttribute('aria-pressed', String(sample === item))
+    }
+    cases.append(sample)
   }
-  root.append(title, formula, cases)
+  root.append(formula, cases)
   if (rule.message) root.append(element('p', '管家说「' + rule.message + '」'))
+  const { recipes, emitters } = finishEvidence(app.materials)
+  row(
+    'materials',
+    emitters.length ? '独立发光　' + emitters.join('、') : '整体发光',
+    'Matsynth　' + recipes.join(' / '),
+  )
+  row(
+    'interaction',
+    '点击' + actions[app.click],
+    installed ? '已与工作区联动。点算例可单独试验规则。' : '点算例或预览图试用。确认后才与工作区联动。',
+  )
 }
 
 export function showBill(root: HTMLElement, receipt?: ForgeReceipt) {
@@ -109,6 +171,7 @@ export function showBill(root: HTMLElement, receipt?: ForgeReceipt) {
   const total = known.length ? '已知输入 ' + input + ' / 输出 ' + output + ' Token' : 'Token 用量未知'
   root.append(
     heading,
+    element('p', receipt.prompt),
     element('p', total + (known.length && known.length < attempts.length ? '，另有未报告用量' : '')),
   )
   for (const [i, a] of attempts.entries()) {
@@ -116,7 +179,13 @@ export function showBill(root: HTMLElement, receipt?: ForgeReceipt) {
     const token = a.usage ? a.usage.input + ' / ' + a.usage.output : '用量未知'
     const summary = element('summary', '')
     summary.append(
-      element('span', (i ? '修复 ' + i : '初稿') + '　' + step[a.stage] + (a.error ? '未通过' : '')),
+      element(
+        'span',
+        (i ? '修复 ' + i : receipt.mode === 'refine' ? '雕琢' : '初稿') +
+          '　' +
+          step[a.stage] +
+          (a.error ? '未通过' : ''),
+      ),
       element('span', token + '　' + duration(a.elapsedMs)),
     )
     details.append(
@@ -155,6 +224,9 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
   const cancel = root.querySelector<HTMLButtonElement>('[data-forge=cancel]')!
   const settings = root.querySelector<HTMLElement>('[data-forge=settings]')!
   const connection = root.querySelector<HTMLDetailsElement>('[data-forge=connection]')!
+  const modes = root.querySelector<HTMLElement>('.forge-mode')!
+  const refine = root.querySelector<HTMLButtonElement>('[data-forge=refine]')!
+  const fresh = root.querySelector<HTMLButtonElement>('[data-forge=new]')!
   const fields = new Map<string, HTMLInputElement>()
   // The live client owns the selected model lifetime. Inference itself uses
   // the same S0 provider on loopback so a local server never needs browser CORS.
@@ -199,17 +271,34 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
     }
     if (fields.size)
       settings.append(
-        element('p', '需求和字段名称将发送到所选端点，最多请求 3 次。密钥只在本次编辑中使用。'),
+        element(
+          'p',
+          '端点会收到需求和字段名，雕琢时还会收到当前作品的源码、材质与交互。最多请求 3 次，密钥仅本次编辑使用。',
+        ),
       )
   }
   model.onchange = configure
   configure()
 
-  async function generate(signal: AbortSignal) {
+  async function generate(signal: AbortSignal, previous?: Review) {
     const labels = ctx.measure?.()
     if (!labels) throw Error('当前空间没有提供字段信息')
     const { unit, amount, surplus, over, tasks } = labels
+    if (previous && !previous.app) throw Error('请先选择有交互规则的作品。')
     const request = generateRequest.safeParse({
+      ...(previous?.app
+        ? {
+            mode: 'refine',
+            current: {
+              title: previous.app.title,
+              source: previous.receipt.source,
+              parts: previous.receipt.parts,
+              materials: previous.app.materials,
+              rule: previous.app.rule,
+              click: previous.app.click,
+            },
+          }
+        : { mode: 'generate' }),
       prompt: prompt.value.trim().replace(/[\r\n]+/g, ' '),
       provider: preset()?.provider ?? model.value,
       workspace: { unit, amount, surplus, over, tasks },
@@ -252,6 +341,7 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
     if (!result) throw Error('本次生成已取消')
     const receipt = result.ok ? result.app.receipt : result.receipt
     if (
+      receipt.mode !== payload.mode ||
       receipt.prompt !== payload.prompt ||
       receipt.provider !== payload.provider ||
       (endpointModel(provider) && receipt.model !== payload.settings?.model)
@@ -282,10 +372,21 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
     prompt,
     submit,
     cancel,
+    fresh,
+    refine,
     generate,
     replay: async () => accept(await library.recording()),
-    update(enabled: boolean, generating: boolean) {
+    update(enabled: boolean, generating: boolean, subject: string | undefined, refining: boolean) {
       const live = enabled && !!providers.length
+      modes.hidden = !live || !subject
+      refine.disabled = fresh.disabled = generating
+      refine.setAttribute('aria-pressed', String(refining))
+      fresh.setAttribute('aria-pressed', String(!refining))
+      submit.textContent = refining ? '雕琢并验算' : '生成并验算'
+      if (live)
+        prompt.placeholder = refining
+          ? '雕琢「' + subject + '」，例如换成旧木底座，只让灯芯亮，保留原规则'
+          : '描述新物件的造型、材质和触发条件'
       plan.hidden = !live
       connection.hidden = !live || !fields.size
       prompt.readOnly = !live || generating

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { FormaPlugin, WidgetContext, WidgetInstance } from '../../src/plugins/types'
 import type { GlbAsset } from '../../src/spatial/glb'
 import { createLibrary, displayName, resources, schema, type Config, type Library } from './artifact'
-import { buildObject } from './finish'
+import { buildObject, objectPose } from './finish'
 import { edit } from './editor'
 import { verifyRule, type ForgeFacts } from './proposal'
 import manifest from './plugin.json'
@@ -46,17 +46,10 @@ export function mountObject(
     display?.dispose()
   }
   function pose(display: Display, first = false, spin = false) {
-    const { app } = config
-    const click = app?.click ?? 'turn'
-    const on = (key: 'glow' | 'lift' | 'tilt') =>
-      (triggered && !!app?.rule.actions.includes(key)) !== (click === key && config.turn % 2 === 1)
+    const { lift, yaw, tilt, glow } = objectPose(config.app, config.turn, triggered)
     const [x, z] = config.position
-    const y = ctx.desk.top + (on('lift') ? 0.105 : 0) + (on('tilt') ? 0.028 : 0)
-    const yaw =
-      (click === 'turn' ? (config.turn * Math.PI) / 4 : 0) +
-      (triggered && app?.rule.actions.includes('spin') ? Math.PI / 2 : 0)
-    const tilt = on('tilt') ? -0.24 : 0
-    display.setGlow(app && on('glow') ? app.rule.color : null)
+    const y = ctx.desk.top + lift
+    display.setGlow(glow)
     const { position, rotation } = display.group
     if (
       first ||
@@ -189,6 +182,11 @@ export function mountObject(
                 meshes.find((m) => m.material.emissive.getHex())?.material.emissive.getHexString() ??
                 '000000',
               litMeshes: meshes.filter((m) => m.material.emissive.getHex()).length,
+              litParts: [
+                ...new Set(
+                  meshes.filter((m) => m.material.emissive.getHex()).map((m) => m.name.split(' / ')[0]),
+                ),
+              ],
             }
           : {}),
         meshes: meshes.length,
