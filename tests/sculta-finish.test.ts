@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import type { GlbAsset, GlbPrimitive } from '../src/spatial/glb'
 import { buildObject, finishFor } from '../plugins/forge-sculta/finish'
+import type { PartFinish } from '../plugins/forge-sculta/finish'
+import { finishes as library } from '../plugins/material-matsynth/library'
 
 function asset(): GlbAsset {
   // Two perpendicular triangles share vertices, as in an indexed GLB without UVs.
@@ -81,5 +83,113 @@ test('retains supplied UVs in owned buffers', () => {
   assert.deepEqual(Array.from(mesh.geometry.getAttribute('uv').array), Array.from(primitive.uvs))
   assert.notEqual(mesh.geometry.getAttribute('uv').array, primitive.uvs)
   assert.ok(mesh.geometry.index)
+  object.dispose()
+})
+
+test('explicit bindings override names, share identical materials and release their leases', () => {
+  const original = library.bind
+  const bound: string[] = []
+  let released = 0
+  library.bind = (matter) => {
+    bound.push(matter)
+    return () => {
+      released++
+    }
+  }
+  try {
+    const ctx = { signal: new AbortController().signal, request() {} }
+    const object = buildObject(ctx, asset(), [
+      { part: 'brass_shell', matter: 'oak', tint: 'ebony' },
+      { part: 'brass_trim', matter: 'oak', tint: 'ebony' },
+    ])
+    const [one, two] = object.group.children as THREE.Mesh[]
+    assert.deepEqual(bound, ['oak'])
+    assert.equal(one.material, two.material)
+    assert.equal((one.material as THREE.MeshPhysicalMaterial).color.getHex(), 0x34312e)
+    object.dispose()
+    object.dispose()
+    assert.equal(released, 1)
+  } finally {
+    library.bind = original
+  }
+})
+
+test('rejects incomplete, duplicate, unknown and ambiguous explicit bindings', () => {
+  const ctx = { signal: new AbortController().signal, request() {} }
+  const valid: PartFinish[] = [
+    { part: 'brass_shell', matter: 'oak', tint: 'natural' },
+    { part: 'brass_trim', matter: 'granite', tint: 'ivory' },
+  ]
+  assert.throws(() => buildObject(ctx, asset(), []), /Missing/)
+  assert.throws(() => buildObject(ctx, asset(), [valid[0], valid[0]]), /Duplicate/)
+  assert.throws(
+    () => buildObject(ctx, asset(), [valid[0], { ...valid[1], part: 'missing' }]),
+    /Unknown.*part/,
+  )
+  assert.throws(
+    () =>
+      buildObject(ctx, asset(), [valid[0], { ...valid[1], matter: 'unknown' as PartFinish['matter'] }]),
+    /Unknown Matsynth/,
+  )
+  assert.throws(
+    () => buildObject(ctx, asset(), [valid[0], { ...valid[1], tint: 'unknown' as PartFinish['tint'] }]),
+    /Unknown.*tint/,
+  )
+  const ambiguous = asset()
+  ambiguous.parts[1].name = ambiguous.parts[0].name
+  assert.throws(() => buildObject(ctx, ambiguous, valid), /Duplicate.*name/)
+})
+
+test('glow changes materials on demand and restores their original emissive values', () => {
+  const input = asset()
+  input.parts[0].name = 'porcelain_lamp'
+  let requests = 0
+  const object = buildObject(
+    {
+      signal: new AbortController().signal,
+      request() {
+        requests++
+      },
+    },
+    input,
+  )
+  const [one, two] = object.group.children as THREE.Mesh[]
+  const lamp = one.material as THREE.MeshPhysicalMaterial
+  const metal = two.material as THREE.MeshPhysicalMaterial
+  const before = [lamp, metal].map((material) => [
+    material.emissive.getHex(),
+    material.emissiveIntensity,
+  ])
+  object.setGlow('mint')
+  assert.equal(lamp.emissive.getHex(), 0x8bffcf)
+  assert.equal(metal.emissive.getHex(), 0x8bffcf)
+  assert.equal(requests, 1)
+  object.setGlow('mint')
+  assert.equal(requests, 1)
+  object.setGlow(null)
+  assert.deepEqual(
+    [lamp, metal].map((material) => [material.emissive.getHex(), material.emissiveIntensity]),
+    before,
+  )
+  assert.equal(requests, 2)
+  object.dispose()
+  object.setGlow('blue')
+  assert.equal(requests, 2)
+})
+
+test('explicit emitters isolate the light even when casing and lens share a PBR recipe', () => {
+  const object = buildObject({ signal: new AbortController().signal, request() {} }, asset(), [
+    { part: 'brass_shell', matter: 'porcelain', tint: 'natural' },
+    { part: 'brass_trim', matter: 'porcelain', tint: 'natural', emitter: true },
+  ])
+  const [shell, light] = object.group.children as THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.MeshPhysicalMaterial
+  >[]
+  object.setGlow('amber')
+  assert.equal(shell.material.emissive.getHex(), 0)
+  assert.equal(light.material.emissive.getHex(), 0xffa126)
+  object.setGlow(null)
+  assert.equal(light.material.emissive.getHex(), 0)
   object.dispose()
 })

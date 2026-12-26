@@ -4,9 +4,17 @@ import type { GlbAsset } from '../../src/spatial/glb'
 import { createLibrary, displayName, resources, schema, type Config, type Library } from './artifact'
 import { buildObject } from './finish'
 import { edit } from './editor'
+import { verifyRule, type ForgeFacts } from './proposal'
 import manifest from './plugin.json'
 
 const rotate = (config: Config) => ({ ...config, turn: (config.turn + 1) % 8 })
+const clickNames = { turn: '旋转 45°', lift: '切换高度', tilt: '切换倾斜', glow: '切换灯光' }
+const summary = (config: Config) =>
+  config.app
+    ? config.app.title + '　' + clickNames[config.app.click]
+    : displayName(config.design) + '　' + config.turn * 45 + '°'
+const active = (config: Config, facts: ForgeFacts) =>
+  !!config.app && verifyRule(config.app.rule).active(facts)
 type Display = ReturnType<typeof buildObject> & { digest: string }
 type MountState =
   | { phase: 'empty' | 'disposed' }
@@ -20,6 +28,12 @@ export function mountObject(
 ): WidgetInstance<Config> {
   let state: MountState = { phase: 'empty' }
   let config: Config
+  let triggered = false
+  let motion: number | undefined
+  function stopMotion() {
+    if (motion !== undefined) cancelAnimationFrame(motion)
+    motion = undefined
+  }
   function visible() {
     return state.phase === 'ready'
       ? state.display
@@ -31,18 +45,57 @@ export function mountObject(
     display?.group.removeFromParent()
     display?.dispose()
   }
-  function pose(display: Display) {
+  function pose(display: Display, first = false, spin = false) {
+    const { app } = config
+    const click = app?.click ?? 'turn'
+    const on = (key: 'glow' | 'lift' | 'tilt') =>
+      (triggered && !!app?.rule.actions.includes(key)) !== (click === key && config.turn % 2 === 1)
     const [x, z] = config.position
-    display.group.position.set(ctx.desk.x + x, ctx.desk.top, ctx.desk.z + z)
-    display.group.rotation.y = (config.turn * Math.PI) / 4
-    ctx.geometryChanged?.()
+    const y = ctx.desk.top + (on('lift') ? 0.105 : 0) + (on('tilt') ? 0.028 : 0)
+    const yaw =
+      (click === 'turn' ? (config.turn * Math.PI) / 4 : 0) +
+      (triggered && app?.rule.actions.includes('spin') ? Math.PI / 2 : 0)
+    const tilt = on('tilt') ? -0.24 : 0
+    display.setGlow(app && on('glow') ? app.rule.color : null)
+    const { position, rotation } = display.group
+    if (
+      first ||
+      position.x !== ctx.desk.x + x ||
+      position.z !== ctx.desk.z + z ||
+      position.y !== y ||
+      rotation.z !== tilt ||
+      rotation.y !== yaw
+    ) {
+      stopMotion()
+      position.set(ctx.desk.x + x, y, ctx.desk.z + z)
+      rotation.set(0, yaw, tilt, 'YXZ')
+      ctx.geometryChanged?.()
+      // A single finite turn on the rising edge, including for symmetric
+      // objects. No clock is needed to hold the final pose.
+      if (
+        spin &&
+        typeof window !== 'undefined' &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        const start = performance.now()
+        const step = (time: number) => {
+          if (state.phase !== 'ready' || state.display !== display || ctx.signal.aborted) return
+          const t = Math.min(1, Math.max(0, (time - start) / 460))
+          rotation.y = yaw - (1 - t) ** 3 * (Math.PI * 2.5)
+          ctx.geometryChanged?.()
+          motion = t < 1 ? requestAnimationFrame(step) : undefined
+        }
+        motion = requestAnimationFrame(step)
+      }
+    }
   }
   function attach(design: string, asset: GlbAsset) {
-    const display = { ...buildObject(ctx, asset), digest: asset.digest }
+    if (config.app && config.app.glb !== asset.digest) throw Error('作品与模型回执的几何摘要不符')
+    const display = { ...buildObject(ctx, asset, config.app?.materials), digest: asset.digest }
     ctx.root.add(display.group)
     release(visible())
     state = { phase: 'ready', design, display }
-    pose(display)
+    pose(display, true)
   }
   const unwatch = library.onReview?.(({ design, asset }) => {
     if (!ctx.signal.aborted && state.phase === 'error' && state.design === design) attach(design, asset)
@@ -50,24 +103,37 @@ export function mountObject(
   function dispose() {
     if (state.phase === 'disposed') return
     unwatch?.()
+    stopMotion()
     release(visible())
     state = { phase: 'disposed' }
     ctx.signal.removeEventListener('abort', dispose)
   }
   ctx.signal.addEventListener('abort', dispose, { once: true })
   return {
-    update({ config: next }) {
+    update({ config: next, view }) {
       if (ctx.signal.aborted || state.phase === 'disposed') return
       const previous = config
+      const wasActive = triggered
       config = next
-      if ('design' in state && state.design === next.design) {
+      triggered = active(next, view.facts)
+      if (
+        'design' in state &&
+        state.design === next.design &&
+        previous.app?.glb === next.app?.glb &&
+        JSON.stringify(previous.app?.materials) === JSON.stringify(next.app?.materials)
+      ) {
         if (
           state.phase === 'ready' &&
-          (next.turn !== previous.turn || next.position.some((n, i) => n !== previous.position[i]))
+          (wasActive !== triggered ||
+            previous.turn !== next.turn ||
+            previous.app?.click !== next.app?.click ||
+            JSON.stringify(previous.app?.rule) !== JSON.stringify(next.app?.rule) ||
+            next.position.some((n, i) => n !== previous.position[i]))
         )
-          pose(state.display)
+          pose(state.display, false, !wasActive && triggered && next.app?.rule.actions.includes('spin'))
         return
       }
+      stopMotion()
       // Keep the mounted drawing until the successor owns its finish leases.
       // This also avoids re-baking shared textures during a parameter edit.
       const request = { phase: 'loading', design: next.design, previous: visible() } as const
@@ -111,6 +177,20 @@ export function mountObject(
         phase: state.phase,
         digest: state.display.digest,
         turn: config.turn,
+        ...(config.app
+          ? {
+              active: triggered,
+              when: config.app.rule.when,
+              click: config.app.click,
+              lift: state.display.group.position.y - ctx.desk.top,
+              tilt: state.display.group.rotation.z,
+              yaw: state.display.group.rotation.y,
+              glow:
+                meshes.find((m) => m.material.emissive.getHex())?.material.emissive.getHexString() ??
+                '000000',
+              litMeshes: meshes.filter((m) => m.material.emissive.getHex()).length,
+            }
+          : {}),
         meshes: meshes.length,
         finished: bound.length,
         finishes: [...new Set(bound.map((m) => m.material.map!.name.split('/')[1]))].sort(),
@@ -130,8 +210,9 @@ const plugin: FormaPlugin = {
       title: '造物',
       schema,
       resources,
-      hint: '点击作品旋转 45°，在透视台的「造物」中换一件。',
-      summary: (config) => displayName(config.design) + '　' + config.turn * 45 + '°',
+      hint: '点击作品交互，在透视台的「造物」中查看规则或换一件。',
+      summary,
+      guide: (config, facts) => (active(config, facts) ? config.app?.rule.message : undefined),
       actions: { turn: rotate },
       bindings: {
         turn: (config) => config.turn,
@@ -145,8 +226,10 @@ const plugin: FormaPlugin = {
         rotate.onclick = () => ctx.dispatch('turn')
         ctx.root.append(rotate)
         return {
-          update({ config }) {
-            rotate.textContent = displayName(config.design) + '　' + config.turn * 45 + '°　旋转'
+          update({ config, view }) {
+            rotate.textContent =
+              summary(config) +
+              (config.app ? (active(config, view.facts) ? '　已触发' : '　未触发') : '　旋转')
           },
           dispose() {
             rotate.remove()

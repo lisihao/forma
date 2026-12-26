@@ -1,0 +1,2344 @@
+{
+  "date": "2026-12-26T12:38:15.317Z",
+  "source": "3022fee8029382c92eeb8e8489d065e5905a42c0",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M4",
+  "node": "v24.13.0",
+  "runtime": "318b909dc187022924684b90da9f3d8c900761bb1221f2b31acdf87d5ed5a03e",
+  "lock": "8f66d23d23a2addfee39a4adb28d9639748b69e9668a4876461ff00f19fb31d4",
+  "native": true,
+  "images": {
+    "prompt-to-preview.webp": {
+      "bytes": 516806,
+      "sha256": "5f9c3a155cf0939bfc680d115dafca147718a8b1015e3f0f5e53219d6d6932fe"
+    },
+    "rule-linked-object.webp": {
+      "bytes": 581350,
+      "sha256": "f2ce9522fe6e9fcc92808ca142d260f838d7caf240ffbdcbca9d077297f0d062"
+    },
+    "repair-receipt.webp": {
+      "bytes": 471422,
+      "sha256": "1a7c4e0f6d0eb115848097a8179ce95a2078f198553f40c6cb4c3d948f482e7f"
+    },
+    "phone-ai-forge.webp": {
+      "bytes": 271462,
+      "sha256": "0b804012aa520c928ddb7630244348650ddd775ef9f65c1dd3808e41770a8de4"
+    }
+  },
+  "runs": [
+    {
+      "mode": "live-loopback",
+      "viewport": {
+        "width": 1520,
+        "height": 1090
+      },
+      "deviceScaleFactor": 1.5,
+      "counts": {
+        "http": 120,
+        "models": 16,
+        "native": 8,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "provider": "scripted loopback HTTP, synthetic token counts",
+      "calls": 20,
+      "first": {
+        "receipt": {
+          "prompt": "造一盏带石座和黄铜灯顶的航标灯，超支时亮琥珀光、倾斜并让管家提醒我，点击可抬起。",
+          "provider": "openai-compat",
+          "model": "回环测试模型",
+          "attempts": [
+            {
+              "stage": "geometry",
+              "usage": {
+                "input": 413,
+                "output": 586
+              },
+              "elapsedMs": 27.91,
+              "modelMs": 14.86,
+              "error": "Sculta eval failed (exit 3): {\"stdout\":{\"error\":\"line 1: invariant violation on 'open_sheet': non-manifold result (WT=false, CW=true, NM=0, NMV=0, B=4, NaN=0); at (0.500, 0.500, 0.000) [4 bad edges, coplanar at z=0.000; extend cutter/overlap past z=0.000 by +0.020] (auto-rolled back)\",\"ok\":false}}"
+            },
+            {
+              "stage": "verified",
+              "usage": {
+                "input": 413,
+                "output": 586
+              },
+              "elapsedMs": 69.48,
+              "modelMs": 1.15,
+              "compileMs": 9.551375000000007
+            }
+          ],
+          "elapsedMs": 97.99
+        },
+        "previewMs": 374.14999985694885,
+        "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8"
+      },
+      "second": {
+        "receipt": {
+          "prompt": "造一盏带石座和黄铜灯顶的航标灯，超支时亮琥珀光、倾斜并让管家提醒我，点击可抬起。",
+          "provider": "openai-compat",
+          "model": "回环测试模型",
+          "attempts": [
+            {
+              "stage": "rule",
+              "usage": {
+                "input": 413,
+                "output": 586
+              },
+              "elapsedMs": 38.75,
+              "modelMs": 1.24,
+              "compileMs": 8.094291999999768,
+              "error": "变量缺少量纲信息：unseen_metric"
+            },
+            {
+              "stage": "verified",
+              "usage": {
+                "input": 413,
+                "output": 586
+              },
+              "elapsedMs": 55.84,
+              "modelMs": 1.04,
+              "compileMs": 7.474708000000646
+            }
+          ],
+          "elapsedMs": 94.74
+        },
+        "previewMs": 179.61999988555908,
+        "digest": "ba9e8d58f9360afdf86d29858b6d152a66f06725a2cc4ded4d04b387e44392ca"
+      },
+      "abort": {
+        "receipt": {
+          "prompt": "造一盏带石座和黄铜灯顶的航标灯，超支时亮琥珀光、倾斜并让管家提醒我，点击可抬起。",
+          "provider": "openai-compat",
+          "model": "回环测试模型",
+          "attempts": [
+            {
+              "stage": "geometry",
+              "usage": {
+                "input": 413,
+                "output": 586
+              },
+              "elapsedMs": 13.76,
+              "modelMs": 1.33,
+              "error": "Sculta eval failed (exit 3): {\"stdout\":{\"error\":\"line 1: invariant violation on 'open_sheet': non-manifold result (WT=false, CW=true, NM=0, NMV=0, B=4, NaN=0); at (0.500, 0.500, 0.000) [4 bad edges, coplanar at z=0.000; extend cutter/overlap past z=0.000 by +0.020] (auto-rolled back)\",\"ok\":false}}"
+            },
+            {
+              "stage": "rule",
+              "usage": {
+                "input": 413,
+                "output": 586
+              },
+              "elapsedMs": 38.28,
+              "modelMs": 0.98,
+              "compileMs": 7.131000000000313,
+              "error": "变量缺少量纲信息：unseen_metric"
+            },
+            {
+              "stage": "geometry",
+              "usage": {
+                "input": 413,
+                "output": 586
+              },
+              "elapsedMs": 9.48,
+              "modelMs": 0.85,
+              "error": "Sculta eval failed (exit 3): {\"stdout\":{\"error\":\"line 1: invariant violation on 'open_sheet': non-manifold result (WT=false, CW=true, NM=0, NMV=0, B=4, NaN=0); at (0.500, 0.500, 0.000) [4 bad edges, coplanar at z=0.000; extend cutter/overlap past z=0.000 by +0.020] (auto-rolled back)\",\"ok\":false}}"
+            }
+          ],
+          "elapsedMs": 61.7
+        },
+        "previewMs": 98.51500010490417
+      },
+      "placementUndo": true,
+      "presetWithoutKey": true,
+      "approveToSettledMs": 1076.1549999713898,
+      "cancelWithoutRetry": true,
+      "click": {
+        "before": {
+          "phase": "ready",
+          "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+          "turn": 0,
+          "active": true,
+          "when": "over > 0",
+          "click": "lift",
+          "lift": 0.028000000000000025,
+          "tilt": -0.24,
+          "yaw": 0,
+          "glow": "ffa126",
+          "litMeshes": 1,
+          "meshes": 16,
+          "finished": 16,
+          "finishes": [
+            "brushed_steel",
+            "granite",
+            "oak",
+            "porcelain"
+          ]
+        },
+        "clicked": {
+          "phase": "ready",
+          "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+          "turn": 1,
+          "active": true,
+          "when": "over > 0",
+          "click": "lift",
+          "lift": 0.133,
+          "tilt": -0.24,
+          "yaw": 0,
+          "glow": "ffa126",
+          "litMeshes": 1,
+          "meshes": 16,
+          "finished": 16,
+          "finishes": [
+            "brushed_steel",
+            "granite",
+            "oak",
+            "porcelain"
+          ]
+        },
+        "oneUndo": true
+      },
+      "link": {
+        "over": [
+          3400,
+          0,
+          3400
+        ],
+        "off": {
+          "phase": "ready",
+          "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+          "turn": 0,
+          "active": false,
+          "when": "over > 0",
+          "click": "lift",
+          "lift": 0,
+          "tilt": 0,
+          "yaw": 0,
+          "glow": "000000",
+          "litMeshes": 0,
+          "meshes": 16,
+          "finished": 16,
+          "finishes": [
+            "brushed_steel",
+            "granite",
+            "oak",
+            "porcelain"
+          ]
+        },
+        "on": {
+          "phase": "ready",
+          "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+          "turn": 0,
+          "active": true,
+          "when": "over > 0",
+          "click": "lift",
+          "lift": 0.028000000000000025,
+          "tilt": -0.24,
+          "yaw": 0,
+          "glow": "ffa126",
+          "litMeshes": 1,
+          "meshes": 16,
+          "finished": 16,
+          "finishes": [
+            "brushed_steel",
+            "granite",
+            "oak",
+            "porcelain"
+          ]
+        },
+        "line": "航标灯亮了。可以先把相机移出本月预算。"
+      },
+      "file": {
+        "name": "Loopback-App.html",
+        "bytes": 10174561,
+        "sha256": "dc02ee4d320422ff9a422b46d61394cd207f2c16fd5da0ef0be8a0cd3d6ccf0a",
+        "cliMatches": true
+      },
+      "orbit": {
+        "frames": 10,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1104.9249999523163,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "handles": {
+        "cycles": 6,
+        "liveGenerations": 12,
+        "stableAfterWarmup": true,
+        "samples": {
+          "brass": [
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          ],
+          "copper": [
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 43,
+              "Buffer": 162,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 93,
+              "Program": 31,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          ],
+          "removed": [
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          ],
+          "disabled": [
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            },
+            {
+              "Texture": 30,
+              "Buffer": 110,
+              "Framebuffer": 44,
+              "Renderbuffer": 2,
+              "VertexArray": 60,
+              "Program": 28,
+              "Shader": 0,
+              "Sampler": 0,
+              "Query": 0,
+              "TransformFeedback": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "mode": "file-loopback",
+      "viewport": {
+        "width": 1520,
+        "height": 1090
+      },
+      "deviceScaleFactor": 1.5,
+      "counts": {
+        "http": 0,
+        "models": 0,
+        "native": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "initial": {
+        "phase": "ready",
+        "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+        "turn": 0,
+        "active": true,
+        "when": "over > 0",
+        "click": "lift",
+        "lift": 0.028000000000000025,
+        "tilt": -0.24,
+        "yaw": 0,
+        "glow": "ffa126",
+        "litMeshes": 1,
+        "meshes": 16,
+        "finished": 16,
+        "finishes": [
+          "brushed_steel",
+          "granite",
+          "oak",
+          "porcelain"
+        ]
+      },
+      "click": {
+        "before": {
+          "phase": "ready",
+          "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+          "turn": 0,
+          "active": true,
+          "when": "over > 0",
+          "click": "lift",
+          "lift": 0.028000000000000025,
+          "tilt": -0.24,
+          "yaw": 0,
+          "glow": "ffa126",
+          "litMeshes": 1,
+          "meshes": 16,
+          "finished": 16,
+          "finishes": [
+            "brushed_steel",
+            "granite",
+            "oak",
+            "porcelain"
+          ]
+        },
+        "clicked": {
+          "phase": "ready",
+          "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+          "turn": 1,
+          "active": true,
+          "when": "over > 0",
+          "click": "lift",
+          "lift": 0.133,
+          "tilt": -0.24,
+          "yaw": 0,
+          "glow": "ffa126",
+          "litMeshes": 1,
+          "meshes": 16,
+          "finished": 16,
+          "finishes": [
+            "brushed_steel",
+            "granite",
+            "oak",
+            "porcelain"
+          ]
+        },
+        "oneUndo": true
+      },
+      "link": {
+        "over": [
+          3400,
+          0,
+          3400
+        ],
+        "off": {
+          "phase": "ready",
+          "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+          "turn": 0,
+          "active": false,
+          "when": "over > 0",
+          "click": "lift",
+          "lift": 0,
+          "tilt": 0,
+          "yaw": 0,
+          "glow": "000000",
+          "litMeshes": 0,
+          "meshes": 16,
+          "finished": 16,
+          "finishes": [
+            "brushed_steel",
+            "granite",
+            "oak",
+            "porcelain"
+          ]
+        },
+        "on": {
+          "phase": "ready",
+          "digest": "49cf731499d497ebf9bca4111bdc65d030a8759aaee1ed2d39a89b306b73d8f8",
+          "turn": 0,
+          "active": true,
+          "when": "over > 0",
+          "click": "lift",
+          "lift": 0.028000000000000025,
+          "tilt": -0.24,
+          "yaw": 0,
+          "glow": "ffa126",
+          "litMeshes": 1,
+          "meshes": 16,
+          "finished": 16,
+          "finishes": [
+            "brushed_steel",
+            "granite",
+            "oak",
+            "porcelain"
+          ]
+        },
+        "line": "航标灯亮了。可以先把相机移出本月预算。"
+      },
+      "orbit": {
+        "frames": 10,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1104.5,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "pages",
+      "viewport": {
+        "width": 1520,
+        "height": 1090
+      },
+      "deviceScaleFactor": 1.5,
+      "counts": {
+        "http": 96,
+        "models": 0,
+        "native": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "recorded": {
+        "prompt": "做一枚中间收窄的铜制线轴，当待办数量等于 0 时发暖光，点击旋转。",
+        "provider": "device",
+        "model": "Apple Foundation Models",
+        "attempts": [
+          {
+            "stage": "rule",
+            "usage": {
+              "input": 1105,
+              "output": 149,
+              "cached": 0
+            },
+            "elapsedMs": 4528.16,
+            "modelMs": 4477.35,
+            "compileMs": 13.372459000000163,
+            "error": "规则验算失败，pending=1 时期望 1，pending == 0 实得 0"
+          },
+          {
+            "stage": "verified",
+            "usage": {
+              "input": 1277,
+              "output": 151,
+              "cached": 0
+            },
+            "elapsedMs": 3509.45,
+            "modelMs": 3452.78,
+            "compileMs": 6.095500000001266
+          }
+        ],
+        "elapsedMs": 8038.2
+      },
+      "placed": {
+        "phase": "ready",
+        "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+        "turn": 0,
+        "active": false,
+        "when": "pending == 0",
+        "click": "turn",
+        "lift": 0,
+        "tilt": 0,
+        "yaw": 0,
+        "glow": "000000",
+        "litMeshes": 0,
+        "meshes": 1,
+        "finished": 1,
+        "finishes": [
+          "chrome"
+        ]
+      },
+      "placementUndo": true,
+      "file": {
+        "name": "AI-Forged-App.html",
+        "bytes": 10086822,
+        "sha256": "d154f9fed5d9eb0b7223a210baeb642d97452b1c37e5ba01b9896762d71f5771",
+        "cliMatches": true
+      },
+      "click": {
+        "before": {
+          "phase": "ready",
+          "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+          "turn": 0,
+          "active": false,
+          "when": "pending == 0",
+          "click": "turn",
+          "lift": 0,
+          "tilt": 0,
+          "yaw": 0,
+          "glow": "000000",
+          "litMeshes": 0,
+          "meshes": 1,
+          "finished": 1,
+          "finishes": [
+            "chrome"
+          ]
+        },
+        "clicked": {
+          "phase": "ready",
+          "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+          "turn": 1,
+          "active": false,
+          "when": "pending == 0",
+          "click": "turn",
+          "lift": 0,
+          "tilt": 0,
+          "yaw": 0.7853981633974483,
+          "glow": "000000",
+          "litMeshes": 0,
+          "meshes": 1,
+          "finished": 1,
+          "finishes": [
+            "chrome"
+          ]
+        },
+        "oneUndo": true
+      },
+      "link": {
+        "pending": [
+          1,
+          0,
+          4
+        ],
+        "glow": [
+          "000000",
+          "ffd3a0",
+          "000000"
+        ],
+        "line": "No tasks left—warming up."
+      },
+      "orbit": {
+        "frames": 20,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1104.2999999523163,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "file-desktop",
+      "viewport": {
+        "width": 1520,
+        "height": 1090
+      },
+      "deviceScaleFactor": 1.5,
+      "counts": {
+        "http": 0,
+        "models": 0,
+        "native": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "initial": {
+        "phase": "ready",
+        "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+        "turn": 0,
+        "active": false,
+        "when": "pending == 0",
+        "click": "turn",
+        "lift": 0,
+        "tilt": 0,
+        "yaw": 0,
+        "glow": "000000",
+        "litMeshes": 0,
+        "meshes": 1,
+        "finished": 1,
+        "finishes": [
+          "chrome"
+        ]
+      },
+      "click": {
+        "before": {
+          "phase": "ready",
+          "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+          "turn": 0,
+          "active": false,
+          "when": "pending == 0",
+          "click": "turn",
+          "lift": 0,
+          "tilt": 0,
+          "yaw": 0,
+          "glow": "000000",
+          "litMeshes": 0,
+          "meshes": 1,
+          "finished": 1,
+          "finishes": [
+            "chrome"
+          ]
+        },
+        "clicked": {
+          "phase": "ready",
+          "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+          "turn": 1,
+          "active": false,
+          "when": "pending == 0",
+          "click": "turn",
+          "lift": 0,
+          "tilt": 0,
+          "yaw": 0.7853981633974483,
+          "glow": "000000",
+          "litMeshes": 0,
+          "meshes": 1,
+          "finished": 1,
+          "finishes": [
+            "chrome"
+          ]
+        },
+        "oneUndo": true
+      },
+      "link": {
+        "pending": [
+          1,
+          0,
+          4
+        ],
+        "glow": [
+          "000000",
+          "ffd3a0",
+          "000000"
+        ],
+        "line": "No tasks left—warming up."
+      },
+      "orbit": {
+        "frames": 10,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1103.8999998569489,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "file-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "isMobile": true,
+      "hasTouch": true,
+      "deviceScaleFactor": 3,
+      "counts": {
+        "http": 0,
+        "models": 0,
+        "native": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0
+      },
+      "initial": {
+        "phase": "ready",
+        "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+        "turn": 0,
+        "active": false,
+        "when": "pending == 0",
+        "click": "turn",
+        "lift": 0,
+        "tilt": 0,
+        "yaw": 0,
+        "glow": "000000",
+        "litMeshes": 0,
+        "meshes": 1,
+        "finished": 1,
+        "finishes": [
+          "chrome"
+        ]
+      },
+      "click": {
+        "before": {
+          "phase": "ready",
+          "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+          "turn": 0,
+          "active": false,
+          "when": "pending == 0",
+          "click": "turn",
+          "lift": 0,
+          "tilt": 0,
+          "yaw": 0,
+          "glow": "000000",
+          "litMeshes": 0,
+          "meshes": 1,
+          "finished": 1,
+          "finishes": [
+            "chrome"
+          ]
+        },
+        "clicked": {
+          "phase": "ready",
+          "digest": "a31b6cb142a0da6089d69fb176d6716cbf7c230116fceb750690d6961bfdcae3",
+          "turn": 1,
+          "active": false,
+          "when": "pending == 0",
+          "click": "turn",
+          "lift": 0,
+          "tilt": 0,
+          "yaw": 0.7853981633974483,
+          "glow": "000000",
+          "litMeshes": 0,
+          "meshes": 1,
+          "finished": 1,
+          "finishes": [
+            "chrome"
+          ]
+        },
+        "oneUndo": true
+      },
+      "orbit": {
+        "frames": 10,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1102.2999999523163,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    }
+  ],
+  "chrome": "159.0.8154.113",
+  "executable": {
+    "version": "0.5.1",
+    "sha256": "9484e666d458ed818d4321fc40791a1c0df8aac7cd284b370ff2d98e394c341a"
+  },
+  "audit": {
+    "trackedFiles": 1115,
+    "resources": 32,
+    "binaries": [
+      {
+        "where": "public/forma.wasm",
+        "kind": "wasm",
+        "bytes": 188080,
+        "sha256": "2e213399fd37f8dc893484c2fa9b374805f7746139f32a4be6feca5c7b714384",
+        "approval": "Forma renderer WASM"
+      },
+      {
+        "where": "public/habitat/basis.wasm.gzip",
+        "kind": "gzip",
+        "bytes": 244553,
+        "sha256": "3e5f8a0b726bd769deefb48b6139353c8863a1b804dc93a79df7d4b59eba4b00",
+        "approval": "Basis renderer gzip"
+      },
+      {
+        "where": "public/plugins/material-matsynth/matsynth.wasm",
+        "kind": "wasm",
+        "bytes": 88577,
+        "sha256": "eb48282eef2f229a73cf70abcb7d4ac6398704b850f71758913b3074247ac9f4",
+        "approval": "Matsynth WASM"
+      },
+      {
+        "where": "public/plugins/material-matsynth/source.zip",
+        "kind": "zip",
+        "bytes": 47549,
+        "sha256": "a1684de62dd4877257df709bc072ff10ea75afac5f6bfc9cb368176b03fe7271",
+        "approval": "Matsynth source archive"
+      }
+    ],
+    "compressed": [
+      {
+        "where": "resource:/habitat/basis.wasm.gzip",
+        "kind": "gzip",
+        "bytes": 244553,
+        "sha256": "3e5f8a0b726bd769deefb48b6139353c8863a1b804dc93a79df7d4b59eba4b00",
+        "approval": "Basis renderer gzip",
+        "expandedBytes": 527333,
+        "expandedSha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a"
+      },
+      {
+        "where": "resource:/habitat/lin.fgp",
+        "kind": "gzip",
+        "bytes": 805586,
+        "sha256": "6237595ee6271c2f234ea3afc7da8b7867be12000b1f0781a556fb8ea41ce33e",
+        "approval": null,
+        "expandedBytes": 1757166,
+        "expandedSha256": "a45ee21e0e91a436d8e813ab79d529d12d4988ecb7cf2c10608a0043083bb827"
+      },
+      {
+        "where": "resource:/habitat/vase.fgp",
+        "kind": "gzip",
+        "bytes": 82952,
+        "sha256": "c22609b374bf83450e778c41546d7d875ad8f7c30198f08f90a414a41f28c200",
+        "approval": null,
+        "expandedBytes": 143261,
+        "expandedSha256": "bd2b5795a0481dcdc63739d69e72a1ea4394d90864b840279d775b251f2d517a"
+      },
+      {
+        "where": "resource:/plugins/material-matsynth/matsynth.wasm",
+        "kind": "wasm",
+        "bytes": 88577,
+        "sha256": "eb48282eef2f229a73cf70abcb7d4ac6398704b850f71758913b3074247ac9f4",
+        "approval": "Matsynth WASM"
+      },
+      {
+        "where": "resource:/plugins/material-matsynth/source.zip",
+        "kind": "zip",
+        "bytes": 47549,
+        "sha256": "a1684de62dd4877257df709bc072ff10ea75afac5f6bfc9cb368176b03fe7271",
+        "approval": "Matsynth source archive"
+      },
+      {
+        "where": "resource:/plugins/forge-sculta/apple-spindle.json:base64@24",
+        "kind": "gzip",
+        "bytes": 155365,
+        "sha256": "7e5bcf0fedaa9f7951315a71d65e83d04c93283e039085f04b97ebb39c3d502a",
+        "approval": null,
+        "expandedBytes": 323940,
+        "expandedSha256": "05bbb78e43eb56e906650ac9479a400c7652f0b95cd67bdb0d63639e29670291"
+      },
+      {
+        "where": "html:base64@151522",
+        "kind": "gzip",
+        "bytes": 155365,
+        "sha256": "7e5bcf0fedaa9f7951315a71d65e83d04c93283e039085f04b97ebb39c3d502a",
+        "approval": null,
+        "expandedBytes": 323940,
+        "expandedSha256": "05bbb78e43eb56e906650ac9479a400c7652f0b95cd67bdb0d63639e29670291"
+      },
+      {
+        "where": "html:base64@455996",
+        "kind": "gzip",
+        "bytes": 616194,
+        "sha256": "8497a80a25a246342e60b0abdf998ce0745a963ce82c785750c20bee4e5b4bfc",
+        "approval": null,
+        "expandedBytes": 2022363,
+        "expandedSha256": "5d3321f70c65980c77552c79e37b7540377b6e767f3bf21fda66c545cebceb37"
+      }
+    ],
+    "findings": [],
+    "limitations": [
+      "Inventories tracked working-tree files and this HTML only; untracked files and Git history are outside scope.",
+      "Known container forms, binary signatures and selected source indicators are checked; this cannot prove absence of renamed, transformed or unknown implementation code.",
+      "Approved binary digests identify specific bytes, not their complete provenance; user-authored Sculta design text and assets are permitted."
+    ]
+  },
+  "artifact": {
+    "name": "AI-Forged-App.html",
+    "sha256": "d154f9fed5d9eb0b7223a210baeb642d97452b1c37e5ba01b9896762d71f5771",
+    "bytes": 10086822,
+    "origin": "Apple Foundation Models recording, replayed in the production Pages build"
+  },
+  "apple": {
+    "developmentSet": {
+      "started": "2026-12-26T12:37:52.221Z",
+      "host": {
+        "cpu": "Apple M4",
+        "platform": "darwin",
+        "arch": "arm64",
+        "kernel": "27.2.0",
+        "node": "v24.13.0"
+      },
+      "provider": "Apple Foundation Models",
+      "plannerSha256": "8b74d899bd753fc68fd16d9b301395e01f5cbe9f4996c4535e2149aca6803520",
+      "nativeSources": "25011d336826a8d87f234f6edc9eceae9fc09ffc133d8e3c7359f1d96388e97d",
+      "sculta": {
+        "version": "0.5.1",
+        "sha256": "9484e666d458ed818d4321fc40791a1c0df8aac7cd284b370ff2d98e394c341a"
+      },
+      "hashes": {
+        "tools/sculta-ai.mjs": "31c1fcf82c09d3d3f4c3fc5981fc42f46cad9545c8ac9e2f3922967e9316b401",
+        "plugins/forge-sculta/prompt.ts": "1aa2bdbb8c89ba64f8d5ce02305736769a6edbff04ead75697e88c1e7c237d59",
+        "plugins/forge-sculta/proposal.ts": "d05e00b0ac02400e237fcbe9636126699350009f232cbbdb2256f4b3b23532c6",
+        "native/ForgeSchema.swift": "c6472de82e1c8f664a452e97936192da2b3e441d13f6406a68e28b2dcb1d642d",
+        "native/ModelPlanner.swift": "d7eb09f6f786227f4c3183a9d86819e7c34e2cc34a96f05d5a23acffd79f6f3a",
+        "tools/sculta-forge.mjs": "15d72b8bb0b28b7489bbaaeabbe6051cb5228ec90251eed96bd045a9d45cf584",
+        "src/engine/expression.ts": "50020148b2103e858550f1bdc4763d7ec86d17e0ed45fe0135468bc101c58115",
+        "package-lock.json": "8f66d23d23a2addfee39a4adb28d9639748b69e9668a4876461ff00f19fb31d4"
+      },
+      "workspace": {
+        "amount": "支出",
+        "over": "超支",
+        "surplus": "结余",
+        "tasks": "待办",
+        "unit": "¥"
+      },
+      "prompts": [
+        "做一只两头宽、腰身细的黄铜沙漏，超支额大于 0 元时倾斜并发琥珀光，点击旋转。",
+        "造一盏石座蘑菇小台灯，待办数量等于 0 时亮暖光，点击升起。",
+        "造一座杯口外展的木质奖杯，结余达到 3500 元时升起并旋转，点一下能亮灯。"
+      ],
+      "results": [
+        {
+          "start": "2026-12-26T12:37:52.230Z",
+          "prompt": "做一只两头宽、腰身细的黄铜沙漏，超支额大于 0 元时倾斜并发琥珀光，点击旋转。",
+          "ok": true,
+          "events": [
+            {
+              "round": 1,
+              "draft": {
+                "click": "turn",
+                "materials": [
+                  {
+                    "matter": "chrome",
+                    "part": "黄铜沙漏",
+                    "tint": "brass"
+                  },
+                  {
+                    "matter": "chrome",
+                    "part": "黄铜沙漏",
+                    "tint": "brass"
+                  }
+                ],
+                "rule": {
+                  "actions": [
+                    "tilt",
+                    "glow"
+                  ],
+                  "color": "amber",
+                  "message": "",
+                  "metric": "over",
+                  "op": ">",
+                  "threshold": 0,
+                  "when": "over > 0"
+                },
+                "source": "units(\"mm\")\n黄铜沙漏 = box(100, 20, 40, z0=0)\n黄铜沙漏 = cyl(10, 40, 40, z0=0)",
+                "title": "黄铜沙漏"
+              },
+              "attempt": {
+                "stage": "draft",
+                "usage": {
+                  "input": 1232,
+                  "output": 157,
+                  "cached": 0
+                },
+                "elapsedMs": 4088.02,
+                "modelMs": 4086.16,
+                "error": "[\n  {\n    \"origin\": \"string\",\n    \"code\": \"invalid_format\",\n    \"format\": \"regex\",\n    \"pattern\": \"/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/\",\n    \"path\": [\n      \"materials\",\n      0,\n      \"part\"\n    ],\n    \"message\": \"每个部件必须有唯一的英文标识符，不能用中文或省略赋值\"\n  },\n  {\n    \"origin\": \"string\",\n    \"code\": \"invalid_format\",\n    \"format\": \"regex\",\n    \"pattern\": \"/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/\",\n    \"path\": [\n      \"materials\",\n      1,\n      \"part\"\n    ],\n    \"message\": \"每个部件必须有唯一的英文标识符，不能用中文或省略赋值\"\n  },\n  {\n    \"code\": \"custom\",\n    \"path\": [\n      \"materials\"\n    ],\n    \"message\": \"部件名重复\"\n  }\n]"
+              }
+            },
+            {
+              "round": 2,
+              "draft": {
+                "materials": [
+                  {
+                    "matter": "brushed_steel",
+                    "part": "黄铜沙漏",
+                    "tint": "brass"
+                  }
+                ],
+                "source": "units(\"mm\")\n黄铜沙漏 = box(120, 28, 42, z0=0)"
+              },
+              "attempt": {
+                "stage": "draft",
+                "repair": "geometry",
+                "usage": {
+                  "input": 857,
+                  "output": 59,
+                  "cached": 0
+                },
+                "elapsedMs": 1351.01,
+                "modelMs": 1350.68,
+                "error": "[\n  {\n    \"origin\": \"string\",\n    \"code\": \"invalid_format\",\n    \"format\": \"regex\",\n    \"pattern\": \"/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/\",\n    \"path\": [\n      \"materials\",\n      0,\n      \"part\"\n    ],\n    \"message\": \"每个部件必须有唯一的英文标识符，不能用中文或省略赋值\"\n  }\n]"
+              }
+            },
+            {
+              "round": 3,
+              "draft": {
+                "materials": [
+                  {
+                    "matter": "brushed_steel",
+                    "part": "bronze_shell",
+                    "tint": "brass"
+                  }
+                ],
+                "source": "units(\"mm\")\nbronze_shell = revolve([(0,0),(10,0),(5,20),(0,20)],segs=32)"
+              },
+              "attempt": {
+                "stage": "verified",
+                "repair": "geometry",
+                "usage": {
+                  "input": 622,
+                  "output": 65,
+                  "cached": 0
+                },
+                "elapsedMs": 1707.63,
+                "modelMs": 1639.75,
+                "compileMs": 7.911791999999878
+              }
+            }
+          ],
+          "elapsedMs": 7147.25,
+          "checks": [
+            {
+              "value": 0,
+              "expected": false,
+              "observed": false
+            },
+            {
+              "value": 0.01,
+              "expected": true,
+              "observed": true
+            },
+            {
+              "value": 0.02,
+              "expected": true,
+              "observed": true
+            }
+          ],
+          "geometry": {
+            "version": "0.5.1",
+            "watertight": true,
+            "parts": [
+              "bronze_shell"
+            ],
+            "triangles": 128,
+            "bounds": {
+              "min": [
+                -10,
+                -10,
+                0
+              ],
+              "max": [
+                10,
+                10,
+                20
+              ]
+            },
+            "unit": "mm",
+            "compileMs": 7.911791999999878,
+            "format": 1,
+            "source": "units(\"mm\")\nbronze_shell = revolve([(0,0),(10,0),(5,20),(0,20)],segs=32)",
+            "lint": {
+              "clean": true,
+              "boolean_approximate": false,
+              "contacts": 0,
+              "findings": 0,
+              "warnings": 0
+            },
+            "sha256": {
+              "source": "ab812c9c55c21fc055cc102815cf1dd891ef67bbca13c04bfe331daa78124dd8",
+              "glb": "5a4b1e2cfc760a65d363edcf07011a1ae84bf5d209e1a5b6983a6a5531c1f32a",
+              "quad": "efdd9a8569ceac2f15f6023acc4dfdb58c1395997f31f4513905ee4f05e2be3d"
+            }
+          },
+          "placement": "adopted, clicked, undo click and undo placement verified",
+          "recordSha256": "0d77bb407eae259bd89175773ffd26e6a10d52f4bbf60b09dd2a300b549be9ec"
+        },
+        {
+          "start": "2026-12-26T12:37:59.622Z",
+          "prompt": "造一盏石座蘑菇小台灯，待办数量等于 0 时亮暖光，点击升起。",
+          "ok": true,
+          "events": [
+            {
+              "round": 1,
+              "draft": {
+                "click": "turn",
+                "materials": [
+                  {
+                    "matter": "stone",
+                    "part": "stone",
+                    "tint": "ivory"
+                  },
+                  {
+                    "matter": "fibre_cement",
+                    "part": "fibre_cement",
+                    "tint": "natural"
+                  }
+                ],
+                "rule": {
+                  "actions": [
+                    "glow"
+                  ],
+                  "color": "warm",
+                  "message": "",
+                  "metric": "pending",
+                  "op": "==",
+                  "threshold": 0,
+                  "when": "pending >= 0"
+                },
+                "source": "units(\"mm\")\nstone = box(100, 20, 30, z0=0)\nfibre_cement = box(50, 15, 25, z0=10)",
+                "title": "石座蘑菇小台灯"
+              },
+              "attempt": {
+                "stage": "geometry",
+                "usage": {
+                  "input": 1218,
+                  "output": 157,
+                  "cached": 0
+                },
+                "elapsedMs": 3509.68,
+                "modelMs": 3492.36,
+                "error": "规则验算失败，pending=1 时期望 0，pending >= 0 实得 1\nSculta geometry lint failed: {\"findings\":[{\"code\":\"PART_INTERSECTION\",\"message\":\"parts volumetrically interpenetrate (add clearance or boolean-union)\",\"part\":\"fibre_cement<->stone\",\"severity\":\"warn\"}],\"contacts\":[{\"a\":\"fibre_cement\",\"b\":\"stone\",\"kind\":\"Intersecting\",\"min_distance\":0}],\"warnings\":[]}"
+              }
+            },
+            {
+              "round": 2,
+              "draft": {
+                "click": "lift",
+                "materials": [
+                  {
+                    "matter": "stone",
+                    "part": "base",
+                    "tint": "ivory"
+                  }
+                ],
+                "rule": {
+                  "actions": [
+                    "lift"
+                  ],
+                  "color": "amber",
+                  "message": "",
+                  "metric": "pending",
+                  "op": "==",
+                  "threshold": 0,
+                  "when": "pending == 0"
+                },
+                "source": "units(\"mm\")\nbase = box(150, 180, 40, tint: ",
+                "title": "石座蘑菇小台灯"
+              },
+              "attempt": {
+                "stage": "geometry",
+                "repair": "assembly",
+                "usage": {
+                  "input": 1223,
+                  "output": 115,
+                  "cached": 0
+                },
+                "elapsedMs": 2831.5,
+                "modelMs": 2820.85,
+                "error": "Sculta eval failed (exit 1): {\"stdout\":{\"error\":\"line 2: unknown identifier 'tint'\",\"ok\":false}}"
+              }
+            },
+            {
+              "round": 3,
+              "draft": {
+                "materials": [
+                  {
+                    "matter": "stone",
+                    "part": "stone_base",
+                    "tint": "natural"
+                  }
+                ],
+                "source": "units(\"cm\")\nstone_base = revolve([(0,0),(10,0),(20,50),(0,50)],segs=32)"
+              },
+              "attempt": {
+                "stage": "verified",
+                "repair": "geometry",
+                "usage": {
+                  "input": 529,
+                  "output": 59,
+                  "cached": 0
+                },
+                "elapsedMs": 1518.18,
+                "modelMs": 1468.17,
+                "compileMs": 6.640417000000525
+              }
+            }
+          ],
+          "elapsedMs": 7859.61,
+          "checks": [
+            {
+              "value": 0,
+              "expected": true,
+              "observed": true
+            },
+            {
+              "value": 1,
+              "expected": false,
+              "observed": false
+            },
+            {
+              "value": 2,
+              "expected": false,
+              "observed": false
+            }
+          ],
+          "geometry": {
+            "version": "0.5.1",
+            "watertight": true,
+            "parts": [
+              "stone_base"
+            ],
+            "triangles": 128,
+            "bounds": {
+              "min": [
+                -20,
+                -20,
+                0
+              ],
+              "max": [
+                20,
+                20,
+                50
+              ]
+            },
+            "unit": "cm",
+            "compileMs": 6.640417000000525,
+            "format": 1,
+            "source": "units(\"cm\")\nstone_base = revolve([(0,0),(10,0),(20,50),(0,50)],segs=32)",
+            "lint": {
+              "clean": true,
+              "boolean_approximate": false,
+              "contacts": 0,
+              "findings": 0,
+              "warnings": 0
+            },
+            "sha256": {
+              "source": "0653dad1cf267d9c378c621e7e8a6c3ea8a389ed2111288e562c56a892ab02c8",
+              "glb": "f3d2d21324964f9c77953fbb742d0e7dfe821494bab5afc36b1f957575e54f1c",
+              "quad": "18403b31af1f446fe6cd50ea44ccb070d2f7b4f54e9930e9253d6597e943e282"
+            }
+          },
+          "placement": "adopted, clicked, undo click and undo placement verified",
+          "recordSha256": "c8564a407e99eb7b18fc7ee33cb11c14621ab57070677310442c19c36eebd961"
+        },
+        {
+          "start": "2026-12-26T12:38:07.539Z",
+          "prompt": "造一座杯口外展的木质奖杯，结余达到 3500 元时升起并旋转，点一下能亮灯。",
+          "ok": true,
+          "events": [
+            {
+              "round": 1,
+              "draft": {
+                "click": "turn",
+                "materials": [
+                  {
+                    "matter": "painted_wood",
+                    "part": "name",
+                    "tint": "natural"
+                  },
+                  {
+                    "matter": "painted_wood",
+                    "part": "name",
+                    "tint": "natural"
+                  }
+                ],
+                "rule": {
+                  "actions": [
+                    "lift",
+                    "spin"
+                  ],
+                  "color": "amber",
+                  "message": "",
+                  "metric": "surplus",
+                  "op": ">=",
+                  "threshold": 3500,
+                  "when": "surplus >= 3500"
+                },
+                "source": "units(\"mm\")\nname = box(width=100,depth=20,height=40,z0=0) matter = painted_wood tint = natural\nname = box(width=20,depth=10,height=30,z0=40) matter = painted_wood tint = natural",
+                "title": "木质杯口外展奖杯"
+              },
+              "attempt": {
+                "stage": "draft",
+                "usage": {
+                  "input": 1232,
+                  "output": 193,
+                  "cached": 0
+                },
+                "elapsedMs": 4457.43,
+                "modelMs": 4457.13,
+                "error": "[\n  {\n    \"code\": \"custom\",\n    \"path\": [\n      \"materials\"\n    ],\n    \"message\": \"部件名重复\"\n  }\n]"
+              }
+            },
+            {
+              "round": 2,
+              "draft": {
+                "materials": [
+                  {
+                    "matter": "painted_wood",
+                    "part": "prize",
+                    "tint": "natural"
+                  }
+                ],
+                "source": "units(\"mm\")\nprize = box(150,45,30) matter = painted_wood tint = natural"
+              },
+              "attempt": {
+                "stage": "geometry",
+                "repair": "geometry",
+                "usage": {
+                  "input": 652,
+                  "output": 55,
+                  "cached": 0
+                },
+                "elapsedMs": 1322.97,
+                "modelMs": 1314.02,
+                "error": "Sculta eval failed (exit 1): {\"stdout\":{\"error\":\"line 2: unexpected identifier 'matter' after end of statement (one statement per line, or separate with ';')\",\"ok\":false}}"
+              }
+            },
+            {
+              "round": 3,
+              "draft": {
+                "materials": [
+                  {
+                    "matter": "pine",
+                    "part": "cup_outline",
+                    "tint": "natural"
+                  }
+                ],
+                "source": "units(\"mm\")\ncup_outline = revolve([(0,0),(10,0),(20,15),(30,30),(0,30)],segs=32)"
+              },
+              "attempt": {
+                "stage": "verified",
+                "repair": "geometry",
+                "usage": {
+                  "input": 551,
+                  "output": 61,
+                  "cached": 0
+                },
+                "elapsedMs": 1622.72,
+                "modelMs": 1580.43,
+                "compileMs": 6.535542000001442
+              }
+            }
+          ],
+          "elapsedMs": 7403.28,
+          "checks": [
+            {
+              "value": 3499.99,
+              "expected": false,
+              "observed": false
+            },
+            {
+              "value": 3500,
+              "expected": true,
+              "observed": true
+            },
+            {
+              "value": 3500.01,
+              "expected": true,
+              "observed": true
+            }
+          ],
+          "geometry": {
+            "version": "0.5.1",
+            "watertight": true,
+            "parts": [
+              "cup_outline"
+            ],
+            "triangles": 192,
+            "bounds": {
+              "min": [
+                -30,
+                -30,
+                0
+              ],
+              "max": [
+                30,
+                30,
+                30
+              ]
+            },
+            "unit": "mm",
+            "compileMs": 6.535542000001442,
+            "format": 1,
+            "source": "units(\"mm\")\ncup_outline = revolve([(0,0),(10,0),(20,15),(30,30),(0,30)],segs=32)",
+            "lint": {
+              "clean": true,
+              "boolean_approximate": false,
+              "contacts": 0,
+              "findings": 0,
+              "warnings": 0
+            },
+            "sha256": {
+              "source": "816ab9e5b3ea22f864210637754cb070f0ee3b304c8ed4c4b522039e7d79594e",
+              "glb": "3e880899122260e3b2b2b1481b221f052dcbcbfae88b2a218c8df14323192c82",
+              "quad": "24d18f863633bb67d4b7dd59a509e26b2be788f949de486a2be6de63bac609b4"
+            }
+          },
+          "placement": "adopted, clicked, undo click and undo placement verified",
+          "recordSha256": "b7ad447d3f00753e8549f97bcd553c74b93b03711b64f9434c6a976db078c8ee"
+        }
+      ],
+      "completed": "2026-12-26T12:38:14.984Z",
+      "passed": 3,
+      "repairs": 6
+    },
+    "productionBrowser": {
+      "date": "2026-12-26T12:37:01.844Z",
+      "source": "3022fee8029382c92eeb8e8489d065e5905a42c0",
+      "platform": "darwin-arm64",
+      "cpu": "Apple M4",
+      "node": "v24.13.0",
+      "runtime": "318b909dc187022924684b90da9f3d8c900761bb1221f2b31acdf87d5ed5a03e",
+      "lock": "8f66d23d23a2addfee39a4adb28d9639748b69e9668a4876461ff00f19fb31d4",
+      "native": true,
+      "images": {},
+      "runs": [
+        {
+          "mode": "apple-1",
+          "viewport": {
+            "width": 1520,
+            "height": 1090
+          },
+          "deviceScaleFactor": 1.5,
+          "counts": {
+            "http": 65,
+            "models": 1,
+            "native": 1,
+            "notFound": 0,
+            "scriptErrors": 0,
+            "consoleErrors": 0
+          },
+          "ok": true,
+          "app": {
+            "title": "扁平圆形石英徽章",
+            "materials": [
+              {
+                "part": "stone",
+                "matter": "stone",
+                "tint": "natural"
+              }
+            ],
+            "rule": {
+              "metric": "pending",
+              "op": "==",
+              "threshold": 3,
+              "when": "pending == 3",
+              "actions": [
+                "lift"
+              ],
+              "color": "amber",
+              "message": ""
+            },
+            "click": "turn",
+            "receipt": {
+              "prompt": "做一枚扁平的圆形石英徽章，待办少于 4 项时升起，点一下旋转。",
+              "provider": "device",
+              "model": "Apple Foundation Models",
+              "attempts": [
+                {
+                  "stage": "geometry",
+                  "usage": {
+                    "input": 1218,
+                    "output": 165,
+                    "cached": 0
+                  },
+                  "elapsedMs": 4699.56,
+                  "modelMs": 4688.26,
+                  "error": "规则验算失败，pending=4 时期望 0，pending >= 3 实得 1\nSculta eval failed (exit 3): {\"stdout\":{\"error\":\"line 3: invariant violation on 'shape': self-intersecting surface on result (faces of one shell pass through each other) near (3.309, 0.244, 8.333); reduce bevel/shell/solidify thickness or widen overlap/clearance (auto-rolled back)\",\"ok\":false}}"
+                },
+                {
+                  "stage": "verified",
+                  "repair": "assembly",
+                  "usage": {
+                    "input": 1242,
+                    "output": 107,
+                    "cached": 0
+                  },
+                  "elapsedMs": 2730.21,
+                  "modelMs": 2691.73,
+                  "compileMs": 5.9603750000005675
+                }
+              ],
+              "elapsedMs": 7430.22
+            },
+            "glb": "abe464aefde04505b760c1659627e9fc05fa95cd76ff765b93ca0a1c6cce6dd0"
+          },
+          "source": "units(\"mm\")\nstone = box(20,15,15)",
+          "checks": [
+            {
+              "value": 2,
+              "expected": false,
+              "observed": false
+            },
+            {
+              "value": 3,
+              "expected": true,
+              "observed": true
+            },
+            {
+              "value": 4,
+              "expected": false,
+              "observed": false
+            }
+          ],
+          "click": {
+            "before": {
+              "phase": "ready",
+              "digest": "abe464aefde04505b760c1659627e9fc05fa95cd76ff765b93ca0a1c6cce6dd0",
+              "turn": 0,
+              "active": false,
+              "when": "pending == 3",
+              "click": "turn",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "stone"
+              ]
+            },
+            "clicked": {
+              "phase": "ready",
+              "digest": "abe464aefde04505b760c1659627e9fc05fa95cd76ff765b93ca0a1c6cce6dd0",
+              "turn": 1,
+              "active": false,
+              "when": "pending == 3",
+              "click": "turn",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0.7853981633974483,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "stone"
+              ]
+            },
+            "oneUndo": true
+          },
+          "undo": true,
+          "change": {
+            "before": {
+              "phase": "ready",
+              "digest": "abe464aefde04505b760c1659627e9fc05fa95cd76ff765b93ca0a1c6cce6dd0",
+              "turn": 0,
+              "active": false,
+              "when": "pending == 3",
+              "click": "turn",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "stone"
+              ]
+            },
+            "after": {
+              "phase": "ready",
+              "digest": "abe464aefde04505b760c1659627e9fc05fa95cd76ff765b93ca0a1c6cce6dd0",
+              "turn": 0,
+              "active": true,
+              "when": "pending == 3",
+              "click": "turn",
+              "lift": 0.10499999999999998,
+              "tilt": 0,
+              "yaw": 0,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "stone"
+              ]
+            },
+            "from": 4,
+            "to": 3,
+            "guide": [
+              "本月超出预算 ¥3400。可先取下「复古胶片相机」。",
+              "本月超出预算 ¥3400。可先取下「复古胶片相机」。"
+            ]
+          },
+          "expected": {
+            "prompt": "做一枚扁平的圆形石英徽章，待办少于 4 项时升起，点一下旋转。",
+            "metric": "pending",
+            "op": "<",
+            "threshold": 4,
+            "actions": [
+              "lift"
+            ],
+            "click": "turn",
+            "observations": [
+              [
+                4,
+                false
+              ],
+              [
+                3,
+                true
+              ]
+            ]
+          },
+          "mismatches": [
+            "op",
+            "threshold"
+          ],
+          "idle": {
+            "ms": 1103.4499998092651,
+            "requests": 0,
+            "draws": 0,
+            "frames": 0
+          }
+        },
+        {
+          "mode": "apple-2",
+          "viewport": {
+            "width": 1520,
+            "height": 1090
+          },
+          "deviceScaleFactor": 1.5,
+          "counts": {
+            "http": 65,
+            "models": 1,
+            "native": 1,
+            "notFound": 0,
+            "scriptErrors": 0,
+            "consoleErrors": 0
+          },
+          "ok": true,
+          "app": {
+            "title": "橡木路标",
+            "materials": [
+              {
+                "part": "oak_sign",
+                "matter": "oak",
+                "tint": "ivory"
+              }
+            ],
+            "rule": {
+              "metric": "over",
+              "op": ">",
+              "threshold": 0,
+              "when": "over > 0",
+              "actions": [
+                "glow"
+              ],
+              "color": "amber",
+              "message": "检查支出"
+            },
+            "click": "tilt",
+            "receipt": {
+              "prompt": "造一根下宽上窄的橡木路标，超支额大于 0 元时发琥珀光并提示「检查支出」，点击倾斜。",
+              "provider": "device",
+              "model": "Apple Foundation Models",
+              "attempts": [
+                {
+                  "stage": "draft",
+                  "usage": {
+                    "input": 1236,
+                    "output": 153,
+                    "cached": 0
+                  },
+                  "elapsedMs": 4662.97,
+                  "modelMs": 4661.32,
+                  "error": "[\n  {\n    \"code\": \"custom\",\n    \"path\": [\n      \"materials\"\n    ],\n    \"message\": \"部件名重复\"\n  }\n]"
+                },
+                {
+                  "stage": "verified",
+                  "repair": "geometry",
+                  "usage": {
+                    "input": 632,
+                    "output": 51,
+                    "cached": 0
+                  },
+                  "elapsedMs": 1278.65,
+                  "modelMs": 1233.76,
+                  "compileMs": 12.374832999998034
+                }
+              ],
+              "elapsedMs": 5941.75
+            },
+            "glb": "f4c6dafb046f5b5a281876c04054b56cb47e74cd0202c241a0c07fe3d27d97f2"
+          },
+          "source": "units(\"mm\")\noak_sign = box(35, 18, 45, z0=0)",
+          "checks": [
+            {
+              "value": 0,
+              "expected": false,
+              "observed": false
+            },
+            {
+              "value": 0.01,
+              "expected": true,
+              "observed": true
+            },
+            {
+              "value": 0.02,
+              "expected": true,
+              "observed": true
+            }
+          ],
+          "click": {
+            "before": {
+              "phase": "ready",
+              "digest": "f4c6dafb046f5b5a281876c04054b56cb47e74cd0202c241a0c07fe3d27d97f2",
+              "turn": 0,
+              "active": true,
+              "when": "over > 0",
+              "click": "tilt",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0,
+              "glow": "ffa126",
+              "litMeshes": 1,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "oak"
+              ]
+            },
+            "clicked": {
+              "phase": "ready",
+              "digest": "f4c6dafb046f5b5a281876c04054b56cb47e74cd0202c241a0c07fe3d27d97f2",
+              "turn": 1,
+              "active": true,
+              "when": "over > 0",
+              "click": "tilt",
+              "lift": 0.028000000000000025,
+              "tilt": -0.24,
+              "yaw": 0,
+              "glow": "ffa126",
+              "litMeshes": 1,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "oak"
+              ]
+            },
+            "oneUndo": true
+          },
+          "undo": true,
+          "change": {
+            "before": {
+              "phase": "ready",
+              "digest": "f4c6dafb046f5b5a281876c04054b56cb47e74cd0202c241a0c07fe3d27d97f2",
+              "turn": 0,
+              "active": true,
+              "when": "over > 0",
+              "click": "tilt",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0,
+              "glow": "ffa126",
+              "litMeshes": 1,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "oak"
+              ]
+            },
+            "after": {
+              "phase": "ready",
+              "digest": "f4c6dafb046f5b5a281876c04054b56cb47e74cd0202c241a0c07fe3d27d97f2",
+              "turn": 0,
+              "active": false,
+              "when": "over > 0",
+              "click": "tilt",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "oak"
+              ]
+            },
+            "from": 3400,
+            "to": 0,
+            "guide": [
+              "检查支出",
+              "窗外还在下雨。还有 4 件待办。"
+            ]
+          },
+          "expected": {
+            "prompt": "造一根下宽上窄的橡木路标，超支额大于 0 元时发琥珀光并提示「检查支出」，点击倾斜。",
+            "metric": "over",
+            "op": ">",
+            "threshold": 0,
+            "actions": [
+              "glow"
+            ],
+            "color": "amber",
+            "message": "检查支出",
+            "click": "tilt",
+            "observations": [
+              [
+                3400,
+                true
+              ],
+              [
+                0,
+                false
+              ]
+            ]
+          },
+          "mismatches": [],
+          "idle": {
+            "ms": 1102.2400000095367,
+            "requests": 0,
+            "draws": 0,
+            "frames": 0
+          }
+        },
+        {
+          "mode": "apple-3",
+          "viewport": {
+            "width": 1520,
+            "height": 1090
+          },
+          "deviceScaleFactor": 1.5,
+          "counts": {
+            "http": 65,
+            "models": 1,
+            "native": 1,
+            "notFound": 0,
+            "scriptErrors": 0,
+            "consoleErrors": 0
+          },
+          "ok": true,
+          "app": {
+            "title": "白瓷花苞",
+            "materials": [
+              {
+                "part": "petal",
+                "matter": "porcelain",
+                "tint": "ivory"
+              }
+            ],
+            "rule": {
+              "metric": "surplus",
+              "op": ">=",
+              "threshold": 5000,
+              "when": "surplus >= 5000",
+              "actions": [
+                "tilt"
+              ],
+              "color": "warm",
+              "message": ""
+            },
+            "click": "turn",
+            "receipt": {
+              "prompt": "做一个带方形底座的白瓷花苞，结余达到 5000 元时倾斜，单击发光。",
+              "provider": "device",
+              "model": "Apple Foundation Models",
+              "attempts": [
+                {
+                  "stage": "geometry",
+                  "usage": {
+                    "input": 1222,
+                    "output": 189,
+                    "cached": 0
+                  },
+                  "elapsedMs": 4948.47,
+                  "modelMs": 4938.4,
+                  "error": "Sculta eval failed (exit 1): {\"stdout\":{\"error\":\"line 3: unexpected character '{'; hint: no { } blocks: name = box(...) | cut(cyl(...)) | move(x, y, z)\",\"ok\":false}}"
+                },
+                {
+                  "stage": "geometry",
+                  "repair": "geometry",
+                  "usage": {
+                    "input": 660,
+                    "output": 53,
+                    "cached": 0
+                  },
+                  "elapsedMs": 1316.02,
+                  "modelMs": 1306.19,
+                  "error": "Sculta eval failed (exit 1): {\"stdout\":{\"error\":\"line 2: unexpected character '{'; hint: no { } blocks: name = box(...) | cut(cyl(...)) | move(x, y, z)\",\"ok\":false}}"
+                },
+                {
+                  "stage": "verified",
+                  "repair": "geometry",
+                  "usage": {
+                    "input": 557,
+                    "output": 59,
+                    "cached": 0
+                  },
+                  "elapsedMs": 1485.56,
+                  "modelMs": 1430.82,
+                  "compileMs": 8.171624999995402
+                }
+              ],
+              "elapsedMs": 7750.28
+            },
+            "glb": "1d61f891d890ac3c565412632e53cbd7661ae19cbec8a05f79a72e2b436f90db"
+          },
+          "source": "units(\"cm\")\npetal = revolve([(0,0),(10,0),(20,10),(0,20)],segs=32)",
+          "checks": [
+            {
+              "value": 4999.99,
+              "expected": false,
+              "observed": false
+            },
+            {
+              "value": 5000,
+              "expected": true,
+              "observed": true
+            },
+            {
+              "value": 5000.01,
+              "expected": true,
+              "observed": true
+            }
+          ],
+          "click": {
+            "before": {
+              "phase": "ready",
+              "digest": "1d61f891d890ac3c565412632e53cbd7661ae19cbec8a05f79a72e2b436f90db",
+              "turn": 0,
+              "active": false,
+              "when": "surplus >= 5000",
+              "click": "turn",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "porcelain"
+              ]
+            },
+            "clicked": {
+              "phase": "ready",
+              "digest": "1d61f891d890ac3c565412632e53cbd7661ae19cbec8a05f79a72e2b436f90db",
+              "turn": 1,
+              "active": false,
+              "when": "surplus >= 5000",
+              "click": "turn",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0.7853981633974483,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "porcelain"
+              ]
+            },
+            "oneUndo": true
+          },
+          "undo": true,
+          "change": {
+            "before": {
+              "phase": "ready",
+              "digest": "1d61f891d890ac3c565412632e53cbd7661ae19cbec8a05f79a72e2b436f90db",
+              "turn": 0,
+              "active": false,
+              "when": "surplus >= 5000",
+              "click": "turn",
+              "lift": 0,
+              "tilt": 0,
+              "yaw": 0,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "porcelain"
+              ]
+            },
+            "after": {
+              "phase": "ready",
+              "digest": "1d61f891d890ac3c565412632e53cbd7661ae19cbec8a05f79a72e2b436f90db",
+              "turn": 0,
+              "active": true,
+              "when": "surplus >= 5000",
+              "click": "turn",
+              "lift": 0.028000000000000025,
+              "tilt": -0.24,
+              "yaw": 0,
+              "glow": "000000",
+              "litMeshes": 0,
+              "meshes": 1,
+              "finished": 1,
+              "finishes": [
+                "porcelain"
+              ]
+            },
+            "from": 600,
+            "to": 7400,
+            "guide": [
+              "本月超出预算 ¥3400。可先取下「复古胶片相机」。",
+              "窗外还在下雨。还有 4 件待办。"
+            ]
+          },
+          "expected": {
+            "prompt": "做一个带方形底座的白瓷花苞，结余达到 5000 元时倾斜，单击发光。",
+            "metric": "surplus",
+            "op": ">=",
+            "threshold": 5000,
+            "actions": [
+              "tilt"
+            ],
+            "click": "glow",
+            "observations": [
+              [
+                600,
+                false
+              ],
+              [
+                7400,
+                true
+              ]
+            ]
+          },
+          "mismatches": [
+            "click"
+          ],
+          "idle": {
+            "ms": 1104.375,
+            "requests": 0,
+            "draws": 0,
+            "frames": 0
+          }
+        }
+      ],
+      "chrome": "159.0.8154.113",
+      "plannerSha256": "8b74d899bd753fc68fd16d9b301395e01f5cbe9f4996c4535e2149aca6803520",
+      "executable": {
+        "version": "0.5.1",
+        "sha256": "9484e666d458ed818d4321fc40791a1c0df8aac7cd284b370ff2d98e394c341a"
+      }
+    }
+  },
+  "pluginAuthoring": {
+    "source": "3022fee8029382c92eeb8e8489d065e5905a42c0",
+    "framework": {
+      "files": 273,
+      "sha256": "689a2a98bd0d1092b04900baceecf7cea8633d351b7465d2365f77a0aab1fa75"
+    },
+    "unchanged": true,
+    "playerBytes": 9876667,
+    "sha256": "e223bca87769481fcf7cc562692b1bffc35ade2d383fd9955ccf3e4fd35f05bf",
+    "chrome": "159.0.8154.113",
+    "modules": [
+      "sample-widget",
+      "sample-world",
+      "sample-importer",
+      "sample-model",
+      "sample-lens",
+      "sample-actor"
+    ],
+    "models": 0,
+    "http": 0,
+    "errors": [],
+    "registered": 23,
+    "idle": {
+      "ms": 1103.3999998569489,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    }
+  }
+}

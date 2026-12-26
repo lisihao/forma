@@ -184,3 +184,155 @@
     transition: none;
   }
 }
+
+.forge [data-forge='engine'],
+.forge-settings p,
+.forge [data-forge='bill'] p {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.forge #forge-prompt {
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  resize: vertical;
+  min-height: 64px;
+  line-height: 1.5;
+  width: 100%;
+}
+.forge #forge-prompt[readonly] {
+  color: var(--muted);
+  background: var(--code-bg);
+}
+.forge #forge-prompt::placeholder,
+.forge-settings input::placeholder {
+  color: var(--faint);
+}
+.forge-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.forge-plan button,
+.forge-plan select,
+.forge-settings input {
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 6px 10px;
+  background: var(--paper);
+  min-height: 40px;
+}
+.forge-plan select,
+.forge-plan button {
+  cursor: pointer;
+  color: var(--accent);
+}
+.forge :is(input, select):focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: 2px;
+}
+.forge-plan button:enabled:hover,
+.forge-designs button:enabled:hover {
+  background: var(--hover);
+}
+.forge-settings,
+.forge-settings label {
+  display: grid;
+  gap: 6px;
+}
+.forge-settings {
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.forge-settings label:first-child,
+.forge-settings p {
+  grid-column: 1 / -1;
+}
+.forge-settings label {
+  font-size: var(--small);
+}
+.forge .forge-designs {
+  grid-template-columns: 1.25fr 1fr 1fr;
+}
+.forge [data-forge='name'],
+.forge [data-forge='bill'],
+.forge [data-forge='rule'] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.forge [data-forge='bill'],
+.forge [data-forge='rule'] {
+  display: grid;
+  gap: 6px;
+  font-size: var(--small);
+}
+.forge [data-forge='rule'] strong,
+.forge [data-forge='topology'],
+.forge [data-forge='lint'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.forge-cases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.forge-cases div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  justify-content: space-between;
+  background: var(--pale);
+  border-radius: 5px;
+  padding: 7px 9px;
+  color: var(--muted);
+}
+.forge-cases div[data-active='true'] {
+  background: var(--positive);
+  color: var(--accent);
+}
+.forge [data-forge='bill'] summary {
+  line-height: 1.5;
+  padding-block: 10px;
+}
+.forge [data-forge='bill'] summary span:last-child {
+  float: right;
+}
+.forge [data-forge='bill'] pre {
+  font: 12px/1.55 var(--code);
+  white-space: pre-wrap;
+  max-height: 7.75em;
+  overflow: auto;
+  background: var(--warn);
+  color: var(--error);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+.forge .forge-measures strong {
+  line-height: 1.3;
+}
+.forge [data-forge='parts'] li span {
+  max-width: 60%;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.forge [data-forge='parts'] li {
+  font-size: var(--small);
+}
+@media (max-width: 700px) {
+  .forge-plan select,
+  .forge-settings input {
+    min-height: 44px;
+  }
+  .forge .forge-designs button {
+    padding-inline: 3px;
+  }
+  .forge [data-forge='bill'] summary {
+    min-height: 44px;
+  }
+  .forge #forge-prompt {
+    font-size: 16px;
+  }
+}

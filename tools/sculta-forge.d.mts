@@ -21,4 +21,5 @@ export function forgeSculta(
   source: string,
   options?: { signal?: AbortSignal; timeoutMs?: number },
 ): Promise<ScultaEvidence>
+export function allowedRequest(req: IncomingMessage): boolean
 export function scultaMiddleware(req: IncomingMessage, res: ServerResponse, next: () => void): void

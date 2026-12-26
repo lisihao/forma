@@ -1,6 +1,13 @@
 import { z } from 'zod'
 import { readWorldResource } from '../../src/composer/world-resources'
 import { importGlb, type GlbAsset } from '../../src/spatial/glb'
+import {
+  applicationSchema,
+  checkBindings,
+  receiptSchema as aiReceipt,
+  verifyRule,
+  type ForgeApp,
+} from './proposal'
 
 export const names = { 'espresso-pot': '黄铜摩卡壶', 'mini-pavilion': '江南小亭' }
 export type Sample = keyof typeof names
@@ -9,6 +16,8 @@ const path = (id: Sample, ext: string) => '/plugins/forge-sculta/' + id + ext
 export const resources = samples.flatMap((id) =>
   ['.glb', '.json', '.quad.png'].map((ext) => path(id, ext)),
 )
+const recording = '/plugins/forge-sculta/apple-spindle.json'
+resources.push(recording)
 const bytes = new TextEncoder()
 const text = new TextDecoder('utf-8', { fatal: true })
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
@@ -54,16 +63,60 @@ const packed = z
   .string()
   .max(1_500_000)
   .regex(/^v1\.[A-Za-z0-9+/]+={0,2}$/)
-export const schema = z.strictObject({
-  design: z.union([z.enum(samples), packed]).default('espresso-pot'),
-  turn: z.number().int().min(0).max(7).default(0),
-  position: z
-    .tuple([z.number().min(-1.2).max(1.2), z.number().min(-0.42).max(0.42)])
-    .default([-0.08, 0.28]),
-})
+export const schema = z
+  .strictObject({
+    design: z.union([z.enum(samples), packed]).default('espresso-pot'),
+    app: applicationSchema.optional(),
+    turn: z.number().int().min(0).max(7).default(0),
+    position: z
+      .tuple([z.number().min(-1.2).max(1.2), z.number().min(-0.42).max(0.42)])
+      .default([-0.08, 0.28]),
+  })
+  .refine((c) => !c.app || c.design.startsWith('v1.'), '规则作品缺少已核验几何')
 export type Config = z.infer<typeof schema>
 export type Receipt = z.infer<typeof receiptSchema>
-export type Review = { design: string; receipt: Receipt; asset: GlbAsset; image: string }
+export type Review = {
+  design: string
+  receipt: Receipt
+  asset: GlbAsset
+  image: string
+  app?: ForgeApp
+}
+export const generated = z.discriminatedUnion('ok', [
+  z.strictObject({ ok: z.literal(false), receipt: aiReceipt, error: z.string().min(1).max(4096) }),
+  z.strictObject({
+    ok: z.literal(true),
+    design: packed,
+    app: applicationSchema,
+    checks: z
+      .array(z.strictObject({ value: z.number(), expected: z.boolean(), observed: z.boolean() }))
+      .length(3),
+  }),
+])
+export function withApp(review: Review, app?: ForgeApp): Review {
+  if (app) {
+    if (app.glb !== review.asset.digest) throw Error('作品与模型回执的几何摘要不符')
+    checkBindings(app.materials, review.receipt.parts)
+  }
+  return { ...review, app }
+}
+/** Preserve existing rule, click action, steward copy and matching part finishes
+ * when a user manually edits and recompiles Sculta-Pipe geometry. */
+export function carryApp(review: Review, app?: ForgeApp): Review {
+  if (!app) return review
+  const byPart = new Map(app.materials.map((m) => [m.part, m]))
+  const fallback = app.materials[0] ?? { matter: 'brushed' as const, tint: 'brass' as const }
+  const materials = review.receipt.parts.map((part) => {
+    const prev = byPart.get(part)
+    return prev ?? { part, matter: fallback.matter, tint: fallback.tint }
+  })
+  const parsed = applicationSchema.safeParse({
+    ...app,
+    glb: review.asset.digest,
+    materials,
+  })
+  return parsed.success ? withApp(review, parsed.data) : review
+}
 export const displayName = (design: string) => (isSample(design) ? names[design] : '本机作品')
 const isSample = (design: string): design is Sample => Object.hasOwn(names, design)
 
@@ -219,6 +272,25 @@ export function createLibrary(read: Read = readWorldResource) {
   }
   return {
     inspect,
+    async recording() {
+      const data = await read(recording)
+      if ((await sha(data)) !== '2aa7c6af835ec88e44324c53cd9e049766114adb6dfff15897184a9d2b91637a')
+        throw Error('已记录作品的摘要不一致')
+      return generated.parse(JSON.parse(text.decode(data)))
+    },
+    async verify(value: Extract<z.infer<typeof generated>, { ok: true }>) {
+      const { checks } = verifyRule(value.app.rule)
+      if (
+        checks.some(
+          (c, i) =>
+            c.value !== value.checks[i].value ||
+            c.expected !== value.checks[i].expected ||
+            c.observed !== value.checks[i].observed,
+        )
+      )
+        throw Error('模型回执的边界算例与宿主复核不一致')
+      return withApp(await inspect(value.design), value.app)
+    },
     onReview(listener: (value: Review) => void) {
       listeners.add(listener)
       return () => listeners.delete(listener)

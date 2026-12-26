@@ -3,7 +3,7 @@ import { plugins } from '../plugins/catalog'
 import { btn, button, byId, el, message } from '../studio/controls'
 import type { Instance, Port, WidgetSelection } from '../plugins/types'
 import type { Mount } from '../plugins/registry'
-import { widgetConfig, type HabitatView } from '../composer/habitat'
+import { measureOf, widgetConfig, type HabitatView } from '../composer/habitat'
 import { editWidget } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 
@@ -84,6 +84,11 @@ export function pluginPanel(
         return widget.editor!({
           root,
           signal,
+          measure() {
+            if (signal.aborted || owner !== current() || !latestView)
+              throw Error('当前编辑已失效，请重新打开')
+            return { ...measureOf(latestView.spec) }
+          },
           commit(config) {
             if (!active()) throw Error('当前编辑已失效，请重新打开')
             editWidget(owner, type, config)

@@ -56,6 +56,15 @@ const server = createServer({ maxHeaderSize: 12000, requestTimeout: 35000 }, asy
   res.setHeader('referrer-policy', 'no-referrer')
   try {
     const u = new URL(req.url, 'http://' + host)
+    if (u.pathname === '/api/forma/sculta/generate' && ai) {
+      const forge = await import('./sculta-ai.mjs').catch((error) => {
+        if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
+        return null
+      })
+      if (forge) return forge.aiForgeMiddleware(req, res, () => fail(404, '未知接口'))
+      res.writeHead(503, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ error: '请在完整的 Forma 项目中启用本机造物。' }))
+    }
     if (u.pathname === '/__forma/sculta') {
       // Keep the pre-built player usable without source dependencies. A bare
       // SDK or --offline never launches a process just to display an object.

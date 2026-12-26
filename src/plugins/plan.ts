@@ -1,5 +1,6 @@
 import { assertPlainData } from '../modeling/plain-data'
 import { plugins } from './catalog'
+import type { ModelContext } from './types'
 
 /** A turn and the provider lifetime both own this request. Late callbacks cannot
  * publish usage or a result after either owner has cancelled. */
@@ -7,11 +8,7 @@ export async function planWithModel(
   id: string,
   prompt: string,
   turn: AbortSignal,
-  options: {
-    device?: (prompt: string, signal: AbortSignal) => Promise<unknown>
-    usage?: (value: { input: number; output: number }) => void
-    settings?: Readonly<Record<string, string>>
-  } = {},
+  options: Omit<ModelContext, 'signal'> = {},
 ): Promise<unknown> {
   return plugins.models.run(id, async (model, lifetime) => {
     if (
@@ -33,6 +30,7 @@ export async function planWithModel(
           signal.throwIfAborted()
           return model.plan(prompt, {
             signal,
+            output: options.output,
             device: options.device,
             settings: options.settings,
             usage: (value) => {

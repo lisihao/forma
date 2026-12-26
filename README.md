@@ -24,6 +24,16 @@
 
 ---
 
+## 一句话造新物 · S2 × S3
+
+打开 `/habitat.html` 的个人月度账本，在「透视台 → 造物」选 **回放 Apple 实录**。核对线轴的四视图、材质、三组算例和修复账单，点「确认放上桌」。点线轴可旋转，办完最后一项待办会亮暖光。撤销后灯灭。导出的单文件 HTML 断网也能继续用。
+
+要现场创作，按[装配手册](docs/agent-setup.md)准备 Sculta 0.5.1，运行 `npm run dev`，选择 Apple 本机模型或 OpenAI 兼容端点。模型写 Sculta-Pipe、逐部件选 Matsynth 材质并绑定规则。宿主核对几何与表达式，最多回喂两次诊断。静态站和离线文件只回放已记录的作品。
+
+**模型仍会误读要求。** M4 上另取三条未参与调试的需求，三件都通过技术校验，只有一件完整符合所要求的交互。确认前请逐项核对。见[实拍、失败记录与 Token 账单](docs/habitat/ai-forge.md) · [插件接口](docs/plugins.md#造物台--sculta-forge) · [后续计划，包括开放世界与真机实测](docs/BACKLOG.md)。
+
+---
+
 ## 为什么需要 Forma
 
 **为什么到了今天，人类每天还要活在 1973 年施乐帕克研究中心（Xerox PARC）发明的“二维纸片隐喻”里？**
@@ -173,7 +183,7 @@ flowchart TB
 ### 面向未来与生产环境的 5 条工程铁律
 1. **单画布 WebGL 2 + 严格停帧**：静态合批 + 2K UV2 KTX2（ASTC/BC7/ETC2）+ 88.5 KB Matsynth 程序 PBR；纯环视新增阴影更新 **0 次**；动画、曝光与 VRM 表情收敛后彻底停帧（静置 1.1 秒新增 rAF 与 GL 绘制 **0 次**）。
 2. **宿主不信任 AI，算例与几何双门禁**：AI 只能产出结构化草案，规则必过全仓唯一的[有界表达式编译器](src/engine/expression.ts)与独立算例验算，Sculta 几何必过 `--strict` 水密与四视图核对，预览确认后方能提交 `Workspace`。
-3. **许可证与进程边界彻底清晰**：核心 `MITNC-1.0`、Matsynth 独立 `MPL-2.0`、`@pixiv/three-vrm` 独立 `MIT`、Sculta / Blender 走外部进程 `GPL-3.0` 零入库——互不污染。
+3. **许可证与进程边界彻底清晰**：核心 `MITNC-1.0`、Matsynth 独立 `MPL-2.0`、`@pixiv/three-vrm` 独立 `MIT`、外部 `GPL-3.0` 编译器（Sculta）与渲染器（Blender）本体未并入播放器（离线烘焙脚本 `tools/lightmap/bake.py` 独立隔离存放）——互不污染。
 4. **插件热启停零泄漏**：68 次插件热开关、72 次 VRM 角色热切换、16 次原生 Sculta 热替换 + 8 次卸载，10 类 WebGL 2 句柄预热后均无持续增长。
 5. **诚实度量、拒绝自嗨**：所有基准如实区分本机 M4 实测、Chrome 触屏模拟、回环 mock 与 Linux CI，绝不掩盖未测项或模型边界。
 
@@ -199,7 +209,7 @@ flowchart TB
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | TypeScript **752/752**（0 跳过）+ Rust **46/46** + Linux GitHub CI 全绿 + Pages `/forma/` **170 路径 0 404** | WebGL 性能、原生 Sculta 编译与触屏验收在本机 M4 完成 |
+| **自动化验证** | TypeScript **768/768**（0 跳过）+ Rust **46/46** + Linux GitHub CI 全绿 + Pages `/forma/` **170 路径 0 404** | WebGL 性能、原生 Sculta 编译与触屏验收在本机 M4 完成 |
 | **S0 插件与开源集成** | 6 大扩展口 + 10 内置插件 + 7 独立示范插件（专注表盘、深夜工坊、OpenAI 兼容、截图赋形、`@pixiv/three-vrm`、`Matsynth`、`Sculta`）；新增 6 类插件核心 272 文件 **0 改动** | 新增前端插件目前需写入 `plugins/index.ts` 并构建；现有 3 套世界均为 `desk` 桌面尺度 |
 | **Sculta 原生热造物** | 原生 `sculta v0.5.1` 编译摩卡壶（14 部件）**20.7 ms**、江南小亭（89 部件）**9.1 ms**；完整热替换中位数 **338.9 ms**；16 次热变体 + 8 次卸载 0 句柄增长 | 原生编译需本机安装 `sculta`（AI 可按声明自动装）；静态页与离线包展示已核验成品 |
 | **Matsynth 程序 PBR** | **88,577 字节** WASM 涵盖 27 种通体材质；7 种整批合成 `512²` **891 ms**、`1024²` **3,368 ms**（最高支持 `4096²`）；禁用释放全部 21 张纹理 | 计时不含 GPU 上传；极近距部分自然表面仍有程序感 |
@@ -219,9 +229,10 @@ flowchart TB
 - [x] **A+B · GitHub Pages 公网在线体验站 + 截图赋形 + 真实 `@pixiv/three-vrm` 开源虚拟人热切换**（[ab.md](docs/habitat/ab.md)）
 - [x] **S4 × S0 · Matsynth 88.5 KB WASM 无限缩放程序 PBR 材质管线**（[matsynth.md](docs/habitat/matsynth.md)）
 - [x] **AI 原生能力装配 + 原生 Sculta 0.5.1 水密造物与 338.9 ms 热注入管线**（[sculta-forge.md](docs/habitat/sculta-forge.md)）
+- [x] **S2 × S3 · 一句话 AI 驱动铁三角闭环（`Sculta-Pipe` + Matsynth PBR + 规则自修复热注入）**（[ai-forge.md](docs/habitat/ai-forge.md)）
 
-### 进行中 & Backlog
-- [ ] **进行中（S2 × S3）· 一句话 AI 驱动铁三角闭环**：一句话 → LLM 现场编写 `Sculta-Pipe` + 匹配 Matsynth PBR + 绑定 `Workspace` 业务规则 → 原生 `sculta` 水密/lint/四视图与宿主 3 组算例自动校验及自修复（≤ 2 轮）→ 零刷新热注入成为活体可交互 3D 应用部件。
+### 进行中 & Backlog（[docs/BACKLOG.md](docs/BACKLOG.md)）
+- [ ] **进行中 · 持续雕琢与意图验证（面向 ≥ Qwen4-35B 兼容模型）**：支持用户接着对 AI 造出的物件做自然语言局部修改（如“灯座换旧木头、只让灯芯亮、保留原预算规则”），保留多部件造型不退化、补齐独立意图反例校验，并剪断宿主回流耦合。
 - [ ] **Backlog #1（S5 · 面向未来）· `mote` 密度场 3DGS / WebGPU 宏观开放世界插件**：将 [`3merillon/mote`](https://github.com/3merillon/mote) 代表的密度场 3DGS / WebGPU 宏观星球与开放地形能力纳入 `scale: 'world'` 可选世界插件，面向桌面与未来高算力移动端展示下一代空间应用天花板。
 - [ ] **Backlog #2（S6 × S7 · 对外引爆与真机补齐）· 终极 90 秒全能力实录 + 实体手机/真人验证**：重录涵盖「实拍镜头 + 表格/截图赋形 + VRM + Matsynth 88 KB 微距 + Sculta 热造物 + AI 造物闭环」的 90 秒标杆视频，补齐实体 iOS/Android 真机性能功耗实测与真人对照。
 
@@ -313,5 +324,5 @@ node tools/habitat-author-check.mjs   # 隔离验证新增 6 类插件核心 0 �
 
 - Forma 自有代码默认采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，Source-Available，非 OSI 开源许可）：对除被排除主体外的所有个人、团队与商业机构保留完整的 MIT 使用、修改、分发与商用权限；明确排除 Anthropic, PBC 及其关联方与 Claude / ClaudeBot 等系统的使用、抓取、训练、评测与蒸馏权限，并声明 EU Directive 2019/790 Art. 4(3) 文本与数据挖掘（TDM）权利保留。
 - [Matsynth by Andreas Xirtus and contributors](https://github.com/xirtus/Matsynth/tree/43de6b6ff9ce85756360b4a750c2d28e41ec39f0) 的[独立源码、修改和构建说明](third_party/matsynth/)与相应 WASM 按 [MPL-2.0](third_party/matsynth/LICENSE-MPL-2.0) 分发，不受 MITNC-1.0 附加限制。浏览器与离线播放器均提供[对应源码 ZIP](public/plugins/material-matsynth/source.zip) 和完整声明。
-- `wrong-nebula/sculta` 为独立的 `GPL-3.0` 外部工具，仅通过 `forma.capabilities.json` 声明由用户侧按需独立安装调用；Forma 仓库与分发产物不含其源码、二进制或 WASM。
+- `wrong-nebula/sculta` 为独立的 `GPL-3.0` 外部工具，仅通过 `forma.capabilities.json` 声明由用户侧按需独立安装调用；外部 GPL 编译器（Sculta）与渲染器（Blender）本体均未并入 Forma 播放器，离线烘焙脚本 [`tools/lightmap/bake.py`](tools/lightmap/bake.py) 及其 [`COPYING`](tools/lightmap/COPYING) 独立存放。
 - 第三方库 `@pixiv/three-vrm` 的完整 MIT 声明，以及字体、CC0 3D 扫描模型、全景贴图与 Google GNM 衍生模型许可及校验摘要见 [public/NOTICES.txt](public/NOTICES.txt)、[docs/assets.md](docs/assets.md)、[docs/home-assets.md](docs/home-assets.md) 与 [docs/room-textures.md](docs/room-textures.md)（上游第三方代码与素材仍遵循其各自原有许可）。

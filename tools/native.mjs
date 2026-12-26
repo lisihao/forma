@@ -27,6 +27,7 @@ for (const [src, target] of [
           'native/OptimizeSchema.swift',
           'native/LaneSchema.swift',
           'native/HabitatSchema.swift',
+          'native/ForgeSchema.swift',
         ]
       : [src]
   const fingerprint = createHash('sha256')

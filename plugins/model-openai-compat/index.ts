@@ -59,10 +59,11 @@ const plugin: FormaPlugin = {
           body: JSON.stringify({
             model: settings.model.trim(),
             messages: [
-              { role: 'system', content: instruction },
+              { role: 'system', content: context.output?.instruction ?? instruction },
               { role: 'user', content: prompt },
             ],
             temperature: 0,
+            ...(context.output ? { max_tokens: context.output.maxTokens } : {}),
           }),
           signal,
         })
@@ -122,7 +123,7 @@ const plugin: FormaPlugin = {
         try {
           return JSON.parse(content)
         } catch {
-          throw Error('模型草案不是有效 JSON')
+          throw Object.assign(Error('模型草案不是有效 JSON'), { invalidDraft: true })
         }
       },
     })
