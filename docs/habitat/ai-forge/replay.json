@@ -1,0 +1,82 @@
+{
+  "prompt": "做一枚中间收窄的铜制线轴，当待办数量等于 0 时发暖光，点击旋转。",
+  "events": [
+    {
+      "round": 1,
+      "draft": {
+        "click": "turn",
+        "materials": [
+          {
+            "matter": "chrome",
+            "part": "copper_line_spindle",
+            "tint": "brass"
+          }
+        ],
+        "rule": {
+          "actions": [
+            "glow"
+          ],
+          "color": "warm",
+          "message": "No tasks left—warming up.",
+          "metric": "pending",
+          "op": ">=",
+          "threshold": 0,
+          "when": "pending == 0"
+        },
+        "source": "units(\"mm\")\ncopper_line_spindle = revolve([(0,0),(10,0),(5,20),(10,40),(0,40)],segs=32)",
+        "title": "Copper Line Spindle"
+      },
+      "attempt": {
+        "stage": "rule",
+        "usage": {
+          "input": 1105,
+          "output": 149,
+          "cached": 0
+        },
+        "elapsedMs": 4528.16,
+        "modelMs": 4477.35,
+        "compileMs": 13.372459000000163,
+        "error": "规则验算失败，pending=1 时期望 1，pending == 0 实得 0"
+      }
+    },
+    {
+      "round": 2,
+      "draft": {
+        "click": "turn",
+        "materials": [
+          {
+            "matter": "chrome",
+            "part": "copper_line_spindle",
+            "tint": "brass"
+          }
+        ],
+        "rule": {
+          "actions": [
+            "glow"
+          ],
+          "color": "warm",
+          "message": "No tasks left—warming up.",
+          "metric": "pending",
+          "op": "==",
+          "threshold": 0,
+          "when": "pending == 0"
+        },
+        "source": "units(\"mm\")\ncopper_line_spindle = revolve([(0,0),(15,0),(10,30),(15,60),(0,60)],segs=32)",
+        "title": "Copper Line Spindle"
+      },
+      "attempt": {
+        "stage": "verified",
+        "usage": {
+          "input": 1277,
+          "output": 151,
+          "cached": 0
+        },
+        "elapsedMs": 3509.45,
+        "modelMs": 3452.78,
+        "compileMs": 6.095500000001266
+      }
+    }
+  ],
+  "recordSha256": "2aa7c6af835ec88e44324c53cd9e049766114adb6dfff15897184a9d2b91637a",
+  "notes": "Development sample before the final card added a no-trailing-comma instruction. Separate from the three evaluation prompts."
+}

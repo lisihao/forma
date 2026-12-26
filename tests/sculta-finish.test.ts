@@ -176,3 +176,20 @@ test('glow changes materials on demand and restores their original emissive valu
   object.setGlow('blue')
   assert.equal(requests, 2)
 })
+
+test('explicit emitters isolate the light even when casing and lens share a PBR recipe', () => {
+  const object = buildObject({ signal: new AbortController().signal, request() {} }, asset(), [
+    { part: 'brass_shell', matter: 'porcelain', tint: 'natural' },
+    { part: 'brass_trim', matter: 'porcelain', tint: 'natural', emitter: true },
+  ])
+  const [shell, light] = object.group.children as THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.MeshPhysicalMaterial
+  >[]
+  object.setGlow('amber')
+  assert.equal(shell.material.emissive.getHex(), 0)
+  assert.equal(light.material.emissive.getHex(), 0xffa126)
+  object.setGlow(null)
+  assert.equal(light.material.emissive.getHex(), 0)
+  object.dispose()
+})

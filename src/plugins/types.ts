@@ -1,6 +1,6 @@
 import type * as THREE from 'three'
 import type { ZodType } from 'zod'
-import type { HabitatSpec, HabitatView } from '../composer/habitat'
+import type { HabitatMeasure, HabitatSpec, HabitatView } from '../composer/habitat'
 import type { TableInferenceOptions } from '../composer/table-inference'
 import type { EnvironmentFrame } from '../spatial/environment'
 import type { Rest } from '../spatial/desktop-items'
@@ -50,6 +50,8 @@ export type WidgetSelection<T> = { id: string; config: T } | undefined
 export type WidgetEditorContext<T> = {
   root: HTMLElement
   signal: AbortSignal
+  /** Labels only. An editor does not need a copy of the ledger to plan a binding. */
+  measure?(): HabitatMeasure
   /** Adopt exactly one validated edit. null removes the selected instance. */
   commit(config: T | null): void
   frame(): void
@@ -67,6 +69,8 @@ export type WidgetExtension<T = unknown> = Extension &
     }): Disposable
     hint?: string
     summary?(config: T): string
+    /** Optional, read-only guide text for the current workspace projection. */
+    guide?(config: T, facts: Readonly<HabitatView['facts']>): string | undefined
     mount(ctx: WidgetContext): WidgetInstance<T>
     render2d?(ctx: WidgetPanelContext): Instance<WidgetState<T>>
     actions?: Readonly<Record<string, (config: T, now: number) => T>>

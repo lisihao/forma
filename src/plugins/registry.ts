@@ -58,6 +58,7 @@ const contracts = {
     editor: callable.optional(),
     hint: label.optional(),
     summary: callable.optional(),
+    guide: callable.optional(),
     actions: z.record(extensionId, callable).optional(),
     bindings: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/), callable).optional(),
   }),

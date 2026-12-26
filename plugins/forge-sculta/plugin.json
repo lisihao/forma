@@ -3,5 +3,5 @@
   "apiVersion": 1,
   "version": "1.0.0",
   "title": "Sculta 造物",
-  "description": "核对四视图和命名部件，确认后将作品放上桌。装配本机 Sculta 后可现场改写造型。"
+  "description": "用本机 Sculta 和规划模型创作物件。核对四视图、材质与联动规则后放上桌，也可离线回放。"
 }

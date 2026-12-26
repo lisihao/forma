@@ -587,7 +587,10 @@ try {
   const subset = Object.keys(files).filter((k) => k.startsWith(dir))
   assert.deepEqual(
     subset.sort(),
-    [pot, pavilion].flatMap((id) => ['.glb', '.json', '.quad.png'].map((s) => dir + id + s)).sort(),
+    [
+      dir + 'apple-spindle.json',
+      ...[pot, pavilion].flatMap((id) => ['.glb', '.json', '.quad.png'].map((s) => dir + id + s)),
+    ].sort(),
   )
   const executableAssets = Object.keys(files).filter((k) =>
     /\.(?:wasm(?:\.gzip)?|zip|tar(?:\.gz)?|exe|dylib|so|dll)$/i.test(k),

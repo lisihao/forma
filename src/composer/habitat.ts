@@ -396,9 +396,27 @@ export function readHabitat(app: ApplicationView) {
     harvest: environment.fruitCount ? '树上亮起了 ' + environment.fruitCount + ' 颗柿子。' : '',
   }
   const guide = app.characters[0]
-  const line = guide.currentLine.replace(/\{(\w+)\}/g, (token, k) =>
+  let line: string = guide.currentLine.replace(/\{(\w+)\}/g, (token, k) =>
     Object.hasOwn(values, k) ? String(values[k]) : token,
   )
+  // A widget can speak for this revision without writing into the character
+  // script. No stale line survives undo, disablement or a portal switch.
+  for (const item of spec.widgets ?? []) {
+    if (!plugins.widgets.get(item.type)?.guide) continue
+    try {
+      const note: unknown = plugins.widgets.invoke(
+        item.type,
+        (widget) => widget.guide?.(widgetConfig(item), { ...facts }),
+        'guide',
+      )
+      if (typeof note === 'string' && note.trim() && note.length <= 120) {
+        line = note
+        break
+      }
+    } catch {
+      // The registry records faults. Other widgets and the host can still speak.
+    }
+  }
   return {
     spec,
     ledger,

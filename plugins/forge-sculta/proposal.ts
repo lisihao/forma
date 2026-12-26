@@ -28,6 +28,7 @@ const binding = z.strictObject({
   part: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/),
   matter: z.enum(materials),
   tint: z.enum(['natural', 'brass', 'copper', 'ebony', 'ivory']),
+  emitter: z.boolean().optional(),
 })
 export const forgeProposal = z.strictObject({
   title: label(40),
@@ -45,6 +46,8 @@ export const forgeProposal = z.strictObject({
   click: z.enum(['turn', 'lift', 'tilt', 'glow']),
 })
 export type ForgeProposal = z.infer<typeof forgeProposal>
+export const ruleRepair = forgeProposal.pick({ rule: true })
+export const geometryRepair = forgeProposal.pick({ source: true, materials: true })
 export type ForgeRule = ForgeProposal['rule']
 export type ForgeFacts = Readonly<Record<ForgeRule['metric'], number>>
 
@@ -122,6 +125,7 @@ export const usageSchema = z
 export const attemptSchema = z
   .strictObject({
     stage: z.enum(['model', 'draft', 'geometry', 'materials', 'rule', 'preview', 'budget', 'verified']),
+    repair: z.enum(['rule', 'geometry', 'assembly']).optional(),
     usage: usageSchema.nullable(),
     elapsedMs: duration,
     modelMs: duration,

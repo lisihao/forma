@@ -5,11 +5,8 @@ import { contactFalloff } from '../../src/spatial/daylight'
 import { bindFinish, type FinishOptions } from '../material-matsynth/finish'
 import { materials as matters, type Matter } from '../material-matsynth/kernel'
 
-export type PartFinish = {
-  part: string
-  matter: Matter
-  tint: 'natural' | 'brass' | 'copper' | 'ebony' | 'ivory'
-}
+import type { ForgeProposal } from './proposal'
+export type PartFinish = ForgeProposal['materials'][number]
 
 const tintColors: Record<PartFinish['tint'], number> = {
   natural: 0xffffff,
@@ -217,6 +214,7 @@ export function buildObject(
   bindings?: readonly PartFinish[],
 ) {
   let selected: Map<string, Finish> | undefined
+  const emitters = new Set(bindings?.filter((b) => b.emitter).map((b) => b.part))
   if (bindings !== undefined) {
     const names = new Set(asset.parts.map((part) => part.name))
     if (names.size !== asset.parts.length) throw Error('Duplicate Sculta part name')
@@ -228,7 +226,7 @@ export function buildObject(
       if (!matters.includes(binding.matter)) throw Error('Unknown Matsynth matter: ' + binding.matter)
       if (!Object.hasOwn(tintColors, binding.tint))
         throw Error('Unknown Sculta finish tint: ' + binding.tint)
-      const key = `${binding.matter}/${binding.tint}`
+      const key = `${binding.matter}/${binding.tint}/${emitters.has(binding.part)}`
       let finish = shared.get(key)
       if (!finish) shared.set(key, (finish = explicitFinish(binding)))
       selected.set(binding.part, finish)
@@ -261,7 +259,7 @@ export function buildObject(
         emission.material.emissiveIntensity = emission.intensity
       } else {
         emission.material.emissive.setHex(glowColors[color])
-        emission.material.emissiveIntensity = 0.45
+        emission.material.emissiveIntensity = emitters.size ? 1.25 : 0.32
       }
     }
     ctx.request()
@@ -291,11 +289,12 @@ export function buildObject(
         })
         material.name = finish.label
         materials.set(finish, material)
-        emissions.push({
-          material,
-          color: material.emissive.clone(),
-          intensity: material.emissiveIntensity,
-        })
+        if (!emitters.size || emitters.has(part.name))
+          emissions.push({
+            material,
+            color: material.emissive.clone(),
+            intensity: material.emissiveIntensity,
+          })
         const options: FinishOptions = {
           color: finish.color,
           metalness: finish.metalness,

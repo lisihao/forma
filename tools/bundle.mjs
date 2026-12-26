@@ -356,7 +356,7 @@ try {
         .map((name) => 'src/plugins/' + name),
       'plugins/index.ts',
       'plugins/index.css',
-      ...['artifact.ts', 'editor.ts', 'editor.css', 'finish.ts', 'setup.ts', 'proposal.ts', 'prompt.ts'].map(
+      ...['artifact.ts', 'editor.ts', 'editor.css', 'finish.ts', 'setup.ts', 'proposal.ts', 'prompt.ts', 'ai-panel.ts'].map(
         (file) => 'plugins/forge-sculta/' + file,
       ),
       'plugins/world-night-atelier/finishes.ts',
