@@ -168,7 +168,12 @@ export class TableScene {
     return this.cache.prepare(w, signal)
   }
   async start(signal?: AbortSignal) {
-    const [, set] = await Promise.all([this.painter.start(), this.prepare(this.place.current, signal)])
+    // Boot the lightweight WASM worker pool before queuing 20+ large scene assets
+    // so remote CDN/proxy connection pools never starve the worker startup timeout.
+    await this.painter.start()
+    signal?.throwIfAborted()
+    if (this.closed) return
+    const set = await this.prepare(this.place.current, signal)
     signal?.throwIfAborted()
     if (this.closed) return
     this.activate(set)
