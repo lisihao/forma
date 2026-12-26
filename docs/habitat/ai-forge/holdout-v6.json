@@ -1,0 +1,14 @@
+[
+  {
+    "prompt": "做一座尖顶枫木纪念塔，待办超过 3 项时升起，点击旋转。",
+    "metric": "pending", "op": ">", "threshold": 3, "actions": ["lift"], "click": "turn"
+  },
+  {
+    "prompt": "造一枚有环形提手的青铜铃，超支额大于 0 元时亮琥珀光并让管家说「请核对预算」，点击旋转。",
+    "metric": "over", "op": ">", "threshold": 0, "actions": ["glow"], "color": "amber", "message": "请核对预算", "click": "turn"
+  },
+  {
+    "prompt": "造一个敞口白瓷花器，结余低于 2000 元就倾斜，点击亮灯。",
+    "metric": "surplus", "op": "<", "threshold": 2000, "actions": ["tilt"], "click": "glow"
+  }
+]

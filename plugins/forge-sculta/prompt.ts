@@ -17,6 +17,7 @@ const shape =
 export function forgePrompt(
   input: GenerateRequest,
   repair?: {
+    round: number
     draft: unknown
     error: string
     scope?: 'rule' | 'geometry' | 'materials' | 'assembly'
@@ -37,7 +38,7 @@ Rule: write one comparison in when, e.g. "completed >= 3". Repeat the SAME varia
   if (repair?.scope === 'materials') {
     return [
       request,
-      'Matsynth 核对失败：' + repair.error.slice(0, 1600),
+      'Matsynth 核对失败：' + repair.error,
       '请为下列每个实际部件指定一种材质和色调，part 复制原名：' + JSON.stringify(repair.parts),
     ].join('\n')
   }
@@ -51,11 +52,32 @@ Rule: write one comparison in when, e.g. "completed >= 3". Repeat the SAME varia
     ].join('\n')
   }
   if (repair?.scope === 'assembly' || repair?.scope === 'geometry') {
+    // On the first repair the model can refer to its own rejected statement
+    // and choose a different primitive. Only the last repair narrows the
+    // grammar to a single profile with independently chosen radii.
+    const draft = repair.draft
+    const source =
+      draft && typeof draft === 'object' && 'source' in draft && typeof draft.source === 'string'
+        ? draft.source
+        : ''
+    const redraw =
+      repair.round === 1
+        ? [
+            'Rejected code: ' + JSON.stringify(source).slice(0, 550),
+            'Redraw it as ONE solid that matches the request. In line write exactly one complete assignment with an English name and literal numbers. No material, semicolon, trailing comma or comments. Choose the closest shape and invent dimensions. Valid syntax:',
+            'block = box(30,22,6)',
+            'ball = sphere(12)',
+            'rod = cyl(8,25)',
+            'turned = revolve([(0,0),(18,0),(14,26),(6,32),(0,32)],segs=32)',
+          ]
+        : [
+            '只写一个完整旋转体，包含整个物件轮廓。line 只填写一行以英文名开头的 Sculta-Pipe 赋值语句。括号后立刻结束，绝无 .paint、材质、逗号或后缀。语法为 name = revolve([(0,0),(a,0),(b,h),(c,H),(0,H)],segs=32) ，用实际数字替换变量，轮廓自行设计。',
+          ]
     return [
       context,
       'Previous output rejected. Exact host diagnostics (not design inputs):',
-      JSON.stringify(repair.error.slice(0, 1800)),
-      '只写一个完整旋转体，包含整个物件轮廓。line 只填写一行以英文名开头的 Sculta-Pipe 赋值语句。括号后立刻结束，绝无 .paint、材质、逗号或后缀。语法为 name = revolve([(0,0),(R,0),(r,h),(R,H),(0,H)],segs=32) ，用实际数字替换变量，轮廓自行设计。',
+      JSON.stringify(repair.error),
+      ...redraw,
       request,
     ].join('\n')
   }
@@ -63,7 +85,7 @@ Rule: write one comparison in when, e.g. "completed >= 3". Repeat the SAME varia
     ? '\n上一轮草案 ' +
       JSON.stringify(repair.draft ?? null).slice(0, 3500) +
       '\n宿主拒绝原因 ' +
-      JSON.stringify(repair.error.slice(0, 1800)) +
+      JSON.stringify(repair.error) +
       '\n请修正上述错误，保留用户要求，重新输出完整草案。'
     : ''
   return [card, context, previous, request].filter(Boolean).join('\n')

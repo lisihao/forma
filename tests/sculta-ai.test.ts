@@ -367,3 +367,33 @@ test('a malformed part list preserves only a complete and independently verified
     assert.equal(result.app.click, proposal.click)
   }
 })
+
+test('geometry repairs keep the actual diagnostic and give the model its rejected source', async () => {
+  const diagnostic = 'PART_INTERSECTION ' + 'edge '.repeat(410) + 'at joint 37'
+  const revision = { source, materials: proposal.materials }
+  const calls: string[] = []
+  const result = await generateSculta(
+    { provider: 'device', workspace, prompt: '设计独立的几何造型' },
+    {
+      async device(text, _signal, account, _schema, scope) {
+        calls.push(text)
+        account({ input: 1000, output: 100 })
+        if (!scope) return { ...proposal, source: 'faulty_design = box(1,2,3)' }
+        assert.equal(scope, 'geometry')
+        return calls.length === 2 ? { ...revision, source: 'second' } : revision
+      },
+      async compile(source) {
+        if (source.startsWith('faulty')) throw Object.assign(Error(diagnostic), { status: 422 })
+        return compile(source)
+      },
+    },
+  )
+  assert.ok(result.ok)
+  assert.equal(calls.length, 3)
+  assert.ok(calls[1].includes(JSON.stringify(diagnostic)))
+  assert.ok(calls[1].includes('faulty_design = box(1,2,3)'))
+  assert.ok(!calls[2].includes('faulty_design'))
+  assert.ok(calls[2].includes('non-manifold'))
+  assert.ok(calls.every((text) => text.includes('设计独立的几何造型')))
+  assert.equal(result.app.receipt.attempts[0].error, diagnostic)
+})

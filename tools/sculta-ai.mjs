@@ -197,6 +197,7 @@ export async function generateSculta(
       }
       previous = repairable
         ? {
+            round: round + 1,
             draft: rawDraft,
             error: message,
             scope: nextScope,

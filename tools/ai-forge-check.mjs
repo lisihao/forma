@@ -726,12 +726,19 @@ async function onDevice(target) {
         if (spec.click !== result.app.click) mismatches.push('click')
         if ([...spec.actions].sort().join() !== [...rule.actions].sort().join())
           mismatches.push('actions')
-        if (!before.object.active || after.object.active) mismatches.push('trigger')
+        const [[from, initialTrigger], [to, finalTrigger]] = spec.observations
+        assert.equal(before.facts[spec.metric], from)
+        assert.equal(after.facts[spec.metric], to)
+        assert.notEqual(initialTrigger, finalTrigger)
+        if (before.object.active !== initialTrigger || after.object.active !== finalTrigger)
+          mismatches.push('trigger')
         for (const effect of spec.actions) {
           const key = effect === 'spin' ? 'yaw' : effect
           if (before.object[key] === after.object[key]) mismatches.push('observed ' + effect)
         }
-        if (spec.message && before.line !== spec.message) mismatches.push('observed guide')
+        const [on, off] = initialTrigger ? [before, after] : [after, before]
+        if (spec.message && (on.line !== spec.message || off.line === spec.message))
+          mismatches.push('observed guide')
         await p.click('#undo')
         assert.equal((await settled(p)).workspace, before.workspace)
         return {
@@ -746,7 +753,7 @@ async function onDevice(target) {
             after: after.object,
             from: before.facts[spec.metric],
             to: after.facts[spec.metric],
-            guide: before.line,
+            guide: [before.line, after.line],
           },
           expected: spec,
           mismatches,
