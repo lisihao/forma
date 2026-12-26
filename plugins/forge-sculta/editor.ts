@@ -195,7 +195,9 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
                 ? (state.phase === 'review' && state.action === 'replay'
                     ? 'Apple 真机实录回放，未请求模型。'
                     : '') +
-                  (installed ? '已随当前空间的数据联动。' : '请核对造型、材质和规则后再确认。')
+                  (installed
+                    ? '已随当前空间的数据联动。'
+                    : '请对照原话核对造型、材质、触发条件和点击动作。')
                 : installed
                   ? '点击桌上作品，每次转动 45°。'
                   : '请核对四视图，确认后再放上桌。'

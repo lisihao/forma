@@ -76,6 +76,9 @@ jobs:
       - name: Replay the static forge and offline exports with Chrome
         run: npm run test:habitat:sculta -- --ci
 
+      - name: Verify the recorded AI object, Workspace rules and offline interaction without Sculta
+        run: npm run test:habitat:ai-forge -- --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

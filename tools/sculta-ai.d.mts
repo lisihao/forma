@@ -10,6 +10,13 @@ export function generateSculta(
   options?: {
     signal?: AbortSignal
     compile?: typeof forgeSculta
+    device?(
+      text: string,
+      signal: AbortSignal,
+      account: (value: { input: number; output: number }) => void,
+      usageSchema: unknown,
+      repair?: string,
+    ): Promise<unknown>
     observe?(value: { round: number; draft: unknown; attempt: ForgeReceipt['attempts'][number] }): void
   },
 ): Promise<Generation>

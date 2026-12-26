@@ -25,6 +25,10 @@ export const composer = `
   </div>`
 
 const actions = { lift: '升起', tilt: '倾斜', spin: '转动', glow: '亮灯', turn: '旋转 45°' }
+// Page-local, scoped to this plugin registration. Never retain a key, and
+// never serialize an endpoint to a project, storage, receipt or export.
+type Endpoint = { baseUrl: string; model: string; timeoutMs: string }
+const recent = new WeakMap<Library, Endpoint[]>()
 const color = { amber: '琥珀光', warm: '暖光', mint: '薄荷绿光', blue: '蓝光' }
 const step = {
   model: '模型调用',
@@ -48,10 +52,12 @@ export function showRule(root: HTMLElement, app?: ForgeApp, labels?: HabitatMeas
   root.replaceChildren()
   if (!app) return
   const { rule } = app
-  const effects = rule.actions.map((a) => (a === 'glow' ? color[rule.color] : actions[a])).join('、')
+  const effects = rule.actions
+    .map((a) => (a === 'glow' ? '亮起' + color[rule.color] : actions[a]))
+    .join('、')
   const title = element('div', '')
   title.className = 'forge-title'
-  title.append(element('strong', '3 组验算通过'), element('span', '点击' + actions[app.click]))
+  title.append(element('strong', '公式通过 3 组验算'), element('span', '点击时' + actions[app.click]))
   const formula = element('p', '')
   const metric = {
     spent: labels?.amount ?? '支出',
@@ -62,8 +68,11 @@ export function showRule(root: HTMLElement, app?: ForgeApp, labels?: HabitatMeas
   }[rule.metric]
   const comparison = { '>': '大于', '<': '小于', '>=': '至少', '<=': '至多', '==': '等于' }[rule.op]
   const unit = ['pending', 'completed'].includes(rule.metric) ? '项' : (labels?.unit ?? '')
+  const threshold = ['¥', '$', '€', '£'].includes(unit)
+    ? unit + rule.threshold
+    : rule.threshold + ' ' + unit
   formula.append(
-    metric + comparison + ' ' + rule.threshold + ' ' + unit + ' 时' + effects + '　',
+    metric + comparison + ' ' + threshold + ' 时' + effects + '　',
     element('code', rule.when),
   )
   const cases = element('div', '')
@@ -110,9 +119,11 @@ export function showBill(root: HTMLElement, receipt?: ForgeReceipt) {
           ? '仅重写规则。'
           : a.repair === 'geometry'
             ? '仅重写造型和材质。'
-            : a.repair === 'assembly'
-              ? '重新设计装配和规则。'
-              : '') +
+            : a.repair === 'materials'
+              ? '仅重写材质。'
+              : a.repair === 'assembly'
+                ? '重新设计装配和规则。'
+                : '') +
           '模型 ' +
           duration(a.modelMs) +
           (a.compileMs !== undefined ? '，严格编译 ' + duration(a.compileMs) : ''),
@@ -140,11 +151,23 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
   // The live client owns the selected model lifetime. Inference itself uses
   // the same S0 provider on loopback so a local server never needs browser CORS.
   const providers = plugins.models.list().filter((m) => m.id === 'device' || m.id === 'openai-compat')
-  for (const provider of providers) model.add(new Option(provider.title, provider.id))
+  function choices() {
+    model.replaceChildren()
+    for (const provider of providers) model.add(new Option(provider.title, provider.id))
+    if (providers.some((p) => p.id === 'openai-compat')) {
+      for (const [i, entry] of (recent.get(library) ?? []).entries())
+        model.add(new Option(entry.model + ' / ' + new URL(entry.baseUrl).host, 'recent-' + i))
+    }
+  }
+  choices()
+  const preset = () =>
+    model.value.startsWith('recent-') ? recent.get(library)?.[Number(model.value.slice(7))] : undefined
   function configure() {
+    for (const field of fields.values()) field.value = ''
     fields.clear()
     settings.replaceChildren()
-    const provider = providers.find((p) => p.id === model.value)
+    const entry = preset()
+    const provider = providers.find((p) => p.id === (entry ? 'openai-compat' : model.value))
     connection.hidden = !provider?.settings?.length
     connection.open = !connection.hidden
     for (const field of provider?.settings ?? []) {
@@ -156,6 +179,8 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
       input.spellcheck = false
       input.placeholder = field.placeholder ?? ''
       input.dataset.setting = field.key
+      if (entry && Object.hasOwn(entry, field.key) && !field.secret)
+        input.value = entry[field.key as keyof Endpoint]
       fields.set(field.key, input)
       label.append(input)
       settings.append(label)
@@ -174,7 +199,7 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
     const { unit, amount, surplus, over, tasks } = labels
     const request = generateRequest.safeParse({
       prompt: prompt.value.trim().replace(/[\r\n]+/g, ' '),
-      provider: model.value,
+      provider: preset() ? 'openai-compat' : model.value,
       workspace: { unit, amount, surplus, over, tasks },
       ...(fields.size
         ? { settings: Object.fromEntries([...fields].map(([k, v]) => [k, v.value.trim()])) }
@@ -219,7 +244,22 @@ export function aiPanel(ctx: WidgetEditorContext<Config>, library: Library) {
       (payload.provider === 'openai-compat' && receipt.model !== payload.settings.model)
     )
       throw Error('造物回执与原请求不符')
-    return accept(result)
+    const review = await accept(result)
+    signal.throwIfAborted()
+    if (payload.provider === 'openai-compat') {
+      const { baseUrl, model: name, timeoutMs = '' } = payload.settings
+      const old = recent.get(library) ?? []
+      recent.set(
+        library,
+        [
+          { baseUrl, model: name, timeoutMs },
+          ...old.filter((x) => x.baseUrl !== baseUrl || x.model !== name),
+        ].slice(0, 4),
+      )
+      choices()
+      model.value = 'recent-0'
+    }
+    return review
   }
   async function accept(result: ReturnType<typeof generated.parse>) {
     if (!result.ok) throw Object.assign(Error(result.error), { receipt: result.receipt })

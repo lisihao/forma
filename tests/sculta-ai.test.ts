@@ -257,3 +257,113 @@ test('no offline rule channel, cancelled turn or foreign browser can start a gen
     server.close()
   }
 })
+
+test('Apple repairs are strict projections of model output, never host-authored rules or replacement data', async () => {
+  for (const [scope, first, fix, expected] of [
+    [
+      'geometry',
+      { ...proposal, source: 'broken' },
+      { source, materials: proposal.materials },
+      'non-manifold',
+    ],
+    [
+      'materials',
+      { ...proposal, materials: proposal.materials.slice(1) },
+      { materials: proposal.materials },
+      'brass_boiler',
+    ],
+    [
+      'rule',
+      { ...proposal, rule: { ...proposal.rule, when: 'over >= 0' } },
+      { rule: proposal.rule },
+      '规则验算失败',
+    ],
+    [
+      'assembly',
+      { ...proposal, source: 'broken', rule: { ...proposal.rule, when: 'over >= 0' } },
+      proposal,
+      '规则验算失败',
+    ],
+  ] as const) {
+    const attempts: string[] = []
+    let compiles = 0
+    const value = await generateSculta(
+      { provider: 'device', prompt: '动手做一件试品', workspace },
+      {
+        async device(text, signal, account, _usage, repair) {
+          signal.throwIfAborted()
+          attempts.push(repair ?? 'initial')
+          account({ input: 55, output: 30 })
+          if (!repair) return first
+          assert.ok(text.includes(expected))
+          if (repair === 'assembly') assert.ok(text.includes('non-manifold'))
+          return fix
+        },
+        compile: async (text) => {
+          compiles++
+          return compile(text)
+        },
+      },
+    )
+    assert.ok(value.ok, scope)
+    assert.equal(compiles, 2)
+    assert.deepEqual(attempts, ['initial', scope])
+    assert.deepEqual(value.app.rule, proposal.rule)
+    assert.deepEqual(value.app.materials, proposal.materials)
+    assert.equal(value.app.receipt.attempts.at(-1)?.repair, scope)
+  }
+  const badRule = { ...proposal.rule, when: 'over >= 0' }
+  const value = await generateSculta(
+    { provider: 'device', workspace, prompt: '不允许越权修复' },
+    {
+      compile,
+      device: async (_txt, _signal, _account, _usage, scope) =>
+        scope ? { rule: proposal.rule, source: 'tamper' } : { ...proposal, rule: badRule },
+    },
+  )
+  assert.ok(!value.ok)
+  assert.deepEqual(
+    value.receipt.attempts.map((a) => a.stage),
+    ['rule', 'draft', 'draft'],
+  )
+})
+
+test('a malformed part list preserves only a complete and independently verified interaction', async () => {
+  const broken = {
+    ...proposal,
+    source: 'bad first design',
+    materials: [proposal.materials[0], proposal.materials[0]],
+  }
+  for (const [first, scope] of [
+    [broken, 'geometry'],
+    [{ ...broken, rule: { ...broken.rule, when: 'invented > 2' } }, 'assembly'],
+    [{ ...broken, click: 'launch' }, 'assembly'],
+    [{ ...broken, hiddenAction: true }, 'assembly'],
+  ] as const) {
+    const calls: string[] = []
+    let compiled = 0
+    const result = await generateSculta(
+      { provider: 'device', workspace, prompt: '按核对过的交互制作' },
+      {
+        async device(_text, _signal, account, _schema, repair) {
+          calls.push(repair ?? 'draft')
+          account({ input: 64, output: 22 })
+          if (!repair) return first
+          return repair === 'geometry'
+            ? { source, materials: proposal.materials }
+            : { ...proposal, title: '重新提案' }
+        },
+        compile: async (code) => {
+          compiled++
+          return compile(code)
+        },
+      },
+    )
+    assert.ok(result.ok)
+    assert.deepEqual(calls, ['draft', scope])
+    assert.equal(compiled, 1)
+    assert.equal(result.app.title, scope === 'geometry' ? proposal.title : '重新提案')
+    assert.deepEqual(result.app.rule, proposal.rule)
+    assert.equal(result.app.click, proposal.click)
+  }
+})

@@ -13,6 +13,7 @@ struct Candidate: Decodable, Encodable {
 struct Input: Decodable {
   let mode: String
   let prompt: String?
+  let repair: String?
   let left: Double?
   let right: Double?
   let variables: [Variable]?
@@ -91,8 +92,13 @@ func output(_ value: [String: Any]) {
       let instructions: String
       let request: String
       if selectedMode == "forge" {
-        schema = try ForgeSchema.make()
-        instructions = ForgeSchema.instructions
+        schema = try ForgeSchema.make(repair: input.repair)
+        switch input.repair {
+        case "rule": instructions = ForgeSchema.ruleInstructions
+        case "materials": instructions = "只重写材质清单，严格匹配所有导出部件名，每个部件恰好一行。"
+        case "geometry": instructions = "只重写造型与材质。独立设计轮廓，写一行完整的 Sculta-Pipe 赋值语句，材质放在同一行的数据栏中。"
+        default: instructions = ForgeSchema.instructions
+        }
         request = prompt
       } else if selectedMode == "environment" {
         schema = try HabitatSchema.make()
@@ -227,7 +233,7 @@ func output(_ value: [String: Any]) {
         "cached": (usage?["cached"] ?? 0) + response.usage.input.cachedTokenCount,
       ]
       if selectedMode == "forge" {
-        let draft = try ForgeSchema.proposal(response.content.jsonString)
+        let draft = try ForgeSchema.proposal(response.content.jsonString, repair: input.repair)
         output(["available": true, "forge": draft, "usage": usage!])
         return
       }

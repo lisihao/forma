@@ -22,9 +22,9 @@ function runtime() {
     tsImport('../plugins/forge-sculta/artifact.ts', import.meta.url),
   ]).then((parts) => Object.assign({}, ...parts)))
 }
-function apple(prompt, signal, account, usageSchema) {
+function apple(prompt, signal, account, usageSchema, repair) {
   return new Promise((resolve, reject) => {
-    const body = JSON.stringify({ mode: 'forge', prompt })
+    const body = JSON.stringify({ mode: 'forge', prompt, repair })
     if (Buffer.byteLength(body) > 24 * 1024) return reject(Error('Apple 模型输入过长'))
     const child = execFile(
       planner,
@@ -86,7 +86,7 @@ function checkAssembly({ parts, lint }) {
 
 export async function generateSculta(
   raw,
-  { signal = new AbortController().signal, compile = forgeSculta, observe } = {},
+  { signal = new AbortController().signal, compile = forgeSculta, device = apple, observe } = {},
 ) {
   const api = await runtime()
   const request = api.generateRequest.safeParse(raw)
@@ -115,18 +115,19 @@ export async function generateSculta(
     const reserve = Buffer.byteLength(prompt + instruction) + limit.output + 1024
     if (spent + reserve > limit.total) break
     const at = clock()
-    const attempt = { stage: 'model', usage: null, modelMs: 0 }
+    const scope = previous?.scope
+    const attempt = { stage: 'model', usage: null, modelMs: 0, ...(scope ? { repair: scope } : {}) }
     const account = (usage) => {
       attempt.usage = usage
     }
-    let rawDraft, verified, message
+    let rawDraft, verified, message, proposal, parts
     try {
       try {
         rawDraft = await api.planWithModel(input.provider, prompt, signal, {
           settings,
           output: { instruction, maxTokens: limit.output },
           usage: account,
-          device: (text, lifetime) => apple(text, lifetime, account, api.usageSchema),
+          device: (text, lifetime) => device(text, lifetime, account, api.usageSchema, scope),
         })
       } finally {
         attempt.modelMs = elapsed(at)
@@ -139,14 +140,24 @@ export async function generateSculta(
       }
       signal.throwIfAborted()
       attempt.stage = 'draft'
-      const proposal = api.forgeProposal.parse(rawDraft)
+      // Replace only failed sections with model output. Never calculate a
+      // formula, fill a missing field or alter any line of model code here.
+      const section = {
+        rule: api.ruleRepair,
+        geometry: api.geometryRepair,
+        materials: api.finishRepair,
+      }[scope]
+      proposal = api.forgeProposal.parse(
+        section ? { ...previous.proposal, ...section.parse(rawDraft) } : rawDraft,
+      )
       attempt.stage = 'geometry'
       const native = await compile(proposal.source, { signal })
       signal.throwIfAborted()
       attempt.compileMs = native.compileMs
       checkAssembly(native)
       attempt.stage = 'materials'
-      api.checkBindings(proposal.materials, native.parts)
+      parts = native.parts
+      api.checkBindings(proposal.materials, parts)
       attempt.stage = 'rule'
       const { checks } = api.verifyRule(proposal.rule)
       attempt.stage = 'preview'
@@ -161,11 +172,38 @@ export async function generateSculta(
       // Network errors, unknown delivery, busy workers and missing tools stop.
       if (attempt.stage === 'model' && error?.invalidDraft) attempt.stage = 'draft'
       message = errorText(error)
+      let validRule = false
+      if (proposal && ['geometry', 'materials'].includes(attempt.stage)) {
+        try {
+          api.verifyRule(proposal.rule)
+          validRule = true
+        } catch (e) {
+          message = (errorText(e) + '\n' + message).slice(0, 4096)
+        }
+      }
       attempt.error = message
       const repairable =
         ['draft', 'materials', 'rule', 'preview'].includes(attempt.stage) ||
         (attempt.stage === 'geometry' && (error.status === 422 || !error.status))
-      previous = repairable ? { draft: rawDraft, error: message } : undefined
+      let nextScope
+      if (input.provider === 'device') {
+        if (attempt.stage === 'rule') nextScope = 'rule'
+        if (attempt.stage === 'geometry' || attempt.stage === 'materials')
+          nextScope = validRule ? attempt.stage : 'assembly'
+        if (attempt.stage === 'draft') {
+          if (!scope) proposal = api.verifiedInteraction(rawDraft)
+          nextScope = scope ?? (proposal ? 'geometry' : 'assembly')
+        }
+      }
+      previous = repairable
+        ? {
+            draft: rawDraft,
+            error: message,
+            scope: nextScope,
+            proposal: proposal ?? previous?.proposal,
+            parts: parts ?? previous?.parts,
+          }
+        : undefined
     }
     attempt.elapsedMs = elapsed(at)
     attempts.push(api.attemptSchema.parse(attempt))

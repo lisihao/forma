@@ -25,7 +25,9 @@ const rule = z.strictObject({
     .regex(/^[^\x00-\x1f\x7f]*$/),
 })
 const binding = z.strictObject({
-  part: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/),
+  part: z
+    .string()
+    .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/, '每个部件必须有唯一的英文标识符，不能用中文或省略赋值'),
   matter: z.enum(materials),
   tint: z.enum(['natural', 'brass', 'copper', 'ebony', 'ivory']),
   emitter: z.boolean().optional(),
@@ -48,6 +50,21 @@ export const forgeProposal = z.strictObject({
 export type ForgeProposal = z.infer<typeof forgeProposal>
 export const ruleRepair = forgeProposal.pick({ rule: true })
 export const geometryRepair = forgeProposal.pick({ source: true, materials: true })
+export const finishRepair = forgeProposal.pick({ materials: true })
+// Keep only validated intent fields when the model misspells a part name
+// or duplicates a row. No geometry is accepted from this partial parse.
+const interaction = forgeProposal.extend({ source: z.unknown(), materials: z.unknown() })
+export function verifiedInteraction(value: unknown) {
+  const result = interaction.safeParse(value)
+  if (!result.success) return
+  const { title, rule, click } = result.data
+  try {
+    verifyRule(rule)
+    return { title, rule, click }
+  } catch {
+    return
+  }
+}
 export type ForgeRule = ForgeProposal['rule']
 export type ForgeFacts = Readonly<Record<ForgeRule['metric'], number>>
 
@@ -125,7 +142,7 @@ export const usageSchema = z
 export const attemptSchema = z
   .strictObject({
     stage: z.enum(['model', 'draft', 'geometry', 'materials', 'rule', 'preview', 'budget', 'verified']),
-    repair: z.enum(['rule', 'geometry', 'assembly']).optional(),
+    repair: z.enum(['rule', 'geometry', 'materials', 'assembly']).optional(),
     usage: usageSchema.nullable(),
     elapsedMs: duration,
     modelMs: duration,
