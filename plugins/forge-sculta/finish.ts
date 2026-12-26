@@ -3,7 +3,34 @@ import type { MountContext } from '../../src/plugins/types'
 import type { GlbAsset, GlbPrimitive } from '../../src/spatial/glb'
 import { contactFalloff } from '../../src/spatial/daylight'
 import { bindFinish, type FinishOptions } from '../material-matsynth/finish'
-import type { Matter } from '../material-matsynth/kernel'
+import { materials as matters, type Matter } from '../material-matsynth/kernel'
+
+export type PartFinish = {
+  part: string
+  matter: Matter
+  tint: 'natural' | 'brass' | 'copper' | 'ebony' | 'ivory'
+}
+
+const tintColors: Record<PartFinish['tint'], number> = {
+  natural: 0xffffff,
+  brass: 0xffd486,
+  copper: 0xd88c69,
+  ebony: 0x34312e,
+  ivory: 0xf2e5ca,
+}
+const glowColors = { amber: 0xffa126, warm: 0xffd3a0, mint: 0x8bffcf, blue: 0x68baff } as const
+
+function explicitFinish(binding: PartFinish): Finish {
+  const metal = ['brushed_steel', 'chrome', 'aluminium', 'mill_steel'].includes(binding.matter)
+  return {
+    label: `Matsynth ${binding.matter} / ${binding.tint}`,
+    matter: binding.matter,
+    color: tintColors[binding.tint],
+    metalness: metal ? 0.8 : 0,
+    roughness: metal ? 0.48 : 0.9,
+    relief: metal ? 0.5 : 1,
+  }
+}
 
 type Finish = {
   label: string
@@ -184,7 +211,30 @@ const brushed: NonNullable<FinishOptions['overlay']> = (material, map) => {
   }
 }
 
-export function buildObject(ctx: Pick<MountContext, 'request' | 'signal'>, asset: GlbAsset) {
+export function buildObject(
+  ctx: Pick<MountContext, 'request' | 'signal'>,
+  asset: GlbAsset,
+  bindings?: readonly PartFinish[],
+) {
+  let selected: Map<string, Finish> | undefined
+  if (bindings !== undefined) {
+    const names = new Set(asset.parts.map((part) => part.name))
+    if (names.size !== asset.parts.length) throw Error('Duplicate Sculta part name')
+    selected = new Map()
+    const shared = new Map<string, Finish>()
+    for (const binding of bindings) {
+      if (!binding || !names.has(binding.part)) throw Error('Unknown Sculta finish part')
+      if (selected.has(binding.part)) throw Error('Duplicate Sculta finish part: ' + binding.part)
+      if (!matters.includes(binding.matter)) throw Error('Unknown Matsynth matter: ' + binding.matter)
+      if (!Object.hasOwn(tintColors, binding.tint))
+        throw Error('Unknown Sculta finish tint: ' + binding.tint)
+      const key = `${binding.matter}/${binding.tint}`
+      let finish = shared.get(key)
+      if (!finish) shared.set(key, (finish = explicitFinish(binding)))
+      selected.set(binding.part, finish)
+    }
+    if (selected.size !== names.size) throw Error('Missing Sculta finish part')
+  }
   const group = new THREE.Group()
   group.name = 'Sculta object'
   const bounds = asset.source.bounds
@@ -196,7 +246,26 @@ export function buildObject(ctx: Pick<MountContext, 'request' | 'signal'>, asset
   const materials = new Map<Finish, THREE.MeshPhysicalMaterial>()
   const geometries: THREE.BufferGeometry[] = []
   const releases: (() => void)[] = []
+  const emissions: { material: THREE.MeshPhysicalMaterial; color: THREE.Color; intensity: number }[] =
+    []
   let disposed = false
+  let glow: keyof typeof glowColors | null = null
+  function setGlow(color: keyof typeof glowColors | null) {
+    if (color !== null && !Object.hasOwn(glowColors, color))
+      throw Error('Unknown Sculta glow: ' + color)
+    if (disposed || glow === color) return
+    glow = color
+    for (const emission of emissions) {
+      if (color === null) {
+        emission.material.emissive.copy(emission.color)
+        emission.material.emissiveIntensity = emission.intensity
+      } else {
+        emission.material.emissive.setHex(glowColors[color])
+        emission.material.emissiveIntensity = 0.45
+      }
+    }
+    ctx.request()
+  }
   function dispose() {
     if (disposed) return
     disposed = true
@@ -207,7 +276,7 @@ export function buildObject(ctx: Pick<MountContext, 'request' | 'signal'>, asset
   }
   try {
     for (const part of asset.parts) {
-      const finish = finishFor(part.name)
+      const finish = selected ? selected.get(part.name)! : finishFor(part.name)
       let material = materials.get(finish)
       if (!material) {
         material = new THREE.MeshPhysicalMaterial({
@@ -222,6 +291,11 @@ export function buildObject(ctx: Pick<MountContext, 'request' | 'signal'>, asset
         })
         material.name = finish.label
         materials.set(finish, material)
+        emissions.push({
+          material,
+          color: material.emissive.clone(),
+          intensity: material.emissiveIntensity,
+        })
         const options: FinishOptions = {
           color: finish.color,
           metalness: finish.metalness,
@@ -273,5 +347,5 @@ export function buildObject(ctx: Pick<MountContext, 'request' | 'signal'>, asset
     dispose()
     throw error
   }
-  return { group, dispose }
+  return { group, dispose, setGlow }
 }

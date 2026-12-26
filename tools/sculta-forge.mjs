@@ -17,6 +17,12 @@ let busy = false
 function fail(message, status = 400) {
   return Object.assign(new Error(message), { status })
 }
+// Diagnostics are returned to the caller and may be used in a repair prompt.
+// Bound them independently of the native process output cap.
+function diagnostic(value) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  return text.length > 4000 ? `${text.slice(0, 4000)}... [truncated]` : text
+}
 function run(binary, args, source, cwd, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(fail('Cancelled', 499))
@@ -90,14 +96,19 @@ function run(binary, args, source, cwd, signal) {
       if (reason) return reject(fail(reason, reason === 'Cancelled' ? 499 : 422))
       if (code !== 0) {
         const stdout = Buffer.concat(out).toString('utf8')
-        let detail = Buffer.concat(err).toString('utf8')
-        if (!detail) {
-          try {
-            const result = JSON.parse(stdout)
-            if (typeof result.error === 'string') detail = result.error
-          } catch {}
+        const stderr = Buffer.concat(err).toString('utf8')
+        let result
+        try {
+          result = JSON.parse(stdout)
+        } catch {
+          result = stdout.trim()
         }
-        return reject(fail(`Sculta failed: ${detail.slice(0, 4096) || `exit ${code}`}`, 422))
+        return reject(
+          fail(
+            `Sculta ${args[0]} failed (exit ${code}): ${diagnostic({ stdout: result || undefined, stderr: stderr.trim() || undefined })}`,
+            422,
+          ),
+        )
       }
       resolve(Buffer.concat(out).toString('utf8'))
     })
@@ -261,6 +272,9 @@ function verifyPng(png) {
   if (!seenData || !ended) throw fail('Incomplete PNG output', 422)
 }
 function verifyObservation(obs) {
+  if (obs?.boolean_approximate === true)
+    throw fail(`Sculta rejected approximate boolean: ${diagnostic(obs)}`, 422)
+  if (obs?.ok === false) throw fail(`Sculta evaluation failed: ${diagnostic(obs)}`, 422)
   if (
     !obs ||
     obs.ok !== true ||
@@ -291,7 +305,7 @@ function verifyObservation(obs) {
       !Number.isFinite(p.volume) ||
       p.volume <= 0
     )
-      throw fail(`Part ${name} failed topology validation`, 422)
+      throw fail(`Part ${diagnostic(name)} failed topology validation: ${diagnostic(p)}`, 422)
     if (
       !Array.isArray(p.bbox_min) ||
       !Array.isArray(p.bbox_max) ||
@@ -356,6 +370,8 @@ export async function forgeSculta(source, options = {}) {
       ),
       'lint',
     )
+    if (lint?.boolean_approximate === true)
+      throw fail(`Sculta lint rejected approximate boolean: ${diagnostic(lint)}`, 422)
     if (
       !lint ||
       lint.boolean_approximate !== false ||
@@ -365,15 +381,9 @@ export async function forgeSculta(source, options = {}) {
       !Array.isArray(lint.warnings)
     )
       throw fail('Invalid Sculta lint evidence', 422)
-    if (!lint.clean)
+    if (!lint.clean || lint.findings.some((f) => f?.severity === 'error' || f?.severity === 'warn'))
       throw fail(
-        `Sculta geometry lint failed: ${
-          lint.findings
-            .map((f) => f.message || f.code)
-            .filter(Boolean)
-            .join('; ')
-            .slice(0, 2000) || 'review assembly contacts'
-        }`,
+        `Sculta geometry lint failed: ${diagnostic({ findings: lint.findings, contacts: lint.contacts, warnings: lint.warnings })}`,
         422,
       )
     await run(
@@ -422,7 +432,7 @@ export async function forgeSculta(source, options = {}) {
     }
   }
 }
-function allowedRequest(req) {
+export function allowedRequest(req) {
   const remote = req.socket.remoteAddress
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote)) return false
   const host = req.headers.host

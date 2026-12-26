@@ -1,0 +1,37 @@
+import { materials } from '../material-matsynth/kernel'
+import type { GenerateRequest } from './proposal'
+
+export const instruction =
+  'Design a novel desktop object. Return a single ForgeProposal JSON object. No prose, fences, tools, or executable code. Use only Sculta-Pipe in source.'
+const syntax = `你是造物师。按需求独立设计轮廓、比例、材质与条件。只返回 JSON。
+用 Sculta-Pipe 原文创作，不含代码围栏、注释、材质或规则。Z 向上。每行一个独立实体，英文名 = 函数(数字)。以下仅为参数语法示例：
+slab = box(36,25,4,z0=0)
+rod = cyl(3,20,z0=4)
+orb = sphere(8,at=(0,0,38))
+rim = revolve([(0,24),(9,24),(6,30),(0,30)],segs=32)
+box 宽深高、cyl 半径高度，z0 是底部高度；sphere 给球心。revolve 是一条绕 Z 轴旋转的 (半径,高度) 剖面，首末半径 0，中间半径为正。构成 1–7 个不同命名的水密实体，相邻实体上下接触，不要重叠或悬空。自行计算数值，不复制示例。
+materials 中每个实体恰好一次，part 与等号左侧完全同名。matter 只能选 ${materials.join(',')}。tint 选 natural/brass/copper/ebony/ivory。
+rule 只绑定 1 个指标。spent 支出，surplus 结余，over 超出预算的金额（未超支为 0），pending 待办数，completed 完成数。op 选 > >= < <= ==；threshold 为数值，任务用整数。when 必须独立写同一比较，如 pending == 0。不要臆造数值。actions 数组可含 lift 升起、tilt 倾斜、spin 转向、glow 发光。color 选 amber/warm/mint/blue。message 为简短管家台词，无则空字符串。click 选 turn/lift/tilt/glow。`
+const shape =
+  '在 source 里用换行分隔代码行，首行 units("mm")。完整字段 {title,source,materials:[{part,matter,tint}],rule:{metric,op,threshold,when,actions,color,message},click}。'
+export function forgePrompt(input: GenerateRequest, repair?: { draft: unknown; error: string }) {
+  // Foundation Models already sees all 27 materials and action enums in
+  // ForgeSchema. Keep its short-context grammar card free of a complete item.
+  const card =
+    input.provider === 'device'
+      ? `Design this new tabletop object in Sculta-Pipe: ${JSON.stringify(input.prompt)}
+Prefer ONE material row for a single turned solid. Draw a unique silhouette for this item. Field line is a SINGLE assignment in this syntax, invent the name and radii: shape = revolve([(0,0),(R,0),(r,h),(R,H),(0,H)],segs=32)
+Use concrete (radius,height) numbers. Start and end on the axis. All middle radii positive. For flat designs: name = box(width,depth,height,z0=bottom) or name = cyl(radius,height,z0=bottom). Z up, mm. Adjacent solids must touch without overlap. Field part is the name before =. End line with ) and nothing after it. No trailing comma.
+Rule: write one comparison in when, e.g. "completed >= 3". Repeat the SAME variable, operator and number in metric, op, threshold. pending 待办数, completed 已完成数, over 超支额 (zero within budget), spent 总额, surplus 结余. Use only requested actions: glow 亮光, tilt 倾斜, lift 升起, spin 旋转. Click defaults to turn.`
+      : syntax + '\n' + shape
+  const context = '空间字段（只读标签）' + JSON.stringify(input.workspace)
+  const request = '用户需求 ' + JSON.stringify(input.prompt)
+  const previous = repair
+    ? '\n上一轮草案 ' +
+      JSON.stringify(repair.draft ?? null).slice(0, 3500) +
+      '\n宿主拒绝原因 ' +
+      JSON.stringify(repair.error.slice(0, 1800)) +
+      '\n请修正上述错误，保留用户要求，重新输出完整草案。'
+    : ''
+  return [card, context, previous, request].filter(Boolean).join('\n')
+}

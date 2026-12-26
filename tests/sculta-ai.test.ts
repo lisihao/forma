@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { test } from 'node:test'
+import { generateSculta, aiForgeMiddleware } from '../tools/sculta-ai.mjs'
+import type { ScultaEvidence } from '../tools/sculta-forge.mjs'
+import { createLibrary } from '../plugins/forge-sculta/artifact'
+import { materials } from '../plugins/material-matsynth/kernel'
+import { forgeProposal, verifyRule, type ForgeProposal } from '../plugins/forge-sculta/proposal'
+import { openHabitat } from '../src/composer/habitat-session'
+import base from '../examples/habitat/personal-study.json'
+
+// This transport fixture uses an already audited GLB/quad. The scripted
+// contact graph and model replies never enter the application or its replay.
+const file = (ext: string) => readFileSync('public/plugins/forge-sculta/espresso-pot.' + ext)
+const { source, lint, format, sha256, ...data } = JSON.parse(file('json').toString())
+const native: ScultaEvidence = {
+  ...data,
+  glb: file('glb').toString('base64'),
+  quad: file('quad.png').toString('base64'),
+  lint: {
+    ...lint,
+    contacts: data.parts.slice(1).map((b: string) => ({ a: data.parts[0], b, kind: 'FlushContact' })),
+    findings: [],
+    warnings: [],
+  },
+}
+const proposal: ForgeProposal = {
+  title: '回环试件',
+  source,
+  click: 'turn',
+  materials: native.parts.map((part) => ({ part, matter: 'oak', tint: 'natural' })),
+  rule: {
+    metric: 'over',
+    op: '>',
+    threshold: 0,
+    when: 'over > 0',
+    actions: ['glow', 'tilt'],
+    color: 'amber',
+    message: '请核对预算',
+  },
+}
+const workspace = { unit: '¥', amount: '支出', surplus: '结余', over: '超支', tasks: '待办' }
+const compile = async (code: string) => {
+  if (code !== source)
+    throw Object.assign(Error("line 2: non-manifold result (WT=false) on 'fin'"), { status: 422 })
+  return native
+}
+type Reply = { draft?: unknown; usage?: unknown; status?: number; content?: string }
+// Exercise the registered OpenAI-compatible adapter through a real loopback socket.
+async function run(replies: Reply[], custom = compile) {
+  const requests: string[] = []
+  const server = createServer(async (req, res) => {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    assert.equal(req.url, '/v1/chat/completions')
+    assert.equal(req.headers.authorization, 'Bearer local-secret-only')
+    assert.ok(!body.includes('local-secret-only'))
+    const { model, messages, max_tokens } = JSON.parse(body)
+    assert.equal(model, 'loopback')
+    assert.equal(max_tokens, 1600)
+    assert.match(messages[0].content, /ForgeProposal/)
+    assert.match(messages[1].content, /编一件新作品/)
+    for (const material of materials) assert.ok(messages[1].content.includes(material))
+    const item = replies[requests.length] ?? replies.at(-1)!
+    requests.push(messages[1].content)
+    res.statusCode = item.status ?? 200
+    res.end(
+      JSON.stringify({
+        choices: [{ message: { content: item.content ?? JSON.stringify(item.draft) } }],
+        usage: item.usage === undefined ? { prompt_tokens: 71, completion_tokens: 38 } : item.usage,
+      }),
+    )
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const addr = server.address()
+    assert.ok(addr && typeof addr !== 'string')
+    const settings = {
+      baseUrl: 'http://127.0.0.1:' + addr.port + '/v1',
+      model: 'loopback',
+      apiKey: 'local-secret-only',
+    }
+    const result = await generateSculta(
+      { provider: 'openai-compat', settings, workspace, prompt: '编一件新作品' },
+      { compile: custom },
+    )
+    assert.doesNotMatch(JSON.stringify(result), /local-secret-only|127\.0\.0\.1/)
+    return { result, requests }
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+}
+test('S0 HTTP plan → strict review → portable archive, without any native dependency', async () => {
+  const { result, requests } = await run([{ draft: proposal }])
+  assert.ok(result.ok)
+  assert.equal(requests.length, 1)
+  assert.equal(result.app.glb, sha256.glb)
+  const [attempt] = result.app.receipt.attempts
+  assert.equal(attempt.stage, 'verified')
+  assert.deepEqual(attempt.usage, { input: 71, output: 38 })
+  assert.ok(attempt.elapsedMs >= attempt.modelMs && attempt.modelMs > 0)
+  assert.deepEqual(
+    result.checks.map((c) => c.observed),
+    [false, true, true],
+  )
+  const artifact = await createLibrary().inspect(result.design)
+  assert.equal(artifact.receipt.source, source)
+  assert.deepEqual(artifact.receipt.sha256, sha256)
+  assert.equal(artifact.receipt.format, format)
+})
+test('each rejected draft or diagnostic is fed back before another full verification', async () => {
+  for (const [bad, stage, reason] of [
+    [{ ...proposal, source: 'broken' }, 'geometry', /non-manifold result/],
+    [{ ...proposal, rule: { ...proposal.rule, when: 'window.alert(0)' } }, 'rule', /量纲|位置/],
+    [{ ...proposal, rule: { ...proposal.rule, when: 'over >= 0' } }, 'rule', /规则验算失败/],
+    [{ ...proposal, materials: proposal.materials.slice(1) }, 'materials', /brass_boiler/],
+    [{ ...proposal, execute: 'payload' }, 'draft', /execute/],
+  ] as const) {
+    const { result, requests } = await run([{ draft: bad }, { draft: proposal }])
+    assert.ok(result.ok, stage)
+    assert.equal(requests.length, 2)
+    assert.match(requests[1], reason)
+    const attempts = result.app.receipt.attempts
+    assert.deepEqual(
+      attempts.map((a) => a.stage),
+      [stage, 'verified'],
+    )
+    assert.match(attempts[0].error!, reason)
+    assert.equal(
+      attempts.reduce((s, a) => s + a.usage!.input, 0),
+      142,
+    )
+  }
+  const malformed = await run([{ content: '{not json' }, { draft: proposal }])
+  assert.ok(malformed.result.ok)
+  assert.match(malformed.requests[1], /有效 JSON/)
+})
+test('stop at two repairs, account failed calls and never publish a partial design', async () => {
+  const { session } = openHabitat(base)
+  const snapshot = session.save()
+  const { result, requests } = await run([{ draft: { ...proposal, source: 'broken' } }])
+  assert.ok(!result.ok)
+  assert.equal(requests.length, 3)
+  assert.deepEqual(
+    result.receipt.attempts.map((a) => a.stage),
+    ['geometry', 'geometry', 'geometry'],
+  )
+  assert.ok(result.receipt.attempts.every((a) => a.error && a.usage?.output === 38))
+  assert.ok(!('design' in result))
+  assert.deepEqual(session.save(), snapshot)
+  const unavailable = await run([{ status: 503 }])
+  assert.equal(unavailable.requests.length, 1)
+  assert.ok(!unavailable.result.ok && unavailable.result.receipt.attempts[0].usage === null)
+  const over = await run([{ draft: proposal, usage: { prompt_tokens: 100, completion_tokens: 1601 } }])
+  assert.equal(over.requests.length, 1)
+  assert.ok(!over.result.ok && over.result.receipt.attempts[0].stage === 'budget')
+  const unknown = await run([{ draft: proposal, usage: null }])
+  assert.ok(unknown.result.ok && unknown.result.app.receipt.attempts[0].usage === null)
+  const limited = await run([
+    {
+      draft: { ...proposal, source: 'broken' },
+      usage: { prompt_tokens: 14500, completion_tokens: 800 },
+    },
+  ])
+  assert.ok(!limited.result.ok)
+  assert.match(limited.result.error, /预算/)
+  assert.equal(limited.requests.length, 1)
+  const floating = await run([{ draft: proposal }], async () => ({
+    ...native,
+    lint: { ...native.lint, contacts: [] },
+  }))
+  assert.ok(!floating.result.ok)
+  assert.match(floating.result.error, /装配未接触/)
+})
+test('independent boundary oracle, decimal and task domains, single bounded expression only', () => {
+  assert.equal(materials.length, 27)
+  for (const [metric, op, threshold, results] of [
+    ['pending', '==', 0, [true, false, false]],
+    ['completed', '>=', 12, [false, false, true]],
+    ['surplus', '>', -2.31, [false, false, true]],
+    ['spent', '<=', 888.81, [true, true, false]],
+    ['over', '<', 0.02, [true, false, false]],
+  ] as const) {
+    const { checks } = verifyRule({
+      ...proposal.rule,
+      metric,
+      op,
+      threshold,
+      when: metric + ' ' + op + ' ' + threshold,
+    })
+    assert.deepEqual(
+      checks.map((c) => c.observed),
+      results,
+    )
+    assert.equal(new Set(checks.map((c) => c.value)).size, 3)
+    assert.ok(checks.every((c) => c.observed === c.expected))
+  }
+  for (const when of [
+    'over > 0 + 0',
+    'over / over',
+    'missing > 0',
+    'over >= 0',
+    'over > 0.001',
+    '(over > 0) * (over < 100)',
+    'constructor',
+    'Infinity',
+    '1',
+  ])
+    assert.throws(() => verifyRule({ ...proposal.rule, when }), when)
+  for (const threshold of [0.5, 13, -1])
+    assert.throws(() =>
+      verifyRule({ ...proposal.rule, metric: 'pending', threshold, when: 'pending > ' + threshold }),
+    )
+  assert.ok(
+    !forgeProposal.safeParse({ ...proposal, materials: [proposal.materials[0], proposal.materials[0]] })
+      .success,
+  )
+  assert.ok(!forgeProposal.safeParse({ ...proposal, click: 'delete' }).success)
+  assert.ok(
+    !forgeProposal.safeParse({ ...proposal, rule: { ...proposal.rule, actions: ['glow', 'glow'] } })
+      .success,
+  )
+})
+test('no offline rule channel, cancelled turn or foreign browser can start a generation', async () => {
+  await assert.rejects(generateSculta({ provider: 'rules', workspace, prompt: 'test' }), /配置/)
+  await assert.rejects(
+    generateSculta({ provider: 'device', workspace, prompt: 'test' }, { signal: AbortSignal.abort() }),
+    /abort/i,
+  )
+  const server = createServer((req, res) => aiForgeMiddleware(req, res, () => res.end()))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const addr = server.address()
+    assert.ok(addr && typeof addr !== 'string')
+    const origin = 'http://127.0.0.1:' + addr.port
+    const endpoint = origin + '/api/forma/sculta/generate'
+    for (const [type, site, body, expected] of [
+      ['application/json', 'https://example.test', '{}', 403],
+      ['text/plain', origin, '{}', 415],
+      ['application/json', origin, 'x', 400],
+      ['application/json', origin, 'x'.repeat(17000), 413],
+    ] as const) {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': type, origin: site },
+        body,
+      })
+      assert.equal(response.status, expected)
+    }
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})

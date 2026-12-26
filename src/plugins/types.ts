@@ -155,6 +155,8 @@ export type ImporterExtension<T = unknown> = Extension & {
 }
 export type ModelContext = {
   signal: AbortSignal
+  /** A reviewed caller may supply a different JSON contract and output ceiling. */
+  output?: Readonly<{ instruction: string; maxTokens: number }>
   device?: (prompt: string, signal: AbortSignal) => Promise<unknown>
   usage?: (value: { input: number; output: number }) => void
   settings?: Readonly<Record<string, string>>

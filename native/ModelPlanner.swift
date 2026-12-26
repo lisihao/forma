@@ -47,8 +47,15 @@ func output(_ value: [String: Any]) {
     var usage: [String: Int]?
     do {
       let data = FileHandle.standardInput.readDataToEndOfFile()
-      guard data.count <= 8192 else { throw Invalid(reason: "输入过长") }
-      let input = try JSONDecoder().decode(Input.self, from: data)
+      guard data.count <= 24 * 1024 else { throw Invalid(reason: "输入过长") }
+      let input: Input
+      do {
+        input = try JSONDecoder().decode(Input.self, from: data)
+      } catch {
+        if data.count > 8192 { throw Invalid(reason: "输入过长") }
+        throw error
+      }
+      guard input.mode == "forge" || data.count <= 8192 else { throw Invalid(reason: "输入过长") }
       if input.mode == "status" {
         if available {
           output(["available": true])
@@ -59,7 +66,7 @@ func output(_ value: [String: Any]) {
       }
       guard available else { throw Invalid(reason: "本机模型不可用：\(model.availability)") }
       guard let prompt = input.prompt, !prompt.isEmpty,
-        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack", "optimize", "choose", "environment"].contains(input.mode)
+        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack", "optimize", "choose", "environment", "forge"].contains(input.mode)
       else { throw Invalid(reason: "请求无效") }
       typealias S = DynamicGenerationSchema
       var selectedMode = input.mode
@@ -83,7 +90,11 @@ func output(_ value: [String: Any]) {
       let schema: GenerationSchema
       let instructions: String
       let request: String
-      if selectedMode == "environment" {
+      if selectedMode == "forge" {
+        schema = try ForgeSchema.make()
+        instructions = ForgeSchema.instructions
+        request = prompt
+      } else if selectedMode == "environment" {
         schema = try HabitatSchema.make()
         instructions = HabitatSchema.instructions
         request = prompt
@@ -209,12 +220,17 @@ func output(_ value: [String: Any]) {
       let session = LanguageModelSession(model: model, instructions: instructions)
       let response = try await session.respond(
         to: request, schema: schema,
-        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "choose" ? 80 : selectedMode == "environment" ? 220 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
+        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "forge" ? 1600 : selectedMode == "choose" ? 80 : selectedMode == "environment" ? 220 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
       usage = [
         "input": (usage?["input"] ?? 0) + response.usage.input.totalTokenCount,
         "output": (usage?["output"] ?? 0) + response.usage.output.totalTokenCount,
         "cached": (usage?["cached"] ?? 0) + response.usage.input.cachedTokenCount,
       ]
+      if selectedMode == "forge" {
+        let draft = try ForgeSchema.proposal(response.content.jsonString)
+        output(["available": true, "forge": draft, "usage": usage!])
+        return
+      }
       if selectedMode == "stack" {
         let policy = try JSONSerialization.jsonObject(with: Data(response.content.jsonString.utf8))
         output(["available": true, "usage": usage!, "stack": policy])
