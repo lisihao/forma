@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "node tools/native.mjs && vite --host 127.0.0.1",
     "check": "tsc --noEmit",
-    "build": "node tools/verify-wasm.mjs && npm run check && vite build",
+    "build": "node tools/verify-wasm.mjs && node tools/verify-matsynth.mjs && npm run check && vite build",
     "start": "node start.mjs",
     "native": "node tools/native.mjs",
     "test": "tsx --test tests/*.test.ts",
     "wasm": "sh tools/wasm.sh",
+    "wasm:matsynth": "sh tools/matsynth.sh",
     "test:render": "cargo test --manifest-path renderer/Cargo.toml --offline",
     "verify": "npm run test:render && npm run wasm && npm test && npm run build",
     "test:browser": "node tools/check.mjs && node tools/intent-check.mjs && npm run test:sdk && npm run test:places",
