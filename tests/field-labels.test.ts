@@ -117,31 +117,33 @@ test('ten projected labels with varied widths remain separated in a compact view
 
 // Run with FORMA_FIELD_TOUCH_TEST=1 against a local Forma server. This checks
 // actual pointer routing and layout, which the pure geometry tests cannot.
-test(
-  'five-column labels remain tappable after touch orbit and camera controls',
-  {
-    skip: !process.env.FORMA_FIELD_TOUCH_TEST,
-    timeout: 90000,
-  },
-  async () => {
-    const target = new URL(process.env.FORMA_URL ?? 'http://127.0.0.1:5527')
-    if (
-      target.protocol !== 'http:' ||
-      target.hostname !== '127.0.0.1' ||
-      target.username ||
-      target.password
-    )
-      throw Error('需要本机服务')
-    const brief = JSON.parse(
-      readFileSync(new URL('../examples/field/brief.json', import.meta.url), 'utf8'),
-    )
-    delete brief.prompt
-    brief.plan.columns = 5
-    brief.slots.splice(4, 0, [])
-    brief.slots.push([])
-    const browser = await chromium.launch({ channel: 'chrome' })
-    try {
-      for (const width of [320, 390]) {
+// Each viewport runs a complete interaction sequence. Give it its own
+// deadline so a slow software renderer on one page cannot starve the other.
+for (const width of [320, 390])
+  test(
+    `five-column labels remain tappable after touch orbit and camera controls at ${width}px`,
+    {
+      skip: !process.env.FORMA_FIELD_TOUCH_TEST,
+      timeout: 90000,
+    },
+    async () => {
+      const target = new URL(process.env.FORMA_URL ?? 'http://127.0.0.1:5527')
+      if (
+        target.protocol !== 'http:' ||
+        target.hostname !== '127.0.0.1' ||
+        target.username ||
+        target.password
+      )
+        throw Error('需要本机服务')
+      const brief = JSON.parse(
+        readFileSync(new URL('../examples/field/brief.json', import.meta.url), 'utf8'),
+      )
+      delete brief.prompt
+      brief.plan.columns = 5
+      brief.slots.splice(4, 0, [])
+      brief.slots.push([])
+      const browser = await chromium.launch({ channel: 'chrome' })
+      try {
         const page = await browser.newPage({
           viewport: { width, height: 844 },
           deviceScaleFactor: 1,
@@ -271,9 +273,8 @@ test(
         }
         assert.deepEqual(errors, [])
         await page.close()
+      } finally {
+        await browser.close()
       }
-    } finally {
-      await browser.close()
-    }
-  },
-)
+    },
+  )

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { z } from 'zod'
 import type { FormaPlugin } from '../../src/plugins/types'
 import manifest from './plugin.json'
+import { bindFinish } from '../material-matsynth/finish'
 
 const durations = [15, 25, 45] as const
 const schema = z
@@ -178,6 +179,8 @@ const plugin: FormaPlugin = {
           }),
           darkMetal,
         )
+        const baseUV = base.geometry.getAttribute('uv')
+        for (let i = 0; i < baseUV.count; i++) baseUV.setXY(i, baseUV.getX(i) * 4, baseUV.getY(i) * 4)
         base.rotation.x = -Math.PI / 2
         base.position.y = 0.009
         stand.add(base)
@@ -222,7 +225,37 @@ const plugin: FormaPlugin = {
           return mesh
         }
         cylinder(0.31, 0.038, 0.019, darkMetal)
-        cylinder(0.303, 0.016, 0.044, metal)
+        // Turn the bezel on its own axis. U follows the circumference, so
+        // the finishing scratches curve round the dial and catch grazing light.
+        const profile = [
+          [0.304, 0.022],
+          [0.311, 0.029],
+          [0.313, 0.035],
+          [0.313, 0.047],
+          [0.311, 0.052],
+          [0.306, 0.058],
+          [0.303, 0.06],
+          [0.302, 0.06],
+          [0.3, 0.058],
+          [0.299, 0.058],
+          [0.283, 0.058],
+          [0.281, 0.058],
+          [0.278, 0.062],
+          [0.275, 0.063],
+          [0.273, 0.059],
+          [0.273, 0.046],
+        ].map(([radius, y]) => new THREE.Vector2(radius, y))
+        const bezel = new THREE.LatheGeometry(profile, 256)
+        const uv = bezel.getAttribute('uv')
+        // Arc length keeps a constant scratch pitch across the bevels and
+        // the flat annulus. The brushed-steel source tile spans 108 mm.
+        const arc = [0]
+        for (let i = 1; i < profile.length; i++)
+          arc.push(arc[i - 1] + profile[i].distanceTo(profile[i - 1]))
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 9, arc[i % profile.length] / 0.22)
+        const rim = new THREE.Mesh(bezel, metal)
+        rim.name = 'focus-bezel'
+        group.add(rim)
         cylinder(0.278, 0.008, 0.055, face)
         // Fine metal outer and inner chapter rings retain depth under oblique light.
         for (const radius of [0.286, 0.205]) {
@@ -320,6 +353,50 @@ const plugin: FormaPlugin = {
             }
           }
         }
+        const finishes = [
+          bindFinish(ctx, metal, 'brushed_steel', {
+            color: 0xffce7d,
+            metalness: 0.89,
+            roughness: 1.05,
+            relief: 8,
+            overlay(mat, map) {
+              mat.map = map
+              // The belt cuts are subtle in bare steel. A tinted satin
+              // finish amplifies their contrast in colour and gloss together.
+              mat.onBeforeCompile = (shader) => {
+                shader.fragmentShader = shader.fragmentShader
+                  .replace(
+                    '#include <map_fragment>',
+                    `
+                    #include <map_fragment>
+                    float tooth = clamp((sampledDiffuseColor.g - .545) * 6.4, -.24, .24);
+                    diffuseColor.rgb *= 1.0 + tooth;
+                  `,
+                  )
+                  .replace(
+                    '#include <roughnessmap_fragment>',
+                    `
+                    #include <roughnessmap_fragment>
+                    roughnessFactor = clamp(roughnessFactor - tooth * .44, .17, .48);
+                  `,
+                  )
+              }
+            },
+          }),
+          bindFinish(ctx, darkMetal, 'brushed_steel', {
+            color: 0xb48a54,
+            metalness: 0.81,
+            roughness: 1.15,
+            relief: 6,
+          }),
+          bindFinish(ctx, face, 'leather', {
+            color: 0x46a6d1,
+            metalness: 0.035,
+            roughness: 1.05,
+            relief: 0.62,
+            repeat: [2.1, 2.1],
+          }),
+        ]
         const ticker = clock(
           (config, ms) => {
             pointer.rotation.y = -(ms / (60 * 60_000)) * Math.PI * 2
@@ -334,6 +411,7 @@ const plugin: FormaPlugin = {
           disposed = true
           ticker.dispose()
           ctx.signal.removeEventListener('abort', dispose)
+          for (const release of finishes) release()
           ctx.root.remove(stand)
           const geometries = new Set<THREE.BufferGeometry>(),
             materials = new Set<THREE.Material>()

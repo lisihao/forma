@@ -1,0 +1,7 @@
+{
+  "id": "material-matsynth",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "title": "Matsynth 程序材质",
+  "description": "在本机合成木纹、织物和拉丝金属。关闭即可还原基础材质，也可以给其他世界添加一块材质样板。"
+}

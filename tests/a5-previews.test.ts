@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import { chromeWebGLArgs } from './chrome-webgl'
 
 // Explicit opt-in: uses the existing local Vite server and a local Chrome.
 const chrome = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -10,7 +11,7 @@ async function open(forceCpu: boolean): Promise<{ browser: Browser; page: Page }
   const browser = await chromium.launch({
     executablePath: chrome,
     headless: true,
-    args: ['--enable-gpu'],
+    args: chromeWebGLArgs,
   })
   const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
   if (forceCpu)
@@ -149,6 +150,7 @@ test(
       ])
       assert.equal(result.activeCanvases, 1)
       assert(result.gpuRenderer)
+      if (process.env.FORMA_CI_SWIFTSHADER === '1') assert.match(result.gpuRenderer, /SwiftShader/i)
       t.diagnostic(`GPU renderer: ${result.gpuRenderer}`)
       assert.equal(result.remaining, 0)
       assert.equal(result.afterStop, true)

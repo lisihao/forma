@@ -32,7 +32,7 @@ Review the code, then add the import and append the value to the existing array 
 ```ts
 import signalBlock from './signal-block'
 // Keep the existing imports. Replace the single default export.
-export default [focusDial, nightAtelier, openAICompat, screenshot, vrm, signalBlock]
+export default [matsynth, focusDial, nightAtelier, openAICompat, screenshot, vrm, signalBlock]
 ```
 
 **3. 放到桌上 / Put it on a desk**
@@ -146,6 +146,69 @@ The registry resolves `meta.skin` and `meta.camera`. Switching the shell leaves 
 
 Procedural plugins need no additional files. Put declared bytes under `public/plugins/<name>/` and read them through `readWorldResource`. Ignore late reads after unmount. Packaging includes registered resources even when a plugin is hot-disabled. The portable player refuses missing embedded bytes and has no network fallback. Keep executable code, credentials and service settings out of declarations.
 
+## 程序材质 / Procedural materials
+
+先试[夜间专注书桌](../examples/habitat/focus-desk.json)。在「透视台 → 插件 → Matsynth 程序材质」切换开关，输入整数种子后确认，选择「桌面特写」并在 512² 与 1024² 间切换。关闭透视台看全幅，按取景按钮复位。开关、种子和清晰度只作用于本页。重新打开导出文件从种子 7、512² 开始。可下载[同机位对照页](habitat/matsynth/Compare.html)在本地拖动查看。
+
+Try [Focus Desk](../examples/habitat/focus-desk.json). Use the Matsynth switch, seed, quality and close-up controls in the plugin inspector. These are page-local tools. A new player starts at seed 7 and 512². The offline comparison includes the same macro shot baked at both resolutions.
+
+[材质插件](../plugins/material-matsynth/index.ts)通过 Widget 口注册 `matsynth-swatch`，可把下例加入声明的 `widgets` 数组。点击样板会切换到下一种材质，这项操作可撤销。要给自己的世界或控件上材质，在同级插件的 `mount(ctx)` 中给带 UV 的 `THREE.MeshStandardMaterial` 绑定表面，保留材质插件的装配。
+
+The material plugin registers a clickable sample through the Widget port. Append the following entry to a declaration’s `widgets` array to cycle through 27 solids. Changing a swatch is undoable. To finish your own mesh, use UVs and bind an existing `THREE.MeshStandardMaterial` in a sibling World or Widget plugin.
+
+```json
+{"id":"sample","type":"matsynth-swatch","config":{"material":"pine","position":[-0.61,0.12]}}
+```
+
+```ts
+import { bindFinish } from '../material-matsynth/finish'
+
+// Inside mount(ctx), after creating the mesh and its material
+const release = bindFinish(ctx, material, 'floorboard', {
+  color: 0xffffff,
+  repeat: [1.77, 2.27],
+  relief: 1.4,
+})
+// In dispose(), before disposing any material owned by this mount
+release()
+```
+
+[绑定函数](../plugins/material-matsynth/finish.ts)在 `ctx.signal` 中止时也会释放。相同材质、种子和尺寸共享一次合成，相同 UV 重复数再共享三张纹理。最后一个使用者离开时还原借用的贴图、颜色和着色器，释放生成的纹理。重算期间可继续操作旧画面。失败后显示错误并还原基础材质，可点「重新合成」。新增的通用 `WidgetExtension.inspector({ root, signal, frame })` 同步返回 `{ dispose() }`，可在独立 DOM 根节点显示本页工具。`frame(yaw, elevation, zoom)` 接受弧度和缩放倍数。请用宿主的取景与按需重绘，不另开常驻帧循环。
+
+Bindings also release on abort. One worker serializes a batch. Matching UV transforms share three GPU maps until the last release. Stale results are ignored. Failures restore the borrowed material and expose a retry. Optional widget inspector tools receive a dedicated root, abort signal and camera framing callback in radians and zoom. Return a synchronous disposer. Use host invalidation for display changes.
+
+### 烘焙 PNG / Bake PNG maps
+
+在源码仓库使用已校验的 WASM，选择[材质名](../plugins/material-matsynth/kernel.ts)、1 至 4096 的整数边长和 JS 安全整数种子。请使用新的输出目录，工具拒绝覆盖同名文件。
+
+Run from a source checkout with dependencies installed. Use a [solid name](../plugins/material-matsynth/kernel.ts), an integer side length from 1 to 4096 and a safe integer seed. Choose a fresh directory. Existing maps are never overwritten.
+
+```sh
+node tools/matsynth-sidecar.mjs --material floorboard --size 1024 --seed 7 --out test-results/wood-7
+```
+
+[Sidecar](../tools/matsynth-sidecar.mjs)向 stdout 写入每张 PNG 的绝对路径、色彩空间和 SHA-256。`albedo.png` 使用 sRGB，`normal.png` 为切线空间 OpenGL +Y，和 `roughness.png`、`height.png` 一起按线性数据读取。高度按每张图的极值归一化，不能直接当作米制位移。也可用下文的 `runSidecar` 发送一次 v1 请求，输出目录只由启动参数指定。
+
+The JSON result lists absolute paths, color spaces and SHA-256 digests. Read albedo as sRGB. For Blender set normal, roughness and height to Non-Color, and connect normal through a tangent-space Normal Map node. Heights are normalized per tile. Choose displacement scale independently. The subprocess accepts one v1 request with the output directory fixed by the caller.
+
+```ts
+import { runSidecar } from './tools/sidecar'
+
+const receipt = await runSidecar(
+  process.execPath,
+  ['tools/matsynth-sidecar.mjs', '--stdio', '--out', 'test-results/metal-7'],
+  {
+    version: 1, id: 'metal-7', operation: 'synth-material',
+    expiresAt: Date.now() + 90_000,
+    payload: { material: 'brushed_steel', size: 1024, seed: 7 },
+  },
+)
+```
+
+独立的 [MPL-2.0 源码和构建说明](../third_party/matsynth/README.md)随 WASM 提供。普通构建只校验预编译文件。维护者可运行 `npm run wasm:matsynth` 离线重建。离线播放器内的「MPL 源码」按钮下载相应的源码 ZIP。[实拍、性能和验收边界](habitat/matsynth.md)。
+
+The [MPL-2.0 crate](../third_party/matsynth/) and corresponding source ZIP travel with the compiled module. Normal builds verify checked-in bytes without Cargo. For a maintainer rebuild use `npm run wasm:matsynth` with the documented Rust target. The player’s MPL 源码 button downloads the source offline. See the [measurements and scope](habitat/matsynth.md).
+
 ## 截图赋形 / Screenshot import
 
 打开 `habitat.html#shape`，选择「截图」。可直接点随包账单或看板，也可拖入 PNG、JPEG、WebP。示例的表格来自[作者编写的参考数据](../plugins/importer-screenshot/analysis.ts)，选择自己的文件会清空参考行。浏览器解码图片后，按比例采样到最长边 256 像素，统计可见像素的主色、红蓝差、平均亮度和暗中亮占比。它只推荐世界和镜头。自选图片默认没有识别出的文字，请填阈值和至少一条记录，或主动选择视觉服务。
@@ -247,15 +310,16 @@ const response = await runSidecar('python3', ['adapter.py'], request, { timeoutM
 
 | 项目 / Project | 接入做法 / Integration path |
 | --- | --- |
+| [Matsynth](https://github.com/xirtus/Matsynth) | [独立材质模块](../plugins/material-matsynth/)在浏览器和 Node 中共用一份 WASM。The S0 sidecar exports four PNGs per recipe. |
 | [VRM / three-vrm](https://github.com/pixiv/three-vrm) | [已集成的 Actor](../plugins/actor-vrm/index.ts) 支持热切换、本地模型与离线导出。Shipped through the Actor port with an original VRM 1.0 sample. |
 | [3DGS / Spark](https://sparkjs.dev/docs/) | 在 World 中挂载点云，按需请求帧，实测移动端拾取、显存和静止绘制。Mount splats under the world root. Validate picking, memory use and idle draws on the target device. |
 | [Notion 数据源 / data source](https://developers.notion.com/reference/query-a-data-source) | 在授权的服务端读取数据，Importer 只接收清理过的行，映射后交给用户预览。Keep credentials on the authorized service and send sanitized rows through importer review. |
 | [Blender 后台模式 / background mode](https://docs.blender.org/manual/en/5.0/advanced/command_line/arguments.html) | 用独立适配器转换网格和烘焙结果。沿用 [现有几何边界](../tools/lightmap/scene.ts)，只传三角形、材质与 UV。Wrap the existing geometry export in an adapter. Keep native programs and authoring dependencies outside the player. |
 | [VGGT](https://github.com/facebookresearch/vggt) | 将授权图像交给独立本地任务，核对坐标、尺度和资源格式再引入。Run reconstruction separately. Verify coordinates, scale and asset formats before importing. |
 
-VRM 已在浏览器与离线包中运行。其余各行是扩展建议。现有 Blender 与 Apple 服务仍使用各自的报文。接入时由独立适配器完成协议转换。Forma 保留 [MITNC-1.0](../LICENSE)。单独检查外部代码、权重、素材和输出的许可。进程隔离本身不能证明许可兼容。
+Matsynth 与 VRM 已在浏览器与离线包中运行。其余各行是扩展建议。现有 Blender 与 Apple 服务仍使用各自的报文。接入时由独立适配器完成协议转换。Forma 保留 [MITNC-1.0](../LICENSE)。单独检查外部代码、权重、素材和输出的许可。进程隔离本身不能证明许可兼容。
 
-The VRM integration ships with the app. Other rows describe possible adapters. The existing Blender and Apple service formats remain intact and need adapters to use v1. Forma keeps its [MITNC-1.0 license](../LICENSE). Check external code, weights, assets and outputs separately. Process isolation alone cannot establish license compatibility.
+Matsynth and VRM ship with the app. Other rows describe possible adapters. The existing Blender and Apple service formats remain intact and need adapters to use v1. Forma keeps its [MITNC-1.0 license](../LICENSE). Check external code, weights, assets and outputs separately. Process isolation alone cannot establish license compatibility.
 
 ## 交付前 / Before shipping
 
@@ -265,16 +329,18 @@ node tools/habitat.mjs check-plugin plugins/world-night-atelier
 node tools/habitat.mjs check-plugin plugins/model-openai-compat
 node tools/habitat.mjs check-plugin plugins/importer-screenshot
 node tools/habitat.mjs check-plugin plugins/actor-vrm
+node tools/habitat.mjs check-plugin plugins/material-matsynth
 npm run check
 npm run build
 npm test
 npm run test:habitat:plugins
+npm run test:habitat:matsynth
 node tools/pages-check.mjs
 ```
 
-最后两项使用本机 Chrome，覆盖生产页面、静态子路径、断网文件、触屏模拟、热开关、GL 句柄与本机 mock HTTP。想替换样例的某个插件时，给自测添加自己的可观察断言，并照同一路径检查导出的文件。
+最后三项使用本机 Chrome，覆盖生产页面、静态子路径、断网文件、触屏模拟、热开关、GL 句柄与本机 mock HTTP。想替换样例的某个插件时，给自测添加自己的可观察断言，并照同一路径检查导出的文件。
 
-The final two commands need local Chrome. They exercise the production page, disconnected files, touch emulation, hot switches, GL lifetimes and a loopback mock. For another plugin, add assertions for its visible behavior and replay the exported bytes.
+The final three commands need local Chrome. They exercise the production page, disconnected files, touch emulation, hot switches, GL lifetimes and a loopback mock. For another plugin, add assertions for its visible behavior and replay the exported bytes.
 
 ### 证明无需修改核心 / Prove the core stays unchanged
 

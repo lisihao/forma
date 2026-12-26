@@ -54,6 +54,7 @@ const contracts = {
   widgets: mountable.extend({
     schema: z.custom<z.ZodType>((value) => value instanceof z.ZodType),
     render2d: callable.optional(),
+    inspector: callable.optional(),
     hint: label.optional(),
     summary: callable.optional(),
     actions: z.record(extensionId, callable).optional(),

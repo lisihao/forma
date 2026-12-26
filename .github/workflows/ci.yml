@@ -29,15 +29,17 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Verify screenshot and VRM plugin contracts
+      - name: Verify screenshot, VRM and Matsynth plugin contracts
         run: |
           node tools/habitat.mjs check-plugin plugins/importer-screenshot
           node tools/habitat.mjs check-plugin plugins/actor-vrm
+          node tools/habitat.mjs check-plugin plugins/material-matsynth
 
       - name: TypeScript unit tests with Chrome
         shell: bash
         env:
           FORMA_GPU_TEST: '1'
+          FORMA_CI_SWIFTSHADER: '1'
           FORMA_PREVIEW_TEST: '1'
           FORMA_FIELD_TOUCH_TEST: '1'
           FORMA_URL: http://127.0.0.1:5527
@@ -54,9 +56,23 @@ jobs:
             exit 1
           }
           kill -0 "$vite_pid"
-          npm test | tee "$RUNNER_TEMP/forma-tests.log"
+          # Large TAP bursts from the browser suite can hit EAGAIN on the
+          # runner's stdout pipe. Keep the entire result in a regular file.
+          log="$RUNNER_TEMP/forma-tests.log"
+          result=0
+          npm test >"$log" 2>&1 || result=$?
+          if (( result != 0 )); then
+            grep -A 40 -E '^(not ok |✖)' "$log" || true
+            tail -n 100 "$log"
+            exit "$result"
+          fi
+          grep -E '^(#|ℹ) GPU renderer:' "$log"
+          tail -n 12 "$log"
           # A missing browser or dist fixture must not silently reduce coverage.
-          grep -Eq '^(#|ℹ) skipped 0$' "$RUNNER_TEMP/forma-tests.log"
+          grep -Eq '^(#|ℹ) skipped 0$' "$log"
 
       - name: Rust renderer tests
         run: npm run test:render
+
+      - name: Check all Matsynth solid boundaries offline
+        run: cargo test --locked --offline --manifest-path third_party/matsynth/Cargo.toml

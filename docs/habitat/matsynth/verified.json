@@ -1,0 +1,912 @@
+{
+  "started": "2026-12-26T06:42:10.568Z",
+  "source": "f130b0cdc9f8bd771afa02fe8bb060af82aaca76",
+  "node": "v24.13.0",
+  "chrome": "159.0.8154.113",
+  "cpu": "Apple M4",
+  "platform": "darwin-arm64",
+  "lock": "8f66d23d23a2addfee39a4adb28d9639748b69e9668a4876461ff00f19fb31d4",
+  "runtime": "08b3d4ff0985908ede11c7f1a845a2d1934566c905d4659da743f3d1a6a8554e",
+  "assets": {
+    "/plugins/material-matsynth/matsynth.wasm": {
+      "bytes": 88577,
+      "sha256": "eb48282eef2f229a73cf70abcb7d4ac6398704b850f71758913b3074247ac9f4"
+    },
+    "/plugins/material-matsynth/source.zip": {
+      "bytes": 47549,
+      "sha256": "a1684de62dd4877257df709bc072ff10ea75afac5f6bfc9cb368176b03fe7271"
+    }
+  },
+  "runs": [
+    {
+      "mode": "pages",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "counts": {
+        "http": 84,
+        "model": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0,
+        "workers": 30
+      },
+      "modelCalls": 0,
+      "pluginErrors": [],
+      "gl": 0,
+      "gpu": {
+        "jobs": {
+          "compiled": 1,
+          "created": 30,
+          "terminated": 30,
+          "peak": 1
+        },
+        "rounds": 3,
+        "warmups": 2,
+        "live": {
+          "base": {
+            "Texture": 49,
+            "Buffer": 284,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 106,
+            "Program": 35,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "seed": {
+            "Texture": 49,
+            "Buffer": 284,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 106,
+            "Program": 35,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "large": {
+            "Texture": 49,
+            "Buffer": 284,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 106,
+            "Program": 35,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "off": {
+            "Texture": 28,
+            "Buffer": 284,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 106,
+            "Program": 35,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "on": {
+            "Texture": 49,
+            "Buffer": 284,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 106,
+            "Program": 35,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "small": {
+            "Texture": 49,
+            "Buffer": 284,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 106,
+            "Program": 35,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          },
+          "restored": {
+            "Texture": 49,
+            "Buffer": 284,
+            "Framebuffer": 44,
+            "Renderbuffer": 2,
+            "VertexArray": 106,
+            "Program": 35,
+            "Shader": 0,
+            "Sampler": 0,
+            "Query": 0,
+            "TransformFeedback": 0
+          }
+        },
+        "materials": 7,
+        "liveProgramTextures": 21,
+        "checkedDeletions": 609,
+        "sizes": [
+          512,
+          1024
+        ],
+        "timings": [
+          {
+            "seed512": [
+              {
+                "material": "stone",
+                "ms": 191.19999980926514
+              },
+              {
+                "material": "floorboard",
+                "ms": 229.40000009536743
+              },
+              {
+                "material": "porcelain",
+                "ms": 22.700000047683716
+              },
+              {
+                "material": "linen",
+                "ms": 58.39999985694885
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 41.10000014305115
+              },
+              {
+                "material": "granite",
+                "ms": 161.5
+              },
+              {
+                "material": "leather",
+                "ms": 193.40000009536743
+              }
+            ],
+            "large1024": [
+              {
+                "material": "stone",
+                "ms": 727.7999999523163
+              },
+              {
+                "material": "floorboard",
+                "ms": 894.7999999523163
+              },
+              {
+                "material": "porcelain",
+                "ms": 90.70000004768372
+              },
+              {
+                "material": "linen",
+                "ms": 230.40000009536743
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 162.09999990463257
+              },
+              {
+                "material": "granite",
+                "ms": 553.5
+              },
+              {
+                "material": "leather",
+                "ms": 708.4000000953674
+              }
+            ],
+            "restored512": [
+              {
+                "material": "stone",
+                "ms": 183.39999985694885
+              },
+              {
+                "material": "floorboard",
+                "ms": 228.69999980926514
+              },
+              {
+                "material": "porcelain",
+                "ms": 23.200000047683716
+              },
+              {
+                "material": "linen",
+                "ms": 58
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 41.19999980926514
+              },
+              {
+                "material": "granite",
+                "ms": 158.70000004768372
+              },
+              {
+                "material": "leather",
+                "ms": 193.59999990463257
+              }
+            ]
+          },
+          {
+            "seed512": [
+              {
+                "material": "stone",
+                "ms": 190.90000009536743
+              },
+              {
+                "material": "floorboard",
+                "ms": 223.29999995231628
+              },
+              {
+                "material": "porcelain",
+                "ms": 22.699999809265137
+              },
+              {
+                "material": "linen",
+                "ms": 58.59999990463257
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 40.700000047683716
+              },
+              {
+                "material": "granite",
+                "ms": 161
+              },
+              {
+                "material": "leather",
+                "ms": 191.90000009536743
+              }
+            ],
+            "large1024": [
+              {
+                "material": "stone",
+                "ms": 726.0999999046326
+              },
+              {
+                "material": "floorboard",
+                "ms": 894.7000000476837
+              },
+              {
+                "material": "porcelain",
+                "ms": 91.20000004768372
+              },
+              {
+                "material": "linen",
+                "ms": 231.20000004768372
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 163.70000004768372
+              },
+              {
+                "material": "granite",
+                "ms": 556.7999999523163
+              },
+              {
+                "material": "leather",
+                "ms": 706
+              }
+            ],
+            "restored512": [
+              {
+                "material": "stone",
+                "ms": 183
+              },
+              {
+                "material": "floorboard",
+                "ms": 227.40000009536743
+              },
+              {
+                "material": "porcelain",
+                "ms": 22.700000047683716
+              },
+              {
+                "material": "linen",
+                "ms": 57.799999952316284
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 40.59999990463257
+              },
+              {
+                "material": "granite",
+                "ms": 158.5
+              },
+              {
+                "material": "leather",
+                "ms": 193.20000004768372
+              }
+            ]
+          },
+          {
+            "seed512": [
+              {
+                "material": "stone",
+                "ms": 191.39999985694885
+              },
+              {
+                "material": "floorboard",
+                "ms": 222.79999995231628
+              },
+              {
+                "material": "porcelain",
+                "ms": 23.200000047683716
+              },
+              {
+                "material": "linen",
+                "ms": 58.700000047683716
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 41
+              },
+              {
+                "material": "granite",
+                "ms": 161
+              },
+              {
+                "material": "leather",
+                "ms": 192.59999990463257
+              }
+            ],
+            "large1024": [
+              {
+                "material": "stone",
+                "ms": 725.1999998092651
+              },
+              {
+                "material": "floorboard",
+                "ms": 894.2000000476837
+              },
+              {
+                "material": "porcelain",
+                "ms": 91
+              },
+              {
+                "material": "linen",
+                "ms": 232.5
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 160.89999985694885
+              },
+              {
+                "material": "granite",
+                "ms": 552.9000000953674
+              },
+              {
+                "material": "leather",
+                "ms": 708.0999999046326
+              }
+            ],
+            "restored512": [
+              {
+                "material": "stone",
+                "ms": 182.70000004768372
+              },
+              {
+                "material": "floorboard",
+                "ms": 231.30000019073486
+              },
+              {
+                "material": "porcelain",
+                "ms": 23.800000190734863
+              },
+              {
+                "material": "linen",
+                "ms": 58.700000047683716
+              },
+              {
+                "material": "brushed_steel",
+                "ms": 41
+              },
+              {
+                "material": "granite",
+                "ms": 161
+              },
+              {
+                "material": "leather",
+                "ms": 194
+              }
+            ]
+          }
+        ],
+        "seedChangedPixels": true,
+        "reproducible": true,
+        "rapidToggle": true,
+        "workspaceUnchanged": true,
+        "glError": 0,
+        "hashes512": [
+          "618a24ee713bf136:cbd114a81f1ba628:e09fbbc68d4efb8a",
+          "74a482277b72da93:6b3b848c7988c590:a09e192476f999b0",
+          "799c1a1402cd8330:0ff8bcfddf0ea0a5:9ea1b6aef7e52f1a",
+          "9a8443d3bda822b3:c8e826f0424ebaf0:dcc8ad1fc851556b",
+          "9c9918f8f8751aa4:a32e49bbc274af87:710590580dabafe0",
+          "b41b814e77d3664e:c64745101fb00070:7a3eaa837c46ab67",
+          "e95e8b450090b039:2f0f6480b72365a4:fe5d09face19cec6"
+        ],
+        "hashes1024": [
+          "07302be21180678a:d44b19cc44134fe0:dfa16139f8eba90d",
+          "1d150b3b8c625dcf:56aecfc21474a236:cf6e313d4198cff9",
+          "4ddaf11a0212ab7a:dddcb6c6a9658076:a6f6fd6fabb937d3",
+          "5d63c23bdd2cacf7:51fcaa05c2953761:2ccc8a7b20a4a98f",
+          "a44a218c640278f0:c367e77cc3359f84:8f766a79b35f5741",
+          "b257f18143800225:b556f513630858c3:4fdd0f5b59f2bb4b",
+          "cf46825c17653b30:17ba350c79278034:ca11bfcc6d094274"
+        ]
+      },
+      "orbit": {
+        "frames": 12,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1103.5,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "file",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1.5,
+      "counts": {
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0,
+        "workers": 7
+      },
+      "modelCalls": 0,
+      "pluginErrors": [],
+      "gl": 0,
+      "cold512": [
+        {
+          "material": "floorboard",
+          "ms": 235.29999995231628,
+          "seed": 7,
+          "size": 512
+        },
+        {
+          "material": "porcelain",
+          "ms": 23.399999856948853,
+          "seed": 7,
+          "size": 512
+        },
+        {
+          "material": "linen",
+          "ms": 59.39999985694885,
+          "seed": 7,
+          "size": 512
+        },
+        {
+          "material": "stone",
+          "ms": 185.59999990463257,
+          "seed": 7,
+          "size": 512
+        },
+        {
+          "material": "brushed_steel",
+          "ms": 40.299999952316284,
+          "seed": 7,
+          "size": 512
+        },
+        {
+          "material": "granite",
+          "ms": 160.69999980926514,
+          "seed": 7,
+          "size": 512
+        },
+        {
+          "material": "leather",
+          "ms": 193.40000009536743,
+          "seed": 7,
+          "size": 512
+        }
+      ],
+      "high1024": [
+        {
+          "material": "floorboard",
+          "ms": 906,
+          "seed": 7,
+          "size": 1024
+        },
+        {
+          "material": "porcelain",
+          "ms": 91.20000004768372,
+          "seed": 7,
+          "size": 1024
+        },
+        {
+          "material": "linen",
+          "ms": 232.20000004768372,
+          "seed": 7,
+          "size": 1024
+        },
+        {
+          "material": "stone",
+          "ms": 709.2999999523163,
+          "seed": 7,
+          "size": 1024
+        },
+        {
+          "material": "brushed_steel",
+          "ms": 161.79999995231628,
+          "seed": 7,
+          "size": 1024
+        },
+        {
+          "material": "granite",
+          "ms": 546.7000000476837,
+          "seed": 7,
+          "size": 1024
+        },
+        {
+          "material": "leather",
+          "ms": 708.1999998092651,
+          "seed": 7,
+          "size": 1024
+        }
+      ],
+      "response": {
+        "ticks": 66,
+        "wallMs": 3403.399999856949
+      },
+      "sourceDownload": true,
+      "orbit": {
+        "frames": 12,
+        "shadowUpdates": 0
+      },
+      "idle": {
+        "ms": 1102.5,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "phone-file",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "isMobile": true,
+      "hasTouch": true,
+      "deviceScaleFactor": 3,
+      "counts": {
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0,
+        "workers": 4
+      },
+      "modelCalls": 0,
+      "pluginErrors": [],
+      "gl": 0,
+      "fit": true,
+      "switchedSeed": 25396,
+      "captureSeed": 7,
+      "size": 1024,
+      "macroZoom": 6.5,
+      "zoom": 3.249999999999999,
+      "idle": {
+        "ms": 1103.5,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "timer-fixture",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "counts": {
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0,
+        "workers": 2
+      },
+      "modelCalls": 0,
+      "pluginErrors": [],
+      "gl": 0,
+      "draftKept": true,
+      "focusKept": true,
+      "commitOnBlur": true,
+      "idle": {
+        "ms": 1103.0999999046326,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    {
+      "mode": "swatch-file",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "counts": {
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "scriptErrors": 0,
+        "consoleErrors": 0,
+        "workers": 3
+      },
+      "modelCalls": 0,
+      "pluginErrors": [],
+      "gl": 0,
+      "skin": "jiangnan-study",
+      "failedLaunchRecovered": true,
+      "picked": [
+        "granite",
+        "quartz"
+      ],
+      "restored": true,
+      "jobs": {
+        "compiled": 1,
+        "created": 3,
+        "terminated": 3,
+        "peak": 1
+      },
+      "idle": {
+        "ms": 1103.0999999046326,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    }
+  ],
+  "frames": {
+    "atelier-after": {
+      "pose": {
+        "yaw": 0,
+        "elevation": 0.335,
+        "zoom": 1,
+        "dpr": 1.5,
+        "camera": "handheld-real",
+        "pixels": "2160 × 1267"
+      },
+      "sha256": "8bea2a0eb4d8aaf27ef78607295b285a78e9647f65e72abb1ed696b0c4abce2c",
+      "ruler": {
+        "width": 960,
+        "height": 563,
+        "pixels": 540480,
+        "over": 0.03422883362936649,
+        "d40": 11.468324452338662,
+        "p5": 27.11411499166882,
+        "p50": 69.79988660878716,
+        "p95": 154.73363364027045,
+        "S50": 60.84650086606794,
+        "S90": 68.4076652956643,
+        "darkA": 2.8611561688044977,
+        "darkB": 1.8741420730523453,
+        "hf50": 17.10681918857469,
+        "flat": 0.45454545454545453,
+        "samples": {
+          "saturation": 516050,
+          "dark": 61984,
+          "tiles": 220
+        }
+      }
+    },
+    "atelier-before": {
+      "pose": {
+        "yaw": 0,
+        "elevation": 0.335,
+        "zoom": 1,
+        "dpr": 1.5,
+        "camera": "handheld-real",
+        "pixels": "2160 × 1267"
+      },
+      "sha256": "9b57b80f289f2f2989e02827c61f74cb732627ba237cf309e932b08a0b59f56e",
+      "ruler": {
+        "width": 960,
+        "height": 563,
+        "pixels": 540480,
+        "over": 0.054581113084665484,
+        "d40": 10.702153641207815,
+        "p5": 28.912330833991085,
+        "p50": 70.9044208541612,
+        "p95": 136.62154176093946,
+        "S50": 62.082442761174796,
+        "S90": 71.53297335262751,
+        "darkA": 2.6754999609676196,
+        "darkB": 1.6094699380162991,
+        "hf50": 16.531798773409324,
+        "flat": 0.45454545454545453,
+        "samples": {
+          "saturation": 517283,
+          "dark": 57843,
+          "tiles": 220
+        }
+      }
+    },
+    "closeup-512": {
+      "pose": {
+        "yaw": 0.185,
+        "elevation": 0.79,
+        "zoom": 6.5,
+        "dpr": 1.5,
+        "camera": "handheld-real",
+        "pixels": "2160 × 1267"
+      },
+      "sha256": "4c88ca30071ee7abfad3727da3f15f9927e6a104708c8d83d37eb186e4bea8b5",
+      "ruler": {
+        "width": 960,
+        "height": 563,
+        "pixels": 540480,
+        "over": 0.43849911190053287,
+        "d40": 3.083185316755477,
+        "p5": 43.08405582302903,
+        "p50": 102.33586367622556,
+        "p95": 180.0604571823205,
+        "S50": 54.1541831750359,
+        "S90": 68.43354481248058,
+        "darkA": -0.41764079195326836,
+        "darkB": 0.702660364589502,
+        "hf50": 7.68834698254623,
+        "flat": 21.818181818181817,
+        "samples": {
+          "saturation": 535905,
+          "dark": 16664,
+          "tiles": 220
+        }
+      }
+    },
+    "closeup-after": {
+      "pose": {
+        "yaw": 0.185,
+        "elevation": 0.79,
+        "zoom": 6.5,
+        "dpr": 1.5,
+        "camera": "handheld-real",
+        "pixels": "2160 × 1267"
+      },
+      "sha256": "7589f74a594e7b11ad9b192d2629fb829b4c9bd060dde11cf806db0ebc021d91",
+      "ruler": {
+        "width": 960,
+        "height": 563,
+        "pixels": 540480,
+        "over": 0.21129366489046772,
+        "d40": 7.467621373593842,
+        "p5": 37.250549824607575,
+        "p50": 100.52817951416294,
+        "p95": 177.52169489169518,
+        "S50": 54.27893418055789,
+        "S90": 68.660186825692,
+        "darkA": -2.503340741702213,
+        "darkB": -0.5017388105333962,
+        "hf50": 19.28196686574871,
+        "flat": 3.1818181818181817,
+        "samples": {
+          "saturation": 536167,
+          "dark": 40361,
+          "tiles": 220
+        }
+      }
+    },
+    "closeup-before": {
+      "pose": {
+        "yaw": 0.185,
+        "elevation": 0.79,
+        "zoom": 6.5,
+        "dpr": 1.5,
+        "camera": "handheld-real",
+        "pixels": "2160 × 1267"
+      },
+      "sha256": "7cae71a939df6cb7bca6da88a7449ddd254e5007d574988bec8299a5e437ebcc",
+      "ruler": {
+        "width": 960,
+        "height": 563,
+        "pixels": 540480,
+        "over": 1.492377146240379,
+        "d40": 1.2298327412670218,
+        "p5": 67.94448916513198,
+        "p50": 87.40373542050337,
+        "p95": 126.43590194247012,
+        "S50": 72.68261523918993,
+        "S90": 74.88600915504779,
+        "darkA": -0.5116141896517942,
+        "darkB": -1.477917434763546,
+        "hf50": 1.6604718560306317,
+        "flat": 64.54545454545455,
+        "samples": {
+          "saturation": 532418,
+          "dark": 6647,
+          "tiles": 220
+        }
+      }
+    }
+  },
+  "images": {
+    "atelier-full.webp": {
+      "bytes": 401206,
+      "sha256": "9e26c4cd1e507c801341cf205792b0eaef290730766b79f8666f091939c55dba"
+    },
+    "atelier-after.webp": {
+      "bytes": 366138,
+      "sha256": "91a363cf5a1beb8237ce8a7d3b5a7e987eec5366ba65f94e612781c69b9ddde2"
+    },
+    "atelier-before.webp": {
+      "bytes": 338900,
+      "sha256": "50406716751d655e1cc344b39f98bb79b14a6faeb639414050a76084a1c2bf6a"
+    },
+    "closeup-512.webp": {
+      "bytes": 418060,
+      "sha256": "8f862482adcfe07024a6ae098a0968a2e05a35ea4a52cc5b25b8eea46359e78a"
+    },
+    "closeup-after.webp": {
+      "bytes": 583066,
+      "sha256": "dc92ddca65b2bc0d676769d7af1f589fd244176cd360d9a913a56d5feeb2f3a9"
+    },
+    "closeup-wood-brass.webp": {
+      "bytes": 583066,
+      "sha256": "dc92ddca65b2bc0d676769d7af1f589fd244176cd360d9a913a56d5feeb2f3a9"
+    },
+    "closeup-before.webp": {
+      "bytes": 159612,
+      "sha256": "021ad5f65b2af1383e99bde63894811eeeca87d553d9b7db8bd1cbf9bfbab2ad"
+    },
+    "phone-matsynth.webp": {
+      "bytes": 268042,
+      "sha256": "387402ef4260b00516639a400694c59371a449fc75f60751374b39a4de6d0581"
+    },
+    "compare-before-after.webp": {
+      "bytes": 181716,
+      "sha256": "9c7b8b5b7a7d817b36a38b2069fe13b10f7bdda708b3a0e4635c3cdb0fa237c1"
+    }
+  },
+  "player": {
+    "name": "Matsynth-Atelier.html",
+    "bytes": 8615599,
+    "sha256": "de9775bfd98d6807fd5df4f5f018a8f90120dc524ca9da1d2c77a242672e3e54",
+    "browserMatchesCLI": true
+  },
+  "static": {
+    "prefix": "/forma/",
+    "uniquePaths": 63,
+    "errors": []
+  },
+  "comparison": {
+    "name": "Compare.html",
+    "sha256": "dc2a36c761f93dc975e594ba8eaac8671b5cfa02d5add26ea8ac2e9c2d3468b1",
+    "checks": [
+      {
+        "width": 1440,
+        "drag": true,
+        "keyboard": true,
+        "resolutionComparison": true,
+        "zoom": true,
+        "export": true,
+        "issues": []
+      },
+      {
+        "width": 390,
+        "drag": true,
+        "keyboard": true,
+        "resolutionComparison": true,
+        "zoom": true,
+        "export": true,
+        "issues": []
+      }
+    ]
+  },
+  "completed": "2026-12-26T06:44:05.613Z"
+}

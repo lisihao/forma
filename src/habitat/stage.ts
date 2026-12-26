@@ -311,7 +311,14 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     else if (canvas.clientWidth && canvas.clientHeight)
       camera.aspect = canvas.clientWidth / canvas.clientHeight
     const vertical = THREE.MathUtils.smoothstep(camera.aspect, 0.57, 0.86)
-    target.set(desk.x - 0.08, THREE.MathUtils.lerp(1.32, 1.165, vertical), desk.z - 0.12)
+    // Beyond the original overview range, ease the optical axis down onto
+    // the working surface. Projection, picking and both portals share it.
+    const detail = THREE.MathUtils.smoothstep(zoom, 3.5, 6.5)
+    target.set(
+      desk.x - 0.08 - detail * 0.156,
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.32, 1.165, vertical), desk.top + 0.055, detail),
+      desk.z - 0.12 + detail * 0.486,
+    )
     const angle = Math.min(
       96,
       Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(0.537 / camera.aspect))),
@@ -698,7 +705,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     shot = undefined
     yaw = y
     elevation = clamp(pitch, 0.06, 1.21)
-    zoom = clamp(magnification, 0.74, 3.5)
+    zoom = clamp(magnification, 0.74, 8)
     pose(split?.panes[split.active])
     hooks.orient(yaw)
     stage.request()
