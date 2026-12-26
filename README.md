@@ -6,25 +6,21 @@
 > **Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.**  
 > *Built by AI once. Verifiable forever. Zero tokens to live in.*
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-0f766e.svg)](https://lisihao.github.io/forma/)
 [![CI](https://github.com/lisihao/forma/actions/workflows/ci.yml/badge.svg)](https://github.com/lisihao/forma/actions/workflows/ci.yml)
 [![License: MITNC-1.0 (No Anthropic/Claude)](https://img.shields.io/badge/License-MITNC--1.0_No_Anthropic%2FClaude-c0392b.svg)](LICENSE)
 [![Node >= 22.14](https://img.shields.io/badge/Node-%3E%3D22.14-3c873a.svg)](package.json)
 
-[核心愿景](#为什么需要-forma) · [40 行声明与实拍引擎](#40-行声明一张任意表格造出实拍级-3d-应用) · [技术架构](#技术架构) · [实测进展](#当前实测进展与边界) · [路线图](#路线图) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
+[在线试玩](https://lisihao.github.io/forma/) · [核心愿景](#为什么需要-forma) · [AI 原生铁三角](#sculta--matsynth--formaai-原生造物铁三角) · [40 行声明开发](#40-行声明一张任意表格造出实拍级-3d-应用) · [开放插件架构](#技术架构与-s0-开放插件体系) · [实测进展](#当前实测进展与边界) · [路线图](#路线图与-backlog) · [快速上手](#3-分钟上手) · [加入共建](#加入共建)
 
-**在线试玩（预留地址，首次部署后生效）**　[首页](https://lisihao.github.io/forma/) · [活体 3D 空间](https://lisihao.github.io/forma/habitat.html) · [90 秒剧场](https://lisihao.github.io/forma/habitat.html#tour) · [截图与表格赋形](https://lisihao.github.io/forma/habitat.html#shape) · [插件](https://lisihao.github.io/forma/habitat.html#plugins)
+### 立即体验（零安装 · 浏览器/手机直达）
 
-**把这一行交给 AI，开启本机造物台**　[中英装配手册](docs/agent-setup.md) · [能力清单](forma.capabilities.json) · [实拍与验收](docs/habitat/sculta-forge.md)
+- **在线试玩站**：[首页](https://lisihao.github.io/forma/) · [活体 3D 空间](https://lisihao.github.io/forma/habitat.html) · [Sculta 造物台](https://lisihao.github.io/forma/habitat.html#forge) · [90 秒互动剧场](https://lisihao.github.io/forma/habitat.html#tour) · [截图与表格赋形](https://lisihao.github.io/forma/habitat.html#shape) · [开放插件热开关](https://lisihao.github.io/forma/habitat.html#plugins)
+- **把下面一句话贴给你的 AI Agent（Codex / Claude / Gemini / DSH），自动配齐本机满血造物台**（[中英装配手册](docs/agent-setup.md) · [能力清单](forma.capabilities.json)）：
 
-> 请在 https://github.com/lisihao/forma 中读取 forma.capabilities.json 和 docs/agent-setup.md（默认分支尚无清单时另取 feat/ai-native-sculta-forge），装配造物台，缺少依赖时执行 npm ci，运行 node tools/habitat.mjs capabilities --json，缺少 Sculta 0.5.1 时用 node tools/habitat.mjs install sculta 核验 SHA-256 并安装到用户目录，复验后启动 npm run dev 打开 /habitat.html#forge，修改 knob_r 并编译四视图，等我确认后再放上桌。
+> 请读取 https://github.com/lisihao/forma 的 `forma.capabilities.json` 和 `docs/agent-setup.md`，装配本机造物台；缺少依赖时执行 `npm ci`，运行 `node tools/habitat.mjs capabilities --json`，缺少 Sculta 0.5.1 时用 `node tools/habitat.mjs install sculta` 核验 SHA-256 并安装到用户目录，复验后启动 `npm run dev` 打开 `/habitat.html#forge`，修改 `knob_r` 并编译四视图，等我确认后再放上桌。
 
-先试「截图 → 个人消费账单」。核对 3 笔共 1,280 元，再点「赋形到空间」。打开「透视台 → 插件」切换 VRM 角色，点人物查看账目反馈，最后用「导出」保存可断网打开的 HTML。随包示例附作者编写的参考数据，全程无需 API 密钥。见 [A+B 实测、截图与发布条件](docs/habitat/ab.md)。
-
-![同一间书房的实时双方案同屏对照：左屏留下相机雨天超支，右屏退回相机天晴结柿，支出相差 6,800 元](docs/habitat/phase4/portals.webp)
-
-**留下这台相机，还是退掉它？** 打开 `habitat.html`，点「90 秒全景演示」。进入双方案同屏对照后，拖动空白处可联动环视，把左边的相机木牌迁入右边实时合成新方案，看看铜秤、窗光和结余怎样一起变化，再选定生效并一步撤销。
-
-[从 24 行 JSON 开始 / Quickstart](docs/developer-quickstart.md) · [12 帧实录预览](docs/habitat/phase4/Forma-Demo-contact.jpg) · [双方案对照与互动剧场实测](docs/habitat/phase4.md)
+![本机原生 Sculta 0.5.1 在 20.7 ms 内编译 14 部件水密黄铜摩卡壶，叠加 Matsynth 88.5 KB 程序 PBR 材质与四视图自检，零刷新热替换进实拍 3D 桌面](docs/habitat/sculta/sculta-pipe-live.webp)
 
 ---
 
@@ -39,7 +35,9 @@
 - **不做“只有画面、不能算账”的纯视频世界模型**——画素流无法承载精准的物件身份、预算拦截、撤销重做与离线严肃业务；
 - **不做“越改越崩、疯狂烧 Token”的一次性 Vibe Coding**——每次改规则都要云端大模型重写几千行面条代码，高成本且充满幻觉。
 
-**Forma 的解法是「确定性空间事务运行时 + 可验证低 Token AI 编排」**：AI 只做创世者与立法者，把自然语言、表格和声明编译成**受宿主数学与算例校验的可执行空间应用**；一旦采用，后续所有点击、拖拽、算账、换世与撤销全部在本地 **0 Token、低 GPU 开销、断网可运行**。
+**Forma 的解法是「AI 原生能力装配 + 确定性空间事务内核 + 极简开放插件生态」**：
+- **创作态怎么强怎么来**：仓库不囤积、不打包重型外部工具，而是用 `forma.capabilities.json` 声明能力，让开发者和用户的 AI 自动按需安装本机原生满血工具（如 Sculta、Blender、Ollama/MLX）；
+- **运行态怎么快怎么来**：一旦生成并经宿主校验采纳，所有点击、拖拽、算账、换世、撤销与离线分享全部在本地 **0 Token、极低 GPU 开销、静止 0 重绘、断网可运行**。
 
 ---
 
@@ -48,18 +46,34 @@
 | 字母 | 含义 | 在 Forma 中承担的职责 |
 | :-: | :--- | :--- |
 | **F** | **Fields · 场** | 用有符号距离场（SDF）与空间场表达几何边界、通道净空、遮挡与物理环境响应。 |
-| **O** | **Objects · 物件** | 物件即应用本体：铜秤筹码承载金额，线装书承载待办与标签关联，可拆沙发靠垫保留独立身份与整体计价。 |
-| **R** | **Rules · 规则** | 统一有界表达式编译器 + 独立算例防幻觉验算，将预算、通道、物理约束与天气/环境反馈变成可证伪的可执行法则。 |
-| **M** | **Motion · 动作** | 拖拽、放上秤盘、移近连线、归架、试坐等自然动作直接驱动原子事务，步步可预览、可撤销、可重放。 |
-| **A** | **Agents · 智能体** | 强 Coding Agent 负责跨领域构建与世界编译；本机小模型（~500–1,200 token）负责使用中现场立规矩与局部修补。 |
+| **O** | **Objects · 物件** | 物件即应用本体：铜秤筹码承载金额，线装书承载待办与关联，表盘承载专注计时，Sculta 锻造的多部件 `.glb` 保留独立部件身份与材质绑定。 |
+| **R** | **Rules · 规则** | 统一有界表达式编译器 + 独立算例防幻觉验算，将预算、负载、通道、物理约束与天气/环境反馈变成可证伪的可执行法则。 |
+| **M** | **Motion · 动作** | 拖拽、放上秤盘、归架、转动造物、跨屏迁入等自然动作直接驱动原子事务，步步可预览、可撤销、可重放。 |
+| **A** | **Agents · 智能体** | 强 Coding Agent 按声明装配工具、编写插件与生成 3D 世界；本地小模型（~500–1,200 token）负责使用中现场立规矩与局部演进。 |
+
+---
+
+## Sculta + Matsynth + Forma：AI 原生造物铁三角
+
+Forma 通过 **S0 六大开放扩展口**，已经实战串起 3 个不同许可证的头部开源项目——**全部独立隔离、0 破坏核心架构、0 许可污染**：
+
+| 1. 88.5 KB 纯数学无限缩放 PBR（[Matsynth](docs/habitat/matsynth.md) · `MPL-2.0`） | 2. 9–20 ms 原生造水密多部件 GLB（[Sculta](docs/habitat/sculta-forge.md) · `GPL-3.0` 外挂） |
+| :---: | :---: |
+| ![88.5 KB Matsynth WASM 实时合成的木纹木结、压纹皮革与拉丝黄铜极近距微距特写](docs/habitat/matsynth/closeup-wood-brass.webp) | ![本机原生 Sculta 0.5.1 编译的 89 部件水密微缩江南小亭，花岗岩/木柱/宝顶自动叠加 Matsynth PBR](docs/habitat/sculta/phone-forged.webp) |
+| **3. 40 行声明直出实拍 3D 应用 + 实时 GPU 监控** | **4. 开放插件热开关 + 2D 截图赋形 + `@pixiv/three-vrm`** |
+| ![40 行 JSON 声明直出研发 Sprint 3D 看板，含 Real-Camera ISP 实拍镜头与 0 静止重绘](docs/habitat/phase3/sprint-inspector.png) | ![开发者透视台插件热开关面板：专注表盘、深夜暖灯工坊、OpenAI 兼容模型与 10 个内置插件](docs/habitat/s0/plugins-inspector.webp) |
+
+- **造物层 · 原生 Sculta 热注入（[sculta-forge.md](docs/habitat/sculta-forge.md)）**：本机 `sculta v0.5.1` 通过独立子进程编译 `Sculta-Pipe` 脚本，实测 14 部件黄铜摩卡壶 **20.7 ms**、89 部件江南小亭 **9.1 ms**（0 条几何诊断、100% 水密），配四视图核对（[quad-verify.webp](docs/habitat/sculta/quad-verify.webp)）后 **中位数 338.9 ms** 零刷新热替换进 3D 桌面；仓库与离线 HTML 内 **0 字节 Sculta 源码、二进制或 WASM**。
+- **质感层 · Matsynth 程序 PBR（[matsynth.md](docs/habitat/matsynth.md)）**：将 [`xirtus/Matsynth`](https://github.com/xirtus/Matsynth) 的 27 种通体材质编成仅 **88,577 字节**的独立 MPL-2.0 WASM，浏览器按需实时合成 `Albedo / Normal / Roughness / Height`（512² 整批 7 种材质约 0.89 秒，支持升采样最高 4096²，任意 Seed 切换，[拖动对比页](docs/habitat/matsynth/Compare.html)），通过 `bindFinish()` 自动赋予 Sculta 造物与任意新世界。
+- **虚拟人与多模态 · VRM & 截图赋形（[ab.md](docs/habitat/ab.md)）**：真实集成 MIT 开源库 **`@pixiv/three-vrm 3.7.0`**（支持一键热切换「林岚 GNM ⇄ VRM 虚拟人」与载入本地任意 `.vrm`，通过 VRM Consortium 官方双样本互操作验证，[vrm-actor.webp](docs/habitat/ab/vrm-actor.webp)）；新增 **[截图赋形插件](docs/habitat/ab/screenshot-import.webp)**（本地像素氛围分析 + 可选 OpenAI 兼容视觉模型抽取，严守来源透明不伪造 OCR）。
 
 ---
 
 ## 40 行声明、一张任意表格，造出实拍级 3D 应用
 
-在传统前端里，做一个带实拍光影、物理联动天平、2D/3D 双向同步表格、自然语言立规矩、平行未来对比、一键换肤、空间录音、撤销重做与离线单文件导出的应用，通常需要数千行散落胶水代码。
+在传统前端里，做一个带实拍光影、物理联动天平、2D/3D 双向同步表格、自然语言立规矩、双方案对照、一键换肤、空间录音、撤销重做与离线单文件导出的应用，通常需要数千行胶水代码。
 
-下面是 [研发 Sprint 看板](examples/habitat/sprint-board.json) 的全部 **40 行** 声明。改动预算、工作量、环境规则或分叉选项，空间会据此变化。框架提供渲染循环、三维拾取、撤销和表格同步，`"camera": "handheld-real"` 启用实拍镜头。
+在 Forma 里，开发者或 AI 只需编写 **15–40 行**声明（如 [focus-desk.json](examples/habitat/focus-desk.json) 仅 15 行、[hello-world.json](examples/habitat/hello-world.json) 仅 24 行、下方 [sprint-board.json](examples/habitat/sprint-board.json) 仅 40 行），框架自动接管渲染、三维拾取、事务撤销与表格同步，`"camera": "handheld-real"` 一行开启实拍镜头引擎：
 
 ```json
 {
@@ -104,100 +118,72 @@
 }
 ```
 
-### 核心能力实拍（全部 Chrome 生产构建真实截图，非概念渲染）
+### 更多核心实拍与深度报告
 
-| 1. 通用 Real-Camera ISP · Phase 2 → Phase 3 同机位对比 | 2. 动态自动曝光（AE 滞后）· 扫窗瞬间 → 曝光锁定 |
-| :---: | :---: |
-| ![Phase 2 到 Phase 3 同机位对照：饱和度中位 31.1% 压至 18.5%，暗部由黄转青](docs/habitat/phase3/compare.png) | ![从暗桌面扫向亮窗先轻过曝 +1.28 EV 再阻尼锁定 +0.45 EV，收敛后 0 重绘](docs/habitat/phase3/compare-ae.png) |
-| **3. 任意 CSV / TSV 表格一键「赋形」· 0 Token 自动推断** | **4. Cycles Metal 烘焙 + 一键换世（江南书房 ⇄ 现代画室）** |
-| ![粘贴陌生天文观测 CSV，0 token 自动推断名称、度量、单位与阈值并赋形为 3D 空间](docs/habitat/phase3/desktop-csv-preview.png) | ![Blender Cycles Metal 2K UV2 天光与接触阴影烘焙，结余达标放晴结柿](docs/habitat/phase2/sun.png) |
-
-- **通用 `Forma Real-Camera ISP` 实拍镜头引擎**：内置 `"handheld-real"` / `"cinema"` / `"clean"` 预设，合并 1/4 分辨率窗口溢光（Glare）、按需异步测光 + 临界阻尼自动曝光（AE 滞后）、真实手机色调曲线、暗部青色天光偏移与微光学特征；**收敛静止后强制 0 rAF、0 重绘**，支持页面一键「标准 3D vs 实拍镜头」实时对比，并配套纯 Node 真照片量化尺子 [`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs)。
-- **任意 2D 表格一键「赋形」**：拖入或粘贴任意 UTF-8 CSV / TSV / Markdown 表格（哪怕是天文观测日志或仓库托盘清单），本地 0 token 确定性推断字段、单位与阈值，一键映射为可撤销 3D 空间；内置 **4 个账目与任务示例**（[个人月账](examples/habitat/personal-study.json) / [研发 Sprint 看板](examples/habitat/sprint-board.json) / [咖啡馆日营](examples/habitat/cafe-day.json) / [工作室季账](examples/habitat/studio-ops.json)），各自约 40 行声明，0 行渲染代码改动。
-- **[截图赋形](plugins/importer-screenshot/)**。选择或拖入 PNG、JPEG、WebP，本地分析主色、冷暖和明暗分布，推荐世界与镜头。自选图片的文字由你填写，也可明确选择兼容的视觉服务并发送原图。核对预览后一次提交，支持换世与撤销。
-- **[VRM 角色](plugins/actor-vrm/)**。用 `@pixiv/three-vrm` 加载随包原创角色或自己的本地 `.vrm`，在「透视台 → 插件」与林岚的 GNM 形象切换。呼吸、眨眼、说话结束后停帧。导出所选角色会把模型写入文件，分享前请核对授权。
-- **现实即代码（现场立规矩）**：对空间说「*月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子*」——Apple 本机小模型仅耗 **530 入 / 69 出 token**（也支持 0 token 离线规则），宿主用多组独立算例防幻觉验算后采纳（[apple.png](docs/habitat/phase2/apple.png)）；拖下木牌即刻放晴结柿，**后续所有操作 0 token**。
-- **Cycles Metal 离线烘焙 + 真实空间录音 + 一键换世**：可选隔离式 Blender 4.5.9 LTS Cycles Metal 子进程烘焙 2K UV2 天光与 24 cm 接触 AO（运行时零 `bpy` 依赖），纹理经 KTX2（UASTC + Zstd，实测 ASTC 4×4 / BC7 / ETC2 / RGBA8）与 meshopt 压缩，配 3 轨 CC0 实景 Opus 录音（上海雨声 / 杭州鸟鸣 / 林间风声）；「江南书房 ⇄ 现代画室」热切换业务快照 **0 字节差异**，连续 6 次换世无 WebGL 资源泄漏。
-- **同一画布里的两个未来**。桌面左右并排，[竖屏上下排列](docs/habitat/phase4/phone-portals.webp)。拖动空白处联动环视，拖动物件跨门同步，也可以点方向键。两侧分别试算，采纳时只提交一次，支持一步撤销。
-- **可接管的现场演示**。应用用 87 秒演示表格赋形、扫窗测光、离线立规矩、跨门采纳和换世。随时点击、拖动或按键接管。导出的独立 HTML 也带完整剧场，Phase 4 的两份示例各约 6.88 MB，断网双击运行。
-- **开放插件**。用 [15 行声明](examples/habitat/focus-desk.json)把专注表盘装进深夜暖灯工坊。点表盘中央选时长，点外圈启停。打开「透视台 → 插件」，关掉表盘或工坊，再一键恢复。表格、三维和撤销共用同一笔事务。
-
-### 在同一张桌上改一把壶
-
-打开 `/habitat.html#forge`。把 [摩卡壶](examples/sculta/espresso-pot.sculta) 的 `knob_r = 8` 改成 `knob_r = 11`。核对壶盖、把手和壶嘴的四视图，点「确认替换」。点壶转动 45°，撤销会逐步退回旧角度和旧几何。换成 [江南小亭](examples/sculta/mini-pavilion.sculta)，看台阶、檐瓦与木柱分别贴上花岗岩、瓷釉和木纹。
-
-[![用原生 Sculta 修改壶盖旋钮后，Matsynth 在桌面渲染的黄铜摩卡壶](docs/habitat/sculta/forged-closeup.webp)](docs/habitat/sculta-forge.md)
-
-创作用本机独立安装的 Sculta 0.5.1。静态网页与断网 HTML 直接读取已核验的 GLB，保留成品切换、源码与四视图。仓库和播放器均不包含 Sculta 实现、二进制或 WASM。[造物插件接口](docs/plugins.md#造物台--sculta-forge) · [桌面声明](examples/habitat/forged-desk.json) · [生成数据说明](examples/sculta/README.md)
-
-### 近看深夜暖灯工坊
-
-在「夜间专注书桌 → 透视台 → 插件」找到 **Matsynth 程序材质**，点「桌面特写」。先看木节旁的暖光，再沿表圈看高光里的拉丝。关闭插件可对照基础材质。保持机位和种子不动，把 512² 提到 1024²，浏览器会在后台重新计算七种表面。导出的 HTML 断网也能换种子。
-
-[![同机位的木纹、拉丝黄铜与皮革表盘特写](docs/habitat/matsynth/closeup-wood-brass.webp)](docs/habitat/matsynth.md)
-
-[实测、复现与边界](docs/habitat/matsynth.md) · [离线拖动对比，下载后打开](docs/habitat/matsynth/Compare.html) · [在自己的插件中复用材质](docs/plugins.md#程序材质--procedural-materials)
-
-[插件开发指南 / Plugins](docs/plugins.md) · [S0 实测与截图](docs/habitat/s0.md) · [操作指南](docs/habitat.md) · [Phase 4 双门、剧场与复现步骤](docs/habitat/phase4.md) · [Phase 3 实拍镜头与表格赋形](docs/habitat/phase3.md) · [Phase 2 烘焙与压缩](docs/habitat/phase2.md)
+| 能力模块 | 实拍与验证入口 | 核心亮点 |
+| :--- | :--- | :--- |
+| **Real-Camera ISP 实拍镜头** | [同机位对比](docs/habitat/phase3/compare.png) · [扫窗 AE 滞后](docs/habitat/phase3/compare-ae.png) · [Phase 3 报告](docs/habitat/phase3.md) | 合并 1/4 分辨率窗口溢光、临界阻尼动态 AE、真实手机曲线与暗部青色偏移，饱和度中位 `31.1% → 18.5%`，配 [`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 真照片尺子 |
+| **Cycles Metal 烘焙 & 一键换世** | [晴天结柿](docs/habitat/phase2/sun.png) · [深夜暖灯工坊](docs/habitat/s0/night-atelier.webp) · [Phase 2 报告](docs/habitat/phase2.md) | 隔离式 Blender 4.5.9 LTS Cycles Metal 2K UV2 天光与接触 AO 烘焙 + KTX2（ASTC/BC7/ETC2）+ 3 轨 CC0 实景 Opus 录音；三套皮肤热切换快照 **0 字节差异** |
+| **任意表格 & 2D 截图赋形** | [陌生天文 CSV 赋形](docs/habitat/phase3/desktop-csv-preview.png) · [截图赋形](docs/habitat/ab/screenshot-import.webp) | 拖入/粘贴任意 UTF-8 CSV / TSV / Markdown 表或 2D App 截图，0 token 推断结构/氛围并原子撤销；4 份跨领域示例共用同一运行时 |
+| **双方案同屏对照 & 87 秒剧场** | [双方案对照](docs/habitat/phase4/portals.webp) · [手机竖屏](docs/habitat/phase4/phone-portals.webp) · [12 帧实录联系表](docs/habitat/phase4/Forma-Demo-contact.jpg) | 同画布双方案联动环视、跨屏迁入合成新方案、原子采纳与撤销；87 秒可随时打断接管的活体导览剧场（[Phase 4 报告](docs/habitat/phase4.md)） |
+| **离线永生单文件 HTML** | [开发上手指南](docs/developer-quickstart.md) · [插件开发指南](docs/plugins.md) | 一键导出独立 HTML（6.88–9.78 MB），断网 `file://` 双击即玩：**0 HTTP、0 模型请求、0 脚本错误**，内含规则、撤销、换世与程序材质重算 |
 
 ---
 
-## 技术架构
+## 技术架构与 S0 开放插件体系
 
-Forma 采用**「编译期声明与校验」与「运行期零 Token 确定性执行」彻底解耦**的分层设计：
+Forma 采用**「AI 原生能力装配」×「极薄不可变内核」×「六大正交扩展口」**分层设计——在隔离实验中同时新增全部 6 类新插件完成构建与断网交互，**272 个核心 `src/` 文件 SHA-256 哈希 0 改动**：
 
 ```mermaid
 flowchart TB
-  subgraph IN["输入与创作层（自然语言 / 2D 表格 / 极简声明）"]
-    U["用户自然语言 / CSV 表格"]
-    D["开发者 / Coding Agent\n(< 100 行 HabitatSpec / SceneScript)"]
+  subgraph PROV["AI 原生能力装配层（forma.capabilities.json · 0 重工具入库）"]
+    SC["原生 Sculta CLI（GPL-3.0 外部进程）\n9–20 ms 编译水密多部件 .glb + 四视图"]
+    BL["Blender Cycles Metal（GPL-3.0 Sidecar）\n2K UV2 天光与接触 AO 烘焙"]
+    LLM["本地 / 云端模型（Apple / Ollama / DeepSeek / Vision）\n产出受限草案，绝不绕过宿主校验"]
   end
 
-  subgraph AI["可验证编译与防幻觉门禁"]
-    M["本机小模型（Apple Foundation Models）\n或离线确定性规则"]
-    V["Schema 校验 · 量纲检查\n独立算例反证 · 预览确认"]
+  subgraph CORE["极薄不可变核心（src/ · MITNC-1.0）"]
+    W["Workspace + StudioSession\n版本化事务 · 唯一表达式与算例验算 · 撤销/重做"]
+    REG["S0 PluginRegistry & Sidecar 协议\n错误隔离 · 自动 dispose() 防句柄泄漏"]
   end
 
-  subgraph CORE["唯一状态与事务主干（0 Token 本地运行）"]
-    W["StudioSession + Workspace\n不可变版本化状态 · 原子提交 · 撤销/重做\n平行未来分支 · 表达式与约束引擎"]
+  subgraph EXT["六大正交扩展口（plugins/ · 10 内置 + 7 独立示范插件）"]
+    P1["Widget · 3D 空间控件\n（铜秤书册 / 专注表盘 / Sculta 造物台）"]
+    P2["World · 多尺度世界外壳\n（desk 江南书房·画室·深夜工坊 / 未来 world）"]
+    P3["Lens · 实拍镜头与后处理\n（handheld-real / cinema / clean）"]
+    P4["Actor · 常驻虚拟人\n（GNM 林岚 ⇄ @pixiv/three-vrm）"]
+    P5["Importer & Model · 吞噬与规划\n（CSV·TSV / 2D 截图 / OpenAI 兼容）"]
+    P6["Material · Matsynth PBR（MPL-2.0 隔离）\n（88.5 KB WASM · 27 种无限缩放材质）"]
   end
 
-  subgraph PROJ["多态投影层（数据与表现完全解耦）"]
-    R3D["单画布 WebGL 2 + Real-Camera ISP\nCycles 2K UV2 KTX2（ASTC/BC7/ETC2）\n动态 AE 滞后 · 脏标阴影 · 静止 0 重绘"]
-    R2D["同源 2D 表格 / 任意 CSV·TSV 赋形\nLive Dev Inspector（40 行热改）"]
-    SKIN["WorldSkin 世界皮肤\n（江南书房 ⇄ 现代画室 · 0 字节状态耦合）"]
-    AUD["Web Audio 空间环境音\n（CC0 实景 Opus 雨声 / 鸟鸣 / 林风）"]
-    CLI["无头 Node CLI · Photoreal Ruler\nJSON / CSV 预览与离线单文件打包"]
+  subgraph OUT["高速运行与零依赖分发"]
+    RUN["单画布 WebGL 2 · 静止 0 rAF / 0 GL 绘制\nGitHub Pages 静态站 · 断网单文件 HTML"]
   end
 
-  U --> M
-  D --> V
-  M --> V
-  V -->|预览 → 用户采纳| W
-  W --> R3D
-  W --> R2D
-  W --> AUD
-  W --> CLI
-  SKIN -.热切换外观.-> R3D
-  SKIN -.热切换音景.-> AUD
-  R3D -->|拖拽 / 点击 / 归架| W
-  R2D -->|表格编辑 / CSV 导入| W
+  SC -->|纯数据 .glb| P1
+  BL -->|KTX2 Lightmap| P2
+  LLM -->|结构化草案| P5
+  P1 & P2 & P3 & P4 & P5 & P6 <--> REG
+  REG <--> W
+  W --> RUN
+  P6 -.bindFinish().-> P1
+  P6 -.bindFinish().-> P2
 ```
 
-### 面向手机与生产环境的 5 条工程铁律
-1. **单画布 WebGL 2 + 按需 Real-Camera ISP**：静态几何合批 + 2K UV2 KTX2 硬件压缩（ASTC/BC7/ETC2）在 Phase 4 单屏场景实测 **22–23 次绘制**。装入额外模型后按场景重新测量；阴影按脏标更新（纯环视新增阴影更新 **0 次**）；动态 AE 与动画收敛后彻底停帧（静置 1 秒新增 rAF 与 GL 绘制 **0 次**），为移动端低能耗铺路。
-2. **宿主不信任 AI，算例与量纲兜底**：AI 永远只输出受限结构化草案，无权执行任意脚本或联网写外部服务；公式与规则必须通过全仓唯一的[有界表达式编译器](src/engine/expression.ts)与独立算例验算，预览确认后方能进入 `Workspace`。
-3. **资产、身份、承托与计价分离**：支持静态 glTF/GLB 导入（含线性空间 PBR 贴图与 `TEXCOORD_1` / Lightmap 槽位）、部件稳定身份与跨版本替换；拆下沙发靠垫或挪动物件不破坏商品归属与计价。
-4. **视觉皮肤与业务状态零耦合**：`WorldSkin` 仅保存在外层信封；实测「江南书房 ⇄ 现代画室」切换前后，6,188 字节 `Workspace` 业务快照逐字节差异为 **0**，连续 6 次离线换世无 WebGL 对象增长。
-5. **诚实度量、拒绝自嗨**：内置 [`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 与 `EXT_disjoint_timer_query_webgl2` 真实 GPU 计时，严格区分模拟视口与实体手机，如实公布失败用例、模型造型边界与未测项。
+### 面向未来与生产环境的 5 条工程铁律
+1. **单画布 WebGL 2 + 严格停帧**：静态合批 + 2K UV2 KTX2（ASTC/BC7/ETC2）+ 88.5 KB Matsynth 程序 PBR；纯环视新增阴影更新 **0 次**；动画、曝光与 VRM 表情收敛后彻底停帧（静置 1.1 秒新增 rAF 与 GL 绘制 **0 次**）。
+2. **宿主不信任 AI，算例与几何双门禁**：AI 只能产出结构化草案，规则必过全仓唯一的[有界表达式编译器](src/engine/expression.ts)与独立算例验算，Sculta 几何必过 `--strict` 水密与四视图核对，预览确认后方能提交 `Workspace`。
+3. **许可证与进程边界彻底清晰**：核心 `MITNC-1.0`、Matsynth 独立 `MPL-2.0`、`@pixiv/three-vrm` 独立 `MIT`、Sculta / Blender 走外部进程 `GPL-3.0` 零入库——互不污染。
+4. **插件热启停零泄漏**：68 次插件热开关、72 次 VRM 角色热切换、16 次原生 Sculta 热替换 + 8 次卸载，10 类 WebGL 2 句柄预热后均无持续增长。
+5. **诚实度量、拒绝自嗨**：所有基准如实区分本机 M4 实测、Chrome 触屏模拟、回环 mock 与 Linux CI，绝不掩盖未测项或模型边界。
 
-深入设计见[架构文档](docs/architecture.md)与[空间 SDK 指南](docs/spatial-sdk.md)。
+深入设计见[架构文档](docs/architecture.md)、[插件与开源集成指南](docs/plugins.md)与[空间 SDK 指南](docs/spatial-sdk.md)。
 
 ---
 
 ## 更多已验证的多领域空间应用（同一套运行时）
 
-除「活体故居」外，仓库已用同一套核心运行时验证了另外 3 类差异巨大的真实空间领域：
+除主入口 `habitat.html` 外，仓库已用同一套核心运行时验证了另外 3 类差异巨大的真实空间领域：
 
 | 领域演示 | 实拍预览 | 验证的核心能力 | 详细报告 |
 | :--- | :---: | :--- | :--- |
@@ -209,39 +195,41 @@ flowchart TB
 
 ## 当前实测进展与边界
 
-[A+B 截图与 VRM 验收](docs/habitat/ab.md)、[S0 插件验收](docs/habitat/s0.md)和 [Phase 4 实测](docs/habitat/phase4.md)使用 Apple M4（16 GB）、macOS 27.2、Chrome 159 和 Node.js 24。历史测试与本次读数分开列出。
+数据实测于 Apple M4（16 GB）、macOS 27.2、Chrome 159、Node.js 24、Rust 1.99，对应 `main`（[CI 全绿记录](https://github.com/lisihao/forma/actions)）。
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | 本机 TypeScript **752/752**，浏览器可选项全开，跳过 0 项。Rust 渲染器 **46/46**。A+B 离线文件已跑桌面和触屏模拟 | [GitHub CI](https://github.com/lisihao/forma/actions/workflows/ci.yml) 在 Linux 上启用 Chrome 可选测试，出现跳过即失败。性能和静置读数来自本机 |
-| **插件生命周期** | 六个扩展口、七个独立插件、十个内置插件。反复切换角色并停启 VRM，预热后同状态下的 WebGL 句柄数一致，静置 1.1 秒无 rAF 和 GL 绘制 | 手机为 Chrome 触屏模拟。视觉接口用回环 mock 服务验收，未测真实模型识别率。三套世界都是桌面尺度 |
-| **[Sculta 造物台](docs/habitat/sculta-forge.md)** | 两件示例合计 103 个具名水密部件，6,666 个三角面。确认放置、转动、替换和移走都可撤销 | 原生编译仅在本机创作服务可用。Linux CI 用受控进程替身、成品网格复核与浏览器回放 |
-| **[程序 PBR](docs/habitat/matsynth.md)** | 88,577 字节 WASM。Apple M4 上七种材质整批合成中位数为 512² **891 ms**、1024² **3,368 ms**。禁用时释放 21 张程序纹理，静置 1.1 秒 0 rAF、0 GL 绘制 | 计时含内核和输出复制，未计 GPU 上传。近看可重新采样，固定分辨率和重复纹理都有上限 |
-| **实时渲染与低开销** | Phase 4 双方案同屏完整场景 **47 次绘制**（单屏稳态 22–23 次）。桌面 / 竖屏模拟联动环视约 60 fps，GPU p50 为 6.94 / 7.63 ms，阴影更新 0 次。开启与关闭对照收敛后各静置 1.1 秒，rAF 与 GL 绘制均为 0 | 动态测光等会让实际每帧达到 45–51 次绘制。手机读数来自桌面 Chrome 模拟，实体机温升、续航与帧率待测 |
-| **实拍镜头 & 光影烘焙** | Blender 4.5.9 LTS Cycles Metal 2K UV2 烘焙 + Real-Camera ISP；雨天同机位饱和度中位 `31.1% → 18.5%`，暗部色偏由黄转青（`b* −1.12`），动态 AE 扫窗 `+1.28 → +0.45 EV` | 林岚底层造型仍为原 GNM 模型，近距特写可辨认 3D 风格；录音经自动解码验证，未经实体手机扬声器人工听审 |
-| **任意表格赋形与声明复用** | 支持拖入/粘贴任意 UTF-8 CSV / TSV / Markdown 表格（0 token 自动推断字段、单位与阈值并原子撤销）。4 份跨领域声明各 **40–41 行**，共用同一运行时。换世快照 **0 字节差异** | 暂不读取 `.xlsx` 工作簿或执行 Excel 公式。新造型可用 Widget 插件增加 |
-| **现场立规矩** | Phase 4 剧场以本地规则验算 3 组输入，0 模型调用、0 token。独立规则测试用时 3.55 ms 与 3.32 ms | 现场规则支持有限的条件和效果。[Apple 本机模型测试](docs/habitat/phase3.md) 沿用历史记录 |
-| **离线单文件** | A+B 的 `With-VRM.html` 为 8,407,313 字节，含完整角色、账单数据、插件与剧场。KTX2 实测 ASTC / BC7 / ETC2 / RGBA8。离线 `file://` 回放 0 HTTP、0 模型请求、0 脚本错误 | 连续开关门及换世未观察到存活句柄增长。尚未测量低内存手机的 Safari 解析峰值 |
-| **2D vs 3D 效率** | 已跑通屏幕代理双视图对照并修正 3D 初始遮挡（6/48 → 0） | **真人用户对照样本目前为 0**，3D 在何种任务上效率领先 2D 仍需真人实证 |
+| **自动化验证** | TypeScript **752/752**（0 跳过）+ Rust **46/46** + Linux GitHub CI 全绿 + Pages `/forma/` **170 路径 0 404** | WebGL 性能、原生 Sculta 编译与触屏验收在本机 M4 完成 |
+| **S0 插件与开源集成** | 6 大扩展口 + 10 内置插件 + 7 独立示范插件（专注表盘、深夜工坊、OpenAI 兼容、截图赋形、`@pixiv/three-vrm`、`Matsynth`、`Sculta`）；新增 6 类插件核心 272 文件 **0 改动** | 新增前端插件目前需写入 `plugins/index.ts` 并构建；现有 3 套世界均为 `desk` 桌面尺度 |
+| **Sculta 原生热造物** | 原生 `sculta v0.5.1` 编译摩卡壶（14 部件）**20.7 ms**、江南小亭（89 部件）**9.1 ms**；完整热替换中位数 **338.9 ms**；16 次热变体 + 8 次卸载 0 句柄增长 | 原生编译需本机安装 `sculta`（AI 可按声明自动装）；静态页与离线包展示已核验成品 |
+| **Matsynth 程序 PBR** | **88,577 字节** WASM 涵盖 27 种通体材质；7 种整批合成 `512²` **891 ms**、`1024²` **3,368 ms**（最高支持 `4096²`）；禁用释放全部 21 张纹理 | 计时不含 GPU 上传；极近距部分自然表面仍有程序感 |
+| **实时渲染与停帧** | 单屏稳态 **22–23 Draw Calls**，双方案同屏 **47 次**；桌面与竖屏模拟均约 **60 fps**；环视 **0 阴影更新**；静置 1.1s **0 rAF / 0 GL 绘制** | 手机指标来自 Chrome 390×844 触屏模拟，**实体 iOS/Android 真机帧率、Safari 内存与发热待实测** |
+| **实拍镜头 & 离线包** | Real-Camera ISP 将雨天饱和度中位从 `31.1%` 压至 `18.5%`，暗部转青；离线单文件（6.88–9.78 MB）断网 `file://` 回放 **0 HTTP / 0 模型请求 / 0 报错** | 林岚底层造型与内置示范 VRM 近看仍偏模型感；录音经自动解码验证，未经实体手机扬声器人工听审 |
+| **AI 造物与真人效率** | Apple 本机模型规则立法 **530 入 / 69 出 token**；截图 Vision 与 OpenAI 模型通道均经回环 mock 验证 | 真实 Vision 模型识别准确率尚未实测；**真人 2D vs 3D 对照样本仍为 0**；“一句话 AI 自动写 Sculta + 绑规则自修复”正在推进 |
 
 ---
 
-## 路线图
+## 路线图与 Backlog
 
-- [x] **Phase 1 · 活体故居骨架与 T0 声明式开发能力**：`< 50 行` 声明驱动全应用、Live Dev Inspector、双领域零渲染改动切换、2D/3D 双向表格、铜秤/线装书/柿子树/管家联动、现场立规矩与独立算例验算、平行未来分支、一键换世、离线导出、稳态 21 Draw Calls 与静止 0 重绘。
-- [x] **Phase 2 · Cycles Metal 2K 烘焙 + 移动端压缩 + CC0 实景录音**：重做江南粉墙黛瓦与现代极简双院落、可选隔离式 Blender Cycles Metal 2K UV2 天光与接触 AO 烘焙、KTX2 + meshopt + WebP 将离线包从 13.35 MB 压至 **6.84 MB**、接入 3 轨 CC0 实景 Opus 录音与手机长按滑读。
-- [x] **Phase 3 · 通用实拍镜头引擎 + 任意表格一键赋形 + 开发者透视台**：内置 `Forma Real-Camera ISP`（动态 AE 滞后、窗口溢光、手机色调曲线、微光学特征）、[`tools/photoreal-ruler.mjs`](tools/photoreal-ruler.mjs) 真照片尺子、任意 CSV/TSV/Markdown 表格 0-token 自动赋形、新增 Sprint 看板与咖啡馆日营 40 行声明示例、实时 GPU/体积/声明透视台。
-- [x] **Phase 4 · 双方案同屏对照、互动剧场与开发者极速上手**：同画布实时双方案联动环视、跨屏物件迁入合成新方案、原子采纳与撤销、87 秒可打断互动导览、88.87 秒生产浏览器实录、24 行 `hello-world.json`、`init` / `serve` / `pack` 一键预览与离线打包。
-- [x] **S0 · [开放插件与外部开源集成](docs/habitat/s0.md)**。Widget、World、Importer、Model、Lens、Actor 共用注册表和生命周期。提供多尺度声明、Sidecar 协议、单目录脚手架与自检。新增专注表盘、深夜暖灯工坊和 OpenAI 兼容模型。
-- [x] **A+B · [在线试玩站与两个独立插件](docs/habitat/ab.md)**：已上线 [GitHub Pages 在线体验站](https://lisihao.github.io/forma/)，完成 `/forma/` 子路径 168 路径零 404 验收、截图赋形插件和真实 `@pixiv/three-vrm` 角色热切换插件。
-- [x] **S4 × S0 · [Matsynth 程序 PBR](docs/habitat/matsynth.md)**。独立 MPL-2.0 模块封装 [Matsynth](https://github.com/xirtus/Matsynth) 的 27 种通体材质。工坊和表盘使用其中七种。浏览器单 Worker 按需重算，Sidecar 可输出颜色、OpenGL 法线、粗糙度和高度 PNG。
-- [ ] **面向未来的宏观世界（`mote` 密度场 3DGS / WebGPU）与多形态生长**：将 [`3merillon/mote`](https://github.com/3merillon/mote) 代表的密度场 3DGS / WebGPU 宏观开放世界能力纳入 `scale: 'world'` 可选世界插件主线，面向桌面与未来高算力移动端展示下一代空间应用天花板，同步补齐实体机与真人验证。
+### 已完成里程碑（均已合入 `main`）
+- [x] **Phase 1–2 · 声明式底座 + Cycles Metal 2K 烘焙 + KTX2 + CC0 实景录音**（[habitat.md](docs/habitat.md) · [phase2.md](docs/habitat/phase2.md)）
+- [x] **Phase 3 · 通用 Real-Camera ISP 实拍镜头 + 真照片尺子 + 任意 CSV/TSV 表格赋形**（[phase3.md](docs/habitat/phase3.md)）
+- [x] **Phase 4 · 双方案同屏对照 + 87 秒可接管互动剧场 + 24 行 Hello World 与 `init`/`serve` CLI**（[phase4.md](docs/habitat/phase4.md)）
+- [x] **S0 · 开放插件架构（6 大扩展口 + Sidecar 协议 + 单目录脚手架与自检）**（[s0.md](docs/habitat/s0.md)）
+- [x] **A+B · GitHub Pages 公网在线体验站 + 截图赋形 + 真实 `@pixiv/three-vrm` 开源虚拟人热切换**（[ab.md](docs/habitat/ab.md)）
+- [x] **S4 × S0 · Matsynth 88.5 KB WASM 无限缩放程序 PBR 材质管线**（[matsynth.md](docs/habitat/matsynth.md)）
+- [x] **AI 原生能力装配 + 原生 Sculta 0.5.1 水密造物与 338.9 ms 热注入管线**（[sculta-forge.md](docs/habitat/sculta-forge.md)）
+
+### 进行中 & Backlog
+- [ ] **进行中（S2 × S3）· 一句话 AI 驱动铁三角闭环**：一句话 → LLM 现场编写 `Sculta-Pipe` + 匹配 Matsynth PBR + 绑定 `Workspace` 业务规则 → 原生 `sculta` 水密/lint/四视图与宿主 3 组算例自动校验及自修复（≤ 2 轮）→ 零刷新热注入成为活体可交互 3D 应用部件。
+- [ ] **Backlog #1（S5 · 面向未来）· `mote` 密度场 3DGS / WebGPU 宏观开放世界插件**：将 [`3merillon/mote`](https://github.com/3merillon/mote) 代表的密度场 3DGS / WebGPU 宏观星球与开放地形能力纳入 `scale: 'world'` 可选世界插件，面向桌面与未来高算力移动端展示下一代空间应用天花板。
+- [ ] **Backlog #2（S6 × S7 · 对外引爆与真机补齐）· 终极 90 秒全能力实录 + 实体手机/真人验证**：重录涵盖「实拍镜头 + 表格/截图赋形 + VRM + Matsynth 88 KB 微距 + Sculta 热造物 + AI 造物闭环」的 90 秒标杆视频，补齐实体 iOS/Android 真机性能功耗实测与真人对照。
 
 ---
 
 ## 3 分钟上手
 
-需要 Node.js 22.14 或更高版本。也可以先直接打开在线体验站：[https://lisihao.github.io/forma/](https://lisihao.github.io/forma/)。
+需要 Node.js 22.14 或更高版本。也可以先零安装体验在线站：[https://lisihao.github.io/forma/](https://lisihao.github.io/forma/)。
 
 ```sh
 git clone https://github.com/lisihao/forma.git
@@ -251,103 +239,73 @@ npm run build
 npm start
 ```
 
-无需本机模型也可完整离线体验（使用内置离线规则与演示数据）：
+无需本机模型也可完整离线体验：
 
 ```sh
 npm start -- --offline
 ```
 
-启动后打开以下入口（默认端口 `5350`，可用 `FORMA_PORT` 修改）：
-- **试玩首页**　`http://127.0.0.1:5350/`，原旧物店移到 `/table.html`
-- **活体数字故居（推荐首看）**：`http://127.0.0.1:5350/habitat.html`
-- **日光摄影棚与空间创作台**：`http://127.0.0.1:5350/studio.html?optics`
+启动后打开（默认端口 `5350`，可用 `FORMA_PORT` 修改）：
+- **试玩首页**：`http://127.0.0.1:5350/`（旧物店位于 `/table.html`）
+- **活体 3D 空间（推荐首看）**：`http://127.0.0.1:5350/habitat.html`（造物台直达 `/habitat.html#forge`）
+- **日光摄影棚与空间建模**：`http://127.0.0.1:5350/studio.html?optics`
 - **自然语言生成客厅回放**：`http://127.0.0.1:5350/studio.html?world&fresh`
-- **室外货船与音乐节配载（2D/3D 同源）**：`http://127.0.0.1:5350/field.html?fresh`
-- **GLB 资产部件装配与版本换版**：`http://127.0.0.1:5350/objects.html`
+- **室外货船与音乐节配载**：`http://127.0.0.1:5350/field.html?fresh`
+- **GLB 资产部件装配与换版**：`http://127.0.0.1:5350/objects.html`
 
-本机 SDK 服务限制外部连接。若要试用视觉端点，可使用 `npm run dev` 打印的开发地址，先确认服务允许该网页来源。详见[视觉配置与隐私说明](docs/plugins.md#截图赋形--screenshot-import)。
+> 需使用本机原生 Sculta 热造物或自定义视觉端点时，请使用 `npm run dev` 启动本地创作服务，详见 [AI 一键装配手册](docs/agent-setup.md) 与 [视觉配置与隐私说明](docs/plugins.md#截图赋形--screenshot-import)。
 
-### 创建自己的 3D 应用
-
-在已构建的仓库或解压后的 SDK 根目录执行以下命令。打开终端打印的本机地址，改一行 JSON、保存并刷新即可。也可以把文件名换成 CSV。详见[中英文快速上手](docs/developer-quickstart.md)。
+### 创建自己的 3D 应用或插件
 
 ```sh
+# 1. 从 24 行 JSON（或任意 CSV）秒建并打包独立离线 3D 应用（详见 docs/developer-quickstart.md）
 node tools/habitat.mjs init my-space.json
 node tools/habitat.mjs serve my-space.json
-# 按 Ctrl+C 结束预览
 node tools/habitat.mjs pack my-space.json > my-space.html
-```
 
-### 开发一个插件
-
-在源码仓库里创建控件并运行自检。照[双语指南](docs/plugins.md)把插件加入 `plugins/index.ts`，重新构建后即可在网页和离线文件中使用。
-
-```sh
+# 2. 创建并自检一个独立 S0 插件（详见 docs/plugins.md）
 node tools/habitat.mjs create-plugin widget signal-block
 node tools/habitat.mjs check-plugin plugins/signal-block
+
+# 3. 检查或安装本机原生能力（如 Sculta 0.5.1）
+node tools/habitat.mjs capabilities --json
+node tools/habitat.mjs install sculta
 ```
 
-### 无头 CLI（面向开发者与 Coding Agent）
+### 无头 CLI 与常用验证
 
 ```sh
-# 查看 HabitatSpec 声明契约与字段说明
-node tools/habitat.mjs describe
-
-# 编译并检查 40 行研发 Sprint 看板声明
-node tools/habitat.mjs inspect examples/habitat/sprint-board.json
-
-# 对比两个平行未来的账目与环境状态差异
+node tools/habitat.mjs describe                                       # 查看声明契约
+node tools/habitat.mjs inspect examples/habitat/sprint-board.json     # 检查 40 行 Sprint 声明
 node tools/habitat.mjs diff-futures examples/habitat/personal-study.json
-
-# 一键换世并打包为可断网双击运行的独立单文件 HTML
-node tools/habitat.mjs switch-skin examples/habitat/personal-study.json modern-studio \
-  | node tools/habitat.mjs pack - > my-habitat.html
-
-# 诊断本机能力。体验预制壶与亭子无需安装 Sculta
-node tools/habitat.mjs capabilities --json
 node tools/habitat.mjs pack examples/habitat/forged-desk.json > Forged-Desk.html
-
-# 离线工坊与木纹 PNG。请选择没有同名贴图的输出目录
 node tools/habitat.mjs pack examples/habitat/focus-desk.json > Matsynth-Atelier.html
 node tools/matsynth-sidecar.mjs --material floorboard --size 1024 --seed 7 --out test-results/wood-7
-
-# 用真照片量化尺子检查任意渲染截图的曝光、暗部色偏与饱和度分布
 node tools/photoreal-ruler.mjs docs/habitat/phase2/rain.png docs/habitat/phase3/cafe.png
-```
 
-### 运行测试
-
-```sh
-npm run check               # TypeScript 静态类型检查
-npm test                    # 核心单元测试，浏览器可选项的完整运行方式见 S4 实测
-npm run test:render         # Rust 渲染器单元测试（46 项）
-npm run test:habitat        # 活体空间全流程浏览器 + CLI + 任意表格赋形 + 离线验收
-npm run test:habitat:plugins  # 插件切换、离线回放、触屏与回环模型服务，已包含在上项
-node tools/habitat.mjs check-plugin plugins/importer-screenshot
-node tools/habitat.mjs check-plugin plugins/actor-vrm
-node tools/habitat.mjs check-plugin plugins/material-matsynth
-node tools/habitat.mjs check-plugin plugins/forge-sculta
-npm run test:habitat:sculta    # 静态子路径与断网文件。加 -- --native 验收本机编译与热替换
-npm run test:habitat:matsynth  # 构建后用 Chrome 验收生产页、GPU 纹理与离线重算
-node tools/pages-check.mjs  # 构建后运行，需本机 Chrome，覆盖 /forma/ 与断网回放
-node tools/habitat-author-check.mjs  # 在临时副本里验证六种新插件均无需修改核心
-npm run test:habitat:audio  # 3 轨 CC0 Opus 空间音频解码与启停竞态验收
-npm run bake:habitat -- --check  # 比对现有烘焙资产和当前几何
+npm run check                         # TypeScript 类型检查
+npm test                              # 核心单元测试
+npm run test:render                   # Rust 渲染器单元测试（46 项）
+npm run test:habitat                  # 活体空间全流程浏览器 + CLI + 插件验收
+npm run test:habitat:sculta           # Sculta 静态/离线验收（加 -- --native 测本机热编）
+npm run test:habitat:matsynth         # Matsynth WASM 与 GPU 句柄验收
+node tools/pages-check.mjs            # GitHub Pages /forma/ 子路径零 404 验收
+node tools/habitat-author-check.mjs   # 隔离验证新增 6 类插件核心 0 改动
 ```
 
 ---
 
 ## 加入共建
 
-我们正在寻找同样厌倦“把人类关在 47 个二维矩形框里”、相信 **3D Game is App** 的开发者、图形工程师、设计师与 AI 研究者一起共建 Forma。**你不需要改懂整个仓库**——一句话、一张你最讨厌的 2D App 截图、一份 CSV 或一个你喜欢的开源库，都可以成为下一个沉淀进 Forma 的独立插件：
+我们正在寻找同样厌倦“把人类关在 47 个二维矩形框里”、相信 **3D Game is App** 的开发者、图形工程师、设计师与 AI 研究者一起共建 Forma。**你不需要改懂整个仓库**——一句话、一张你最讨厌的 2D App 截图、一份 CSV、一段 `Sculta-Pipe` 或一个你喜欢的开源库，都可以成为下一个独立插件：
 
 1. **Call for 3D Apps**：在 [Issue](https://github.com/lisihao/forma/issues) 甩一句话或一张 2D App 截图，告诉我们你想把什么做成 3D 应用，我们一起沉淀为可复用的开源插件。
-2. **渲染、光影与移动端极致能效**：Blender Sidecar Cycles Lightmap 烘焙管线、KTX2 / meshopt 压缩、移动端真机（iOS Safari / Android Chrome）GPU 蒙皮与功耗实测。
-3. **世界外壳（`World`）与 CC0 资产生态**：基于统一扩展口贡献新世界（如海边木屋、深夜工坊、古籍茶室）、标准米制 CC0 扫描物件与真实空间环境录音。
-4. **可组合 3D 空间控件（`Widget`）**：用极少声明扩展更多高频现实隐喻（专注日晷、黑胶唱机、多维看板、智能旋钮与交互仪）。
-5. **外部开源集成（`Model` / `Importer` / `Actor`）**：用更多兼容端点和自有 VRM 模型验证[已集成示例](docs/habitat/ab.md)，扩展 Notion / Linear / Excel 数据导入。
+2. **可组合 3D 控件与 `Sculta` 配方库**：贡献新的 `Widget` 插件与 `.sculta` 精品日常/办公/交互物件配方。
+3. **多尺度世界（`room` 漫游 / `world` 宏观）**：基于 S0 `World` 扩展口探索全屋自由走动与 `mote` 风格的 WebGPU 宏观开放世界。
+4. **程序材质与实拍光影**：扩展 `Matsynth` 材质预设、Blender Cycles 烘焙管线与实体手机（iOS Safari / Android Chrome）真机性能功耗实测。
+5. **外部开源集成（`Model` / `Importer` / `Actor`）**：扩展 Ollama / MLX / WebLLM、高质量开源 VRM 角色、Notion / Linear / Excel 与多模态截图/视频吞噬。
 
-欢迎直接提 [Issue](https://github.com/lisihao/forma/issues)、讨论新皮肤/新领域构想，或提交 Pull Request！
+欢迎直接提 [Issue](https://github.com/lisihao/forma/issues)、讨论构想，或提交 Pull Request！
 
 ---
 
@@ -355,4 +313,5 @@ npm run bake:habitat -- --check  # 比对现有烘焙资产和当前几何
 
 - Forma 自有代码默认采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，Source-Available，非 OSI 开源许可）：对除被排除主体外的所有个人、团队与商业机构保留完整的 MIT 使用、修改、分发与商用权限；明确排除 Anthropic, PBC 及其关联方与 Claude / ClaudeBot 等系统的使用、抓取、训练、评测与蒸馏权限，并声明 EU Directive 2019/790 Art. 4(3) 文本与数据挖掘（TDM）权利保留。
 - [Matsynth by Andreas Xirtus and contributors](https://github.com/xirtus/Matsynth/tree/43de6b6ff9ce85756360b4a750c2d28e41ec39f0) 的[独立源码、修改和构建说明](third_party/matsynth/)与相应 WASM 按 [MPL-2.0](third_party/matsynth/LICENSE-MPL-2.0) 分发，不受 MITNC-1.0 附加限制。浏览器与离线播放器均提供[对应源码 ZIP](public/plugins/material-matsynth/source.zip) 和完整声明。
+- `wrong-nebula/sculta` 为独立的 `GPL-3.0` 外部工具，仅通过 `forma.capabilities.json` 声明由用户侧按需独立安装调用；Forma 仓库与分发产物不含其源码、二进制或 WASM。
 - 第三方库 `@pixiv/three-vrm` 的完整 MIT 声明，以及字体、CC0 3D 扫描模型、全景贴图与 Google GNM 衍生模型许可及校验摘要见 [public/NOTICES.txt](public/NOTICES.txt)、[docs/assets.md](docs/assets.md)、[docs/home-assets.md](docs/home-assets.md) 与 [docs/room-textures.md](docs/room-textures.md)（上游第三方代码与素材仍遵循其各自原有许可）。
