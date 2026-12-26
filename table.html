@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f5f4" />
+    <meta
+      name="description"
+      content="在一张三维桌面上拿起物件、改变摆放，让一句话变成可验证的新规则。"
+    />
+    <link rel="icon" type="image/svg+xml" href="./forma.svg" />
+    <link rel="stylesheet" href="./src/table/table.css" />
+    <title>Forma 旧物店</title>
+  </head>
+  <body>
+    <main id="app">
+      <header>
+        <div class="brand">
+          <img src="./forma.svg" width="27" height="27" alt="" />
+          <h1>Forma</h1>
+        </div>
+        <button id="location" data-icon="ChevronDown" aria-label="切换陈列与应用">
+          <span id="title">落日旧物店</span>
+        </button>
+        <div class="space"></div>
+        <section class="history" aria-label="修改历史">
+          <button data-icon="Undo2" id="undo" aria-label="撤销" disabled></button
+          ><button data-icon="Redo2" id="redo" aria-label="重做" disabled></button>
+        </section>
+        <button id="basket" data-icon="ReceiptText"><span>清单</span><b id="amount">¥0</b></button>
+        <button id="dev" data-icon="SquareCode" aria-label="开发台"><span>开发台</span></button>
+        <button id="help" data-icon="CircleHelp" aria-label="如何操作"></button>
+      </header>
+      <section class="exhibit" id="exhibit" aria-label="可操作的三维陈列">
+        <canvas
+          id="counter"
+          tabindex="0"
+          aria-label="单击拿起物件，拖到托盘。拖动空白处环看，滚轮缩放。"
+        ></canvas>
+        <div id="goods" class="world-labels" aria-label="藏品"></div>
+        <div id="zones" class="world-labels" aria-label="托盘"></div>
+        <div id="sight">
+          <button data-icon="Layers3" id="above" aria-label="俯看桌面" title="俯看桌面"></button
+          ><button data-icon="Scan" id="reset" aria-label="回到正面"></button
+          ><button data-icon="Plus" id="closer" aria-label="放大"></button
+          ><button data-icon="Minus" id="farther" aria-label="缩小"></button>
+        </div>
+        <p id="notice" role="status" hidden></p>
+        <p id="hover" hidden></p>
+        <section id="dock" aria-label="描述你想要的变化">
+          <div class="tip" id="tip">点一下拿起，拖进托盘。拖动空白处环看。</div>
+          <div class="composer" id="composer">
+            <button
+              data-icon="Sparkles"
+              id="examples"
+              aria-label="试试一句话"
+              title="试试一句话"
+            ></button>
+            <input
+              id="request"
+              maxlength="300"
+              autocomplete="off"
+              aria-label="描述新场景或托盘规则"
+              placeholder="右盘的铜器靠在一起打八折"
+              enterkeyhint="send"
+            />
+            <button id="model" title="选择意图处理方式" aria-label="选择意图处理方式">本地指令</button>
+            <button data-icon="ArrowUp" id="send" class="primary" aria-label="生成预览"></button>
+          </div>
+        </section>
+        <section id="inspect" aria-label="拿起查看" hidden></section>
+        <section id="preview" aria-label="生成预览" hidden></section>
+        <div id="loading" role="status">
+          <div class="loadMark">
+            <img width="44" height="44" alt="" src="./forma.svg" /><strong>Forma</strong>
+          </div>
+          <p>正在布置陈列台</p>
+          <progress aria-label="载入三维物件"></progress>
+        </div>
+      </section>
+    </main>
+    <dialog id="drawer" aria-labelledby="sheet-title">
+      <div class="sheetHead">
+        <h2 id="sheet-title"></h2>
+        <button id="close" data-icon="X" aria-label="关闭"></button>
+      </div>
+      <div id="sheet"></div>
+    </dialog>
+    <noscript
+      >请启用
+      JavaScript。在这个本地演示中，你可以拿起藏品，把它放进不同托盘，查看位置如何影响计价。</noscript
+    >
+    <script type="module" src="./src/table/app.ts"></script>
+  </body>
+</html>

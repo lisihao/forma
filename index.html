@@ -2,94 +2,55 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#f4f5f4" />
-    <meta
-      name="description"
-      content="在一张三维桌面上拿起物件、改变摆放，让一句话变成可验证的新规则。"
-    />
-    <link rel="icon" type="image/svg+xml" href="/forma.svg" />
-    <link rel="stylesheet" href="./src/table/table.css" />
-    <title>Forma 旧物店</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#e8ebe5" />
+    <meta name="description" content="进入 Forma 的活体 3D 空间，体验互动剧场、空间赋形与插件。" />
+    <link rel="icon" type="image/svg+xml" href="./forma.svg" />
+    <link rel="stylesheet" href="./src/entry/entry.css" />
+    <title>Forma：把账单搬上书桌</title>
   </head>
   <body>
-    <main id="app">
-      <header>
-        <div class="brand">
-          <img src="/forma.svg" width="27" height="27" alt="" />
-          <h1>Forma</h1>
+    <header class="topbar wrap">
+      <a class="brand" href="./" aria-label="Forma 首页"
+        ><img src="./forma.svg" alt="" width="28" height="28" /> <span>Forma</span></a
+      >
+      <a class="navlink" href="#more">更多空间</a>
+    </header>
+    <main class="wrap">
+      <section class="opening" aria-labelledby="headline">
+        <div class="intro">
+          <h1 id="headline">把账单搬上<br />书桌。</h1>
+          <p class="lead"><span>移动木牌试算预算，</span><span>点一本书完成待办。</span></p>
         </div>
-        <button id="location" data-icon="ChevronDown" aria-label="切换陈列与应用">
-          <span id="title">落日旧物店</span>
-        </button>
-        <div class="space"></div>
-        <section class="history" aria-label="修改历史">
-          <button data-icon="Undo2" id="undo" aria-label="撤销" disabled></button
-          ><button data-icon="Redo2" id="redo" aria-label="重做" disabled></button>
-        </section>
-        <button id="basket" data-icon="ReceiptText"><span>清单</span><b id="amount">¥0</b></button>
-        <button id="dev" data-icon="SquareCode" aria-label="开发台"><span>开发台</span></button>
-        <button id="help" data-icon="CircleHelp" aria-label="如何操作"></button>
-      </header>
-      <section class="exhibit" id="exhibit" aria-label="可操作的三维陈列">
-        <canvas
-          id="counter"
-          tabindex="0"
-          aria-label="单击拿起物件，拖到托盘。拖动空白处环看，滚轮缩放。"
-        ></canvas>
-        <div id="goods" class="world-labels" aria-label="藏品"></div>
-        <div id="zones" class="world-labels" aria-label="托盘"></div>
-        <div id="sight">
-          <button data-icon="Layers3" id="above" aria-label="俯看桌面" title="俯看桌面"></button
-          ><button data-icon="Scan" id="reset" aria-label="回到正面"></button
-          ><button data-icon="Plus" id="closer" aria-label="放大"></button
-          ><button data-icon="Minus" id="farther" aria-label="缩小"></button>
+        <div class="visual">
+          <img src="./entry/habitat.webp" alt="Forma 活体空间中的木桌、天平与窗前树影" />
         </div>
-        <p id="notice" role="status" hidden></p>
-        <p id="hover" hidden></p>
-        <section id="dock" aria-label="描述你想要的变化">
-          <div class="tip" id="tip">点一下拿起，拖进托盘。拖动空白处环看。</div>
-          <div class="composer" id="composer">
-            <button
-              data-icon="Sparkles"
-              id="examples"
-              aria-label="试试一句话"
-              title="试试一句话"
-            ></button>
-            <input
-              id="request"
-              maxlength="300"
-              autocomplete="off"
-              aria-label="描述新场景或托盘规则"
-              placeholder="右盘的铜器靠在一起打八折"
-              enterkeyhint="send"
-            />
-            <button id="model" title="选择意图处理方式" aria-label="选择意图处理方式">本地指令</button>
-            <button data-icon="ArrowUp" id="send" class="primary" aria-label="生成预览"></button>
-          </div>
-        </section>
-        <section id="inspect" aria-label="拿起查看" hidden></section>
-        <section id="preview" aria-label="生成预览" hidden></section>
-        <div id="loading" role="status">
-          <div class="loadMark">
-            <img width="44" height="44" alt="" src="/forma.svg" /><strong>Forma</strong>
-          </div>
-          <p>正在布置陈列台</p>
-          <progress aria-label="载入三维物件"></progress>
+      </section>
+      <nav class="entry-grid" aria-label="开始探索">
+        <a class="entry first" href="./habitat.html"><span>活体 3D 空间演示</span></a>
+        <a class="entry" href="./habitat.html#tour"
+          ><span>90 秒<wbr /><span class="no-break">全景互动剧场</span></span></a
+        >
+        <a class="entry" href="./habitat.html#shape"><span>截图与表格赋形</span></a>
+        <a class="entry" href="./habitat.html#plugins"><span>插件体系</span></a>
+      </nav>
+      <section class="more" id="more" aria-labelledby="more-title">
+        <div class="more-heading">
+          <h2 id="more-title">继续探索</h2>
+          <p>从客厅试摆到货物配载，打开更多演示。</p>
+        </div>
+        <div class="more-links">
+          <a href="./table.html"><span>旧物店</span><small>拿起、摆放与制定规则</small></a>
+          <a href="./home.html"><span>客厅试摆</span><small>摆放沙发，邀请导购试坐</small></a>
+          <a href="./studio.html"><span>空间创作台</span><small>用一句需求生成三维应用</small></a>
+          <a href="./field.html"><span>配载工作台</span><small>移动货物，核对载重与取用次序</small></a>
+          <a href="./objects.html"><span>资产装配</span><small>装配物件，预演资源版本</small></a>
+          <a href="./places.html"><span>生活空间</span><small>拉坯、选购与借阅</small></a>
+          <a href="./lab.html"><span>空间建模实验室</span><small>探索画廊、摆钟与步道</small></a>
+          <a href="./workshop.html"><span>空间应用开发台</span><small>编辑声明并试用空间能力</small></a>
         </div>
       </section>
     </main>
-    <dialog id="drawer" aria-labelledby="sheet-title">
-      <div class="sheetHead">
-        <h2 id="sheet-title"></h2>
-        <button id="close" data-icon="X" aria-label="关闭"></button>
-      </div>
-      <div id="sheet"></div>
-    </dialog>
-    <noscript
-      >请启用
-      JavaScript。在这个本地演示中，你可以拿起藏品，把它放进不同托盘，查看位置如何影响计价。</noscript
-    >
-    <script type="module" src="/src/table/app.ts"></script>
+    <footer class="wrap footer"><span>Forma</span><span>用空间表达想法。</span></footer>
   </body>
 </html>

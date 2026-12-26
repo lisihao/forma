@@ -53,7 +53,7 @@ const idle = () =>
   )
 const snapshot = () => p.evaluate(() => window.forma.snapshot())
 try {
-  await p.goto(root.href)
+  await p.goto(root.pathname.endsWith('/') ? new URL('table.html', root).href : root.href)
   await idle()
   await p.waitForFunction(() => document.querySelector('#model')?.innerText?.includes('AI'), null, {
     timeout: 8000,

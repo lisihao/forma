@@ -51,7 +51,7 @@ async function open(width, height) {
   page.on('response', (r) => {
     if (r.status() >= 400) issues.push('HTTP ' + r.status() + ' ' + new URL(r.url()).pathname)
   })
-  await page.goto(base.href)
+  await page.goto(base.pathname.endsWith('/') ? new URL('table.html', base).href : base.href)
   await idle()
   assert.equal(
     await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),

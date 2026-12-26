@@ -63,7 +63,7 @@ const answer = (r, side, label, percent) =>
     },
   })
 const show = async () => {
-  await p.goto(base.href)
+  await p.goto(base.pathname.endsWith('/') ? new URL('table.html', base).href : base.href)
   await idle()
   await p.waitForFunction(() => document.querySelector('#model').innerText.includes('AI'))
 }

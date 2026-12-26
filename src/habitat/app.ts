@@ -800,6 +800,16 @@ async function start() {
       },
     })
   }
+  // The static front door links to the same actions used inside Habitat.
+  // Portable players always open the saved application without a tour or sheet.
+  if (!embedded) {
+    if (location.hash === '#tour') btn('tour').click()
+    if (location.hash === '#shape') btn('shape').click()
+    if (location.hash === '#plugins') {
+      btn('inspect').click()
+      btn('plugins').click()
+    }
+  }
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
       tour.interrupt()

@@ -179,7 +179,7 @@ try {
   }
   await standalone(
     'Forma.html',
-    'index.html',
+    'table.html',
     "import './src/table/app.ts';import './src/table/table.css'",
     entries,
   )

@@ -67,6 +67,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: 'index.html',
+        table: 'table.html',
         places: 'places.html',
         lab: 'lab.html',
         home: 'home.html',

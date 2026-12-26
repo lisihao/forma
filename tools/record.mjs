@@ -173,7 +173,7 @@ function mark(name, caption) {
 }
 let ok = false
 try {
-  await p.goto(origin.href)
+  await p.goto(origin.pathname.endsWith('/') ? new URL('table.html', origin).href : origin.href)
   await wait()
   if (device) await p.waitForFunction(() => document.querySelector('#model').innerText.includes('AI'))
   assert.equal(await p.evaluate(() => document.createElement('canvas').getContext('webgl2')), null)

@@ -21,7 +21,7 @@ const apiName = mode === 'table' ? 'forma' : 'places'
 const viewport = mode === 'table' ? { width: 1440, height: 900 } : { width: 1280, height: 800 }
 const url =
   process.env.FORMA_PLACES_URL ??
-  (mode === 'table' ? 'http://127.0.0.1:5350/' : 'http://127.0.0.1:5350/places.html')
+  (mode === 'table' ? 'http://127.0.0.1:5350/table.html' : 'http://127.0.0.1:5350/places.html')
 let address
 try {
   address = new URL(url)
