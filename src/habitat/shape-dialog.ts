@@ -21,7 +21,7 @@ const editable = (target: EventTarget | null) =>
 /** A local review does not open a Studio turn until the final adoption. */
 export function installShapeDialog(
   owner: () => StudioSession,
-  committed: (session: StudioSession) => void,
+  committed: (session: StudioSession, reviewedSkin?: string) => void,
   fork: () => boolean,
 ) {
   const modal = byId<HTMLDialogElement>('sheet')
@@ -99,7 +99,7 @@ export function installShapeDialog(
           const approval = previewHabitat(destination, destination.begin(), next)
           destination.adopt(approval)
           close()
-          committed(destination)
+          committed(destination, review ? next.meta.skin : undefined)
         } catch (e) {
           error.textContent = message(e)
           confirm.disabled = true

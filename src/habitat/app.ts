@@ -737,7 +737,7 @@ function bind() {
     on(id, () => switchDomain(index === 1 && domain === 1 ? 0 : index))
   installShapeDialog(
     current,
-    (next) => {
+    (next, reviewedSkin) => {
       if (domain < examples.length) {
         // Keep all built-in sessions and their undo stacks independent. The
         // imported session starts as a fork, with one undo back to its source.
@@ -746,6 +746,9 @@ function bind() {
         worlds.push({ ...world(), session: next })
         domain = worlds.length - 1
       }
+      // An explicit recommendation can equal the declaration's default while
+      // a transient world switch is still visible. Honor the reviewed choice.
+      if (reviewedSkin) world().skin = reviewedSkin
       if (inspector.open()) btn('hide').click()
       mode = 'space'
       integrity = undefined

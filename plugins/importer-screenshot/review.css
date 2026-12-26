@@ -24,7 +24,7 @@
   justify-content: center;
   min-height: 40px;
   padding: 0 14px;
-  background: var(--surface, #e3ece5);
+  background: var(--positive);
   color: var(--ink);
   border: 1px solid var(--rule);
   border-radius: 7px;
@@ -203,6 +203,12 @@
   font-size: 12px;
 }
 @media (max-width: 600px) {
+  #panel .shot-vision button,
+  #panel .shot-section-head button,
+  #panel .shot-row button,
+  #panel .shot-upload {
+    min-height: 44px;
+  }
   #panel .shot-intro p {
     display: none;
   }

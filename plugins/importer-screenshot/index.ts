@@ -6,6 +6,7 @@ import manifest from './plugin.json'
 import { sampleImages } from './sample-images'
 import {
   analysePixels,
+  imageBlob,
   draftSchema,
   empty,
   examples,
@@ -92,7 +93,8 @@ function review(ctx: ImportReviewContext<Draft>) {
   const root = ctx.root
   let epoch = 0,
     controller: AbortController | undefined,
-    image = '',
+    image: string | Blob | undefined,
+    objectUrl: string | undefined,
     selected: ModelData = structuredClone(empty),
     dead = false
   const clear = () => {
@@ -110,7 +112,7 @@ function review(ctx: ImportReviewContext<Draft>) {
   root.innerHTML = `
     <div class="shot-review">
       <div class="shot-intro">
-        <div><strong>从截图开始</strong><p>PNG、JPEG 或 WebP，最多 10 MB。</p></div>
+        <div><strong>从截图开始</strong><p>拖入或选择 PNG、JPEG 或 WebP。</p></div>
         <label class="shot-upload">选择图片<input data-shot-file type="file" accept="image/png,image/jpeg,image/webp"></label>
       </div>
       <div class="shot-examples" aria-label="随包示例">
@@ -261,16 +263,28 @@ function review(ctx: ImportReviewContext<Draft>) {
     data.ledger.forEach((v) => row('ledger', v))
     data.tasks.forEach((v) => row('tasks', v))
   }
-  async function load(dataUrl: string, name: string, reference?: Data) {
+  function releaseImage() {
+    image = undefined
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+    objectUrl = undefined
+    el<HTMLImageElement>('[data-shot-image]').removeAttribute('src')
+  }
+  async function load(source: string | File, name: string, reference?: Data) {
     clear()
+    releaseImage()
     const token = epoch
-    image = ''
     root.querySelector('.shot-review')?.classList.remove('has-image')
     el<HTMLElement>('[data-shot-work]').hidden = true
     ctx.error('')
     try {
+      const payload = typeof source === 'string' ? source : await imageBlob(source)
+      if (dead || token !== epoch) return
       const img = new Image()
-      img.src = dataUrl
+      if (typeof payload === 'string') img.src = payload
+      else {
+        objectUrl = URL.createObjectURL(payload)
+        img.src = objectUrl
+      }
       await img.decode()
       if (dead || token !== epoch) return
       const canvas = document.createElement('canvas')
@@ -281,28 +295,17 @@ function review(ctx: ImportReviewContext<Draft>) {
       if (!c) throw Error('无法读取图片像素')
       c.drawImage(img, 0, 0, canvas.width, canvas.height)
       const a = analysePixels(c.getImageData(0, 0, canvas.width, canvas.height).data)
-      image = dataUrl
+      image = payload
       el<HTMLElement>('[data-shot-status]').textContent = ctx.offline
         ? '离线模式，网络提取已禁用。'
         : ''
       el<HTMLElement>('[data-shot-usage]').textContent = '当前图片尚未发送。'
       syncOptions()
-      const worlds = plugins.worlds.list()
-      const preferred =
-        a.brightness < 100 && plugins.worlds.get('night-atelier')
-          ? 'night-atelier'
-          : a.temperature === '暖色'
-            ? 'jiangnan-study'
-            : 'modern-studio'
-      if (worlds.some((x) => x.id === preferred)) skin.value = preferred
-      camera.value = plugins.lenses.get(a.brightness < 100 ? 'cinema' : 'clean')
-        ? a.brightness < 100
-          ? 'cinema'
-          : 'clean'
-        : camera.value
+      skin.value = (plugins.worlds.get(a.world) ?? plugins.worlds.list()[0]).id
+      camera.value = (plugins.lenses.get(a.lens) ?? plugins.lenses.list()[0]).id
       root.querySelector('.shot-review')?.classList.add('has-image')
       el<HTMLElement>('[data-shot-work]').hidden = false
-      el<HTMLImageElement>('[data-shot-image]').src = dataUrl
+      el<HTMLImageElement>('[data-shot-image]').src = img.src
       el<HTMLElement>('[data-shot-source]').textContent = name
       el<HTMLElement>('[data-shot-mood]').textContent =
         `主色 ${a.color} · ${a.temperature} · 平均亮度 ${Math.round(a.brightness)}/255 · 暗/中/亮 ${a.distribution.join(' / ')}%`
@@ -316,41 +319,14 @@ function review(ctx: ImportReviewContext<Draft>) {
       } else el<HTMLDetailsElement>('.shot-editor').open = false
       publish()
     } catch (e) {
-      if (!dead && token === epoch)
+      if (!dead && token === epoch) {
+        releaseImage()
         ctx.error('读取图片失败：' + (e instanceof Error ? e.message : '未知错误'))
+      }
     }
   }
   function file(f: File) {
-    clear()
-    image = ''
-    root.querySelector('.shot-review')?.classList.remove('has-image')
-    el<HTMLElement>('[data-shot-work]').hidden = true
-    if (f.size > 10_000_000 || !f.size) {
-      ctx.error('请选择不超过 10 MB 的 PNG、JPEG 或 WebP 图片')
-      return
-    }
-    const token = epoch
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (dead || token !== epoch || typeof reader.result !== 'string') return
-      // A browser may leave File.type empty. Derive the network MIME from
-      // the actual signature and still require a successful pixel decode.
-      const base64 = reader.result.slice(reader.result.indexOf(',') + 1)
-      const signature = atob(base64.slice(0, 16))
-      const mime = signature.startsWith('\x89PNG\r\n\x1a\n')
-        ? 'png'
-        : signature.startsWith('\xff\xd8\xff')
-          ? 'jpeg'
-          : signature.startsWith('RIFF') && signature.slice(8, 12) === 'WEBP'
-            ? 'webp'
-            : undefined
-      if (!mime) return ctx.error('读取图片失败，请检查 PNG、JPEG 或 WebP 文件。')
-      void load('data:image/' + mime + ';base64,' + base64, f.name)
-    }
-    reader.onerror = () => {
-      if (!dead && token === epoch) ctx.error('读取图片失败')
-    }
-    reader.readAsDataURL(f)
+    if (!dead) void load(f, f.name)
   }
   root.addEventListener('change', (event) => {
     const t = event.target as HTMLInputElement
@@ -455,7 +431,7 @@ function review(ctx: ImportReviewContext<Draft>) {
   const dispose = () => {
     if (dead) return
     dead = true
-    image = ''
+    releaseImage()
     clear()
     root.replaceChildren()
   }

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import { imageBlob } from './analysis'
 import { analysePixels, extraction, requestVision } from './index'
 
 const valid = {
@@ -18,6 +19,18 @@ test('pixel statistics reflect real colour and exclude transparent pixels', () =
   assert.deepEqual(r.distribution, [0, 100, 0])
   assert.equal(r.color, '#f07010')
   assert.throws(() => analysePixels(new Uint8ClampedArray([0, 0, 0, 0])))
+})
+test('local file signatures work without MIME metadata and override misleading names', async () => {
+  const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])])
+  assert.equal((await imageBlob(png)).type, 'image/png')
+  assert.equal((await imageBlob(new Blob(['RIFF0000WEBP'], { type: 'image/jpeg' }))).type, 'image/webp')
+  await assert.rejects(imageBlob(new Blob(['<svg/>'], { type: 'image/png' })), /PNG/)
+})
+test('a cool dark composition and a warm photo select distinct environments and optics', () => {
+  const dark = analysePixels(new Uint8ClampedArray([30, 40, 60, 255]))
+  const warm = analysePixels(new Uint8ClampedArray([230, 192, 150, 255]))
+  assert.deepEqual([dark.world, dark.lens], ['night-atelier', 'cinema'])
+  assert.deepEqual([warm.world, warm.lens], ['jiangnan-study', 'handheld-real'])
 })
 test('strict extraction rejects extra fields, empty structures and overflows', () => {
   assert.throws(() => extraction.parse({ ...valid, unknown: true }))
