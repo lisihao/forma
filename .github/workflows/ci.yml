@@ -39,6 +39,7 @@ jobs:
         shell: bash
         env:
           FORMA_GPU_TEST: '1'
+          FORMA_CI_SWIFTSHADER: '1'
           FORMA_PREVIEW_TEST: '1'
           FORMA_FIELD_TOUCH_TEST: '1'
           FORMA_URL: http://127.0.0.1:5527
@@ -65,6 +66,7 @@ jobs:
             tail -n 100 "$log"
             exit "$result"
           fi
+          grep -E '^(#|ℹ) GPU renderer:' "$log"
           tail -n 12 "$log"
           # A missing browser or dist fixture must not silently reduce coverage.
           grep -Eq '^(#|ℹ) skipped 0$' "$log"

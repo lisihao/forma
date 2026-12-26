@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
+import { chromeWebGLArgs } from './chrome-webgl'
 
 // Opt-in: requires local Chrome and a working WebGL2 implementation.
 test(
@@ -51,7 +52,7 @@ window.ready=true;
         executablePath:
           process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
         headless: true,
-        args: ['--enable-gpu'],
+        args: chromeWebGLArgs,
       })
       const page = await browser.newPage()
       const errors: string[] = []
