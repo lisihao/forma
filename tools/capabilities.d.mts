@@ -4,7 +4,7 @@ export const capabilitiesSchema: ZodType<Manifest>
 export function loadCapabilities(): Promise<Manifest>
 export function verifyAsset(bytes: Buffer, asset: { name: string; sha256: string }): void
 export function verifyChecksumFile(bytes: Buffer, archive: { name: string; sha256: string }): void
-export function probeSculta(): Promise<{
+export function probeSculta(signal?: AbortSignal): Promise<{
   status: 'available' | 'missing'
   version: string | null
   path: string | null

@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { access, link, mkdir, mkdtemp, readFile, rm, lstat, open } from 'node:fs/promises'
 import { constants } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
+import { promisify } from 'node:util'
 import { createHash, randomUUID } from 'node:crypto'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, isAbsolute, join, resolve } from 'node:path'
@@ -114,19 +115,29 @@ async function findExecutable(name, paths) {
   }
   return null
 }
-function versionOf(path, pattern) {
-  const result = spawnSync(path, ['--version'], {
-    encoding: 'utf8',
-    timeout: 5000,
-    maxBuffer: 65536,
-    windowsHide: true,
-  })
-  return result.status === 0 ? (result.stdout.match(pattern)?.[1] ?? null) : null
+const execute = promisify(execFile)
+const scultaVersion = /^sculta\s+v?(\d+\.\d+\.\d+)(?:\s|$)/i
+async function versionOf(path, pattern, signal) {
+  try {
+    const { stdout } = await execute(path, ['--version'], {
+      signal,
+      encoding: 'utf8',
+      timeout: 5000,
+      maxBuffer: 65536,
+      windowsHide: true,
+      killSignal: 'SIGKILL',
+    })
+    return stdout.match(pattern)?.[1] ?? null
+  } catch {
+    signal?.throwIfAborted()
+    return null
+  }
 }
-export async function probeSculta() {
-  return probeExecutable((await loadCapabilities()).capabilities.sculta)
+export async function probeSculta(signal) {
+  return probeExecutable((await loadCapabilities()).capabilities.sculta, signal)
 }
-async function probeExecutable(config) {
+async function probeExecutable(config, signal) {
+  signal?.throwIfAborted()
   const override = process.env.FORMA_SCULTA
   const next = `Install Sculta ${config.version}: ${config.install}; or set FORMA_SCULTA to its absolute path.`
   if (override !== undefined && (!isAbsolute(override) || !(await executable(override))))
@@ -137,7 +148,7 @@ async function probeExecutable(config) {
       join(homedir(), '.forma', 'bin', process.platform === 'win32' ? 'sculta.exe' : 'sculta'),
     ]))
   if (!path) return { status: 'missing', version: null, path: null, next }
-  const version = versionOf(path, /^sculta\s+v?(\d+\.\d+\.\d+)(?:\s|$)/i)
+  const version = await versionOf(path, scultaVersion, signal)
   return {
     status: version === config.version ? 'available' : 'missing',
     version,
@@ -159,7 +170,9 @@ export async function probeCapabilities() {
   const blenderPath = await findExecutable(process.platform === 'win32' ? 'blender.exe' : 'blender', [
     '/Applications/Blender.app/Contents/MacOS/Blender',
   ])
-  const blenderVersion = blenderPath ? versionOf(blenderPath, /Blender\s+(\d+\.\d+(?:\.\d+)?)/i) : null
+  const blenderVersion = blenderPath
+    ? await versionOf(blenderPath, /Blender\s+(\d+\.\d+(?:\.\d+)?)/i)
+    : null
   const present = async (paths) =>
     (await Promise.all(paths.map((p) => exists(join(root, p))))).every(Boolean)
   const wasm = await readFile(join(root, c.matsynth.paths[0])).catch(() => null)
@@ -299,11 +312,11 @@ export async function installSculta() {
       } finally {
         await handle.close()
       }
-      if (versionOf(candidate, /^sculta\s+v?(\d+\.\d+\.\d+)(?:\s|$)/i) !== c.version)
+      if ((await versionOf(candidate, scultaVersion)) !== c.version)
         throw Error('Downloaded Sculta failed version verification')
       await link(candidate, target)
       try {
-        if (versionOf(target, /^sculta\s+v?(\d+\.\d+\.\d+)(?:\s|$)/i) !== c.version)
+        if ((await versionOf(target, scultaVersion)) !== c.version)
           throw Error('Installed Sculta failed version verification')
       } catch (error) {
         const [installed, original] = await Promise.all([

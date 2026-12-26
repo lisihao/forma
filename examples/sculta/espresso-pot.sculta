@@ -1,0 +1,29 @@
+# Original stovetop moka pot; millimetres, Z up; handle +X, spout -X.
+units("mm")
+# Main dimensions are radii and heights; adjust the lathe stations together.
+base_r = 44
+waist_r = 34
+base_h = 77.4
+knob_r = 8
+# Lower boiler: bevelled foot, octagonal shoulders and waist.
+brass_boiler = revolve([(0,0),(39,0),(base_r,4),(base_r,12),(40,56),(waist_r,base_h),(0,base_h)], segs=8) | mat("brass", color=(0.66,0.43,0.17), metallic=0.8, roughness=0.28) | flat()
+# Central seam and upper collector, deliberately separate for finishes.
+dark_seam = revolve([(0,77.4),(34,77.4),(34,80),(0,80)], segs=8) | mat("dark", color=(0.11,0.085,0.06), metallic=0.35, roughness=0.4)
+brass_collector = revolve([(0,80),(34,80),(38,94),(40,135),(39,146),(0,146)], segs=8) | mat("brass", color=(0.72,0.49,0.2), metallic=0.8, roughness=0.26) | flat()
+brass_lip = revolve([(0,146),(41,146),(41,149),(0,149)], segs=8) | mat("brass", color=(0.75,0.52,0.22), metallic=0.8, roughness=0.25) | flat()
+brass_lid = revolve([(0,149),(40,149),(37,152),(30,157),(13,160),(0,160)], segs=8) | mat("brass", color=(0.7,0.47,0.18), metallic=0.8, roughness=0.25) | flat()
+brass_knob_base = revolve([(0,160),(8,160),(8,162.5),(0,162.5)], segs=24) | mat("brass", color=(0.75,0.52,0.22), metallic=0.8, roughness=0.25)
+walnut_knob = revolve([(0,162.5),(knob_r*0.75,162.5),(knob_r,165),(knob_r,169),(knob_r*0.75,172),(0,172)], segs=24) | mat("walnut", color=(0.25,0.105,0.045), roughness=0.42)
+# Pointed cast spout on -X; a polygonal prism tapered toward its pouring tip.
+brass_spout = loft([(0,[(-9,-5),(5,-5),(5,5),(-9,5)]),(13,[(-5,-4),(8,-4),(8,4),(-5,4)]),(26,[(5,-2),(13,-2),(13,2),(5,2)])]) | rot(0,-90,0) | move(-38,0,135) | mat("brass", color=(0.7,0.47,0.18), metallic=0.8, roughness=0.3)
+# Brackets and single continuous open handle profile.
+brass_mount_top = extrude2d([(37,132),(49,132),(53,138),(44,142),(38,140)], -5, 5) | rot(90,0,0) | mat("brass", color=(0.65,0.42,0.16), metallic=0.8, roughness=0.3)
+brass_mount_low = extrude2d([(35,91),(48,91),(53,83),(45,80),(33,85)], -5, 5) | rot(90,0,0) | mat("brass", color=(0.65,0.42,0.16), metallic=0.8, roughness=0.3)
+walnut_handle = extrude2d([(47,80),(62,77),(75,81),(81,92),(82,127),(77,139),(64,144),(49,141),(51,132),(63,134),(70,130),(72,123),(72,95),(68,89),(61,88),(51,91)], -7, 7) | bevel(all, 0.9, segs=2) | rot(90,0,0) | mat("walnut", color=(0.25,0.105,0.045), roughness=0.4)
+# Safety valve, facing forward.
+brass_valve = cyl(4.5, 3, segs=24, axis=y, at=(-12,-37,38)) | mat("brass", color=(0.8,0.58,0.27), metallic=0.8, roughness=0.25)
+
+brass_valve_cap = cyl(2.6, 2.6, segs=24, axis=y, at=(-12,-39.8,38)) | mat("brass", color=(0.87,0.65,0.32), metallic=0.8, roughness=0.25)
+
+# Hinge pin joins the lid visually to the handle side.
+brass_hinge = cyl(2.8, 13, segs=20, axis=y, at=(39,0,149)) | mat("brass", color=(0.73,0.49,0.2), metallic=0.8, roughness=0.3)

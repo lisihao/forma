@@ -4,6 +4,7 @@ import { planner } from './tools/planner.mjs'
 import { local } from './tools/local.mjs'
 import { modelPlanner } from './tools/model-planner.mjs'
 import { roomSource } from './tools/room-source.mjs'
+import { scultaMiddleware } from './tools/sculta-forge.mjs'
 import { playerTemplate } from './tools/player.ts'
 function connect(server: ViteDevServer | PreviewServer) {
   if ('transformRequest' in server)
@@ -24,6 +25,7 @@ function connect(server: ViteDevServer | PreviewServer) {
         .replace('./zones.mjs', '/src/capabilities/zones.ts'),
     )
   })
+  server.middlewares.use(scultaMiddleware)
   server.middlewares.use(local)
   server.middlewares.use(planner)
   server.middlewares.use(modelPlanner)
