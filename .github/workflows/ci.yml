@@ -29,10 +29,11 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Verify screenshot and VRM plugin contracts
+      - name: Verify screenshot, VRM and Matsynth plugin contracts
         run: |
           node tools/habitat.mjs check-plugin plugins/importer-screenshot
           node tools/habitat.mjs check-plugin plugins/actor-vrm
+          node tools/habitat.mjs check-plugin plugins/material-matsynth
 
       - name: TypeScript unit tests with Chrome
         shell: bash

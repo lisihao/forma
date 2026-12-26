@@ -1,0 +1,50 @@
+/* Hallmark · shape: app screen · custom Forma inspector · signature: swatch and seed · v2.0.0 */
+/* Keep the controls aligned with the plugin row and let the scene show the result. */
+.matsynth-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
+  align-items: end;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--small);
+}
+.matsynth-options label {
+  display: grid;
+  gap: 4px;
+}
+.matsynth-options :is(input, select, button) {
+  display: block;
+  height: 38px;
+  padding: 0 7px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  border-radius: 5px;
+}
+.matsynth-options :is(input, select, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.matsynth-options button:hover {
+  background: var(--hover);
+}
+.matsynth-options output {
+  grid-column: 1 / 3;
+  align-self: center;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.matsynth-options [data-phase='error'] {
+  color: var(--error);
+}
+.matsynth-options [data-matsynth='source'] {
+  grid-column: 3;
+  justify-self: end;
+  border: 0;
+  color: var(--accent);
+}
+@media (max-width: 700px) {
+  .matsynth-options :is(input, select, button) {
+    height: 44px;
+  }
+}

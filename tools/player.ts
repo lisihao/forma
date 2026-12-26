@@ -48,7 +48,7 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
   const policy =
     "default-src 'none'; script-src 'unsafe-inline'" +
     wasm +
-    (surface === 'habitat' ? '; connect-src blob: data:' : '') +
+    (surface === 'habitat' ? '; connect-src blob: data:; worker-src blob:' : '') +
     "; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
   const notice = JSON.stringify(
     readFileSync('LICENSE', 'utf-8') + '\n\n' + readFileSync('public/NOTICES.txt', 'utf-8'),

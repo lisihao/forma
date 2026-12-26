@@ -24,6 +24,7 @@ export function pluginPanel(
   const tab = btn('plugins'),
     original = byId('inspect-data'),
     panel = byId('plugin-list')
+  const tools: { dispose(): void }[] = []
   tab.onclick = () => {
     panel.hidden = !panel.hidden
     original.hidden = !panel.hidden
@@ -32,6 +33,7 @@ export function pluginPanel(
     refresh()
   }
   function render(view: HabitatView, skin: string, ready: boolean, localName?: string) {
+    for (const mount of tools.splice(0)) mount.dispose()
     if (panel.hidden) return
     const active = document.activeElement
     const focus =
@@ -162,6 +164,19 @@ export function pluginPanel(
           )
         if (unavailable && !builtin) label.append(el('span', '离线包不调用外部服务'))
         fragment.append(row)
+        for (const { port, id } of plugin.extensions) {
+          if (port !== 'widgets' || !plugins.widgets.get(id)?.inspector) continue
+          const root = el('div')
+          const mount = plugins.widgets.mount(
+            id,
+            (widget, signal) => widget.inspector!({ root, signal }),
+            () => root.remove(),
+          )
+          if (mount) {
+            tools.push(mount)
+            fragment.append(root)
+          }
+        }
       }
     }
     const last = plugins.errors.at(-1)

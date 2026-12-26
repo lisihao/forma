@@ -7,7 +7,8 @@ export async function waitForHabitat(page) {
   await page.waitForFunction(() => {
     const view = window.__habitat
     const m = view?.stage?.metrics
-    if (!m?.frames || view.stage.animated || m.queued) return false
+    if (!m?.frames || view.stage.animated || m.queued || window.__matsynth?.phase === 'loading')
+      return false
     if (view.mode === 'table') return true
     const canvas = document.querySelector('#scene')
     return (
