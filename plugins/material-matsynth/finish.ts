@@ -11,7 +11,7 @@ export type FinishOptions = {
   relief?: number
   repeat?: [number, number]
   /** Keep the existing map and use this adapter to combine the PBR albedo with it. */
-  overlay?: (material: THREE.MeshStandardMaterial, albedo: THREE.DataTexture) => void
+  overlay?: (material: THREE.MeshStandardMaterial, albedo: THREE.DataTexture) => void | (() => void)
 }
 
 function texture(tile: Finish, plane: 'albedo' | 'normal' | 'surface', repeat: [number, number]) {
@@ -32,6 +32,44 @@ function texture(tile: Finish, plane: 'albedo' | 'normal' | 'surface', repeat: [
   map.anisotropy = 8
   map.needsUpdate = true
   return map
+}
+
+// Bindings with the same tile and UV transform share GPU storage. The last
+// release synchronously deletes all three maps, even if a portal is still open.
+type TextureSet = {
+  map: THREE.DataTexture
+  normal: THREE.DataTexture
+  surface: THREE.DataTexture
+  users: number
+}
+const shared = new WeakMap<Finish, Map<string, TextureSet>>()
+
+function acquire(tile: Finish, repeat: [number, number]) {
+  const key = repeat.join('/')
+  const byTransform = shared.get(tile) ?? new Map<string, TextureSet>()
+  shared.set(tile, byTransform)
+  let entry = byTransform.get(key)
+  if (!entry) {
+    entry = {
+      map: texture(tile, 'albedo', repeat),
+      normal: texture(tile, 'normal', repeat),
+      surface: texture(tile, 'surface', repeat),
+      users: 0,
+    }
+    byTransform.set(key, entry)
+  }
+  const maps = entry
+  maps.users++
+  return {
+    ...maps,
+    free() {
+      if (--maps.users) return
+      byTransform.delete(key)
+      maps.map.dispose()
+      maps.normal.dispose()
+      maps.surface.dispose()
+    },
+  }
 }
 
 /** Lease a finish on a borrowed MeshStandardMaterial. The caller can detach
@@ -57,21 +95,19 @@ export function bindFinish(
     }
     const color = target.color.clone()
     const scale = target.normalScale.clone()
-    const map = texture(tile, 'albedo', repeat)
-    const normal = texture(tile, 'normal', repeat)
-    const surface = texture(tile, 'surface', repeat)
+    const { map, normal, surface, free } = acquire(tile, repeat)
+    let removeOverlay: void | (() => void)
     const restore = () => {
+      removeOverlay?.()
       Object.assign(target, prior)
       target.color.copy(color)
       target.normalScale.copy(scale)
       target.needsUpdate = true
-      map.dispose()
-      normal.dispose()
-      surface.dispose()
+      free()
       if (!ctx.signal.aborted) ctx.request()
     }
     try {
-      if (options.overlay) options.overlay(target, map)
+      if (options.overlay) removeOverlay = options.overlay(target, map)
       else target.map = map
       target.normalMap = normal
       target.roughnessMap = surface // Three samples G. R holds normalized height.

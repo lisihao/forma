@@ -319,6 +319,7 @@ export function createWritingDesk(
     roughness: 0.48,
     metalness: 0.35,
   })
+  detailMaterial.name = 'writing-tools'
   const playerMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.4,

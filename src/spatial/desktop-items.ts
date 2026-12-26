@@ -155,14 +155,15 @@ export function createDesktopItems(modern: boolean, scans?: CoverScans) {
   const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.82, metalness: 0.015 })
   // A single lettering atlas serves both portals. Only the tiny state stamp
   // differs between two otherwise identical labels. Keep that in instance data.
-  const slots = new THREE.InstancedBufferAttribute(new Float32Array(20 * 3), 3)
+  // xy = atlas cell, z = state stamp, w = book binding (independent of status).
+  const slots = new THREE.InstancedBufferAttribute(new Float32Array(20 * 4), 4)
   slots.setUsage(THREE.DynamicDrawUsage)
   geo.setAttribute('cell', slots)
   mat.onBeforeCompile = (shader) => {
     const stamp = 'varying vec3 vStamp;\n'
     shader.vertexShader =
       stamp +
-      'attribute vec3 cell;\n' +
+      'attribute vec4 cell;\n' +
       shader.vertexShader.replace(
         '#include <uv_vertex>',
         `#include <uv_vertex>
@@ -183,6 +184,7 @@ export function createDesktopItems(modern: boolean, scans?: CoverScans) {
       )
   }
   const mesh = new THREE.InstancedMesh(geo, mat, 20)
+  mesh.name = 'desk-items'
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.frustumCulled = false
   mesh.castShadow = mesh.receiveShadow = true
@@ -235,7 +237,8 @@ export function createDesktopItems(modern: boolean, scans?: CoverScans) {
     items = next
     mesh.count = next.length
     next.forEach((item, i) => {
-      slots.setXYZ(i, i % 4, 4 - Math.floor(i / 4), item.marked ? (item.kind === 'book' ? 2 : 1) : 0)
+      const book = item.kind === 'book'
+      slots.setXYZW(i, i % 4, 4 - Math.floor(i / 4), item.marked ? (book ? 2 : 1) : 0, book ? 1 : 0)
     })
     slots.needsUpdate = true
     if (signature === key) return

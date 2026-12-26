@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FormaPlugin } from '../../src/plugins/types'
+import { contactFalloff } from '../../src/spatial/daylight'
 import type { EnvironmentFrame } from '../../src/spatial/environment'
 import manifest from './plugin.json'
+import { atelierFinishes } from './finishes'
 
 /** A still, self-contained night scene. All geometry and materials below belong
  * to this mount; the furnished room and its resources remain host-owned. */
@@ -15,7 +17,7 @@ const plugin: FormaPlugin = {
       title: '深夜暖灯工坊',
       scale: 'desk',
       exposure: 1.05,
-      reflection: 0.38,
+      reflection: 0.24,
       audio: { air: 0.24, rain: 0.12, birds: 0, wind: 0.36 },
       mount(ctx) {
         const furnished = ctx.furnish({ modern: true })
@@ -78,7 +80,26 @@ const plugin: FormaPlugin = {
           side: THREE.DoubleSide,
         })
         const bulb = basic(0xffdfad)
-        const sky = basic(0x102333)
+        const sky = basic(0x0a1528)
+        sky.onBeforeCompile = (shader) => {
+          const varying = 'varying float vSkyY;\n'
+          shader.vertexShader =
+            varying +
+            shader.vertexShader.replace(
+              '#include <begin_vertex>',
+              '#include <begin_vertex>\nvSkyY = uv.y;',
+            )
+          shader.fragmentShader =
+            varying +
+            shader.fragmentShader.replace(
+              '#include <color_fragment>',
+              `
+              #include <color_fragment>
+              float haze = 1.0 - smoothstep(.23, .73, vSkyY);
+              diffuseColor.rgb += vec3(.007, .023, .041) * haze;
+            `,
+            )
+        }
         // Three independent depth planes are batched by layer and color.
         block(sky, 'night-sky', 3.2, 1.8, -2.25, 9, 4.4, 0.03)
         const merged = (parts: THREE.BufferGeometry[], mat: THREE.Material, name: string) => {
@@ -115,12 +136,12 @@ const plugin: FormaPlugin = {
                 )
               }
           }
-          merged(rooftops, basic([0x293c4a, 0x233442, 0x192a36][layer]), `night-rooftops-${layer}`)
+          merged(rooftops, basic([0x233745, 0x172c39, 0x0e1e2b][layer]), `night-rooftops-${layer}`)
           for (let shade = 0; shade < windows.length; shade++)
             if (windows[shade].length)
               merged(
                 windows[shade],
-                basic([0x8e795e, 0xb79a72, 0x6c7e82][shade]),
+                basic([0x936742, 0xe9b770, 0x547484][shade]),
                 layer === 0 && shade === 0 ? 'distant-windows' : `windows-${layer}-${shade}`,
               )
         }
@@ -167,7 +188,8 @@ const plugin: FormaPlugin = {
           m.position.set(x, y, z)
           return m
         }
-        cylinder(0.115, 0.14, 0.035, ink, 'lamp-foot', lx, top + 0.02, lz)
+        const foot = material(0x263b37, { metalness: 0.35, roughness: 0.45 })
+        cylinder(0.115, 0.14, 0.035, foot, 'lamp-foot', lx, top + 0.02, lz)
         cylinder(0.085, 0.1, 0.014, brass, 'lamp-foot-trim', lx, top + 0.045, lz)
         const rod = (a: THREE.Vector3, b: THREE.Vector3) => {
           const direction = b.clone().sub(a)
@@ -211,6 +233,61 @@ const plugin: FormaPlugin = {
         rim.position.set(shadeX, shadeY - 0.025, lz)
         const globe = mesh(new THREE.SphereGeometry(0.046, 16, 12), bulb, 'lamp-glow')
         globe.position.set(shadeX, shadeY - 0.036, lz)
+        // The reserved strip between the brush pot and ledger rail is clear
+        // of the moving balance pans. The lip is glazed on both sides.
+        const glaze = material(0xe4ebdf, { roughness: 0.43 })
+        const cupX = ctx.desk.x - 1.445,
+          cupZ = ctx.desk.z - 0.095
+        const cupProfile = [
+          [0.001, 0.006],
+          [0.052, 0.006],
+          [0.054, 0.003],
+          [0.061, 0.003],
+          [0.062, 0.009],
+          [0.07, 0.013],
+          [0.082, 0.04],
+          [0.089, 0.128],
+          [0.09, 0.14],
+          [0.089, 0.144],
+          [0.085, 0.145],
+          [0.082, 0.141],
+          [0.073, 0.042],
+          [0.061, 0.023],
+          [0.001, 0.023],
+        ].map(([r, y]) => new THREE.Vector2(r, y))
+        const cup = mesh(new THREE.LatheGeometry(cupProfile, 56), glaze, 'atelier-cup')
+        cup.position.set(cupX, top, cupZ)
+        cup.castShadow = cup.receiveShadow = true
+        const handle = mesh(new THREE.TorusGeometry(0.043, 0.009, 10, 32, Math.PI), glaze, 'cup-handle')
+        handle.rotation.z = -Math.PI / 2
+        handle.position.set(cupX + 0.08, top + 0.078, cupZ)
+        const drink = material(0x25120a, { roughness: 0.18 })
+        cylinder(0.082, 0.081, 0.003, drink, 'coffee', cupX, top + 0.116, cupZ)
+        const lip = mesh(new THREE.TorusGeometry(0.089, 0.0016, 6, 56), brass, 'cup-lip')
+        lip.rotation.x = Math.PI / 2
+        lip.position.set(cupX, top + 0.138, cupZ)
+        const contact = contactFalloff()
+        const shadeMat = new THREE.MeshBasicMaterial({
+          color: 0x261607,
+          map: contact,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0.86,
+        })
+        materials.add(shadeMat)
+        for (const [x, z, width] of [
+          [cupX, cupZ, 0.36],
+          [lx, lz, 0.53],
+          [ctx.desk.x - 1.42, ctx.desk.z - 0.55, 0.26],
+        ]) {
+          const patch = mesh(new THREE.PlaneGeometry(width, width), shadeMat, 'contact')
+          patch.rotation.x = -Math.PI / 2
+          patch.position.set(x, top + 0.001, z)
+        }
+        const releaseFinishes = atelierFinishes(ctx, furnished.group, { brass, foot, glaze })
+        // Soft side light and cooler skylight separate the machined lip
+        // from the dark face. Both are held fixed for the material A/B.
+        ctx.lighting.fill.position.set(-0.62, 3.55, 4.4)
         const warmBulb = new THREE.Color(0xffe9bf)
         const update = (frame?: EnvironmentFrame) => {
           const { sun, hemi, fill, lamp, sky: background, fog } = ctx.lighting
@@ -223,14 +300,14 @@ const plugin: FormaPlugin = {
           sun.intensity = 0.42
           hemi.color.setHex(0xb4cbdd)
           hemi.groundColor.setHex(0x9a6e4c)
-          hemi.intensity = 0.74
-          fill.color.setHex(0xc6d8e6)
-          fill.intensity = 0.54
+          hemi.intensity = 0.58
+          fill.color.setHex(0xffedd3)
+          fill.intensity = 0.62
           lamp.color.setHex(0xffc579)
           const glow = THREE.MathUtils.clamp(frame?.lampGlow ?? 0, 0, 1)
-          lamp.intensity = 3.15 + glow * 2.8
+          lamp.intensity = 3.75 + glow * 2.8
           lamp.position.set(shadeX, shadeY - 0.085, lz)
-          lamp.distance = 3.2
+          lamp.distance = 2.85
           bulb.color.setHex(0xc28c58).lerp(warmBulb, 0.35 + glow * 0.65)
           lining.emissiveIntensity = 0.22 + glow * 0.9
         }
@@ -241,6 +318,8 @@ const plugin: FormaPlugin = {
           dispose() {
             if (disposed) return
             disposed = true
+            releaseFinishes()
+            contact.dispose()
             own.removeFromParent()
             for (const geometry of geometries) geometry.dispose()
             for (const mat of materials) mat.dispose()

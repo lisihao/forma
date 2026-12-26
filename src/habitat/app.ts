@@ -218,6 +218,10 @@ const inventory = pluginPanel(
     refresh()
   },
   useActor,
+  (yaw, elevation, zoom) => {
+    if (mode !== 'space') showMode('space')
+    stage?.orbit(yaw, elevation, zoom)
+  },
 )
 const inspector = createInspector(current, refresh, () => stage?.metrics())
 const law = createLawDialog(refresh)
@@ -493,7 +497,7 @@ function refresh(adopted?: number) {
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile()?.file.name)
     estimateExport()
-  }
+  } else inventory.clear()
   if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
 }
 function showMode(next: typeof mode) {

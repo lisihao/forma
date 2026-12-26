@@ -46,7 +46,11 @@ export type WidgetExtension<T = unknown> = Extension &
   ResourceOwner & {
     schema: ZodType<T>
     /** Optional page-local tools, separate from the saved widget state. */
-    inspector?(context: { root: HTMLElement; signal: AbortSignal }): Disposable
+    inspector?(context: {
+      root: HTMLElement
+      signal: AbortSignal
+      frame(yaw: number, elevation: number, zoom: number): void
+    }): Disposable
     hint?: string
     summary?(config: T): string
     mount(ctx: WidgetContext): WidgetInstance<T>

@@ -20,6 +20,7 @@ export function pluginPanel(
   useLens: (id: string) => void,
   addWidget: (type: string) => void,
   useActor: (id: string, source?: File | null) => Promise<void>,
+  frame: (yaw: number, elevation: number, zoom: number) => void,
 ) {
   const tab = btn('plugins'),
     original = byId('inspect-data'),
@@ -32,8 +33,11 @@ export function pluginPanel(
     tab.textContent = panel.hidden ? '插件' : '返回声明'
     refresh()
   }
-  function render(view: HabitatView, skin: string, ready: boolean, localName?: string) {
+  function clear() {
     for (const mount of tools.splice(0)) mount.dispose()
+  }
+  function render(view: HabitatView, skin: string, ready: boolean, localName?: string) {
+    clear()
     if (panel.hidden) return
     const active = document.activeElement
     const focus =
@@ -148,6 +152,10 @@ export function pluginPanel(
         )
           action = button('添加', () => addWidget(feature.id))
         if (action) {
+          if (feature.port === 'widgets') {
+            action.title = '添加' + feature.title
+            action.setAttribute('aria-label', action.title)
+          }
           action.dataset.use = feature.id
           action.disabled = !ready
           row.insertBefore(action, row.querySelector('[role=switch]'))
@@ -169,7 +177,16 @@ export function pluginPanel(
           const root = el('div')
           const mount = plugins.widgets.mount(
             id,
-            (widget, signal) => widget.inspector!({ root, signal }),
+            (widget, signal) =>
+              widget.inspector!({
+                root,
+                signal,
+                frame(yaw, elevation, zoom) {
+                  if (signal.aborted || !ready) return
+                  if (![yaw, elevation, zoom].every(Number.isFinite)) throw Error('无效的镜头参数')
+                  frame(yaw, elevation, zoom)
+                },
+              }),
             () => root.remove(),
           )
           if (mount) {
@@ -190,5 +207,5 @@ export function pluginPanel(
         .querySelector<HTMLButtonElement>('[data-toggle="' + focus + '"]')
         ?.focus({ preventScroll: true })
   }
-  return { render }
+  return { render, clear }
 }

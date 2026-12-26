@@ -34,11 +34,22 @@
   overflow-wrap: anywhere;
   color: var(--muted);
 }
+.matsynth-options output:not([data-phase='error']) {
+  grid-column: 1 / -1;
+}
 .matsynth-options [data-phase='error'] {
   color: var(--error);
 }
+.matsynth-options [data-matsynth='detail'] {
+  grid-column: 1;
+  grid-row: 2;
+  color: var(--accent);
+  background: var(--pale);
+  border-color: var(--pale);
+}
 .matsynth-options [data-matsynth='source'] {
   grid-column: 3;
+  grid-row: 2;
   justify-self: end;
   border: 0;
   color: var(--accent);

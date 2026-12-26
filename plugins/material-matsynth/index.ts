@@ -26,7 +26,8 @@ export function materialPlugin(library: MaterialLibrary): FormaPlugin {
         title: '材质样板',
         schema,
         resources: [wasmPath, sourcePath],
-        inspector: ({ root, signal }) => inspect(root, signal, library),
+        inspector: ({ root, signal, frame }) =>
+          inspect(root, signal, library, () => frame(0.185, 0.79, 6.5)),
         hint: '点击样板切换纹理',
         actions: {
           next: (config) => ({
@@ -75,7 +76,7 @@ export function materialPlugin(library: MaterialLibrary): FormaPlugin {
       })
       const disable = library.enable()
       const diagnostic =
-        typeof location !== 'undefined' && new URLSearchParams(location.search).has('diagnostics')
+        typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('diagnostics')
       if (diagnostic)
         Object.defineProperty(window, '__matsynth', {
           configurable: true,

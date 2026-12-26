@@ -66,7 +66,10 @@ export const synthesize: Bake = async (materials, settings, signal) => {
       worker.terminate()
     }
     signal.addEventListener('abort', abort, { once: true })
-    worker.onerror = (event) => reject(Error(event.message || '无法启动 Matsynth Worker'))
+    worker.onerror = (event) => {
+      event.preventDefault()
+      reject(Error(event.message || '无法启动 Matsynth Worker'))
+    }
     worker.onmessageerror = () => reject(Error('无法读取 Matsynth Worker 消息'))
     let started = false
     worker.onmessage = ({ data }) => {
