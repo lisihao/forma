@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
+import { gunzipSync } from 'node:zlib'
 import { generateSculta, aiForgeMiddleware } from '../tools/sculta-ai.mjs'
 import type { ScultaEvidence } from '../tools/sculta-forge.mjs'
 import { createLibrary } from '../plugins/forge-sculta/artifact'
@@ -480,14 +481,17 @@ test('an internally consistent wrong condition is rejected at 2 and only the rul
   )
 })
 test('a repair cannot collapse a multi-part assembly into a single solid', async () => {
-  const replies = [
-    { draft: { ...proposal, source: 'broken' } },
-    { draft: { source, materials: [proposal.materials[0]] } },
-  ]
-  const { result, requests } = await run(replies, async (code) => ({
-    ...(await compile(code)),
-    parts: [native.parts[0]],
-  }))
+  // Even when the rejected draft forgot one of the two material rows,
+  // the declared solids are evidence of an assembly.
+  const broken = 'foot = cyl(12,2)\nlens = sphere(-1)'
+  const spindle = JSON.parse(readFileSync('public/plugins/forge-sculta/apple-spindle.json', 'utf8'))
+  const one = JSON.parse(gunzipSync(Buffer.from(spindle.design.slice(3), 'base64')).toString())
+  const single = { source: one.source, materials: spindle.app.materials }
+  const replies = [{ draft: { ...proposal, ...single, source: broken } }, { draft: single }]
+  const { result, requests } = await run(replies, async (code) => {
+    if (code === broken) throw Object.assign(Error('invalid radius'), { status: 422 })
+    return one.response
+  })
   assert.ok(!result.ok)
   assert.match(requests[1], /保留装配结构/)
   assert.match(result.error, /多部件装配/)

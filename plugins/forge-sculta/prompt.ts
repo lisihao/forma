@@ -22,7 +22,6 @@ export function forgePrompt(
     error: string
     scope?: 'rule' | 'geometry' | 'materials' | 'assembly'
     parts?: readonly string[]
-    proposal?: unknown
   },
 ) {
   const current = input.mode === 'refine' ? input.current : undefined
@@ -44,7 +43,7 @@ export function forgePrompt(
     scope !== 'geometry' && scope !== 'materials' && rules,
     '空间字段（只读标签）' + JSON.stringify(input.workspace),
     current && '当前作品 ' + JSON.stringify(current),
-    repair && '被拒草案 ' + JSON.stringify(repair.proposal ?? repair.draft ?? null).slice(0, 12000),
+    repair && '被拒草案 ' + JSON.stringify(repair.draft ?? null).slice(0, 12000),
     repair && '宿主诊断 ' + JSON.stringify(repair.error),
     repair && '只修复拒绝原因，保持多部件装配和明确命名，不得退化为单体。',
     '用户需求 ' + JSON.stringify(input.prompt),

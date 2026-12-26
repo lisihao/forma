@@ -86,6 +86,16 @@ function checkAssembly({ parts, lint }) {
     )
 }
 
+// A rejected draft can have an incomplete material list and no native output.
+// Remember the distinct part assignments from the prompt's line grammar too.
+function proposedAssembly(draft) {
+  const bindings = Array.isArray(draft?.materials) ? draft.materials : []
+  if (new Set(bindings.map((m) => m?.part).filter(Boolean)).size > 1) return true
+  if (typeof draft?.source !== 'string') return false
+  const solids = draft.source.matchAll(/^[ \t]*([A-Za-z]\w*)\s*=\s*\w+\(/gm)
+  return new Set(Array.from(solids, (m) => m[1])).size > 1
+}
+
 export async function generateSculta(
   raw,
   { signal = new AbortController().signal, compile = forgeSculta, device = apple, observe } = {},
@@ -100,7 +110,7 @@ export async function generateSculta(
   if (!provider || !api.validSettings(provider, settings)) throw reject(400, '请检查模型配置。')
   const attempts = []
   const current = input.mode === 'refine' ? input.current : undefined
-  let preserveAssembly = current && current.parts.length > 1
+  let preserveAssembly = (current?.parts.length ?? 0) > 1
   let conflict = false
   let compiled, verification
   const start = clock()
@@ -166,7 +176,6 @@ export async function generateSculta(
         geometry: api.geometryRepair,
         materials: api.finishRepair,
       }[scope]
-      if (Array.isArray(rawDraft?.materials) && rawDraft.materials.length > 1) preserveAssembly = true
       proposal = section
         ? api.forgeProposal.parse({ ...previous.proposal, ...section.parse(rawDraft) })
         : current
@@ -251,9 +260,10 @@ export async function generateSculta(
         if (!scope && !current) proposal = api.verifiedInteraction(rawDraft)
         nextScope = scope ?? (proposal ? 'geometry' : 'assembly')
       }
+      if (repairable) preserveAssembly ||= parts?.length > 1 || proposedAssembly(rawDraft)
       previous = repairable
         ? {
-            draft: rawDraft,
+            draft: proposal?.source ? proposal : rawDraft,
             error: message,
             scope: nextScope,
             proposal: proposal ?? previous?.proposal,
