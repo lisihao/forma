@@ -1,4 +1,5 @@
 import { desk } from '../spatial/desk'
+import { assetUri, separateModels } from '../assets-hub/uri'
 import { interactionSnapshot, type SceneEntities } from './interaction'
 import { z } from 'zod'
 import { assertPlainData } from '../modeling/plain-data'
@@ -16,6 +17,7 @@ import type { SceneScript } from '../spatial/script'
 import type { ApplicationView } from './studio'
 import type { Project } from './application'
 import { distanceFormula } from './measure'
+import { verifyRule, type RuleDomains, type RuleDomain } from './behavior'
 
 const text = (n: number) =>
   z
@@ -35,6 +37,7 @@ const camera = extensionId.refine((id) => plugins.knows('lenses', id), '未知�
 const actor = extensionId.refine((id) => plugins.knows('actors', id), '未知角色')
 const widget = z.strictObject({
   type: extensionId,
+  asset: assetUri.optional(),
   id,
   title: text(48).optional(),
   config: z.json().optional(),
@@ -171,6 +174,12 @@ function widgetStates(widgets: readonly WidgetSpec[] = [], ecs: SceneEntities = 
       if (name.length > 31 || Object.hasOwn(states, name)) throw Error('控件变量重名或过长 ' + name)
       const value = read(structuredClone(config))
       if (!Number.isFinite(value)) throw Error('控件变量必须是有限数值 ' + name)
+      const domain = plugins.widgetCodec(w.type)?.bindingDomains?.[key]
+      if (
+        domain &&
+        ('min' in domain ? value < domain.min || value > domain.max : !domain.includes(value))
+      )
+        throw Error('控件变量超出声明范围 ' + name)
       // Every action recompiles a single immutable revision. No independent
       // set-state command can smuggle a different value into the snapshot.
       states[name] = { value, min: value, max: value }
@@ -184,6 +193,31 @@ function widgetStates(widgets: readonly WidgetSpec[] = [], ecs: SceneEntities = 
     states[name] = { value, min: value, max: value }
   }
   return states
+}
+// Domains describe reachable values, not the value in the current revision.
+export function declaredRuleDomains(
+  widgets: readonly Pick<WidgetSpec, 'id' | 'type'>[] = [],
+  ecs: SceneEntities = [],
+): RuleDomains {
+  const domains: Record<string, RuleDomain> = {}
+  const add = (name: string, domain: RuleDomain) => {
+    if (name.length > 31 || Object.hasOwn(domains, name) || Object.hasOwn(Object.prototype, name))
+      throw Error('状态变量重名或过长 ' + name)
+    domains[name] = domain
+  }
+  for (const widget of widgets) {
+    const codec = plugins.widgetCodec(widget.type)
+    for (const key of Object.keys(codec?.bindings ?? {})) {
+      const domain = codec?.bindingDomains?.[key] ?? { min: -1e12, max: 1e12 }
+      add(widget.id + '_' + key, domain)
+    }
+  }
+  for (const row of ecs)
+    if (row.container) add(row.id.replace('/', '_') + '_level', { min: 0, max: row.container.capacity })
+  return domains
+}
+export function ruleDomains(spec: Pick<HabitatSpec, 'widgets' | 'ecs'>): RuleDomains {
+  return declaredRuleDomains(spec.widgets, spec.ecs)
 }
 export type HabitatSpec = z.infer<typeof habitatSchema>
 export type HabitatMeasure = NonNullable<HabitatSpec['meta']['measure']>
@@ -215,6 +249,9 @@ export function describeHabitat() {
 export { desk } from '../spatial/desk'
 export const widgetOnly = (spec: HabitatSpec) => !!spec.widgets?.length && !spec.ledger.length
 export const fen = (n: number) => Math.round(n * 100)
+export function widgetRule(w: WidgetSpec, widgets?: readonly WidgetSpec[]) {
+  return plugins.widgetCodec(w.type)?.rule?.(widgetConfig(w, widgets))
+}
 export function parseHabitat(input: unknown): HabitatSpec {
   assertPlainData(input)
   const result = habitatSchema.safeParse(input)
@@ -223,7 +260,12 @@ export function parseHabitat(input: unknown): HabitatSpec {
     throw Error(['声明无效', a.path.join('.'), a.message].filter(Boolean).join(' · '))
   }
   const spec = result.data
+  const domains = ruleDomains(spec)
   assertEnvironmentBindings(spec.envBindings, Object.keys(widgetStates(spec.widgets, spec.ecs)))
+  for (const widget of spec.widgets ?? []) {
+    const rule = widgetRule(widget, spec.widgets)
+    if (rule) verifyRule(rule, domains)
+  }
   for (const line of spec.character.lines)
     compileExpression(line.when, {
       total: units.total,
@@ -379,7 +421,10 @@ export function habitatFacts(spec: HabitatSpec, w: World, totalFen: number) {
     totalTasks,
     over: Math.max(0, totalFen - w.budgetFen) / 100,
   }
-  return { facts, environment: evaluateEnvironment(spec.envBindings, facts, w.states) }
+  return {
+    facts: { ...facts, ...w.states } as typeof facts & Record<string, number>,
+    environment: evaluateEnvironment(spec.envBindings, facts, w.states),
+  }
 }
 const distance = compileExpression(distanceFormula('straight'))
 export function readHabitat(app: ApplicationView) {
@@ -470,8 +515,9 @@ export function readHabitat(app: ApplicationView) {
 export type HabitatView = ReturnType<typeof readHabitat>
 
 /** Keep one human-readable line per data row instead of minifying the whole file. */
-export function habitatSource(input: unknown) {
+export function habitatSource(input: unknown, compact = false) {
   const s = parseHabitat(input)
+  separateModels(s, compact)
   const block = (key: string, rows: unknown[]) =>
     '  "' + key + '": [\n' + rows.map((r) => '    ' + JSON.stringify(r)).join(',\n') + '\n  ]'
   // One level of properties per line keeps camera, skin and budget

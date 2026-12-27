@@ -1,3 +1,4 @@
+import { restoreModels, separateModels } from '../assets-hub/uri'
 import { btn, byId, message } from '../studio/controls'
 import { measureOf, habitatSource, readHabitat, type HabitatView } from '../composer/habitat'
 import { previewHabitat } from '../composer/habitat-session'
@@ -23,7 +24,7 @@ export function createInspector(
   function load() {
     const s = owner()
     drafts.delete(s)
-    base = { session: s, revision: s.revision, text: habitatSource(readHabitat(s.current).spec) }
+    base = { session: s, revision: s.revision, text: habitatSource(readHabitat(s.current).spec, true) }
     editor.value = base.text
     changes.hidden = true
     count()
@@ -139,6 +140,7 @@ export function createInspector(
       if (base?.session !== s || base.revision !== s.revision)
         throw Error('当前数据已更新，请还原到最新声明后再改。')
       const next: unknown = JSON.parse(editor.value)
+      restoreModels(next, separateModels(readHabitat(s.current).spec, true))
       previewHabitat(s, s.begin(), next)
       refresh()
     } catch (e) {

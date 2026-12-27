@@ -1,14 +1,41 @@
-import { ArrowRight, Check, Download, Timer, WandSparkles } from 'lucide'
+import { ArrowRight, Check, Download, Maximize2, Timer, WandSparkles } from 'lucide'
 import cafe from '../../examples/habitat/midnight-cafe.world.json'
-import tea from '../../examples/habitat/tea-ceremony.world.json'
+import island from '../../examples/habitat/island-beacon.world.json'
 import { readBounded } from '../../plugins/forge-sculta/artifact'
 import { hasLocalBackend } from '../site-url'
 import { plugins } from '../plugins/catalog'
 import { btn, button, byId, close, download, el, icon, message, sheet } from '../studio/controls'
 import type { StudioSession } from '../composer/studio'
-import { assemblePreset, modelBill, reviewWorld, type ModelBill, type WorldResult } from './compiler'
+import { assembleAssets, modelBill, reviewWorld, type ModelBill, type WorldResult } from './compiler'
 import { parseWorldIR, type WorldIR } from './ir'
 import { field, providerFields } from './providers'
+
+// Start the tea party without either beacon. The user can install a light,
+// or open the complete blueprint as a self-contained example.
+const tea = {
+  ...island,
+  world: { ...island.world, id: 'tea-ceremony' },
+  laws: island.laws.filter((b) => b.target !== 'lampGlow'),
+  objects: island.objects.filter((o) => o.id !== 'beacon'),
+}
+
+function formatIR(ir: WorldIR) {
+  if (!ir.objects.every((o) => o.kind === 'asset')) return JSON.stringify(ir, null, 2)
+  const lines = (items: unknown[]) => items.map((v) => '    ' + JSON.stringify(v)).join(',\n')
+  return [
+    '{',
+    '  "version": "' + ir.version + '",',
+    '  "world": ' + JSON.stringify(ir.world) + ',',
+    '  "domain": ' + JSON.stringify(ir.domain) + ',',
+    '  "laws": [',
+    lines(ir.laws),
+    '  ],',
+    '  "objects": [',
+    lines(ir.objects),
+    '  ]',
+    '}',
+  ].join('\n')
+}
 
 const example =
   '建一间深夜海边咖啡馆，用电影镜头拍下黄铜手冲壶、预算航标灯和专注表盘。原料支出达到 800 元就点亮灯罩，灵感卡积到两张时让壶升起倾斜。'
@@ -75,6 +102,21 @@ function showReceipt(root: HTMLElement, { receipt, spec }: WorldResult, images: 
             ' 组验算通过',
         ),
       )
+    } else if (item.kind === 'asset') {
+      const png = images.get(item.id)
+      if (png) {
+        const img = el('img')
+        img.src = png
+        img.alt = item.title
+        thumb.append(img)
+      } else thumb.append(icon(Timer, 24))
+      proof.append(
+        el('span', item.uri),
+        el(
+          'span',
+          item.rule ? item.rule.when + '，' + item.rule.checks.length + ' 组验算通过' : item.type,
+        ),
+      )
     } else {
       thumb.append(icon(Timer, 24))
       proof.append(el('span', item.type + '，S0 配置通过'))
@@ -106,34 +148,12 @@ export function openWorldPanel(
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   const owner = current(),
     revision = owner.revision
-  if (!local) {
-    const status = el('p', '本机运行 npm run dev 可编译新蓝图。')
-    const demo = button('茶席倒水', async () => {
-      demo.disabled = true
-      status.textContent = '正在核对茶具模型…'
-      try {
-        const res = await fetch('./habitat/tea-models.json', { redirect: 'error' })
-        if (!res.ok) throw Error('无法读取预制茶具')
-        const packed: unknown = JSON.parse(
-          new TextDecoder().decode(await readBounded(res.body, 1_000_000)),
-        )
-        const result = await assemblePreset(parseWorldIR(tea), packed)
-        if (!dialog.open || !demo.isConnected || owner !== current() || revision !== owner.revision)
-          return
-        enter(result, false)
-        close()
-      } catch (error) {
-        status.textContent = message(error)
-        demo.disabled = false
-      }
-    })
-    demo.id = 'world-tea'
+  if (document.getElementById('portable') || location.protocol === 'file:') {
     sheet(
       '一句话建世界',
-      status,
-      ...(!document.getElementById('portable') && location.protocol !== 'file:' ? [demo] : []),
-      button('下载示例蓝图', () => download('midnight-cafe.world', cafe), Download),
-      button('下载茶席蓝图', () => download('tea-ceremony.world', tea), Download),
+      el('p', '离线作品可直接操作。要编译新蓝图，请在 Forma 里打开。'),
+      button('下载海岛航标蓝图', () => download('island-beacon.world', island), Download),
+      button('下载咖啡馆蓝图', () => download('midnight-cafe.world', cafe), Download),
     )
     return
   }
@@ -141,7 +161,7 @@ export function openWorldPanel(
     { signal } = lifetime
   const root = el('div', undefined, 'world-builder')
   const left = el('div', undefined, 'world-compose')
-  const fields = providerFields(signal, render)
+  const fields = local ? providerFields(signal, render) : undefined
   const prompt = el('textarea'),
     code = el('textarea')
   prompt.id = 'world-prompt'
@@ -168,12 +188,18 @@ export function openWorldPanel(
       }),
     )
   const ceremony = button('茶席倒水', () => {
-    code.value = JSON.stringify(tea, null, 2)
+    code.value = formatIR(parseWorldIR(tea))
     return run('compile')
   })
   ceremony.id = 'world-tea'
   ceremony.title = '一把壶、五只杯子，直接编译，0 Token'
-  examples.prepend(ceremony)
+  const lighthouse = button('海岛航标', () => {
+    code.value = formatIR(parseWorldIR(island))
+    return run('compile')
+  })
+  lighthouse.id = 'world-island'
+  if (!local) examples.replaceChildren()
+  examples.prepend(ceremony, lighthouse)
   const generate = button('生成并编译', () => run('generate'), WandSparkles, 'primary')
   generate.id = 'world-generate'
   const demo = button('直接编译示例', () => {
@@ -191,7 +217,8 @@ export function openWorldPanel(
     prompt.placeholder = '写下想要的空间、物件和联动规则'
     prompt.focus()
   })
-  actions.append(generate, demo, fresh)
+  if (local) actions.append(generate, demo)
+  actions.append(fresh)
   const receipt = el('section')
   receipt.id = 'world-receipt'
   const note = el('span', undefined, 'world-hint')
@@ -199,19 +226,32 @@ export function openWorldPanel(
   status.id = 'world-status'
   status.setAttribute('role', 'status')
   const input = field('描述这座世界', prompt)
-  left.append(input, examples, fields.root, actions, note, status, receipt)
+  if (fields) left.append(input)
+  left.append(examples)
+  if (fields) left.append(fields.root)
+  left.append(actions, note, status, receipt)
   const blueprint = el('details', undefined, 'world-blueprint')
   const title = el('summary', 'World IR 蓝图')
   code.id = 'world-ir'
   code.spellcheck = false
-  code.wrap = 'off'
+  code.wrap = 'soft'
   code.setAttribute('aria-label', 'World IR 蓝图 JSON')
   code.placeholder = '在这里粘贴 forma.world.v1 JSON，或先生成一座世界。'
   const compile = button('重编译世界', () => run('compile'))
   compile.id = 'world-compile'
   const save = button('下载', () => download('forma.world', readIR()), Download)
   const operations = el('div', undefined, 'world-actions')
-  operations.append(compile, save, el('span', '0 Token'))
+  const expand = button(
+    '展开蓝图',
+    () => {
+      const wide = root.classList.toggle('world-expanded')
+      expand.lastChild!.textContent = wide ? '还原布局' : '展开蓝图'
+      expand.setAttribute('aria-pressed', String(wide))
+    },
+    Maximize2,
+  )
+  expand.id = 'world-expand'
+  operations.append(compile, save, expand, el('span', '0 Token'))
   blueprint.append(title, code, operations)
   const approve = button(
     '进入这座世界',
@@ -231,7 +271,7 @@ export function openWorldPanel(
   let state: State = { phase: 'edit' }
   let revise = !!initial
   if (initial) {
-    code.value = JSON.stringify(initial, null, 2)
+    code.value = formatIR(initial)
     blueprint.open = true
   }
   const valid = () =>
@@ -258,16 +298,19 @@ export function openWorldPanel(
     input.firstChild!.textContent = editing ? '继续修改' : '描述这座世界'
     generate.lastChild!.textContent = editing ? '追问修改' : '生成并编译'
     generate.classList.toggle('primary', !reviewed)
-    generate.disabled = running || !fields.enabled() || !prompt.value.trim()
+    generate.disabled = running || !fields?.enabled() || !prompt.value.trim()
     prompt.readOnly = code.readOnly = running
-    fields.root.inert = examples.inert = running
+    if (fields) fields.root.inert = running
+    examples.inert = running
     compile.disabled = save.disabled = running || !editing
     fresh.disabled = demo.disabled = running
     fresh.hidden = !editing
     demo.hidden = examples.hidden = editing
-    note.textContent = editing
-      ? '追问会把当前蓝图发给所选模型。仅改 JSON 可直接重编译。'
-      : '生成会请求所选模型。茶席倒水与直接编译示例均消耗 0 Token。'
+    note.textContent = !local
+      ? '可直接编译资产蓝图。使用本机服务可生成新造物。'
+      : editing
+        ? '追问会把当前蓝图发给所选模型。仅改 JSON 可直接重编译。'
+        : '生成会请求所选模型。茶席倒水与直接编译示例均消耗 0 Token。'
     approve.disabled = !reviewed || !!prompt.value.trim()
     footer.hidden = receipt.hidden = !reviewed
     status.classList.toggle('hot', state.phase === 'error')
@@ -284,34 +327,44 @@ export function openWorldPanel(
     state = next
     render()
   }
+  async function remote(
+    route: 'generate' | 'compile',
+    currentIR: WorldIR | undefined,
+    thumbnail: (id: string, png: string) => void,
+  ) {
+    if (!fields) throw Error('现场造物需要本机 Sculta 服务')
+    const body =
+      route === 'compile'
+        ? currentIR
+        : { ...fields.request(), prompt: prompt.value.trim(), current: currentIR }
+    const response = await fetch('/api/forma/world/' + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+      redirect: 'error',
+      cache: 'no-store',
+    })
+    const data = JSON.parse(new TextDecoder().decode(await readBounded(response.body, 7_000_000)))
+    if (!response.ok) {
+      const ai = modelBill.safeParse(data.ai)
+      throw Error((data.error ?? '编译失败') + (ai.success ? '　' + usage(ai.data) : ''))
+    }
+    return reviewWorld(data, route === 'compile' ? currentIR : undefined, thumbnail)
+  }
   async function run(route: 'generate' | 'compile') {
     if (state.phase === 'running' || !valid()) return
     try {
       const currentIR = code.value.trim() ? readIR() : undefined
-      const body =
-        route === 'compile'
-          ? currentIR
-          : { ...fields.request(), prompt: prompt.value.trim(), current: currentIR }
       change({ phase: 'running', route })
-      const response = await fetch('/api/forma/world/' + route, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal,
-        redirect: 'error',
-        cache: 'no-store',
-      })
-      const data = JSON.parse(new TextDecoder().decode(await readBounded(response.body, 7_000_000)))
-      if (!response.ok) {
-        const ai = modelBill.safeParse(data.ai)
-        throw Error((data.error ?? '编译失败') + (ai.success ? '　' + usage(ai.data) : ''))
-      }
       const images = new Map<string, string>()
-      const result = await reviewWorld(data, route === 'compile' ? currentIR : undefined, (id, png) =>
-        images.set(id, png),
-      )
+      const thumbnail = (id: string, png: string) => images.set(id, png)
+      const result =
+        route === 'compile' && currentIR && !currentIR.objects.some((o) => o.kind === 'sculta')
+          ? await assembleAssets(currentIR, undefined, thumbnail)
+          : await remote(route, currentIR, thumbnail)
       if (!valid()) throw Error('空间已更新，请重新打开创世面板。')
-      code.value = JSON.stringify(result.ir, null, 2)
+      code.value = formatIR(result.ir)
       code.scrollTop = code.scrollLeft = 0
       blueprint.open = true
       prompt.value = ''
@@ -324,7 +377,10 @@ export function openWorldPanel(
   }
   code.oninput = () => change({ phase: 'edit' })
   prompt.oninput = render
-  blueprint.ontoggle = render
+  blueprint.ontoggle = () => {
+    if (!blueprint.open && root.classList.contains('world-expanded')) expand.click()
+    render()
+  }
   dialog.addEventListener(
     'close',
     () => {
@@ -335,5 +391,6 @@ export function openWorldPanel(
   )
   sheet('一句话建世界', root)
   render()
-  prompt.focus()
+  if (local) prompt.focus()
+  else ceremony.focus()
 }

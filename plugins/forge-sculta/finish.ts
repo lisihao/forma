@@ -5,7 +5,9 @@ import { contactFalloff } from '../../src/spatial/daylight'
 import { bindFinish, type FinishOptions } from '../material-matsynth/finish'
 import { materials as matters, type Matter } from '../material-matsynth/kernel'
 
-import type { ForgeApp, ForgeProposal } from './proposal'
+import { glowColors } from '../../src/composer/behavior'
+export { objectPose } from '../../src/composer/behavior'
+import type { ForgeProposal } from './proposal'
 export type PartFinish = ForgeProposal['materials'][number]
 
 const tintColors: Record<PartFinish['tint'], number> = {
@@ -15,8 +17,6 @@ const tintColors: Record<PartFinish['tint'], number> = {
   ebony: 0x34312e,
   ivory: 0xf2e5ca,
 }
-const glowColors = { amber: 0xffa126, warm: 0xffd3a0, mint: 0x8bffcf, blue: 0x68baff } as const
-
 function explicitFinish(binding: PartFinish): Finish {
   const metal = ['brushed_steel', 'chrome', 'aluminium', 'mill_steel'].includes(binding.matter)
   return {
@@ -209,20 +209,6 @@ const brushed: NonNullable<FinishOptions['overlay']> = (material, map) => {
 }
 
 // Both the preview and the desk use the same click/rule composition.
-export function objectPose(app: ForgeApp | undefined, turn: number, triggered: boolean) {
-  const click = app?.click ?? 'turn'
-  const on = (key: 'glow' | 'lift' | 'tilt') =>
-    (triggered && !!app?.rule.actions.includes(key)) !== (click === key && turn % 2 === 1)
-  return {
-    lift: (on('lift') ? 0.105 : 0) + (on('tilt') ? 0.028 : 0),
-    yaw:
-      (click === 'turn' ? (turn * Math.PI) / 4 : 0) +
-      (triggered && app?.rule.actions.includes('spin') ? Math.PI / 2 : 0),
-    tilt: on('tilt') ? -0.24 : 0,
-    glow: app && on('glow') ? app.rule.color : null,
-  }
-}
-
 export function buildObject(
   ctx: Pick<MountContext, 'request' | 'signal'>,
   asset: GlbAsset,

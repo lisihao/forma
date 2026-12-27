@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { compileExpression } from '../engine/expression'
 import { interactionLayer } from './interaction-layer'
 import type { Snapshot } from '../ecs/transfer'
 import { desk, widgetConfig, type HabitatView } from '../composer/habitat'
@@ -26,6 +27,9 @@ export function widgetSurface(
   report?: (message: string) => void,
 ) {
   const mounted = new Map<string, Mounted>()
+  // The Workspace already owns the settled revision. Only the picture follows
+  // the liquid surface during a pour; no animation callback can commit data.
+  const readings = new Map<string, ((value: number) => void)[]>()
   let owner: object | undefined
   let projection: ReturnType<typeof interactionLayer> | undefined
   function clear() {
@@ -33,9 +37,11 @@ export function widgetSurface(
     projection?.dispose()
     projection = undefined
     mounted.clear()
+    readings.clear()
     owner = undefined
   }
   function sync(view: HabitatView, current: object) {
+    readings.clear()
     const declarations = view.spec.widgets ?? []
     let changed = false
     if (owner !== current) {
@@ -125,12 +131,35 @@ export function widgetSurface(
           item.anchor = undefined
         }
       }
-      item.instance.call('update', (widget) => widget.update({ config, view: structuredClone(view) }))
+      const instance = item.instance
+      const draw = (shown: HabitatView) =>
+        instance.call('update', (widget) => widget.update({ config, view: structuredClone(shown) }))
+      draw(view)
+      const rule = item.group && def.rule?.(config)
+      if (rule?.metric.endsWith('_level')) {
+        const name = rule.metric
+        const condition = compileExpression(rule.when, { [name]: {} })
+        let last = condition.evaluate(view.facts)
+        const listeners = readings.get(name) ?? []
+        listeners.push((value) => {
+          const next = condition.evaluate({ [name]: value })
+          if (last === next) return
+          last = next
+          draw({ ...view, facts: { ...view.facts, [name]: value } })
+        })
+        readings.set(name, listeners)
+      }
       if (!item.instance.active) changed = true
       if (item.group && 'scene' in target) target.watchCasters(item.group)
     }
     if ('scene' in target && view.spec.ecs?.some((e) => mounted.get(e.id)?.instance.active)) {
-      projection ??= interactionLayer(target.scene, (id) => mounted.get(id))
+      projection ??= interactionLayer(
+        target.scene,
+        (id) => mounted.get(id),
+        (id, value) => {
+          for (const read of readings.get(id.replace('/', '_') + '_level') ?? []) read(value)
+        },
+      )
       projection.sync(view.spec.ecs)
     } else if (projection) {
       projection.dispose()

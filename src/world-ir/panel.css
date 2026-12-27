@@ -244,3 +244,27 @@
     width: 100%;
   }
 }
+#sheet:has(.world-expanded) {
+  width: min(94%, 1270px);
+}
+.world-builder.world-expanded {
+  grid-template-columns: minmax(0, 1fr);
+}
+.world-expanded .world-compose > :not(#world-status),
+.world-expanded .world-compose:has(#world-status:empty) {
+  display: none;
+}
+.world-expanded #world-ir {
+  height: 61dvh;
+  flex: auto;
+  padding: 22px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.world-builder.has-ir #world-receipt {
+  max-height: 35dvh;
+  overflow-y: auto;
+}
+.world-blueprint #world-expand {
+  margin-left: auto;
+}

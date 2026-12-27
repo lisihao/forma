@@ -1,7 +1,13 @@
 import { z } from 'zod'
 import { extensionId } from '../../src/plugins/registry'
 import type { ModelExtension } from '../../src/plugins/types'
-import { compileExpression } from '../../src/engine/expression'
+import {
+  businessMetrics,
+  checkComparison,
+  verifyRule,
+  objectRule as rule,
+} from '../../src/composer/behavior'
+export { verifyRule, ruleActive, expected, ruleValues } from '../../src/composer/behavior'
 import { materials } from '../material-matsynth/kernel'
 
 const label = (max: number) =>
@@ -12,20 +18,6 @@ const label = (max: number) =>
     .regex(/^[^\x00-\x1f\x7f]+$/)
     .refine((s) => !!s.trim())
 const unique = (values: readonly unknown[]) => new Set(values).size === values.length
-const metric = z.enum(['spent', 'surplus', 'over', 'pending', 'completed'])
-const actions = z.enum(['lift', 'tilt', 'spin', 'glow'])
-const rule = z.strictObject({
-  metric,
-  op: z.enum(['>', '>=', '<', '<=', '==']),
-  threshold: z.number().min(-9999999).max(9999999),
-  when: label(128),
-  actions: z.array(actions).min(1).max(4).refine(unique, '动作重复'),
-  color: z.enum(['amber', 'warm', 'mint', 'blue']),
-  message: z
-    .string()
-    .max(96)
-    .regex(/^[^\x00-\x1f\x7f]*$/),
-})
 const binding = z.strictObject({
   part: z
     .string()
@@ -113,7 +105,7 @@ export function verifiedInteraction(value: unknown) {
   }
 }
 export type ForgeRule = ForgeProposal['rule']
-export type ForgeFacts = Readonly<Record<ForgeRule['metric'], number>>
+export type ForgeFacts = Readonly<Record<string, number>>
 
 export function checkBindings(bindings: ForgeProposal['materials'], parts: readonly string[]) {
   const missing = parts.filter((p) => !bindings.some((b) => b.part === p))
@@ -125,68 +117,6 @@ export function checkBindings(bindings: ForgeProposal['materials'], parts: reado
         '，多出 ' +
         JSON.stringify(unknown),
     )
-}
-
-// This comparison is independent of the host expression compiler.
-export function expected(op: ForgeRule['op'], value: number, boundary: number) {
-  switch (op) {
-    case '>':
-      return value > boundary
-    case '>=':
-      return value >= boundary
-    case '<':
-      return value < boundary
-    case '<=':
-      return value <= boundary
-    case '==':
-      return value === boundary
-  }
-}
-// Keep the original triplet first so the signed-off Apple recording can be
-// checked verbatim. Probe farther inside the range and at its legal extremes.
-export function ruleValues(metric: ForgeRule['metric'], threshold: number) {
-  const tasks = metric === 'pending' || metric === 'completed'
-  const scale = tasks ? 1 : 100
-  const min = metric === 'surplus' ? -999999900 : 0
-  const max = tasks ? 12 : 999999900
-  const boundary = Math.round(threshold * scale)
-  if (boundary / scale !== threshold || boundary < min || boundary > max)
-    throw Error(tasks ? '任务阈值须为 0 到 12 的整数' : '金额或数量阈值超界，最多两位小数')
-  const first = Math.min(max - 2, Math.max(min, boundary - 1))
-  const probes = [first, first + 1, first + 2, boundary - 2, boundary + 2, min, max, 0]
-  return [...new Set(probes)].filter((n) => n >= min && n <= max).map((n) => n / scale)
-}
-
-export function verifyRule({
-  metric,
-  when,
-  op,
-  threshold,
-}: Pick<ForgeRule, 'metric' | 'when' | 'op' | 'threshold'>) {
-  const values = ruleValues(metric, threshold)
-  const tasks = metric === 'pending' || metric === 'completed'
-  const compiled = compileExpression(when, { [metric]: tasks ? { task: 1 } : { amount: 1 } })
-  const checks = values.map((value) => {
-    const want = expected(op, value, threshold)
-    const result = compiled.evaluate({ [metric]: value })
-    if (result !== Number(want))
-      throw Error(`规则验算失败，${metric}=${value} 时期望 ${Number(want)}，${when} 实得 ${result}`)
-    return { value, expected: want, observed: result === 1 }
-  })
-  if (checks.every((c) => c.observed === checks[0].observed))
-    throw Error('规则在指标有效边界上恒真或恒假')
-  // Matching samples alone cannot prove an arbitrary function safe on
-  // every future revision. Accept only a direct comparison with the same slots.
-  const sides = when.split(op)
-  if (
-    sides.length !== 2 ||
-    sides[0].trim() !== metric ||
-    Number(sides[1]) !== threshold ||
-    compiled.names.length !== 1 ||
-    compiled.names[0] !== metric
-  )
-    throw Error('when 只允许变量、比较符和数值，须与 metric、op、threshold 完全一致')
-  return { checks, active: (facts: ForgeFacts) => compiled.evaluate(facts) === 1 }
 }
 
 const duration = z.number().nonnegative().max(3_600_000)
@@ -280,7 +210,9 @@ export const applicationSchema = forgeProposal
     if (app.receipt.mode !== 'world' && app.receipt.attempts.at(-1)?.stage !== 'verified')
       ctx.addIssue({ code: 'custom', message: '缺少通过验证的回执' })
     try {
-      verifyRule(app.rule)
+      if (app.receipt.mode === 'world' && !businessMetrics.includes(app.rule.metric))
+        checkComparison(app.rule)
+      else verifyRule(app.rule)
     } catch (e) {
       ctx.addIssue({
         code: 'custom',

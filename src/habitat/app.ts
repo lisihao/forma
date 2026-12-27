@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Library,
   Orbit,
   Plus,
   Box,
@@ -69,6 +70,8 @@ import type { NavigationMode } from './navigation'
 import type { Snapshot } from '../ecs/transfer'
 import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
+import { openAssetHub } from '../assets-hub/panel'
+import { liveAssets } from '../assets-hub/objects'
 import { openWorldPanel } from '../world-ir/panel'
 import { adoptWorld } from '../world-ir/compiler'
 import type { WorldIR } from '../world-ir/ir'
@@ -200,6 +203,7 @@ function buildWorld() {
   const ir = previous && structuredClone(previous.ir)
   if (ir) {
     // Retain the current ledger, moved books and live widget values on follow-up.
+    liveAssets(ir, view.spec)
     ir.domain.ledger = view.spec.ledger
     ir.domain.tasks = view.spec.tasks
     for (const item of ir.objects) {
@@ -536,7 +540,8 @@ function refresh(adopted?: number) {
   }
   btn('undo').disabled = !ready || !session.canUndo
   btn('redo').disabled = !ready || !session.canRedo
-  for (const id of ['choose-domain', 'law', 'compare', 'export']) btn(id).disabled = !ready || !!future
+  for (const id of ['choose-domain', 'law', 'compare', 'export', 'assets-open'])
+    btn(id).disabled = !ready || !!future
   btn('inspect').disabled = !!future
   btn('tour').disabled = !stage || !ready || !!future
   for (const id of ['skin', 'table', 'space', 'enter', 'toggle-view'])
@@ -592,11 +597,13 @@ function refresh(adopted?: number) {
       try {
         const status = plugins.widgets.invoke(
           w.type,
-          (ext) => ext.summary?.(widgetConfig(w, view.spec.widgets)),
+          (ext) => ext.summary?.(widgetConfig(w, view.spec.widgets), { ...view.facts }),
           'summary',
         )
-        if (typeof status === 'string')
-          summary.push(el('span', (w.title ?? widget.title) + ' ' + status))
+        if (typeof status === 'string') {
+          const title = w.title ?? widget.title
+          summary.push(el('span', status.startsWith(title) ? status : title + ' ' + status))
+        }
       } catch {
         /* The registry displays the isolated error. */
       }
@@ -851,6 +858,7 @@ function bind() {
     pack: Download,
     'shape-open': Plus,
     'world-open': Orbit,
+    'assets-open': Library,
     law: ScrollText,
     compare: Columns2,
     home: Focus,
@@ -862,6 +870,14 @@ function bind() {
   btn('choose-domain').append(icon(ChevronsUpDown, 15))
   on('choose-domain', chooseDomain)
   on('world-open', buildWorld)
+  on('assets-open', () =>
+    openAssetHub(current, (entry) => {
+      if (entry.type === 'world') world().skin = entry.extension!
+      mode = 'space'
+      refresh()
+      canvas.focus({ preventScroll: true })
+    }),
+  )
   on('shape-open', () => btn('shape').click())
   for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]'))
     jump.onclick = () => btn(jump.dataset.topic!).click()
@@ -1056,6 +1072,7 @@ async function start() {
       inventory.openEditor(entry)
     }
     if (location.hash === '#tour') btn('tour').click()
+    if (location.hash === '#assets') btn('assets-open').click()
     if (location.hash === '#world') btn('world-open').click()
     if (location.hash === '#shape') btn('shape').click()
     if (location.hash === '#plugins') {

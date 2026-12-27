@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { z } from 'zod'
+import { glowColors, objectRule, objectPose, ruleActive } from '../../src/composer/behavior'
 import type { FormaPlugin } from '../../src/plugins/types'
 import manifest from './plugin.json'
 import { bindFinish } from '../material-matsynth/finish'
@@ -7,6 +8,7 @@ import { bindFinish } from '../material-matsynth/finish'
 const durations = [15, 25, 45] as const
 const schema = z
   .object({
+    rule: objectRule.optional(),
     minutes: z.union([z.literal(15), z.literal(25), z.literal(45)]).default(25),
     position: z.tuple([z.number().min(-1.24).max(1.24), z.number().min(-0.45).max(0.45)]).optional(),
     remainingMs: z
@@ -118,6 +120,8 @@ const plugin: FormaPlugin = {
           return { ...config, remainingMs: 0, deadline: null }
         },
       },
+      rule: (config) => config.rule,
+      bindingDomains: { minutes: durations, running: [0, 1] },
       bindings: {
         minutes: (config) => config.minutes,
         running: (config) => Number(config.deadline !== null),
@@ -434,7 +438,15 @@ const plugin: FormaPlugin = {
         return {
           update(state) {
             const [x, z] = state.config.position ?? [0.32, 0.22]
-            stand.position.set(ctx.desk.x + x, ctx.desk.top, ctx.desk.z + z)
+            const { rule } = state.config
+            const pose = objectPose(
+              rule && { rule, click: 'toggle' },
+              0,
+              !!rule && ruleActive(rule, state.view.facts),
+            )
+            stand.position.set(ctx.desk.x + x, ctx.desk.top + pose.lift, ctx.desk.z + z)
+            stand.rotation.set(0, pose.yaw, pose.tilt)
+            metal.emissive.setHex(pose.glow ? glowColors[pose.glow] : 0)
             ticker.update(state.config)
           },
           pick(ray) {

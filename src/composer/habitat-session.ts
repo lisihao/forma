@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { assetUri, restoreModels, separateModels } from '../assets-hub/uri'
 import { planTransfer } from './interaction'
+import { compileExpression } from '../engine/expression'
 import { environmentCondition } from '../spatial/environment'
 import { plugins } from '../plugins/catalog'
 import { StudioSession, type Turn } from './studio'
@@ -7,6 +9,7 @@ import {
   desk,
   skin,
   widgetConfig,
+  widgetRule,
   habitatProject,
   parseHabitat,
   readHabitat,
@@ -68,8 +71,16 @@ export function triggerTransfer(session: StudioSession, id: string) {
   const plan = planTransfer(spec.ecs, id)
   if (!plan) return
   spec.ecs = plan.settled
+  // Ordinary pours remain one serving round. A destination observed by a law
+  // or another widget needs its own undo point, including its previous level.
+  const target = plan.animation.find((row) => row.id === id)!.motion!.target
+  const level = target.replace('/', '_') + '_level'
+  const watched =
+    spec.envBindings.some((b) =>
+      [b.when, b.value].some((expr) => compileExpression(expr).names.includes(level)),
+    ) || spec.widgets?.some((w) => widgetRule(w, spec.widgets)?.metric === level)
   const review = previewHabitat(session, session.begin(), spec)
-  session.adopt(review, false, 'transfer/' + id)
+  session.adopt(review, false, watched ? undefined : 'transfer/' + id)
   return plan.animation
 }
 /** Scope an editor to its own first instance. Existing IDs, titles and rule
@@ -97,6 +108,7 @@ export function editWidget(session: StudioSession, type: string, config: unknown
         }
       }
       delete owner.shared
+      delete owner.asset
     }
     if (next === null) {
       if (index < 0) throw Error('桌上没有这件物品')
@@ -298,6 +310,7 @@ export class FutureBranchController {
 }
 const envelope = z.strictObject({
   format: z.literal('forma.habitat/1'),
+  models: z.record(assetUri, z.string().startsWith('v1.').max(1_500_000)).optional(),
   app: z.unknown(),
   skin,
 })
@@ -305,12 +318,25 @@ export function saveHabitat(session: StudioSession, world: WorldSkinId) {
   const id = skin.parse(world)
   if (session.status !== 'idle') throw Error('请先采纳或取消草案')
   readHabitat(session.current)
-  return { format: 'forma.habitat/1' as const, app: session.save(), skin: id }
+  const app = session.save()
+  const models = separateModels(app.project.kind === 'script' && app.project.plan.habitat)
+  return {
+    format: 'forma.habitat/1' as const,
+    app,
+    skin: id,
+    ...(Object.keys(models).length ? { models } : {}),
+  }
 }
 export function openHabitat(input: unknown) {
   assertPlainData(input)
   if (input && typeof input === 'object' && 'format' in input) {
-    const { app, skin } = envelope.parse(input)
+    const { app, skin, models } = envelope.parse(structuredClone(input))
+    if (models) {
+      const archived = z
+        .object({ project: z.object({ plan: z.object({ habitat: z.unknown() }) }) })
+        .parse(app)
+      restoreModels(archived.project.plan.habitat, models)
+    }
     const session = StudioSession.reopen(app)
     readHabitat(session.current)
     return { session, skin }

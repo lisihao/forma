@@ -91,8 +91,9 @@ export const interactionDeclaration = z.strictObject({
 type Declaration = z.infer<typeof interactionDeclaration>
 export function entitiesFor(
   objects: { id: string; ecs?: Declaration; position?: number[]; config?: unknown }[],
+  existing: SceneEntities = [],
 ) {
-  const rows: SceneEntities = []
+  const rows: SceneEntities = [...existing]
   for (const { id, ecs, position, config } of objects) {
     if (!ecs) continue
     const { slots, ...components } = ecs

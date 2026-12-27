@@ -1,14 +1,10 @@
 import { z } from 'zod'
+import { assets, type AssetHub } from '../assets-hub/store'
+import { assetLoader, assetWidget, shareDesigns, type LoadedAsset } from '../assets-hub/objects'
 import { plugins } from '../plugins/catalog'
 import { habitatResourcePaths } from '../composer/world-resources'
 import type { StudioSession } from '../composer/studio'
-import {
-  habitatProject,
-  parseHabitat,
-  widgetConfig,
-  type HabitatSpec,
-  type WidgetSpec,
-} from '../composer/habitat'
+import { habitatProject, parseHabitat, widgetConfig, type HabitatSpec } from '../composer/habitat'
 import { createLibrary, schema as forgeWidget, type Review } from '../../plugins/forge-sculta/artifact'
 import {
   checkBindings,
@@ -19,6 +15,7 @@ import {
 import {
   habitatFor,
   worldObjectLimit,
+  worldRuleDomains,
   parseWorldIR,
   widgetSpec,
   type ScultaObject,
@@ -44,17 +41,47 @@ export const modelBill = z.strictObject({
 export type ModelBill = z.infer<typeof modelBill>
 export type Geometry = Pick<Review, 'design' | 'receipt'>
 type ResolveGeometry = (object: ScultaObject) => Promise<Geometry>
-const proof = (rule: Parameters<typeof verifyRule>[0]) => ({
+type Domains = ReturnType<typeof worldRuleDomains>
+const proof = (rule: Parameters<typeof verifyRule>[0], domains: Domains) => ({
   when: rule.when,
   status: 'passed' as const,
-  checks: verifyRule(rule).checks,
+  checks: verifyRule(rule, domains).checks,
 })
 
 // Both the native service and the browser lower the same closed set of object
 // kinds. Only the source of geometry differs (strict compiler / packed review).
-async function compileObject(object: WorldObject, resolve: ResolveGeometry) {
+async function compileObject(
+  object: WorldObject,
+  resolve: ResolveGeometry,
+  domains: Domains,
+  catalog: Map<string, LoadedAsset>,
+) {
   const { id } = object
   switch (object.kind) {
+    case 'asset': {
+      const loaded = catalog.get(object.asset)!
+      const widget = assetWidget(object, loaded)
+      const { model, entry } = loaded
+      const rule = object.rule ?? entry.capabilities.rule
+      return {
+        widget,
+        asset: model && {
+          id,
+          uri: object.asset,
+          sha256: model.receipt.sha256,
+          packedBytes: model.design.length,
+        },
+        proof: {
+          kind: object.kind,
+          id,
+          title: widget.title!,
+          type: widget.type,
+          uri: object.asset,
+          rule: rule && proof(rule, domains),
+          validated: true,
+        },
+      }
+    }
     case 'widget': {
       const widget = widgetSpec(object)
       const title = widget.title ?? plugins.widgets.get(widget.type)!.title
@@ -86,7 +113,7 @@ async function compileObject(object: WorldObject, resolve: ResolveGeometry) {
           triangles: receipt.triangles,
           compileMs: duration.parse(receipt.compileMs),
           materials: finishEvidence(materials),
-          rule: proof(rule),
+          rule: proof(rule, domains),
           click,
         },
       }
@@ -94,38 +121,48 @@ async function compileObject(object: WorldObject, resolve: ResolveGeometry) {
   }
 }
 
-export async function assembleWorld(ir: WorldIR, resolve: ResolveGeometry) {
+export async function assembleWorld(
+  ir: WorldIR,
+  resolve: ResolveGeometry,
+  hub: AssetHub = assets,
+  thumbnail?: (id: string, png: string) => void,
+) {
+  const load = assetLoader(hub)
+  const catalog = new Map<string, LoadedAsset>()
+  const types = new Map<string, string>()
+  const expanded: WorldIR = { ...ir, objects: [] }
+  for (const o of ir.objects) {
+    if (o.kind !== 'asset') {
+      expanded.objects.push(o)
+      continue
+    }
+    const loaded = await load(o.asset)
+    catalog.set(o.asset, loaded)
+    if (!loaded.entry.widget) throw Error('请使用桌上物件或材质资产 · ' + o.asset)
+    types.set(o.asset, loaded.entry.widget.type)
+    if (loaded.model) thumbnail?.(o.id, loaded.model.image)
+    const ecs = o.ecs ? { ...loaded.entry.ecs, ...o.ecs } : loaded.entry.ecs
+    expanded.objects.push({ ...o, ecs })
+  }
+  if (expanded.objects.filter((o) => !o.ecs?.container).length > 4)
+    throw Error('普通物件最多 4 件，另可添加交互容器')
+  const domains = worldRuleDomains(expanded, types)
+  const laws = ir.laws.map((law) => ({ id: law.id, ...proof(law, domains) }))
   const objects = []
   // Native Sculta runs one bounded job at a time.
-  for (const object of ir.objects) objects.push(await compileObject(object, resolve))
-  const meshes = new Map<string, string>()
-  const widgets: WidgetSpec[] = objects.map(({ widget }) => {
-    const config = widget.config
-    if (
-      widget.type !== 'forge' ||
-      !config ||
-      typeof config !== 'object' ||
-      Array.isArray(config) ||
-      !('design' in config) ||
-      typeof config.design !== 'string'
-    )
-      return widget
-    const { design, ...local } = config
-    const from = meshes.get(design)
-    if (from) return { ...widget, config: local, shared: { from, field: 'design' } }
-    meshes.set(design, widget.id)
-    return widget
-  })
-  const spec = habitatFor(ir, widgets)
+  for (const object of expanded.objects)
+    objects.push(await compileObject(object, resolve, domains, catalog))
+  const widgets = shareDesigns(objects.map((o) => o.widget))
+  const spec = habitatFor(expanded, widgets)
   return {
     ir,
     spec,
     assets: {
       resources: habitatResourcePaths(),
-      meshes: objects.flatMap((o) => (o.asset ? [o.asset] : [])),
+      meshes: objects.flatMap((o, i) => (o.asset && !widgets[i].shared ? [o.asset] : [])),
     },
     receipt: {
-      laws: ir.laws.map((law) => ({ id: law.id, ...proof(law) })),
+      laws,
       objects: objects.map((o) => o.proof),
     },
   }
@@ -138,6 +175,28 @@ const timing = z.object({
 })
 type Assembly = Awaited<ReturnType<typeof assembleWorld>>
 export type WorldResult = Assembly & { receipt: Assembly['receipt'] & z.infer<typeof timing> }
+
+// No native work, provider credentials or model calls for an asset-only blueprint.
+export async function assembleAssets(
+  ir: WorldIR,
+  hub: AssetHub = assets,
+  thumbnail?: (id: string, png: string) => void,
+): Promise<WorldResult> {
+  const start = performance.now()
+  const result = await assembleWorld(
+    ir,
+    async () => {
+      throw Error('含现场造物，请接入本机 Sculta')
+    },
+    hub,
+    thumbnail,
+  )
+  const reused = ir.objects.filter((o) => o.kind === 'asset').map((o) => o.id)
+  return {
+    ...result,
+    receipt: { ...result.receipt, elapsedMs: performance.now() - start, ai: null, reused },
+  }
+}
 
 // Static Pages ships just the distinct, strictly compiled models. Inspect
 // them with the same codec and match the source before binding any object.
@@ -164,6 +223,7 @@ export async function reviewWorld(
   raw: unknown,
   expected?: WorldIR,
   thumbnail?: (id: string, png: string) => void,
+  hub: AssetHub = assets,
 ): Promise<WorldResult> {
   const wire = z
     .strictObject({
@@ -183,17 +243,22 @@ export async function reviewWorld(
   const spec = parseHabitat(wire.spec)
   const { objects, ...bill } = wire.receipt
   const library = createLibrary()
-  const parsed = await assembleWorld(ir, async ({ id }) => {
-    const widget = spec.widgets?.find((w) => w.id === id)
-    if (widget?.type !== 'forge') throw Error('缺少造物 · ' + id)
-    const { design } = forgeWidget.parse(widgetConfig(widget, spec.widgets))
-    if (!design.startsWith('v1.')) throw Error('缺少内嵌资产 · ' + id)
-    const review = await library.inspect(design)
-    library.retain(review)
-    thumbnail?.(id, review.image)
-    const compileMs = objects.find((o) => o.id === id)?.compileMs
-    return { design, receipt: { ...review.receipt, compileMs } }
-  })
+  const parsed = await assembleWorld(
+    ir,
+    async ({ id }) => {
+      const widget = spec.widgets?.find((w) => w.id === id)
+      if (widget?.type !== 'forge') throw Error('缺少造物 · ' + id)
+      const { design } = forgeWidget.parse(widgetConfig(widget, spec.widgets))
+      if (!design.startsWith('v1.')) throw Error('缺少内嵌资产 · ' + id)
+      const review = await library.inspect(design)
+      library.retain(review)
+      thumbnail?.(id, review.image)
+      const compileMs = objects.find((o) => o.id === id)?.compileMs
+      return { design, receipt: { ...review.receipt, compileMs } }
+    },
+    hub,
+    thumbnail,
+  )
   if (!same(spec, parsed.spec) || !same(wire.assets, parsed.assets))
     throw Error('世界声明或便携资产清单与蓝图不一致')
   return { ...parsed, receipt: { ...parsed.receipt, ...bill } }

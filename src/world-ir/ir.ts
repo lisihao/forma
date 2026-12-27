@@ -1,10 +1,12 @@
 import { z } from 'zod'
+import { assetUri } from '../assets-hub/uri'
+import { checkComparison, type Comparison } from '../composer/behavior'
 import { interactionDeclaration, entitiesFor } from '../composer/interaction'
 import { assertPlainData } from '../modeling/plain-data'
 import { plugins } from '../plugins/catalog'
 import { extensionId } from '../plugins/registry'
-import { habitatSchema, parseHabitat, type WidgetSpec } from '../composer/habitat'
-import { environmentBindingsSchema } from '../spatial/environment'
+import { habitatSchema, parseHabitat, declaredRuleDomains, type WidgetSpec } from '../composer/habitat'
+import { assertEnvironmentBindings, environmentBindingsSchema } from '../spatial/environment'
 import { forgeProposal, verifyRule } from '../../plugins/forge-sculta/proposal'
 import { schema as forgeWidget } from '../../plugins/forge-sculta/artifact'
 
@@ -20,7 +22,7 @@ export const scultaObject = forgeProposal.extend({
   ecs,
   position: forgeWidget.shape.position.unwrap(),
 })
-const widgetObject = widget.omit({ shared: true }).extend({
+const widgetObject = widget.omit({ shared: true, asset: true }).extend({
   kind: z.literal('widget'),
   id: objectId,
   ecs,
@@ -29,8 +31,20 @@ const widgetObject = widget.omit({ shared: true }).extend({
     '请使用已启用的普通 S0 控件，造物请用 sculta',
   ),
 })
+const assetObject = z.strictObject({
+  kind: z.literal('asset'),
+  asset: assetUri,
+  id: objectId,
+  position: forgeWidget.shape.position.unwrap(),
+  title: forgeProposal.shape.title.optional(),
+  materials: forgeProposal.shape.materials.optional(),
+  click: forgeProposal.shape.click.optional(),
+  rule: forgeProposal.shape.rule.optional(),
+  ecs,
+})
+export type AssetObject = z.infer<typeof assetObject>
 // Syntax is data only. The compiler owns the exhaustive dispatch for these kinds.
-export const worldObject = z.discriminatedUnion('kind', [scultaObject, widgetObject])
+export const worldObject = z.discriminatedUnion('kind', [scultaObject, widgetObject, assetObject])
 export type WorldObject = z.infer<typeof worldObject>
 export type ScultaObject = z.infer<typeof scultaObject>
 
@@ -54,14 +68,23 @@ const document = z.strictObject({
 })
 export type WorldIR = z.infer<typeof document>
 
-export function habitatFor({ world, domain, laws, objects }: WorldIR, widgets: WidgetSpec[]) {
-  const ecs = entitiesFor(objects)
+export function habitatFor(
+  { world, domain, laws, objects }: WorldIR,
+  widgets: WidgetSpec[],
+  declared: readonly string[] = [],
+) {
+  const complete = widgets.length === objects.length
+  const ecs = complete ? entitiesFor(objects) : undefined
   const { actor = 'linlan', lines = [], ...host } = world.character
   const { measure, monthlyIncome, budget, ledger, tasks } = domain
   const hostLines = lines.map((line) => ({
     ...line,
     when: line.when.replace(/\bspent\b/g, 'total'),
   }))
+  const envBindings = laws.map(
+    ({ metric: _metric, op: _op, threshold: _threshold, ...binding }) => binding,
+  )
+  if (!complete) assertEnvironmentBindings(envBindings, declared)
   return parseHabitat({
     meta: {
       id: world.id ?? 'forma-world',
@@ -77,8 +100,8 @@ export function habitatFor({ world, domain, laws, objects }: WorldIR, widgets: W
     ledger,
     tasks,
     widgets,
-    ...(ecs && widgets.length === objects.length ? { ecs } : {}),
-    envBindings: laws.map(({ metric: _metric, op: _op, threshold: _threshold, ...binding }) => binding),
+    ...(ecs ? { ecs } : {}),
+    envBindings: complete ? envBindings : [],
     portals: [],
   })
 }
@@ -90,6 +113,22 @@ export function widgetSpec({
   return spec
 }
 
+export function worldRuleDomains(ir: WorldIR, types?: ReadonlyMap<string, string>) {
+  // Before store resolution a transfer may point at a container supplied by
+  // the catalog. The fully resolved pass below validates the whole graph.
+  const pending = !types && ir.objects.some((o) => o.kind === 'asset')
+  const rows = pending
+    ? ir.objects.map((o) => (o.ecs?.transfer ? { ...o, ecs: { ...o.ecs, transfer: undefined } } : o))
+    : ir.objects
+  return declaredRuleDomains(
+    ir.objects.map((o) => ({
+      id: o.id,
+      type: o.kind === 'asset' ? (types?.get(o.asset) ?? '') : o.kind === 'sculta' ? 'forge' : o.type,
+    })),
+    entitiesFor(rows),
+  )
+}
+
 export const worldIRSchema = document.superRefine((ir, ctx) => {
   function check(path: (string | number)[], fn: () => void) {
     try {
@@ -99,16 +138,32 @@ export const worldIRSchema = document.superRefine((ir, ctx) => {
     }
   }
   // Keep v1's four ordinary objects. More slots are only for participating containers.
-  if (ir.objects.filter((o) => !o.ecs?.container).length > 4)
+  const refs = ir.objects.filter((o) => o.kind === 'asset')
+  if (ir.objects.filter((o) => o.kind !== 'asset' && !o.ecs?.container).length > 4)
     ctx.addIssue({ code: 'custom', path: ['objects'], message: '普通物件最多 4 件，另可添加交互容器' })
+  let domains: ReturnType<typeof worldRuleDomains> = {}
+  check(['objects'], () => {
+    domains = worldRuleDomains(ir)
+  })
+  const names = new Set(Object.keys(domains))
+  function compare(rule: Comparison) {
+    // Only a named asset can contribute new bindings. Check syntax now;
+    // verify the real range and reject missing keys after resolution.
+    if (!Object.hasOwn(domains, rule.metric) && refs.some((o) => rule.metric.startsWith(o.id + '_'))) {
+      checkComparison(rule)
+      names.add(rule.metric)
+    } else verifyRule(rule, domains)
+  }
   const ids = new Set<string>()
   const widgets: WidgetSpec[] = []
   ir.objects.forEach((object, i) => {
     if (ids.has(object.id))
       ctx.addIssue({ code: 'custom', path: ['objects', i, 'id'], message: '物件 id 重复' })
     ids.add(object.id)
-    if (object.kind === 'sculta') {
-      check(['objects', i, 'rule'], () => verifyRule(object.rule))
+    if (object.kind === 'asset') {
+      if (object.rule) check(['objects', i, 'rule'], () => compare(object.rule!))
+    } else if (object.kind === 'sculta') {
+      check(['objects', i, 'rule'], () => compare(object.rule))
       if (!plugins.widgets.get('forge') || !plugins.widgets.get('matsynth-swatch'))
         ctx.addIssue({
           code: 'custom',
@@ -117,11 +172,11 @@ export const worldIRSchema = document.superRefine((ir, ctx) => {
         })
     } else widgets.push(widgetSpec(object))
   })
-  ir.laws.forEach((law, i) => check(['laws', i], () => verifyRule(law)))
+  ir.laws.forEach((law, i) => check(['laws', i], () => compare(law)))
   // Reuse the host codecs, including environment values and character expressions,
   // before starting any native work. Geometry is bound only after strict compilation.
   check([], () => {
-    const spec = habitatFor(ir, widgets)
+    const spec = habitatFor(ir, widgets, [...names])
     if (
       !plugins.worlds.get(spec.meta.skin) ||
       !plugins.lenses.get(spec.meta.camera!) ||

@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import type { ZodType } from 'zod'
 import type { HabitatMeasure, HabitatSpec, HabitatView } from '../composer/habitat'
 import type { TableInferenceOptions } from '../composer/table-inference'
+import type { Comparison, RuleDomains } from '../composer/behavior'
 import type { EnvironmentFrame } from '../spatial/environment'
 import type { Rest } from '../spatial/desktop-items'
 import type { WorldCast } from '../spatial/world-figure'
@@ -68,13 +69,16 @@ export type WidgetExtension<T = unknown> = Extension &
       frame(yaw: number, elevation: number, zoom: number): void
     }): Disposable
     hint?: string
-    summary?(config: T): string
+    summary?(config: T, facts?: Readonly<HabitatView['facts']>): string
     /** Optional, read-only guide text for the current workspace projection. */
     guide?(config: T, facts: Readonly<HabitatView['facts']>): string | undefined
     mount(ctx: WidgetContext): WidgetInstance<T>
     render2d?(ctx: WidgetPanelContext): Instance<WidgetState<T>>
     actions?: Readonly<Record<string, (config: T, now: number) => T>>
     bindings?: Readonly<Record<string, (config: T) => number>>
+    /** Optional public value ranges and the condition read by this instance. */
+    bindingDomains?: RuleDomains
+    rule?(config: T): Comparison | undefined
   }
 export type WorldContext = MountContext & {
   view: HabitatView
@@ -101,7 +105,8 @@ export type WorldFrame = {
   camera: THREE.PerspectiveCamera
   now: number
 }
-export type WorldInstance = Instance<EnvironmentFrame> & {
+export type WorldInstance = Disposable & {
+  update(frame: EnvironmentFrame, bound?: readonly (keyof EnvironmentFrame)[]): void
   /** A world may handle taps on its own landmarks after the host's objects. */
   activate?(ray: THREE.Raycaster): boolean
   /** Replace the full scene submission. The host owns viewport, lens and scheduling. */

@@ -4,17 +4,24 @@ import type { GlbAsset } from '../../src/spatial/glb'
 import { createLibrary, displayName, resources, schema, type Config, type Library } from './artifact'
 import { buildObject, objectPose } from './finish'
 import { edit } from './editor'
-import { verifyRule, type ForgeFacts } from './proposal'
+import { ruleActive, type ForgeFacts } from './proposal'
 import manifest from './plugin.json'
 
 const rotate = (config: Config) => ({ ...config, turn: (config.turn + 1) % 8 })
 const clickNames = { turn: '旋转 45°', lift: '切换高度', tilt: '切换倾斜', glow: '切换灯光' }
-const summary = (config: Config) =>
-  config.app
+function summary(config: Config, facts?: ForgeFacts) {
+  const app = behavior(config)
+  if (facts && app?.rule.metric.includes('_') && app.rule.actions.includes('glow'))
+    return objectPose(app, config.turn, active(config, facts)).glow ? '已点亮' : '熄灭'
+  return config.app
     ? config.app.title + '　' + clickNames[config.app.click]
     : displayName(config.design) + '　' + config.turn * 45 + '°'
-const active = (config: Config, facts: ForgeFacts) =>
-  !!config.app && verifyRule(config.app.rule).active(facts)
+}
+const behavior = (config: Config) => config.app ?? config.behavior
+const active = (config: Config, facts: ForgeFacts) => {
+  const binding = behavior(config)
+  return !!binding && ruleActive(binding.rule, facts)
+}
 type Display = ReturnType<typeof buildObject> & { digest: string }
 type MountState =
   | { phase: 'empty' | 'disposed' }
@@ -46,7 +53,7 @@ export function mountObject(
     display?.dispose()
   }
   function pose(display: Display, first = false, spin = false) {
-    const { lift, yaw, tilt, glow } = objectPose(config.app, config.turn, triggered)
+    const { lift, yaw, tilt, glow } = objectPose(behavior(config), config.turn, triggered)
     const [x, z] = config.position
     const y = ctx.desk.top + lift
     display.setGlow(glow)
@@ -119,11 +126,15 @@ export function mountObject(
           state.phase === 'ready' &&
           (wasActive !== triggered ||
             previous.turn !== next.turn ||
-            previous.app?.click !== next.app?.click ||
-            JSON.stringify(previous.app?.rule) !== JSON.stringify(next.app?.rule) ||
+            behavior(previous)?.click !== behavior(next)?.click ||
+            JSON.stringify(behavior(previous)?.rule) !== JSON.stringify(behavior(next)?.rule) ||
             next.position.some((n, i) => n !== previous.position[i]))
         )
-          pose(state.display, false, !wasActive && triggered && next.app?.rule.actions.includes('spin'))
+          pose(
+            state.display,
+            false,
+            !wasActive && triggered && behavior(next)?.rule.actions.includes('spin'),
+          )
         return
       }
       stopMotion()
@@ -156,6 +167,7 @@ export function mountObject(
     diagnostics() {
       if (state.phase !== 'ready')
         return { phase: state.phase, error: state.phase === 'error' ? state.message : undefined }
+      const binding = behavior(config)
       const meshes = state.display.group.children.filter(
         (o): o is THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> =>
           o instanceof THREE.Mesh && !!o.userData.partKey,
@@ -170,11 +182,11 @@ export function mountObject(
         phase: state.phase,
         digest: state.display.digest,
         turn: config.turn,
-        ...(config.app
+        ...(binding
           ? {
               active: triggered,
-              when: config.app.rule.when,
-              click: config.app.click,
+              when: binding.rule.when,
+              click: binding.click,
               lift: state.display.group.position.y - ctx.desk.top,
               tilt: state.display.group.rotation.z,
               yaw: state.display.group.rotation.y,
@@ -210,8 +222,10 @@ const plugin: FormaPlugin = {
       resources,
       hint: '点击作品交互，在透视台的「造物」中查看规则或换一件。',
       summary,
-      guide: (config, facts) => (active(config, facts) ? config.app?.rule.message : undefined),
+      guide: (config, facts) => (active(config, facts) ? behavior(config)?.rule.message : undefined),
       actions: { turn: rotate },
+      rule: (config) => behavior(config)?.rule,
+      bindingDomains: { turn: [0, 1, 2, 3, 4, 5, 6, 7], custom: [0, 1] },
       bindings: {
         turn: (config) => config.turn,
         custom: (config) => Number(config.design.startsWith('v1.')),
@@ -232,7 +246,7 @@ const plugin: FormaPlugin = {
                 ? '倒向下一只容器'
                 : '传递给下一个目标'
               : summary(config) +
-                (config.app ? (active(config, view.facts) ? '　已触发' : '　未触发') : '　旋转')
+                (behavior(config) ? (active(config, view.facts) ? '　已触发' : '　未触发') : '　旋转')
           },
           dispose() {
             rotate.remove()

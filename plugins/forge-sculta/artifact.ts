@@ -3,6 +3,7 @@ import { readWorldResource } from '../../src/composer/world-resources'
 import { importGlb, type GlbAsset } from '../../src/spatial/glb'
 import {
   applicationSchema,
+  forgeProposal,
   checkBindings,
   receiptSchema as aiReceipt,
   ruleChecks,
@@ -70,11 +71,13 @@ export const schema = z
   .strictObject({
     design: z.union([z.enum(samples), packed]).default('espresso-pot'),
     app: applicationSchema.optional(),
+    behavior: forgeProposal.pick({ rule: true, click: true }).optional(),
     turn: z.number().int().min(0).max(7).default(0),
     position: z
       .tuple([z.number().min(-1.2).max(1.2), z.number().min(-0.42).max(0.42)])
       .default([-0.08, 0.28]),
   })
+  .refine((c) => !c.app || !c.behavior, '一个物件只能声明一套联动')
   .refine((c) => !c.app || c.design.startsWith('v1.'), '规则作品缺少已核验几何')
 export type Config = z.infer<typeof schema>
 export type Receipt = z.infer<typeof receiptSchema>

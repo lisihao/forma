@@ -425,7 +425,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     kit?.garden.set(frame.weather)
     tree.group.visible = !!kit?.garden.group.visible
     exterior.set(frame, modern, room.rainPhase)
-    world?.call('update', (w) => w.update({ ...frame }))
+    world?.call('update', (w) =>
+      w.update(
+        { ...frame },
+        room.view.spec.envBindings.map((b) => b.target),
+      ),
+    )
     if (room.dirtyShadow) {
       room.dirtyShadow = false
       stage.shadow()

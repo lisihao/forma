@@ -7,11 +7,11 @@
   <img src="visuals/architecture.webp" width="100%" alt="Forma 茶席架构示意。World IR 定义物件与规则，编译器装配 Sculta 几何和 Matsynth 材质，Micro-ECS 处理斟茶，Workspace 保存水位与撤销历史，WebGL 2 绘制场景，可导出离线 HTML。">
 </picture>
 
-[高清图](visuals/architecture.webp) · [窄屏图](visuals/architecture-mobile.webp) · [茶席蓝图](../examples/habitat/tea-ceremony.world.json) · [返回项目首页](../README.md)
+[高清图](visuals/architecture.webp) · [窄屏图](visuals/architecture-mobile.webp) · [茶席蓝图](../examples/habitat/tea-ceremony.world.json) · [25 行资产引用蓝图](../examples/habitat/island-beacon.world.json) · [返回项目首页](../README.md)
 
 ## 两条创作路径
 
-模型和人都可以写 World IR。表格还有一条更短的路径，[列推断](../src/composer/table-inference.ts)和[赋形适配器](../src/composer/shape-table.ts)把行与字段直接映射成应用声明，无需先发给模型。两条路径都生成 `HabitatSpec`，由同一套会话、渲染与导出逻辑处理。
+模型和人都可以写 World IR（支持 `kind: "asset"` 引用 [Asset Hub 活体资产库](habitat/asset-hub.md) 或 `kind: "sculta"` 现场编译）。表格还有一条更短的路径，[列推断](../src/composer/table-inference.ts)和[赋形适配器](../src/composer/shape-table.ts)把行与字段直接映射成应用声明，无需先发给模型。两条路径都生成 `HabitatSpec`，由同一套会话、渲染与导出逻辑处理。WebGL 2 负责零安装网页与单文件离线传播，未来通过 [ThreeRT](https://github.com/meshy-dev/ThreeRT)（MIT）扩展为 Native 原生光追出口（见 [BACKLOG.md](BACKLOG.md)）。
 
 [![模型草案或手写 JSON 经过 World IR 编译，CSV 或 TSV 经过表格赋形，两路汇入 HabitatSpec。Micro-ECS 计算传递结果，Workspace 保存历史，S0 插件装配场景，可在网页或离线 HTML 使用。](visuals/runtime.svg)](visuals/runtime.svg)
 

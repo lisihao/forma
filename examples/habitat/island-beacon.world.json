@@ -1,0 +1,25 @@
+{
+  "version": "forma.world.v1",
+  "world": {
+    "id": "island-beacon", "title": "山海茶会", "skin": "coastal-valley", "camera": "clean",
+    "character": { "name": "林岚", "role": "山海茶主人", "greeting": "点一下茶壶，给下一只杯子斟茶。" }
+  },
+  "domain": { "budget": 100, "ledger": [], "tasks": [] },
+  "laws": [
+    { "id": "sun", "title": "开席放晴", "metric": "pending", "op": "==", "threshold": 0, "when": "pending == 0", "target": "weather", "value": "1" },
+    { "id": "coast", "title": "满席亮塔", "metric": "cup5_level", "op": ">=", "threshold": 1, "when": "cup5_level >= 1", "target": "lampGlow", "value": "1" }
+  ],
+  "objects": [
+    { "kind": "asset", "asset": "asset://forma/mist-teapot@1", "id": "teapot", "position": [-0.33, -0.05] },
+    { "kind": "asset", "asset": "asset://forma/porcelain-cup@1", "id": "cup1", "position": [-0.25, 0.27] },
+    { "kind": "asset", "asset": "asset://forma/porcelain-cup@1", "id": "cup2", "position": [-0.05, 0.34] },
+    { "kind": "asset", "asset": "asset://forma/porcelain-cup@1", "id": "cup3", "position": [0.16, 0.33] },
+    { "kind": "asset", "asset": "asset://forma/porcelain-cup@1", "id": "cup4", "position": [0.35, 0.23] },
+    { "kind": "asset", "asset": "asset://forma/porcelain-cup@1", "id": "cup5", "position": [0.46, 0.05] },
+    {
+      "kind": "asset", "asset": "asset://forma/beacon-lamp@1", "id": "beacon", "position": [0.2, -0.18],
+      "rule": { "metric": "cup5_level", "op": ">=", "threshold": 1, "when": "cup5_level >= 1",
+        "actions": ["glow"], "color": "amber", "message": "五杯已满，航标亮了。" }
+    }
+  ]
+}

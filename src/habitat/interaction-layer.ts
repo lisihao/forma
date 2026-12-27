@@ -9,7 +9,11 @@ const at = (p: Transform) => new V(p.x, p.y, p.z)
 type Model = { group?: THREE.Group; anchor?: THREE.Vector3 }
 
 /** One projection per visible Workspace. No scheduler and no business writes. */
-export function interactionLayer(scene: THREE.Scene, model: (id: string) => Model | undefined) {
+export function interactionLayer(
+  scene: THREE.Scene,
+  model: (id: string) => Model | undefined,
+  level: (id: string, value: number) => void,
+) {
   const ecs = createInteraction()
   const root = new THREE.Group()
   root.position.set(desk.x, desk.top, desk.z)
@@ -127,6 +131,7 @@ export function interactionLayer(scene: THREE.Scene, model: (id: string) => Mode
       const c = row.container,
         surface = liquids.get(row.id)
       if (!c || !surface) continue
+      level(row.id, c.level)
       const fraction = c.level / c.capacity
       const r = c.radius ?? 0.075
       const bottom = c.base ?? 0.01
