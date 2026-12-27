@@ -19,6 +19,7 @@ import {
 import {
   habitatFor,
   worldObjectLimit,
+  worldRuleDomains,
   parseWorldIR,
   widgetSpec,
   type ScultaObject,
@@ -44,15 +45,16 @@ export const modelBill = z.strictObject({
 export type ModelBill = z.infer<typeof modelBill>
 export type Geometry = Pick<Review, 'design' | 'receipt'>
 type ResolveGeometry = (object: ScultaObject) => Promise<Geometry>
-const proof = (rule: Parameters<typeof verifyRule>[0]) => ({
+type Domains = ReturnType<typeof worldRuleDomains>
+const proof = (rule: Parameters<typeof verifyRule>[0], domains: Domains) => ({
   when: rule.when,
   status: 'passed' as const,
-  checks: verifyRule(rule).checks,
+  checks: verifyRule(rule, domains).checks,
 })
 
 // Both the native service and the browser lower the same closed set of object
 // kinds. Only the source of geometry differs (strict compiler / packed review).
-async function compileObject(object: WorldObject, resolve: ResolveGeometry) {
+async function compileObject(object: WorldObject, resolve: ResolveGeometry, domains: Domains) {
   const { id } = object
   switch (object.kind) {
     case 'widget': {
@@ -86,7 +88,7 @@ async function compileObject(object: WorldObject, resolve: ResolveGeometry) {
           triangles: receipt.triangles,
           compileMs: duration.parse(receipt.compileMs),
           materials: finishEvidence(materials),
-          rule: proof(rule),
+          rule: proof(rule, domains),
           click,
         },
       }
@@ -95,9 +97,10 @@ async function compileObject(object: WorldObject, resolve: ResolveGeometry) {
 }
 
 export async function assembleWorld(ir: WorldIR, resolve: ResolveGeometry) {
+  const domains = worldRuleDomains(ir)
   const objects = []
   // Native Sculta runs one bounded job at a time.
-  for (const object of ir.objects) objects.push(await compileObject(object, resolve))
+  for (const object of ir.objects) objects.push(await compileObject(object, resolve, domains))
   const meshes = new Map<string, string>()
   const widgets: WidgetSpec[] = objects.map(({ widget }) => {
     const config = widget.config
@@ -125,7 +128,7 @@ export async function assembleWorld(ir: WorldIR, resolve: ResolveGeometry) {
       meshes: objects.flatMap((o) => (o.asset ? [o.asset] : [])),
     },
     receipt: {
-      laws: ir.laws.map((law) => ({ id: law.id, ...proof(law) })),
+      laws: ir.laws.map((law) => ({ id: law.id, ...proof(law, domains) })),
       objects: objects.map((o) => o.proof),
     },
   }

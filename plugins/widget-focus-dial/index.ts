@@ -118,6 +118,7 @@ const plugin: FormaPlugin = {
           return { ...config, remainingMs: 0, deadline: null }
         },
       },
+      bindingDomains: { minutes: durations, running: [0, 1] },
       bindings: {
         minutes: (config) => config.minutes,
         running: (config) => Number(config.deadline !== null),

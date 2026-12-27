@@ -1,4 +1,5 @@
 import { plugins } from '../../src/plugins/runtime'
+import { businessMetrics } from '../../src/composer/behavior'
 import type { HabitatMeasure } from '../../src/composer/habitat'
 import type { WidgetEditorContext } from '../../src/plugins/types'
 import { generated, readBounded, type Config, type Library, type Review } from './artifact'
@@ -99,23 +100,36 @@ export function showVerification(
     'Sculta ' + receipt.version + ' --strict 通过，' + receipt.triangles.toLocaleString() + ' 个三角面',
   )
   const intent = proof?.rule.status === 'passed' ? proof.rule.intent : 'manual'
-  const { checks } = verifyRule(app.rule)
-  row('rule', { passed: '原话核对通过', repaired: '冲突已修', manual: '需人工目视确认' }[intent])
-  if (intent === 'manual') root.lastElementChild!.classList.add('forge-manual')
+  const business = businessMetrics.includes(app.rule.metric)
+  const checks = business ? verifyRule(app.rule).checks : []
+  row(
+    'rule',
+    app.receipt.mode === 'world'
+      ? '世界声明已验算'
+      : { passed: '原话核对通过', repaired: '冲突已修', manual: '需人工目视确认' }[intent],
+  )
+  if (intent === 'manual' && business) root.lastElementChild!.classList.add('forge-manual')
   const { rule } = app
   const effects = rule.actions
     .map((a) => (a === 'glow' ? '亮起' + color[rule.color] : actions[a]))
     .join('、')
   const formula = element('p', '')
-  const metric = {
-    spent: labels?.amount ?? '支出',
-    over: labels?.over ?? '超支',
-    surplus: labels?.surplus ?? '结余',
-    pending: '未完成数',
-    completed: '已完成数',
-  }[rule.metric]
+  const metric =
+    {
+      spent: labels?.amount ?? '支出',
+      over: labels?.over ?? '超支',
+      surplus: labels?.surplus ?? '结余',
+      pending: '未完成数',
+      completed: '已完成数',
+    }[rule.metric] ?? rule.metric
   const comparison = { '>': '大于', '<': '小于', '>=': '至少', '<=': '至多', '==': '等于' }[rule.op]
-  const unit = ['pending', 'completed'].includes(rule.metric) ? '项' : (labels?.unit ?? '')
+  const unit = !business
+    ? ''
+    : ['pending', 'completed'].includes(rule.metric)
+      ? '项'
+      : ['spent', 'surplus', 'over'].includes(rule.metric)
+        ? (labels?.unit ?? '')
+        : ''
   const threshold = ['¥', '$', '€', '£'].includes(unit)
     ? unit + rule.threshold
     : rule.threshold + ' ' + unit
@@ -153,7 +167,11 @@ export function showVerification(
   row(
     'interaction',
     '点击' + actions[app.click],
-    installed ? '已与工作区联动。点算例可单独试验规则。' : '点算例或预览图试用。确认后才与工作区联动。',
+    !business
+      ? '条件取自当前世界，撤销时同步还原。'
+      : installed
+        ? '已与工作区联动。点算例可单独试验规则。'
+        : '点算例或预览图试用。确认后才与工作区联动。',
   )
 }
 

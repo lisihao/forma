@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { PluginRegistry } from '../../src/plugins/registry'
+import { evaluateEnvironment } from '../../src/spatial/environment'
 import type { HabitatView } from '../../src/composer/habitat'
 import plugin from './index'
 
@@ -54,6 +55,20 @@ test('coastal valley registers, lights the beacon, and releases owned resources 
   )
   assert.equal(beacon.visible, false)
   assert.equal(requests, 1)
+  const frame = evaluateEnvironment([], {
+    spent: 0,
+    budget: 1,
+    income: 1,
+    surplus: 1,
+    pending: 0,
+    completed: 0,
+    totalTasks: 0,
+    over: 0,
+  })
+  handle.call('update', (instance) => instance.update({ ...frame, lampGlow: 1 }, ['lampGlow']))
+  assert.equal(beacon.visible, true)
+  handle.call('update', (instance) => instance.update(frame, ['lampGlow']))
+  assert.equal(beacon.visible, false)
   const resources = new Map<THREE.BufferGeometry | THREE.Material | THREE.InstancedMesh, number>()
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return

@@ -4,7 +4,7 @@ import type { GlbAsset } from '../../src/spatial/glb'
 import { createLibrary, displayName, resources, schema, type Config, type Library } from './artifact'
 import { buildObject, objectPose } from './finish'
 import { edit } from './editor'
-import { verifyRule, type ForgeFacts } from './proposal'
+import { ruleActive, type ForgeFacts } from './proposal'
 import manifest from './plugin.json'
 
 const rotate = (config: Config) => ({ ...config, turn: (config.turn + 1) % 8 })
@@ -13,8 +13,7 @@ const summary = (config: Config) =>
   config.app
     ? config.app.title + '　' + clickNames[config.app.click]
     : displayName(config.design) + '　' + config.turn * 45 + '°'
-const active = (config: Config, facts: ForgeFacts) =>
-  !!config.app && verifyRule(config.app.rule).active(facts)
+const active = (config: Config, facts: ForgeFacts) => !!config.app && ruleActive(config.app.rule, facts)
 type Display = ReturnType<typeof buildObject> & { digest: string }
 type MountState =
   | { phase: 'empty' | 'disposed' }
@@ -212,6 +211,8 @@ const plugin: FormaPlugin = {
       summary,
       guide: (config, facts) => (active(config, facts) ? config.app?.rule.message : undefined),
       actions: { turn: rotate },
+      rule: (config) => config.app?.rule,
+      bindingDomains: { turn: [0, 1, 2, 3, 4, 5, 6, 7], custom: [0, 1] },
       bindings: {
         turn: (config) => config.turn,
         custom: (config) => Number(config.design.startsWith('v1.')),

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { planTransfer } from './interaction'
+import { compileExpression } from '../engine/expression'
 import { environmentCondition } from '../spatial/environment'
 import { plugins } from '../plugins/catalog'
 import { StudioSession, type Turn } from './studio'
@@ -7,6 +8,7 @@ import {
   desk,
   skin,
   widgetConfig,
+  widgetRule,
   habitatProject,
   parseHabitat,
   readHabitat,
@@ -68,8 +70,16 @@ export function triggerTransfer(session: StudioSession, id: string) {
   const plan = planTransfer(spec.ecs, id)
   if (!plan) return
   spec.ecs = plan.settled
+  // Ordinary pours remain one serving round. A destination observed by a law
+  // or another widget needs its own undo point, including its previous level.
+  const target = plan.animation.find((row) => row.id === id)!.motion!.target
+  const level = target.replace('/', '_') + '_level'
+  const watched =
+    spec.envBindings.some((b) =>
+      [b.when, b.value].some((expr) => compileExpression(expr).names.includes(level)),
+    ) || spec.widgets?.some((w) => widgetRule(w, spec.widgets)?.metric === level)
   const review = previewHabitat(session, session.begin(), spec)
-  session.adopt(review, false, 'transfer/' + id)
+  session.adopt(review, false, watched ? undefined : 'transfer/' + id)
   return plan.animation
 }
 /** Scope an editor to its own first instance. Existing IDs, titles and rule

@@ -72,6 +72,16 @@ const contracts = {
     guide: callable.optional(),
     actions: z.record(extensionId, callable).optional(),
     bindings: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/), callable).optional(),
+    rule: callable.optional(),
+    bindingDomains: z
+      .record(
+        z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/),
+        z.union([
+          z.array(z.number()).min(2).max(32),
+          z.strictObject({ min: z.number(), max: z.number() }).refine((d) => d.min < d.max),
+        ]),
+      )
+      .optional(),
   }),
   importers: common.extend({
     accept: callable,
@@ -103,7 +113,7 @@ export type PluginError = {
 }
 type Report = (phase: string, error: unknown, port?: Port, extensionId?: string) => void
 type Feature = { port: Port; id: string; title: string; scale?: string; resources?: readonly string[] }
-type WidgetCodec = Pick<Extensions['widgets'], 'schema' | 'bindings'>
+type WidgetCodec = Pick<Extensions['widgets'], 'schema' | 'bindings' | 'bindingDomains' | 'rule'>
 type Installed = {
   codecs?: Map<string, WidgetCodec>
   manifest: PluginManifest
@@ -421,8 +431,8 @@ export class PluginRegistry implements Disposable {
     item.codecs = new Map()
     for (const feature of item.features) {
       if (feature.port !== 'widgets') continue
-      const { schema, bindings } = this.widgets.get(feature.id)!
-      item.codecs.set(feature.id, { schema, bindings })
+      const { schema, bindings, bindingDomains, rule } = this.widgets.get(feature.id)!
+      item.codecs.set(feature.id, { schema, bindings, bindingDomains, rule })
     }
     item.features = item.features.slice()
     item.lifetime?.dispose()

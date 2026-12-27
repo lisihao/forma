@@ -276,16 +276,23 @@ const plugin: FormaPlugin = {
         const wings = new THREE.BufferGeometry()
         wings.setAttribute('position', new THREE.Float32BufferAttribute(gulls, 3))
         add(wings, basic(0x142e38, { side: THREE.DoubleSide }), 'gulls')
-        const update = () => {
+        let manual = true
+        let boundGlow: number | undefined
+        function beaconLight() {
+          const strength = boundGlow ?? Number(manual)
+          beacon.visible = strength > 0
+          ;(lantern.material as THREE.MeshStandardMaterial).emissiveIntensity = strength * 0.8
+        }
+        const update = (sun = 1) => {
           const { sun: light, hemi, fill, lamp, sky, fog } = ctx.lighting
-          ctx.atmosphere?.(1, 0)
+          ctx.atmosphere?.(sun, 0)
           sky.setHex(0xc8e2ec)
           fog.color.setHex(0x87b3c9)
           fog.near = 26
           fog.far = 119
           light.color.setHex(0xffdfaa)
           light.position.set(-1.8, 6.9, -1.25)
-          light.intensity = 4.05
+          light.intensity = 1.05 + 3 * sun
           hemi.color.setHex(0xd5ebed)
           hemi.groundColor.setHex(0x9d8d69)
           hemi.intensity = 1.44
@@ -295,15 +302,18 @@ const plugin: FormaPlugin = {
         }
         update()
         let disposed = false
-        let lit = true
         return {
-          update,
+          update(frame, bound) {
+            boundGlow = bound?.includes('lampGlow') ? frame.lampGlow : undefined
+            beaconLight()
+            update(bound?.includes('weather') ? frame.weather : 1)
+          },
           activate(ray: THREE.Raycaster) {
             if (disposed || !ray.intersectObjects([tower, stripe, lantern, roof], false).length)
               return false
-            lit = !lit
-            beacon.visible = lit
-            ;(lantern.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 0.8 : 0
+            if (boundGlow !== undefined) return true
+            manual = !manual
+            beaconLight()
             ctx.request()
             return true
           },
