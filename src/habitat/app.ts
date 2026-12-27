@@ -24,6 +24,7 @@ import personal from '../../examples/habitat/personal-study.json'
 import sprint from '../../examples/habitat/sprint-board.json'
 import cafe from '../../examples/habitat/cafe-day.json'
 import studio from '../../examples/habitat/studio-ops.json'
+import island from '../../examples/habitat/island-beacon.world.json'
 import {
   btn,
   button,
@@ -73,8 +74,8 @@ import { createTable } from './table'
 import { openAssetHub } from '../assets-hub/panel'
 import { liveAssets } from '../assets-hub/objects'
 import { openWorldPanel } from '../world-ir/panel'
-import { adoptWorld } from '../world-ir/compiler'
-import type { WorldIR } from '../world-ir/ir'
+import { adoptWorld, assembleAssets } from '../world-ir/compiler'
+import { parseWorldIR, type WorldIR } from '../world-ir/ir'
 import { createInspector } from './inspector'
 import { PortalPair } from './portals'
 import { createLawDialog } from './law'
@@ -108,7 +109,8 @@ const initial = openHabitat(embedded ? JSON.parse(embedded.textContent ?? 'null'
 const tabs = ['domain', 'example', 'sprint', 'cafe']
 const initialMeta = readHabitat(initial.session.current).spec.meta
 const slot = examples.findIndex((e) => e.meta.id === initialMeta.id)
-let worlds = examples.map((v, i) => {
+type WorldTab = typeof initial & { firstSkin: string; defaultSkin: string; worldIR?: WorldIR }
+let worlds: WorldTab[] = examples.map((v, i) => {
   const opened = i === slot ? initial : openHabitat(v)
   return {
     ...opened,
@@ -200,7 +202,7 @@ function buildWorld() {
     owner.canUndo && created && view.spec.meta.id === (created.ir.world.id ?? 'forma-world')
       ? created
       : undefined
-  const ir = previous && structuredClone(previous.ir)
+  const ir = structuredClone(previous?.ir ?? world().worldIR)
   if (ir) {
     // Retain the current ledger, moved books and live widget values on follow-up.
     liveAssets(ir, view.spec)
@@ -992,6 +994,13 @@ function bind() {
   })
 }
 async function start() {
+  // Resolve the linked world before mounting the room. A file always wins over its URL.
+  if (!embedded && location.hash === '#island-beacon') {
+    const { ir, spec } = await assembleAssets(parseWorldIR(island))
+    const opened = openHabitat(spec)
+    domain = worlds.length
+    worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
+  }
   bind()
   refresh()
   stage = await mountHabitat(canvas, {
