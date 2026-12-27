@@ -116,9 +116,13 @@ export function entitiesFor(
   return rows.length ? interactionSnapshot.parse(rows) : undefined
 }
 
-export function planTransfer(rows: SceneEntities, id: string) {
+export function planTransfer(
+  rows: SceneEntities,
+  id: string,
+  target?: { target: string; level: number },
+) {
   const ecs = createInteraction(rows)
-  if (!ecs.dispatch({ type: 'trigger', id })) return
+  if (!ecs.dispatch({ type: 'trigger', id, ...(target ? { value: target } : {}) })) return
   const animation = ecs.snapshot()
   const actor = ecs.query('motion', 'transfer')[0]
   ecs.step(actor.transfer.durationMs)

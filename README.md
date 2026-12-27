@@ -144,7 +144,7 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | Q0 山海茶会 | 从鸟瞰落到茶席，斟茶、撤销、离线续倒 | [已上线](https://lisihao.github.io/forma/habitat.html#world) |
 | Q1 活体资产库 | 把咖啡馆的灯带进茶席，重新指定亮灯条件 | [已合入主线](docs/habitat/asset-hub.md) |
 | Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | [已合入主线](docs/habitat/q2-remix.md) |
-| Q3 我的项目之岛 | 让五只杯子分别跟踪五个项目，用真实模型完成现场创作 | 计划中 |
+| Q3 我的项目之岛 | 用五只杯子跟踪项目，拆件改材质，体验真实模型创作的蓝染台 | [分支实测与蓝图](docs/habitat/project-island.md) |
 | Q4 角色与材质 | 为同一件作品换角色、表面质感和场景风格 | 计划中 |
 | Q5 实录与真人体验 | 在真实手机上操作，邀请外部创作者独立完成第一件作品 | 计划中 |
 
@@ -158,7 +158,7 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | S0 插件 | 从[六类模板](docs/plugins.md)创建扩展 | 接入外部行为和资产源 |
 | S1 内核 | [物件传递](src/ecs/transfer.ts)、分支、撤销、保存 | 让不同物件共享状态 |
 | S2 世界编译 | [World IR](docs/habitat/world-ir.md) 装配多件造物 | 用水位等物件状态写规则 |
-| S3 持续创作 | [修改部件并保留规则](docs/habitat/ai-refine.md) | 记录真实模型处理陌生需求的全过程 |
+| S3 持续创作 | [修改部件并保留规则](docs/habitat/ai-refine.md)、[真实模型创作实录](docs/habitat/project-island.md#真实模型创作实录) | 陌生创作者实测 |
 | S4 画质 | [烘焙光照](docs/habitat/phase2.md)、镜头和材质 | 共享角色与材质包 |
 | S5 交互 | [鸟瞰、漫游、斟茶](docs/habitat/ecs-world.md) | 让距离和遮挡影响更多决策 |
 | S6 分发 | [单文件离线运行和二次导出](docs/habitat/q2-remix.md) | 实体手机持续体验 |

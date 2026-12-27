@@ -171,6 +171,7 @@ export function widgetSurface(
   return {
     sync,
     clear,
+    focus: (id?: string) => projection?.focus(id),
     play: (snapshot: Snapshot) => projection?.play(snapshot),
     moving: () => !!projection?.moving(),
     step: (now: number) => projection?.moving() && projection.step(now),
@@ -190,6 +191,21 @@ export function widgetSurface(
           instance.call('diagnostics', (widget) => widget.diagnostics?.()),
         ]),
       )
+    },
+    parts(id: string) {
+      return mounted.get(id)?.instance.call('parts', (w) => w.parts?.()) ?? []
+    },
+    inspectParts(id: string, open: boolean, part?: string) {
+      projection?.explode(open ? id : undefined)
+      mounted.get(id)?.instance.call('inspectParts', (w) => w.inspectParts?.(open, part))
+    },
+    pickPart(ray: THREE.Raycaster) {
+      let nearest: { name: string; id: string; distance: number } | undefined
+      for (const [id, { instance }] of mounted) {
+        const hit = instance.call('pickPart', (w) => w.pickPart?.(ray))
+        if (hit && (!nearest || hit.distance < nearest.distance)) nearest = { id, ...hit }
+      }
+      return nearest
     },
     pick(ray: THREE.Raycaster) {
       for (const [id, { instance }] of mounted) {

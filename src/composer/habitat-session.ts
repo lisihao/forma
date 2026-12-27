@@ -65,9 +65,14 @@ export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) =
   }
 }
 
-export function triggerTransfer(session: StudioSession, id: string) {
+export function triggerTransfer(session: StudioSession, id: string, project?: string) {
   if (session.status !== 'idle') throw Error('请先结束当前预览')
-  const spec = readHabitat(session.current).spec
+  const { spec, projects } = readHabitat(session.current)
+  if (id === spec.board?.source) {
+    const next = projects?.find((p) => (project ? p.id === project : p.next))?.next
+    if (next) return changeTask(session, next.id, true)
+    return
+  }
   if (!spec.ecs?.some((row) => row.id === id && row.transfer)) throw Error('未知的交互物件')
   const plan = planTransfer(spec.ecs, id)
   if (!plan) return
@@ -179,9 +184,27 @@ export function includeEntry(session: StudioSession, id: string, include: boolea
   session.apply({ op: 'basket', id: row.instance, include })
 }
 export function changeTask(session: StudioSession, id: string, change: boolean | [number, number]) {
-  const { tasks, spec } = readHabitat(session.current)
+  const { tasks, spec, projects } = readHabitat(session.current)
   const task = tasks.find((t) => t.id === id)
   if (!task) throw Error('没有该待办')
+  if (typeof change === 'boolean' && spec.board && projects) {
+    if (change === task.done) return
+    const cup = projects.find((p) => p.id === task.project)!
+    // Only the picture needs a transfer. The Workspace commits the exact
+    // fraction from all tasks, including when a change is undone mid-pour.
+    let animation
+    if (change) {
+      const source = spec.board.source
+      const rows = spec.ecs!
+      const target = rows.find((r) => r.id === cup.id)!.container!
+      const level = target.capacity * ((cup.completed + 1) / cup.items.length)
+      animation = planTransfer(rows, source, { target: cup.id, level })?.animation
+    }
+    editHabitat(session, (s) => {
+      s.tasks.find((t) => t.id === id)!.done = change
+    })
+    return animation
+  }
   if (typeof change === 'boolean' && spec.ecs?.some((r) => r.transfer?.when))
     return editHabitat(session, (s) => {
       s.tasks.find((t) => t.id === id)!.done = change
@@ -221,7 +244,21 @@ export class FutureBranchController {
   constructor(origin: StudioSession) {
     this.origin = origin
     this.revision = origin.revision
-    const { spec, focus, tasks } = readHabitat(origin.current)
+    const { spec, focus, tasks, projects } = readHabitat(origin.current)
+    if (projects) {
+      const plan = origin.fork()
+      const risks = projects.flatMap((p) => p.atRisk)
+      const next = risks.length ? risks : tasks.filter((t) => !t.done).slice(0, 1)
+      if (next.length)
+        editHabitat(plan, (draft) => {
+          for (const task of draft.tasks) if (next.some((n) => n.id === task.id)) task.done = true
+        })
+      this.branches = Object.freeze([
+        { title: '当前排期', session: origin.fork() },
+        { title: '调配资源', session: plan },
+      ])
+      return
+    }
     const book = tasks[0]
     const choices = spec.portals.length
       ? spec.portals
@@ -335,6 +372,10 @@ export function saveHabitat(
     if (worldIR) {
       worldIR.domain.ledger = []
       worldIR.domain.tasks = []
+      if (worldIR.domain.board)
+        for (const obj of worldIR.objects)
+          if (obj.ecs?.container && worldIR.domain.board.cups.includes(obj.id))
+            obj.ecs.container.level = 0
     }
   }
   const app = session.save()

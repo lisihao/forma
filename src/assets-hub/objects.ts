@@ -45,7 +45,12 @@ export function assetWidget(ref: AssetObject, { entry, model }: LoadedAsset): Wi
   const { type, config } = entry.widget
   const title = ref.title ?? entry.title.zh
   const widget = { id: ref.id, type, asset: ref.asset, title }
-  const local = { ...config, position: ref.position }
+  if (ref.partEdits && type !== 'forge') throw Error('此资产不支持部件修改')
+  const local = {
+    ...config,
+    position: ref.position,
+    ...(ref.partEdits ? { partEdits: ref.partEdits } : {}),
+  }
   const rule = ref.rule ?? entry.capabilities.rule
   const materials = ref.materials ?? entry.materials
   if (type === 'forge' && model && rule && materials) {

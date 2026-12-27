@@ -17,7 +17,7 @@ function contents(view: HabitatView) {
     ...view.tasks.map((t) => ({
       key: 'task/' + t.id,
       label: t.name,
-      state: t.done ? '归架' : '在桌上',
+      state: view.projects ? (t.done ? '已完成' : '待办') : t.done ? '归架' : '在桌上',
       value: JSON.stringify([t.done, t.x, t.z]),
       cost: '',
     })),
@@ -40,7 +40,13 @@ export class PortalPair {
     this.initial = this.views.map((v) => JSON.stringify(v.spec))
     const present = readHabitat(origin.current)
     this.index = Number(this.initial[1] === JSON.stringify(present.spec))
-    this.key = present.focus ? 'entry/' + present.focus.id : (contents(present)[0]?.key ?? '')
+    const target =
+      present.projects?.flatMap((p) => p.atRisk)[0] ?? present.projects?.find((p) => p.next)?.next
+    this.key = target
+      ? 'task/' + target.id
+      : present.focus
+        ? 'entry/' + present.focus.id
+        : (contents(present)[0]?.key ?? '')
   }
   get session() {
     return this.fork.branches[this.index].session
@@ -75,10 +81,14 @@ export class PortalPair {
       const detail = f.over
         ? labels.over + ' ' + amountText(v, f.over)
         : labels.surplus + ' ' + amountText(v, f.surplus)
-      const metrics = labels.amount + ' ' + amountText(v, f.spent) + '　' + detail
+      const metrics = v.projects
+        ? '任务 ' + f.completed + ' / ' + f.totalTasks + '　风险 ' + f.project_risks + ' 个项目'
+        : labels.amount + ' ' + amountText(v, f.spent) + '　' + detail
       const heading = el('span', title, 'portal-title')
       const climate = el('span', weather, 'climate')
-      climate.prepend(icon(sky.weather ? Sun : CloudRain, 16))
+      if (v.projects)
+        climate.textContent = '完成 ' + f.project_finished + ' / ' + f.project_count + ' 个项目'
+      else climate.prepend(icon(sky.weather ? Sun : CloudRain, 16))
       plaque.replaceChildren(badge, heading, climate, el('span', metrics, 'portal-metrics'))
       plaque.title = [title, metrics, weather, labels.tasks + ' ' + f.pending].join('，')
       plaque.setAttribute('aria-pressed', String(i === this.index))
@@ -92,11 +102,16 @@ export class PortalPair {
     const pending = Math.abs(a.facts.pending - b.facts.pending)
     const labels = measureOf(a.spec)
     const caption = byId('portal-delta')
-    caption.textContent =
-      labels.amount +
-      '相差 ' +
-      amountText(a, delta) +
-      (pending ? '，' + labels.tasks + '相差 ' + pending + ' 项' : '')
+    caption.textContent = a.projects
+      ? '完成相差 ' +
+        pending +
+        ' 项，风险相差 ' +
+        Math.abs(a.facts.project_risks - b.facts.project_risks) +
+        ' 个项目'
+      : labels.amount +
+        '相差 ' +
+        amountText(a, delta) +
+        (pending ? '，' + labels.tasks + '相差 ' + pending + ' 项' : '')
     const input = byId<HTMLSelectElement>('transfer-key')
     input.replaceChildren(
       ...data[0].map(({ key, label, cost }) => new Option(label + (cost ? '  ' + cost : ''), key)),
@@ -120,7 +135,9 @@ export class PortalPair {
     hint.textContent = !input.length
       ? '此空间还没有物件'
       : same
-        ? '两侧已同步。可点木牌或书册再试'
+        ? a.projects
+          ? '此任务两侧状态一致'
+          : '两侧已同步。可点木牌或书册再试'
         : items.map((item, i) => names[i] + ' ' + item?.state).join('，')
   }
 }

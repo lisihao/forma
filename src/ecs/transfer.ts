@@ -25,6 +25,7 @@ type Motion = {
   target: string
   home: Transform
   initial: number
+  end?: number
   elapsed: number
 }
 export type Components = {
@@ -61,18 +62,28 @@ export const TransferSystem: System<Components> = ({ query, set }, action, dtMs)
     if (action.type !== 'trigger' || active) return
     const actor = query('transfer', 'transform').find((row) => row.id === action.id)
     if (!actor) return
+    const to = action.value
+    if (to !== undefined && !object(to)) return
     const target = query('tags', 'container', 'transform').find(
       (row) =>
+        (to === undefined || to.target === row.id) &&
         row.id !== actor.id &&
         row.tags.includes(actor.transfer.targetTag) &&
         row.container.level < row.container.capacity,
     )
     if (!target) return
+    const end = to?.level
+    if (
+      to &&
+      (typeof end !== 'number' || end <= target.container.level || end > target.container.capacity)
+    )
+      return
     set(actor.id, 'motion', {
       phase: 'approach',
       target: target.id,
       home: actor.transform,
       initial: target.container.level,
+      ...(typeof end === 'number' ? { end } : {}),
       elapsed: 0,
     })
     return
@@ -85,7 +96,7 @@ export const TransferSystem: System<Components> = ({ query, set }, action, dtMs)
   const { container, transform: goal } = target
   const elapsed = Math.min(transfer.durationMs, motion.elapsed + dtMs)
   const t = elapsed / transfer.durationMs
-  const end = Math.min(container.capacity, initial + transfer.amount)
+  const end = motion.end ?? Math.min(container.capacity, initial + transfer.amount)
   const level = t >= 0.76 ? end : mix(initial, end, ease((t - 0.42) / 0.34))
   if (level !== container.level) set(target.id, 'container', { ...container, level })
   if (t === 1) {
@@ -157,6 +168,7 @@ export function createInteraction(snapshot: Snapshot = []) {
         pose(v.home) &&
         typeof v.target === 'string' &&
         typeof v.initial === 'number' &&
+        (v.end === undefined || positive(v.end)) &&
         typeof v.elapsed === 'number' &&
         v.elapsed >= 0 &&
         ['approach', 'tilt', 'stream', 'fill', 'return'].includes(String(v.phase)),

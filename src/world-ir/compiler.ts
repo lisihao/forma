@@ -98,7 +98,7 @@ async function compileObject(
       const { design, receipt } = await resolve(object)
       if (receipt.source !== object.source) throw Error('几何源码不匹配 · ' + id)
       checkBindings(object.materials, receipt.parts)
-      const { title, materials, rule, click, position } = object
+      const { title, materials, rule, click, position, partEdits } = object
       const app = {
         title,
         materials,
@@ -108,7 +108,12 @@ async function compileObject(
         receipt: { mode: 'world', provider: 'world-ir', attempts: [] },
       }
       return {
-        widget: { id, type: 'forge', title, config: { design, position, app } },
+        widget: {
+          id,
+          type: 'forge',
+          title,
+          config: { design, position, app, ...(partEdits ? { partEdits } : {}) },
+        },
         asset: { id, sha256: receipt.sha256, packedBytes: design.length },
         proof: {
           kind: object.kind,

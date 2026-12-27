@@ -1,0 +1,151 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom Forma · signature: five project cups and a coastal signal · v2.0.0 */
+/* Critique: the list mirrors the cup order. Leave the horizon and the working area clear. */
+#project-panel {
+  position: absolute;
+  left: var(--pad);
+  bottom: 22px;
+  background: var(--flag);
+  border-radius: var(--round);
+  width: 284px;
+  padding: 8px 12px 12px;
+  max-height: calc(100% - 100px);
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+#project-panel :is(.project-head, .project-task, h2, label) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#project-panel :is(.project-head, .project-task, h2) {
+  justify-content: space-between;
+}
+#project-panel h2 {
+  padding: 8px;
+  text-wrap: balance;
+  font-size: 19px;
+}
+.project-head button {
+  font-size: 14px;
+  font-weight: 620;
+  padding: 0 8px;
+}
+#project-panel #risk-focus {
+  font-size: 13px;
+}
+#risk-focus.hot {
+  background: var(--warn);
+}
+.project-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 44px auto;
+  text-align: right;
+  gap: 8px;
+  padding: 8px;
+  min-height: 50px;
+}
+.project-list span:first-child {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.project-list span:nth-child(2),
+.project-task > span {
+  font-size: 13px;
+}
+.project-list progress {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: 0;
+}
+.project-list progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+.project-list progress::-webkit-progress-value {
+  background: var(--stroke);
+}
+.project-task {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--muted);
+  border-top: 1px solid var(--rule);
+}
+.project-task label {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  min-height: 42px;
+}
+.project-task input {
+  flex: none;
+}
+.project-task > :last-child {
+  flex: none;
+}
+.project-task select {
+  padding: 4px;
+  font-size: 14px;
+}
+#project-advance {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 44px;
+}
+#project-advance span {
+  margin-left: auto;
+}
+.project-head strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-left: 8px;
+}
+@container scene (min-width: 901px) {
+  .project-head button[aria-expanded] {
+    display: none;
+  }
+}
+@media (min-width: 371px) and (max-width: 495px) {
+  header:has(+ #work #project-panel:not([hidden])) {
+    padding-inline: 4px;
+  }
+  header:has(+ #work #project-panel:not([hidden])) .tools button {
+    width: 38px;
+  }
+  header:has(+ #work #project-panel:not([hidden])) #choose-domain {
+    padding-inline: 2px;
+  }
+}
+@container scene (max-width: 900px) {
+  .project-head strong,
+  .project-list[data-open='false'] {
+    display: none;
+  }
+  #project-panel {
+    bottom: 12px;
+    left: 12px;
+    width: min(320px, 100% - 24px);
+    max-height: calc(100% - 128px);
+    padding: 8px;
+  }
+  #project-panel[data-selected=''] .project-head button[aria-expanded]::after {
+    content: '展开';
+    color: var(--muted);
+    font-weight: 450;
+    font-size: 12px;
+  }
+  #project-panel[data-selected=''] .project-head button[aria-expanded='true']::after {
+    content: '收起';
+  }
+  #project-panel .project-task select {
+    min-height: 40px;
+  }
+  #project-advance {
+    margin-bottom: 4px;
+  }
+}

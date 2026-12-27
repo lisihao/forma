@@ -198,7 +198,15 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
                   category: '其他',
                   included: true,
                 })
-              else d.tasks.push({ id, name: '新待办', urgency: 2, done: false, tags: [] })
+              else
+                d.tasks.push({
+                  id,
+                  name: '新待办',
+                  urgency: 2,
+                  done: false,
+                  tags: [],
+                  ...(d.board ? { project: d.board.cups[0] } : {}),
+                })
             })
             const input = document.querySelector<HTMLInputElement>(
               '#' + kind + '-table tr:last-child td:nth-child(2) input',
@@ -222,7 +230,7 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
             (v.spec.meta.measure ? '数值' : '金额') + ' (' + labels.unit + ')',
             '',
           ]
-        : ['完成', '名称', '标签 (用 | 分隔)', '紧急度', ''])
+        : ['完成', '名称', v.projects ? '所属项目' : '标签 (用 | 分隔)', '紧急度', ''])
         head.append(el('th', title))
       v[kind].forEach(({ id }, i) => {
         const tr = body.insertRow()
@@ -272,19 +280,38 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
               }),
           )
         } else {
-          field(
-            tr.insertCell(),
-            desc + '标签',
-            'text',
-            (x) => x.tasks[i].tags.join(' | '),
-            (val) =>
-              edit((d) => {
-                d.tasks[i].tags = val
-                  .split('|')
-                  .map((t) => t.trim())
-                  .filter(Boolean)
-              }),
-          )
+          if (v.projects) {
+            const project = el('select')
+            project.setAttribute('aria-label', desc + '所属项目')
+            for (const item of v.projects) project.add(new Option(item.title, item.id))
+            project.onchange = () => {
+              try {
+                edit((d) => {
+                  d.tasks[i].project = project.value
+                })
+              } catch (e) {
+                refresh()
+                report(e)
+              }
+            }
+            tr.insertCell().append(project)
+            sync.push((x) => {
+              project.value = x.tasks[i].project ?? ''
+            })
+          } else
+            field(
+              tr.insertCell(),
+              desc + '标签',
+              'text',
+              (x) => x.tasks[i].tags.join(' | '),
+              (val) =>
+                edit((d) => {
+                  d.tasks[i].tags = val
+                    .split('|')
+                    .map((t) => t.trim())
+                    .filter(Boolean)
+                }),
+            )
           field(
             tr.insertCell(),
             desc + '紧急度',
@@ -323,17 +350,20 @@ export function createTable(session: () => StudioSession, refresh: () => void) {
       { ...measureOf(v.spec), reference: undefined },
       v.ledger.map((r) => r.id),
       v.tasks.map((t) => t.id),
+      v.projects?.map((p) => [p.id, p.title]),
     ])
     if (signature !== key) {
       build(v)
       signature = key
     }
     for (const update of sync) update(v)
+    btn('import').hidden = !!v.projects
     const minimal = widgetOnly(v.spec)
     summary.hidden = minimal
     byId('ledger-table').closest('section')!.hidden = minimal
-    byId('period').textContent = v.spec.meta.measure
-      ? v.spec.meta.title
-      : (v.spec.meta.period === 'quarter' ? '季度' : '月度') + '收支与待办'
+    byId('period').textContent =
+      v.spec.meta.measure || v.projects
+        ? v.spec.meta.title
+        : (v.spec.meta.period === 'quarter' ? '季度' : '月度') + '收支与待办'
   }
 }

@@ -1,6 +1,7 @@
+import { schema as forgeWidget } from '../../plugins/forge-sculta/artifact'
 import { liveAssets } from '../assets-hub/objects'
 import { comparisonFields } from '../composer/behavior'
-import type { HabitatSpec } from '../composer/habitat'
+import { widgetConfig, type HabitatSpec } from '../composer/habitat'
 import { parseWorldIR, type WorldIR } from './ir'
 
 /** Both the editor and the export start with the same settled revision.
@@ -13,6 +14,8 @@ export function liveWorldIR(source: WorldIR, spec: HabitatSpec, skin: string) {
   ir.world.camera = spec.meta.camera ?? ir.world.camera
   ir.domain.ledger = spec.ledger
   ir.domain.tasks = spec.tasks
+  if (spec.board) ir.domain.board = spec.board
+  else delete ir.domain.board
   ir.domain.budget = spec.meta.budget
   if (ir.domain.monthlyIncome !== undefined || spec.meta.monthlyIncome !== spec.meta.budget)
     ir.domain.monthlyIncome = spec.meta.monthlyIncome
@@ -23,6 +26,14 @@ export function liveWorldIR(source: WorldIR, spec: HabitatSpec, skin: string) {
     }
     update(item.id, item.ecs?.container)
     item.ecs?.slots?.forEach((slot, i) => update(item.id + '/' + i, slot.container))
+    if (item.kind !== 'widget') {
+      const widget = spec.widgets?.find((w) => w.id === item.id && w.type === 'forge')
+      if (widget) {
+        const { partEdits } = forgeWidget.parse(widgetConfig(widget, spec.widgets))
+        if (partEdits) item.partEdits = partEdits
+        else delete item.partEdits
+      }
+    }
     if (item.kind === 'widget') {
       const live = spec.widgets?.find((w) => w.id === item.id && w.type === item.type)
       if (live) item.config = live.config

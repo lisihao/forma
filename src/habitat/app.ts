@@ -24,6 +24,9 @@ import personal from '../../examples/habitat/personal-study.json'
 import sprint from '../../examples/habitat/sprint-board.json'
 import cafe from '../../examples/habitat/cafe-day.json'
 import studio from '../../examples/habitat/studio-ops.json'
+import projectIsland from '../../examples/habitat/project-island.world.json'
+import { partPanel } from './part-panel'
+import { projectPanel } from './project-panel'
 import island from '../../examples/habitat/island-beacon.world.json'
 import {
   btn,
@@ -162,16 +165,47 @@ function presentTransfer(animation: Snapshot, pane?: number) {
     (actor.transfer?.mode === 'pour' ? '正在倾倒' : '正在传递') +
     (target?.title ? '　' + target.title : '')
 }
+const board = projectPanel(current, () => stage, refresh, presentTransfer)
+const parts = partPanel(
+  current,
+  () => stage,
+  refresh,
+  (angle) => {
+    if (view.projects && board.selected()) stage?.focusProject(board.selected())
+    else stage?.orbit(...angle)
+  },
+)
 function widgetAction(id: string, action: string, pane?: number) {
   const session = pane === undefined ? current() : future?.fork.branches[pane]?.session
   if (!session || session.status !== 'idle') return false
   try {
     const shown = pane === undefined ? view : future?.views[pane]
+    if (pane === undefined) parts.remember(id)
+    if (shown?.projects) {
+      if (shown.spec.board?.signal === id || shown.projects.some((p) => p.id === id)) {
+        const project = shown.projects.find((p) => p.id === id)
+        if (future) {
+          const task = project?.next ?? project?.items[0] ?? shown.projects.flatMap((p) => p.atRisk)[0]
+          if (task) selectPortal(pane ?? future.index, 'task/' + task.id)
+        } else if (project) board.focus(id)
+        else board.signal(shown)
+        return true
+      }
+    }
     if (shown?.spec.ecs?.some((row) => row.id === id && row.transfer)) {
       if (stage?.interactionBusy(pane)) return false
-      const animation = triggerTransfer(session, id)
+      const selected = shown.projects && !future ? board.selected() : undefined
+      const animation = triggerTransfer(session, id, selected)
       if (!animation) {
-        feedback('所有容器都已装满。', false, 2400)
+        feedback(
+          selected
+            ? '这个项目没有待办任务。'
+            : shown.projects
+              ? '所有任务都已完成。'
+              : '所有容器都已装满。',
+          false,
+          2400,
+        )
         return false
       }
       refresh()
@@ -226,7 +260,8 @@ function buildWorld() {
     byId('integrity').textContent = ''
     stage?.home()
     refresh()
-    if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
+    if (result.spec.board) board.focus()
+    else if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
   })
 }
 function stepHistory(step: 'undo' | 'redo') {
@@ -444,6 +479,9 @@ async function toggleAudio() {
 }
 function renderFutures() {
   byId('normal').hidden = !!future
+  byId('portal-help').querySelector('span')!.textContent = view.projects
+    ? '调配资源可完成风险任务。选一项跨门迁入，组合两份排期。'
+    : '拖动空白处联动环视，拖动物件跨门'
   byId('portal-help').hidden = btn('portal-home').hidden = !future
   byId('portal-ui').hidden = byId('futures').hidden = !future
   future?.render()
@@ -478,6 +516,8 @@ function renderView(adopted?: number) {
   byId('ledger').hidden = space
   byId('room').hidden = !space
   btn('toggle-view').hidden = !space
+  parts.render(view, space && !future)
+  board.render(view, space && !future)
   if (space) {
     widgetPanel.clear()
     stage?.show(
@@ -489,7 +529,8 @@ function renderView(adopted?: number) {
     )
   } else {
     stage?.suspendWidgets()
-    widgetPanel.sync(view, current())
+    if (view.projects) widgetPanel.clear()
+    else widgetPanel.sync(view, current())
     table(view)
   }
 }
@@ -573,7 +614,14 @@ function refresh(adopted?: number) {
   ]
   if (labels.income) summary.push(el('span', labels.surplus + ' ' + amountText(view, facts.surplus)))
   else summary.unshift(el('span', labels.budget + ' ' + amountText(view, facts.budget)))
-  if (widgetOnly(spec)) {
+  if (view.projects) {
+    summary.length = 0
+    summary.push(
+      el('span', '已完成项目 ' + facts.project_finished + ' / ' + facts.project_count),
+      el('span', '已完成任务 ' + facts.completed + ' / ' + facts.totalTasks),
+      el('span', '风险项目 ' + facts.project_risks, facts.project_risks ? 'negative' : ''),
+    )
+  } else if (widgetOnly(spec)) {
     summary.length = 0
     for (const w of spec.widgets ?? []) {
       const widget = plugins.widgets.get(w.type)
@@ -613,7 +661,7 @@ function refresh(adopted?: number) {
     if (facts.totalTasks)
       summary.push(el('span', '已完成 ' + facts.completed + ' / ' + facts.totalTasks))
   }
-  if (!widgetOnly(spec) || facts.totalTasks)
+  if (!view.projects && (!widgetOnly(spec) || facts.totalTasks))
     summary.push(el('span', labels.tasks + ' ' + facts.pending))
   byId('numbers').replaceChildren(...summary)
   audioScene()
@@ -627,6 +675,7 @@ function refresh(adopted?: number) {
   if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
 }
 function showMode(next: typeof mode) {
+  if (parts.active()) parts.exit()
   mode = next
   renderView()
   inspector.update()
@@ -647,14 +696,16 @@ function chooseDomain() {
       el('strong', v.spec.meta.title),
       el(
         'span',
-        labels.amount +
-          ' ' +
-          amountText(v, v.facts.spent) +
-          '，' +
-          labels.tasks +
-          ' ' +
-          v.facts.pending +
-          ' 项',
+        v.projects
+          ? v.facts.project_count + ' 个项目，' + v.facts.pending + ' 项待办'
+          : labels.amount +
+              ' ' +
+              amountText(v, v.facts.spent) +
+              '，' +
+              labels.tasks +
+              ' ' +
+              v.facts.pending +
+              ' 项',
       ),
     )
     list.append(item)
@@ -850,27 +901,35 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
     ? shown.spec.widgets?.find((w) => w.id === key.split(':')[1])
     : undefined
   const transfer = widget && shown.spec.ecs?.find((row) => row.id === widget.id)?.transfer
-  const text = transfer
-    ? (widget?.title ?? '') + (transfer.mode === 'pour' ? '，点击倾倒' : '，点击传递')
-    : widget
-      ? (plugins.widgets.get(widget.type)?.hint ??
-        widget.title ??
-        plugins.widgets.get(widget.type)?.title ??
-        '控件')
-      : entry
-        ? entry.name +
-          ' ' +
-          amountText(shown, entry.amount) +
-          (entry.included ? '，点击移出' : '，点击计入')
-        : task
-          ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
-          : key === 'player'
-            ? btn('audio').title
-            : key === 'host'
-              ? view.guide.name
-              : key === 'budget'
-                ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
-                : ''
+  const project = shown.projects?.find((p) => p.id === widget?.id)
+  const text =
+    widget && widget.id === shown.spec.board?.source
+      ? '推进下一项任务'
+      : project
+        ? project.title + '　' + project.completed + ' / ' + project.items.length + ' 项任务'
+        : widget && widget.id === shown.spec.board?.signal
+          ? '风险航标灯，点击定位风险项目'
+          : transfer
+            ? (widget?.title ?? '') + (transfer.mode === 'pour' ? '，点击倾倒' : '，点击传递')
+            : widget
+              ? (plugins.widgets.get(widget.type)?.hint ??
+                widget.title ??
+                plugins.widgets.get(widget.type)?.title ??
+                '控件')
+              : entry
+                ? entry.name +
+                  ' ' +
+                  amountText(shown, entry.amount) +
+                  (entry.included ? '，点击移出' : '，点击计入')
+                : task
+                  ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
+                  : key === 'player'
+                    ? btn('audio').title
+                    : key === 'host'
+                      ? view.guide.name
+                      : key === 'budget'
+                        ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
+                        : ''
   tip.hidden = !text
   tip.textContent = text
 }
@@ -963,12 +1022,13 @@ function bind() {
   for (const id of ['table', 'toggle-view']) on(id, () => showMode('table'))
   for (const id of viewpoints)
     on(id, () => {
+      if (parts.active()) parts.exit()
       stage?.setMode(id)
       canvas.focus({ preventScroll: true })
       if (id === 'walk') feedback('点地行走，拖动转向。也可用 WASD 或方向键。', false, 2400)
       if (id === 'bird') feedback('点击桌子所在的区域，回到桌前。', false, 2300)
     })
-  on('home', () => stage?.home())
+  on('home', () => (parts.active() ? parts.exit() : view.projects ? board.focus() : stage?.home()))
   on('portal-home', () => stage?.home())
   on('skin', changeSkin)
   on('isp', () => btn('camera').click())
@@ -986,6 +1046,8 @@ function bind() {
   })
   on('compare', () => {
     if (inspector.open()) btn('hide').click()
+    if (parts.active()) parts.exit()
+    if (view.projects) board.focus()
     future = new PortalPair(current())
     mode = 'space'
     refresh()
@@ -1013,6 +1075,7 @@ function bind() {
   on('pack', exportApp)
   document.addEventListener('keydown', (e) => {
     if (byId<HTMLDialogElement>('sheet').open) return
+    if (e.key === 'Escape' && parts.active()) return parts.exit()
     if (e.key === 'Escape' && future) leavePortals()
     if (e.key === 'Escape' && inspector.open()) btn('hide').click()
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
@@ -1024,8 +1087,10 @@ function bind() {
 }
 async function start() {
   // Resolve the linked world before mounting the room. A file always wins over its URL.
-  if (!embedded && location.hash === '#island-beacon') {
-    const { ir, spec } = await assembleAssets(parseWorldIR(island))
+  if (!embedded && ['#island-beacon', '#project-island'].includes(location.hash)) {
+    const { ir, spec } = await assembleAssets(
+      parseWorldIR(location.hash === '#project-island' ? projectIsland : island),
+    )
     const opened = openHabitat(spec)
     domain = worlds.length
     worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
@@ -1044,6 +1109,9 @@ async function start() {
     },
     error: report,
     mode: indicateViewpoint,
+    editingParts: parts.active,
+    part: parts.pick,
+    signal: () => board.signal(view),
     widget: widgetAction,
     owner: (pane) =>
       pane === undefined ? current() : (future?.fork.branches[pane].session ?? current()),
@@ -1070,6 +1138,7 @@ async function start() {
       ? view.spec.widgets[0]
       : undefined
   if (solo && plugins.widgets.get(solo.type)?.editor) stage.frameWidget(solo.id)
+  else if (view.projects) stage.focusProject()
   else if (view.spec.ecs?.length) stage.orbit(0, 0.46, 2.1)
   if (new URLSearchParams(location.search).has('diagnostics')) {
     Object.defineProperty(window, '__habitat', {

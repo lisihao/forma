@@ -1,3 +1,11 @@
+import {
+  projectBoard,
+  projectRisk,
+  projectLevels,
+  projectsOf,
+  projectReadings,
+  projectLine,
+} from './project-board'
 import { desk } from '../spatial/desk'
 import { assetUri, separateModels } from '../assets-hub/uri'
 import { interactionSnapshot, type SceneEntities } from './interaction'
@@ -82,11 +90,14 @@ export const habitatSchema = z
         }),
       )
       .max(16),
+    board: projectBoard.optional(),
     tasks: z
       .array(
         z.strictObject({
           id,
           name: text(32),
+          project: id.optional(),
+          risk: projectRisk.optional(),
           urgency: z.union([z.literal(1), z.literal(2), z.literal(3)]),
           done: z.boolean(),
           tags: z.array(text(16)).max(6),
@@ -165,8 +176,13 @@ export function widgetConfig(w: WidgetSpec, widgets: readonly WidgetSpec[] = [])
   assertPlainData(config)
   return config
 }
-function widgetStates(widgets: readonly WidgetSpec[] = [], ecs: SceneEntities = []) {
+function widgetStates(spec: HabitatSpec) {
+  const { widgets = [], ecs = [] } = spec
   const states: NonNullable<SceneScript['definition']['states']> = {}
+  const projects = projectsOf(spec)
+  if (projects)
+    for (const [name, value] of Object.entries(projectReadings(projects)))
+      states[name] = { value, min: value, max: value }
   for (const w of widgets) {
     const config = widgetConfig(w, widgets)
     for (const [key, read] of Object.entries(plugins.widgetCodec(w.type)!.bindings ?? {})) {
@@ -198,6 +214,7 @@ function widgetStates(widgets: readonly WidgetSpec[] = [], ecs: SceneEntities = 
 export function declaredRuleDomains(
   widgets: readonly Pick<WidgetSpec, 'id' | 'type'>[] = [],
   ecs: SceneEntities = [],
+  board?: HabitatSpec['board'],
 ): RuleDomains {
   const domains: Record<string, RuleDomain> = {}
   const add = (name: string, domain: RuleDomain) => {
@@ -205,6 +222,12 @@ export function declaredRuleDomains(
       throw Error('状态变量重名或过长 ' + name)
     domains[name] = domain
   }
+  if (board)
+    for (const name of Object.keys(projectReadings([])))
+      add(
+        name,
+        Array.from({ length: board.cups.length + 1 }, (_, i) => i),
+      )
   for (const widget of widgets) {
     const codec = plugins.widgetCodec(widget.type)
     for (const key of Object.keys(codec?.bindings ?? {})) {
@@ -216,8 +239,8 @@ export function declaredRuleDomains(
     if (row.container) add(row.id.replace('/', '_') + '_level', { min: 0, max: row.container.capacity })
   return domains
 }
-export function ruleDomains(spec: Pick<HabitatSpec, 'widgets' | 'ecs'>): RuleDomains {
-  return declaredRuleDomains(spec.widgets, spec.ecs)
+export function ruleDomains(spec: Pick<HabitatSpec, 'widgets' | 'ecs' | 'board'>): RuleDomains {
+  return declaredRuleDomains(spec.widgets, spec.ecs, spec.board)
 }
 export type HabitatSpec = z.infer<typeof habitatSchema>
 export type HabitatMeasure = NonNullable<HabitatSpec['meta']['measure']>
@@ -260,8 +283,9 @@ export function parseHabitat(input: unknown): HabitatSpec {
     throw Error(['声明无效', a.path.join('.'), a.message].filter(Boolean).join(' · '))
   }
   const spec = result.data
+  projectLevels(spec)
   const domains = ruleDomains(spec)
-  assertEnvironmentBindings(spec.envBindings, Object.keys(widgetStates(spec.widgets, spec.ecs)))
+  assertEnvironmentBindings(spec.envBindings, Object.keys(widgetStates(spec)))
   for (const widget of spec.widgets ?? []) {
     const rule = widgetRule(widget, spec.widgets)
     if (rule) verifyRule(rule, domains)
@@ -286,8 +310,9 @@ export function taskPlace(i: number, count = 4): [number, number] {
 /** A deterministic compiler. The table, desktop objects and offline player all consume
  * the same object identities, price in fen, completion field and absolute pose. */
 export function compileHabitat(input: unknown): SceneScript {
-  const { meta, ledger, tasks, character, envBindings, widgets, ecs } = parseHabitat(input)
-  const states = widgetStates(widgets, ecs)
+  const spec = parseHabitat(input)
+  const { meta, ledger, tasks, character, envBindings } = spec
+  const states = widgetStates(spec)
   const catalogue: SceneScript['definition']['catalogue'] = [],
     changes: SceneScript['changes'] = []
   function add(
@@ -408,7 +433,12 @@ export function habitatProject(input: unknown): Project {
 }
 /** The workspace is authoritative. Do not increment a second balance or mutate the source. */
 export function habitatFacts(spec: HabitatSpec, w: World, totalFen: number) {
-  const pending = w.layout.objects.filter((o) => o.key.startsWith('task/') && !o.fields.done).length
+  const pending = spec.tasks.filter((t) => {
+    const row = w.layout.objects.find((o) => o.key === 'task/' + t.id)
+    if (!row) throw Error('找不到任务 ' + t.id)
+    if (spec.board && !!row.fields.done !== t.done) throw Error('请通过项目看板同步更新任务和水位')
+    return !row.fields.done
+  }).length
   const totalTasks = spec.tasks.length,
     income = reference(spec.meta)
   const facts = {
@@ -453,19 +483,22 @@ export function readHabitat(app: ApplicationView) {
     if (t.position || x !== at[0] || z !== at[1]) t.position = [x, z]
     return { ...t, instance: o.id, x, z }
   })
-  const links = tasks.flatMap((a, i) =>
-    a.done
-      ? []
-      : tasks
-          .slice(i + 1)
-          .filter(
-            (b) =>
-              !b.done &&
-              a.tags.some((tag) => b.tags.includes(tag)) &&
-              distance.evaluate({ xA: a.x, zA: a.z, xB: b.x, zB: b.z }) <= 0.56,
-          )
-          .map((b) => [a.id, b.id]),
-  )
+  const projects = projectsOf(spec)
+  const links = projects
+    ? []
+    : tasks.flatMap((a, i) =>
+        a.done
+          ? []
+          : tasks
+              .slice(i + 1)
+              .filter(
+                (b) =>
+                  !b.done &&
+                  a.tags.some((tag) => b.tags.includes(tag)) &&
+                  distance.evaluate({ xA: a.x, zA: a.z, xB: b.x, zB: b.z }) <= 0.56,
+              )
+              .map((b) => [a.id, b.id]),
+      )
   const focus = ledger.find((l) => l.id === spec.portals[0]?.ledgerId) ?? ledger.at(-1)
   const values: Record<string, string | number> = {
     ...facts,
@@ -498,8 +531,10 @@ export function readHabitat(app: ApplicationView) {
       // The registry records faults. Other widgets and the host can still speak.
     }
   }
+  if (projects) line = projectLine(projects)
   return {
     spec,
+    projects,
     ledger,
     tasks,
     links,
@@ -539,6 +574,7 @@ export function habitatSource(input: unknown, compact = false) {
     [
       struct('meta', s.meta),
       block('ledger', s.ledger),
+      ...(s.board ? [struct('board', s.board)] : []),
       block('tasks', s.tasks),
       struct('character', s.character),
       ...(s.widgets ? [block('widgets', s.widgets)] : []),

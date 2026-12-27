@@ -1,0 +1,345 @@
+{
+  "version": "forma.world.v1",
+  "world": {
+    "id": "coastal_dye_studio",
+    "title": "海岸蓝染打样台",
+    "skin": "coastal-valley",
+    "camera": "clean",
+    "character": {
+      "name": "林岚",
+      "role": "打样管家",
+      "greeting": "点分装罐体验打样，点书册体验验色。"
+    }
+  },
+  "domain": {
+    "budget": 1,
+    "ledger": [],
+    "tasks": [
+      {
+        "id": "check_fabric",
+        "name": "检查布样",
+        "urgency": 2,
+        "done": false,
+        "tags": [
+          "蓝染",
+          "待检"
+        ],
+        "position": [
+          -0.75,
+          0.22
+        ]
+      },
+      {
+        "id": "check_dye",
+        "name": "核对染液",
+        "urgency": 2,
+        "done": false,
+        "tags": [
+          "蓝染",
+          "待检"
+        ],
+        "position": [
+          0.75,
+          -0.32
+        ]
+      },
+      {
+        "id": "check_color",
+        "name": "比对色阶",
+        "urgency": 2,
+        "done": false,
+        "tags": [
+          "蓝染",
+          "待检"
+        ],
+        "position": [
+          0.75,
+          0.22
+        ]
+      }
+    ]
+  },
+  "laws": [
+    {
+      "id": "clear_weather",
+      "title": "待检少于四项时放晴",
+      "when": "pending < 4",
+      "target": "weather",
+      "value": "1",
+      "metric": "pending",
+      "op": "<",
+      "threshold": 4
+    }
+  ],
+  "objects": [
+    {
+      "title": "靛蓝染液分装罐",
+      "source": "units(\"mm\")\nfoot = cyl(105,18,z0=0)\nlower_shell = revolve([(0,18),(100,18),(108,45),(108,115),(0,115)],segs=40)\nlower_hoop = cyl(108,10,z0=115)\nmain_shell = revolve([(0,125),(108,125),(112,170),(112,245),(108,275),(0,275)],segs=40)\nupper_hoop = cyl(108,10,z0=275)\nshoulder = revolve([(0,285),(108,285),(104,315),(86,355),(0,355)],segs=40)\nlid = revolve([(0,355),(86,355),(90,365),(90,390),(82,405),(0,405)],segs=40)\ndrip_mouth = sphere(12,at=(65,0,417))\nlid_knob = sphere(22,at=(0,0,427))",
+      "materials": [
+        {
+          "part": "foot",
+          "matter": "mill_steel",
+          "tint": "ebony"
+        },
+        {
+          "part": "lower_shell",
+          "matter": "mill_steel",
+          "tint": "ebony"
+        },
+        {
+          "part": "lower_hoop",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "main_shell",
+          "matter": "mill_steel",
+          "tint": "ebony"
+        },
+        {
+          "part": "upper_hoop",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "shoulder",
+          "matter": "mill_steel",
+          "tint": "ebony"
+        },
+        {
+          "part": "lid",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "drip_mouth",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "lid_knob",
+          "matter": "porcelain",
+          "tint": "ivory"
+        }
+      ],
+      "rule": {
+        "metric": "completed",
+        "op": "==",
+        "threshold": 3,
+        "when": "completed == 3",
+        "actions": [
+          "spin"
+        ],
+        "color": "blue",
+        "message": "三项工序完成，分装罐转动庆祝。"
+      },
+      "click": "turn",
+      "kind": "sculta",
+      "id": "vat",
+      "ecs": {
+        "size": 0.45,
+        "transfer": {
+          "mode": "pour",
+          "targetTag": "cup",
+          "amount": 1,
+          "tiltAngle": 42,
+          "streamColor": "#315a9b",
+          "durationMs": 1800,
+          "spout": [
+            0.065,
+            0.429,
+            0
+          ]
+        }
+      },
+      "position": [
+        -0.34,
+        -0.32
+      ]
+    },
+    {
+      "title": "台式验色仪",
+      "source": "units(\"mm\")\nbase = box(220,150,25,z0=0)\ncolumn = cyl(38,180,z0=25)\ncolumn_collar = cyl(50,15,z0=205)\noptic_housing = box(180,120,75,z0=220)\nlens = cyl(55,35,z0=295)\nlens_bezel = cyl(62,12,z0=330)\nhead_neck = cyl(20,30,z0=342)\nlight_head = cyl(45,25,z0=372)\nhead_cap = cyl(32,8,z0=397)",
+      "materials": [
+        {
+          "part": "base",
+          "matter": "mill_steel",
+          "tint": "ebony"
+        },
+        {
+          "part": "column",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "column_collar",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "optic_housing",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "lens",
+          "matter": "quartz",
+          "tint": "natural",
+          "emitter": true
+        },
+        {
+          "part": "lens_bezel",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "head_neck",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "light_head",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "head_cap",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        }
+      ],
+      "rule": {
+        "metric": "pending",
+        "op": "<",
+        "threshold": 2,
+        "when": "pending < 2",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "进入最后复核。"
+      },
+      "click": "turn",
+      "kind": "sculta",
+      "id": "meter",
+      "ecs": {
+        "size": 0.405
+      },
+      "position": [
+        0.34,
+        -0.32
+      ]
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/porcelain-cup@1",
+      "id": "moonwhite",
+      "position": [
+        -0.3,
+        0.32
+      ],
+      "title": "月白试样皿",
+      "click": "turn",
+      "rule": {
+        "metric": "moonwhite_level",
+        "op": ">=",
+        "threshold": 1,
+        "when": "moonwhite_level >= 1",
+        "actions": [
+          "spin"
+        ],
+        "color": "blue",
+        "message": "月白小样已分装。"
+      },
+      "ecs": {
+        "size": 0.17,
+        "tags": [
+          "cup"
+        ],
+        "container": {
+          "capacity": 1,
+          "level": 0,
+          "color": "#a7c5d9",
+          "radius": 0.078,
+          "baseRadius": 0.043,
+          "base": 0.014,
+          "rim": 0.064
+        }
+      }
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/porcelain-cup@1",
+      "id": "skyblue",
+      "position": [
+        0,
+        0.32
+      ],
+      "title": "天青试样皿",
+      "click": "turn",
+      "rule": {
+        "metric": "skyblue_level",
+        "op": ">=",
+        "threshold": 1,
+        "when": "skyblue_level >= 1",
+        "actions": [
+          "spin"
+        ],
+        "color": "blue",
+        "message": "天青小样已分装。"
+      },
+      "ecs": {
+        "size": 0.17,
+        "tags": [
+          "cup"
+        ],
+        "container": {
+          "capacity": 1,
+          "level": 0,
+          "color": "#5c91bb",
+          "radius": 0.078,
+          "baseRadius": 0.043,
+          "base": 0.014,
+          "rim": 0.064
+        }
+      }
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/porcelain-cup@1",
+      "id": "indigo",
+      "position": [
+        0.3,
+        0.32
+      ],
+      "title": "靛蓝试样皿",
+      "click": "turn",
+      "rule": {
+        "metric": "indigo_level",
+        "op": ">=",
+        "threshold": 1,
+        "when": "indigo_level >= 1",
+        "actions": [
+          "spin"
+        ],
+        "color": "blue",
+        "message": "靛蓝小样已分装。"
+      },
+      "ecs": {
+        "size": 0.17,
+        "tags": [
+          "cup"
+        ],
+        "container": {
+          "capacity": 1,
+          "level": 0,
+          "color": "#243f79",
+          "radius": 0.078,
+          "baseRadius": 0.043,
+          "base": 0.014,
+          "rim": 0.064
+        }
+      }
+    }
+  ]
+}

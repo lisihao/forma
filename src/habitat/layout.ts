@@ -19,7 +19,7 @@ export function desktopLabels(v: HabitatView): DesktopItem[] {
       level: 0,
       marked: l.included,
     })),
-    ...v.tasks.map((t) => ({
+    ...(v.projects ? [] : v.tasks).map((t) => ({
       kind: 'book' as const,
       key: 'task/' + t.id,
       label: t.name,
@@ -77,6 +77,7 @@ export function desktopLayout(
     }
   }
   if (!widgetOnly(v.spec)) result.set('budget', rest(r.x, r.y + 0.093, r.z, 0.293, 0.094, 0.188, 0.69))
+  if (v.projects) return result
   for (const [i, task] of v.tasks.entries()) {
     const key = 'task/' + task.id
     if (task.done) {

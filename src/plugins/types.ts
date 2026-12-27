@@ -45,6 +45,10 @@ export type WidgetState<T = unknown> = {
 export type Instance<S> = Disposable & { update(state: S): void }
 export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   pick?(ray: THREE.Raycaster): string | undefined
+  /** Optional presentation controls. Persistent changes still go through the host. */
+  parts?(): readonly string[]
+  pickPart?(ray: THREE.Raycaster): { name: string; distance: number } | undefined
+  inspectParts?(open: boolean, part?: string): void
   diagnostics?(): unknown
 }
 export type WidgetSelection<T> = { id: string; config: T } | undefined
@@ -106,9 +110,14 @@ export type WorldFrame = {
   now: number
 }
 export type WorldInstance = Disposable & {
-  update(frame: EnvironmentFrame, bound?: readonly (keyof EnvironmentFrame)[]): void
+  update(
+    frame: EnvironmentFrame,
+    bound?: readonly (keyof EnvironmentFrame)[],
+    signalColor?: number,
+  ): void
+  signalPosition?(): THREE.Vector3
   /** A world may handle taps on its own landmarks after the host's objects. */
-  activate?(ray: THREE.Raycaster): boolean
+  activate?(ray: THREE.Raycaster): boolean | 'signal'
   /** Replace the full scene submission. The host owns viewport, lens and scheduling. */
   render?(frame: WorldFrame): void
 }

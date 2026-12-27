@@ -1,0 +1,149 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom Forma · signature: a directly editable exploded assembly · v2.0.0 */
+/* Critique: keep part identity and the return to ordinary taps in the same compact dock. */
+:root {
+  --lamp-amber: #bf6505;
+  --lamp-mint: #238164;
+  --lamp-blue: #2681bd;
+  --lamp-red: #df2635;
+}
+#part-panel {
+  position: absolute;
+  bottom: 22px;
+  right: var(--pad);
+  background: var(--flag);
+  border-radius: var(--round);
+  padding: 4px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 82px);
+  overflow: auto;
+}
+#part-panel[data-editing='true'] {
+  width: 330px;
+  padding: 8px;
+}
+.part-bar,
+.part-options {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#part-object {
+  border: 1px solid var(--muted);
+  max-width: 154px;
+  text-overflow: ellipsis;
+  background-color: transparent;
+  font-weight: 600;
+  flex: 1 1 auto;
+}
+#part-panel[data-editing='true'] #part-object {
+  max-width: none;
+}
+#part-panel :is(button, summary, select, input):focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: 1px;
+}
+#part-panel button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+#part-panel #explode {
+  background: var(--dark);
+  color: var(--on-dark);
+}
+#part-panel #explode:hover {
+  background: var(--accent);
+}
+#part-panel #explode svg {
+  color: var(--brass);
+}
+.part-body {
+  display: grid;
+  gap: 8px;
+  padding: 8px 4px 4px;
+  font-size: 13px;
+}
+.part-body select {
+  width: 100%;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.part-body button {
+  flex: 1;
+  padding-inline: 4px;
+  min-height: 36px;
+  background: var(--pale);
+  border: 1px solid transparent;
+}
+.part-body button[aria-pressed='true'] {
+  background: var(--positive);
+  color: var(--accent);
+  border-color: var(--stroke);
+}
+.part-options > span {
+  margin-right: 4px;
+  color: var(--muted);
+}
+.part-body button:is([data-glow='red'], [data-glow='mint'], [data-glow='amber'], [data-glow='blue']) {
+  font-size: 0;
+}
+.part-body [data-glow='red'] {
+  --swatch: var(--lamp-red);
+}
+.part-body [data-glow='amber'] {
+  --swatch: var(--lamp-amber);
+}
+.part-body [data-glow='mint'] {
+  --swatch: var(--lamp-mint);
+}
+.part-body [data-glow='blue'] {
+  --swatch: var(--lamp-blue);
+}
+.part-body [data-glow]:not([data-glow='auto'], [data-glow='off'])::before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.part-body details {
+  padding: 0 4px;
+}
+.part-body summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.part-body details select {
+  margin: 8px 0;
+}
+.part-body input[type='range'] {
+  width: 42%;
+}
+.part-body p {
+  color: var(--muted);
+  padding-inline: 4px;
+}
+#room:has(#part-panel[data-editing='true']:not([hidden])) :is(#project-panel, #hint, #tour),
+#room:has(#project-panel:not([hidden])) #tour {
+  display: none;
+}
+@container scene (max-width: 900px) {
+  #room:has(#part-panel[data-editing='true']:not([hidden])) :is(#world-open, #shape-open, .room-tools) {
+    display: none;
+  }
+  #part-panel {
+    right: 12px;
+    bottom: 12px;
+  }
+  #part-panel[data-editing='false'] {
+    top: 124px;
+    bottom: auto;
+  }
+  #part-panel[data-editing='true'] {
+    max-height: calc(100% - 128px);
+  }
+  #part-panel button {
+    min-height: 42px;
+  }
+  #part-object {
+    font-size: 14px;
+  }
+}
