@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Copy, Download, Maximize2, Timer, WandSparkles } from 'lucide'
 import cafe from '../../examples/habitat/midnight-cafe.world.json'
+import projectIsland from '../../examples/habitat/project-island.world.json'
 import island from '../../examples/habitat/island-beacon.world.json'
 import { readBounded } from '../../plugins/forge-sculta/artifact'
 import { hasLocalBackend } from '../site-url'
@@ -40,7 +41,11 @@ const tea = {
 }
 
 function formatIR(ir: WorldIR) {
-  if (matchMedia('(max-width: 640px)').matches || !ir.objects.every((o) => o.kind === 'asset'))
+  if (
+    ir.domain.board ||
+    matchMedia('(max-width: 640px)').matches ||
+    !ir.objects.every((o) => o.kind === 'asset')
+  )
     return JSON.stringify(ir, null, 2)
   // Keep repeated references on one line, with conditions and messages
   // together on their own lines instead of wrapping in the middle of a metric.
@@ -240,7 +245,12 @@ export function openWorldPanel(
   })
   lighthouse.id = 'world-island'
   if (!local) examples.replaceChildren()
-  examples.prepend(ceremony, lighthouse)
+  const projects = button('项目之岛', () => {
+    code.value = formatIR(parseWorldIR(projectIsland))
+    return run('compile')
+  })
+  projects.id = 'world-project-island'
+  examples.prepend(projects, ceremony, lighthouse)
   const generate = button('生成并编译', () => run('generate'), WandSparkles, 'primary')
   generate.id = 'world-generate'
   const demo = button('直接编译示例', () => {

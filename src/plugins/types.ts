@@ -106,9 +106,14 @@ export type WorldFrame = {
   now: number
 }
 export type WorldInstance = Disposable & {
-  update(frame: EnvironmentFrame, bound?: readonly (keyof EnvironmentFrame)[]): void
+  update(
+    frame: EnvironmentFrame,
+    bound?: readonly (keyof EnvironmentFrame)[],
+    signalColor?: number,
+  ): void
+  signalPosition?(): THREE.Vector3
   /** A world may handle taps on its own landmarks after the host's objects. */
-  activate?(ray: THREE.Raycaster): boolean
+  activate?(ray: THREE.Raycaster): boolean | 'signal'
   /** Replace the full scene submission. The host owns viewport, lens and scheduling. */
   render?(frame: WorldFrame): void
 }

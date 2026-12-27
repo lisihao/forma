@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { glowColors } from '../composer/behavior'
 import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { plugins } from '../plugins/catalog'
 import type { Mount } from '../plugins/registry'
@@ -25,6 +26,7 @@ import type { Snapshot } from '../ecs/transfer'
 type Hooks = {
   frame: () => void
   mode: (value: NavigationMode) => void
+  signal: () => void
   widget: (id: string, action: string, pane?: number) => boolean
   owner: (pane?: number) => object
   error: (text: string) => void
@@ -355,7 +357,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       target.copy(center)
       // On a phone with a bottom sheet the top strip belongs to room
       // controls. Keep the subject below it while preserving its scale.
-      if (canvas.clientHeight < 390) target.y += 0.07
+      if (single.view.spec.board?.cups.includes(subject!.id))
+        target.y += camera.aspect < 0.85 ? -0.135 : 0.09
+      else if (canvas.clientHeight < 390) target.y += 0.07
     }
     const angle = Math.min(
       96,
@@ -404,6 +408,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     points.desk = screen(new V(3.06, desk.top + 0.01, 3.09), pane)
     points.player = screen(new V(desk.x + 1.27, desk.top + 0.068, desk.z - 0.49), pane)
     for (const [key, at] of widgets[layerIndex(index)].centers()) points[key] = screen(at, pane)
+    const signal = world?.call('signalPosition', (instance) => instance.signalPosition?.())
+    if (signal) points.signal = screen(signal, pane)
     const head = actor?.call('head', (a) => a.head?.())
     if (head) points.host = screen(head, pane)
     return points
@@ -429,6 +435,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       w.update(
         { ...frame },
         room.view.spec.envBindings.map((b) => b.target),
+        room.view.spec.board ? glowColors.red : undefined,
       ),
     )
     if (room.dirtyShadow) {
@@ -654,6 +661,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       subject = undefined
       orbit(0, 0.335, 1)
     }
+    if (next.projects && !pair) widgets[0].focus(subject?.id)
     const secondary = pair ? widgets[1].sync(pair.views[1], hooks.owner(1)) : false
     if (!pair) {
       widgets[0].visible(true)
@@ -848,7 +856,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         if (drag) release()
         else if (!moved && !split && hooks.canEdit()) {
           point(x, y, 0)
-          if (navigation.mode() !== 'bird' && world?.call('activate', (w) => w.activate?.(ray))) return
+          const activated =
+            (navigation.mode() !== 'bird' || single.view.spec.board) &&
+            world?.call('activate', (w) => w.activate?.(ray))
+          if (activated === 'signal') hooks.signal()
+          if (activated) return
           navigation.ground(ray.ray)
         }
         return
@@ -964,6 +976,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     orbit(yaw: number, pitch: number, zoom: number) {
       subject = undefined
       orbit(yaw, pitch, zoom)
+    },
+    focusProject(id?: string) {
+      if (split) return
+      widgets[0].focus(id)
+      subject = id ? { id, owner: hooks.owner() } : undefined
+      if (id) orbit(0.19, 0.445, 2.25)
+      else orbit(0.34, 0.064, 1.17)
     },
     frameWidget(id: string) {
       if (split) return

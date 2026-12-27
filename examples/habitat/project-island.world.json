@@ -1,0 +1,120 @@
+{
+  "version": "forma.world.v1",
+  "world": {
+    "id": "project-island",
+    "title": "我的项目之岛",
+    "skin": "coastal-valley",
+    "camera": "clean",
+    "character": {"name": "林岚", "role": "项目管家", "greeting": "点杯子看任务，点红灯定位风险。"}
+  },
+  "domain": {
+    "budget": 12,
+    "measure": {"unit": "项", "amount": "任务", "budget": "任务上限", "surplus": "可安排", "over": "超额", "tasks": "待办"},
+    "ledger": [],
+    "board": {"source": "teapot", "signal": "beacon", "cups": ["engine", "market", "visual", "mobile", "film"]},
+    "tasks": [
+      {"id": "engine_1", "name": "组件注册", "project": "engine", "urgency": 2, "done": true, "tags": ["核心引擎"]},
+      {"id": "engine_2", "name": "规则编译", "project": "engine", "urgency": 2, "done": true, "tags": ["核心引擎"]},
+      {"id": "engine_3", "name": "回放校验", "project": "engine", "urgency": 2, "done": false, "tags": ["核心引擎"]},
+      {"id": "market_1", "name": "目录检索", "project": "market", "urgency": 2, "done": true, "tags": ["资产商城"]},
+      {"id": "market_2", "name": "署名卡片", "project": "market", "urgency": 2, "done": false, "tags": ["资产商城"]},
+      {"id": "visual_1", "name": "锁定分镜", "project": "visual", "urgency": 2, "done": true, "tags": ["视觉标杆"]},
+      {"id": "visual_2", "name": "岛屿布光", "project": "visual", "urgency": 3, "done": false, "tags": ["视觉标杆"], "risk": "late"},
+      {"id": "visual_3", "name": "镜头调色", "project": "visual", "urgency": 2, "done": false, "tags": ["视觉标杆"]},
+      {"id": "mobile_1", "name": "触控拾取", "project": "mobile", "urgency": 2, "done": true, "tags": ["移动适配"]},
+      {"id": "mobile_2", "name": "窄屏布局", "project": "mobile", "urgency": 3, "done": false, "tags": ["移动适配"], "risk": "blocked"},
+      {"id": "film_1", "name": "录制旁白", "project": "film", "urgency": 2, "done": false, "tags": ["发布会成片"]},
+      {"id": "film_2", "name": "输出成片", "project": "film", "urgency": 2, "done": false, "tags": ["发布会成片"]}
+    ]
+  },
+  "laws": [
+    {"id": "sun", "title": "晴天开工", "metric": "pending", "op": "<", "threshold": 12, "when": "pending < 12", "target": "weather", "value": "1"},
+    {"id": "coast", "title": "风险亮塔", "metric": "project_risks", "op": ">", "threshold": 0, "when": "project_risks > 0", "target": "lampGlow", "value": "1"}
+  ],
+  "objects": [
+    {
+      "kind": "asset",
+      "asset": "asset://forma/mist-teapot@1",
+      "id": "teapot",
+      "title": "推进下一项",
+      "position": [
+        -0.34,
+        -0.16
+      ],
+      "click": "turn",
+      "rule": {"metric": "project_finished", "op": "==", "threshold": 5, "when": "project_finished == 5", "actions": ["glow"], "color": "mint", "message": ""}
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/porcelain-cup@1",
+      "id": "engine",
+      "title": "核心引擎",
+      "position": [
+        -0.49,
+        0.22
+      ],
+      "click": "turn",
+      "rule": {"metric": "engine_level", "op": ">=", "threshold": 1, "when": "engine_level >= 1", "actions": ["glow"], "color": "mint", "message": ""}
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/porcelain-cup@1",
+      "id": "market",
+      "title": "资产商城",
+      "position": [
+        -0.24,
+        0.31
+      ],
+      "click": "turn",
+      "rule": {"metric": "market_level", "op": ">=", "threshold": 1, "when": "market_level >= 1", "actions": ["glow"], "color": "mint", "message": ""}
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/porcelain-cup@1",
+      "id": "visual",
+      "title": "视觉标杆",
+      "position": [
+        0.02,
+        0.35
+      ],
+      "click": "turn",
+      "rule": {"metric": "visual_level", "op": ">=", "threshold": 1, "when": "visual_level >= 1", "actions": ["glow"], "color": "mint", "message": ""}
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/porcelain-cup@1",
+      "id": "mobile",
+      "title": "移动适配",
+      "position": [
+        0.28,
+        0.31
+      ],
+      "click": "turn",
+      "rule": {"metric": "mobile_level", "op": ">=", "threshold": 1, "when": "mobile_level >= 1", "actions": ["glow"], "color": "mint", "message": ""}
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/porcelain-cup@1",
+      "id": "film",
+      "title": "发布会成片",
+      "position": [
+        0.53,
+        0.22
+      ],
+      "click": "turn",
+      "rule": {"metric": "film_level", "op": ">=", "threshold": 1, "when": "film_level >= 1", "actions": ["glow"], "color": "mint", "message": ""}
+    },
+    {
+      "kind": "asset",
+      "asset": "asset://forma/beacon-lamp@1",
+      "id": "beacon",
+      "title": "风险航标灯",
+      "position": [
+        0.34,
+        -0.18
+      ],
+      "click": "turn",
+      "rule": {"metric": "project_risks", "op": ">", "threshold": 0, "when": "project_risks > 0", "actions": ["glow"], "color": "red", "message": "项目有风险，点灯查看。"}
+    }
+  ]
+}

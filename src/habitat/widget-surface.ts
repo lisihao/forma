@@ -171,6 +171,7 @@ export function widgetSurface(
   return {
     sync,
     clear,
+    focus: (id?: string) => projection?.focus(id),
     play: (snapshot: Snapshot) => projection?.play(snapshot),
     moving: () => !!projection?.moving(),
     step: (now: number) => projection?.moving() && projection.step(now),

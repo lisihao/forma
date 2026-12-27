@@ -10,7 +10,7 @@ import { assertEnvironmentBindings, environmentBindingsSchema } from '../spatial
 import { forgeProposal, verifyRule } from '../../plugins/forge-sculta/proposal'
 import { schema as forgeWidget } from '../../plugins/forge-sculta/artifact'
 
-const { meta, character, ledger, tasks } = habitatSchema.shape
+const { meta, character, ledger, tasks, board } = habitatSchema.shape
 const { title, id, budget, monthlyIncome, measure } = meta.shape
 const widget = habitatSchema.shape.widgets.unwrap().element
 const objectId = widget.shape.id.max(22)
@@ -62,7 +62,7 @@ const document = z.strictObject({
       lines: character.shape.lines.optional(),
     }),
   }),
-  domain: z.strictObject({ measure, budget, monthlyIncome, ledger, tasks }),
+  domain: z.strictObject({ measure, budget, monthlyIncome, ledger, tasks, board }),
   laws: z.array(law).max(24),
   objects: z.array(worldObject).min(1).max(worldObjectLimit),
 })
@@ -98,7 +98,8 @@ export function habitatFor(
     },
     character: { ...host, actor: actor === 'linlan' ? 'lin' : actor, lines: hostLines },
     ledger,
-    tasks,
+    tasks: complete ? tasks : tasks.map(({ project: _p, risk: _r, ...task }) => task),
+    ...(complete && domain.board ? { board: domain.board } : {}),
     widgets,
     ...(ecs ? { ecs } : {}),
     envBindings: complete ? envBindings : [],
@@ -126,6 +127,7 @@ export function worldRuleDomains(ir: WorldIR, types?: ReadonlyMap<string, string
       type: o.kind === 'asset' ? (types?.get(o.asset) ?? '') : o.kind === 'sculta' ? 'forge' : o.type,
     })),
     entitiesFor(rows),
+    ir.domain.board,
   )
 }
 

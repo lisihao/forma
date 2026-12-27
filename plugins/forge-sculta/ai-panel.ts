@@ -43,7 +43,7 @@ const actions = { lift: '升起', tilt: '倾斜', spin: '转动', glow: '亮灯'
 // never serialize an endpoint to a project, storage, receipt or export.
 type Endpoint = { provider: string; baseUrl: string; model: string; timeoutMs: string }
 const recent = new WeakMap<Library, Endpoint[]>()
-const color = { amber: '琥珀光', warm: '暖光', mint: '薄荷绿光', blue: '蓝光' }
+const color = { red: '红光', amber: '琥珀光', warm: '暖光', mint: '薄荷绿光', blue: '蓝光' }
 const step = {
   model: '模型调用',
   draft: '草案格式',

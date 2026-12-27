@@ -172,6 +172,21 @@ const plugin: FormaPlugin = {
           'lighthouse-glow',
         )
         beacon.position.copy(lantern.position)
+        // Soften the projected edge of the halo without a texture or frame loop.
+        beacon.material.onBeforeCompile = (shader) => {
+          shader.vertexShader =
+            'varying float falloff;\n' +
+            shader.vertexShader.replace(
+              '#include <project_vertex>',
+              '#include <project_vertex>\n falloff = max(0., dot(normalize(normalMatrix * normal), -normalize(mvPosition.xyz)));',
+            )
+          shader.fragmentShader =
+            'varying float falloff;\n' +
+            shader.fragmentShader.replace(
+              '#include <opaque_fragment>',
+              'diffuseColor.a *= pow(falloff, 3.);\n #include <opaque_fragment>',
+            )
+        }
         // Open-sided pavilion at the water's edge, outside the camera's central desk view.
         const pavilion: THREE.BufferGeometry[] = [box(3.4, 0.18, 2.6, 11, 0.2, -10)]
         for (const x of [9.5, 12.5])
@@ -278,10 +293,19 @@ const plugin: FormaPlugin = {
         add(wings, basic(0x142e38, { side: THREE.DoubleSide }), 'gulls')
         let manual = true
         let boundGlow: number | undefined
+        let signalColor: number | undefined
         function beaconLight() {
           const strength = boundGlow ?? Number(manual)
+          const alarm = signalColor !== undefined && strength > 0
+          const lens = lantern.material as THREE.MeshStandardMaterial
+          const halo = beacon.material as THREE.MeshBasicMaterial
           beacon.visible = strength > 0
-          ;(lantern.material as THREE.MeshStandardMaterial).emissiveIntensity = strength * 0.8
+          lens.emissive.setHex(alarm ? signalColor! : 0xffbd5a)
+          lens.color.setHex(alarm ? signalColor! : 0xffe4a0)
+          lens.emissiveIntensity = strength * (alarm ? 1.7 : 0.8)
+          halo.color.setHex(alarm ? signalColor! : 0xffe4a2)
+          halo.opacity = alarm ? 0.53 : 0.15
+          beacon.scale.setScalar(alarm ? 1.45 : 1)
         }
         const update = (sun = 1) => {
           const { sun: light, hemi, fill, lamp, sky, fog } = ctx.lighting
@@ -303,7 +327,9 @@ const plugin: FormaPlugin = {
         update()
         let disposed = false
         return {
-          update(frame, bound) {
+          signalPosition: () => lantern.getWorldPosition(new THREE.Vector3()),
+          update(frame, bound, color) {
+            signalColor = color
             boundGlow = bound?.includes('lampGlow') ? frame.lampGlow : undefined
             beaconLight()
             update(bound?.includes('weather') ? frame.weather : 1)
@@ -311,6 +337,7 @@ const plugin: FormaPlugin = {
           activate(ray: THREE.Raycaster) {
             if (disposed || !ray.intersectObjects([tower, stripe, lantern, roof], false).length)
               return false
+            if (signalColor !== undefined) return 'signal' as const
             if (boundGlow !== undefined) return true
             manual = !manual
             beaconLight()

@@ -245,8 +245,12 @@ export function buildObject(
   const materials = new Map<Finish, THREE.MeshPhysicalMaterial>()
   const geometries: THREE.BufferGeometry[] = []
   const releases: (() => void)[] = []
-  const emissions: { material: THREE.MeshPhysicalMaterial; color: THREE.Color; intensity: number }[] =
-    []
+  const emissions: {
+    material: THREE.MeshPhysicalMaterial
+    albedo: THREE.Color
+    color: THREE.Color
+    intensity: number
+  }[] = []
   let disposed = false
   let glow: keyof typeof glowColors | null = null
   function setGlow(color: keyof typeof glowColors | null) {
@@ -255,6 +259,8 @@ export function buildObject(
     if (disposed || glow === color) return
     glow = color
     for (const emission of emissions) {
+      emission.material.color.copy(emission.albedo)
+      if (color === 'red') emission.material.color.multiplyScalar(0.07)
       if (color === null) {
         emission.material.emissive.copy(emission.color)
         emission.material.emissiveIntensity = emission.intensity
@@ -293,11 +299,11 @@ export function buildObject(
         if (!emitters.size || emitters.has(part.name))
           emissions.push({
             material,
+            albedo: material.color.clone(),
             color: material.emissive.clone(),
             intensity: material.emissiveIntensity,
           })
         const options: FinishOptions = {
-          color: finish.color,
           metalness: finish.metalness,
           roughness: finish.roughness,
           relief: finish.relief,

@@ -21,7 +21,7 @@ export const objectRule = z.strictObject({
     .min(1)
     .max(4)
     .refine((xs) => new Set(xs).size === xs.length, '动作重复'),
-  color: z.enum(['amber', 'warm', 'mint', 'blue']),
+  color: z.enum(['amber', 'warm', 'mint', 'blue', 'red']),
   message: z
     .string()
     .max(96)
@@ -134,7 +134,13 @@ export function ruleActive(rule: Comparison, facts: Readonly<Record<string, numb
   return compileRule(rule).evaluate(facts) === 1
 }
 
-export const glowColors = { amber: 0xffa126, warm: 0xffd3a0, mint: 0x8bffcf, blue: 0x68baff } as const
+export const glowColors = {
+  red: 0xff182a,
+  amber: 0xffa126,
+  warm: 0xffd3a0,
+  mint: 0x8bffcf,
+  blue: 0x68baff,
+} as const
 
 export function objectPose(
   app: { rule: ObjectRule; click: string } | undefined,

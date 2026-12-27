@@ -13,6 +13,8 @@ export function liveWorldIR(source: WorldIR, spec: HabitatSpec, skin: string) {
   ir.world.camera = spec.meta.camera ?? ir.world.camera
   ir.domain.ledger = spec.ledger
   ir.domain.tasks = spec.tasks
+  if (spec.board) ir.domain.board = spec.board
+  else delete ir.domain.board
   ir.domain.budget = spec.meta.budget
   if (ir.domain.monthlyIncome !== undefined || spec.meta.monthlyIncome !== spec.meta.budget)
     ir.domain.monthlyIncome = spec.meta.monthlyIncome

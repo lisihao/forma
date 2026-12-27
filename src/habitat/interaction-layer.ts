@@ -19,6 +19,12 @@ export function interactionLayer(
   root.position.set(desk.x, desk.top, desk.z)
   scene.add(root)
   const disk = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2)
+  const focusRing = new THREE.Mesh(
+    new THREE.RingGeometry(1, 1.1, 64).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x36cab1, toneMapped: false }),
+  )
+  focusRing.visible = false
+  root.add(focusRing)
   const liquids = new Map<string, THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>>()
   const stream = new THREE.Mesh(
     new THREE.CylinderGeometry(0.009, 0.0058, 1, 14, 18),
@@ -178,6 +184,13 @@ export function interactionLayer(
     previous = 0
   return {
     root,
+    focus(id?: string) {
+      const row = ecs.query('container', 'transform').find((e) => e.id === id)
+      focusRing.visible = !!row
+      if (!row) return
+      focusRing.position.copy(at(row.transform)).y += 0.003
+      focusRing.scale.setScalar((row.container.radius ?? 0.075) * 1.24)
+    },
     sync(rows: SceneEntities) {
       const signature = JSON.stringify(rows)
       if (signature !== key) {
@@ -219,6 +232,8 @@ export function interactionLayer(
     dispose() {
       root.removeFromParent()
       disk.dispose()
+      focusRing.geometry.dispose()
+      focusRing.material.dispose()
       for (const { material } of liquids.values()) material.dispose()
       for (const object of [stream, steam]) {
         object.geometry.dispose()
