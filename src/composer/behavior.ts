@@ -33,6 +33,11 @@ export type RuleDomain = readonly number[] | { min: number; max: number }
 export type RuleDomains = Readonly<Record<string, RuleDomain>>
 export const businessMetrics = ['spent', 'surplus', 'over', 'pending', 'completed']
 
+export function comparisonFields(when: string) {
+  const match = /^([a-zA-Z]\w*)\s*(>=|<=|==|>|<)\s*(-?(?:\d+(?:\.\d*)?|\.\d+))$/.exec(when.trim())
+  if (match) return { metric: match[1], op: match[2], threshold: Number(match[3]) }
+}
+
 // This comparison is independent of the host expression compiler.
 export function expected(op: Comparison['op'], value: number, boundary: number) {
   switch (op) {

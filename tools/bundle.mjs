@@ -203,12 +203,17 @@ try {
     ['/forma.svg'],
     'solver',
   )
-  const portableHabitat = execFileSync(
-    process.execPath,
-    ['tools/habitat.mjs', 'pack', 'examples/habitat/personal-study.json'],
-    { maxBuffer: 64 * 1024 * 1024 },
-  )
-  writeFileSync(join(out, 'Forma-Habitat.html'), portableHabitat)
+  for (const [file, source] of [
+    ['Forma-Habitat.html', 'personal-study.json'],
+    ['Forma-Island.html', 'island-beacon.world.json'],
+  ]) {
+    const html = execFileSync(
+      process.execPath,
+      ['tools/habitat.mjs', 'pack', 'examples/habitat/' + source],
+      { maxBuffer: 64 * 1024 * 1024 },
+    )
+    writeFileSync(join(out, file), html)
+  }
   const roomReply = JSON.parse(text('examples/studio/room-replay.json'))
   const { authorModelFirst, compileRoomKit, StudioSession, discoverModel } =
     await import('../dist/composer.mjs')
@@ -399,6 +404,8 @@ try {
       'examples/habitat/sprint-board.json',
       'examples/habitat/cafe-day.json',
       'examples/habitat/tea-ceremony.world.json',
+      'examples/habitat/island-beacon.world.json',
+      'docs/contribute.md',
       'tools/photoreal-ruler.mjs',
       'docs/habitat.md',
       'docs/developer-quickstart.md',
@@ -702,6 +709,7 @@ try {
     'Forma-Home.html',
     'Forma-World.html',
     'Forma-Habitat.html',
+    'Forma-Island.html',
     'Forma-Optics.html',
     'Forma-Workshop.html',
     'Forma-Field.html',

@@ -1,6 +1,13 @@
 import { z } from 'zod'
-import { assets, type AssetHub } from '../assets-hub/store'
-import { assetLoader, assetWidget, shareDesigns, type LoadedAsset } from '../assets-hub/objects'
+import { assets, embeddedAsset, type AssetHub } from '../assets-hub/store'
+import {
+  assetLoader,
+  assetWidget,
+  inspectAsset,
+  localEntry,
+  shareDesigns,
+  type LoadedAsset,
+} from '../assets-hub/objects'
 import { plugins } from '../plugins/catalog'
 import { habitatResourcePaths } from '../composer/world-resources'
 import type { StudioSession } from '../composer/studio'
@@ -59,7 +66,7 @@ async function compileObject(
   const { id } = object
   switch (object.kind) {
     case 'asset': {
-      const loaded = catalog.get(object.asset)!
+      const loaded = catalog.get(object.id)!
       const widget = assetWidget(object, loaded)
       const { model, entry } = loaded
       const rule = object.rule ?? entry.capabilities.rule
@@ -126,6 +133,7 @@ export async function assembleWorld(
   resolve: ResolveGeometry,
   hub: AssetHub = assets,
   thumbnail?: (id: string, png: string) => void,
+  resolveAsset?: (object: Extract<WorldObject, { kind: 'asset' }>) => Promise<LoadedAsset>,
 ) {
   const load = assetLoader(hub)
   const catalog = new Map<string, LoadedAsset>()
@@ -136,8 +144,8 @@ export async function assembleWorld(
       expanded.objects.push(o)
       continue
     }
-    const loaded = await load(o.asset)
-    catalog.set(o.asset, loaded)
+    const loaded = await (resolveAsset ? resolveAsset(o) : load(o.asset))
+    catalog.set(o.id, loaded)
     if (!loaded.entry.widget) throw Error('请使用桌上物件或材质资产 · ' + o.asset)
     types.set(o.asset, loaded.entry.widget.type)
     if (loaded.model) thumbnail?.(o.id, loaded.model.image)
@@ -195,6 +203,73 @@ export async function assembleAssets(
   return {
     ...result,
     receipt: { ...result.receipt, elapsedMs: performance.now() - start, ai: null, reused },
+  }
+}
+
+/** Rebuild from verified geometry already present in the current world. */
+export async function recompileWorld(
+  input: WorldIR,
+  current: HabitatSpec,
+  thumbnail?: (id: string, png: string) => void,
+  hub: AssetHub = assets,
+): Promise<WorldResult> {
+  const start = performance.now()
+  const ir = parseWorldIR(input)
+  const spec = parseHabitat(current)
+  const widgets = spec.widgets ?? []
+  const library = createLibrary()
+  const fallback = assetLoader(hub)
+  const designs = new Map<string, Promise<Review>>()
+  function inspect(design: string) {
+    if (!designs.has(design)) designs.set(design, library.inspect(design))
+    return designs.get(design)!
+  }
+  const result = await assembleWorld(
+    ir,
+    async (object) => {
+      for (const widget of widgets) {
+        if (widget.type !== 'forge') continue
+        const { design } = forgeWidget.parse(widgetConfig(widget, widgets))
+        if (!design.startsWith('v1.')) continue
+        const review = await inspect(design)
+        if (review.receipt.source === object.source) {
+          thumbnail?.(object.id, review.image)
+          return { design, receipt: { ...review.receipt, compileMs: 0 } }
+        }
+      }
+      throw Error('调用 AI 模型或编译全新几何源码需本机运行 npm run dev')
+    },
+    hub,
+    thumbnail,
+    async (object) => {
+      const widget =
+        widgets.find((w) => w.id === object.id && w.asset === object.asset) ??
+        widgets.find((w) => w.asset === object.asset)
+      const original = embeddedAsset(object.asset)
+      if (!widget) {
+        // Built-in widgets and sample designs need no external model file.
+        if (original?.widget && (original.widget.type !== 'forge' || original.widget.config?.design))
+          return inspectAsset(original, inspect)
+        return fallback(object.asset)
+      }
+      const entry = localEntry(spec, widget.id, original, object.asset)
+      if (widget.id !== object.id) {
+        // A new instance borrows the mesh, not the other cup's current level.
+        if (original) entry.ecs = original.ecs
+        else if (entry.ecs?.container) entry.ecs.container.level = 0
+        for (const slot of entry.ecs?.slots ?? []) slot.container.level = 0
+      }
+      return inspectAsset(entry, inspect)
+    },
+  )
+  return {
+    ...result,
+    receipt: {
+      ...result.receipt,
+      elapsedMs: performance.now() - start,
+      ai: null,
+      reused: ir.objects.filter((o) => o.kind !== 'widget').map((o) => o.id),
+    },
   }
 }
 
@@ -268,7 +343,12 @@ export async function reviewWorld(
 // Until adoption succeeds the caller's live world and history are untouched.
 export function adoptWorld(origin: StudioSession, spec: HabitatSpec): StudioSession {
   const next = origin.fork()
-  const project = habitatProject(spec)
-  next.adopt(next.preview(next.begin(), project))
+  applyWorld(next, spec)
   return next
+}
+
+export function applyWorld(session: StudioSession, spec: HabitatSpec) {
+  if (session.status !== 'idle') throw Error('请先完成或取消其他预览')
+  const project = habitatProject(spec)
+  session.adopt(session.preview(session.begin(), project))
 }

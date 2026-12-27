@@ -24,6 +24,7 @@ import personal from '../../examples/habitat/personal-study.json'
 import sprint from '../../examples/habitat/sprint-board.json'
 import cafe from '../../examples/habitat/cafe-day.json'
 import studio from '../../examples/habitat/studio-ops.json'
+import island from '../../examples/habitat/island-beacon.world.json'
 import {
   btn,
   button,
@@ -71,10 +72,10 @@ import type { Snapshot } from '../ecs/transfer'
 import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
 import { openAssetHub } from '../assets-hub/panel'
-import { liveAssets } from '../assets-hub/objects'
+import { liveWorldIR } from '../world-ir/source'
 import { openWorldPanel } from '../world-ir/panel'
-import { adoptWorld } from '../world-ir/compiler'
-import type { WorldIR } from '../world-ir/ir'
+import { applyWorld, assembleAssets } from '../world-ir/compiler'
+import { parseWorldIR, type WorldIR } from '../world-ir/ir'
 import { createInspector } from './inspector'
 import { PortalPair } from './portals'
 import { createLawDialog } from './law'
@@ -108,7 +109,8 @@ const initial = openHabitat(embedded ? JSON.parse(embedded.textContent ?? 'null'
 const tabs = ['domain', 'example', 'sprint', 'cafe']
 const initialMeta = readHabitat(initial.session.current).spec.meta
 const slot = examples.findIndex((e) => e.meta.id === initialMeta.id)
-let worlds = examples.map((v, i) => {
+type WorldTab = typeof initial & { firstSkin: string; defaultSkin: string }
+let worlds: WorldTab[] = examples.map((v, i) => {
   const opened = i === slot ? initial : openHabitat(v)
   return {
     ...opened,
@@ -189,51 +191,36 @@ const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
 // log and only replace that actor's allowlisted resource on explicit export.
 type LocalActor = { id: string; resource: string; file: File; sizeDelta: number }
 const actorFiles = new WeakMap<StudioSession, LocalActor>()
-// Keep the editable source outside application snapshots. Recompiles of the
-// same creation share its entry point, so a single undo always exits it.
-type Creation = { origin: StudioSession; skin: string; ir: WorldIR; actor?: LocalActor }
-const creations = new WeakMap<StudioSession, Creation>()
+// Only a compilation changes the source. Bookmark both ends with the
+// Studio timeline identities restored by undo/redo, even if world ids match.
+type Creation = { worldIR?: WorldIR; skin: string; actor?: LocalActor }
+const creations = new WeakMap<object, Creation>()
+function sourceForView() {
+  const { worldIR } = world()
+  return worldIR && (worldIR.world.id ?? 'forma-world') === view.spec.meta.id ? worldIR : undefined
+}
+function currentSource() {
+  const source = sourceForView()
+  return source && liveWorldIR(source, view.spec, skinInView())
+}
 function buildWorld() {
   const owner = current()
-  const created = creations.get(owner)
-  const previous =
-    owner.canUndo && created && view.spec.meta.id === (created.ir.world.id ?? 'forma-world')
-      ? created
-      : undefined
-  const ir = previous && structuredClone(previous.ir)
-  if (ir) {
-    // Retain the current ledger, moved books and live widget values on follow-up.
-    liveAssets(ir, view.spec)
-    ir.domain.ledger = view.spec.ledger
-    ir.domain.tasks = view.spec.tasks
-    for (const item of ir.objects) {
-      const update = (id: string, container?: { level: number }) => {
-        const live = view.spec.ecs?.find((row) => row.id === id)?.container
-        if (live && container) container.level = live.level
-      }
-      update(item.id, item.ecs?.container)
-      item.ecs?.slots?.forEach((slot, i) => update(item.id + '/' + i, slot.container))
-      if (item.kind === 'widget') {
-        const live = view.spec.widgets?.find((w) => w.id === item.id && w.type === item.type)
-        if (live) item.config = live.config
-      }
-    }
-  }
+  const ir = currentSource()
   openWorldPanel(current, ir, (result, revise) => {
-    const base =
-      revise && previous
-        ? previous
-        : {
-            origin: owner.fork(),
-            skin: skinInView(),
-            actor: activeFile(),
-          }
-    const session = adoptWorld(base.origin, result.spec)
-    const skin = result.spec.meta.skin
-    creations.set(session, { ...base, ir: result.ir })
+    const replace = revise && !!ir
+    const session = replace ? owner : owner.fork()
+    const before = session.clockIdentity
+    const previous = { worldIR: ir, skin: skinInView(), actor: activeFile() }
+    applyWorld(session, result.spec)
+    const { skin } = result.spec.meta
+    const actor = previous.actor?.id === result.spec.character.actor ? previous.actor : undefined
+    creations.set(before, previous)
+    creations.set(session.clockIdentity, { worldIR: result.ir, skin, actor })
+    if (actor) actorFiles.set(session, actor)
+    else actorFiles.delete(session)
     if (inspector.open()) btn('hide').click()
-    if (!revise || !previous) domain = worlds.length
-    worlds[domain] = { session, skin, firstSkin: skin, defaultSkin: skin }
+    if (!replace) domain = worlds.length
+    worlds[domain] = { session, worldIR: result.ir, skin, firstSkin: skin, defaultSkin: skin }
     mode = 'space'
     integrity = undefined
     byId('integrity').textContent = ''
@@ -241,6 +228,19 @@ function buildWorld() {
     refresh()
     if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
   })
+}
+function stepHistory(step: 'undo' | 'redo') {
+  const session = current()
+  if (!session[step]()) return
+  const checkpoint = creations.get(session.clockIdentity)
+  if (checkpoint) {
+    if (checkpoint.actor) actorFiles.set(session, checkpoint.actor)
+    else actorFiles.delete(session)
+    world().worldIR = checkpoint.worldIR
+    world().skin = checkpoint.skin
+    world().defaultSkin = readHabitat(session.current).spec.meta.skin
+  }
+  refresh()
 }
 let choosing: AbortController | undefined
 function activeFile() {
@@ -523,7 +523,9 @@ function refresh(adopted?: number) {
       : '切换到标准 3D'
     : '当前设备不支持浮点镜头，使用标准 3D'
   btn('camera').setAttribute('aria-pressed', String(available && camera !== 'clean'))
+  document.title = spec.meta.title + ' · Forma'
   btn('choose-domain').querySelector('span')!.textContent = spec.meta.title
+  btn('world-open').lastChild!.textContent = sourceForView() || embedded ? '改造世界' : '一句话建世界'
   btn('choose-domain').title = spec.meta.title + '，选择领域'
   for (const [index, id] of tabs.entries()) {
     const tab = btn(id)
@@ -725,7 +727,7 @@ async function estimateExport() {
     if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
       return
     playerBytes = { delta, bytes }
-    const size = estimateHabitatBytes(bytes, saveHabitat(s, skinInView()))
+    const size = estimateHabitatBytes(bytes, saveHabitat(s, skinInView(), { worldIR: currentSource() }))
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
     output.title = size.toLocaleString('en-US') + ' B'
@@ -733,11 +735,59 @@ async function estimateExport() {
     if (ticket === estimateRevision) output.textContent = message(error)
   }
 }
-async function exportApp() {
+function shareSettings() {
+  const source = !!sourceForView()
+  const option = (id: string, label: string, hint: string) => {
+    const row = el('label', undefined, 'share-option')
+    const box = el('input')
+    box.type = 'checkbox'
+    box.id = id
+    const text = el('span')
+    text.append(el('strong', label), el('span', hint))
+    row.append(box, text)
+    return { row, box }
+  }
+  const embed = option(
+    'share-ir',
+    '嵌入 World IR 源蓝图',
+    source
+      ? '接收者能查看蓝图、修改规则，再分享自己的版本。'
+      : '这个空间没有 World IR，可导出能离线运行的作品。',
+  )
+  embed.box.disabled = !source
+  embed.box.checked = source
+  const strip = option(
+    'share-strip',
+    '分享前剥离个人业务数据',
+    '清空账目与待办明细，保留造型、物件和规则。不会更改你的原作。',
+  )
+  const summary = el('p')
+  summary.setAttribute('role', 'status')
+  const update = () => {
+    const { ledger, tasks } = view.spec
+    summary.textContent = strip.box.checked
+      ? '文件中不含账目或待办明细。标题、角色台词和规则文字仍会保留。'
+      : '文件将包含 ' + ledger.length + ' 条账目、' + tasks.length + ' 项待办。'
+  }
+  strip.box.onchange = update
+  update()
+  const save = button(
+    '下载离线 HTML',
+    async () => {
+      close()
+      await exportApp(embed.box.checked, strip.box.checked)
+    },
+    Download,
+    'primary',
+  )
+  save.id = 'share-download'
+  sheet('分享「' + view.spec.meta.title + '」', embed.row, strip.row, summary, save)
+}
+async function exportApp(embed = true, stripBusiness = false) {
   const s = current(),
     rev = s.revision,
     skin = skinInView(),
-    snapshot = saveHabitat(s, skin)
+    snapshot = saveHabitat(s, skin, { worldIR: embed ? currentSource() : undefined, stripBusiness })
   const name = view.spec.meta.title.replace(/[\\/:*?"<>|]/g, '_')
   const target = btn('export')
   if (target.hasAttribute('aria-busy')) return
@@ -907,27 +957,8 @@ function bind() {
     },
     () => domain < examples.length,
   )
-  on('undo', () => {
-    const session = current()
-    session.undo()
-    const creation = creations.get(session)
-    if (creation && !session.canUndo) {
-      if (creation.actor) actorFiles.set(session, creation.actor)
-      world().skin = creation.skin
-      world().defaultSkin = readHabitat(session.current).spec.meta.skin
-    }
-    refresh()
-  })
-  on('redo', () => {
-    const session = current()
-    const entering = !session.canUndo && creations.has(session)
-    session.redo()
-    if (entering) {
-      actorFiles.delete(session)
-      world().skin = readHabitat(session.current).spec.meta.skin
-    }
-    refresh()
-  })
+  on('undo', () => stepHistory('undo'))
+  on('redo', () => stepHistory('redo'))
   for (const id of ['space', 'enter']) on(id, () => showMode('space'))
   for (const id of ['table', 'toggle-view']) on(id, () => showMode('table'))
   for (const id of viewpoints)
@@ -978,7 +1009,7 @@ function bind() {
     future.key = item.value
     future.render()
   }
-  on('export', exportApp)
+  on('export', shareSettings)
   on('pack', exportApp)
   document.addEventListener('keydown', (e) => {
     if (byId<HTMLDialogElement>('sheet').open) return
@@ -992,6 +1023,13 @@ function bind() {
   })
 }
 async function start() {
+  // Resolve the linked world before mounting the room. A file always wins over its URL.
+  if (!embedded && location.hash === '#island-beacon') {
+    const { ir, spec } = await assembleAssets(parseWorldIR(island))
+    const opened = openHabitat(spec)
+    domain = worlds.length
+    worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
+  }
   bind()
   refresh()
   stage = await mountHabitat(canvas, {

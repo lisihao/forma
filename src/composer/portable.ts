@@ -78,9 +78,9 @@ export function packageHabitat(
   runtimeHtml: string,
   resources: Readonly<Record<string, Uint8Array>>,
 ) {
-  const { session, skin } = openHabitat(value)
+  const { session, skin, worldIR } = openHabitat(value)
   if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
-  return embed(saveHabitat(session, skin), runtimeHtml, habitatResourcePaths(), resources)
+  return embed(saveHabitat(session, skin, { worldIR }), runtimeHtml, habitatResourcePaths(), resources)
 }
 type ResourceFile = { resource: string; file: Blob }
 async function collectResources(paths: readonly string[], asset?: ResourceFile) {

@@ -147,7 +147,7 @@ async function run(device, offline, exercise) {
 async function frontDoor(p, mobile) {
   await p.goto(site.url, { waitUntil: 'networkidle' })
   assert.match(await p.title(), /Forma/)
-  const entries = await p.locator('.entry-grid a').evaluateAll((links) =>
+  const entries = await p.locator('.pathways a[href*="habitat.html"]').evaluateAll((links) =>
     links.map((link) => {
       const { x, y, right, bottom } = link.getBoundingClientRect()
       return {
@@ -156,15 +156,18 @@ async function frontDoor(p, mobile) {
         y,
         right,
         bottom,
-        fits: x >= 0 && y >= 0 && right <= innerWidth && bottom <= innerHeight,
+        fits: x >= 0 && y >= 0 && right <= innerWidth && bottom > y,
       }
     }),
   )
   assert.deepEqual(
     entries.map((e) => e.path),
-    ['', '#tour', '#shape', '#plugins'].map((h) => '/forma/habitat.html' + h),
+    ['#island-beacon', '#jiangnan', '#world', '#assets'].map((h) => '/forma/habitat.html' + h),
   )
   assert.ok(entries.every((e) => e.fits))
+  assert.ok(
+    await p.locator('.primary-action').evaluate((a) => a.getBoundingClientRect().bottom <= innerHeight),
+  )
   assert.ok(
     await p.evaluate(
       () =>
@@ -177,7 +180,9 @@ async function frontDoor(p, mobile) {
   const idleRequests = (await p.evaluate(() => window.frameRequests)) - frames
   assert.equal(idleRequests, 0)
   if (!mobile) await capture(p, 'pages-home')
-  const pages = await p.locator('.more-links a').evaluateAll((links) => links.map((a) => a.href))
+  const pages = await p
+    .locator('.more-links a:not([href*="#"])')
+    .evaluateAll((links) => links.map((a) => a.href))
   assert.ok(pages.includes(site.url + 'studio.html') && pages.includes(site.url + 'field.html'))
   for (const url of [...pages, site.url + 'scale.html']) {
     await p.goto(url, { waitUntil: 'networkidle' })
@@ -192,12 +197,12 @@ async function frontDoor(p, mobile) {
     }
   }
   for (const [hash, selector] of [
-    ['', '#loading[hidden]'],
+    ['#jiangnan', '#loading[hidden]'],
     ['#shape', '#shape-source'],
     ['#plugins', '#plugin-list:not([hidden])'],
   ]) {
     await p.goto(site.url)
-    await p.locator('.entry-grid a[href$="habitat.html' + hash + '"]').click()
+    await p.locator('a[href$="habitat.html' + hash + '"]').click()
     await p.waitForSelector(selector, { state: 'attached' })
     assert.equal(p.url(), site.url + 'habitat.html' + hash)
   }
@@ -205,7 +210,7 @@ async function frontDoor(p, mobile) {
 }
 async function play(p) {
   await p.goto(site.url)
-  await p.click('.entry-grid a[href$="#tour"]')
+  await p.click('.more-links a[href$="#tour"]')
   await p.waitForSelector('body[data-tour=playing]')
   const start = Date.now()
   for (const cue of ['enter', 'proof', 'doors', 'mix', 'sprint', 'end'])
@@ -220,7 +225,8 @@ async function play(p) {
 async function save(p, path) {
   await p.waitForSelector('#estimate[data-bytes]', { state: 'attached' })
   const estimate = Number(await p.getAttribute('#estimate', 'data-bytes'))
-  const [download] = await Promise.all([p.waitForEvent('download'), p.click('#export')])
+  await p.click('#export')
+  const [download] = await Promise.all([p.waitForEvent('download'), p.click('#share-download')])
   await download.saveAs(path)
   const bytes = await readFile(path)
   assert.equal(bytes.length, estimate)

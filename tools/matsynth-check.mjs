@@ -220,7 +220,8 @@ async function run(mode, device, exercise, filename = app) {
 }
 
 async function verifyPacked(p) {
-  const [download] = await Promise.all([p.waitForEvent('download'), p.click('#export')])
+  await p.click('#export')
+  const [download] = await Promise.all([p.waitForEvent('download'), p.click('#share-download')])
   await download.saveAs(path(app))
   const packed = await readFile(path(app))
   const text = packed.toString('utf8')

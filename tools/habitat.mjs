@@ -47,13 +47,13 @@ const usage =
   'node tools/habitat.mjs check-plugin <dir>\n' +
   'node tools/habitat.mjs capabilities [--json]\n' +
   'node tools/habitat.mjs install sculta'
-async function pack(sdk, session, skin) {
+async function pack(sdk, { session, skin, worldIR }) {
   const load = (p, encoding) => readFile(new URL('../dist/' + p, import.meta.url), encoding)
   const assets = await Promise.all(
     sdk.habitatResourcePaths().map(async (path) => [path, await load(path.slice(1))]),
   )
   return sdk.packageHabitat(
-    sdk.saveHabitat(session, skin),
+    sdk.saveHabitat(session, skin, { worldIR }),
     await load('forma-habitat-runtime.html', 'utf8'),
     Object.fromEntries(assets),
   )
@@ -125,7 +125,12 @@ async function run([cmd, source, arg, ...extra]) {
       protocol: 'forma.habitat/1',
       usage,
       commands,
-      inputs: ['HabitatSpec', 'forma.habitat/1', 'CSV, TSV or Markdown file'],
+      inputs: [
+        'HabitatSpec',
+        'forma.habitat/1',
+        'forma.world.v1 (assets and widgets)',
+        'CSV, TSV or Markdown file',
+      ],
       examples: [
         'hello-world',
         'personal-study',
@@ -142,21 +147,27 @@ async function run([cmd, source, arg, ...extra]) {
     }
   }
   async function read() {
-    return sdk.openHabitat(await input(source, sdk))
+    const data = await input(source, sdk)
+    if (data?.version !== 'forma.world.v1') return sdk.openHabitat(data)
+    const store = sdk.githubStore(async (path) =>
+      JSON.parse(await readFile(new URL('../dist' + path, import.meta.url), 'utf8')),
+    )
+    const { ir, spec } = await sdk.assembleAssets(sdk.parseWorldIR(data), new sdk.AssetHub([store]))
+    return { ...sdk.openHabitat(spec), worldIR: ir }
   }
   const start = performance.now()
-  const { session, skin } = await read()
+  const opened = await read()
+  const { session, skin } = opened
   if (cmd === 'serve') {
     // Validate all resources before advertising the address. Reload source on refresh.
-    await pack(sdk, session, skin)
+    await pack(sdk, opened)
     const server = createServer(async (req, res) => {
       if (req.method !== 'GET' || req.url?.split('?')[0] !== '/') {
         res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found')
         return
       }
       try {
-        const current = await read()
-        const html = await pack(sdk, current.session, current.skin)
+        const html = await pack(sdk, await read())
         res
           .writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
           .end(html)
@@ -177,7 +188,8 @@ async function run([cmd, source, arg, ...extra]) {
   if (cmd === 'compile') return sdk.compileHabitat(v.spec)
   if (cmd === 'switch-skin') {
     if (!sdk.describeHabitat().skins.includes(arg)) throw Error('未知皮肤')
-    return sdk.saveHabitat(session, arg)
+    if (opened.worldIR) opened.worldIR.world.skin = arg === 'modern-studio' ? 'modern-atelier' : arg
+    return sdk.saveHabitat(session, arg, { worldIR: opened.worldIR })
   }
   if (cmd === 'diff-futures') return new sdk.FutureBranchController(session).inspect()
   if (cmd === 'inspect')
@@ -194,7 +206,7 @@ async function run([cmd, source, arg, ...extra]) {
       tokens: { input: 0, output: 0 },
       ms: performance.now() - start,
     }
-  return pack(sdk, session, skin)
+  return pack(sdk, opened)
 }
 try {
   const result = await run(process.argv.slice(2))

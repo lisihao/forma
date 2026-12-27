@@ -1274,3 +1274,33 @@ dialog::backdrop {
     padding-inline: 8px;
   }
 }
+.share-option {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  cursor: pointer;
+  align-items: start;
+}
+.share-option input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0;
+}
+.share-option strong,
+.share-option span span {
+  display: block;
+}
+.share-option strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.share-option span span {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.share-option:has(input:disabled) {
+  cursor: default;
+}
+#share-download {
+  min-height: 44px;
+}

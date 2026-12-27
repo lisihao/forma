@@ -224,6 +224,7 @@ async function prepareLaw(p, useModel = false) {
 async function save(p, name) {
   const downloaded = p.waitForEvent('download', { timeout: 20000 })
   await click(p, 'export')
+  await click(p, 'share-download')
   const file = resolve(out, name + '.html')
   await (await downloaded).saveAs(file)
   return file

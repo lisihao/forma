@@ -4,47 +4,123 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#e8ebe5" />
-    <meta name="description" content="进入 Forma 的活体 3D 空间，体验互动剧场、空间赋形与插件。" />
+    <meta
+      name="description"
+      content="在 Forma 里打开一个世界，改规则与物件，再分享能离线运行的单文件 HTML。"
+    />
     <link rel="icon" type="image/svg+xml" href="./forma.svg" />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="./llms.txt"
+      title="For AI agents: contribute to Forma"
+    />
     <link rel="stylesheet" href="./src/entry/entry.css" />
-    <title>Forma：把账单搬上书桌</title>
+    <title>Forma：把想法变成可以运行的世界</title>
   </head>
   <body>
     <header class="topbar wrap">
       <a class="brand" href="./" aria-label="Forma 首页"
-        ><img src="./forma.svg" alt="" width="28" height="28" /> <span>Forma</span></a
+        ><img src="./forma.svg" alt="" width="28" height="28" /><span>Forma</span></a
       >
-      <nav class="entry-nav" aria-label="创作与探索">
-        <a class="navlink" href="./habitat.html#forge">Sculta 造物</a>
-        <button type="button" id="agent-setup">复制 AI 装配指令</button>
-        <a class="navlink" href="#more">更多空间</a>
+      <nav class="entry-nav" aria-label="首页导航">
+        <a href="#play">玩一玩</a><a href="#create">创造</a><a href="#build">共建</a
+        ><a href="#more">更多空间</a>
       </nav>
+      <a class="nav-action" href="https://github.com/lisihao/forma"
+        >GitHub <span aria-hidden="true">↗</span></a
+      >
     </header>
-    <main class="wrap">
-      <textarea id="setup-prompt" readonly hidden aria-label="给 AI 的装配指令"></textarea>
-      <section class="opening" aria-labelledby="headline">
+    <main>
+      <section class="opening wrap" aria-labelledby="headline">
         <div class="intro">
-          <h1 id="headline">把账单搬上<br />书桌。</h1>
-          <p class="lead"><span>移动木牌试算预算，</span><span>点一本书完成待办。</span></p>
+          <h1 id="headline">把你的想法，变成<br />一个可以运行的世界。</h1>
+          <p>
+            <span class="lead" lang="en">Build worlds. Run software. Make them yours.</span>
+            <span class="description"
+              >零安装，打开就能改规则、换物件。导出单文件 HTML，朋友断网也能接着改。</span
+            >
+          </p>
+          <a class="primary-action" href="./habitat.html#island-beacon"
+            >进入山海茶会
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
+              <path d="M4 2 16 9 4 16Z" fill="currentColor" /></svg
+          ></a>
         </div>
-        <div class="visual">
-          <img src="./entry/habitat.webp" alt="Forma 活体空间中的木桌、天平与窗前树影" />
-        </div>
+        <a class="visual" href="./habitat.html#island-beacon" aria-label="试玩山海茶会与跨世界航标灯">
+          <img
+            src="./docs/habitat/ecs-world/coastal-valley.webp"
+            alt="Forma 世界中的海岸山谷，群山、海面与岛屿在阳光下延伸"
+          />
+        </a>
       </section>
-      <nav class="entry-grid" aria-label="开始探索">
-        <a class="entry first" href="./habitat.html"><span>活体 3D 空间演示</span></a>
-        <a class="entry" href="./habitat.html#tour"
-          ><span>90 秒<wbr /><span class="no-break">全景互动剧场</span></span></a
-        >
-        <a class="entry" href="./habitat.html#shape"><span>截图与表格赋形</span></a>
-        <a class="entry" href="./habitat.html#plugins"><span>插件体系</span></a>
-      </nav>
-      <section class="more" id="more" aria-labelledby="more-title">
+      <section class="pathways wrap" aria-label="探索 Forma 的三种方式">
+        <article class="pathway" id="play">
+          <h2>Play <span>· 玩一玩</span></h2>
+          <p>点茶壶斟茶。第五杯满，航标灯就亮了。</p>
+          <div class="path-links">
+            <a href="./habitat.html#island-beacon"
+              ><span>山海茶会 + 跨世界航标灯</span><span aria-hidden="true">↗</span></a
+            >
+            <a href="./habitat.html#jiangnan"
+              ><span>江南雨季活体空间</span><span aria-hidden="true">↗</span></a
+            >
+          </div>
+        </article>
+        <article class="pathway" id="create">
+          <h2>Create <span>· 创造</span></h2>
+          <p>试着改一条规则，让第二杯点亮灯罩。</p>
+          <div class="path-links">
+            <a href="./habitat.html#world"
+              ><span>一句话建世界 / World IR 蓝图</span><span aria-hidden="true">↗</span></a
+            >
+            <a href="./habitat.html#assets"><span>活体资产库</span><span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+        <article class="pathway" id="build">
+          <h2>Build <span>· 共建</span></h2>
+          <p>让 AI 读懂项目，一起贡献第一件作品。</p>
+          <div class="path-links">
+            <button type="button" id="contribute-copy">
+              <span aria-live="polite">复制 AI 共建指令</span
+              ><svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+              >
+                <rect x="8" y="8" width="13" height="13" rx="2" />
+                <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" />
+              </svg>
+            </button>
+            <div class="guides">
+              <a href="./llms.txt">llms.txt</a>
+              <a href="./docs/contribute.md">10 分钟贡献指南</a>
+              <a href="./docs/plugins.md">插件文档</a>
+            </div>
+          </div>
+          <textarea id="contribute-prompt" readonly hidden aria-label="AI 共建指令"></textarea>
+        </article>
+      </section>
+      <section class="more wrap" id="more" aria-labelledby="more-title">
         <div class="more-heading">
-          <h2 id="more-title">继续探索</h2>
-          <p>从客厅试摆到货物配载，打开更多演示。</p>
+          <h2 id="more-title">更多空间</h2>
+          <p>试试布置客厅，或用截图搭一间书房。</p>
+          <button type="button" id="agent-setup">复制 AI 装配指令</button
+          ><textarea id="setup-prompt" readonly hidden aria-label="给 AI 的装配指令"></textarea>
         </div>
         <div class="more-links">
+          <a href="./habitat.html#tour"
+            ><span>90 秒互动剧场</span><small>看书房变换，在任意一幕接管</small></a
+          >
+          <a href="./habitat.html#shape"
+            ><span>截图与表格赋形</span><small>把图片和数据放进空间</small></a
+          >
+          <a href="./habitat.html#forge"><span>Sculta 造物</span><small>从几何源码到桌上物件</small></a>
+          <a href="./habitat.html#plugins"><span>插件体系</span><small>开关场景、镜头和控件</small></a>
           <a href="./table.html"><span>旧物店</span><small>拿起、摆放与制定规则</small></a>
           <a href="./home.html"><span>客厅试摆</span><small>摆放沙发，邀请导购试坐</small></a>
           <a href="./studio.html"><span>空间创作台</span><small>用一句需求生成三维应用</small></a>
@@ -56,7 +132,14 @@
         </div>
       </section>
     </main>
-    <footer class="wrap footer"><span>Forma</span><span>用空间表达想法。</span></footer>
+    <footer class="wrap footer">
+      <span>Forma</span>
+      <p>
+        Forma 自有代码采用
+        <a href="https://github.com/lisihao/forma/blob/main/LICENSE">MITNC-1.0</a
+        >，仅授权非排除主体。使用前请阅读许可原文。
+      </p>
+    </footer>
     <script type="module" src="./src/entry/setup.ts"></script>
   </body>
 </html>

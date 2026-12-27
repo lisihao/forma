@@ -1,14 +1,20 @@
 import { Check, Download, Plus, Search } from 'lucide'
 import { schema as forgeWidget } from '../../plugins/forge-sculta/artifact'
 import { createPreview } from '../../plugins/forge-sculta/preview'
-import { businessMetrics, objectRule, verifyRule, type ObjectRule } from '../composer/behavior'
+import {
+  businessMetrics,
+  comparisonFields,
+  objectRule,
+  verifyRule,
+  type ObjectRule,
+} from '../composer/behavior'
 import { readHabitat, ruleDomains, type HabitatView } from '../composer/habitat'
 import { editHabitat } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
 import { button, byId, close, download, el, feedback, icon, message, sheet } from '../studio/controls'
 import { assetLoader, assetWidget, localEntry, placeAsset, type LoadedAsset } from './objects'
-import { assetPackage, assets, previewImage, type AssetEntry } from './store'
+import { assetPackage, assets, embeddedAsset, previewImage, type AssetEntry } from './store'
 
 const types = { all: '全部', object: '物件', world: '世界', actor: '角色', material: '材质' }
 const effects = { glow: '亮灯', lift: '升起', tilt: '倾斜', spin: '转向' }
@@ -85,16 +91,13 @@ function binding(view: HabitatView, entry: AssetEntry, install: HTMLButtonElemen
   if (base.actions.length === 1) action.value = base.actions[0]
   function read(): ObjectRule {
     const when = (choice.value || custom.value).trim()
-    const match = /^([a-zA-Z]\w*)\s*(>=|<=|==|>|<)\s*(-?(?:\d+(?:\.\d*)?|\.\d+))$/.exec(when)
-    if (!match) throw Error('请用一个状态和数值比较，例如 cup5_level >= 1')
-    const [, metric, op, value] = match
+    const fields = comparisonFields(when)
+    if (!fields) throw Error('请用一个状态和数值比较，例如 cup5_level >= 1')
     const changed =
       when !== base!.when || action.value !== (base!.actions.length === 1 ? base!.actions[0] : '')
     return objectRule.parse({
       ...base,
-      metric,
-      op,
-      threshold: Number(value),
+      ...fields,
       when,
       actions: action.value ? [action.value] : base!.actions,
       message: changed ? '' : base!.message,
@@ -352,14 +355,19 @@ export function openAssetHub(current: () => StudioSession, installed: (entry: As
       )
     item.selectedIndex = objects.length - 1
     const save = button(
-      '注册到我的资产库',
+      '注册到我的本地资产库',
       async () => {
         const w = objects[item.selectedIndex]
         checkBase()
         save.disabled = true
         try {
           const previous = job
-          const original = w.asset && !offline ? await assets.resolve(w.asset) : undefined
+          const original = w.asset
+            ? (embeddedAsset(w.asset) ??
+              (w.asset.startsWith('asset://local/') || !offline
+                ? await assets.resolve(w.asset)
+                : undefined))
+            : undefined
           checkBase()
           const entry = localEntry(view.spec, w.id, original)
           await local.register!(entry)

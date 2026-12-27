@@ -18,6 +18,7 @@ const mimes = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
   '.mesh': 'application/octet-stream',
   '.jpg': 'image/jpeg',
   '.png': 'image/png',

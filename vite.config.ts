@@ -54,6 +54,8 @@ export default defineConfig({
       configureServer: connect,
       configurePreviewServer: connect,
       async generateBundle() {
+        for (const fileName of ['docs/contribute.md', 'docs/plugins.md'])
+          this.emitFile({ type: 'asset', fileName, source: readFileSync(fileName) })
         this.emitFile({ type: 'asset', fileName: 'forma-runtime.html', source: await playerTemplate() })
         this.emitFile({
           type: 'asset',
