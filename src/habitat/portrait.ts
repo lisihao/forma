@@ -20,9 +20,15 @@ export function portraitCamera(camera: THREE.PerspectiveCamera) {
     const { x, z, yaw } = view.guide.pose
     const face = framing === 'face',
       full = framing === 'full'
-    const center = new THREE.Vector3(x, face ? 1.55 : full ? 0.849 : 1.297, z)
+    const stylized = view.spec.character.actor === 'anime-code'
+    const high = view.spec.character.actor === 'vrm'
+    const center = new THREE.Vector3(
+      x,
+      face ? (stylized ? 1.55 : high ? 1.607 : 1.574) : full ? 0.875 : 1.334,
+      z,
+    )
     const theta = Math.PI - yaw + angle
-    const distance = face ? 0.89 : full ? 4.98 : 2.19
+    const distance = face ? (stylized ? 0.89 : 1.01) : full ? 5.165 : 2.32
     camera.fov = 21
     camera.zoom = zoom * Math.min(1, camera.aspect / (full ? 0.42 : 0.92))
     camera.position

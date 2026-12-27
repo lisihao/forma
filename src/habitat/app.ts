@@ -235,7 +235,12 @@ const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
 // The declaration holds the actor id. File bytes stay outside the transaction
 // log and only replace that actor's allowlisted resource on explicit export.
 type LocalActor = { id: string; resource: string; file: File; sizeDelta: number }
-const actorFiles = new WeakMap<StudioSession, LocalActor>()
+const actorFiles = new WeakMap<StudioSession, Map<string, LocalActor>>()
+function rememberFile(session: StudioSession, asset: LocalActor) {
+  const files = actorFiles.get(session) ?? new Map<string, LocalActor>()
+  files.set(asset.id, asset)
+  actorFiles.set(session, files)
+}
 // Only a compilation changes the source. Bookmark both ends with the
 // Studio timeline identities restored by undo/redo, even if world ids match.
 type Creation = { worldIR?: WorldIR; skin: string; actor?: LocalActor }
@@ -261,7 +266,7 @@ function buildWorld() {
     const actor = previous.actor?.id === result.spec.character.actor ? previous.actor : undefined
     creations.set(before, previous)
     creations.set(session.clockIdentity, { worldIR: result.ir, skin, actor })
-    if (actor) actorFiles.set(session, actor)
+    if (actor) rememberFile(session, actor)
     else actorFiles.delete(session)
     if (inspector.open()) btn('hide').click()
     if (!replace) domain = worlds.length
@@ -283,7 +288,7 @@ function stepHistory(step: 'undo' | 'redo') {
   const tasks = view.spec.tasks
   const checkpoint = creations.get(session.clockIdentity)
   if (checkpoint) {
-    if (checkpoint.actor) actorFiles.set(session, checkpoint.actor)
+    if (checkpoint.actor) rememberFile(session, checkpoint.actor)
     else actorFiles.delete(session)
     world().worldIR = checkpoint.worldIR
     world().skin = checkpoint.skin
@@ -295,8 +300,7 @@ function stepHistory(step: 'undo' | 'redo') {
 }
 let choosing: AbortController | undefined
 function activeFile() {
-  const asset = actorFiles.get(world().session)
-  return asset?.id === view.spec.character.actor ? asset : undefined
+  return actorFiles.get(world().session)?.get(view.spec.character.actor ?? 'lin')
 }
 async function useActor(id: string, file?: File | null) {
   choosing?.abort()
@@ -340,8 +344,8 @@ async function useActor(id: string, file?: File | null) {
       else s.character.actor = id
     })
   }
-  if (next) actorFiles.set(session, next)
-  if (file === null) actorFiles.delete(session)
+  if (next) rememberFile(session, next)
+  if (file === null) actorFiles.get(session)?.delete(id)
   mode = 'space'
   refresh()
 }
@@ -715,7 +719,15 @@ function refresh(adopted?: number) {
     inventory.render(view, skin, ready && !future, activeFile()?.file.name)
     estimateExport()
   } else inventory.clear()
-  if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
+  if (
+    previous &&
+    !view.projects &&
+    !stage?.physics() &&
+    !future &&
+    line !== previous.line &&
+    mode === 'space'
+  )
+    stage?.speak()
 }
 function showMode(next: typeof mode) {
   companion.close()
@@ -1086,7 +1098,7 @@ function bind() {
         // Keep all built-in sessions and their undo stacks independent. The
         // imported session starts as a fork, with one undo back to its source.
         const source = activeFile()
-        if (source) actorFiles.set(next, source)
+        if (source) rememberFile(next, source)
         worlds.push({ ...world(), session: next })
         domain = worlds.length - 1
       }
@@ -1214,6 +1226,9 @@ async function start() {
     editingParts: parts.active,
     part: parts.pick,
     signal: () => board.signal(view),
+    attend: (id) => {
+      if (!future && view.projects && id !== board.selected()) board.attend(view, id)
+    },
     widget: widgetAction,
     owner: (pane) =>
       pane === undefined ? current() : (future?.fork.branches[pane].session ?? current()),

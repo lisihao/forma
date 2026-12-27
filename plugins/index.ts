@@ -9,6 +9,7 @@ import openAICompat from './model-openai-compat'
 import screenshot from './importer-screenshot'
 import vrm from './actor-vrm'
 import anime from './actor-anime-code'
+import turntable from './actor-turntable'
 import physicsDynamics from './physics-dynamics'
 
 export default [
@@ -21,5 +22,6 @@ export default [
   screenshot,
   vrm,
   anime,
+  turntable,
   physicsDynamics,
 ]

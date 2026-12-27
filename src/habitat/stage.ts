@@ -32,6 +32,7 @@ type Hooks = {
   editingParts: () => boolean
   part: (id: string, name: string) => void
   signal: () => void
+  attend: (id: string) => void
   widget: (id: string, action: string, pane?: number) => boolean
   owner: (pane?: number) => object
   error: (text: string) => void
@@ -264,11 +265,20 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const tree = createPersimmonTree(17, assets.bark)
   const daylight = { center: new V(), radius: 2 }
   let actor: Mount<ActorInstance> | undefined, actorId: string | undefined, actorFile: File | undefined
+  let indicated: string | undefined
   const performanceState = presence(
     () => performance.now() / 1000,
     (id, part) => widgets[0].target(id, part),
     (cue) => {
       actorUntil = 0
+      if (indicated && !hooks.editingParts()) widgets[0].inspectParts(indicated, false)
+      indicated = undefined
+      if (cue?.intent === 'point' && cue.targetId && !hooks.editingParts()) {
+        if (cue.partName) {
+          indicated = cue.targetId
+          widgets[0].inspectParts(indicated, false, cue.partName)
+        } else if (single?.view.spec.board?.cups.includes(cue.targetId)) hooks.attend(cue.targetId)
+      }
       actor?.call('perform', (a) => a.perform?.(cue))
     },
     () => stage.request(),

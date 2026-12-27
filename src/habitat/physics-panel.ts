@@ -134,6 +134,7 @@ export function physicsPanel(
       }
       throw error
     }
+    host.cue(null)
     feedback('')
     refresh()
     host.playPhysics(motion)

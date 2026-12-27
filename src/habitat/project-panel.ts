@@ -19,7 +19,14 @@ export function projectPanel(
   let owner: StudioSession | undefined
   let listOpen = false
 
+  function attend(view: HabitatView, id: string) {
+    selected = id
+    listOpen = false
+    stage()?.focusProject(id)
+    render(view, true)
+  }
   function focus(id?: string) {
+    if (selected !== id) stage()?.cue(null)
     selected = id
     listOpen = false
     stage()?.focusProject(id)
@@ -29,7 +36,7 @@ export function projectPanel(
     const risks = view.projects?.filter((p) => p.atRisk.length)
     if (!risks?.length) return feedback('当前没有风险项目。', false, 1800)
     const project = risks[(risks.findIndex((p) => p.id === selected) + 1) % risks.length]
-    focus(project.id)
+    attend(view, project.id)
     stage()?.cue(riskCue('risk', project))
   }
   function follow(view: HabitatView, id: string) {
@@ -94,6 +101,7 @@ export function projectPanel(
         risk.classList.toggle('hot', !!task.risk)
         risk.onchange = () => {
           try {
+            stage()?.cue(null)
             editHabitat(current(), (draft) => {
               const t = draft.tasks.find((t) => t.id === task.id)!
               if (risk.value === 'late' || risk.value === 'blocked') t.risk = risk.value
@@ -177,5 +185,5 @@ export function projectPanel(
     }
     panel.append(list)
   }
-  return { render, focus, signal, follow, selected: () => selected }
+  return { render, focus, attend, signal, follow, selected: () => selected }
 }

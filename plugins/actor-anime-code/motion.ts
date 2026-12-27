@@ -51,6 +51,14 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     seam = spring()
   let previous = 0
   let pointed = 0
+  const capture = () => ({
+    bones: rig.g.joints.map((j) => j.bone.quaternion.clone()),
+    gaze: gaze.value.clone(),
+    brow: brow.value.clone(),
+    lips: lips.value.clone(),
+    pointed,
+  })
+  let from: ReturnType<typeof capture> | undefined
   const eyePosition = () => head.bone.localToWorld(new V(0, 7, 7))
   function pose(now: number) {
     const cue = activePerformance(current, now)
@@ -62,9 +70,9 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     const object = cue?.target?.()
     const target = object && [object.x, object.y, object.z].every(Number.isFinite) ? object : undefined
     const angles = targetAngles(root, () => target, eyePosition())
-    const glance = easeIn(0, 0.19, time) * easeIn(0.14, 0.61, left)
-    const turn = easeIn(0.023, 0.54, time) * easeIn(0.155, 0.76, left)
-    const lean = easeIn(0.08, 0.71, time) * easeIn(0.15, 0.83, left)
+    const glance = (from ? 1 : easeIn(0, 0.19, time)) * easeIn(0.14, 0.61, left)
+    const turn = (from ? 1 : easeIn(0.023, 0.54, time)) * easeIn(0.155, 0.76, left)
+    const lean = (from ? 1 : easeIn(0.08, 0.71, time)) * easeIn(0.15, 0.83, left)
     const nod = cue?.mood === 'happy' ? Math.sin(time * 7.2) * Math.exp(-1.18 * time) * 0.21 : 0
     const yaw = angles?.yaw ?? 0,
       pitch = angles?.pitch ?? 0
@@ -120,12 +128,24 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     const cloth = skirt(driving, dt)
     const hem = seam(cloth, dt)
     const release = easeIn(0, 0.19, left)
-    hair.bone.rotation.set(-0.022 * lift, 0.37 * yaw * turn, (swing - driving) * release)
+    hair.bone.rotation.set(-0.018 * lift, 0.125 * yaw * turn, (swing - driving) * release)
     ends.bone.rotation.z = 1.4 * (end - driving) * release
     drape.bone.rotation.y = cloth * release
     train.bone.rotation.z = (hem - driving) * release
+    if (from) {
+      // Follow a moving vessel straight from the last point. Only the held
+      // transforms survive this short blend, never the old target resolver.
+      const mix = 1 - easeIn(0, 0.355, time)
+      for (const { id, bone } of rig.g.joints) bone.quaternion.slerp(from.bones[id], mix)
+      gaze.value.lerp(from.gaze, 1 - easeIn(0, 0.13, time))
+      brow.value.lerp(from.brow, mix)
+      lips.value.lerp(from.lips, mix)
+      pointed = THREE.MathUtils.lerp(pointed, from.pointed, mix)
+      if (mix === 0 || !cue) from = undefined
+    }
   }
   function perform(cue: ActorPerformance | null) {
+    from = cue && activePerformance(current, cue.startedAt) ? capture() : undefined
     current = cue
     if (!cue) pose(0)
   }
