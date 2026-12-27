@@ -7,6 +7,10 @@ This guide is for people and coding agents covered by [MITNC-1.0](https://github
 - [Play](https://lisihao.github.io/forma/) · [Tea and beacon](./habitat.html#island-beacon) · [World editor](./habitat.html#world) · [Asset Hub](./habitat.html#assets)
 - [Ten-minute guide and 25-line example](https://lisihao.github.io/forma/docs/contribute.md) · [Repository](https://github.com/lisihao/forma) · [Plugin guide](https://github.com/lisihao/forma/blob/main/docs/plugins.md)
 
+## Help someone start
+
+If they already have an idea, pick the smallest action that will make it visible. For a newcomer, open the tea world, offer to move the trigger from cup five to cup two, and let them try the result. A shared HTML with World IR needs only a browser. Explain what will leave the device before using a remote model or publishing a contribution.
+
 ## How a world runs
 
 - World IR (`forma.world.v1`) declares world, domain, laws and objects. `src/world-ir/ir.ts` validates the data. `compiler.ts` assembles assets, widgets and Sculta designs into a HabitatSpec.
@@ -24,5 +28,5 @@ This guide is for people and coding agents covered by [MITNC-1.0](https://github
 ## Work from the repository root
 
 - Use Node.js >= 22.14. Run `npm ci` on a fresh checkout, then `npm run dev`.
-- Compile the example with `npm run world -- compile examples/habitat/island-beacon.world.json --out island.json`. Its prebuilt assets require no AI or native Sculta. New geometry needs the [local toolchain](https://github.com/lisihao/forma/blob/main/docs/agent-setup.md).
+- Compile the example with `npm run world -- compile examples/habitat/island-beacon.world.json --out island.json`. After building, use `node tools/habitat.mjs pack examples/habitat/island-beacon.world.json > tea.html` to share the editable world. Its prebuilt assets require no AI or native Sculta. New geometry needs the [local toolchain](https://github.com/lisihao/forma/blob/main/docs/agent-setup.md).
 - Before a PR run `npm run check && npm test && npm run build`. Describe how to try the result and what you verified. Keep keys, personal data and local exports out of Git.

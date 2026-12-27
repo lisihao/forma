@@ -108,7 +108,12 @@ button {
   justify-content: center;
 }
 h1 {
+  text-wrap: balance;
   font-size: clamp(28px, 3.8vw, 58px);
+}
+.lead,
+.description {
+  display: block;
 }
 .lead {
   margin-top: 20px;
@@ -128,7 +133,8 @@ h1 {
   margin-top: 32px;
   color: var(--paper);
   background: var(--ink);
-  padding: 12px 22px;
+  padding: 12px 24px;
+  min-height: 52px;
   gap: 32px;
   font-weight: 600;
 }
@@ -137,9 +143,7 @@ h1 {
   color: var(--paper);
   text-decoration: none;
 }
-.primary-action span {
-  font-size: 20px;
-}
+
 .visual {
   position: relative;
   overflow: clip;
@@ -150,8 +154,8 @@ h1 {
   display: block;
   position: absolute;
   width: 100%;
-  height: 140%;
-  top: -21%;
+  height: 144%;
+  top: -20%;
   object-fit: cover;
   object-position: center;
 }
@@ -162,7 +166,7 @@ h1 {
 }
 .pathway {
   min-width: 0;
-  padding: 30px var(--pad) 34px;
+  padding: 32px var(--pad) 28px;
   scroll-margin-top: 20px;
 }
 .pathway h2 {
@@ -174,7 +178,7 @@ h1 {
   font-weight: 520;
 }
 .pathway p {
-  margin: 12px 0 18px;
+  margin: 12px 0 16px;
   color: var(--muted);
   text-wrap: pretty;
 }
@@ -193,7 +197,7 @@ h1 {
   font-weight: 520;
 }
 .guides a {
-  padding-block: 9px;
+  padding-block: 8px;
 }
 textarea {
   width: 100%;
@@ -262,7 +266,7 @@ textarea {
     min-height: 3.1em;
   }
   .guides {
-    column-gap: 14px;
+    column-gap: 16px;
     row-gap: 0;
   }
 }
@@ -286,7 +290,7 @@ textarea {
     height: clamp(222px, 62vw, 376px);
   }
   .pathway {
-    padding-block: 26px;
+    padding-block: 24px;
   }
   .pathway p {
     min-height: 0;
@@ -294,7 +298,7 @@ textarea {
   }
   .more {
     padding-block: 68px;
-    gap: 30px;
+    gap: 32px;
   }
   .footer {
     flex-direction: column;
@@ -307,10 +311,10 @@ textarea {
   }
   .brand {
     font-size: 22px;
-    gap: 6px;
+    gap: 8px;
   }
   .entry-nav {
-    gap: 14px;
+    gap: 16px;
     font-size: 14px;
   }
   .entry-nav a {
@@ -327,7 +331,7 @@ textarea {
     font-size: 16px;
   }
   .primary-action {
-    margin-top: 22px;
+    margin-top: 24px;
   }
   .guides {
     font-size: 15px;
@@ -354,11 +358,11 @@ textarea {
   .visual:hover img {
     transform: scale(1.04);
   }
-  .primary-action span,
+  .primary-action svg,
   .path-links [aria-hidden] {
     transition: transform 180ms ease-out;
   }
-  .primary-action:hover span {
+  .primary-action:hover svg {
     transform: translateX(4px);
   }
   .path-links a:hover span[aria-hidden] {
