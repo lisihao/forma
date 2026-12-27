@@ -295,7 +295,7 @@ async function run(mode) {
     )
     assert.deepEqual(
       new Set(start.plugins.flatMap((p) => p.extensions.map((e) => e.port))),
-      new Set(['widgets', 'worlds', 'models', 'lenses', 'actors', 'importers']),
+      new Set(['widgets', 'worlds', 'models', 'lenses', 'actors', 'importers', 'physics']),
     )
     if (mode === 'desktop-file') {
       await capture(p, 'night-atelier')

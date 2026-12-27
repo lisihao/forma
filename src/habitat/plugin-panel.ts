@@ -9,6 +9,7 @@ import type { StudioSession } from '../composer/studio'
 
 const names: Record<Port, string> = {
   worlds: '世界',
+  physics: '物理引擎',
   widgets: '空间控件',
   importers: '数据导入',
   models: '规划模型',

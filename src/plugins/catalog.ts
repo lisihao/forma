@@ -6,6 +6,7 @@ import { builtinImporters } from './builtin-importers'
 import { builtinLenses } from './builtin-lenses'
 import { builtinModels } from './builtin-models'
 import { plugins } from './runtime'
+import { builtinPhysics } from './builtin-physics'
 
 export { plugins }
 for (const plugin of [
@@ -15,6 +16,7 @@ for (const plugin of [
   ...builtinModels,
   desktopItems,
   lin,
+  builtinPhysics,
 ])
   plugins.install(plugin, { builtin: true })
 for (const plugin of extensions) plugins.install(plugin)

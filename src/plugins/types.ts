@@ -7,6 +7,12 @@ import type { EnvironmentFrame } from '../spatial/environment'
 import type { Rest } from '../spatial/desktop-items'
 import type { WorldCast } from '../spatial/world-figure'
 import type { FigureDaylight } from '../spatial/figure-daylight'
+import type {
+  LocalPhysicsProvider,
+  PhysicsProvider,
+  PhysicsObject,
+  PhysicsObservation,
+} from '../physics/types'
 
 export type PluginManifest = Readonly<{
   id: string
@@ -46,6 +52,7 @@ export type Instance<S> = Disposable & { update(state: S): void }
 export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   pick?(ray: THREE.Raycaster): string | undefined
   /** Optional presentation controls. Persistent changes still go through the host. */
+  articulate?(object: PhysicsObject, observation: PhysicsObservation): void
   parts?(): readonly string[]
   pickPart?(ray: THREE.Raycaster): { name: string; distance: number } | undefined
   inspectParts?(open: boolean, part?: string): void
@@ -193,6 +200,11 @@ export type ModelExtension = Extension & {
   settings?: readonly { key: string; title: string; secret?: boolean; placeholder?: string }[]
   plan(prompt: string, context: ModelContext): unknown | Promise<unknown>
 }
+export type PhysicsExtension = Extension &
+  (
+    | { tier?: 'kinematic' | 'browser-rigid'; create(): LocalPhysicsProvider }
+    | { tier: 'simulation-bridge'; create(): PhysicsProvider }
+  )
 export type Extensions = {
   widgets: WidgetExtension
   worlds: WorldExtension
@@ -200,6 +212,7 @@ export type Extensions = {
   importers: ImporterExtension
   models: ModelExtension
   lenses: LensExtension
+  physics: PhysicsExtension
 }
 export type Port = keyof Extensions
 export type PluginHost = {

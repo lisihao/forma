@@ -1,0 +1,7 @@
+{
+  "id": "physics-dynamics",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "title": "轻量动力学",
+  "description": "Deterministic constrained spring and gravity solver."
+}

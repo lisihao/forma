@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { z } from 'zod'
+import { createKinematic } from '../src/physics/kinematic'
 import { PluginRegistry } from '../src/plugins/registry'
 import type { FormaPlugin, PluginHost } from '../src/plugins/types'
 
@@ -238,4 +239,50 @@ test('interactive ports reject non-callable reviews and undeclared local file sl
   assert.equal(registry.errors.length, 2)
   assert.deepEqual(registry.resources(), [])
   assert.deepEqual(registry.list(), [])
+})
+
+test('physics registrations validate, revoke and reuse the normal plugin lifecycle', () => {
+  const registry = new PluginRegistry()
+  const create = createKinematic
+  let revoke!: () => void
+  const definition = { id: 'kinematic', title: 'Kinematic', tier: 'kinematic' as const, create }
+  assert.equal(
+    registry.install(
+      plugin('physics', (host) => {
+        revoke = host.physics.register(definition).dispose
+      }),
+    ),
+    true,
+  )
+  assert.equal(registry.physics.get('kinematic')?.create, create)
+  assert.deepEqual(
+    registry.physics.list().map((entry) => entry.id),
+    ['kinematic'],
+  )
+  assert.equal(registry.disable('physics'), true)
+  assert.equal(registry.physics.get('kinematic'), undefined)
+  assert.equal(registry.knows('physics', 'kinematic'), true)
+  assert.equal(
+    registry.install(plugin('competitor', (host) => host.physics.register(definition).dispose)),
+    false,
+  )
+  assert.equal(registry.enable('physics'), true)
+  revoke()
+  revoke()
+  assert.equal(registry.physics.get('kinematic'), undefined)
+  assert.equal(
+    registry.install(plugin('competitor', (host) => host.physics.register(definition).dispose)),
+    true,
+  )
+  assert.equal(registry.uninstall('competitor'), true)
+  assert.equal(registry.uninstall('physics'), true)
+  assert.equal(
+    registry.install(
+      plugin('invalid-physics', (host) => {
+        host.physics.register({ id: 'bad', title: 'Bad', create: 42 as never })
+      }),
+    ),
+    false,
+  )
+  assert.deepEqual(registry.physics.list(), [])
 })
