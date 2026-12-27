@@ -1,4 +1,5 @@
 import { desk } from '../spatial/desk'
+import { interactionSnapshot, type SceneEntities } from './interaction'
 import { z } from 'zod'
 import { assertPlainData } from '../modeling/plain-data'
 import { compileExpression } from '../engine/expression'
@@ -37,6 +38,9 @@ const widget = z.strictObject({
   id,
   title: text(48).optional(),
   config: z.json().optional(),
+  // Share one immutable field (such as a packed mesh), never the whole
+  // configuration. Every instance keeps its own position and actions.
+  shared: z.strictObject({ from: id, field: id }).optional(),
 })
 export type WorldSkinId = z.infer<typeof skin>
 export const habitatSchema = z
@@ -93,6 +97,7 @@ export const habitatSchema = z
       .pick({ name: true, role: true, greeting: true, lines: true })
       .extend({ actor: actor.optional() }),
     widgets: z.array(widget).optional(),
+    ecs: interactionSnapshot.optional(),
     envBindings: environmentBindingsSchema,
     portals: z.array(z.strictObject({ title: text(32), ledgerId: id, included: z.boolean() })).max(2),
   })
@@ -103,7 +108,7 @@ export const habitatSchema = z
       try {
         if (keys.has(w.id)) throw Error('控件标识重复')
         keys.add(w.id)
-        widgetConfig(w)
+        widgetConfig(w, s.widgets)
       } catch (error) {
         ctx.addIssue({
           code: 'custom',
@@ -112,6 +117,8 @@ export const habitatSchema = z
         })
       }
     }
+    for (const row of s.ecs ?? [])
+      if (!keys.has(row.id.split('/')[0])) issue('找不到交互实体对应的控件 ' + row.id)
     const { measure, currency, monthlyIncome } = s.meta
     if (measure) {
       if (currency !== undefined || monthlyIncome !== undefined)
@@ -126,17 +133,39 @@ export const habitatSchema = z
       issue('请提供两个引用有效账目的未来，或留空')
   })
 export type WidgetSpec = z.infer<typeof widget>
-export function widgetConfig(w: WidgetSpec) {
+export function widgetConfig(w: WidgetSpec, widgets: readonly WidgetSpec[] = []) {
   const codec = plugins.widgetCodec(w.type)
   if (!codec) throw Error('未知控件 ' + w.type)
-  const config = codec.schema.parse(w.config === undefined ? {} : structuredClone(w.config))
+  const input = w.config === undefined ? {} : structuredClone(w.config)
+  if (w.shared) {
+    const { from, field } = w.shared
+    const source = widgets.find((item) => item.id === from)
+    const data = source?.config
+    if (
+      !source ||
+      source.shared ||
+      source.type !== w.type ||
+      !data ||
+      typeof data !== 'object' ||
+      Array.isArray(data) ||
+      !Object.hasOwn(data, field) ||
+      typeof data[field] !== 'string' ||
+      !input ||
+      typeof input !== 'object' ||
+      Array.isArray(input) ||
+      Object.hasOwn(input, field)
+    )
+      throw Error('共享字段需要引用同类控件的独立字符串资源')
+    input[field] = data[field]
+  }
+  const config = codec.schema.parse(input)
   assertPlainData(config)
   return config
 }
-function widgetStates(widgets: readonly WidgetSpec[] = []) {
+function widgetStates(widgets: readonly WidgetSpec[] = [], ecs: SceneEntities = []) {
   const states: NonNullable<SceneScript['definition']['states']> = {}
   for (const w of widgets) {
-    const config = widgetConfig(w)
+    const config = widgetConfig(w, widgets)
     for (const [key, read] of Object.entries(plugins.widgetCodec(w.type)!.bindings ?? {})) {
       const name = w.id + '_' + key
       if (name.length > 31 || Object.hasOwn(states, name)) throw Error('控件变量重名或过长 ' + name)
@@ -146,6 +175,13 @@ function widgetStates(widgets: readonly WidgetSpec[] = []) {
       // set-state command can smuggle a different value into the snapshot.
       states[name] = { value, min: value, max: value }
     }
+  }
+  for (const { id, container } of ecs) {
+    if (!container) continue
+    const name = id.replace('/', '_') + '_level'
+    if (Object.hasOwn(states, name)) throw Error('交互变量重名 ' + name)
+    const value = container.level
+    states[name] = { value, min: value, max: value }
   }
   return states
 }
@@ -187,7 +223,7 @@ export function parseHabitat(input: unknown): HabitatSpec {
     throw Error(['声明无效', a.path.join('.'), a.message].filter(Boolean).join(' · '))
   }
   const spec = result.data
-  assertEnvironmentBindings(spec.envBindings, Object.keys(widgetStates(spec.widgets)))
+  assertEnvironmentBindings(spec.envBindings, Object.keys(widgetStates(spec.widgets, spec.ecs)))
   for (const line of spec.character.lines)
     compileExpression(line.when, {
       total: units.total,
@@ -208,8 +244,8 @@ export function taskPlace(i: number, count = 4): [number, number] {
 /** A deterministic compiler. The table, desktop objects and offline player all consume
  * the same object identities, price in fen, completion field and absolute pose. */
 export function compileHabitat(input: unknown): SceneScript {
-  const { meta, ledger, tasks, character, envBindings, widgets } = parseHabitat(input)
-  const states = widgetStates(widgets)
+  const { meta, ledger, tasks, character, envBindings, widgets, ecs } = parseHabitat(input)
+  const states = widgetStates(widgets, ecs)
   const catalogue: SceneScript['definition']['catalogue'] = [],
     changes: SceneScript['changes'] = []
   function add(
@@ -406,7 +442,7 @@ export function readHabitat(app: ApplicationView) {
     try {
       const note: unknown = plugins.widgets.invoke(
         item.type,
-        (widget) => widget.guide?.(widgetConfig(item), { ...facts }),
+        (widget) => widget.guide?.(widgetConfig(item, spec.widgets), { ...facts }),
         'guide',
       )
       if (typeof note === 'string' && note.trim() && note.length <= 120) {
@@ -460,6 +496,7 @@ export function habitatSource(input: unknown) {
       block('tasks', s.tasks),
       struct('character', s.character),
       ...(s.widgets ? [block('widgets', s.widgets)] : []),
+      ...(s.ecs ? [block('ecs', s.ecs)] : []),
       block('envBindings', s.envBindings),
       block('portals', s.portals),
     ].join(',\n') +

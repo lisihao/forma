@@ -368,7 +368,7 @@ async function run(mode) {
     assert.deepEqual(reference.workspace, start.workspace)
     const bytes = Buffer.byteLength(JSON.stringify(reference.workspace))
     const skins = []
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < catalog.skins.length; i++) {
       await p.click('#skin')
       await ready(p)
       const switched = await state(p)
@@ -377,7 +377,7 @@ async function run(mode) {
       assert.equal(JSON.stringify(switched.archive), JSON.stringify(reference.archive))
       skins.push(switched.stage.skin)
     }
-    assert.deepEqual(skins, ['jiangnan-study', 'modern-studio', 'night-atelier'])
+    assert.deepEqual(skins, ['jiangnan-study', 'modern-studio', 'coastal-valley', 'night-atelier'])
     await p.click('#inspect')
     await p.click('#plugins')
     await ready(p)

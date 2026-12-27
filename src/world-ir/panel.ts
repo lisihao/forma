@@ -1,11 +1,12 @@
 import { ArrowRight, Check, Download, Timer, WandSparkles } from 'lucide'
 import cafe from '../../examples/habitat/midnight-cafe.world.json'
+import tea from '../../examples/habitat/tea-ceremony.world.json'
 import { readBounded } from '../../plugins/forge-sculta/artifact'
 import { hasLocalBackend } from '../site-url'
 import { plugins } from '../plugins/catalog'
 import { btn, button, byId, close, download, el, icon, message, sheet } from '../studio/controls'
 import type { StudioSession } from '../composer/studio'
-import { modelBill, reviewWorld, type ModelBill, type WorldResult } from './compiler'
+import { assemblePreset, modelBill, reviewWorld, type ModelBill, type WorldResult } from './compiler'
 import { parseWorldIR, type WorldIR } from './ir'
 import { field, providerFields } from './providers'
 
@@ -103,19 +104,39 @@ export function openWorldPanel(
     hasLocalBackend() &&
     !document.getElementById('portable') &&
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  const owner = current(),
+    revision = owner.revision
   if (!local) {
+    const status = el('p', '本机运行 npm run dev 可编译新蓝图。')
+    const demo = button('茶席倒水', async () => {
+      demo.disabled = true
+      status.textContent = '正在核对茶具模型…'
+      try {
+        const res = await fetch('./habitat/tea-models.json', { redirect: 'error' })
+        if (!res.ok) throw Error('无法读取预制茶具')
+        const packed: unknown = JSON.parse(
+          new TextDecoder().decode(await readBounded(res.body, 1_000_000)),
+        )
+        const result = await assemblePreset(parseWorldIR(tea), packed)
+        if (!dialog.open || !demo.isConnected || owner !== current() || revision !== owner.revision)
+          return
+        enter(result, false)
+        close()
+      } catch (error) {
+        status.textContent = message(error)
+        demo.disabled = false
+      }
+    })
+    demo.id = 'world-tea'
     sheet(
       '一句话建世界',
-      el(
-        'p',
-        '这座世界可以离线运行。创建新世界或重编译蓝图，请在 Forma 源码目录运行 npm run dev，打开本机的 habitat.html。',
-      ),
+      status,
+      ...(!document.getElementById('portable') && location.protocol !== 'file:' ? [demo] : []),
       button('下载示例蓝图', () => download('midnight-cafe.world', cafe), Download),
+      button('下载茶席蓝图', () => download('tea-ceremony.world', tea), Download),
     )
     return
   }
-  const owner = current(),
-    revision = owner.revision
   const lifetime = new AbortController(),
     { signal } = lifetime
   const root = el('div', undefined, 'world-builder')
@@ -146,6 +167,13 @@ export function openWorldPanel(
         render()
       }),
     )
+  const ceremony = button('茶席倒水', () => {
+    code.value = JSON.stringify(tea, null, 2)
+    return run('compile')
+  })
+  ceremony.id = 'world-tea'
+  ceremony.title = '一把壶、五只杯子，直接编译，0 Token'
+  examples.prepend(ceremony)
   const generate = button('生成并编译', () => run('generate'), WandSparkles, 'primary')
   generate.id = 'world-generate'
   const demo = button('直接编译示例', () => {
@@ -239,7 +267,7 @@ export function openWorldPanel(
     demo.hidden = examples.hidden = editing
     note.textContent = editing
       ? '追问会把当前蓝图发给所选模型。仅改 JSON 可直接重编译。'
-      : '生成会请求所选模型。直接编译咖啡馆示例消耗 0 Token。'
+      : '生成会请求所选模型。茶席倒水与直接编译示例均消耗 0 Token。'
     approve.disabled = !reviewed || !!prompt.value.trim()
     footer.hidden = receipt.hidden = !reviewed
     status.classList.toggle('hot', state.phase === 'error')

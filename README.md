@@ -24,6 +24,12 @@
 
 ---
 
+## 临海山谷与茶席 · S5
+
+[![从海湾上空俯瞰木桌、灯塔与亭台](docs/habitat/ecs-world/coastal-valley.webp)](docs/habitat/ecs-world.md)
+
+在 `/habitat.html#world` 选 **茶席倒水**，从鸟瞰点露台落桌，点壶依次斟满五杯。换到漫游，沿栈道走到灯塔前。试试把[蓝图](examples/habitat/tea-ceremony.world.json)里的目标改成花盆。见 [Micro-ECS 接口、游戏操作和断网实拍](docs/habitat/ecs-world.md)。
+
 ## 一句话建世界 · World IR
 
 > 建一间深夜海边咖啡馆，原料支出达到 800 元就点亮航标灯，灵感卡积到两张时让黄铜手冲壶升起倾斜。
@@ -165,9 +171,9 @@ flowchart TB
     REG["S0 PluginRegistry & Sidecar 协议\n错误隔离 · 自动 dispose() 防句柄泄漏"]
   end
 
-  subgraph EXT["六大正交扩展口（plugins/ · 10 内置 + 7 独立示范插件）"]
+  subgraph EXT["六大正交扩展口（plugins/ · 10 内置 + 8 独立示范插件）"]
     P1["Widget · 3D 空间控件\n（铜秤书册 / 专注表盘 / Sculta 造物台）"]
-    P2["World · 多尺度世界外壳\n（desk 江南书房·画室·深夜工坊 / 未来 world）"]
+    P2["World · 多尺度世界外壳\n（desk 江南书房·画室·深夜工坊 / world 临海山谷）"]
     P3["Lens · 实拍镜头与后处理\n（handheld-real / cinema / clean）"]
     P4["Actor · 常驻虚拟人\n（GNM 林岚 ⇄ @pixiv/three-vrm）"]
     P5["Importer & Model · 吞噬与规划\n（CSV·TSV / 2D 截图 / OpenAI 兼容）"]
@@ -213,12 +219,12 @@ flowchart TB
 
 ## 当前实测进展与边界
 
-数据实测于 Apple M4（16 GB）、macOS 27.2、Chrome 159、Node.js 24、Rust 1.99，对应 `main`（[CI 全绿记录](https://github.com/lisihao/forma/actions)）。
+[S5 分支验收](docs/habitat/ecs-world.md)包含 785 项 TypeScript 测试，0 跳过。下表保留此前 Apple M4（16 GB）、macOS 27.2、Chrome 159、Node.js 24、Rust 1.99 的 `main` 基线（[CI 全绿记录](https://github.com/lisihao/forma/actions)）。
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
 | **自动化验证** | TypeScript **780/780**（0 跳过）+ Rust **46/46** + Linux GitHub CI 全绿 + Pages `/forma/` **170 路径 0 404** | WebGL 性能、原生 Sculta 编译与触屏验收在本机 M4 完成 |
-| **S0 插件与开源集成** | 6 大扩展口 + 10 内置插件 + 7 独立示范插件（专注表盘、深夜工坊、OpenAI 兼容、截图赋形、`@pixiv/three-vrm`、`Matsynth`、`Sculta`）；新增 6 类插件核心 272 文件 **0 改动** | 新增前端插件目前需写入 `plugins/index.ts` 并构建；现有 3 套世界均为 `desk` 桌面尺度 |
+| **S0 插件与开源集成** | 6 大扩展口 + 10 内置插件 + 7 独立示范插件（专注表盘、深夜工坊、OpenAI 兼容、截图赋形、`@pixiv/three-vrm`、`Matsynth`、`Sculta`）；新增 6 类插件核心 272 文件 **0 改动** | 新增前端插件目前需写入 `plugins/index.ts` 并构建；基线的 3 套世界均为 `desk` 桌面尺度 |
 | **Sculta 原生热造物** | 原生 `sculta v0.5.1` 编译摩卡壶（14 部件）**20.7 ms**、江南小亭（89 部件）**9.1 ms**；完整热替换中位数 **338.9 ms**；16 次热变体 + 8 次卸载 0 句柄增长 | 原生编译需本机安装 `sculta`（AI 可按声明自动装）；静态页与离线包展示已核验成品 |
 | **Matsynth 程序 PBR** | **88,577 字节** WASM 涵盖 27 种通体材质；7 种整批合成 `512²` **891 ms**、`1024²` **3,368 ms**（最高支持 `4096²`）；禁用释放全部 21 张纹理 | 计时不含 GPU 上传；极近距部分自然表面仍有程序感 |
 | **实时渲染与停帧** | 单屏稳态 **22–23 Draw Calls**，双方案同屏 **47 次**；桌面与竖屏模拟均约 **60 fps**；环视 **0 阴影更新**；静置 1.1s **0 rAF / 0 GL 绘制** | 手机指标来自 Chrome 390×844 触屏模拟，**实体 iOS/Android 真机帧率、Safari 内存与发热待实测** |
@@ -246,7 +252,7 @@ flowchart TB
 - [ ] **Backlog #2（S4 × S8）· `synth-6k`（MIT）与高写实 PBR 材质包**：先挑 10–15 套现成 CC0 4K 扫描压 KTX2 进商城 + WebGL2 `antiRepeat` 去重复；进阶支持 `.s6k` 神经材质上传与开发者训练上架。
 - [ ] **Backlog #3（S4 × S8）· 高颜值角色工坊封装**：封装 `sleepy-character-lab` / `figurecue` 为 `actor-turntable` 2.5D/360° 高颜值转盘角色插件与精美免费 VRM，替换偏僵硬的默认角色。
 - [ ] **Backlog #4（S9 · 双出口原生光追）· `ThreeRT`（MIT）原生 App 发布目标 + r188 Meshlet & 硬件 Ray Queries**：同一份 `World IR` 一键构建 9.9 MB 跨端原生 App，光追硬件实时算软阴影/AO/反弹光/反射（免离线烘焙）。
-- [ ] **Backlog #5–#8**：`Sculta + Physika` 编译期刚体/破碎动画 `.glb`、`mote` / 轻量 `scale: 'world'` 宏观开放世界、终极 90 秒全能力王炸实录 + 实体手机实测、以及远期 `ftlc`（MIT）AI 即时编译 C/C++ → WASM 算子。
+- [ ] **Backlog #5–#8**：`Sculta + Physika` 编译期刚体/破碎动画 `.glb`、[S5 山谷原型](docs/habitat/ecs-world.md)之后的更大尺度探索、终极 90 秒全能力王炸实录 + 实体手机实测、以及远期 `ftlc`（MIT）AI 即时编译 C/C++ → WASM 算子。
 
 ---
 
@@ -324,7 +330,7 @@ node tools/habitat-author-check.mjs   # 隔离验证新增 6 类插件核心 0 �
 
 1. **Call for 3D Apps**：在 [Issue](https://github.com/lisihao/forma/issues) 甩一句话或一张 2D App 截图，告诉我们你想把什么做成 3D 应用，我们一起沉淀为可复用的开源插件。
 2. **可组合 3D 控件与 `Sculta` 配方库**：贡献新的 `Widget` 插件与 `.sculta` 精品日常/办公/交互物件配方。
-3. **多尺度世界（`room` 漫游 / `world` 宏观）**：基于 S0 `World` 扩展口探索全屋自由走动与 `mote` 风格的 WebGPU 宏观开放世界。
+3. **多尺度世界**。以[临海山谷](plugins/world-coastal-valley/)为例，通过 S0 `World` 扩展口设计新地貌、鸟瞰机位和行走路线。
 4. **程序材质与实拍光影**：扩展 `Matsynth` 材质预设、Blender Cycles 烘焙管线与实体手机（iOS Safari / Android Chrome）真机性能功耗实测。
 5. **外部开源集成（`Model` / `Importer` / `Actor`）**：扩展 Ollama / MLX / WebLLM、高质量开源 VRM 角色、Notion / Linear / Excel 与多模态截图/视频吞噬。
 
