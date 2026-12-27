@@ -309,8 +309,12 @@
 @media (max-width: 800px) {
   .world-remix #world-ir {
     min-height: 164px;
-    height: 43dvh;
+    height: 41dvh;
     padding: 12px;
+  }
+  .world-remix .world-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
   .world-remix .world-actions button {
     padding-inline: 8px;
@@ -318,13 +322,15 @@
   .world-remix #world-expand {
     display: none;
   }
-  .world-remix #world-copy {
-    margin-right: auto;
-  }
   .world-remix #world-compile {
-    flex: 1;
+    grid-column: 1 / -1;
   }
   .world-remix .world-actions span {
     margin-inline: 8px;
+  }
+}
+@media (max-width: 370px) {
+  .world-remix .world-actions svg {
+    display: none;
   }
 }

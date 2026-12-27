@@ -27,7 +27,9 @@
 
 在断网浏览器上下文通过 `file://` 打开文件。改名、改规则和颜色后，浏览器端编译回执为 **146 ms**，从点击到读到确认提示为 **347 ms**。这是单次观测。第 2 杯满时水位为 `[1, 1, 0, 0, 0]`，18 个部件中仅 `lens` 发光，颜色 `#8bffcf`。本地注册保留了修改后的规则和原署名。撤销到原始蓝图，再重做蓝图修改，从空杯状态二次导出。在新的断网上下文重开，标题、规则及颜色均保留。离线全程 **0 次 HTTP 请求、0 次模型调用、0 Token**，无页面或控制台错误。
 
-两份浏览器下载文件只保存在本机 `deliverables/Habitat-Q2-Remix/`。原作 `Island-Beacon.html` 为 11,127,347 字节，改作 `Mint-Tea.html` 为 11,127,035 字节。也可在构建后用下面的命令从[公开蓝图](../../examples/habitat/island-beacon.world.json)打包原作。
+最后调整了窄屏工具栏。用新样式重新打包这两份作品，在 390×844 触控模拟视口断网重开并下载，确认「重编译并应用」独占一行。应用快照、源蓝图、资源、目录和许可内容与调整前逐字节一致。
+
+两份 HTML 仅存于本机 `deliverables/Habitat-Q2-Remix/`。原作 `Island-Beacon.html` 为 11,127,099 字节，改作 `Mint-Tea.html` 为 11,127,166 字节。也可在构建后用下面的命令从[公开蓝图](../../examples/habitat/island-beacon.world.json)打包原作。
 
 ```sh
 node tools/habitat.mjs pack examples/habitat/island-beacon.world.json > tea.html
