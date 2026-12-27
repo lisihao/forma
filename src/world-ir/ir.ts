@@ -1,0 +1,124 @@
+import { z } from 'zod'
+import { assertPlainData } from '../modeling/plain-data'
+import { plugins } from '../plugins/catalog'
+import { extensionId } from '../plugins/registry'
+import { habitatSchema, parseHabitat, type WidgetSpec } from '../composer/habitat'
+import { environmentBindingsSchema } from '../spatial/environment'
+import { forgeProposal, verifyRule } from '../../plugins/forge-sculta/proposal'
+import { schema as forgeWidget } from '../../plugins/forge-sculta/artifact'
+
+const { meta, character, ledger, tasks } = habitatSchema.shape
+const { title, id, budget, monthlyIncome, measure } = meta.shape
+const widget = habitatSchema.shape.widgets.unwrap().element
+const objectId = widget.shape.id.max(22)
+export const scultaObject = forgeProposal.extend({
+  kind: z.literal('sculta'),
+  id: objectId,
+  position: forgeWidget.shape.position.unwrap(),
+})
+const widgetObject = widget.extend({
+  kind: z.literal('widget'),
+  id: objectId,
+  type: extensionId.refine(
+    (key) => key !== 'forge' && key !== 'desk-items' && !!plugins.widgets.get(key),
+    '请使用已启用的普通 S0 控件，造物请用 sculta',
+  ),
+})
+// Syntax is data only. The compiler owns the exhaustive dispatch for these kinds.
+export const worldObject = z.discriminatedUnion('kind', [scultaObject, widgetObject])
+export type WorldObject = z.infer<typeof worldObject>
+export type ScultaObject = z.infer<typeof scultaObject>
+
+const comparison = forgeProposal.shape.rule.pick({ metric: true, op: true, threshold: true })
+const law = environmentBindingsSchema.element.extend(comparison.shape)
+const document = z.strictObject({
+  version: z.literal('forma.world.v1'),
+  world: z.strictObject({
+    id: id.optional(),
+    title,
+    skin: extensionId,
+    camera: extensionId,
+    character: character.extend({
+      actor: extensionId.optional(),
+      lines: character.shape.lines.optional(),
+    }),
+  }),
+  domain: z.strictObject({ measure, budget, monthlyIncome, ledger, tasks }),
+  laws: z.array(law).max(24),
+  objects: z.array(worldObject).min(1).max(4),
+})
+export type WorldIR = z.infer<typeof document>
+
+export function habitatFor({ world, domain, laws }: WorldIR, widgets: WidgetSpec[]) {
+  const { actor = 'linlan', lines = [], ...host } = world.character
+  const { measure, monthlyIncome, budget, ledger, tasks } = domain
+  return parseHabitat({
+    meta: {
+      id: world.id ?? 'forma-world',
+      title: world.title,
+      skin: world.skin === 'modern-atelier' ? 'modern-studio' : world.skin,
+      camera: world.camera,
+      budget,
+      ...(measure
+        ? { measure, monthlyIncome }
+        : { currency: 'CNY', monthlyIncome: monthlyIncome ?? budget }),
+    },
+    character: { ...host, actor: actor === 'linlan' ? 'lin' : actor, lines },
+    ledger,
+    tasks,
+    widgets,
+    envBindings: laws.map(({ metric: _metric, op: _op, threshold: _threshold, ...binding }) => binding),
+    portals: [],
+  })
+}
+export function widgetSpec({ kind: _kind, ...spec }: z.infer<typeof widgetObject>): WidgetSpec {
+  return spec
+}
+
+export const worldIRSchema = document.superRefine((ir, ctx) => {
+  function check(path: (string | number)[], fn: () => void) {
+    try {
+      fn()
+    } catch (e) {
+      ctx.addIssue({ code: 'custom', path, message: e instanceof Error ? e.message : '世界声明无效' })
+    }
+  }
+  const ids = new Set<string>()
+  const widgets: WidgetSpec[] = []
+  ir.objects.forEach((object, i) => {
+    if (ids.has(object.id))
+      ctx.addIssue({ code: 'custom', path: ['objects', i, 'id'], message: '物件 id 重复' })
+    ids.add(object.id)
+    if (object.kind === 'sculta') {
+      check(['objects', i, 'rule'], () => verifyRule(object.rule))
+      if (!plugins.widgets.get('forge') || !plugins.widgets.get('matsynth-swatch'))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['objects', i],
+          message: '请启用 Sculta 与 Matsynth 插件',
+        })
+    } else widgets.push(widgetSpec(object))
+  })
+  ir.laws.forEach((law, i) => check(['laws', i], () => verifyRule(law)))
+  // Reuse the host codecs, including environment values and character expressions,
+  // before starting any native work. Geometry is bound only after strict compilation.
+  check([], () => {
+    const spec = habitatFor(ir, widgets)
+    if (
+      !plugins.worlds.get(spec.meta.skin) ||
+      !plugins.lenses.get(spec.meta.camera!) ||
+      !plugins.actors.get(spec.character.actor!)
+    )
+      throw Error('需要先启用蓝图指定的世界、镜头与角色')
+  })
+})
+
+export function parseWorldIR(raw: unknown): WorldIR {
+  assertPlainData(raw)
+  const parsed = worldIRSchema.safeParse(raw)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    throw Error(['World IR', issue.path.join('.'), issue.message].filter(Boolean).join(' · '))
+  }
+  return parsed.data
+}

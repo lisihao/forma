@@ -182,7 +182,7 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       installed,
       problem,
     )
-    showBill(find('bill'), app?.receipt ?? problem)
+    showBill(find('bill'), app?.receipt.mode === 'world' ? undefined : (app?.receipt ?? problem))
     root.dataset.phase = state.phase
     root.dataset.installed = String(installed)
     for (const tab of tabs)
@@ -202,7 +202,8 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
     find('topology').textContent = record ? record.parts.length + ' 个部件水密' : '未通过检查'
     find('lint').textContent = record?.lint.clean ? '通过' : '—'
     find('triangles').textContent = record ? record.triangles.toLocaleString('en-US') : '—'
-    find('time').textContent = record ? record.compileMs.toFixed(1) + ' ms' : '—'
+    find('time').textContent =
+      record?.compileMs !== undefined ? record.compileMs.toFixed(1) + ' ms' : '—'
     place.textContent = installed
       ? '已在桌上'
       : selected && state.phase === 'review' && state.action === 'refine'
@@ -294,7 +295,8 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
       if (action !== 'compile') area.value = value.receipt.source
       if (area.value !== value.receipt.source) throw Error('源码已修改，请重新编译。')
       if (selected?.config.design === value.design) library.reviewed(value)
-      ai.prompt.value = !enabled && value.app ? value.app.receipt.prompt : ''
+      ai.prompt.value =
+        !enabled && value.app && value.app.receipt.mode !== 'world' ? value.app.receipt.prompt : ''
       mode = value.app || selected?.config.app ? 'refine' : 'generate'
       if (value.app && action !== 'compile') base = { design: value.design, app: value.app }
       change({ phase: 'review', value, action, previous })

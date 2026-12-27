@@ -32,7 +32,8 @@ const geometry = {
   triangles: count.positive().max(500_000),
   bounds: z.strictObject({ min: vector, max: vector }),
   unit: z.enum(['m', 'cm', 'mm', 'um', 'in', 'ft']),
-  compileMs: z.number().nonnegative(),
+  // World IR keeps wall time in the build receipt, outside the portable geometry.
+  compileMs: z.number().nonnegative().optional(),
 }
 const receiptSchema = z.strictObject({
   ...geometry,
@@ -89,7 +90,7 @@ export const generated = z.discriminatedUnion('ok', [
   z.strictObject({
     ok: z.literal(true),
     design: packed,
-    app: applicationSchema,
+    app: applicationSchema.safeExtend({ receipt: aiReceipt }),
     checks: ruleChecks,
   }),
 ])

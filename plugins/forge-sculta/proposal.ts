@@ -157,7 +157,12 @@ export function ruleValues(metric: ForgeRule['metric'], threshold: number) {
   return [...new Set(probes)].filter((n) => n >= min && n <= max).map((n) => n / scale)
 }
 
-export function verifyRule({ metric, when, op, threshold }: ForgeRule) {
+export function verifyRule({
+  metric,
+  when,
+  op,
+  threshold,
+}: Pick<ForgeRule, 'metric' | 'when' | 'op' | 'threshold'>) {
   const values = ruleValues(metric, threshold)
   const tasks = metric === 'pending' || metric === 'completed'
   const compiled = compileExpression(when, { [metric]: tasks ? { task: 1 } : { amount: 1 } })
@@ -258,14 +263,21 @@ export const receiptSchema = z
   })
   .refine((r) => r.attempts.slice(0, -1).every((a) => !!a.error), '通过后不应再请求模型')
 export type ForgeReceipt = z.infer<typeof receiptSchema>
+// World Compiler owns its own bill. A compiled object has no model attempt
+// (and in particular a hand-authored world has never called a model).
+const worldReceipt = z.strictObject({
+  mode: z.literal('world'),
+  provider: z.literal('world-ir'),
+  attempts: z.tuple([]),
+})
 export const applicationSchema = forgeProposal
   .omit({ source: true })
   .extend({
-    receipt: receiptSchema,
+    receipt: z.union([receiptSchema, worldReceipt]),
     glb: z.string().regex(/^[0-9a-f]{64}$/),
   })
   .superRefine((app, ctx) => {
-    if (app.receipt.attempts.at(-1)?.stage !== 'verified')
+    if (app.receipt.mode !== 'world' && app.receipt.attempts.at(-1)?.stage !== 'verified')
       ctx.addIssue({ code: 'custom', message: '缺少通过验证的回执' })
     try {
       verifyRule(app.rule)

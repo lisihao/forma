@@ -6,6 +6,7 @@
 @import '../../plugins/index.css';
 @import './portals.css';
 @import './tour.css';
+@import '../world-ir/panel.css';
 :root {
   --pale: #f1f3f1;
   --edge: #b7bfba;

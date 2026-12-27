@@ -1,0 +1,347 @@
+{
+  "version": "forma.world.v1",
+  "world": {
+    "id": "midnight-cafe",
+    "title": "潮汐咖啡馆",
+    "skin": "night-atelier",
+    "camera": "cinema",
+    "character": {
+      "name": "林岚",
+      "role": "夜班主理人",
+      "greeting": "欢迎回来。潮声正好，今晚还剩 {pending} 张灵感卡。",
+      "actor": "linlan",
+      "lines": [
+        {
+          "when": "total < 800",
+          "say": "航标熄了，原料还够。给新配方起个名字吧。"
+        }
+      ]
+    }
+  },
+  "domain": {
+    "measure": {
+      "unit": "¥",
+      "amount": "原料支出",
+      "budget": "备料预算",
+      "income": "夜间营收",
+      "reference": 1560,
+      "surplus": "营业结余",
+      "over": "超支",
+      "tasks": "灵感卡"
+    },
+    "budget": 800,
+    "ledger": [
+      {
+        "id": "bean",
+        "name": "水洗耶加",
+        "amount": 460,
+        "included": true,
+        "category": "咖啡豆"
+      },
+      {
+        "id": "milk",
+        "name": "燕麦奶",
+        "amount": 240,
+        "included": true,
+        "category": "鲜奶"
+      },
+      {
+        "id": "salt",
+        "name": "烟熏海盐",
+        "amount": 160,
+        "included": true,
+        "category": "风味"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "blend",
+        "name": "潮汐拼配",
+        "urgency": 3,
+        "done": false,
+        "tags": [
+          "研发"
+        ],
+        "position": [
+          0.21,
+          -0.32
+        ]
+      },
+      {
+        "id": "menu",
+        "name": "夜航菜单",
+        "urgency": 2,
+        "done": false,
+        "tags": [
+          "研发"
+        ],
+        "position": [
+          0.73,
+          -0.32
+        ]
+      }
+    ]
+  },
+  "laws": [
+    {
+      "id": "pan",
+      "title": "越线压低秤盘",
+      "metric": "spent",
+      "op": ">=",
+      "threshold": 800,
+      "when": "spent >= 800",
+      "target": "scaleTilt",
+      "value": "-0.19"
+    },
+    {
+      "id": "mist",
+      "title": "海雾升起",
+      "metric": "spent",
+      "op": ">=",
+      "threshold": 800,
+      "when": "spent >= 800",
+      "target": "deskFog",
+      "value": "0.18"
+    },
+    {
+      "id": "clear",
+      "title": "预算内放晴",
+      "metric": "spent",
+      "op": "<",
+      "threshold": 800,
+      "when": "spent < 800",
+      "target": "weather",
+      "value": "1"
+    },
+    {
+      "id": "lamp",
+      "title": "夜班灯光",
+      "metric": "pending",
+      "op": ">",
+      "threshold": 0,
+      "when": "pending > 0",
+      "target": "lampGlow",
+      "value": "0.82"
+    },
+    {
+      "id": "fruit",
+      "title": "灵感结果",
+      "metric": "completed",
+      "op": ">=",
+      "threshold": 1,
+      "when": "completed >= 1",
+      "target": "fruitCount",
+      "value": "5"
+    }
+  ],
+  "objects": [
+    {
+      "kind": "sculta",
+      "id": "beacon",
+      "position": [
+        0.53,
+        0.32
+      ],
+      "title": "预算航标灯",
+      "source": "units(\"mm\")\nbase = revolve([(0,0),(40,0),(43,3),(43,7),(39,10),(0,10)], segs=48)\nbase_band = revolve([(0,10),(39,10),(39,13),(0,13)], segs=48)\nplinth = revolve([(0,13),(35,13),(34,17),(29,21),(0,21)], segs=48)\npedestal = revolve([(0,21),(25,21),(22,25),(20,33),(20,45),(23,50),(0,50)], segs=48)\ncollar = revolve([(0,50),(29,50),(30,53),(30,57),(0,57)], segs=48)\nlower_ring = revolve([(0,57),(32,57),(32,61),(0,61)], segs=48)\nlens = revolve([(0,61),(24,61),(26,65),(27,72),(27,96),(26,103),(24,107),(0,107)], segs=48)\nlens_band_low = revolve([(0,69),(27.5,69),(27.5,71),(0,71)], segs=48)\nlens_band_high = revolve([(0,97),(27.5,97),(27.5,99),(0,99)], segs=48)\npost_front_l = cyl(2.2, 48, segs=16, at=(-21,-21,84))\npost_front_r = cyl(2.2, 48, segs=16, at=(21,-21,84))\npost_back_l = cyl(2.2, 48, segs=16, at=(-21,21,84))\npost_back_r = cyl(2.2, 48, segs=16, at=(21,21,84))\nupper_ring = revolve([(0,107),(32,107),(32,111),(0,111)], segs=48)\nroof = revolve([(0,113),(36,113),(36,115),(31,117),(19,123),(8,127),(0,127)], segs=48)\nroof_trim = revolve([(0,111),(36.5,111),(36.5,113),(0,113)], segs=48)\nfinial = revolve([(0,127),(6,127),(6,130),(4,132),(4,136),(0,136)], segs=24)\nfront_badge = cyl(6, 2, segs=24, axis=y, at=(0,-21,37))\n",
+      "materials": [
+        {
+          "part": "base",
+          "matter": "mill_steel",
+          "tint": "ebony"
+        },
+        {
+          "part": "base_band",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "plinth",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "pedestal",
+          "matter": "mill_steel",
+          "tint": "ebony"
+        },
+        {
+          "part": "collar",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "lower_ring",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "lens",
+          "matter": "porcelain",
+          "tint": "ivory",
+          "emitter": true
+        },
+        {
+          "part": "lens_band_low",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "lens_band_high",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "post_front_l",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "post_front_r",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "post_back_l",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "post_back_r",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "upper_ring",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "roof",
+          "matter": "mill_steel",
+          "tint": "ebony"
+        },
+        {
+          "part": "roof_trim",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "finial",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "front_badge",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        }
+      ],
+      "rule": {
+        "metric": "spent",
+        "op": ">=",
+        "threshold": 800,
+        "when": "spent >= 800",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "原料支出已到 800 元，灯亮了。取下秤上的海盐，看看会发生什么。"
+      },
+      "click": "lift"
+    },
+    {
+      "kind": "sculta",
+      "id": "kettle",
+      "position": [
+        -0.04,
+        0.32
+      ],
+      "title": "黄铜手冲壶",
+      "source": "units(\"mm\")\nbody = revolve([(0,0),(34,0),(42,5),(47,15),(49,31),(48,46),(43,61),(36,70),(0,70)], segs=48)\nfoot = revolve([(0,0),(35,0),(38,2),(38,5),(0,5)], segs=48)\nrim = revolve([(0,69),(36,69),(37,71),(37,73),(0,73)], segs=48)\nlid = revolve([(0,73),(36,73),(34,76),(24,79),(11,81),(0,81)], segs=48)\nknob_base = cyl(7, 3, segs=24, at=(0,0,81.5))\nknob = revolve([(0,83),(6,83),(8,86),(7,90),(4,92),(0,92)], segs=24)\nspout = tube([(-42,0,30),(-54,0,25),(-69,0,25),(-80,0,31),(-86,0,43),(-88,0,57),(-94,0,65),(-102,0,66),(-108,0,63)], r=4.5)\nmount_top = extrude2d([(38,58),(49,58),(54,66),(54,69),(41,66)], -5, 5) | rot(90,0,0)\nmount_low = extrude2d([(43,20),(52,19),(59,24),(55,30),(46,29)], -5, 5) | rot(90,0,0)\nhandle = extrude2d([(53,21),(68,18),(79,22),(85,31),(86,54),(81,65),(70,70),(54,68),(55,60),(68,62),(75,58),(78,51),(78,33),(74,27),(67,26),(56,29)], -7, 7) | rot(90,0,0)\nfront_medallion = cyl(6, 2, segs=24, axis=y, at=(0,-48,39))\n",
+      "materials": [
+        {
+          "part": "body",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "foot",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "rim",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "lid",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "knob_base",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "knob",
+          "matter": "oak",
+          "tint": "natural"
+        },
+        {
+          "part": "spout",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "mount_top",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "mount_low",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "handle",
+          "matter": "oak",
+          "tint": "natural"
+        },
+        {
+          "part": "front_medallion",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        }
+      ],
+      "rule": {
+        "metric": "pending",
+        "op": ">=",
+        "threshold": 2,
+        "when": "pending >= 2",
+        "actions": [
+          "lift",
+          "tilt"
+        ],
+        "color": "warm",
+        "message": "还有两张灵感卡。转一转手冲壶，挑一张写完吧。"
+      },
+      "click": "turn"
+    },
+    {
+      "kind": "widget",
+      "id": "focus",
+      "title": "专注表盘",
+      "type": "focus-dial",
+      "config": {
+        "minutes": 25,
+        "position": [
+          1.12,
+          0.17
+        ]
+      }
+    }
+  ]
+}
