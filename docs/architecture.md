@@ -9,7 +9,7 @@ flowchart TB
     U["用户 / 开发者输入<br/>自然语言 · CSV/表格 · 截图 · 手改 World IR"]
     L1["1. 可配置多 AI 规划网关<br/>codex (API/CLI) · neon (Gemini) · ds (DeepSeek) · local (Ollama/MLX ≥ Qwen4-35B) · Apple"]
     L2["2. 世界结构化描述语言（Forma World IR · forma.world.v1）<br/>world（皮肤/镜头/角色） · domain（度量/账本/任务） · laws[] · objects[]（asset / sculta / widget）"]
-    HUB["S8 资产商城（Asset Hub · 规划中）<br/>AssetStoreProvider 协议：默认 GitHub 静态目录 + 本地注册库<br/>无缝切换未来独立专业商城"]
+    HUB["S8 活体资产库（Asset Hub 原型）<br/>AssetStoreProvider 协议：默认 GitHub 静态目录 + 本地注册库<br/>无缝切换未来独立专业商城"]
     COMP["World Compiler<br/>表达式+意图反例双门禁 · 优先查库复用 · 缺失走原生 Sculta --strict（+ 可选 Physika）"]
     CORE["S1 确定性内核（不可变 Workspace 事务 · 撤销 · 一键换世）<br/>+ S0 开放插件总线（Widget · World · Importer · Model · Lens · Actor + Sidecar）"]
     WEB["Web 零安装传播出口（默认主线）<br/>单画布 WebGL2 + 严格停帧 · Cycles 烘焙 · KTX2 · Matsynth 88KB · Real-Camera ISP<br/>→ GitHub Pages / 单文件离线 HTML（0 HTTP / 0 Token）"]
@@ -21,6 +21,8 @@ flowchart TB
     CORE --> WEB
     CORE --> NAT
 ```
+
+[Asset Hub 示例](habitat/asset-hub.md)演示如何从目录装入物件，用另一个物件的水位驱动灯光。
 
 - **Web 与 Native 互补不冲突**：浏览器 WebGPU 尚未开放硬件 Ray Query API，因此 WebGL2 主线继续负责“点开即玩、单文件离线 HTML 零安装传播”；未来通过 [ThreeRT](https://github.com/meshy-dev/ThreeRT)（MIT）作为 `forma build --target native` 出口，用同一份 `World IR` 一键构建 9.9 MB 跨端原生 App，并在光追硬件上解锁 Meshlet + 硬件光追实时全局光照。完整 S0–S9 演进项见 [BACKLOG.md](BACKLOG.md)。
 

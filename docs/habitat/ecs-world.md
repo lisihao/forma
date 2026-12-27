@@ -1,10 +1,10 @@
 # 从山谷飞到茶席
 
-在本机装有 Sculta 0.5.1 的 Forma 项目里运行 `npm run dev`，打开 `/habitat.html#world`，点 **茶席倒水 → 进入这座世界**。这条路径直接编译[茶席蓝图](../../examples/habitat/tea-ceremony.world.json)，不调用模型。静态站点的同名按钮会加载两份已编译模型并核对源码。
+在 Forma 项目里运行 `npm run dev`，打开 `/habitat.html#world`，点 **茶席倒水 → 进入这座世界**。这个入口从[活体资产库](asset-hub.md)装配预制茶具，无需模型或本机 Sculta。想改几何时可使用[原始 Sculta 蓝图](../../examples/habitat/tea-ceremony.world.json)。
 
 ![鸟瞰临海山谷，灯塔和临水亭台分列观景台两侧](ecs-world/coastal-valley.webp)
 
-选 **鸟瞰**，点击露台俯冲回到桌前。每次点壶斟一杯，等壶回位再点。五杯倒满后再点只提示已满。连续斟茶共用一个撤销点，改账或操作其他物件会另起一笔。
+选 **鸟瞰**，点击露台俯冲回到桌前。每次点壶斟一杯，等壶回位再点。五杯倒满后再点只提示已满。普通连续斟茶共用一个撤销点。若目标杯的水位已绑定物件或环境法则，此次斟茶独立撤销。
 
 ![第三杯正在接茶。前两杯已满，后两杯仍空](ecs-world/pour.webp)
 
