@@ -20,7 +20,7 @@
 
 - [IR 定义](../../src/world-ir/ir.ts)使用严格 Zod 对象。`world` 选择已注册的世界、角色与镜头，`modern-atelier` 和 `linlan` 映射到宿主的 `modern-studio` 和 `lin`。`domain` 可用人民币账本，或用 `measure` 定义工时、库存等单位和参照值。账目与任务合计最多 16 项。
 - `laws` 与造物规则用 `metric`、`op`、`threshold` 和 `when` 表示单一比较。宿主[表达式编译器](../../src/engine/expression.ts)在阈值、相邻值和有效边界验算。通过表示公式和声明一致，仍需核对模型是否读懂原话。
-- `objects` 接受 1–4 件，按 `kind` 判别。[编译分派](../../src/world-ir/compiler.ts)把 `widget` 交给 S0 配置校验，把 `sculta` 交给原生严格编译、GLB 复核和 Matsynth 逐部件绑定。两者共用 HabitatSpec、Workspace 和离线播放器。新增类型只需扩展判别联合和对应编译分支，无商城或外部资产加载。
+- `objects` 至少 1 件，普通物件最多 4 件，加入 `ecs.container` 容器后总数最多 8 件。可选的 `ecs` 字段启用[跨物件传递](ecs-world.md)。[编译分派](../../src/world-ir/compiler.ts)把 `widget` 交给 S0 配置校验，把 `sculta` 交给原生严格编译、GLB 复核和 Matsynth 逐部件绑定。两者共用 HabitatSpec、Workspace 和离线播放器。新增类型只需扩展判别联合和对应编译分支，无商城或外部资产加载。
 - 本机 Vite 和 `tools/serve.mjs` 均提供 `GET /api/forma/world/providers`。向 `POST /api/forma/world/generate` 提交 `{provider, settings?, prompt, current?}`，追问时 `current` 为完整 IR。收到可修复的几何或绑定错误时只向模型补问该件的源码和材质，最多一次。向 `POST /api/forma/world/compile` 直接提交 IR 全文，不请求 AI。两条路径返回 `{ir, spec, assets, receipt}`，确认前不改当前空间。
 
 ```sh

@@ -136,9 +136,9 @@ This `widgets` array places two clocks on a clear desk. They reuse one implement
 ]
 ```
 
-`meta.skin` 与 `meta.camera` 由注册表解析。换世只更改外壳。启用 `WorldInstance.render` 时，在宿主设置好的视口和渲染目标中提交完整场景，归还借用的 GL 状态。测光尾帧复用线性图像，不重复提交场景。三档尺度是元数据，当前样例只演示桌面。
+`meta.skin` 与 `meta.camera` 由注册表解析。换世只更改外壳。启用 `WorldInstance.render` 时，在宿主设置好的视口和渲染目标中提交完整场景，归还借用的 GL 状态。测光尾帧复用线性图像，不重复提交场景。[临海山谷](habitat/ecs-world.md)用 `scale: 'world'` 启用远景对焦，`navigation` 提供鸟瞰机位和可走范围，`activate(ray)` 处理地标点击。
 
-The registry resolves `meta.skin` and `meta.camera`. Switching the shell leaves business state intact. If implementing `WorldInstance.render`, submit the complete scene in the host viewport and target and restore borrowed GL state. Exposure-only frames reuse the linear image. The three scales are metadata. The bundled examples demonstrate desks.
+The registry resolves `meta.skin` and `meta.camera`. Switching the shell leaves business state intact. If implementing `WorldInstance.render`, submit the complete scene in the host viewport and target and restore borrowed GL state. Exposure-only frames reuse the linear image. [Coastal Valley](../plugins/world-coastal-valley/) uses `scale: 'world'` for deep focus, `navigation` for the aerial pose and walkable bounds, and `activate(ray)` for landmark taps.
 
 ### 离线资源 / Offline resources
 

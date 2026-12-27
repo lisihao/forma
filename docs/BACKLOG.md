@@ -60,7 +60,7 @@
 
 ## Backlog #6 · S5 宏观开放世界（`scale: 'world'`）
 
-借鉴 [mote 的密度场、3DGS 与 WebGPU 思路](mote.md)，以世界插件 `scale: 'world'` 验证宏观开放世界（亦可先落地极轻量 WebGL2 山海/园区宏观沙盘插件，实现远景鸟瞰飞入桌面交互），并将自由走动与人物互动合入主舞台。Forma 继续持有对象身份、业务状态与事务语义。
+[临海山谷原型](habitat/ecs-world.md)已用 WebGL2 实现鸟瞰入席、有限区域漫游和跨物件交互。后续可在同一插件接口下探索更广的地形和 [mote 的密度场、3DGS 与 WebGPU 思路](mote.md)。Forma 继续持有对象身份、业务状态与事务语义。
 
 ## Backlog #7 · S6 / S7 全能力 90 秒王炸实录与实体手机实测
 
