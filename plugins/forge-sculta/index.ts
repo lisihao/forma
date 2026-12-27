@@ -225,9 +225,14 @@ const plugin: FormaPlugin = {
         ctx.root.append(rotate)
         return {
           update({ config, view }) {
-            rotate.textContent =
-              summary(config) +
-              (config.app ? (active(config, view.facts) ? '　已触发' : '　未触发') : '　旋转')
+            const row = view.spec.ecs?.find((e) => e.id === ctx.id)
+            const action = row?.transfer
+            rotate.textContent = action
+              ? action.mode === 'pour'
+                ? '倒向下一只容器'
+                : '传递给下一个目标'
+              : summary(config) +
+                (config.app ? (active(config, view.facts) ? '　已触发' : '　未触发') : '　旋转')
           },
           dispose() {
             rotate.remove()

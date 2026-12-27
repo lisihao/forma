@@ -19,9 +19,12 @@ import { RoomState, ease, type Drag } from './room-state'
 import { pairedViews, paneAt, type Viewport } from '../spatial/viewports'
 import { portalFrame } from './portal-frame'
 import { installGestures } from './touch'
+import { createNavigation, type NavigationMode } from './navigation'
+import type { Snapshot } from '../ecs/transfer'
 
 type Hooks = {
   frame: () => void
+  mode: (value: NavigationMode) => void
   widget: (id: string, action: string, pane?: number) => boolean
   owner: (pane?: number) => object
   error: (text: string) => void
@@ -310,11 +313,18 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   let shot: Shot | undefined
   const moving = () =>
     !!shot ||
+    navigation.moving() ||
+    widgets.some((layer) => layer.moving()) ||
     (!!split && split.motion.kind !== 'open') ||
     (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
     !!actorUntil
   const selected = () => (split ? split.rooms[split.active] : single)
+  const navigation = createNavigation(camera, canvas, stage.request, reduced, hooks.mode, orbitPose)
   function pose(pane?: Viewport) {
+    if (!pane && (navigation.mode() !== 'orbit' || navigation.moving())) return
+    orbitPose(pane)
+  }
+  function orbitPose(pane?: Viewport) {
     if (pane) camera.aspect = pane.width / pane.height
     else if (canvas.clientWidth && canvas.clientHeight)
       camera.aspect = canvas.clientWidth / canvas.clientHeight
@@ -327,6 +337,16 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.32, 1.165, vertical), desk.top + 0.055, detail),
       desk.z - 0.12 + detail * 0.486,
     )
+    const objects = single?.view.spec.ecs
+    if (!pane && objects?.length) {
+      const focus = new THREE.Box3()
+      for (const { transform: p, size = 0.5 } of objects) {
+        const center = new V(desk.x + p.x, desk.top + p.y + 0.165, desk.z + p.z)
+        focus.expandByPoint(center.clone().addScalar(size / 2))
+        focus.expandByPoint(center.addScalar(-size / 2))
+      }
+      target.lerp(focus.getCenter(new V()), THREE.MathUtils.smoothstep(zoom, 1, 2))
+    }
     const center =
       subject && !pane && subject.owner === hooks.owner()
         ? widgets[0].centers().get('widget/' + subject.id)
@@ -462,6 +482,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   function paint(now: number) {
     if (!single) return false
     direct(now)
+    if (!split && navigation.moving()) {
+      navigation.step(now)
+      hooks.orient(new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y)
+    }
+    for (const layer of widgets) if (layer.step(now)) stage.shadow()
     if (split) {
       const motion = split.motion
       if (motion.kind !== 'open') {
@@ -502,7 +527,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (lens) stage.setCamera(lens.id, lens)
     const switched = skin !== style.id || !world?.active
     if (split && (split.motion.kind === 'closing' || switched)) finishSplit()
+    if (pair && (navigation.mode() !== 'orbit' || navigation.moving())) {
+      navigation.reset()
+      pose()
+    }
     if (switched) {
+      navigation.configure(style.navigation)
+      camera.far = style.scale === 'world' ? 180 : 70
       world?.dispose()
       // A world may retain its lighting references in an asynchronous callback.
       // Give the next mount its own rig, including the shadow map and sky.
@@ -562,11 +593,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
           kit = undefined
         },
       )
-      stage.setWorld(world)
+      stage.setWorld(world, style.scale === 'world')
       scene.environmentIntensity = style.reflection ?? 0.5
       renderer.toneMappingExposure = style.exposure ?? 1
       stage.watchCasters(root)
       single = new RoomState(next)
+      pose()
     }
     const nextActor = next.spec.character.actor ?? 'lin'
     const actorChanged = actorId !== nextActor || file !== actorFile || !actor?.active
@@ -698,7 +730,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   let hoverPane: number | undefined
   function pick(x: number, y: number, press = false) {
-    if (!single) return
+    if (!single || navigation.mode() === 'bird') return
     const index = indexAt(x, y)
     if (index < 0) return
     // Adoption is already atomic. Until the visual collapse finishes, the
@@ -730,6 +762,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     stage.request()
   }
   function orbit(y: number, pitch: number, magnification: number) {
+    navigation.reset()
     shot = undefined
     yaw = y
     elevation = clamp(pitch, 0.06, 1.21)
@@ -739,6 +772,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     stage.request()
   }
   function travel(to: Angle, ms: number) {
+    navigation.reset()
     if (reduced || !ms) return orbit(...to)
     shot = { kind: 'camera', from: angle(), to, start: performance.now(), ms }
     stage.request()
@@ -786,9 +820,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       return () => sameSession() && sameMount() && world === pressedWorld
     },
     orbit(dx, dy) {
+      if (navigation.mode() !== 'orbit') return navigation.orbit(dx, dy)
       orbit(yaw - dx * 0.005, elevation + dy * 0.004, zoom)
     },
     zoom(f) {
+      if (navigation.mode() !== 'orbit') return navigation.zoom(f)
       orbit(yaw, elevation, zoom * f)
     },
     drag(key, x, y) {
@@ -805,6 +841,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       hooks.dragging()
       if (!key) {
         if (drag) release()
+        else if (!moved && !split && hooks.canEdit()) {
+          point(x, y, 0)
+          if (navigation.mode() !== 'bird' && world?.call('activate', (w) => w.activate?.(ray))) return
+          navigation.ground(ray.ray)
+        }
         return
       }
       if (key === 'player' || key === 'host') {
@@ -873,6 +914,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       stage.resize()
       if (split) split.panes = pairedViews(canvas.clientWidth, canvas.clientHeight, split.position)
       pose(split?.panes[split.active])
+      navigation.resize()
     }
   }
   resize()
@@ -894,7 +936,22 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   return {
     show,
-    suspendWidgets: () => widgets.forEach((layer) => layer.clear()),
+    suspendWidgets() {
+      navigation.reset()
+      pose()
+      widgets.forEach((layer) => layer.clear())
+    },
+    setMode(value: NavigationMode) {
+      if (split) return
+      shot = undefined
+      navigation.setMode(value)
+    },
+    interactionBusy: (pane = 0) => widgets[pane]?.moving() ?? false,
+    play(snapshot: Snapshot, pane = 0) {
+      if (!reduced) widgets[pane]?.play(snapshot)
+      stage.shadow()
+      stage.request()
+    },
     opticsAvailable: !!stage.atmosphere,
     metrics,
     coords,
@@ -933,6 +990,14 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         metrics: metrics(),
         coords: coords(),
         widgets: widgets[0].diagnostics(),
+        interaction: widgets[0].interaction(),
+        navigation: {
+          mode: navigation.mode(),
+          position: camera.position.toArray(),
+          direction: camera.getWorldDirection(new V()).toArray(),
+          moving: navigation.moving(),
+        },
+        graphics: { ...renderer.info.memory },
         lens: !!stage.atmosphere,
         frame: selected().frame,
         portals: split && {
@@ -959,6 +1024,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     },
     dispose() {
       observer.disconnect()
+      navigation.dispose()
       gestures()
       finishSplit()
       widgets.forEach((layer) => layer.clear())

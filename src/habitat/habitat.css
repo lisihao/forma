@@ -1225,3 +1225,51 @@ dialog::backdrop {
     min-height: 44px;
   }
 }
+
+/* One camera cluster. On compact screens the mode switch sits beside the
+   world builder on the second line, leaving the center clear for picking. */
+#viewpoint {
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--flag);
+  gap: 2px;
+}
+#viewpoint button {
+  border: 0;
+  min-height: 34px;
+  background: none;
+  font-size: 13px;
+  padding-inline: 12px;
+}
+#viewpoint button:hover {
+  background: var(--hover);
+}
+#viewpoint button[aria-pressed='true'] {
+  background: var(--dark);
+  color: var(--on-dark);
+}
+@container room (max-width: 850px) {
+  #viewpoint {
+    position: absolute;
+    top: 48px;
+    right: 0;
+  }
+}
+@container room (max-width: 600px) {
+  #viewpoint {
+    top: 54px;
+  }
+  #viewpoint button {
+    min-height: 38px;
+    padding-inline: 10px;
+  }
+}
+@container room (max-width: 370px) {
+  #viewpoint button {
+    padding-inline: 7px;
+  }
+  #room #world-open {
+    padding-inline: 8px;
+  }
+}

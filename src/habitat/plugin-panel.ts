@@ -137,7 +137,7 @@ export function pluginPanel(
       const w = view.spec.widgets?.find((w) => w.type === editor?.type)
       drawer.inert = !ready
       editor.mount.call('editor', (tool) =>
-        tool.update(w ? { id: w.id, config: widgetConfig(w) } : undefined),
+        tool.update(w ? { id: w.id, config: widgetConfig(w, view.spec.widgets) } : undefined),
       )
       if (editor.mount.active) return
       show('list')

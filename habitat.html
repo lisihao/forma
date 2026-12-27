@@ -37,7 +37,13 @@
         <span>拖动空白处联动环视，拖动物件跨门</span>
       </div>
       <div class="tools">
-        <button type="button" id="portal-home" title="双门回到全景" aria-label="双门回到全景" hidden></button>
+        <button
+          type="button"
+          id="portal-home"
+          title="双门回到全景"
+          aria-label="双门回到全景"
+          hidden
+        ></button>
         <button type="button" id="undo" title="撤销" aria-label="撤销" disabled></button>
         <button type="button" id="redo" title="重做" aria-label="重做" disabled></button>
         <span class="rule"></span>
@@ -68,7 +74,7 @@
         <div id="room">
           <canvas
             id="scene"
-            aria-label="拖动木牌上秤或移出，点书归架，按住木牌或书册可滑动查看，拖动空白处环视。也可使用表格操作。"
+            aria-label="拖动木牌上秤或移出，点书归架，按住木牌或书册可滑动查看，拖动空白处环视。漫游时点地行走，或使用 WASD 和方向键。鸟瞰时点击露台返回。也可使用表格操作。"
             tabindex="0"
           ></canvas>
           <div id="loading" role="status">正在布置房间…</div>
@@ -77,6 +83,22 @@
             <span>截图或表格</span>赋形
           </button>
           <div class="room-tools">
+            <div id="viewpoint" role="group" aria-label="视角模式">
+              <button type="button" id="orbit" aria-pressed="true" title="围绕桌面观察，滚轮或双指缩放">
+                环视
+              </button>
+              <button
+                type="button"
+                id="walk"
+                aria-pressed="false"
+                title="点地行走，拖动转向，也可用 WASD 或方向键"
+              >
+                漫游
+              </button>
+              <button type="button" id="bird" aria-pressed="false" title="俯瞰全景，点击露台返回">
+                鸟瞰
+              </button>
+            </div>
             <button type="button" id="camera" aria-pressed="true">实拍镜头</button>
             <button type="button" id="skin" title="一键换世"><span></span></button>
             <button type="button" id="home" title="回到全景" aria-label="回到全景"></button>
@@ -227,9 +249,15 @@
     <div id="tour-strip" hidden>
       <p id="tour-caption" aria-live="polite"></p>
       <div id="tour-controls">
-        <button type="button" id="tour-stop" aria-label="暂停并接管" title="暂停并接管"><span>接管</span></button>
-        <button type="button" id="tour-replay" aria-label="重播" title="重新演示"><span>重播</span></button>
-        <button type="button" id="tour-exit" aria-label="退出演示" title="退出并返回原来的空间"><span>退出</span></button>
+        <button type="button" id="tour-stop" aria-label="暂停并接管" title="暂停并接管">
+          <span>接管</span>
+        </button>
+        <button type="button" id="tour-replay" aria-label="重播" title="重新演示">
+          <span>重播</span>
+        </button>
+        <button type="button" id="tour-exit" aria-label="退出演示" title="退出并返回原来的空间">
+          <span>退出</span>
+        </button>
       </div>
     </div>
     <dialog id="sheet" aria-labelledby="dialogTitle">

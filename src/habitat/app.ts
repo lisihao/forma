@@ -38,6 +38,7 @@ import {
 import {
   editHabitat,
   dispatchWidget,
+  triggerTransfer,
   changeTask,
   includeEntry,
   openHabitat,
@@ -64,6 +65,8 @@ import { createHabitatAudio } from '../spatial/habitat-audio'
 import { defaultCamera } from '../spatial/camera-profile'
 import { amountText } from './layout'
 import { mountHabitat, type HabitatStage } from './stage'
+import type { NavigationMode } from './navigation'
+import type { Snapshot } from '../ecs/transfer'
 import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
 import { openWorldPanel } from '../world-ir/panel'
@@ -140,12 +143,38 @@ let stage: HabitatStage | undefined,
 let view: HabitatView, integrity: number | undefined
 const canvas = byId<HTMLCanvasElement>('scene')
 const table = createTable(current, refresh)
+let serving: { label: HTMLElement; settled: string; pane?: number } | undefined
+function presentTransfer(animation: Snapshot, pane?: number) {
+  if (mode !== 'space') return
+  stage?.play(animation, pane)
+  const actor = animation.find((row) => row.motion)
+  if (!actor?.motion || !stage?.interactionBusy(pane)) return
+  const label = document.querySelector<HTMLElement>('#numbers [data-transfer="' + actor.id + '"]')
+  if (!label) return
+  const target = view.spec.widgets?.find((w) => w.id === actor.motion!.target.split('/')[0])
+  serving = { label, settled: label.textContent ?? '', pane }
+  label.textContent =
+    (actor.transfer?.mode === 'pour' ? '正在倾倒' : '正在传递') +
+    (target?.title ? '　' + target.title : '')
+}
 function widgetAction(id: string, action: string, pane?: number) {
   const session = pane === undefined ? current() : future?.fork.branches[pane]?.session
   if (!session || session.status !== 'idle') return false
   try {
-    dispatchWidget(session, id, action)
-    refresh()
+    const shown = pane === undefined ? view : future?.views[pane]
+    if (shown?.spec.ecs?.some((row) => row.id === id && row.transfer)) {
+      if (stage?.interactionBusy(pane)) return false
+      const animation = triggerTransfer(session, id)
+      if (!animation) {
+        feedback('所有容器都已装满。', false, 2400)
+        return false
+      }
+      refresh()
+      presentTransfer(animation, pane)
+    } else {
+      dispatchWidget(session, id, action)
+      refresh()
+    }
     return true
   } catch (error) {
     report(error)
@@ -173,11 +202,18 @@ function buildWorld() {
     // Retain the current ledger, moved books and live widget values on follow-up.
     ir.domain.ledger = view.spec.ledger
     ir.domain.tasks = view.spec.tasks
-    for (const item of ir.objects)
+    for (const item of ir.objects) {
+      const update = (id: string, container?: { level: number }) => {
+        const live = view.spec.ecs?.find((row) => row.id === id)?.container
+        if (live && container) container.level = live.level
+      }
+      update(item.id, item.ecs?.container)
+      item.ecs?.slots?.forEach((slot, i) => update(item.id + '/' + i, slot.container))
       if (item.kind === 'widget') {
         const live = view.spec.widgets?.find((w) => w.id === item.id && w.type === item.type)
         if (live) item.config = live.config
       }
+    }
   }
   openWorldPanel(current, ir, (result, revise) => {
     const base =
@@ -199,6 +235,7 @@ function buildWorld() {
     byId('integrity').textContent = ''
     stage?.home()
     refresh()
+    if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
   })
 }
 let choosing: AbortController | undefined
@@ -474,6 +511,7 @@ function refresh(adopted?: number) {
   const camera = lens.id
   const available = !stage || stage.opticsAvailable
   btn('camera').disabled = !ready || !available || !!future
+  for (const id of viewpoints) btn(id).disabled = !stage || !ready || !!future
   btn('camera').textContent = available ? lens.title : '标准 3D'
   btn('camera').title = available
     ? camera === 'clean'
@@ -533,10 +571,28 @@ function refresh(adopted?: number) {
     for (const w of spec.widgets ?? []) {
       const widget = plugins.widgets.get(w.type)
       if (!widget) continue
+      const entity = spec.ecs?.find((row) => row.id === w.id)
+      if (entity?.transfer) {
+        const { mode, targetTag } = entity.transfer
+        const targets = spec.ecs!.filter((row) => row.tags?.includes(targetTag) && row.container)
+        const full = targets.filter(({ container: c }) => c!.level === c!.capacity).length
+        const label = el(
+          'span',
+          (w.title ?? widget.title) +
+            (mode === 'pour' ? '　已斟满 ' : '　已送达 ') +
+            full +
+            ' / ' +
+            targets.length,
+        )
+        label.dataset.transfer = w.id
+        summary.push(label)
+        continue
+      }
+      if (entity?.container || spec.ecs?.some((row) => row.id.startsWith(w.id + '/'))) continue
       try {
         const status = plugins.widgets.invoke(
           w.type,
-          (ext) => ext.summary?.(widgetConfig(w)),
+          (ext) => ext.summary?.(widgetConfig(w, view.spec.widgets)),
           'summary',
         )
         if (typeof status === 'string')
@@ -736,25 +792,28 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
   const widget = key?.startsWith('widget:')
     ? shown.spec.widgets?.find((w) => w.id === key.split(':')[1])
     : undefined
-  const text = widget
-    ? (plugins.widgets.get(widget.type)?.hint ??
-      widget.title ??
-      plugins.widgets.get(widget.type)?.title ??
-      '控件')
-    : entry
-      ? entry.name +
-        ' ' +
-        amountText(shown, entry.amount) +
-        (entry.included ? '，点击移出' : '，点击计入')
-      : task
-        ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
-        : key === 'player'
-          ? btn('audio').title
-          : key === 'host'
-            ? view.guide.name
-            : key === 'budget'
-              ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
-              : ''
+  const transfer = widget && shown.spec.ecs?.find((row) => row.id === widget.id)?.transfer
+  const text = transfer
+    ? (widget?.title ?? '') + (transfer.mode === 'pour' ? '，点击倾倒' : '，点击传递')
+    : widget
+      ? (plugins.widgets.get(widget.type)?.hint ??
+        widget.title ??
+        plugins.widgets.get(widget.type)?.title ??
+        '控件')
+      : entry
+        ? entry.name +
+          ' ' +
+          amountText(shown, entry.amount) +
+          (entry.included ? '，点击移出' : '，点击计入')
+        : task
+          ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
+          : key === 'player'
+            ? btn('audio').title
+            : key === 'host'
+              ? view.guide.name
+              : key === 'budget'
+                ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
+                : ''
   tip.hidden = !text
   tip.textContent = text
 }
@@ -767,12 +826,18 @@ function drop(key: string, point?: boolean | [number, number]) {
   }
   if (key === 'host') return
   const [type, id] = key.split('/')
-  if (type === 'entry' && typeof point === 'boolean') includeEntry(current(), id, point)
-  else if (type === 'task' && point !== undefined) changeTask(current(), id, point)
+  let animation: Snapshot | undefined
+  if (type === 'entry' && typeof point === 'boolean') animation = includeEntry(current(), id, point)
+  else if (type === 'task' && point !== undefined) animation = changeTask(current(), id, point)
   else return
   if (future) future.key = key
   audio.impact(type === 'entry' ? -0.48 : 0.48)
   refresh()
+  if (animation) presentTransfer(animation, future?.index)
+}
+const viewpoints = ['orbit', 'walk', 'bird'] as const
+function indicateViewpoint(value: NavigationMode) {
+  for (const id of viewpoints) btn(id).setAttribute('aria-pressed', String(id === value))
 }
 function bind() {
   const symbols = {
@@ -849,6 +914,13 @@ function bind() {
   })
   for (const id of ['space', 'enter']) on(id, () => showMode('space'))
   for (const id of ['table', 'toggle-view']) on(id, () => showMode('table'))
+  for (const id of viewpoints)
+    on(id, () => {
+      stage?.setMode(id)
+      canvas.focus({ preventScroll: true })
+      if (id === 'walk') feedback('点地行走，拖动转向。也可用 WASD 或方向键。', false, 2400)
+      if (id === 'bird') feedback('点击桌子所在的区域，回到桌前。', false, 2300)
+    })
   on('home', () => stage?.home())
   on('portal-home', () => stage?.home())
   on('skin', changeSkin)
@@ -908,11 +980,16 @@ async function start() {
   refresh()
   stage = await mountHabitat(canvas, {
     frame: () => {
+      if (serving && !stage?.interactionBusy(serving.pane)) {
+        serving.label.textContent = serving.settled
+        serving = undefined
+      }
       byId('loading').hidden = true
       inspector.update()
       tour.updateMeter()
     },
     error: report,
+    mode: indicateViewpoint,
     widget: widgetAction,
     owner: (pane) =>
       pane === undefined ? current() : (future?.fork.branches[pane].session ?? current()),
@@ -939,6 +1016,7 @@ async function start() {
       ? view.spec.widgets[0]
       : undefined
   if (solo && plugins.widgets.get(solo.type)?.editor) stage.frameWidget(solo.id)
+  else if (view.spec.ecs?.length) stage.orbit(0, 0.46, 2.1)
   if (new URLSearchParams(location.search).has('diagnostics')) {
     Object.defineProperty(window, '__habitat', {
       get: () => {

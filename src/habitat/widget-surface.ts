@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { interactionLayer } from './interaction-layer'
+import type { Snapshot } from '../ecs/transfer'
 import { desk, widgetConfig, type HabitatView } from '../composer/habitat'
 import { plugins } from '../plugins/catalog'
 import type { Mount } from '../plugins/registry'
@@ -12,6 +14,7 @@ type Mounted = {
   title?: string
   instance: Mount<WidgetInstance>
   group?: THREE.Group
+  anchor?: THREE.Vector3
 }
 
 /** One set of leases per viewport. A detached component cannot emit an action
@@ -24,8 +27,11 @@ export function widgetSurface(
 ) {
   const mounted = new Map<string, Mounted>()
   let owner: object | undefined
+  let projection: ReturnType<typeof interactionLayer> | undefined
   function clear() {
     for (const m of [...mounted.values()].reverse()) m.instance.dispose()
+    projection?.dispose()
+    projection = undefined
     mounted.clear()
     owner = undefined
   }
@@ -101,18 +107,47 @@ export function widgetSurface(
         mounted.set(w.id, item)
         changed = true
       }
-      item.instance.call('update', (widget) =>
-        widget.update({ config: widgetConfig(w), view: structuredClone(view) }),
-      )
+      const config = widgetConfig(w, view.spec.widgets)
+      if (item.group) {
+        const entity = view.spec.ecs?.find((row) => row.id === w.id)
+        if (entity) {
+          const position =
+            config && typeof config === 'object' && 'position' in config ? config.position : undefined
+          const [x, z] =
+            Array.isArray(position) && position.length === 2 && position.every(Number.isFinite)
+              ? position
+              : [entity.transform.x, entity.transform.z]
+          item.anchor = new THREE.Vector3(desk.x + x, desk.top, desk.z + z)
+        } else if (item.anchor) {
+          item.group.position.setScalar(0)
+          item.group.rotation.set(0, 0, 0)
+          item.group.scale.setScalar(1)
+          item.anchor = undefined
+        }
+      }
+      item.instance.call('update', (widget) => widget.update({ config, view: structuredClone(view) }))
       if (!item.instance.active) changed = true
       if (item.group && 'scene' in target) target.watchCasters(item.group)
+    }
+    if ('scene' in target && view.spec.ecs?.some((e) => mounted.get(e.id)?.instance.active)) {
+      projection ??= interactionLayer(target.scene, (id) => mounted.get(id))
+      projection.sync(view.spec.ecs)
+    } else if (projection) {
+      projection.dispose()
+      projection = undefined
+      changed = true
     }
     return changed
   }
   return {
     sync,
     clear,
+    play: (snapshot: Snapshot) => projection?.play(snapshot),
+    moving: () => !!projection?.moving(),
+    step: (now: number) => projection?.moving() && projection.step(now),
+    interaction: () => projection?.diagnostics(),
     visible(value: boolean) {
+      if (projection) projection.root.visible = value
       for (const { group } of mounted.values()) if (group) group.visible = value
     },
     capture(id: string) {
