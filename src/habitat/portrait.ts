@@ -43,7 +43,7 @@ export function portraitCamera(camera: THREE.PerspectiveCamera) {
     scene,
     place,
     active: () => !!framing,
-    frame(next?: Framing, azimuth = 0) {
+    frame(next?: Framing, azimuth = angle) {
       framing = next
       angle = azimuth
       pitch = next === 'full' ? 0.032 : 0

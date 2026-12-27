@@ -17,7 +17,7 @@ try {
       contents: `
       import * as THREE from 'three'
       import {dress} from './plugins/actor-anime-code'
-      const width=352,height=832,columns=8,rows=4,cw=640,ch=560
+      const width=352,height=832,columns=8,rows=4,cw=640,ch=560,pw=704,ph=608
       const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
       renderer.setSize(width,height)
       const scene=new THREE.Scene(),root=new THREE.Group()
@@ -27,27 +27,40 @@ try {
       const camera=new THREE.OrthographicCamera(-half,half,.9,-.9,.01,10)
       const atlas=document.createElement('canvas')
       atlas.width=columns*width
-      atlas.height=rows*height+ch*4
+      // Eight broad gesture cells leave room for the outstretched hand, even
+      // in profile. Keep the complete card below the mobile decoder budget.
+      const detailY=3*height+ph*2
+      atlas.height=detailY+ch*4
       const ctx=atlas.getContext('2d')
       const frames=[]
       for(let i=0;i<columns*rows;i++){
         const column=i%columns,row=Math.floor(i/columns)
+        const pointing=row===3
+        const w=pointing?pw:width,h=pointing?ph:height
+        const x=pointing?(column%4)*pw:column*width
+        const y=pointing?height*3+Math.floor(column/4)*ph:row*height
+        if(pointing && column===0) {
+          renderer.setSize(w,h)
+          camera.right=.9*w/h
+          camera.left=-camera.right
+          camera.updateProjectionMatrix()
+        }
         const angle=i<16?i*22.5:column*45
         const rad=angle*Math.PI/180
         camera.position.set(3*Math.sin(rad),.876,3*Math.cos(rad))
         camera.lookAt(0,.876,0)
-        const expression=i<16?'neutral':i<24?'concerned':'happy'
-        const pose=i<16?'idle':i<24?'point':'react'
+        const expression=i<16?'neutral':pointing?'concerned':'happy'
+        const pose=i<16?'idle':pointing?'point':'react'
         body.perform(null)
         if(i>=16) {
-          body.perform({id:'bake',startedAt:0,intent:'look',durationMs:3100,mood:expression,
-            target:()=>new THREE.Vector3(.22,i<24?.85:1.46,1.24)})
+          body.perform({id:'bake',startedAt:0,intent:pose,durationMs:3100,mood:expression,
+            target:()=>pointing?new THREE.Vector3(1.24,.85,1.23):new THREE.Vector3(.22,1.46,1.24)})
           for(let j=0;j<=58;j++) body.pose(j/60)
         }
         renderer.render(scene,camera)
-        ctx.drawImage(renderer.domElement,column*width,row*height)
+        ctx.drawImage(renderer.domElement,x,y)
         frames.push({angle,expression,pose,rect:{
-          x:column/columns,y:row*height/atlas.height,width:1/columns,height:height/atlas.height}})
+          x:x/atlas.width,y:y/atlas.height,width:w/atlas.width,height:h/atlas.height}})
       }
       // Separate close-up cells avoid magnifying a tiny face from a full-body tile.
       renderer.setSize(cw,ch)
@@ -59,7 +72,7 @@ try {
         portrait.position.set(3*Math.sin(rad),1.546,3*Math.cos(rad))
         portrait.lookAt(0,1.546,0)
         renderer.render(scene,portrait)
-        const x=(i%4)*cw,y=rows*height+Math.floor(i/4)*ch
+        const x=(i%4)*cw,y=detailY+Math.floor(i/4)*ch
         ctx.drawImage(renderer.domElement,x,y)
         frames[i].detail={x:x/atlas.width,y:y/atlas.height,width:cw/atlas.width,height:ch/atlas.height}
       }

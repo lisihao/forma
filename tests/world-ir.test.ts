@@ -178,6 +178,8 @@ test('targeted repair only recompiles the failed object and preserves rules', as
       prompt: '两件造物',
     })
     assert.equal(requests.length, 2)
+    assert.match(requests[0], /anime-code.*turntable/)
+    assert.match(requests[0], /world\.character\.appearance.*#RRGGBB/)
     assert.match(requests[1], /invalid geometry/)
     assert.deepEqual(calls, [fixtures[0].source, 'broken geometry', fixtures[1].source])
     assert.deepEqual(

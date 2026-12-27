@@ -44,7 +44,11 @@ function tile(card: Card, bitmap: ImageBitmap) {
   if (!context) throw Error('无法读取角色图集透明度')
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  const select = (rect: NonNullable<Frame['rect']>) => {
+  let usedWidth = width,
+    usedHeight = height
+  const select = (rect: NonNullable<Frame['rect']>, w: number, h: number) => {
+    usedWidth = w
+    usedHeight = h
     context.clearRect(0, 0, width, height)
     context.drawImage(
       bitmap,
@@ -54,8 +58,8 @@ function tile(card: Card, bitmap: ImageBitmap) {
       rect.height * bitmap.height,
       0,
       0,
-      width,
-      height,
+      w,
+      h,
     )
     texture.needsUpdate = true
   }
@@ -65,8 +69,8 @@ function tile(card: Card, bitmap: ImageBitmap) {
     hit(u: number, v: number) {
       return (
         context.getImageData(
-          Math.floor(u * width),
-          Math.min(height - 1, Math.floor((1 - v) * height)),
+          Math.floor(u * usedWidth),
+          Math.min(usedHeight - 1, Math.floor((1 - v) * usedHeight)),
           1,
           1,
         ).data[3] > 8
@@ -104,9 +108,15 @@ export function makeSprite(
     forceSinglePass: true,
     toneMapped: false,
     depthWrite: false,
+    // Preserve the RGB blend, but mark opaque painted pixels in the floating
+    // lens buffer. Thin alpha edges and the soft shadow keep the room exposure.
+    blendEquationAlpha: THREE.ReverseSubtractEquation,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     side: THREE.DoubleSide,
     uniforms: {
       atlas: { value: texture },
+      extent: { value: new THREE.Vector2(1, 1) },
       span: { value: new THREE.Vector2(0, 1.8) },
       facing: { value: new THREE.Vector2(0, 1) },
       width: { value: (1.8 * (bitmap.width / card.columns)) / (bitmap.height / card.rows) },
@@ -114,8 +124,21 @@ export function makeSprite(
     },
     vertexShader: `attribute float ground; uniform vec2 facing,span; uniform float width; uniform float lean; varying vec2 vUv; varying float vGround;
       void main() { vUv=uv; vGround=ground; vec3 p=position; if (ground < 0.5) { vec3 right=vec3(facing.y,0.0,-facing.x); p=right*(position.x*width+position.y*lean)+vec3(0.0,span.x+position.y*span.y,0.0); } gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }`,
-    fragmentShader: `uniform sampler2D atlas; varying vec2 vUv; varying float vGround;
-      void main() { if(vGround > 0.5) { vec2 d=(vUv-0.5)*2.0; float a=0.25*pow(max(0.0,1.0-dot(d,d)),2.0); gl_FragColor=vec4(0.03,0.025,0.03,a); } else { gl_FragColor=texture2D(atlas,vUv); }\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }`,
+    fragmentShader: `uniform sampler2D atlas;
+      uniform vec2 extent;
+      varying vec2 vUv;
+      varying float vGround;
+      void main() {
+        if (vGround > 0.5) {
+          vec2 d=(vUv-0.5)*2.0;
+          float a=0.25*pow(max(0.0,1.0-dot(d,d)),2.0);
+          gl_FragColor=vec4(0.03,0.025,0.03,a);
+        } else {
+          vec2 uv = vec2(vUv.x*extent.x, 1.0 - (1.0-vUv.y)*extent.y);
+          gl_FragColor=texture2D(atlas,uv);
+        }
+        #include <colorspace_fragment>
+      }`,
   })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.frustumCulled = false
@@ -145,13 +168,23 @@ export function makeSprite(
       width: 1 / card.columns,
       height: 1 / card.rows,
     }
-    surface.select(rect)
+    // A narrow tile stretched to the widest gesture forces an unnecessarily
+    // coarse mip for the entire body. Upload at native resolution instead.
+    const w = Math.max(1, Math.min(texture.image.width, Math.round(bitmap.width * rect.width)))
+    const h = Math.max(1, Math.min(texture.image.height, Math.round(bitmap.height * rect.height)))
+    surface.select(rect, w, h)
+    material.uniforms.extent.value.set(w / texture.image.width, h / texture.image.height)
     const span = material.uniforms.span.value
     if (close) span.set(1.325, 0.49)
     else span.set(0, 1.8)
     material.uniforms.width.value = (span.y * bitmap.width * rect.width) / (bitmap.height * rect.height)
   }
-  mesh.onBeforeRender = refresh
+  mesh.onBeforeRender = (renderer) => {
+    material.blending = renderer.getRenderTarget()?.texture.userData.formaPainted
+      ? THREE.CustomBlending
+      : THREE.NormalBlending
+    refresh()
+  }
   return {
     mesh,
     tileSize: [texture.image.width, texture.image.height],

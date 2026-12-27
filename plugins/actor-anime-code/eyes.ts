@@ -6,6 +6,7 @@ uniform vec4 brow; // inner up, down, wide, squint
 uniform vec4 lips; // jaw, smile, blink, concern
 uniform vec2 gaze;
 uniform vec2 cameraGlint;
+uniform float profile;
 
 float aa(float d) {
   float width = max(.008, fwidth(d)*.55);
@@ -122,7 +123,8 @@ vec3 portrait(vec3 n,vec3 p) {
   skin=mix(skin,vec3(.69,.34,.32),.69*spot(a-vec2(.13,-3.57),vec2(.154,.068)));
   skin=mix(skin,vec3(1.,.991,.931),.91*spot(a-vec2(-.13,-3.14),vec2(.14,.079)));
   float smile=.345+.21*lips.y-.56*lips.w;
-  float x=q.x/(1.64+.36*lips.y+.16*lips.x);
+  // Retain a tapered corner in silhouette when the lip is viewed edge-on.
+  float x=q.x/(1.64+.36*lips.y+.16*lips.x+1.67*profile);
   float curve=-5.99+smile*x*x+.022*sin(x*4.6);
   float arc=max(0.,1.-x*x);
   float k=q.y-curve;

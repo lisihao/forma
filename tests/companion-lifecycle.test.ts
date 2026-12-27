@@ -87,6 +87,18 @@ test(
       assert.ok(baseline.contexts > 0, 'the page must create a WebGL2 context')
       await page.locator('#companion').click()
       await page.locator('#companion-panel').waitFor({ state: 'visible' })
+      // A focused field emits change while being removed on refresh. Entering
+      // a complete hex value must still produce exactly one undoable edit.
+      const revision = () => page.evaluate<number>('window.__habitat.revision')
+      const beforeColors = await revision()
+      await page.locator('#companion-iris').fill('#9b6be8')
+      await page.locator('#companion-hair').fill('#674479')
+      assert.equal(await revision(), beforeColors + 2)
+      await page.locator('#undo').click()
+      assert.equal(await page.locator('#companion-iris').inputValue(), '#9b6be8')
+      assert.equal(await page.locator('#companion-hair').inputValue(), '#35416b')
+      await page.locator('#undo').click()
+      assert.equal(await page.locator('#companion-iris').inputValue(), '#4f86f7')
       type Snapshot = {
         workspace: unknown
         tasks: unknown

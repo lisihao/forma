@@ -369,7 +369,21 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     )
     const objects = single?.view.spec.ecs
     const physical = !pane && widgets[0].physics()
-    if (!pane && objects?.length && !physical && !single.view.spec.board) {
+    const duo = !pane && !subject?.parts && (physical || single?.view.spec.board)
+    // At inspection distance, hand the optical axis back to the selected
+    // object or to the bounds of the authored scene, even on a small screen.
+    const together = duo ? 1 - THREE.MathUtils.smoothstep(zoom, 1.65, 2.8) : 0
+    if (physical && together < 1) {
+      const bounds = new THREE.Box3()
+      for (const obj of physical.scene.objects) {
+        if (!obj.size) continue
+        const [x, y, z] = obj.position,
+          [w, h, d] = obj.size
+        bounds.expandByPoint(new V(x - w / 2, y, z - d / 2))
+        bounds.expandByPoint(new V(x + w / 2, y + h, z + d / 2))
+      }
+      if (!bounds.isEmpty()) target.copy(bounds.getCenter(new V()).add(new V(desk.x, desk.top, desk.z)))
+    } else if (!pane && objects?.length && together < 1) {
       const focus = new THREE.Box3()
       for (const { transform: p, size = 0.5 } of objects) {
         const center = new V(desk.x + p.x, desk.top + p.y + 0.165, desk.z + p.z)
@@ -393,8 +407,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         target.y += camera.aspect < 0.85 ? -0.135 : 0.09
       else if (canvas.clientHeight < 390) target.y += 0.07
     }
-    const duo = !pane && !subject?.parts && (physical || single?.view.spec.board)
-    if (duo) {
+    if (together) {
       // Keep the selected object, the guide and the intervening gesture in the
       // same shot. Leave a working strip above the narrow layout's bottom sheet.
       const narrow = camera.aspect < 0.93
@@ -407,7 +420,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         anchor.x += 0.2 * (center.x - desk.x)
         if (narrow) anchor.y -= 0.25
       }
-      target.copy(anchor)
+      target.lerp(anchor, together)
     }
     const angle = Math.min(
       96,
@@ -428,8 +441,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       target.z + Math.cos(yaw) * across,
     )
     camera.zoom = zoom * (1 - 0.09 * (split ? 1 - Math.abs(split.position) : 0))
-    if (duo && camera.aspect >= 0.93) camera.zoom *= clamp(camera.aspect / 1.74, 0.67, 1)
-    if (center && !duo) camera.zoom *= clamp(1.5 / camera.aspect, 1, 1.5)
+    if (together && camera.aspect >= 0.93)
+      camera.zoom *= THREE.MathUtils.lerp(1, clamp(camera.aspect / 1.74, 0.67, 1), together)
+    if (center) camera.zoom *= THREE.MathUtils.lerp(clamp(1.5 / camera.aspect, 1, 1.5), 1, together)
     if (subject?.parts && center && camera.aspect < 0.9) camera.zoom *= 0.88
     camera.lookAt(target)
     camera.updateProjectionMatrix()
@@ -1029,7 +1043,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   return {
     show,
-    portrait(framing?: Framing, angle = 0) {
+    portrait(framing?: Framing, angle?: number) {
       if (framing && split) return
       shot = undefined
       navigation.reset()
@@ -1098,7 +1112,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (split) return
       widgets[0].focus(id)
       subject = id ? { id, owner: hooks.owner() } : undefined
-      if (id) orbit(-0.16, 0.095, 1.63)
+      if (id) travel([-0.16, camera.aspect < 0.93 ? 0.195 : 0.095, 1.63], 415)
       else orbit(0.205, 0.092, 1.47)
     },
     frameWidget(id: string) {

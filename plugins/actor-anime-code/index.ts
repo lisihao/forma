@@ -38,6 +38,7 @@ export function dress(root: THREE.Group, appearance?: ActorAppearance) {
     paint.uniforms.pixels.value.set(pixels / size.x, pixels / size.y)
     const view = rig.head.bone.worldToLocal(camera.getWorldPosition(eye)).normalize()
     paint.uniforms.cameraGlint.value.set(view.x * 0.217, view.y * 0.21)
+    paint.uniforms.profile.value = THREE.MathUtils.smoothstep(Math.abs(view.x), 0.84, 0.998)
   }
   return {
     style: () => style,

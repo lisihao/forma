@@ -56,7 +56,7 @@ test('one mesh renders a camera-facing frame and ground and disposes all resourc
   let opaque = true,
     crop = -1
   const sprite = makeSprite(parseCard(JSON.stringify(card())), bitmap, camera, {
-    texture: new THREE.CanvasTexture({ width: 100, height: 200 } as OffscreenCanvas),
+    texture: new THREE.CanvasTexture({ width: 200, height: 200 } as OffscreenCanvas),
     select: (rect) => {
       crop = rect.x
     },
@@ -70,15 +70,21 @@ test('one mesh renders a camera-facing frame and ground and disposes all resourc
   sprite.mesh.geometry.addEventListener('dispose', () => disposed++)
   mat.addEventListener('dispose', () => disposed++)
   mat.uniforms.atlas.value.addEventListener('dispose', () => disposed++)
+  const target = new THREE.WebGLRenderTarget()
+  target.texture.userData.formaPainted = true
+  const renderer = { getRenderTarget: () => target }
   sprite.mesh.onBeforeRender(
-    null as never,
-    null as never,
+    renderer as THREE.WebGLRenderer,
+    new THREE.Scene(),
     camera,
     sprite.mesh.geometry,
     mat,
     null as never,
   )
   assert.equal(crop, 0.5)
+  assert.deepEqual(mat.uniforms.extent.value.toArray(), [0.5, 1])
+  assert.equal(mat.blending, THREE.CustomBlending)
+  target.dispose()
   assert.equal(sprite.mesh.geometry.index!.count, 12)
   const ray = new THREE.Raycaster(new THREE.Vector3(10, 0.9, 0), new THREE.Vector3(-1, 0, 0))
   assert.equal(sprite.pick(ray), true)

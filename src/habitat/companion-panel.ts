@@ -42,7 +42,6 @@ export function companionPanel(
   const label = canvas.getAttribute('aria-label')!
   let frame: Framing = 'face'
   let lastActor = ''
-  let turn = 0
   const room = byId('room')
   launch.prepend(icon(Shirt))
   status.setAttribute('role', 'status')
@@ -56,10 +55,9 @@ export function companionPanel(
     stage()?.portrait()
     launch.focus({ preventScroll: true })
   }
-  function frameAt(next: Framing, radians = turn) {
+  function frameAt(next: Framing, radians?: number) {
     frame = next
-    turn = radians
-    stage()?.portrait(frame, turn)
+    stage()?.portrait(frame, radians)
     for (const b of panel.querySelectorAll<HTMLButtonElement>('[data-frame]'))
       b.setAttribute('aria-pressed', String(b.dataset.frame === frame))
   }
@@ -79,8 +77,11 @@ export function companionPanel(
   document.addEventListener('keydown', (e) => {
     if (!panel.hidden && e.key === 'Escape' && !document.querySelector('dialog[open]')) close()
   })
-  function change(value: ActorAppearance) {
+  function change(before: ActorAppearance | undefined, value: ActorAppearance) {
     if (panel.hidden || current().status !== 'idle') return
+    const a = palette(before)
+    const b = palette(value)
+    if (a.preset === b.preset && a.iris === b.iris && a.hair === b.hair && a.outfit === b.outfit) return
     editHabitat(current(), (draft) => {
       draft.character.appearance = value
     })
@@ -98,18 +99,12 @@ export function companionPanel(
     const color = palette(appearance)[key].toLowerCase()
     const group = row('companion-colors', label)
     group.append(el('span', label))
-    const edit = (value: string) => {
-      const next = value.trim().toLowerCase()
-      if (!/^#[0-9a-f]{6}$/.test(next)) {
-        status.textContent = '请填写 # 加六位十六进制色号。'
-        return
-      }
-      if (next !== color) change({ ...appearance, [key]: next })
-    }
+    const edit = (value: string) => change(appearance, { ...appearance, [key]: value.toLowerCase() })
     for (const [hex, name] of Object.entries(key === 'iris' ? irisOptions : hairOptions)) {
       const swatch = button('', () => edit(hex))
       swatch.title = name + ' ' + hex
       swatch.setAttribute('aria-label', label + ' ' + name)
+      swatch.id = 'companion-' + key + '-' + hex.slice(1)
       swatch.setAttribute('aria-pressed', String(hex === color))
       swatch.dataset[key] = hex
       swatch.style.setProperty('--sample', hex)
@@ -123,11 +118,14 @@ export function companionPanel(
     input.maxLength = 7
     input.value = color
     input.setAttribute('aria-label', label + '十六进制色号')
+    // Only input owns a revision. Replacing the focused field during refresh
+    // also fires change synchronously in Chrome, before it is disconnected.
+    const valid = () => /^#[0-9a-f]{6}$/i.test(input.value)
     input.oninput = () => {
-      if (/^#[0-9a-f]{6}$/i.test(input.value)) edit(input.value)
+      if (valid()) edit(input.value)
     }
     input.onchange = () => {
-      if (input.isConnected) edit(input.value)
+      if (input.isConnected && !valid()) status.textContent = '请填写 # 加六位十六进制色号。'
     }
     input.onkeydown = (e) => {
       if (e.key === 'Enter') input.blur()
@@ -187,7 +185,8 @@ export function companionPanel(
       const style = palette(appearance)
       const presets = row('companion-presets', '整套预设')
       for (const key of Object.keys(styles) as (keyof typeof styles)[]) {
-        const b = button(styles[key].title, () => change({ preset: key }))
+        const b = button(styles[key].title, () => change(appearance, { preset: key }))
+        b.id = 'companion-preset-' + key
         b.dataset.preset = key
         b.setAttribute('aria-pressed', String(style.preset === key))
         b.style.setProperty('--sample', styles[key].iris)
@@ -195,7 +194,8 @@ export function companionPanel(
       }
       const outfits = row('companion-outfits', '服装')
       for (const key of Object.keys(cuts) as (keyof typeof cuts)[]) {
-        const b = button(cuts[key].label, () => change({ ...appearance, outfit: key }))
+        const b = button(cuts[key].label, () => change(appearance, { ...appearance, outfit: key }))
+        b.id = 'companion-outfit-' + key
         b.dataset.outfit = key
         b.setAttribute('aria-pressed', String(style.outfit === key))
         outfits.append(b)

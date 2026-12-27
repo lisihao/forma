@@ -54,8 +54,8 @@ vec3 locks(vec3 n, vec3 p, float rim, float light, float mode) {
   // A broken ink ribbon catches the key above the temples, narrower strokes
   // track the grain below it. Filter subpixel strands in wide views.
   float keep=1.-smoothstep(.029,.12,fwidth(u));
-  float stripe=smoothstep(.1,.36,streak)*keep;
-  float flash=glow(vec2(band,0.),vec2(2.8,1.))*.13+.36*aa(abs(band+w)-(.17+.34*stripe+.27*curl));
+  float stripe=smoothstep(-.35,.83,streak)*keep;
+  float flash=glow(vec2(band,0.),vec2(2.8,1.))*.13+.36*aa(abs(band+w)-(.098+.405*stripe+.21*curl));
   flash+=aa(abs(band-1.02)-.064)*stripe*.34;
   flash+=aa(abs(band+.91)-.056)*brush*keep*.31;
   c+=.015*streak*keep*mix(.45,1.,solid);
@@ -65,7 +65,7 @@ vec3 locks(vec3 n, vec3 p, float rim, float light, float mode) {
   c+=.041*smoothstep(.5,.88,cos(a*2.8+seed+.048*p.y))*solid;
   c=mix(c,sheen,flash*(.3+.7*solid));
   c=mix(c,sheen,.26*pow(rim,3.)+.13*step(.925,rim));
-  if (mode==12.) c*=.92;
+  if (mode==12.) c*=.975+.025*sin(72.*u+.14*p.y);
   if (mode==11.) c=mix(c,sheen,.16);
   if (mode!=12.) c=mix(c,shadow*.68,.59*smoothstep(.85,.976,rim));
   return c;
@@ -164,6 +164,7 @@ export function brushes() {
     painted: { value: false },
     pixels: { value: new THREE.Vector2() },
     cameraGlint: { value: new THREE.Vector2() },
+    profile: { value: 0 },
     lips: { value: new THREE.Vector4(0, 0, 0, 0) },
     brow: { value: new THREE.Vector4(0, 0, 0, 0) },
     gaze: { value: new THREE.Vector2() },
