@@ -76,7 +76,7 @@ async function configuration() {
         (id === 'codex'
           ? process.env.OPENAI_API_KEY
           : id === 'neon'
-            ? process.env.GEMINI_API_KEY
+            ? process.env.GEMINI_API_KEY || process.env.GEMINI_TOKEN
             : id === 'ds'
               ? process.env.DEEPSEEK_API_KEY
               : '') || ''
@@ -111,12 +111,15 @@ async function configuration() {
         (baseUrl && baseUrl === normalized(c.baseUrl || d.baseUrl) ? c.apiKey : '') ||
         (baseUrl && baseUrl === normalized(d.baseUrl) ? officialKey : '') ||
         ''
+      const explicitMode = env('MODE') || c.mode
       const mode =
         id === 'apple'
           ? 'device'
-          : ['http', 'cli'].includes(env('MODE') || c.mode)
-            ? env('MODE') || c.mode
-            : 'http'
+          : ['http', 'cli'].includes(explicitMode)
+            ? explicitMode
+            : id === 'codex' && command && !key && !env('BASE_URL') && !c.baseUrl
+              ? 'cli'
+              : 'http'
       return {
         id,
         title: clean(c.title, d.title),
@@ -174,6 +177,19 @@ function safeResult(value, secrets) {
   if (contains(value)) throw Error('模型响应包含密钥，已拒绝')
   return value
 }
+function parseCliJson(raw) {
+  const trimmed = raw.trim()
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
+  const candidate = fenced ? fenced[1].trim() : trimmed
+  try {
+    return JSON.parse(candidate)
+  } catch {
+    const start = candidate.indexOf('{')
+    const end = candidate.lastIndexOf('}')
+    if (start >= 0 && end > start) return JSON.parse(candidate.slice(start, end + 1))
+    throw Error('invalid')
+  }
+}
 async function cliPlan(provider, prompt, options, timeout) {
   const cwd = await mkdtemp(join(tmpdir(), 'forma-model-'))
   const {
@@ -184,6 +200,10 @@ async function cliPlan(provider, prompt, options, timeout) {
   const combined = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
   try {
     combined.throwIfAborted()
+    const cliModel =
+      provider.id === 'codex' && /^gpt-/i.test(provider.model)
+        ? provider.model.toLowerCase()
+        : provider.model
     const args =
       provider.id === 'codex'
         ? [
@@ -204,7 +224,7 @@ async function cliPlan(provider, prompt, options, timeout) {
             '--disable',
             'computer_use',
             '-m',
-            provider.model,
+            cliModel,
             '-',
           ]
         : provider.cli.args
@@ -212,11 +232,12 @@ async function cliPlan(provider, prompt, options, timeout) {
       const child = spawn(provider.command, args, {
         cwd,
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: { ...process.env, FORMA_MODEL: provider.model },
+        env: { ...process.env, FORMA_MODEL: cliModel },
         signal: combined,
         killSignal: 'SIGKILL',
       })
       let stdout = '',
+        stderr = '',
         size = 0,
         done = false
       const finish = (error, value) => {
@@ -232,16 +253,30 @@ async function cliPlan(provider, prompt, options, timeout) {
           finish(Error('模型响应过大'))
         } else stdout += chunk
       })
-      child.stderr.resume()
+      child.stderr.setEncoding('utf8')
+      child.stderr.on('data', (chunk) => {
+        if (stderr.length < 4096) stderr += chunk.slice(0, 4096 - stderr.length)
+      })
       child.stdin.on('error', () => {})
       child.once('error', () => {
         if (!combined.aborted) finish(Error('无法启动模型命令'))
       })
       child.once('close', (code) => {
         if (combined.aborted) return finish(Error('模型请求已取消或超时'))
-        if (code !== 0) return finish(Error(`模型命令退出 (${code ?? '中止'})`))
+        if (code !== 0) {
+          const detail = stderr
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(-2)
+            .join(' | ')
+            .slice(0, 240)
+          const safeDetail =
+            detail && !provider.secrets.some((s) => s && detail.includes(s)) ? `：${detail}` : ''
+          return finish(Error(`模型命令退出 (${code ?? '中止'})${safeDetail}`))
+        }
         try {
-          const parsed = JSON.parse(stdout.trim())
+          const parsed = parseCliJson(stdout)
           if (!object(parsed)) throw Error('invalid')
           finish(null, safeResult(parsed, provider.secrets))
         } catch {

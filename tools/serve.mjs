@@ -37,7 +37,7 @@ const mimes = {
   '.woff2': 'font/woff2',
   '.json': 'application/json; charset=utf-8',
 }
-const server = createServer({ maxHeaderSize: 12000, requestTimeout: 35000 }, async (req, res) => {
+const server = createServer({ maxHeaderSize: 12000, requestTimeout: 180000 }, async (req, res) => {
   const fail = (code, t) => {
     if (!res.writableEnded && !res.headersSent) {
       res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' })
