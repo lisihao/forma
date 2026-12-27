@@ -101,6 +101,12 @@ async function compileObject(
       checkBindings(object.materials, receipt.parts)
       assertArticulationParts(object.articulation, receipt.parts)
       const { title, materials, rule, click, position, partEdits } = object
+      let size = object.size
+      if (!size && object.articulation) {
+        const { min, max } = receipt.bounds
+        const k = { m: 1, cm: 0.01, mm: 0.001, um: 0.000001, in: 0.0254, ft: 0.3048 }[receipt.unit]
+        size = [(max[0] - min[0]) * k, (max[2] - min[2]) * k, (max[1] - min[1]) * k]
+      }
       const app = {
         title,
         materials,
@@ -115,7 +121,7 @@ async function compileObject(
           type: 'forge',
           title,
           ...(object.articulation ? { articulation: object.articulation } : {}),
-          ...(object.size ? { size: object.size } : {}),
+          ...(size ? { size } : {}),
           config: { design, position, app, ...(partEdits ? { partEdits } : {}) },
         },
         asset: { id, sha256: receipt.sha256, packedBytes: design.length },

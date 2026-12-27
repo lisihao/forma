@@ -8,6 +8,7 @@
 @import './tour.css';
 @import './project-panel.css';
 @import './part-panel.css';
+@import './physics-panel.css';
 @import '../world-ir/panel.css';
 @import '../assets-hub/panel.css';
 :root {

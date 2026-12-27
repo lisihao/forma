@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import { compileExpression } from '../engine/expression'
+import { physicsLayer } from './physics-layer'
+import { slotPosition } from '../physics/geometry'
+import type { PhysicsObservation, PhysicsScene, PhysicsState, Vec3 } from '../physics/types'
 import { interactionLayer } from './interaction-layer'
 import type { Snapshot } from '../ecs/transfer'
 import { desk, widgetConfig, type HabitatView } from '../composer/habitat'
@@ -16,6 +19,7 @@ type Mounted = {
   instance: Mount<WidgetInstance>
   group?: THREE.Group
   anchor?: THREE.Vector3
+  ecs?: boolean
 }
 
 /** One set of leases per viewport. A detached component cannot emit an action
@@ -32,10 +36,50 @@ export function widgetSurface(
   const readings = new Map<string, ((value: number) => void)[]>()
   let owner: object | undefined
   let projection: ReturnType<typeof interactionLayer> | undefined
+  let mechanics: ReturnType<typeof physicsLayer> | undefined
+  function projectPhysics(scene: PhysicsScene, view: PhysicsObservation) {
+    const stored = new Map<string, Vec3>()
+    for (const object of scene.objects) {
+      const { id, articulation: a } = object
+      if (!a) continue
+      const m = mounted.get(id)
+      m?.instance.call('articulate', (widget) => widget.articulate?.(object, view))
+      for (const joint of a.joints) {
+        const key = id + '_' + joint.id
+        for (const read of readings.get(key) ?? []) read(view.joints[key])
+      }
+      for (const slot of a.slots) {
+        const key = id + '_' + slot.id,
+          item = view.slots[key]
+        if (item) {
+          const p = slotPosition(object, slot, view)
+          p[1] += view.heights[key] ?? 0
+          stored.set(item, p)
+        }
+        const gate = slot.requiresJoint && a.joints.find((j) => j.id === slot.requiresJoint!.id)
+        if (gate)
+          for (const read of readings.get(key + '_closed') ?? [])
+            read(Number(!!item && view.joints[id + '_' + gate.id] === gate.range[0]))
+      }
+    }
+    // The existing transfer projection owns ECS models, including their liquid.
+    projection?.slots(stored)
+    for (const item of scene.objects) {
+      const m = mounted.get(item.id)
+      if (!m?.group || !m.anchor || m.ecs) continue
+      const p = stored.get(item.id) ?? item.position
+      m.group.scale.setScalar(item.size && m.type === 'forge' ? Math.max(...item.size) / 0.5 : 1)
+      m.group.position
+        .set(desk.x + p[0], desk.top + p[1], desk.z + p[2])
+        .sub(m.anchor.clone().multiply(m.group.scale))
+    }
+  }
   function clear() {
     for (const m of [...mounted.values()].reverse()) m.instance.dispose()
     projection?.dispose()
     projection = undefined
+    mechanics?.dispose()
+    mechanics = undefined
     mounted.clear()
     readings.clear()
     owner = undefined
@@ -43,6 +87,7 @@ export function widgetSurface(
   function sync(view: HabitatView, current: object) {
     readings.clear()
     const declarations = view.spec.widgets ?? []
+    const physical = declarations.some((w) => !!w.articulation)
     let changed = false
     if (owner !== current) {
       changed = !!mounted.size
@@ -116,13 +161,14 @@ export function widgetSurface(
       const config = widgetConfig(w, view.spec.widgets)
       if (item.group) {
         const entity = view.spec.ecs?.find((row) => row.id === w.id)
-        if (entity) {
+        item.ecs = !!entity
+        if (entity || (physical && (w.articulation || w.size))) {
           const position =
             config && typeof config === 'object' && 'position' in config ? config.position : undefined
           const [x, z] =
             Array.isArray(position) && position.length === 2 && position.every(Number.isFinite)
               ? position
-              : [entity.transform.x, entity.transform.z]
+              : [entity?.transform.x ?? 0, entity?.transform.z ?? 0]
           item.anchor = new THREE.Vector3(desk.x + x, desk.top, desk.z + z)
         } else if (item.anchor) {
           item.group.position.setScalar(0)
@@ -136,7 +182,7 @@ export function widgetSurface(
         instance.call('update', (widget) => widget.update({ config, view: structuredClone(shown) }))
       draw(view)
       const rule = item.group && def.rule?.(config)
-      if (rule?.metric.endsWith('_level')) {
+      if (rule && (rule.metric.endsWith('_level') || (physical && rule.metric.includes('_')))) {
         const name = rule.metric
         const condition = compileExpression(rule.when, { [name]: {} })
         let last = condition.evaluate(view.facts)
@@ -166,15 +212,38 @@ export function widgetSurface(
       projection = undefined
       changed = true
     }
+    if (physical && 'scene' in target) {
+      mechanics ??= physicsLayer(current, projectPhysics, report)
+      if (mechanics.sync(view.spec)) changed = true
+    } else if (mechanics) {
+      mechanics.dispose()
+      mechanics = undefined
+      projection?.slots()
+      changed = true
+    }
     return changed
+  }
+  function pickPart(ray: THREE.Raycaster) {
+    let nearest: { name: string; id: string; distance: number } | undefined
+    for (const [id, { instance }] of mounted) {
+      const hit = instance.call('pickPart', (w) => w.pickPart?.(ray))
+      if (hit && (!nearest || hit.distance < nearest.distance)) nearest = { id, ...hit }
+    }
+    return nearest
   }
   return {
     sync,
     clear,
     focus: (id?: string) => projection?.focus(id),
     play: (snapshot: Snapshot) => projection?.play(snapshot),
-    moving: () => !!projection?.moving(),
-    step: (now: number) => projection?.moving() && projection.step(now),
+    moving: () => !!projection?.moving() || !!mechanics?.moving(),
+    step(now: number) {
+      const moved = projection?.moving() && projection.step(now)
+      return mechanics?.step(now) || moved
+    },
+    physics: () => mechanics?.read(),
+    switchPhysics: (id: string) => mechanics?.switch(id),
+    playPhysics: (motion: PhysicsState) => mechanics?.play(motion),
     interaction: () => projection?.diagnostics(),
     visible(value: boolean) {
       if (projection) projection.root.visible = value
@@ -199,15 +268,12 @@ export function widgetSurface(
       projection?.explode(open ? id : undefined)
       mounted.get(id)?.instance.call('inspectParts', (w) => w.inspectParts?.(open, part))
     },
-    pickPart(ray: THREE.Raycaster) {
-      let nearest: { name: string; id: string; distance: number } | undefined
-      for (const [id, { instance }] of mounted) {
-        const hit = instance.call('pickPart', (w) => w.pickPart?.(ray))
-        if (hit && (!nearest || hit.distance < nearest.distance)) nearest = { id, ...hit }
-      }
-      return nearest
-    },
+    pickPart,
     pick(ray: THREE.Raycaster) {
+      if (mechanics) {
+        const hit = pickPart(ray)
+        if (hit) return 'widget:' + hit.id + ':part/' + encodeURIComponent(hit.name)
+      }
       for (const [id, { instance }] of mounted) {
         const action = instance.call('pick', (widget) => widget.pick?.(ray))
         if (typeof action === 'string' && action) return 'widget:' + id + ':' + action

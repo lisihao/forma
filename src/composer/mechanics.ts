@@ -5,7 +5,6 @@ import type {
   PhysicsCommand,
   PhysicsScene,
   PhysicsState,
-  PhysicsObservation,
   Vec3,
 } from '../physics/types'
 import type { HabitatSpec, WidgetSpec } from './habitat'
@@ -104,16 +103,4 @@ export function planPhysics(spec: HabitatSpec, command: PhysicsCommand, id = spe
   } finally {
     driver.dispose()
   }
-}
-
-export function settledObservation(scene: PhysicsScene, state?: PhysicsState): PhysicsObservation {
-  const joints: Record<string, number> = {},
-    slots: Record<string, string | null> = {}
-  for (const { id, articulation: a } of scene.objects) {
-    if (!a) continue
-    for (const j of a.joints)
-      joints[id + '_' + j.id] = state?.joints[id + '_' + j.id]?.value ?? j.initial
-    for (const s of a.slots) slots[id + '_' + s.id] = state?.slots[id + '_' + s.id]?.item ?? null
-  }
-  return { joints, slots, heights: {}, sleeping: true }
 }

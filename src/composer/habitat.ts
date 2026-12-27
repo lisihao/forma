@@ -426,7 +426,8 @@ export function compileHabitat(input: unknown): SceneScript {
           lines: character.lines,
           id: 'host',
           modelKey: '/guide/lin.fgm',
-          pose: { x: 1.37, z: 1.45, yaw: 2.73 },
+          // Leave clearance at the edge of a close-up mechanical workbench.
+          pose: { x: spec.widgets?.some((w) => w.articulation) ? 0.64 : 1.37, z: 1.45, yaw: 2.73 },
           canWalk: false,
         },
       ],

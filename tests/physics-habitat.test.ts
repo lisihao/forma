@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { physicsLayer } from '../src/habitat/physics-layer'
 import { DOMParser } from 'linkedom'
 import workshop from '../examples/habitat/living-mechanics.world.json'
 import { publicHub } from '../tools/world-compiler'
@@ -115,4 +116,27 @@ test('input validation rejects ambiguous or impossible mechanics before publicat
   forged.physicsState!.slots.oven_slot = { item: 'absent', height: 0, velocity: 0 }
   assert.throws(() => openHabitat(forged), /物件无效/)
   assert.throws(() => parseWorldIR({ ...ir, physics: { gravity: [0, NaN, 0] } }))
+})
+
+test('rendering can change drivers during motion and never replays after undo', () => {
+  const { session } = openHabitat(spec)
+  const layer = physicsLayer(session, () => {})
+  layer.sync(spec)
+  const start = triggerPhysics(session, door)
+  layer.sync(readHabitat(session.current).spec)
+  layer.play(start)
+  layer.step(performance.now() + 100)
+  const before = layer.read().observation
+  assert.ok(before.joints.oven_door > 0 && before.joints.oven_door < 105)
+  layer.switch('physics-dynamics')
+  assert.deepEqual(layer.read().observation, before)
+  assert.throws(() => layer.switch('not-installed'), /未启用/)
+  assert.equal(layer.read().id, 'physics-dynamics')
+  assert.deepEqual(layer.read().observation, before)
+  assert.ok(session.undo())
+  layer.sync(readHabitat(session.current).spec)
+  assert.equal(layer.read().id, 'physics-dynamics')
+  assert.equal(layer.step(performance.now() + 1000), false)
+  assert.equal(layer.read().observation.joints.oven_door, 0)
+  layer.dispose()
 })

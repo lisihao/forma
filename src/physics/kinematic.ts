@@ -183,7 +183,7 @@ export function createPhysics(solver: PhysicsSolver): LocalPhysicsProvider {
               command.id,
               command.slot,
               command.item,
-              (active.gravity?.[1] ?? -9.81) === 0 ? 0 : Math.min(solver.dropHeight, clearance),
+              (active.gravity?.[1] ?? -9.81) >= 0 ? 0 : Math.min(solver.dropHeight, clearance),
             ),
             velocity: 0,
           })
@@ -206,8 +206,7 @@ export function createPhysics(solver: PhysicsSolver): LocalPhysicsProvider {
             const row = world.query('slot').find((entry) => entry.id === key)!
             if (
               row.slot &&
-              (row.slot.velocity !== 0 ||
-                (row.slot.height !== 0 && (active.gravity?.[1] ?? -9.81) !== 0))
+              (row.slot.velocity !== 0 || (row.slot.height !== 0 && (active.gravity?.[1] ?? -9.81) < 0))
             ) {
               const next = solver.slot(
                 row.slot,
@@ -242,10 +241,15 @@ export function createPhysics(solver: PhysicsSolver): LocalPhysicsProvider {
       currentScene()
       if (!Number.isFinite(dtMs) || dtMs < 0 || dtMs > 60000)
         throw Error('物理步长必须为 0 至 60000 毫秒')
+      if (dtMs === 0 || observation().sleeping) return
       remainder += dtMs
       while (remainder >= tick) {
         ecs.step(tick)
         remainder -= tick
+        if (observation().sleeping) {
+          remainder = 0
+          break
+        }
       }
     },
     observe() {

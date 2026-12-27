@@ -68,11 +68,13 @@ export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) =
 }
 
 export function triggerPhysics(session: StudioSession, command: PhysicsCommand, provider?: string) {
-  const { motion, settled } = planPhysics(readHabitat(session.current).spec, command, provider)
+  let motion: ReturnType<typeof planPhysics>['motion']
   editHabitat(session, (spec) => {
-    spec.physicsState = settled
+    const plan = planPhysics(spec, command, provider)
+    spec.physicsState = plan.settled
+    motion = plan.motion
   })
-  return motion
+  return motion!
 }
 
 export function triggerTransfer(session: StudioSession, id: string, project?: string) {

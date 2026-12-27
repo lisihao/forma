@@ -1,4 +1,9 @@
 import { test } from 'node:test'
+import workshop from '../examples/habitat/living-mechanics.world.json'
+import { publicHub } from '../tools/world-compiler'
+import { parseWorldIR } from '../src/world-ir/ir'
+import { assembleAssets } from '../src/world-ir/compiler'
+import { physicsSceneFor } from '../src/composer/mechanics'
 import assert from 'node:assert/strict'
 import {
   SimulationBridgeProvider,
@@ -92,35 +97,40 @@ function loopback(): { transport: SimulationTransport; calls: string[] } {
 }
 
 test('L1 → L2 → JSON loopback L3 → L1 preserves state and actions', async () => {
+  const { spec } = await assembleAssets(parseWorldIR(workshop), publicHub)
+  const scene = physicsSceneFor(spec)
   const first = createKinematic(),
     second = createDynamics(),
     peer = loopback()
   const bridge = new SimulationBridgeProvider(peer.transport, first.capabilities)
   first.load(scene)
-  first.act({ type: 'joint', id: 'cabinet', joint: 'door', value: 90 })
+  first.act({ type: 'joint', id: 'oven', joint: 'door', value: 90 })
   first.step(300)
-  first.act({ type: 'place', id: 'cabinet', slot: 'shelf', item: 'cup' })
+  first.act({ type: 'place', id: 'oven', slot: 'slot', item: 'cup' })
   await transferPhysics(first, second, scene)
   assert.deepEqual(second.snapshot(), first.snapshot())
-  second.act({ type: 'take', id: 'cabinet', slot: 'shelf' })
-  second.step(20)
+  second.act({ type: 'take', id: 'oven', slot: 'slot' })
+  second.act({ type: 'joint', id: 'drawer', joint: 'slide', value: 0.26 })
+  second.step(125)
   const expected = second.snapshot()
   await transferPhysics(second, bridge, scene)
   assert.deepEqual(await bridge.snapshot(), expected)
-  await bridge.act({ type: 'place', id: 'cabinet', slot: 'shelf', item: 'cup' })
+  await bridge.act({ type: 'place', id: 'oven', slot: 'slot', item: 'cup' })
+  await bridge.step(300)
+  assert.equal((await bridge.observe()).joints.drawer_slide, 0.26)
   const saved = await bridge.snapshot()
-  await bridge.act({ type: 'take', id: 'cabinet', slot: 'shelf' })
+  await bridge.act({ type: 'take', id: 'oven', slot: 'slot' })
   await bridge.restore(saved)
   assert.deepEqual(await bridge.snapshot(), saved)
-  assert.equal((await bridge.observe()).slots.cabinet_shelf, 'cup')
+  assert.equal((await bridge.observe()).slots.oven_slot, 'cup')
   const last = createKinematic()
   await transferPhysics(bridge, last, scene)
   assert.deepEqual(last.snapshot(), saved)
   assert.deepEqual(last.observe(), await bridge.observe())
   assert.deepEqual(bridge.capabilities, first.capabilities)
   await bridge.reset()
-  assert.equal((await bridge.observe()).joints.cabinet_door, 0)
-  assert.equal((await bridge.observe()).slots.cabinet_shelf, null)
+  assert.equal((await bridge.observe()).joints.oven_door, 0)
+  assert.equal((await bridge.observe()).slots.oven_slot, null)
   await bridge.dispose()
   await assert.rejects(bridge.observe(), /disposed/)
   assert.equal(peer.calls.at(-1), 'physics.dispose')

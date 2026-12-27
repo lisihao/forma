@@ -33,12 +33,12 @@
     },
     {
       "kind": "asset", "id": "cup", "asset": "asset://forma/porcelain-cup@1",
-      "title": "白瓷杯", "position": [0.025, 0.32],
+      "title": "白瓷杯", "position": [-0.06, 0.38],
       "rule": {"metric": "oven_slot", "op": "==", "threshold": 1, "when": "oven_slot == 1", "actions": ["glow"], "color": "warm", "message": "杯子放好了，关上箱门开始暖杯。"}
     },
     {
       "kind": "asset", "id": "ink", "asset": "asset://forma/porcelain-cup@1",
-      "title": "墨瓷杯", "position": [0.82, 0.23],
+      "title": "墨瓷杯", "position": [0.14, 0.35],
       "partEdits": [{"part":"body","matter":"porcelain","tint":"ebony"}]
     }
   ]

@@ -871,13 +871,39 @@
     "materials": [
       {
         "part": "body",
-        "matter": "mill_steel",
+        "matter": "porcelain",
+        "tint": "ivory"
+      },
+      {
+        "part": "cavity_light",
+        "matter": "porcelain",
+        "tint": "ivory",
+        "emitter": true
+      },
+      {
+        "part": "dial",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "dial_bezel",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "dial_marker",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "dial_ticks",
+        "matter": "porcelain",
         "tint": "ebony"
       },
       {
         "part": "door",
-        "matter": "brushed_steel",
-        "tint": "brass"
+        "matter": "porcelain",
+        "tint": "ebony"
       },
       {
         "part": "door_glass",
@@ -890,38 +916,33 @@
         "tint": "brass"
       },
       {
-        "part": "dial",
-        "matter": "brushed_steel",
-        "tint": "brass"
-      },
-      {
-        "part": "dial_marker",
+        "part": "foot_fl",
         "matter": "porcelain",
-        "tint": "ivory"
+        "tint": "ebony"
       },
       {
-        "part": "tray",
-        "matter": "brushed_steel",
-        "tint": "ivory"
+        "part": "foot_fr",
+        "matter": "porcelain",
+        "tint": "ebony"
       },
       {
-        "part": "cavity_light",
+        "part": "foot_l",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "foot_r",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "front_indicator",
         "matter": "porcelain",
         "tint": "ivory",
         "emitter": true
       },
       {
-        "part": "foot_l",
-        "matter": "mill_steel",
-        "tint": "ebony"
-      },
-      {
-        "part": "foot_r",
-        "matter": "mill_steel",
-        "tint": "ebony"
-      },
-      {
-        "part": "window_trim",
+        "part": "hinge_high",
         "matter": "brushed_steel",
         "tint": "brass"
       },
@@ -931,25 +952,39 @@
         "tint": "brass"
       },
       {
-        "part": "hinge_high",
+        "part": "inner_wall",
+        "matter": "brushed_steel",
+        "tint": "ebony"
+      },
+      {
+        "part": "tray",
+        "matter": "brushed_steel",
+        "tint": "natural"
+      },
+      {
+        "part": "vent_0",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "vent_1",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "vent_2",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "vent_3",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "window_trim",
         "matter": "brushed_steel",
         "tint": "brass"
-      },
-      {
-        "part": "front_indicator",
-        "matter": "porcelain",
-        "tint": "ivory",
-        "emitter": true
-      },
-      {
-        "part": "foot_fl",
-        "matter": "mill_steel",
-        "tint": "ebony"
-      },
-      {
-        "part": "foot_fr",
-        "matter": "mill_steel",
-        "tint": "ebony"
       }
     ],
     "model": {
@@ -968,9 +1003,9 @@
             "window_trim"
           ],
           "pivot": [
-            -0.316,
+            -0.318,
             0.23,
-            0.189
+            0.193
           ],
           "axis": [
             0,
@@ -992,8 +1027,8 @@
           ],
           "pivot": [
             0.267,
-            0.287,
-            0.193
+            0.288,
+            0.198
           ],
           "axis": [
             0,
@@ -1078,7 +1113,7 @@
           "center": [
             -0.055,
             0.23,
-            0.195
+            0.186
           ],
           "size": [
             0.51,
@@ -1103,13 +1138,39 @@
           "part": "dial",
           "center": [
             0.267,
-            0.287,
-            0.199
+            0.288,
+            0.198
           ],
           "size": [
-            0.054,
-            0.054,
-            0.012
+            0.07,
+            0.07,
+            0.016
+          ]
+        },
+        {
+          "part": "inner_wall",
+          "center": [
+            -0.055,
+            0.23,
+            -0.1895
+          ],
+          "size": [
+            0.505,
+            0.297,
+            0.013
+          ]
+        },
+        {
+          "part": "door_handle",
+          "center": [
+            0.172,
+            0.23,
+            0.205
+          ],
+          "size": [
+            0.018,
+            0.206,
+            0.02
           ]
         }
       ],
@@ -1200,7 +1261,7 @@
       {
         "part": "body",
         "matter": "oak",
-        "tint": "ebony"
+        "tint": "walnut"
       },
       {
         "part": "drawer",
@@ -1213,18 +1274,33 @@
         "tint": "brass"
       },
       {
-        "part": "label_frame",
-        "matter": "brushed_steel",
-        "tint": "brass",
+        "part": "label",
+        "matter": "porcelain",
+        "tint": "ivory",
         "emitter": true
       },
       {
-        "part": "trim_l",
+        "part": "label_frame",
         "matter": "brushed_steel",
         "tint": "brass"
       },
       {
-        "part": "trim_r",
+        "part": "liner",
+        "matter": "felt",
+        "tint": "natural"
+      },
+      {
+        "part": "rail_l",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "rail_r",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "trim",
         "matter": "brushed_steel",
         "tint": "brass"
       }
@@ -1241,7 +1317,12 @@
           "part": "drawer",
           "parts": [
             "handle",
-            "label_frame"
+            "trim",
+            "label",
+            "label_frame",
+            "liner",
+            "rail_l",
+            "rail_r"
           ],
           "axis": [
             0,
@@ -1385,6 +1466,32 @@
             0.185,
             0.012
           ]
+        },
+        {
+          "part": "liner",
+          "center": [
+            0,
+            0.107,
+            -0.001
+          ],
+          "size": [
+            0.404,
+            0.086,
+            0.304
+          ]
+        },
+        {
+          "part": "handle",
+          "center": [
+            0,
+            0.109,
+            0.193
+          ],
+          "size": [
+            0.144,
+            0.016,
+            0.016
+          ]
         }
       ],
       "slots": [
@@ -1393,12 +1500,12 @@
           "part": "drawer",
           "position": [
             0,
-            0.064,
+            0.15,
             -0.001
           ],
           "size": [
             0.4,
-            0.16,
+            0.098,
             0.3
           ],
           "requiresJoint": {
