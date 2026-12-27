@@ -62,8 +62,14 @@ const plugin: FormaPlugin = {
               { role: 'system', content: context.output?.instruction ?? instruction },
               { role: 'user', content: prompt },
             ],
-            temperature: 0,
-            ...(context.output ? { max_tokens: context.output.maxTokens } : {}),
+            ...(/^gpt-5(?:[.-]|$)/i.test(settings.model.trim())
+              ? context.output
+                ? { max_completion_tokens: context.output.maxTokens }
+                : {}
+              : {
+                  temperature: 0,
+                  ...(context.output ? { max_tokens: context.output.maxTokens } : {}),
+                }),
           }),
           signal,
         })
@@ -118,7 +124,7 @@ const plugin: FormaPlugin = {
           context.usage?.({ input, output })
         const choices = Array.isArray(envelope.choices) ? envelope.choices : []
         const content = record(record(choices[0]).message).content
-        if (typeof content !== 'string' || content.length > 10000) throw Error('模型没有给出有效草案')
+        if (typeof content !== 'string' || content.length > 250_000) throw Error('模型没有给出有效草案')
         signal.throwIfAborted()
         try {
           return JSON.parse(content)
