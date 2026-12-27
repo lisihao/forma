@@ -72,9 +72,10 @@ export function createWorldCompiler({ compile = forgeSculta }: Options = {}) {
         cache.set(object.source, saved)
         return saved
       }
-      const native = await compile(object.source, { signal })
+      const { compileMs, ...portable } = await compile(object.source, { signal })
       signal.throwIfAborted()
-      const { design, receipt } = await library.compile(object.source, native)
+      const { design, receipt } = await library.compile(object.source, portable)
+      receipt.compileMs = compileMs
       if (receipt.parts.length < 2) throw Error('每件造物至少需要两个独立水密部件')
       cache.set(object.source, { design, receipt })
       if (cache.size > 4) cache.delete(cache.keys().next().value!)

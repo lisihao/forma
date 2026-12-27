@@ -112,6 +112,11 @@ test('offline compilation, review, incremental edits and one undo/redo', async (
   assert.deepEqual(first.spec.tasks, ir.domain.tasks)
   const reviewed = await reviewWorld(first, parseWorldIR(ir))
   assert.deepEqual(reviewed.spec, first.spec)
+  const cold = await createWorldCompiler({
+    compile: async () => ({ ...pot.native, compileMs: pot.native.compileMs + 100 }),
+  }).compile(ir)
+  assert.ok(JSON.stringify(cold.spec) === JSON.stringify(first.spec))
+  assert.notDeepEqual(cold.receipt.objects, first.receipt.objects)
   const edited = structuredClone(ir)
   edited.world.skin = 'modern-atelier'
   ;(edited.objects[0] as any).materials[0].matter = 'granite'

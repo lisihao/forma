@@ -77,7 +77,7 @@ async function compileObject(object: WorldObject, resolve: ResolveGeometry) {
           watertight: receipt.watertight,
           parts: receipt.parts.length,
           triangles: receipt.triangles,
-          compileMs: receipt.compileMs,
+          compileMs: duration.parse(receipt.compileMs),
           materials: finishEvidence(materials),
           rule: proof(rule),
           click,
@@ -127,24 +127,28 @@ export async function reviewWorld(
       ir: z.unknown(),
       spec: z.unknown(),
       assets: z.unknown(),
-      receipt: timing,
+      receipt: timing.extend({
+        objects: z.array(z.object({ id: z.string(), compileMs: duration.optional() })).max(4),
+      }),
     })
     .parse(raw)
   const ir = parseWorldIR(wire.ir)
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   if (expected && !same(expected, ir)) throw Error('编译回执与手改蓝图不同')
   const spec = parseHabitat(wire.spec)
+  const { objects, ...bill } = wire.receipt
   const library = createLibrary()
   const parsed = await assembleWorld(ir, async ({ id }) => {
     const { design } = forgeWidget.parse(spec.widgets?.find((w) => w.id === id)?.config)
     if (!design.startsWith('v1.')) throw Error('缺少内嵌资产 · ' + id)
     const review = await library.inspect(design)
     thumbnail?.(id, review.image)
-    return review
+    const compileMs = objects.find((o) => o.id === id)?.compileMs
+    return { design, receipt: { ...review.receipt, compileMs } }
   })
   if (!same(spec, parsed.spec) || !same(wire.assets, parsed.assets))
     throw Error('世界声明或便携资产清单与蓝图不一致')
-  return { ...parsed, receipt: { ...parsed.receipt, ...wire.receipt } }
+  return { ...parsed, receipt: { ...parsed.receipt, ...bill } }
 }
 
 // A new application is a single Workspace revision on a detached branch.

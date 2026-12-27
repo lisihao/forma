@@ -45,7 +45,12 @@ test('both reviewed assemblies match their GLB, source and quad without starting
       await readFile(new URL('../../examples/sculta/' + id + '.sculta', import.meta.url), 'utf8'),
     )
     assert.deepEqual(asset.parts.map((p) => p.name).sort(), [...receipt.parts].sort())
-    assert.ok(asset.parts.length > 1 && receipt.triangles > 100 && receipt.compileMs > 0)
+    assert.ok(
+      asset.parts.length > 1 &&
+        receipt.triangles > 100 &&
+        receipt.compileMs !== undefined &&
+        receipt.compileMs > 0,
+    )
     assert.match(image, /^data:image\/png;base64,/)
   }
   for (const extension of ['.glb', '.quad.png', '.json']) {

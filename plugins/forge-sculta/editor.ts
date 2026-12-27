@@ -202,7 +202,8 @@ export function edit(ctx: WidgetEditorContext<Config>, library: Library) {
     find('topology').textContent = record ? record.parts.length + ' 个部件水密' : '未通过检查'
     find('lint').textContent = record?.lint.clean ? '通过' : '—'
     find('triangles').textContent = record ? record.triangles.toLocaleString('en-US') : '—'
-    find('time').textContent = record ? record.compileMs.toFixed(1) + ' ms' : '—'
+    find('time').textContent =
+      record?.compileMs !== undefined ? record.compileMs.toFixed(1) + ' ms' : '—'
     place.textContent = installed
       ? '已在桌上'
       : selected && state.phase === 'review' && state.action === 'refine'
