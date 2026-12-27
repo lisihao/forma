@@ -6,6 +6,8 @@ import {
   projectReadings,
   projectLine,
 } from './project-board'
+import { assetArticulation, boxSize, physicsOptions, physicsState } from '../physics/schema'
+import { mechanicalReadings, checkMechanicalState } from './mechanics'
 import { desk } from '../spatial/desk'
 import { assetUri, separateModels } from '../assets-hub/uri'
 import { interactionSnapshot, type SceneEntities } from './interaction'
@@ -46,6 +48,8 @@ const actor = extensionId.refine((id) => plugins.knows('actors', id), '未知角
 const widget = z.strictObject({
   type: extensionId,
   asset: assetUri.optional(),
+  articulation: assetArticulation.optional(),
+  size: boxSize.optional(),
   id,
   title: text(48).optional(),
   config: z.json().optional(),
@@ -112,6 +116,8 @@ export const habitatSchema = z
       .extend({ actor: actor.optional() }),
     widgets: z.array(widget).optional(),
     ecs: interactionSnapshot.optional(),
+    physics: physicsOptions.optional(),
+    physicsState: physicsState.optional(),
     envBindings: environmentBindingsSchema,
     portals: z.array(z.strictObject({ title: text(32), ledgerId: id, included: z.boolean() })).max(2),
   })
@@ -184,6 +190,9 @@ function widgetStates(spec: HabitatSpec) {
     for (const [name, value] of Object.entries(projectReadings(projects)))
       states[name] = { value, min: value, max: value }
   for (const w of widgets) {
+    if (w.articulation)
+      for (const [name, value] of mechanicalReadings(w, spec.physicsState))
+        states[name] = { value, min: value, max: value }
     const config = widgetConfig(w, widgets)
     for (const [key, read] of Object.entries(plugins.widgetCodec(w.type)!.bindings ?? {})) {
       const name = w.id + '_' + key
@@ -212,7 +221,7 @@ function widgetStates(spec: HabitatSpec) {
 }
 // Domains describe reachable values, not the value in the current revision.
 export function declaredRuleDomains(
-  widgets: readonly Pick<WidgetSpec, 'id' | 'type'>[] = [],
+  widgets: readonly Pick<WidgetSpec, 'id' | 'type' | 'articulation'>[] = [],
   ecs: SceneEntities = [],
   board?: HabitatSpec['board'],
 ): RuleDomains {
@@ -229,6 +238,8 @@ export function declaredRuleDomains(
         Array.from({ length: board.cups.length + 1 }, (_, i) => i),
       )
   for (const widget of widgets) {
+    if (widget.articulation)
+      for (const [name, , domain] of mechanicalReadings(widget)) add(name, domain)
     const codec = plugins.widgetCodec(widget.type)
     for (const key of Object.keys(codec?.bindings ?? {})) {
       const domain = codec?.bindingDomains?.[key] ?? { min: -1e12, max: 1e12 }
@@ -284,6 +295,7 @@ export function parseHabitat(input: unknown): HabitatSpec {
   }
   const spec = result.data
   projectLevels(spec)
+  checkMechanicalState(spec)
   const domains = ruleDomains(spec)
   assertEnvironmentBindings(spec.envBindings, Object.keys(widgetStates(spec)))
   for (const widget of spec.widgets ?? []) {

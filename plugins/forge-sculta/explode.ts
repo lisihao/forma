@@ -75,8 +75,14 @@ export function createExplosion(group: THREE.Group, changed: () => void) {
   function apply(value: number) {
     amount = value
     for (const part of entries)
-      for (const { mesh, position } of part.meshes)
-        mesh.position.copy(position).addScaledVector(part.offset, value)
+      for (const { mesh, position } of part.meshes) {
+        const offset =
+          (mesh.userData.explosionOffset as THREE.Vector3 | undefined) ?? new THREE.Vector3()
+        mesh.userData.explosionOffset = offset.copy(part.offset).multiplyScalar(value)
+        mesh.position
+          .copy((mesh.userData.articulationPosition as THREE.Vector3 | undefined) ?? position)
+          .add(offset)
+      }
     for (const { mesh, visible } of shadows) mesh.visible = visible && value === 0
     changed()
   }

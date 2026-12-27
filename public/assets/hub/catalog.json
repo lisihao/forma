@@ -810,5 +810,609 @@
       }
     },
     "preview": "material-granite"
+  },
+  {
+    "type": "object",
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "widget": {
+      "type": "forge"
+    },
+    "uri": "asset://forma/smart-oven@1",
+    "title": {
+      "zh": "智能茶焙箱",
+      "en": "Smart Tea Oven"
+    },
+    "description": {
+      "zh": "带透窗、旋钮与内置烤盘的茶焙箱。",
+      "en": "A tea oven with a window, dial and interior tray."
+    },
+    "tags": [
+      "oven",
+      "tea",
+      "brass",
+      "烤箱",
+      "茶"
+    ],
+    "size": [
+      0.68,
+      0.442,
+      0.43
+    ],
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom",
+        "door",
+        "dial",
+        "slot",
+        "slot_closed"
+      ],
+      "actions": [
+        "turn",
+        "glow",
+        "joint",
+        "place",
+        "take"
+      ],
+      "click": "turn",
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "有待办事项，茶焙箱亮起。"
+      }
+    },
+    "materials": [
+      {
+        "part": "body",
+        "matter": "mill_steel",
+        "tint": "ebony"
+      },
+      {
+        "part": "door",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "door_glass",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "door_handle",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "dial",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "dial_marker",
+        "matter": "porcelain",
+        "tint": "ivory"
+      },
+      {
+        "part": "tray",
+        "matter": "brushed_steel",
+        "tint": "ivory"
+      },
+      {
+        "part": "cavity_light",
+        "matter": "porcelain",
+        "tint": "ivory",
+        "emitter": true
+      },
+      {
+        "part": "foot_l",
+        "matter": "mill_steel",
+        "tint": "ebony"
+      },
+      {
+        "part": "foot_r",
+        "matter": "mill_steel",
+        "tint": "ebony"
+      },
+      {
+        "part": "window_trim",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "hinge_low",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "hinge_high",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "front_indicator",
+        "matter": "porcelain",
+        "tint": "ivory",
+        "emitter": true
+      },
+      {
+        "part": "foot_fl",
+        "matter": "mill_steel",
+        "tint": "ebony"
+      },
+      {
+        "part": "foot_fr",
+        "matter": "mill_steel",
+        "tint": "ebony"
+      }
+    ],
+    "model": {
+      "file": "mechanics-models",
+      "index": 0
+    },
+    "articulation": {
+      "joints": [
+        {
+          "id": "door",
+          "type": "revolute",
+          "part": "door",
+          "parts": [
+            "door_glass",
+            "door_handle",
+            "window_trim"
+          ],
+          "pivot": [
+            -0.316,
+            0.23,
+            0.189
+          ],
+          "axis": [
+            0,
+            -1,
+            0
+          ],
+          "range": [
+            0,
+            105
+          ],
+          "initial": 0
+        },
+        {
+          "id": "dial",
+          "type": "revolute",
+          "part": "dial",
+          "parts": [
+            "dial_marker"
+          ],
+          "pivot": [
+            0.267,
+            0.287,
+            0.193
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "range": [
+            0,
+            105
+          ],
+          "initial": 0
+        }
+      ],
+      "colliders": [
+        {
+          "part": "body",
+          "center": [
+            -0.325,
+            0.227,
+            0
+          ],
+          "size": [
+            0.03,
+            0.43,
+            0.4
+          ]
+        },
+        {
+          "part": "body",
+          "center": [
+            0.27,
+            0.227,
+            0
+          ],
+          "size": [
+            0.14,
+            0.43,
+            0.4
+          ]
+        },
+        {
+          "part": "body",
+          "center": [
+            -0.055,
+            0.046,
+            0
+          ],
+          "size": [
+            0.51,
+            0.068,
+            0.4
+          ]
+        },
+        {
+          "part": "body",
+          "center": [
+            -0.055,
+            0.411,
+            0
+          ],
+          "size": [
+            0.51,
+            0.062,
+            0.4
+          ]
+        },
+        {
+          "part": "body",
+          "center": [
+            -0.055,
+            0.23,
+            -0.206
+          ],
+          "size": [
+            0.51,
+            0.3,
+            0.018
+          ]
+        },
+        {
+          "part": "door",
+          "center": [
+            -0.055,
+            0.23,
+            0.195
+          ],
+          "size": [
+            0.51,
+            0.3,
+            0.018
+          ]
+        },
+        {
+          "part": "tray",
+          "center": [
+            -0.055,
+            0.089,
+            -0.02
+          ],
+          "size": [
+            0.46,
+            0.008,
+            0.3
+          ]
+        },
+        {
+          "part": "dial",
+          "center": [
+            0.267,
+            0.287,
+            0.199
+          ],
+          "size": [
+            0.054,
+            0.054,
+            0.012
+          ]
+        }
+      ],
+      "slots": [
+        {
+          "id": "slot",
+          "position": [
+            -0.055,
+            0.093,
+            -0.02
+          ],
+          "size": [
+            0.44,
+            0.23,
+            0.28
+          ],
+          "requiresJoint": {
+            "id": "door",
+            "min": 60
+          }
+        }
+      ],
+      "dynamics": {
+        "mass": 14,
+        "friction": 0.65,
+        "restitution": 0.05,
+        "damping": 0.4
+      }
+    }
+  },
+  {
+    "type": "object",
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "widget": {
+      "type": "forge"
+    },
+    "uri": "asset://forma/archive-drawer@1",
+    "title": {
+      "zh": "胡桃木账册柜",
+      "en": "Walnut Archive Drawer"
+    },
+    "description": {
+      "zh": "黄铜拉手和可放置茶具的独立抽屉。",
+      "en": "A walnut archive cabinet with a brass pull and usable drawer."
+    },
+    "tags": [
+      "drawer",
+      "walnut",
+      "brass",
+      "抽屉",
+      "胡桃木"
+    ],
+    "size": [
+      0.5,
+      0.28,
+      0.402
+    ],
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom",
+        "slide",
+        "slot",
+        "slot_closed"
+      ],
+      "actions": [
+        "turn",
+        "glow",
+        "joint",
+        "place",
+        "take"
+      ],
+      "click": "turn",
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "有待办事项，账册柜亮起。"
+      }
+    },
+    "materials": [
+      {
+        "part": "body",
+        "matter": "oak",
+        "tint": "ebony"
+      },
+      {
+        "part": "drawer",
+        "matter": "oak",
+        "tint": "natural"
+      },
+      {
+        "part": "handle",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "label_frame",
+        "matter": "brushed_steel",
+        "tint": "brass",
+        "emitter": true
+      },
+      {
+        "part": "trim_l",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "trim_r",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      }
+    ],
+    "model": {
+      "file": "mechanics-models",
+      "index": 1
+    },
+    "articulation": {
+      "joints": [
+        {
+          "id": "slide",
+          "type": "prismatic",
+          "part": "drawer",
+          "parts": [
+            "handle",
+            "label_frame"
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "range": [
+            0,
+            0.26
+          ],
+          "initial": 0
+        }
+      ],
+      "colliders": [
+        {
+          "part": "body",
+          "center": [
+            -0.2375,
+            0.14,
+            0
+          ],
+          "size": [
+            0.025,
+            0.28,
+            0.38
+          ]
+        },
+        {
+          "part": "body",
+          "center": [
+            0.2375,
+            0.14,
+            0
+          ],
+          "size": [
+            0.025,
+            0.28,
+            0.38
+          ]
+        },
+        {
+          "part": "body",
+          "center": [
+            0,
+            0.01875,
+            0
+          ],
+          "size": [
+            0.45,
+            0.0375,
+            0.38
+          ]
+        },
+        {
+          "part": "body",
+          "center": [
+            0,
+            0.26625,
+            0
+          ],
+          "size": [
+            0.45,
+            0.0275,
+            0.38
+          ]
+        },
+        {
+          "part": "body",
+          "center": [
+            0,
+            0.145,
+            -0.185
+          ],
+          "size": [
+            0.45,
+            0.215,
+            0.01
+          ]
+        },
+        {
+          "part": "drawer",
+          "center": [
+            0,
+            0.054,
+            -0.001
+          ],
+          "size": [
+            0.44,
+            0.02,
+            0.34
+          ]
+        },
+        {
+          "part": "drawer",
+          "center": [
+            -0.213,
+            0.1565,
+            -0.001
+          ],
+          "size": [
+            0.014,
+            0.185,
+            0.34
+          ]
+        },
+        {
+          "part": "drawer",
+          "center": [
+            0.213,
+            0.1565,
+            -0.001
+          ],
+          "size": [
+            0.014,
+            0.185,
+            0.34
+          ]
+        },
+        {
+          "part": "drawer",
+          "center": [
+            0,
+            0.1565,
+            0.163
+          ],
+          "size": [
+            0.412,
+            0.185,
+            0.012
+          ]
+        },
+        {
+          "part": "drawer",
+          "center": [
+            0,
+            0.1565,
+            -0.165
+          ],
+          "size": [
+            0.412,
+            0.185,
+            0.012
+          ]
+        }
+      ],
+      "slots": [
+        {
+          "id": "slot",
+          "part": "drawer",
+          "position": [
+            0,
+            0.064,
+            -0.001
+          ],
+          "size": [
+            0.4,
+            0.16,
+            0.3
+          ],
+          "requiresJoint": {
+            "id": "slide",
+            "min": 0.15
+          }
+        }
+      ],
+      "dynamics": {
+        "mass": 10,
+        "friction": 0.7,
+        "restitution": 0.05,
+        "damping": 0.5
+      }
+    }
   }
 ]

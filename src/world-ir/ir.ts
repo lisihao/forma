@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { assetArticulation, boxSize, physicsOptions } from '../physics/schema'
 import { assetUri } from '../assets-hub/uri'
 import { checkComparison, type Comparison } from '../composer/behavior'
 import { interactionDeclaration, entitiesFor } from '../composer/interaction'
@@ -16,8 +17,10 @@ const widget = habitatSchema.shape.widgets.unwrap().element
 const objectId = widget.shape.id.max(22)
 export const worldObjectLimit = 8
 const ecs = interactionDeclaration.optional()
+const physical = { articulation: assetArticulation.optional(), size: boxSize.optional() }
 export const scultaObject = forgeProposal.extend({
   kind: z.literal('sculta'),
+  ...physical,
   partEdits: forgeWidget.shape.partEdits,
   id: objectId,
   ecs,
@@ -34,6 +37,7 @@ const widgetObject = widget.omit({ shared: true, asset: true }).extend({
 })
 const assetObject = z.strictObject({
   kind: z.literal('asset'),
+  ...physical,
   partEdits: forgeWidget.shape.partEdits,
   asset: assetUri,
   id: objectId,
@@ -54,6 +58,7 @@ const comparison = forgeProposal.shape.rule.pick({ metric: true, op: true, thres
 const law = environmentBindingsSchema.element.extend(comparison.shape)
 const document = z.strictObject({
   version: z.literal('forma.world.v1'),
+  physics: physicsOptions.optional(),
   world: z.strictObject({
     id: id.optional(),
     title,
@@ -71,7 +76,7 @@ const document = z.strictObject({
 export type WorldIR = z.infer<typeof document>
 
 export function habitatFor(
-  { world, domain, laws, objects }: WorldIR,
+  { world, domain, laws, objects, physics }: WorldIR,
   widgets: WidgetSpec[],
   declared: readonly string[] = [],
 ) {
@@ -104,6 +109,7 @@ export function habitatFor(
     ...(complete && domain.board ? { board: domain.board } : {}),
     widgets,
     ...(ecs ? { ecs } : {}),
+    ...(physics ? { physics } : {}),
     envBindings: complete ? envBindings : [],
     portals: [],
   })
@@ -126,6 +132,7 @@ export function worldRuleDomains(ir: WorldIR, types?: ReadonlyMap<string, string
   return declaredRuleDomains(
     ir.objects.map((o) => ({
       id: o.id,
+      articulation: o.articulation,
       type: o.kind === 'asset' ? (types?.get(o.asset) ?? '') : o.kind === 'sculta' ? 'forge' : o.type,
     })),
     entitiesFor(rows),

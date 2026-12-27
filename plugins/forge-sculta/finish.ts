@@ -260,6 +260,7 @@ export function buildObject(
     bound: boolean
   }[] = []
   let disposed = false
+  let cavityLight: THREE.PointLight | undefined
   let glow: keyof typeof glowColors | null | undefined
   function setGlow(color: keyof typeof glowColors | null) {
     if (color !== null && !Object.hasOwn(glowColors, color))
@@ -284,6 +285,10 @@ export function buildObject(
         emission.material.emissiveIntensity = emission.manual || emitters.size ? 1.25 : 0.32
       }
     }
+    if (cavityLight) {
+      cavityLight.intensity = color ? 0.8 : 0
+      if (color) cavityLight.color.setHex(glowColors[color])
+    }
     ctx.request()
   }
   function dispose() {
@@ -299,7 +304,8 @@ export function buildObject(
       const base = selected ? selected.get(part.name)! : finishFor(part.name)
       const edit = edits?.find((e) => e.part === part.name)
       // Split only edited finishes. Unedited primitives keep sharing leases.
-      const finish = edit ? { ...base } : base
+      const glass = part.name === 'door_glass'
+      const finish = edit || glass ? { ...base } : base
       if (edit?.matter || edit?.tint)
         Object.assign(
           finish,
@@ -325,7 +331,7 @@ export function buildObject(
         material.name = finish.label
         materials.set(finish, material)
         const bound = !emitters.size || emitters.has(part.name)
-        if (bound || edit?.glow)
+        if (!glass && (bound || edit?.glow))
           emissions.push({
             bound,
             manual: edit?.glow,
@@ -340,7 +346,15 @@ export function buildObject(
           relief: finish.relief,
           ...(finish.matter === 'brushed_steel' ? { overlay: brushed } : {}),
         }
-        releases.push(bindFinish(ctx, material, finish.matter, options))
+        if (glass) {
+          material.color.setHex(0x302b25)
+          material.metalness = 0
+          material.roughness = 0.2
+          material.transparent = true
+          material.opacity = 0.28
+          material.depthWrite = false
+          material.side = THREE.DoubleSide
+        } else releases.push(bindFinish(ctx, material, finish.matter, options))
       }
       for (const [index, primitive] of part.primitives.entries()) {
         // Measure the lower silhouette, ignoring projecting handles and eaves.
@@ -353,8 +367,22 @@ export function buildObject(
         mesh.name = `${part.name} / ${index + 1}`
         mesh.userData.partKey = part.key
         mesh.userData.partName = part.name
-        mesh.castShadow = mesh.receiveShadow = true
+        mesh.castShadow = mesh.receiveShadow = !glass
         group.add(mesh)
+      }
+      if (part.name === 'cavity_light' && emitters.has(part.name)) {
+        const box = new THREE.Box3()
+        for (const primitive of part.primitives) {
+          const points = primitive.positions
+          for (let i = 0; i < points.length; i += 3)
+            box.expandByPoint(new THREE.Vector3(points[i], points[i + 1], points[i + 2]))
+        }
+        if (!box.isEmpty()) {
+          cavityLight = new THREE.PointLight(0xffb36b, 0, 0.42, 2)
+          cavityLight.name = 'Cavity light'
+          cavityLight.position.copy(box.getCenter(new THREE.Vector3()))
+          group.add(cavityLight)
+        }
       }
     }
     if (!footprint.isEmpty()) {

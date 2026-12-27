@@ -3,6 +3,7 @@ import { createLibrary, schema as forgeWidget, type Review } from '../../plugins
 import { checkBindings, forgeProposal } from '../../plugins/forge-sculta/proposal'
 import { plugins } from '../plugins/catalog'
 import { widgetConfig, type WidgetSpec, type HabitatSpec } from '../composer/habitat'
+import { assertArticulationParts } from '../composer/mechanics'
 import { entitiesFor, interactionDeclaration } from '../composer/interaction'
 import type { AssetObject, WorldIR } from '../world-ir/ir'
 import { assetEntry, type AssetEntry, type AssetHub } from './store'
@@ -44,7 +45,17 @@ export function assetWidget(ref: AssetObject, { entry, model }: LoadedAsset): Wi
   if (!entry.widget || entry.uri !== ref.asset) throw Error('资产和蓝图不一致')
   const { type, config } = entry.widget
   const title = ref.title ?? entry.title.zh
-  const widget = { id: ref.id, type, asset: ref.asset, title }
+  const articulation = ref.articulation ?? entry.articulation
+  const size = ref.size ?? entry.size
+  if (model) assertArticulationParts(articulation, model.receipt.parts)
+  const widget = {
+    id: ref.id,
+    type,
+    asset: ref.asset,
+    title,
+    ...(articulation ? { articulation } : {}),
+    ...(size ? { size } : {}),
+  }
   if (ref.partEdits && type !== 'forge') throw Error('此资产不支持部件修改')
   const local = {
     ...config,
@@ -136,19 +147,24 @@ export function localEntry(spec: HabitatSpec, id: string, original?: AssetEntry,
       en: original?.description.en ?? name,
     },
     tags: original?.tags ?? [w.type],
-    size: original?.size,
+    size: w.size ?? original?.size,
+    articulation: w.articulation,
     preview: original?.preview,
     license: original?.license ?? '本地作品，公开前请确认许可',
     attribution: original?.attribution ?? (w.asset ? '来源未随作品提供 · ' + w.asset : '本地创作者'),
     capabilities: {
       states: [
         ...Object.keys(widget.bindings ?? {}),
+        ...(w.articulation?.joints.map((j) => j.id) ?? []),
+        ...(w.articulation?.slots.map((s) => s.id) ?? []),
         ...(ecs?.container ? ['level'] : []),
         ...(ecs?.slots ?? []).map((_, i) => i + '_level'),
       ],
       actions: [
         ...new Set([
           ...Object.keys(widget.actions ?? {}),
+          ...(w.articulation?.joints.length ? ['joint'] : []),
+          ...(w.articulation?.slots.length ? ['place', 'take'] : []),
           ...(trigger?.actions ?? []),
           ...(ecs?.transfer ? [ecs.transfer.mode] : []),
         ]),
@@ -206,6 +222,11 @@ export function placeAsset(spec: HabitatSpec, loaded: LoadedAsset, rule?: AssetO
   const ref: AssetObject = { kind: 'asset', id, asset: entry.uri, position, rule }
   const widget = assetWidget(ref, loaded)
   spec.widgets = shareDesigns([...widgets, widget])
+  if (widget.articulation && spec.physicsState) {
+    for (const j of widget.articulation.joints)
+      spec.physicsState.joints[id + '_' + j.id] = { value: j.initial, target: j.initial, velocity: 0 }
+    for (const s of widget.articulation.slots) spec.physicsState.slots[id + '_' + s.id] = null
+  }
   if (entry.ecs) spec.ecs = entitiesFor([{ id, position, ecs: entry.ecs }], spec.ecs)
   return ref
 }

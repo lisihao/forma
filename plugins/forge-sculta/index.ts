@@ -4,6 +4,8 @@ import type { GlbAsset } from '../../src/spatial/glb'
 import { createLibrary, displayName, resources, schema, type Config, type Library } from './artifact'
 import { buildObject, objectPose } from './finish'
 import { createExplosion, partOutline } from './explode'
+import { createArticulation } from './articulation'
+import type { PhysicsObject, PhysicsObservation } from '../../src/physics/types'
 import { edit } from './editor'
 import { ruleActive, type ForgeFacts } from './proposal'
 import manifest from './plugin.json'
@@ -28,6 +30,7 @@ type Display = ReturnType<typeof buildObject> & {
   explosion: ReturnType<typeof createExplosion>
   outline: ReturnType<typeof partOutline>
   parts: string[]
+  articulate?: ReturnType<typeof createArticulation>
 }
 type MountState =
   | { phase: 'empty' | 'disposed' }
@@ -44,6 +47,7 @@ export function mountObject(
   let expanded = false
   let selected: string | undefined
   let triggered = false
+  let latestPose: { object: PhysicsObject; observation: PhysicsObservation } | undefined
   let motion: number | undefined
   function stopMotion() {
     if (motion !== undefined) cancelAnimationFrame(motion)
@@ -102,7 +106,7 @@ export function mountObject(
   function attach(design: string, asset: GlbAsset) {
     if (config.app && config.app.glb !== asset.digest) throw Error('作品与模型回执的几何摘要不符')
     const built = buildObject(ctx, asset, config.app?.materials, config.partEdits)
-    const display = {
+    const display: Display = {
       ...built,
       digest: asset.digest,
       parts: asset.parts.map((p) => p.name),
@@ -112,6 +116,10 @@ export function mountObject(
     ctx.root.add(display.group)
     release(visible())
     state = { phase: 'ready', design, display }
+    if (latestPose) {
+      display.articulate = createArticulation(built.group)
+      display.articulate(latestPose.object, latestPose.observation)
+    }
     display.explosion.set(expanded, true)
     display.outline(selected)
     pose(display, true)
@@ -178,6 +186,12 @@ export function mountObject(
           ctx.geometryChanged?.()
           ctx.error?.(message)
         })
+    },
+    articulate(object: PhysicsObject, observation: PhysicsObservation) {
+      if (state.phase === 'disposed' || ctx.signal.aborted) return
+      latestPose = { object, observation }
+      const display = visible()
+      if (display) (display.articulate ??= createArticulation(display.group))(object, observation)
     },
     parts: () => visible()?.parts ?? [],
     inspectParts(open, part) {
