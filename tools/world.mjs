@@ -53,7 +53,7 @@ export function worldMiddleware(req, res, next) {
       if (!res.writableEnded) owner.abort()
     })
     try {
-      const signal = AbortSignal.any([owner.signal, AbortSignal.timeout(420000)])
+      const signal = AbortSignal.any([owner.signal, AbortSignal.timeout(600000)])
       const service = await runtime()
       send(200, await service[route](body, { signal }))
     } finally {

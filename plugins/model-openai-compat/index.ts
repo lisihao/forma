@@ -20,7 +20,7 @@ const plugin: FormaPlugin = {
         { key: 'baseUrl', title: 'API 地址', placeholder: 'http://127.0.0.1:11434/v1' },
         { key: 'model', title: '模型名称', placeholder: '模型名称' },
         { key: 'apiKey', title: 'API 密钥（可选）', secret: true },
-        { key: 'timeoutMs', title: '超时毫秒（可选）', placeholder: '30000' },
+        { key: 'timeoutMs', title: '超时毫秒（可选）', placeholder: '180000' },
       ],
       async plan(prompt, context) {
         const settings = context.settings ?? {}
@@ -40,9 +40,9 @@ const plugin: FormaPlugin = {
         )
           throw Error('API 地址必须为 HTTPS 或本机 HTTP，且不能含凭据或查询参数')
         if (!settings.model?.trim()) throw Error('请输入模型名称')
-        const timeout = settings.timeoutMs ? Number(settings.timeoutMs) : 30000
-        if (!Number.isInteger(timeout) || timeout < 100 || timeout > 240000)
-          throw Error('超时必须为 100 至 240000 毫秒')
+        const timeout = settings.timeoutMs ? Number(settings.timeoutMs) : 180000
+        if (!Number.isInteger(timeout) || timeout < 100 || timeout > 600000)
+          throw Error('超时必须为 100 至 600000 毫秒')
         base.pathname = base.pathname.replace(/\/+$/, '')
         if (!base.pathname.endsWith('/chat/completions'))
           base.pathname = base.pathname.replace(/\/+$/, '') + '/chat/completions'
@@ -62,7 +62,7 @@ const plugin: FormaPlugin = {
               { role: 'system', content: context.output?.instruction ?? instruction },
               { role: 'user', content: prompt },
             ],
-            ...(/^gpt-5(?:[.-]|$)/i.test(settings.model.trim())
+            ...(/^gpt-[5-9](?:[.-]|$)/i.test(settings.model.trim())
               ? context.output
                 ? { max_completion_tokens: context.output.maxTokens }
                 : {}

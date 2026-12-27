@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { tsImport } from 'tsx/esm/api'
 
 const defaults = {
-  codex: { title: 'Codex', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.4' },
+  codex: { title: 'Codex', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6-sol' },
   neon: {
     title: 'Neon / Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
@@ -163,8 +163,8 @@ export async function listProviders() {
   }))
 }
 function timeoutValue(value) {
-  const n = value === undefined || value === '' ? 120000 : Number(value)
-  if (!Number.isInteger(n) || n < 100 || n > 240000) throw Error('超时必须为 100 至 240000 毫秒')
+  const n = value === undefined || value === '' ? 300000 : Number(value)
+  if (!Number.isInteger(n) || n < 100 || n > 600000) throw Error('超时必须为 100 至 600000 毫秒')
   return n
 }
 function safeResult(value, secrets) {

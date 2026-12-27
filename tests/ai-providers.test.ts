@@ -37,7 +37,7 @@ test('providers bind stored keys to their configured endpoint and reject reflect
   try {
     const presets = await listProviders()
     for (const [id, baseUrl, model] of [
-      ['codex', 'https://api.openai.com/v1', 'gpt-5.4'],
+      ['codex', 'https://api.openai.com/v1', 'gpt-6-sol'],
       ['neon', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.5-pro'],
       ['ds', 'https://api.deepseek.com/v1', 'deepseek-chat'],
       ['local', 'http://127.0.0.1:11434/v1', 'qwen4:35b'],
