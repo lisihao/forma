@@ -12,6 +12,14 @@ export function liveWorldIR(source: WorldIR, spec: HabitatSpec, skin: string) {
   ir.world.title = spec.meta.title
   ir.world.skin = skin === 'modern-studio' ? 'modern-atelier' : skin
   ir.world.camera = spec.meta.camera ?? ir.world.camera
+  if (spec.character.actor === undefined) delete ir.world.character.actor
+  else if (
+    spec.character.actor !== 'lin' ||
+    (ir.world.character.actor !== undefined && ir.world.character.actor !== 'linlan')
+  )
+    ir.world.character.actor = spec.character.actor
+  if (spec.character.appearance === undefined) delete ir.world.character.appearance
+  else ir.world.character.appearance = structuredClone(spec.character.appearance)
   ir.domain.ledger = spec.ledger
   ir.domain.tasks = spec.tasks
   if (spec.board) ir.domain.board = spec.board

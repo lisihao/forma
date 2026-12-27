@@ -1,6 +1,12 @@
-import type { ActorContext, ActorInstance, FormaPlugin } from '../../src/plugins/types'
+import type {
+  ActorContext,
+  ActorInstance,
+  ActorPerformance,
+  FormaPlugin,
+} from '../../src/plugins/types'
 import { readWorldResource } from '../../src/composer/world-resources'
 import type { animateRig, loadRig } from './rig'
+import { activePerformance } from '../../src/plugins/actor-pose'
 import manifest from './plugin.json'
 
 const resource = '/plugins/actor-vrm/atelier.vrm'
@@ -23,6 +29,7 @@ async function validate(file: File, signal: AbortSignal) {
 function mount(ctx: ActorContext): ActorInstance {
   let rig: Rig | undefined
   let disposed = false
+  let cue: ActorPerformance | null = null
   const gone = () => disposed || ctx.signal.aborted
   async function open() {
     const { loadRig, animateRig, release } = await import('./rig')
@@ -40,8 +47,13 @@ function mount(ctx: ActorContext): ActorInstance {
       rig = animateRig(model, ctx.daylight)
       ctx.root.add(rig.scene)
       ctx.root.updateMatrixWorld(true)
-      rig.begin(performance.now() / 1000)
-      ctx.request({ animate: 1.65, shadow: true })
+      const now = performance.now() / 1000
+      rig.begin(now)
+      cue = activePerformance(cue, now)
+      rig.perform(cue)
+      if (cue) rig.tick(now)
+      const remaining = cue ? cue.startedAt + (cue.durationMs ?? 2400) / 1000 - now : 0
+      ctx.request({ animate: Math.max(1.65, remaining), shadow: true })
     } catch (error) {
       release(model.scene)
       rig = undefined
@@ -61,13 +73,22 @@ function mount(ctx: ActorContext): ActorInstance {
     pick: (ray) => rig?.pick(ray) ?? false,
     speak(seconds) {
       if (!rig || gone()) return
+      cue = null
+      rig.perform(null)
       rig.speak(seconds)
       ctx.request({ animate: 1.65 })
+    },
+    perform(next) {
+      if (gone()) return
+      cue = next
+      rig?.perform(next)
+      rig?.tick(performance.now() / 1000)
     },
     tick: (seconds) => rig?.tick(seconds),
     diagnostics: () => rig?.diagnostics() ?? { ready: false },
     dispose() {
       disposed = true
+      cue = null
       rig?.dispose()
       rig = undefined
     },

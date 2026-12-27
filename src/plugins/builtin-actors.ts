@@ -13,9 +13,10 @@ export const lin: FormaPlugin = {
       id: 'lin',
       title: '林岚（GNM 内置）',
       resources: ['/habitat/lin.fgp', '/habitat/lin.webp', '/habitat/wardrobe.webp'],
-      mount({ root, camera, assets, daylight, error }) {
+      mount({ root, camera, assets, daylight, error, signal }) {
         const figures = new WorldFigures(root, error, daylight)
         let last = ''
+        let seconds = performance.now() / 1000
         return {
           update(view) {
             const key = JSON.stringify([view.guide.name, view.guide.pose])
@@ -32,10 +33,17 @@ export const lin: FormaPlugin = {
             const head = figures.characters()[0]?.head
             return head && new Vector3(head.x, head.y - 0.18, head.z)
           },
-          speak(seconds) {
-            figures.speak('host', seconds, 1)
+          speak(now) {
+            figures.perform(null)
+            figures.speak('host', now, 1)
           },
-          tick(seconds) {
+          perform(cue) {
+            if (signal.aborted) return
+            figures.perform(cue)
+            figures.tick((seconds = performance.now() / 1000), camera.position)
+          },
+          tick(now) {
+            seconds = now
             figures.tick(seconds, camera.position)
           },
           pick(ray) {

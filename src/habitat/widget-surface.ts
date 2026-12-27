@@ -279,6 +279,23 @@ export function widgetSurface(
         if (typeof action === 'string' && action) return 'widget:' + id + ':' + action
       }
     },
+    target(id: string, part?: string) {
+      const group = mounted.get(id)?.group
+      if (!group || !mounted.get(id)?.instance.active) return undefined
+      group.updateWorldMatrix(true, true)
+      if (!part) {
+        const box = new THREE.Box3().setFromObject(group)
+        return box.isEmpty()
+          ? group.getWorldPosition(new THREE.Vector3())
+          : box.getCenter(new THREE.Vector3())
+      }
+      const box = new THREE.Box3()
+      group.traverse((node) => {
+        if (node.userData.partName === part || node.name === part)
+          box.union(new THREE.Box3().setFromObject(node))
+      })
+      return box.isEmpty() ? undefined : box.getCenter(new THREE.Vector3())
+    },
     centers() {
       const centers = new Map<string, THREE.Vector3>()
       for (const [id, m] of mounted) {

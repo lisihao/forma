@@ -219,6 +219,7 @@ function widgetAction(id: string, action: string, pane?: number) {
       }
       refresh()
       presentTransfer(animation, pane)
+      if (pane === undefined && shown.projects) board.follow(view, String(session.revision))
     } else {
       dispatchWidget(session, id, action)
       refresh()
@@ -277,6 +278,8 @@ function buildWorld() {
 function stepHistory(step: 'undo' | 'redo') {
   const session = current()
   if (!session[step]()) return
+  stage?.cue(null)
+  const tasks = view.spec.tasks
   const checkpoint = creations.get(session.clockIdentity)
   if (checkpoint) {
     if (checkpoint.actor) actorFiles.set(session, checkpoint.actor)
@@ -286,6 +289,8 @@ function stepHistory(step: 'undo' | 'redo') {
     world().defaultSkin = readHabitat(session.current).spec.meta.skin
   }
   refresh()
+  if (view.projects && JSON.stringify(tasks) !== JSON.stringify(view.spec.tasks))
+    stage?.syncPresence(view)
 }
 let choosing: AbortController | undefined
 function activeFile() {
@@ -545,6 +550,7 @@ function renderView(adopted?: number) {
   }
   mechanics.render(view, space && !future && !parts.active())
 }
+let shownSession: StudioSession | undefined
 function refresh(adopted?: number) {
   // Replacing the panel also ends any file choice owned by its previous
   // inputs. Returning to the same session and revision cannot revive it.
@@ -552,7 +558,9 @@ function refresh(adopted?: number) {
   choosing = undefined
   const session = current(),
     ready = session.status === 'idle'
-  const previous = view
+  const previous = shownSession === session ? view : undefined
+  if (!previous || future) stage?.cue(null)
+  shownSession = session
   view = readHabitat(session.shown)
   const { spec, guide, line, facts, environment } = view
   // Only an explicit change of the declaration's default replaces a live skin choice.
@@ -611,7 +619,7 @@ function refresh(adopted?: number) {
   )
   btn('speak').textContent = guide.name
   btn('speak').title = guide.role ?? guide.name
-  byId('line').textContent = line
+  byId('line').textContent = stage?.cueLine() ?? line
   const labels = measureOf(spec)
   const summary = [
     el('span', labels.amount + ' ' + amountText(view, facts.spent)),
@@ -1175,6 +1183,9 @@ async function start() {
         serving.label.textContent = serving.settled
         serving = undefined
       }
+      const caption = byId('line')
+      const line = stage?.cueLine() ?? view.line
+      if (caption.textContent !== line) caption.textContent = line
       byId('loading').hidden = true
       mechanics.update()
       inspector.update()

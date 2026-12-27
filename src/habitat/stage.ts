@@ -4,6 +4,7 @@ import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../compose
 import { plugins } from '../plugins/catalog'
 import type { Mount } from '../plugins/registry'
 import type { ActorInstance, WorldInstance } from '../plugins/types'
+import { presence, riskCue } from './presence'
 import { widgetSurface } from './widget-surface'
 import { habitatLights, readWorldResource } from '../composer/world-resources'
 import { createWorldAssetLoader, decodeImage, loadImageBatch } from '../studio/world-assets'
@@ -260,6 +261,15 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const tree = createPersimmonTree(17, assets.bark)
   const daylight = { center: new V(), radius: 2 }
   let actor: Mount<ActorInstance> | undefined, actorId: string | undefined, actorFile: File | undefined
+  const performanceState = presence(
+    () => performance.now() / 1000,
+    (id, part) => widgets[0].target(id, part),
+    (cue) => {
+      actorUntil = 0
+      actor?.call('perform', (a) => a.perform?.(cue))
+    },
+    () => stage.request(),
+  )
   let subject: { id: string; owner: object; parts?: boolean } | undefined
   const widgets = [0, 1].map((i) =>
     widgetSurface(
@@ -322,7 +332,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     widgets.some((layer) => layer.moving()) ||
     (!!split && split.motion.kind !== 'open') ||
     (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
-    !!actorUntil
+    !!actorUntil ||
+    performanceState.active()
   const selected = () => (split ? split.rooms[split.active] : single)
   const navigation = createNavigation(camera, canvas, stage.request, reduced, hooks.mode, orbitPose)
   function pose(pane?: Viewport) {
@@ -553,9 +564,10 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       single.advance(now, kit?.balance, drag)
       applyRoom(single)
     }
-    if (actorUntil) {
+    performanceState.step(now / 1000, widgets[0].moving())
+    if (actorUntil || performanceState.active()) {
       actor?.call('tick', (a) => a.tick?.(now / 1000))
-      if (now >= actorUntil) actorUntil = 0
+      if (actorUntil && now >= actorUntil) actorUntil = 0
     }
     return moving()
   }
@@ -577,6 +589,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       pose()
     }
     if (switched) {
+      if (world) performanceState.clear()
       navigation.configure(style.navigation)
       camera.far = style.scale === 'world' ? 180 : 70
       world?.dispose()
@@ -668,7 +681,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
                 stage.watchCasters(root)
                 stage.shadow()
               }
-              if (!reduced && Number.isFinite(animate) && animate > 0)
+              if (!performanceState.active() && !reduced && Number.isFinite(animate) && animate > 0)
                 actorUntil = Math.max(actorUntil, performance.now() + 1000 * animate)
               stage.request()
             },
@@ -682,6 +695,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         () => root.removeFromParent(),
       )
       actor?.call('update', (a) => a.update(structuredClone(next)))
+      performanceState.restore()
       stage.watchCasters(root)
     } else actor?.call('update', (a) => a.update(structuredClone(next)))
     const primary = widgets[0].sync(pair?.views[0] ?? next, hooks.owner(pair ? 0 : undefined))
@@ -805,6 +819,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   function animateSpeech() {
     if (!single || reduced) return
+    performanceState.clear()
     const now = performance.now()
     actor?.call('speak', (a) => a.speak?.(now / 1000))
     began ??= now
@@ -991,11 +1006,22 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const live = stage.metrics()
     const light = lightmap ? maps.get(lightmap) : undefined
     if (light) live.renderer += ' · ' + format(light)
-    return live
+    return { ...live, presence: performanceState.diagnostics() }
   }
   return {
     show,
+    cue: performanceState.cue,
+    cueLine: performanceState.line,
+    syncPresence(view: HabitatView) {
+      performanceState.cue(
+        riskCue(
+          'history',
+          view.projects?.find((p) => p.atRisk.length),
+        ),
+      )
+    },
     suspendWidgets() {
+      performanceState.clear()
       navigation.reset()
       pose()
       widgets.forEach((layer) => layer.clear())
@@ -1109,6 +1135,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
     },
     dispose() {
+      performanceState.clear()
       observer.disconnect()
       navigation.dispose()
       gestures()
