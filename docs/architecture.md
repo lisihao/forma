@@ -1,36 +1,73 @@
-# Forma 总体架构（`World IR` 一源双出口 · S0–S9）
+# Forma 架构
 
-## 总体分层：从自然语言意图到 Web / Native 双出口空间应用
+**同一份茶席蓝图，六件物品，两份几何。** 一把茶壶给五只杯子斟茶。每只杯子记住各自的水位，撤销时全桌一起恢复。下图展示已经可以[在线体验](https://lisihao.github.io/forma/habitat.html#world)的 Web 路径。插画用于说明架构，[运行画面与测量记录](habitat/ecs-world.md)来自浏览器。
 
-Forma 把「AI 创世」与「确定性运行」彻底解耦：**AI 不直接输出脆弱的 Three.js / HTML 代码**，而是通过可配置多 AI 网关（[ai-providers.md](ai-providers.md)）生成可读、可手改、强 Schema 校验的世界结构化描述语言 **`forma.world.v1`（World IR）**（[world-ir.md](habitat/world-ir.md)）。
+<picture>
+  <source media="(max-width: 900px)" srcset="visuals/architecture-mobile.webp">
+  <img src="visuals/architecture.webp" width="100%" alt="Forma 茶席架构示意。World IR 定义物件与规则，编译器装配 Sculta 几何和 Matsynth 材质，Micro-ECS 处理斟茶，Workspace 保存水位与撤销历史，WebGL 2 绘制场景，可导出离线 HTML。">
+</picture>
 
-```mermaid
-flowchart TB
-    U["用户 / 开发者输入<br/>自然语言 · CSV/表格 · 截图 · 手改 World IR"]
-    L1["1. 可配置多 AI 规划网关<br/>codex (API/CLI) · neon (Gemini) · ds (DeepSeek) · local (Ollama/MLX ≥ Qwen4-35B) · Apple"]
-    L2["2. 世界结构化描述语言（Forma World IR · forma.world.v1）<br/>world（皮肤/镜头/角色） · domain（度量/账本/任务） · laws[] · objects[]（asset / sculta / widget）"]
-    HUB["S8 资产商城（Asset Hub · 规划中）<br/>AssetStoreProvider 协议：默认 GitHub 静态目录 + 本地注册库<br/>无缝切换未来独立专业商城"]
-    COMP["World Compiler<br/>表达式+意图反例双门禁 · 优先查库复用 · 缺失走原生 Sculta --strict（+ 可选 Physika）"]
-    CORE["S1 确定性内核（不可变 Workspace 事务 · 撤销 · 一键换世）<br/>+ S0 开放插件总线（Widget · World · Importer · Model · Lens · Actor + Sidecar）"]
-    WEB["Web 零安装传播出口（默认主线）<br/>单画布 WebGL2 + 严格停帧 · Cycles 烘焙 · KTX2 · Matsynth 88KB · Real-Camera ISP<br/>→ GitHub Pages / 单文件离线 HTML（0 HTTP / 0 Token）"]
-    NAT["S9 Native 原生光追出口（ThreeRT · MIT · Backlog）<br/>同一份 World IR + Three.js r188 场景图 + 系统 WebView DOM<br/>→ 9.9 MB macOS / Windows / iOS / Android 原生 App<br/>Meshlet GPU 裁剪 + 硬件 Ray Queries（免离线烘焙实时 GI/反射）"]
+[高清图](visuals/architecture.webp) · [窄屏图](visuals/architecture-mobile.webp) · [茶席蓝图](../examples/habitat/tea-ceremony.world.json) · [返回项目首页](../README.md)
 
-    U --> L1 --> L2 --> COMP
-    HUB <-->|"逻辑 URI：asset://..."| COMP
-    COMP --> CORE
-    CORE --> WEB
-    CORE --> NAT
-```
+## 两条创作路径
 
-- **Web 与 Native 互补不冲突**：浏览器 WebGPU 尚未开放硬件 Ray Query API，因此 WebGL2 主线继续负责“点开即玩、单文件离线 HTML 零安装传播”；未来通过 [ThreeRT](https://github.com/meshy-dev/ThreeRT)（MIT）作为 `forma build --target native` 出口，用同一份 `World IR` 一键构建 9.9 MB 跨端原生 App，并在光追硬件上解锁 Meshlet + 硬件光追实时全局光照。完整 S0–S9 演进项见 [BACKLOG.md](BACKLOG.md)。
+模型和人都可以写 World IR。表格还有一条更短的路径，[列推断](../src/composer/table-inference.ts)和[赋形适配器](../src/composer/shape-table.ts)把行与字段直接映射成应用声明，无需先发给模型。两条路径都生成 `HabitatSpec`，由同一套会话、渲染与导出逻辑处理。
 
----
+[![模型草案或手写 JSON 经过 World IR 编译，CSV 或 TSV 经过表格赋形，两路汇入 HabitatSpec。Micro-ECS 计算传递结果，Workspace 保存历史，S0 插件装配场景，可在网页或离线 HTML 使用。](visuals/runtime.svg)](visuals/runtime.svg)
 
-# Forma 空间运行时与模型验算（核心细节）
+## 沿着一次点击读源码
+
+**写下意图。** [World IR](../src/world-ir/ir.ts) 是版本化的世界蓝图。可以手写 JSON，也可以让[模型提供方](ai-providers.md)起草。`world` 选场景、镜头和角色，`domain` 放计量、账目和任务，`laws` 描述环境规则，`objects` 列出物件。茶壶用 `ecs.transfer` 指定目标标签和单次倒入量，杯子用 `ecs.container` 记录容量与水位。
+
+**把蓝图编译成应用。** [本机编译服务](../tools/world-compiler.ts)调用外部 Sculta，核对几何、部件与材质绑定。[世界编译器](../src/world-ir/compiler.ts)把物件装配成控件，复用相同的几何，生成 `HabitatSpec`。它会检查公式与声明的一致性。用户仍需在预览中核对原意。静态站的茶席直接核对随站点提供的两份[预编译模型](../public/habitat/tea-models.json)，无需安装 Sculta。
+
+**点一下茶壶。** [传递系统](../src/ecs/transfer.ts)按声明顺序找出第一只符合标签且未满的杯子。[交互模块](../src/composer/interaction.ts)算出动画起点和最终水位。[会话](../src/composer/habitat-session.ts)把结果一次提交给工作区，[表现层](../src/habitat/interaction-layer.ts)据此播放倾倒。连续斟茶共用一个撤销点，撤销后尚未播完的动作不会重新写入水位。
+
+**带走这个世界。** [山谷插件](../plugins/world-coastal-valley/)提供鸟瞰机位、漫游范围和灯塔等地标。WebGL 2 在需要时绘制。导出时[播放器](../src/habitat/app.ts)将应用快照、运行时与所需资源打进 HTML。打开它可以继续倒茶。重新生成几何需要本机创作服务。
+
+## 哪一层适合扩展
+
+Forma 的名字来自五个概念。**Fields** 描述空间与边界，**Objects** 承载数据，**Rules** 决定动作何时生效，**Motion** 让人通过操作改变状态，**Agents** 帮助创作者起草和修改应用。
+
+| 你要改的内容 | 入口 | 例子 |
+| --- | --- | --- |
+| 数据和已有规则 | [Habitat 声明](../src/composer/habitat.ts) | 改咖啡预算、替换账目、设定晴雨条件 |
+| 跨物件行为 | [交互声明](../src/composer/interaction.ts)与 [Micro-ECS](../src/ecs/) | 改目标标签或单次传递量，按条件向容器分配 |
+| 外观和取景 | [World、Lens、Actor](../src/plugins/types.ts) | 换成临海山谷、调整镜头、载入 VRM 角色 |
+| 新控件和输入 | [Widget、Importer、Model](plugins.md) | 加一个专注表盘、导入数据、接入模型 |
+| 历史与分支 | [StudioSession](../src/composer/studio.ts) 与 [平行未来](habitat/phase4.md) | 先在副本里试，再采纳结果或撤销 |
+
+当前有六类 S0 扩展口。插件源码经 [plugins/index.ts](../plugins/index.ts) 装配。Micro-ECS 可注册组件与系统，如何让外部作者把新行为直接交给蓝图使用，仍在探索。
+
+## 技术进展
+
+这里按已交付能力和待验证目标分列。开发次序与社区课题见 [Q0–Q5 和 R1–R10](BACKLOG.md)。
+
+| 方向 | 已有的能力和证据 | 接下来要验证的事 |
+| --- | --- | --- |
+| S0 插件 | [六类扩展口、模板与自检](habitat/s0.md) | 外部贡献者能否独立接入新行为与资产源 |
+| S1 运行内核 | [工作区、传递、撤销和重开](habitat/ecs-world.md) | 让其他物件和地标也能使用容器状态 |
+| S2 世界编译 | [模型路由、蓝图与多物件装配](habitat/world-ir.md) | 让蓝图为第五杯水位直接绑定一盏灯 |
+| S3 持续创作 | [局部改造与条件反例](habitat/ai-refine.md) | 记录真实模型处理陌生需求的全过程 |
+| S4 画质 | [烘焙](habitat/phase2.md)、[镜头](habitat/phase3.md)、[程序材质](habitat/matsynth.md) | 让创作者复用高质量角色与材质 |
+| S5 空间交互 | [临海山谷、漫游与鸟瞰](habitat/ecs-world.md) | 让距离、遮挡和取用顺序参与更多应用决策 |
+| S6 分发 | [单文件与断网回放](habitat/ecs-world.md) | 实体 iOS 和 Android 的持续交互体验 |
+| S7 共建 | [在线试玩](https://lisihao.github.io/forma/)、[首个空间](developer-quickstart.md)、[插件教程](plugins.md) | 让接收者直接修改并分享另一版作品 |
+| S8 活体资产库 | 已有[几何复用](../src/world-ir/compiler.ts)，公共资产库在开发中 | 让同一盏灯在咖啡馆与茶席承担不同任务 |
+| S9 原生出口 | 目前交付 Web 播放器 | 研究复用蓝图的原生构建与硬件光追 |
+
+**下一步的例子。** Habitat 的环境绑定已经能读取 `cup5_level`。目前 World IR 的指标仍限于支出、结余、超支、待办和已完成数。Q1 要让创作者从公共目录取来一盏灯，通过蓝图把它绑定到第五杯水位，无需重写渲染代码。
+
+## 空间运行时与模型验算
+
+下面保留创作台、客厅、空间求解与早期原型的实现说明。它们共用部分底层能力，各自的入口和声明范围有所不同。要了解当前 Habitat 主流程，请从上面的[茶席示例](#沿着一次点击读源码)开始。
 
 ## 场景、模型与动作如何组合
 
 [房间声明](spatial-models.md)和网页商品先编译成一个 `SceneScript` 项目。物件上的字段、空间中的距离、预算和计时状态都可以成为公式的输入。生成器只提议数据，验证器检查授权符号、单位与独立样例。只有用户采用的动作会进入同一份可重放历史。
+
+<details>
+<summary>展开建模与验算流程图</summary>
 
 ```mermaid
 flowchart LR
@@ -46,11 +83,16 @@ flowchart LR
   S --> R["共用三维舞台、控件、存档和离线 HTML"]
 ```
 
+</details>
+
 移动物件后，当前读数按新的姿态重算。小网格可以开启只读估计。更换目标保留原式与原始证据，不能以新公式的输出冒充独立测量。网页生成的商品保持同一计价身份，网格以角色和变换适配部件。渲染只影响显示，不参与决定预算或可行性。详细边界见[新题与测量](spatial-results.md)。
 
 ## 一句话如何生成一个空间应用
 
 在[创作台](studio.md)输入一条意图，点击采用后继续操作，或导出一份离线 HTML。对象、条件、算式和动作在同一份版本化数据里。下图中的箭头表示数据的去向。
+
+<details>
+<summary>展开创作台预览与采纳流程图</summary>
 
 ```mermaid
 flowchart LR
@@ -69,6 +111,8 @@ flowchart LR
   S --> F["声明和操作历史 → 独立 HTML"]
 ```
 
+</details>
+
 | 层 | 框架承担的工作 | 可替换输入 |
 | --- | --- | --- |
 | 编程入口 | [描述能力、草案与编译](create-cli.md)，按名称绑定物件 | 用户输入、模型输出、JSON、静态 GLB |
@@ -86,6 +130,9 @@ A1 的外部工具设想在本轮只落到可交换资产和本地运行边界�
 ## 从一句话到可操作的三维房间
 
 创作台有两种明确的入口。“本地规则”执行已支持的短语和修改。“本机模型”将新应用请求交给系统模型识别能力和类别，按结构返回草案。类型选择不先经过本地规则分类器。模型无权执行脚本、加载任意 URL、下单或改动待采用的工作区。名称、量纲、预算和方位有独立核对。核对只能发现部分错误，预览中仍需确认行为和检查漏项。
+
+<details>
+<summary>展开房间装配流程图</summary>
 
 ```mermaid
 flowchart TD
@@ -109,6 +156,8 @@ flowchart TD
     T --> O["声明、操作、依赖资源 → 单文件 HTML"]
 ```
 
+</details>
+
 - **给模型的最小任务**　为房间填写尺度、物件与位置、计价、点击、巡检和角色。数值应用使用聚合、系数和常数槽位，表达式由框架编译。新读数还可以走有界公式与独立算例的路径。
 - **框架复用**　`src/composer/world-plan.ts` 依据资产声明安排空间和行为。`src/spatial/workspace.ts` 执行事务与约束。人物目标、实物网格和交互命中共享空间坐标。时钟只在有效交互期运行，重放保留经过验证的巡检事件。安装读数、修改草案与回放属于不同操作。
 - **渲染边界**　房间使用单画布 WebGL2 光栅化，带贴图的静态 GLB、可拆部件和 GNM 网格共享深度。软件绘制保留交互，细节和分辨率不同。原客厅保留 SDF 及照片投影路径。WebGPU 目前仅用于隔离对照。
@@ -117,6 +166,9 @@ flowchart TD
 详见[同一份声明的现场验收、成本和失败样例](world-validation.md)。
 
 ## A5 从网站到可交互物件
+
+<details>
+<summary>展开商品与物件流程图</summary>
 
 ```mermaid
 flowchart TD
@@ -140,6 +192,8 @@ flowchart TD
     Rules --> Draw
 ```
 
+</details>
+
 [公开入口](../src/spatial/index.ts)可以从浏览器或 Node 加载。应用声明给出领域数据和用户可执行的能力。每次修改先对副本试算，含候选截断、身份、数量、量纲、价格和承托检查。应用决定是否展示预览，提交须使用同一运行时签发的未消费票据。状态变更和撤销使旧票据过期。本机模型只提交可审查的数据，没有网络、商家写入和任意脚本权限。
 
 价格牌、导购和部件响应已发布的相机帧。动过镜头不等于换了布局。换布局后，旧的寻路和坐面失效。人物层使用房间的深度图，微表情更新不需要重绘整个房间。近景交流时保留眨眼和呼吸，常规房间静止后暂停重绘。导购能讲解已知商品事实，尚无长期记忆或自主目标。
@@ -149,6 +203,9 @@ flowchart TD
 ## A4 如何装配
 
 画廊、摆钟与步道使用独立的[数值模块](modeling.md)。它们与原有 Places 示例共享表达式语言、相机和实体几何。实验室中的虚拟调整由 `createReview` 管理，未改写 Places 的存档或事务格式。
+
+<details>
+<summary>展开空间 SDK 装配流程图</summary>
 
 ```mermaid
 flowchart LR
@@ -168,6 +225,8 @@ flowchart LR
   T --> B[CPU 或 GPU 场景]
   S -->|变化| F
 ```
+
+</details>
 
 模型可提出关系，宿主独立决定能否运行。除了解析式，还可把同一类约束交给有界的数值后端。应用的数据与提案不能替换验证器。图中的采纳流程适用于有状态的灯光变更，摆钟与步道的只读数值会随手势直接更新。渲染器不参与最优性判断。[Mote 的思路和可选环境层](mote.md)另有讨论。
 

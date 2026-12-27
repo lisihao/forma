@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1352" viewBox="0 0 640 676" role="img" aria-labelledby="name desc">
+  <title id="name">Forma 的两条创作路径</title>
+  <desc id="desc">模型草案或手写蓝图经 World IR 编译，表格通过列映射与赋形，两者都生成 HabitatSpec。用户采纳后，Workspace 和 Micro-ECS 共同维护可撤销的操作。S0 插件接入运行时，应用可在 Web 上运行或打包成离线 HTML。</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; text-anchor: middle; font-size: 24px; font-weight: 600; fill: #123f3a }
+    .source { font-size: 25px; font-weight: 700 }
+    .ink { fill: #fffdf7; font-size: 27px; font-weight: 700 }
+    .sub { fill: #cce6df; font-size: 22px; font-weight: 500 }
+    .stem { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
+    .green { stroke: #206a5a }
+    .brass { stroke: #9c6627 }
+    .teal { fill: #123f3a }
+    .hint { font-size: 21px; font-weight: 500 }
+  </style>
+  <rect width="640" height="676" fill="#f5f6f1"/>
+  <!-- Two independent authoring routes. The CSV adapter doesn't call a model. -->
+  <rect x="22" y="22" width="286" height="156" rx="14" fill="#d8ebe1"/>
+  <rect x="332" y="22" width="286" height="156" rx="14" fill="#f4e4c5"/>
+  <text class="source" x="165" y="63">模型草案 / 手写 JSON</text>
+  <text class="source" x="475" y="63">导入 CSV / TSV</text>
+  <path class="stem green" d="M165 78v22m-7-7 7 7 7-7"/>
+  <path class="stem brass" d="M475 78v22m-7-7 7 7 7-7"/>
+  <text x="165" y="132">World IR</text>
+  <text x="165" y="161" class="hint">编译物件与规则</text>
+  <text x="475" y="132">表格赋形</text>
+  <text x="475" y="161" class="hint">映射字段与单位</text>
+  <path class="stem green" d="M165 178v10q0 12 12 12h131q12 0 12 12v6"/>
+  <path class="stem brass" d="M475 178v10q0 12-12 12H332q-12 0-12 12v6"/>
+  <path class="stem green" d="m313 213 7 7 7-7"/>
+  <rect class="teal" x="112" y="227" width="416" height="78" rx="12"/>
+  <text x="320" y="260" class="ink">HabitatSpec</text>
+  <text x="320" y="289" class="sub">同一份应用声明</text>
+  <path class="stem green" d="M320 305v45m-7-7 7 7 7-7"/>
+  <text class="hint" x="382" y="335">采纳后</text>
+  <!-- Simulation and history share the same submitted outcome. -->
+  <rect class="teal" x="22" y="357" width="596" height="153" rx="16"/>
+  <text class="ink" x="164" y="402">Micro-ECS</text>
+  <text class="sub" x="164" y="435">计算物件间的交互</text>
+  <path class="stem" stroke="#eec27c" d="M270 412h100m-9-8 9 8-9 8"/>
+  <text class="ink" x="476" y="402">Workspace</text>
+  <text class="sub" x="476" y="435">记录结果与历史</text>
+  <path stroke="#527b71" stroke-width="1.5" d="M51 456h538"/>
+  <text x="320" y="490" style="fill:#f5d399;font-size:22px">S0 插件接入场景、控件和角色</text>
+  <path class="stem green" d="M320 510v12q0 12-12 12H177q-12 0-12 12v10m-7-7 7 7 7-7"/>
+  <path class="stem green" d="M320 510v12q0 12 12 12h131q12 0 12 12v10m-7-7 7 7 7-7"/>
+  <rect x="22" y="563" width="286" height="91" rx="14" fill="#d8ebe1"/>
+  <rect x="332" y="563" width="286" height="91" rx="14" fill="#d8ebe1"/>
+  <text class="source" x="165" y="602">在线体验</text>
+  <text class="hint" x="165" y="634">浏览器打开链接</text>
+  <text class="source" x="475" y="602">离线 HTML</text>
+  <text class="hint" x="475" y="634">双击文件继续玩</text>
+</svg>
