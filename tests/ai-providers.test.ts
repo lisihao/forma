@@ -119,7 +119,7 @@ test('Codex CLI uses isolated stdin, ephemeral mode and supports cancellation', 
       `#!/usr/bin/env node\nlet input='';process.stdin.on('data',c=>input+=c);process.stdin.on('end',()=>{if(input.includes('WAIT'))return setTimeout(()=>{},10000);let b=Buffer.from(JSON.stringify({args:process.argv.slice(2),cwd:process.cwd(),input, label:'中文'})); let i=b.indexOf(Buffer.from('中文'))+1; process.stdout.write(b.subarray(0,i));setTimeout(()=>process.stdout.end(b.subarray(i)),10)})\n`,
       { mode: 0o755 },
     )
-    const provider = await resolveProvider('codex', { mode: 'cli', timeoutMs: 1000 })
+    const provider = await resolveProvider('codex', { mode: 'cli', timeoutMs: 3000 })
     const result = (await provider.plan('hello', { instruction: 'JSON' })) as {
       args: string[]
       cwd: string

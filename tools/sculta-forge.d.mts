@@ -19,7 +19,7 @@ export interface ScultaEvidence {
 }
 export function forgeSculta(
   source: string,
-  options?: { signal?: AbortSignal; timeoutMs?: number },
+  options?: { signal?: AbortSignal; timeoutMs?: number; allowIntersectionWarn?: boolean },
 ): Promise<ScultaEvidence>
 export function allowedRequest(req: IncomingMessage): boolean
 export function scultaMiddleware(req: IncomingMessage, res: ServerResponse, next: () => void): void

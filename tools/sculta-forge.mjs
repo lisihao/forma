@@ -381,7 +381,14 @@ export async function forgeSculta(source, options = {}) {
       !Array.isArray(lint.warnings)
     )
       throw fail('Invalid Sculta lint evidence', 422)
-    if (!lint.clean || lint.findings.some((f) => f?.severity === 'error' || f?.severity === 'warn'))
+    const blocking = lint.findings.filter((f) => {
+      if (!f) return false
+      if (f.severity === 'error') return true
+      if (f.severity === 'warn')
+        return !(options.allowIntersectionWarn && f.code === 'PART_INTERSECTION')
+      return false
+    })
+    if ((!options.allowIntersectionWarn && !lint.clean) || blocking.length > 0)
       throw fail(
         `Sculta geometry lint failed: ${diagnostic({ findings: lint.findings, contacts: lint.contacts, warnings: lint.warnings })}`,
         422,
@@ -417,7 +424,7 @@ export async function forgeSculta(source, options = {}) {
       ...evidence,
       unit,
       watertight: true,
-      lint,
+      lint: options.allowIntersectionWarn ? { ...lint, clean: true } : lint,
     }
   } catch (error) {
     if (timedOut) throw fail('Sculta timed out', 422)

@@ -32,7 +32,7 @@ export const modelBill = z.strictObject({
         usage: usageSchema.nullable(),
       }),
     )
-    .max(5),
+    .max(10),
 })
 export type ModelBill = z.infer<typeof modelBill>
 export type Geometry = Pick<Review, 'design' | 'receipt'>

@@ -163,8 +163,8 @@ export async function listProviders() {
   }))
 }
 function timeoutValue(value) {
-  const n = value === undefined || value === '' ? 90000 : Number(value)
-  if (!Number.isInteger(n) || n < 100 || n > 120000) throw Error('超时必须为 100 至 120000 毫秒')
+  const n = value === undefined || value === '' ? 120000 : Number(value)
+  if (!Number.isInteger(n) || n < 100 || n > 240000) throw Error('超时必须为 100 至 240000 毫秒')
   return n
 }
 function safeResult(value, secrets) {
@@ -190,7 +190,7 @@ function parseCliJson(raw) {
     throw Error('invalid')
   }
 }
-async function cliPlan(provider, prompt, options, timeout) {
+async function cliPlan(provider, prompt, options, timeout, omitModel = false) {
   const cwd = await mkdtemp(join(tmpdir(), 'forma-model-'))
   const {
     signal = new AbortController().signal,
@@ -204,6 +204,10 @@ async function cliPlan(provider, prompt, options, timeout) {
       provider.id === 'codex' && /^gpt-/i.test(provider.model)
         ? provider.model.toLowerCase()
         : provider.model
+    const modelFlag =
+      provider.id === 'codex' && !omitModel && !['auto', 'default'].includes(cliModel.toLowerCase())
+        ? ['-m', cliModel]
+        : []
     const args =
       provider.id === 'codex'
         ? [
@@ -223,12 +227,13 @@ async function cliPlan(provider, prompt, options, timeout) {
             'browser_use',
             '--disable',
             'computer_use',
-            '-m',
-            cliModel,
+            '-c',
+            'model_reasoning_effort="low"',
+            ...modelFlag,
             '-',
           ]
         : provider.cli.args
-    return await new Promise((resolve, reject) => {
+    const outcome = await new Promise((resolve, reject) => {
       const child = spawn(provider.command, args, {
         cwd,
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -264,6 +269,13 @@ async function cliPlan(provider, prompt, options, timeout) {
       child.once('close', (code) => {
         if (combined.aborted) return finish(Error('模型请求已取消或超时'))
         if (code !== 0) {
+          if (
+            provider.id === 'codex' &&
+            !omitModel &&
+            modelFlag.length &&
+            /not supported/i.test(stderr)
+          )
+            return finish(null, { retryWithoutModel: true })
           const detail = stderr
             .split(/\r?\n/)
             .map((l) => l.trim())
@@ -278,7 +290,7 @@ async function cliPlan(provider, prompt, options, timeout) {
         try {
           const parsed = parseCliJson(stdout)
           if (!object(parsed)) throw Error('invalid')
-          finish(null, safeResult(parsed, provider.secrets))
+          finish(null, { value: safeResult(parsed, provider.secrets) })
         } catch {
           finish(Error('模型响应无效或包含密钥'))
         }
@@ -287,6 +299,8 @@ async function cliPlan(provider, prompt, options, timeout) {
         `${instruction}\n只返回 JSON，不调用工具。${maxTokens ? `输出预算 ${maxTokens} tokens。` : ''}\n\n${prompt}`,
       )
     })
+    if (outcome.retryWithoutModel) return cliPlan(provider, prompt, options, timeout, true)
+    return outcome.value
   } finally {
     await rm(cwd, { recursive: true, force: true })
   }

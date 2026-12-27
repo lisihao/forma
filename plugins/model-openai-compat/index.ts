@@ -41,8 +41,8 @@ const plugin: FormaPlugin = {
           throw Error('API 地址必须为 HTTPS 或本机 HTTP，且不能含凭据或查询参数')
         if (!settings.model?.trim()) throw Error('请输入模型名称')
         const timeout = settings.timeoutMs ? Number(settings.timeoutMs) : 30000
-        if (!Number.isInteger(timeout) || timeout < 100 || timeout > 120000)
-          throw Error('超时必须为 100 至 120000 毫秒')
+        if (!Number.isInteger(timeout) || timeout < 100 || timeout > 240000)
+          throw Error('超时必须为 100 至 240000 毫秒')
         base.pathname = base.pathname.replace(/\/+$/, '')
         if (!base.pathname.endsWith('/chat/completions'))
           base.pathname = base.pathname.replace(/\/+$/, '') + '/chat/completions'

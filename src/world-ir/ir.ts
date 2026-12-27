@@ -52,6 +52,10 @@ export type WorldIR = z.infer<typeof document>
 export function habitatFor({ world, domain, laws }: WorldIR, widgets: WidgetSpec[]) {
   const { actor = 'linlan', lines = [], ...host } = world.character
   const { measure, monthlyIncome, budget, ledger, tasks } = domain
+  const hostLines = lines.map((line) => ({
+    ...line,
+    when: line.when.replace(/\bspent\b/g, 'total'),
+  }))
   return parseHabitat({
     meta: {
       id: world.id ?? 'forma-world',
@@ -63,7 +67,7 @@ export function habitatFor({ world, domain, laws }: WorldIR, widgets: WidgetSpec
         ? { measure, monthlyIncome }
         : { currency: 'CNY', monthlyIncome: monthlyIncome ?? budget }),
     },
-    character: { ...host, actor: actor === 'linlan' ? 'lin' : actor, lines },
+    character: { ...host, actor: actor === 'linlan' ? 'lin' : actor, lines: hostLines },
     ledger,
     tasks,
     widgets,
@@ -117,8 +121,11 @@ export function parseWorldIR(raw: unknown): WorldIR {
   assertPlainData(raw)
   const parsed = worldIRSchema.safeParse(raw)
   if (!parsed.success) {
-    const issue = parsed.error.issues[0]
-    throw Error(['World IR', issue.path.join('.'), issue.message].filter(Boolean).join(' · '))
+    const summary = parsed.error.issues
+      .slice(0, 4)
+      .map((issue) => [issue.path.join('.'), issue.message].filter(Boolean).join(' · '))
+      .join('；')
+    throw Error('World IR · ' + summary)
   }
   return parsed.data
 }
