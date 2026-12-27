@@ -1,0 +1,814 @@
+[
+  {
+    "uri": "asset://forma/beacon-lamp@1",
+    "type": "object",
+    "title": {
+      "zh": "预算航标灯",
+      "en": "Beacon Lamp"
+    },
+    "description": {
+      "zh": "潮汐咖啡馆的预算航标，支出达线时亮起。",
+      "en": "A budget beacon from the Tidal Café, glowing when spending reaches its threshold."
+    },
+    "tags": [
+      "cafe",
+      "beacon",
+      "brass",
+      "light",
+      "灯塔",
+      "亮灯",
+      "黄铜"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "size": [
+      0.316,
+      0.5,
+      0.316
+    ],
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom"
+      ],
+      "actions": [
+        "turn",
+        "glow"
+      ],
+      "click": "lift",
+      "rule": {
+        "metric": "spent",
+        "op": ">=",
+        "threshold": 800,
+        "when": "spent >= 800",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "原料支出已到 800 元，灯亮了。取下秤上的海盐，看看会发生什么。"
+      }
+    },
+    "widget": {
+      "type": "forge"
+    },
+    "materials": [
+      {
+        "part": "base",
+        "matter": "mill_steel",
+        "tint": "ebony"
+      },
+      {
+        "part": "base_band",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "plinth",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "pedestal",
+        "matter": "mill_steel",
+        "tint": "ebony"
+      },
+      {
+        "part": "collar",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "lower_ring",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "lens",
+        "matter": "porcelain",
+        "tint": "ivory",
+        "emitter": true
+      },
+      {
+        "part": "lens_band_low",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "lens_band_high",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "post_front_l",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "post_front_r",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "post_back_l",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "post_back_r",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "upper_ring",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "roof",
+        "matter": "mill_steel",
+        "tint": "ebony"
+      },
+      {
+        "part": "roof_trim",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "finial",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "front_badge",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      }
+    ],
+    "model": {
+      "file": "cafe-models",
+      "index": 0
+    },
+    "preview": "beacon-lamp"
+  },
+  {
+    "uri": "asset://forma/brass-kettle@1",
+    "type": "object",
+    "title": {
+      "zh": "黄铜手冲壶",
+      "en": "Brass Pour-over Kettle"
+    },
+    "description": {
+      "zh": "黄铜与木柄手冲壶，为夜班灵感添一份暖意。",
+      "en": "A brass pour-over kettle with a wooden handle for a warm night shift."
+    },
+    "tags": [
+      "cafe",
+      "coffee",
+      "brass",
+      "kettle"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "size": [
+      0.5,
+      0.235,
+      0.25
+    ],
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom"
+      ],
+      "actions": [
+        "turn",
+        "lift",
+        "tilt"
+      ],
+      "click": "turn",
+      "rule": {
+        "metric": "pending",
+        "op": ">=",
+        "threshold": 2,
+        "when": "pending >= 2",
+        "actions": [
+          "lift",
+          "tilt"
+        ],
+        "color": "warm",
+        "message": "还有两张灵感卡。转一转手冲壶，挑一张写完吧。"
+      }
+    },
+    "widget": {
+      "type": "forge"
+    },
+    "materials": [
+      {
+        "part": "body",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "foot",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "rim",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "lid",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "knob_base",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "knob",
+        "matter": "oak",
+        "tint": "natural"
+      },
+      {
+        "part": "spout",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "mount_top",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "mount_low",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "handle",
+        "matter": "oak",
+        "tint": "natural"
+      },
+      {
+        "part": "front_medallion",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      }
+    ],
+    "model": {
+      "file": "cafe-models",
+      "index": 1
+    },
+    "preview": "brass-kettle"
+  },
+  {
+    "uri": "asset://forma/mist-teapot@1",
+    "type": "object",
+    "title": {
+      "zh": "山岚鎏金茶壶",
+      "en": "Mist Teapot"
+    },
+    "description": {
+      "zh": "黑瓷与鎏金茶壶，可向茶杯斟茶。",
+      "en": "A dark porcelain and gold-toned teapot that pours into cups."
+    },
+    "tags": [
+      "tea",
+      "porcelain",
+      "pour",
+      "ceremony",
+      "山岚茶壶",
+      "倒水",
+      "斟茶"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "size": [
+      0.5,
+      0.234,
+      0.274
+    ],
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom"
+      ],
+      "actions": [
+        "turn",
+        "glow",
+        "pour"
+      ],
+      "click": "glow",
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      }
+    },
+    "widget": {
+      "type": "forge"
+    },
+    "materials": [
+      {
+        "part": "body",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "foot",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "collar",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "lid",
+        "matter": "porcelain",
+        "tint": "ivory"
+      },
+      {
+        "part": "knob",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "spout",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "handle",
+        "matter": "oak",
+        "tint": "ebony"
+      }
+    ],
+    "ecs": {
+      "transfer": {
+        "mode": "pour",
+        "targetTag": "cup",
+        "amount": 1,
+        "tiltAngle": 42,
+        "streamColor": "#b96e22",
+        "durationMs": 2600,
+        "spout": [
+          0.245289,
+          0.17117,
+          0
+        ]
+      }
+    },
+    "model": {
+      "file": "tea-models",
+      "index": 0
+    },
+    "preview": "mist-teapot"
+  },
+  {
+    "uri": "asset://forma/porcelain-cup@1",
+    "type": "object",
+    "title": {
+      "zh": "白瓷品茗杯",
+      "en": "Porcelain Tea Cup"
+    },
+    "description": {
+      "zh": "白瓷金边品茗杯，可承接茶汤。",
+      "en": "An ivory porcelain tea cup with a gold-toned rim, ready to receive tea."
+    },
+    "tags": [
+      "tea",
+      "porcelain",
+      "cup",
+      "ceremony",
+      "茶杯",
+      "饮茶"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "size": [
+      0.17,
+      0.073,
+      0.17
+    ],
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom",
+        "level"
+      ],
+      "actions": [
+        "turn",
+        "glow"
+      ],
+      "click": "glow",
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      }
+    },
+    "widget": {
+      "type": "forge"
+    },
+    "materials": [
+      {
+        "part": "body",
+        "matter": "porcelain",
+        "tint": "ivory"
+      },
+      {
+        "part": "foot",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "rim",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      }
+    ],
+    "ecs": {
+      "size": 0.17,
+      "tags": [
+        "cup"
+      ],
+      "container": {
+        "level": 0,
+        "capacity": 1,
+        "color": "#bd7428",
+        "radius": 0.0785,
+        "baseRadius": 0.043367,
+        "base": 0.013878,
+        "rim": 0.064184
+      }
+    },
+    "model": {
+      "file": "tea-models",
+      "index": 1
+    },
+    "preview": "porcelain-cup"
+  },
+  {
+    "uri": "asset://forma/mini-pavilion@1",
+    "type": "object",
+    "title": {
+      "zh": "江南小亭",
+      "en": "Mini Pavilion"
+    },
+    "description": {
+      "zh": "一座带暖灯与黛瓦的桌上小亭。",
+      "en": "A tabletop pavilion with warm lanterns and slate-colored tiles."
+    },
+    "tags": [
+      "pavilion",
+      "jiangnan",
+      "architecture",
+      "Matsynth",
+      "黛瓦",
+      "黄铜",
+      "胡桃木"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom"
+      ],
+      "actions": [
+        "turn",
+        "glow"
+      ],
+      "click": "turn",
+      "rule": {
+        "metric": "completed",
+        "op": ">=",
+        "threshold": 1,
+        "when": "completed >= 1",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": ""
+      }
+    },
+    "widget": {
+      "type": "forge",
+      "config": {
+        "design": "mini-pavilion"
+      }
+    },
+    "size": [
+      0.407,
+      0.5,
+      0.475
+    ],
+    "preview": "mini-pavilion"
+  },
+  {
+    "uri": "asset://forma/focus-dial@1",
+    "type": "object",
+    "title": {
+      "zh": "实体专注表盘",
+      "en": "Focus Dial"
+    },
+    "description": {
+      "zh": "从 25 分钟开始，轻点计时或切换时长。",
+      "en": "Start with 25 minutes; tap to time a session or change its duration."
+    },
+    "tags": [
+      "focus",
+      "timer",
+      "desk",
+      "Matsynth",
+      "皮革",
+      "拉丝钢",
+      "专注计时"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "capabilities": {
+      "states": [
+        "minutes",
+        "running"
+      ],
+      "actions": [
+        "cycle",
+        "toggle",
+        "finish",
+        "glow"
+      ],
+      "click": "toggle",
+      "rule": {
+        "metric": "completed",
+        "op": ">=",
+        "threshold": 1,
+        "when": "completed >= 1",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": ""
+      }
+    },
+    "widget": {
+      "type": "focus-dial",
+      "config": {
+        "minutes": 25
+      }
+    },
+    "size": [
+      0.626,
+      0.51,
+      0.48
+    ],
+    "preview": "focus-dial"
+  },
+  {
+    "uri": "asset://forma/coastal-valley@1",
+    "type": "world",
+    "title": {
+      "zh": "临海山谷",
+      "en": "Coastal Valley"
+    },
+    "description": {
+      "zh": "山海茶会的露台，能从桌前漫游到灯塔。",
+      "en": "Place your desk between the coast and the valley."
+    },
+    "tags": [
+      "coast",
+      "landscape",
+      "world"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "capabilities": {
+      "states": [],
+      "actions": [],
+      "click": "none"
+    },
+    "extension": "coastal-valley",
+    "preview": "coastal-valley"
+  },
+  {
+    "uri": "asset://forma/jiangnan-study@1",
+    "type": "world",
+    "title": {
+      "zh": "江南书房",
+      "en": "Jiangnan Study"
+    },
+    "description": {
+      "zh": "雨季氛围中的江南书房。",
+      "en": "A Jiangnan study set in the rainy season."
+    },
+    "tags": [
+      "jiangnan",
+      "study",
+      "rain",
+      "world"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "capabilities": {
+      "states": [],
+      "actions": [],
+      "click": "none"
+    },
+    "extension": "jiangnan-study",
+    "preview": "jiangnan-study"
+  },
+  {
+    "uri": "asset://forma/lin@1",
+    "type": "actor",
+    "title": {
+      "zh": "林岚",
+      "en": "Lin"
+    },
+    "description": {
+      "zh": "林岚会朗读当前空间的台词，提醒你桌上的变化。",
+      "en": "A companion for everyday moments at your desk."
+    },
+    "tags": [
+      "companion",
+      "character"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "capabilities": {
+      "states": [],
+      "actions": [],
+      "click": "none"
+    },
+    "extension": "lin",
+    "preview": "lin"
+  },
+  {
+    "uri": "asset://forma/material-oak@1",
+    "type": "material",
+    "title": {
+      "zh": "橡木",
+      "en": "Oak"
+    },
+    "description": {
+      "zh": "自然木纹，适合温暖的桌面。",
+      "en": "Natural grain for a warm desk."
+    },
+    "tags": [
+      "oak",
+      "material",
+      "matsynth"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors / Matsynth by Andreas Xirtus and contributors (MPL-2.0)",
+    "size": [
+      0.36,
+      0.043,
+      0.26
+    ],
+    "capabilities": {
+      "states": [],
+      "actions": [
+        "next"
+      ],
+      "click": "next"
+    },
+    "widget": {
+      "type": "matsynth-swatch",
+      "config": {
+        "material": "oak"
+      }
+    },
+    "preview": "material-oak"
+  },
+  {
+    "uri": "asset://forma/material-porcelain@1",
+    "type": "material",
+    "title": {
+      "zh": "温润白瓷",
+      "en": "Porcelain"
+    },
+    "description": {
+      "zh": "细腻瓷质，适合茶器与陈设。",
+      "en": "Fine porcelain for tea ware and objects."
+    },
+    "tags": [
+      "porcelain",
+      "material",
+      "matsynth"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors / Matsynth by Andreas Xirtus and contributors (MPL-2.0)",
+    "size": [
+      0.36,
+      0.043,
+      0.26
+    ],
+    "capabilities": {
+      "states": [],
+      "actions": [
+        "next"
+      ],
+      "click": "next"
+    },
+    "widget": {
+      "type": "matsynth-swatch",
+      "config": {
+        "material": "porcelain"
+      }
+    },
+    "preview": "material-porcelain"
+  },
+  {
+    "uri": "asset://forma/material-brushed-steel@1",
+    "type": "material",
+    "title": {
+      "zh": "拉丝钢",
+      "en": "Brushed Steel"
+    },
+    "description": {
+      "zh": "柔和拉丝金属，适合现代器物。",
+      "en": "Softly brushed metal for modern objects."
+    },
+    "tags": [
+      "brushed_steel",
+      "material",
+      "matsynth"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors / Matsynth by Andreas Xirtus and contributors (MPL-2.0)",
+    "size": [
+      0.36,
+      0.043,
+      0.26
+    ],
+    "capabilities": {
+      "states": [],
+      "actions": [
+        "next"
+      ],
+      "click": "next"
+    },
+    "widget": {
+      "type": "matsynth-swatch",
+      "config": {
+        "material": "brushed_steel"
+      }
+    },
+    "preview": "material-brushed-steel"
+  },
+  {
+    "uri": "asset://forma/material-granite@1",
+    "type": "material",
+    "title": {
+      "zh": "花岗岩",
+      "en": "Granite"
+    },
+    "description": {
+      "zh": "颗粒感石材，适合沉稳的陈设。",
+      "en": "Grained stone for grounded objects."
+    },
+    "tags": [
+      "granite",
+      "material",
+      "matsynth"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors / Matsynth by Andreas Xirtus and contributors (MPL-2.0)",
+    "size": [
+      0.36,
+      0.043,
+      0.26
+    ],
+    "capabilities": {
+      "states": [],
+      "actions": [
+        "next"
+      ],
+      "click": "next"
+    },
+    "widget": {
+      "type": "matsynth-swatch",
+      "config": {
+        "material": "granite"
+      }
+    },
+    "preview": "material-granite"
+  }
+]

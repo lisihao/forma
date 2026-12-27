@@ -1,11 +1,34 @@
+import { z } from 'zod'
 import { compileExpression, type Dimension } from '../engine/expression'
 
-export type Comparison = {
-  metric: string
-  op: '>' | '>=' | '<' | '<=' | '=='
-  threshold: number
-  when: string
-}
+const metric = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9_]{0,30}$/)
+  .refine((name) => !Object.hasOwn(Object.prototype, name))
+const actions = z.enum(['lift', 'tilt', 'spin', 'glow'])
+export const objectRule = z.strictObject({
+  metric,
+  op: z.enum(['>', '>=', '<', '<=', '==']),
+  threshold: z.number().min(-9999999).max(9999999),
+  when: z
+    .string()
+    .min(1)
+    .max(128)
+    .regex(/^[^\x00-\x1f\x7f]+$/)
+    .refine((s) => !!s.trim()),
+  actions: z
+    .array(actions)
+    .min(1)
+    .max(4)
+    .refine((xs) => new Set(xs).size === xs.length, '动作重复'),
+  color: z.enum(['amber', 'warm', 'mint', 'blue']),
+  message: z
+    .string()
+    .max(96)
+    .regex(/^[^\x00-\x1f\x7f]*$/),
+})
+export type ObjectRule = z.infer<typeof objectRule>
+export type Comparison = Pick<ObjectRule, 'metric' | 'op' | 'threshold' | 'when'>
 export type RuleDomain = readonly number[] | { min: number; max: number }
 export type RuleDomains = Readonly<Record<string, RuleDomain>>
 export const businessMetrics = ['spent', 'surplus', 'over', 'pending', 'completed']
@@ -104,4 +127,24 @@ export function verifyRule(rule: Comparison, domains: RuleDomains = {}) {
 
 export function ruleActive(rule: Comparison, facts: Readonly<Record<string, number>>) {
   return compileRule(rule).evaluate(facts) === 1
+}
+
+export const glowColors = { amber: 0xffa126, warm: 0xffd3a0, mint: 0x8bffcf, blue: 0x68baff } as const
+
+export function objectPose(
+  app: { rule: ObjectRule; click: string } | undefined,
+  turn: number,
+  triggered: boolean,
+) {
+  const click = app?.click ?? 'turn'
+  const on = (key: 'glow' | 'lift' | 'tilt') =>
+    (triggered && !!app?.rule.actions.includes(key)) !== (click === key && turn % 2 === 1)
+  return {
+    lift: (on('lift') ? 0.105 : 0) + (on('tilt') ? 0.028 : 0),
+    yaw:
+      (click === 'turn' ? (turn * Math.PI) / 4 : 0) +
+      (triggered && app?.rule.actions.includes('spin') ? Math.PI / 2 : 0),
+    tilt: on('tilt') ? -0.24 : 0,
+    glow: app && on('glow') ? app.rule.color : null,
+  }
 }

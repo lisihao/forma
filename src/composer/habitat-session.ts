@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { assetUri, restoreModels, separateModels } from '../assets-hub/uri'
 import { planTransfer } from './interaction'
 import { compileExpression } from '../engine/expression'
 import { environmentCondition } from '../spatial/environment'
@@ -107,6 +108,7 @@ export function editWidget(session: StudioSession, type: string, config: unknown
         }
       }
       delete owner.shared
+      delete owner.asset
     }
     if (next === null) {
       if (index < 0) throw Error('桌上没有这件物品')
@@ -308,6 +310,7 @@ export class FutureBranchController {
 }
 const envelope = z.strictObject({
   format: z.literal('forma.habitat/1'),
+  models: z.record(assetUri, z.string().startsWith('v1.').max(1_500_000)).optional(),
   app: z.unknown(),
   skin,
 })
@@ -315,12 +318,25 @@ export function saveHabitat(session: StudioSession, world: WorldSkinId) {
   const id = skin.parse(world)
   if (session.status !== 'idle') throw Error('请先采纳或取消草案')
   readHabitat(session.current)
-  return { format: 'forma.habitat/1' as const, app: session.save(), skin: id }
+  const app = session.save()
+  const models = separateModels(app.project.kind === 'script' && app.project.plan.habitat)
+  return {
+    format: 'forma.habitat/1' as const,
+    app,
+    skin: id,
+    ...(Object.keys(models).length ? { models } : {}),
+  }
 }
 export function openHabitat(input: unknown) {
   assertPlainData(input)
   if (input && typeof input === 'object' && 'format' in input) {
-    const { app, skin } = envelope.parse(input)
+    const { app, skin, models } = envelope.parse(structuredClone(input))
+    if (models) {
+      const archived = z
+        .object({ project: z.object({ plan: z.object({ habitat: z.unknown() }) }) })
+        .parse(app)
+      restoreModels(archived.project.plan.habitat, models)
+    }
     const session = StudioSession.reopen(app)
     readHabitat(session.current)
     return { session, skin }

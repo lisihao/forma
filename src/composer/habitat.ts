@@ -1,5 +1,5 @@
 import { desk } from '../spatial/desk'
-import { assetUri } from '../assets-hub/uri'
+import { assetUri, separateModels } from '../assets-hub/uri'
 import { interactionSnapshot, type SceneEntities } from './interaction'
 import { z } from 'zod'
 import { assertPlainData } from '../modeling/plain-data'
@@ -174,6 +174,12 @@ function widgetStates(widgets: readonly WidgetSpec[] = [], ecs: SceneEntities = 
       if (name.length > 31 || Object.hasOwn(states, name)) throw Error('控件变量重名或过长 ' + name)
       const value = read(structuredClone(config))
       if (!Number.isFinite(value)) throw Error('控件变量必须是有限数值 ' + name)
+      const domain = plugins.widgetCodec(w.type)?.bindingDomains?.[key]
+      if (
+        domain &&
+        ('min' in domain ? value < domain.min || value > domain.max : !domain.includes(value))
+      )
+        throw Error('控件变量超出声明范围 ' + name)
       // Every action recompiles a single immutable revision. No independent
       // set-state command can smuggle a different value into the snapshot.
       states[name] = { value, min: value, max: value }
@@ -202,7 +208,7 @@ export function declaredRuleDomains(
   for (const widget of widgets) {
     const codec = plugins.widgetCodec(widget.type)
     for (const key of Object.keys(codec?.bindings ?? {})) {
-      const domain = codec?.bindingDomains?.[key] ?? { min: -1e100, max: 1e100 }
+      const domain = codec?.bindingDomains?.[key] ?? { min: -1e12, max: 1e12 }
       add(widget.id + '_' + key, domain)
     }
   }
@@ -509,8 +515,9 @@ export function readHabitat(app: ApplicationView) {
 export type HabitatView = ReturnType<typeof readHabitat>
 
 /** Keep one human-readable line per data row instead of minifying the whole file. */
-export function habitatSource(input: unknown) {
+export function habitatSource(input: unknown, compact = false) {
   const s = parseHabitat(input)
+  separateModels(s, compact)
   const block = (key: string, rows: unknown[]) =>
     '  "' + key + '": [\n' + rows.map((r) => '    ' + JSON.stringify(r)).join(',\n') + '\n  ]'
   // One level of properties per line keeps camera, skin and budget

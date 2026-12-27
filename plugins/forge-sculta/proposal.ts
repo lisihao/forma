@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { extensionId } from '../../src/plugins/registry'
 import type { ModelExtension } from '../../src/plugins/types'
-import { businessMetrics, checkComparison, verifyRule } from '../../src/composer/behavior'
+import {
+  businessMetrics,
+  checkComparison,
+  verifyRule,
+  objectRule as rule,
+} from '../../src/composer/behavior'
 export { verifyRule, ruleActive, expected, ruleValues } from '../../src/composer/behavior'
 import { materials } from '../material-matsynth/kernel'
 
@@ -13,23 +18,6 @@ const label = (max: number) =>
     .regex(/^[^\x00-\x1f\x7f]+$/)
     .refine((s) => !!s.trim())
 const unique = (values: readonly unknown[]) => new Set(values).size === values.length
-const metric = z
-  .string()
-  .regex(/^[A-Za-z][A-Za-z0-9_]{0,30}$/)
-  .refine((name) => !Object.hasOwn(Object.prototype, name))
-const actions = z.enum(['lift', 'tilt', 'spin', 'glow'])
-const rule = z.strictObject({
-  metric,
-  op: z.enum(['>', '>=', '<', '<=', '==']),
-  threshold: z.number().min(-9999999).max(9999999),
-  when: label(128),
-  actions: z.array(actions).min(1).max(4).refine(unique, '动作重复'),
-  color: z.enum(['amber', 'warm', 'mint', 'blue']),
-  message: z
-    .string()
-    .max(96)
-    .regex(/^[^\x00-\x1f\x7f]*$/),
-})
 const binding = z.strictObject({
   part: z
     .string()

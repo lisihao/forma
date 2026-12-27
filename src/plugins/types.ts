@@ -69,7 +69,7 @@ export type WidgetExtension<T = unknown> = Extension &
       frame(yaw: number, elevation: number, zoom: number): void
     }): Disposable
     hint?: string
-    summary?(config: T): string
+    summary?(config: T, facts?: Readonly<HabitatView['facts']>): string
     /** Optional, read-only guide text for the current workspace projection. */
     guide?(config: T, facts: Readonly<HabitatView['facts']>): string | undefined
     mount(ctx: WidgetContext): WidgetInstance<T>
