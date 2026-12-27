@@ -21,6 +21,7 @@ import { pairedViews, paneAt, type Viewport } from '../spatial/viewports'
 import { portalFrame } from './portal-frame'
 import { installGestures } from './touch'
 import { createNavigation, type NavigationMode } from './navigation'
+import type { PhysicsState } from '../physics/types'
 import type { Snapshot } from '../ecs/transfer'
 
 type Hooks = {
@@ -342,7 +343,28 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       desk.z - 0.12 + detail * 0.486,
     )
     const objects = single?.view.spec.ecs
-    if (!pane && objects?.length) {
+    const physical = !pane && widgets[0].physics()
+    if (physical) {
+      const bounds = new THREE.Box3()
+      for (const obj of physical.scene.objects) {
+        if (!obj.size) continue
+        const [x, y, z] = obj.position,
+          [w, h, d] = obj.size
+        bounds.expandByPoint(new V(x - w / 2, y, z - d / 2))
+        bounds.expandByPoint(new V(x + w / 2, y + h, z + d / 2))
+      }
+      if (!bounds.isEmpty()) {
+        const focus = bounds.getCenter(new V()).add(new V(desk.x, desk.top, desk.z))
+        if (canvas.clientWidth <= 950) {
+          focus.x -= 0.075
+          focus.y -= 0.12
+        } else {
+          // Keep the door sweep clear of the instrument panel as the canvas resizes.
+          focus.x -= 0.105 + (0.94 * 314) / (canvas.clientWidth - 314)
+        }
+        target.lerp(focus, THREE.MathUtils.smoothstep(zoom, 1, 1.6))
+      }
+    } else if (!pane && objects?.length) {
       const focus = new THREE.Box3()
       for (const { transform: p, size = 0.5 } of objects) {
         const center = new V(desk.x + p.x, desk.top + p.y + 0.165, desk.z + p.z)
@@ -385,6 +407,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       target.z + Math.cos(yaw) * across,
     )
     camera.zoom = zoom * (1 - 0.09 * (split ? 1 - Math.abs(split.position) : 0))
+    if (physical && !center && canvas.clientWidth > 950) {
+      const available = 1 - 314 / canvas.clientWidth
+      const width = 2 * radius * Math.tan(THREE.MathUtils.degToRad(angle / 2)) * camera.aspect
+      camera.zoom *= Math.min(1.24, (width * available) / (1.88 * 1.74))
+    }
     if (center) camera.zoom *= clamp(1.5 / camera.aspect, 1, 1.5)
     if (subject?.parts && center && camera.aspect < 0.9) camera.zoom *= 0.88
     camera.lookAt(target)
@@ -992,6 +1019,16 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       subject = undefined
       orbit(yaw, pitch, zoom)
     },
+    physics: (pane = 0) => widgets[pane]?.physics(),
+    switchPhysics(id: string) {
+      widgets[0].switchPhysics(id)
+      stage.request()
+    },
+    playPhysics(state: PhysicsState, pane = 0) {
+      if (!reduced) widgets[pane]?.playPhysics(state)
+      stage.shadow()
+      stage.request()
+    },
     parts: widgets[0].parts,
     inspectParts: widgets[0].inspectParts,
     frameParts(id: string) {
@@ -1039,6 +1076,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         coords: coords(),
         widgets: widgets[0].diagnostics(),
         interaction: widgets[0].interaction(),
+        physics: widgets[0].physics(),
         navigation: {
           mode: navigation.mode(),
           position: camera.position.toArray(),

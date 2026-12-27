@@ -24,6 +24,8 @@ import personal from '../../examples/habitat/personal-study.json'
 import sprint from '../../examples/habitat/sprint-board.json'
 import cafe from '../../examples/habitat/cafe-day.json'
 import studio from '../../examples/habitat/studio-ops.json'
+import workshop from '../../examples/habitat/living-mechanics.world.json'
+import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
@@ -166,6 +168,7 @@ function presentTransfer(animation: Snapshot, pane?: number) {
     (target?.title ? '　' + target.title : '')
 }
 const board = projectPanel(current, () => stage, refresh, presentTransfer)
+const mechanics = physicsPanel(current, () => stage, refresh)
 const parts = partPanel(
   current,
   () => stage,
@@ -181,6 +184,12 @@ function widgetAction(id: string, action: string, pane?: number) {
   try {
     const shown = pane === undefined ? view : future?.views[pane]
     if (pane === undefined) parts.remember(id)
+    if (action.startsWith('part/')) {
+      if (pane !== undefined) return false
+      const handled = mechanics.pick(id, decodeURIComponent(action.slice(5)))
+      if (handled !== undefined) return handled
+      action = 'turn'
+    }
     if (shown?.projects) {
       if (shown.spec.board?.signal === id || shown.projects.some((p) => p.id === id)) {
         const project = shown.projects.find((p) => p.id === id)
@@ -260,7 +269,8 @@ function buildWorld() {
     byId('integrity').textContent = ''
     stage?.home()
     refresh()
-    if (result.spec.board) board.focus()
+    if (result.spec.widgets?.some((w) => w.articulation)) focusMechanics()
+    else if (result.spec.board) board.focus()
     else if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
   })
 }
@@ -533,6 +543,7 @@ function renderView(adopted?: number) {
     else widgetPanel.sync(view, current())
     table(view)
   }
+  mechanics.render(view, space && !future && !parts.active())
 }
 function refresh(adopted?: number) {
   // Replacing the panel also ends any file choice owned by its previous
@@ -581,6 +592,8 @@ function refresh(adopted?: number) {
     jump.hidden = target.getAttribute('aria-pressed') === 'true'
     jump.disabled = target.disabled
   }
+  btn('mechanics-open').hidden = !!embedded || spec.meta.id === workshop.world.id
+  btn('mechanics-open').disabled = !ready || !!future || !!loadingWorkshop
   btn('undo').disabled = !ready || !session.canUndo
   btn('redo').disabled = !ready || !session.canRedo
   for (const id of ['choose-domain', 'law', 'compare', 'export', 'assets-open'])
@@ -620,6 +633,12 @@ function refresh(adopted?: number) {
       el('span', '已完成项目 ' + facts.project_finished + ' / ' + facts.project_count),
       el('span', '已完成任务 ' + facts.completed + ' / ' + facts.totalTasks),
       el('span', '风险项目 ' + facts.project_risks, facts.project_risks ? 'negative' : ''),
+    )
+  } else if (spec.meta.id === workshop.world.id && spec.widgets?.some((w) => w.articulation)) {
+    summary.length = 0
+    summary.push(
+      el('span', facts.oven_slot_closed ? '暖杯中' : facts.oven_slot ? '等待关门' : '烤箱待机'),
+      el('span', '已收纳 ' + (facts.drawer_slot ?? 0) + ' / 1'),
     )
   } else if (widgetOnly(spec)) {
     summary.length = 0
@@ -681,6 +700,31 @@ function showMode(next: typeof mode) {
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
+function focusMechanics() {
+  stage?.orbit(0.11, 0.33, canvas.clientWidth < 950 ? 1.64 : 1.74)
+}
+let loadingWorkshop: Promise<number> | undefined
+async function enterWorkshop() {
+  const found = worlds.findIndex((w) => w.worldIR?.world.id === workshop.world.id)
+  if (found >= 0) return switchDomain(found)
+  if (embedded || loadingWorkshop) return
+  const owner = current(),
+    revision = owner.revision
+  btn('mechanics-open').disabled = true
+  try {
+    loadingWorkshop = assembleAssets(parseWorldIR(workshop)).then(({ ir, spec }) => {
+      const opened = openHabitat(spec)
+      return (
+        worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin }) - 1
+      )
+    })
+    const index = await loadingWorkshop
+    if (owner === current() && owner.revision === revision) switchDomain(index)
+  } finally {
+    loadingWorkshop = undefined
+    btn('mechanics-open').disabled = !!future || current().status !== 'idle'
+  }
+}
 function chooseDomain() {
   const list = el('div', undefined, 'domain-list')
   for (const [index, candidate] of worlds.entries()) {
@@ -696,9 +740,11 @@ function chooseDomain() {
       el('strong', v.spec.meta.title),
       el(
         'span',
-        v.projects
-          ? v.facts.project_count + ' 个项目，' + v.facts.pending + ' 项待办'
-          : labels.amount +
+        v.spec.meta.id === workshop.world.id
+          ? '开门暖杯，拉开抽屉收纳茶器'
+          : v.projects
+            ? v.facts.project_count + ' 个项目，' + v.facts.pending + ' 项待办'
+            : labels.amount +
               ' ' +
               amountText(v, v.facts.spent) +
               '，' +
@@ -709,6 +755,16 @@ function chooseDomain() {
       ),
     )
     list.append(item)
+  }
+  if (!embedded && !worlds.some((w) => w.worldIR?.world.id === workshop.world.id)) {
+    const item = button('', () => {
+      close()
+      return enterWorkshop()
+    })
+    item.dataset.world = workshop.world.id
+    item.disabled = !!loadingWorkshop
+    item.append(el('strong', workshop.world.title), el('span', '开门暖杯，拉开抽屉收纳茶器'))
+    list.prepend(item)
   }
   const enter = button('拖入或粘贴新表格', () => {
     close()
@@ -723,6 +779,7 @@ function switchDomain(index: number) {
   integrity = undefined
   byId('integrity').textContent = ''
   refresh()
+  if (view.spec.widgets?.some((w) => w.articulation)) focusMechanics()
 }
 function changeSkin(target = nextWorld().id) {
   const session = current()
@@ -903,33 +960,36 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
   const transfer = widget && shown.spec.ecs?.find((row) => row.id === widget.id)?.transfer
   const project = shown.projects?.find((p) => p.id === widget?.id)
   const text =
-    widget && widget.id === shown.spec.board?.source
-      ? '推进下一项任务'
-      : project
-        ? project.title + '　' + project.completed + ' / ' + project.items.length + ' 项任务'
-        : widget && widget.id === shown.spec.board?.signal
-          ? '风险航标灯，点击定位风险项目'
-          : transfer
-            ? (widget?.title ?? '') + (transfer.mode === 'pour' ? '，点击倾倒' : '，点击传递')
-            : widget
-              ? (plugins.widgets.get(widget.type)?.hint ??
-                widget.title ??
-                plugins.widgets.get(widget.type)?.title ??
-                '控件')
-              : entry
-                ? entry.name +
-                  ' ' +
-                  amountText(shown, entry.amount) +
-                  (entry.included ? '，点击移出' : '，点击计入')
-                : task
-                  ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
-                  : key === 'player'
-                    ? btn('audio').title
-                    : key === 'host'
-                      ? view.guide.name
-                      : key === 'budget'
-                        ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
-                        : ''
+    widget && stage?.physics(pane) && key?.includes(':part/')
+      ? (widget.title ?? widget.id) +
+        (widget.articulation ? '，点击活动部件开合或转动' : '，点击放入或取出')
+      : widget && widget.id === shown.spec.board?.source
+        ? '推进下一项任务'
+        : project
+          ? project.title + '　' + project.completed + ' / ' + project.items.length + ' 项任务'
+          : widget && widget.id === shown.spec.board?.signal
+            ? '风险航标灯，点击定位风险项目'
+            : transfer
+              ? (widget?.title ?? '') + (transfer.mode === 'pour' ? '，点击倾倒' : '，点击传递')
+              : widget
+                ? (plugins.widgets.get(widget.type)?.hint ??
+                  widget.title ??
+                  plugins.widgets.get(widget.type)?.title ??
+                  '控件')
+                : entry
+                  ? entry.name +
+                    ' ' +
+                    amountText(shown, entry.amount) +
+                    (entry.included ? '，点击移出' : '，点击计入')
+                  : task
+                    ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
+                    : key === 'player'
+                      ? btn('audio').title
+                      : key === 'host'
+                        ? view.guide.name
+                        : key === 'budget'
+                          ? measureOf(shown.spec).budget + ' ' + amountText(shown, shown.facts.budget)
+                          : ''
   tip.hidden = !text
   tip.textContent = text
 }
@@ -978,6 +1038,7 @@ function bind() {
   for (const [id, symbol] of Object.entries(symbols)) btn(id).prepend(icon(symbol))
   btn('choose-domain').append(icon(ChevronsUpDown, 15))
   on('choose-domain', chooseDomain)
+  on('mechanics-open', enterWorkshop)
   on('world-open', buildWorld)
   on('assets-open', () =>
     openAssetHub(current, (entry) => {
@@ -1028,7 +1089,15 @@ function bind() {
       if (id === 'walk') feedback('点地行走，拖动转向。也可用 WASD 或方向键。', false, 2400)
       if (id === 'bird') feedback('点击桌子所在的区域，回到桌前。', false, 2300)
     })
-  on('home', () => (parts.active() ? parts.exit() : view.projects ? board.focus() : stage?.home()))
+  on('home', () =>
+    parts.active()
+      ? parts.exit()
+      : view.projects
+        ? board.focus()
+        : stage?.physics()
+          ? focusMechanics()
+          : stage?.home(),
+  )
   on('portal-home', () => stage?.home())
   on('skin', changeSkin)
   on('isp', () => btn('camera').click())
@@ -1087,10 +1156,13 @@ function bind() {
 }
 async function start() {
   // Resolve the linked world before mounting the room. A file always wins over its URL.
-  if (!embedded && ['#island-beacon', '#project-island'].includes(location.hash)) {
-    const { ir, spec } = await assembleAssets(
-      parseWorldIR(location.hash === '#project-island' ? projectIsland : island),
-    )
+  const preset = new Map<string, unknown>([
+    ['#island-beacon', island],
+    ['#project-island', projectIsland],
+    ['#living-mechanics', workshop],
+  ]).get(location.hash)
+  if (!embedded && preset) {
+    const { ir, spec } = await assembleAssets(parseWorldIR(preset))
     const opened = openHabitat(spec)
     domain = worlds.length
     worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
@@ -1104,6 +1176,7 @@ async function start() {
         serving = undefined
       }
       byId('loading').hidden = true
+      mechanics.update()
       inspector.update()
       tour.updateMeter()
     },
@@ -1137,7 +1210,8 @@ async function start() {
     view.spec.widgets?.length === 1 && !view.spec.ledger.length && !view.spec.tasks.length
       ? view.spec.widgets[0]
       : undefined
-  if (solo && plugins.widgets.get(solo.type)?.editor) stage.frameWidget(solo.id)
+  if (stage.physics()) focusMechanics()
+  else if (solo && plugins.widgets.get(solo.type)?.editor) stage.frameWidget(solo.id)
   else if (view.projects) stage.focusProject()
   else if (view.spec.ecs?.length) stage.orbit(0, 0.46, 2.1)
   if (new URLSearchParams(location.search).has('diagnostics')) {

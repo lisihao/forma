@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { PluginRegistry, manifestSchema } from '../src/plugins/registry'
 import type { FormaPlugin, Port } from '../src/plugins/types'
 
-const ports: Port[] = ['widgets', 'worlds', 'importers', 'models', 'lenses', 'actors']
+const ports: Port[] = ['widgets', 'worlds', 'importers', 'models', 'lenses', 'actors', 'physics']
 const dir = resolve(process.argv[2] ?? '')
 const raw: unknown = JSON.parse(await readFile(resolve(dir, 'plugin.json'), 'utf8'))
 const manifest = manifestSchema.parse(raw)

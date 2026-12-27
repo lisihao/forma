@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { createInteraction, outlet, type Snapshot, type Transform } from '../ecs/transfer'
 import { desk } from '../spatial/desk'
+import type { Vec3 } from '../physics/types'
 import type { SceneEntities } from '../composer/interaction'
 
 const V = THREE.Vector3
@@ -117,11 +118,13 @@ export function interactionLayer(
     return surface
   }
   let expanded: string | undefined
+  let stored: ReadonlyMap<string, Vec3> | undefined
   function place(advance = false) {
     const action = ecs.query('motion', 'transfer', 'transform')[0]
     stream.visible = steam.visible = false
     for (const row of ecs.query('transform')) {
-      const p = row.transform
+      const slot = stored?.get(row.id)
+      const p = slot ? { ...row.transform, x: slot[0], y: slot[1], z: slot[2] } : row.transform
       if (advance && !ecs.changed(row.id) && action && action.motion.target !== row.id) continue
       const mounted = model(row.id)
       if (mounted?.group && mounted.anchor) {
@@ -186,6 +189,10 @@ export function interactionLayer(
     previous = 0
   return {
     root,
+    slots(positions?: ReadonlyMap<string, Vec3>) {
+      stored = positions
+      place()
+    },
     explode(id?: string) {
       expanded = id
       place()

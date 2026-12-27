@@ -23,7 +23,7 @@ const binding = z.strictObject({
     .string()
     .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/, '每个部件必须有唯一的英文标识符，不能用中文或省略赋值'),
   matter: z.enum(materials),
-  tint: z.enum(['natural', 'brass', 'copper', 'ebony', 'ivory']),
+  tint: z.enum(['natural', 'brass', 'copper', 'ebony', 'ivory', 'walnut']),
   emitter: z.boolean().optional(),
 })
 export const forgeProposal = z.strictObject({

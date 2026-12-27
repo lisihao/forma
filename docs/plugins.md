@@ -32,7 +32,10 @@ Review the code, then add the import and append the value to the existing array 
 ```ts
 import signalBlock from './signal-block'
 // Keep the existing imports. Replace the single default export.
-export default [matsynth, forge, focusDial, nightAtelier, openAICompat, screenshot, vrm, signalBlock]
+export default [
+  matsynth, forge, focusDial, nightAtelier, coastalValley,
+  openAICompat, screenshot, vrm, physicsDynamics, signalBlock,
+]
 ```
 
 **3. 放到桌上 / Put it on a desk**
@@ -114,7 +117,7 @@ Lifecycle hooks are synchronous. For asynchronous reads, honor `ctx.signal`, che
 
 **Trust boundary.** Checks execute plugin code and tests. In-page plugins share application privileges. Review third-party code before running it. The checker validates manifest consistency, registration isolation, cleanup order, restart consistency and zero remaining registrations, then runs the supplied tests with a 15-second child timeout. At least one `node:test` case must pass. Empty and all-skipped files fail. Measure GPU resources separately in a browser.
 
-## 六个扩展口 / Six extension points
+## 七个扩展口 / Seven extension points
 
 | 入口 / Port | 输入和职责 / Input and responsibility |
 | --- | --- |
@@ -123,6 +126,7 @@ Lifecycle hooks are synchronous. For asynchronous reads, honor `ctx.signal`, che
 | [importers](../src/plugins/import.ts) | `accept` 识别文本、文件名、MIME 或字节，`infer` 生成纯数据，`shape` 返回候选声明。可选的 `review(ctx)` 支持文件和交互式核对。The host validates the draft, previews it and adopts it in one undoable revision. |
 | [models](../src/plugins/plan.ts) | `plan(prompt, context)` 只返回结构化草案。The host checks schema, evidence in the request and three independent boundary cases before approval. |
 | [lenses](../src/plugins/builtin-lenses.ts) | `mode` 为 0、1 或 2，分别选择标准、实拍和电影光学流程。The `barrel` coefficient controls both optical distortion and inverse picking. |
+| [physics](../plugins/physics-dynamics/index.ts) | `host.physics.register({ id, title, tier, create })` 注册独立的 [PhysicsProvider](../src/physics/types.ts) 工厂。[活体工坊](habitat/physics-articulation.md)用同一快照切换驱动。Local drivers are synchronous. A simulation bridge requires an explicit transport. Check capabilities before using a solver. |
 | [actors](../src/plugins/builtin-actors.ts) | `character.actor` 选择常驻角色，省略时使用 `lin`。Optional `file` support lets the host validate an asset before mounting it. Use the host clock for animation and speech. |
 
 每种能力都能单独试用。下面是空桌的 `widgets` 数组示例。两个表盘共享一种实现，位置以桌心为原点，单位为米。规则引用 `实例名_数值名`，例如 `focus_minutes >= 45`。字段名最多 31 个字符。配置、实例键和表达式均在采用前校验。示例采用绝对截止时间，倒计时期间按秒刷新，暂停后不轮询。

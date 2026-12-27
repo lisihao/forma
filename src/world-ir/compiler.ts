@@ -9,6 +9,7 @@ import {
   type LoadedAsset,
 } from '../assets-hub/objects'
 import { plugins } from '../plugins/catalog'
+import { assertArticulationParts, physicsSceneFor } from '../composer/mechanics'
 import { habitatResourcePaths } from '../composer/world-resources'
 import type { StudioSession } from '../composer/studio'
 import { habitatProject, parseHabitat, widgetConfig, type HabitatSpec } from '../composer/habitat'
@@ -98,7 +99,14 @@ async function compileObject(
       const { design, receipt } = await resolve(object)
       if (receipt.source !== object.source) throw Error('几何源码不匹配 · ' + id)
       checkBindings(object.materials, receipt.parts)
+      assertArticulationParts(object.articulation, receipt.parts)
       const { title, materials, rule, click, position, partEdits } = object
+      let size = object.size
+      if (!size && object.articulation) {
+        const { min, max } = receipt.bounds
+        const k = { m: 1, cm: 0.01, mm: 0.001, um: 0.000001, in: 0.0254, ft: 0.3048 }[receipt.unit]
+        size = [(max[0] - min[0]) * k, (max[2] - min[2]) * k, (max[1] - min[1]) * k]
+      }
       const app = {
         title,
         materials,
@@ -112,6 +120,8 @@ async function compileObject(
           id,
           type: 'forge',
           title,
+          ...(object.articulation ? { articulation: object.articulation } : {}),
+          ...(size ? { size } : {}),
           config: { design, position, app, ...(partEdits ? { partEdits } : {}) },
         },
         asset: { id, sha256: receipt.sha256, packedBytes: design.length },
@@ -155,7 +165,7 @@ export async function assembleWorld(
     types.set(o.asset, loaded.entry.widget.type)
     if (loaded.model) thumbnail?.(o.id, loaded.model.image)
     const ecs = o.ecs ? { ...loaded.entry.ecs, ...o.ecs } : loaded.entry.ecs
-    expanded.objects.push({ ...o, ecs })
+    expanded.objects.push({ ...o, ecs, articulation: o.articulation ?? loaded.entry.articulation })
   }
   if (expanded.objects.filter((o) => !o.ecs?.container).length > 4)
     throw Error('普通物件最多 4 件，另可添加交互容器')
@@ -267,6 +277,13 @@ export async function recompileWorld(
       return inspectAsset(entry, inspect)
     },
   )
+  // Editing a rule, finish or preferred engine must not empty the oven.
+  // Never transplant state onto a different arrangement or articulation.
+  if (
+    spec.physicsState &&
+    JSON.stringify(physicsSceneFor(spec)) === JSON.stringify(physicsSceneFor(result.spec))
+  )
+    result.spec.physicsState = structuredClone(spec.physicsState)
   return {
     ...result,
     receipt: {

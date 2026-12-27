@@ -5,6 +5,7 @@ import { interactionDeclaration } from '../composer/interaction'
 import { assertPlainData } from '../modeling/plain-data'
 import { extensionId } from '../plugins/registry'
 import { siteResource } from '../site-url'
+import { assetArticulation } from '../physics/schema'
 import { assetUri } from './uri'
 
 const text = z.string().trim().min(1).max(280)
@@ -35,6 +36,7 @@ export const assetEntry = z
       .strictObject({ type: extensionId, config: z.record(z.string(), z.json()).optional() })
       .optional(),
     ecs: interactionDeclaration.optional(),
+    articulation: assetArticulation.optional(),
     materials: forgeProposal.shape.materials.optional(),
     extension: extensionId.optional(),
   })
@@ -92,7 +94,10 @@ async function readJSON(url: string) {
 // Only this adapter knows how the repository stores the reviewed examples.
 const catalogRow = assetEntry.safeExtend({
   model: z
-    .strictObject({ file: z.enum(['cafe-models', 'tea-models']), index: z.int().nonnegative() })
+    .strictObject({
+      file: z.enum(['cafe-models', 'tea-models', 'mechanics-models']),
+      index: z.int().nonnegative(),
+    })
     .optional(),
 })
 /** Metadata embedded in portable players; geometry remains in the world. */
@@ -136,7 +141,9 @@ export function githubStore(
       if (!e) throw Error('公共库未收录 ' + uri)
       if (e.model) {
         const path =
-          e.model.file === 'tea-models' ? '/habitat/tea-models.json' : '/assets/hub/cafe-models.json'
+          e.model.file === 'tea-models'
+            ? '/habitat/tea-models.json'
+            : '/assets/hub/' + e.model.file + '.json'
         const designs = z.array(z.string().startsWith('v1.').max(1_500_000)).parse(await file(path))
         const design = designs[e.model.index]
         if (!design || e.widget?.type !== 'forge') throw Error('缺少预制模型 ' + uri)

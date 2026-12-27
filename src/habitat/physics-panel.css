@@ -1,0 +1,146 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Forma · signature: working joints and two occupied slots · v2.0.0 */
+/* Critique: reserve the middle of the workbench for direct picking, keep units next to the motion. */
+#physics-panel {
+  position: absolute;
+  left: var(--pad);
+  bottom: 22px;
+  width: min(282px, 100% - 24px);
+  max-height: calc(100% - 100px);
+  overflow: auto;
+  border-radius: var(--round);
+  background: var(--flag);
+  padding: 8px 12px 12px;
+  font-variant-numeric: tabular-nums;
+}
+#physics-panel button {
+  gap: 4px;
+  padding-inline: 8px;
+  min-height: 40px;
+  font-size: 14px;
+}
+#physics-panel button:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: -2px;
+}
+#physics-panel button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.mechanics-head,
+.mechanics-joints button,
+.mechanics-slots button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#physics-panel #physics-toggle {
+  font-weight: 650;
+  font-size: 16px;
+}
+#physics-panel[data-folded='true'] {
+  padding-block: 4px;
+}
+#physics-panel[data-folded='true'] #physics-toggle svg {
+  transform: rotate(-90deg);
+}
+#physics-panel #export-urdf {
+  font-size: 13px;
+}
+.mechanics-engines {
+  display: flex;
+  gap: 4px;
+  background: var(--pale);
+  padding: 4px;
+  margin-block: 4px 8px;
+  border-radius: var(--round);
+}
+.mechanics-engines button {
+  flex: 1;
+}
+#physics-panel .mechanics-engines [aria-pressed='true'] {
+  background: var(--dark);
+  color: var(--on-dark);
+}
+.mechanics-joints button,
+.mechanics-slots button {
+  width: 100%;
+}
+.mechanics-joints output {
+  margin-left: auto;
+  font-weight: 600;
+  font-size: 16px;
+}
+.mechanics-verb {
+  margin-left: 12px;
+  color: var(--accent);
+}
+.mechanics-slots {
+  margin-top: 8px;
+  display: grid;
+  gap: 4px;
+}
+.mechanics-slots button {
+  background: var(--pale);
+}
+.mechanics-slots [data-occupied='true'] {
+  background: var(--positive);
+  color: var(--accent);
+}
+.mechanics-slots span {
+  font-size: 13px;
+}
+.mechanics-slots strong {
+  font-weight: 600;
+}
+#physics-panel button:hover:not([aria-pressed='true']) {
+  background: var(--hover);
+}
+#room:has(#physics-panel:not([hidden])) #tour {
+  display: none;
+}
+@container scene (max-width: 950px) {
+  #physics-panel {
+    left: 12px;
+    bottom: 12px;
+    width: min(380px, 100% - 24px);
+    padding: 4px 8px 8px;
+    max-height: calc(100% - 132px);
+  }
+  #physics-panel button {
+    min-height: 44px;
+  }
+  .mechanics-joints,
+  .mechanics-slots {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  #physics-panel .mechanics-joints button,
+  #physics-panel .mechanics-slots button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+  }
+  .mechanics-engines {
+    margin: 0 0 4px;
+  }
+  .mechanics-verb {
+    display: none;
+  }
+  .mechanics-joints output {
+    margin: 0;
+  }
+  .mechanics-slots {
+    margin-top: 4px;
+  }
+  #room:has(#physics-panel:not([hidden])) #hint {
+    display: none;
+  }
+}
+@media (min-width: 371px) and (max-width: 440px) {
+  header:has(+ #work #physics-panel:not([hidden])) {
+    padding-inline: 4px;
+  }
+  header:has(+ #work #physics-panel:not([hidden])) .tools button {
+    width: 40px;
+  }
+}

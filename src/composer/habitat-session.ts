@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { assetUri, restoreModels, separateModels } from '../assets-hub/uri'
 import { parseWorldIR, worldIRSchema, type WorldIR } from '../world-ir/ir'
+import { planPhysics } from './mechanics'
+import type { PhysicsCommand } from '../physics/types'
 import { planTransfer } from './interaction'
 import { compileExpression } from '../engine/expression'
 import { environmentCondition } from '../spatial/environment'
@@ -63,6 +65,16 @@ export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) =
     session.cancel()
     throw error
   }
+}
+
+export function triggerPhysics(session: StudioSession, command: PhysicsCommand, provider?: string) {
+  let motion: ReturnType<typeof planPhysics>['motion']
+  editHabitat(session, (spec) => {
+    const plan = planPhysics(spec, command, provider)
+    spec.physicsState = plan.settled
+    motion = plan.motion
+  })
+  return motion!
 }
 
 export function triggerTransfer(session: StudioSession, id: string, project?: string) {

@@ -9,7 +9,7 @@ rod = cyl(3,20,z0=4)
 orb = sphere(8,at=(0,0,38))
 rim = revolve([(0,24),(9,24),(6,30),(0,30)],segs=32)
 box 宽深高、cyl 半径高度，z0 是底部高度；sphere 给球心。revolve 绕 Z 轴旋转 (半径,高度) 剖面，首末半径 0，中间半径为正。只用具体数字，不在源码里写材质或规则。`
-const finishes = `materials 的 part 必须与实体同名。matter 选 ${materials.join(',')}。tint 选 natural/brass/copper/ebony/ivory。用 emitter:true 选择独立发光部件，没有 true 则整体发光。`
+const finishes = `materials 的 part 必须与实体同名。matter 选 ${materials.join(',')}。tint 选 natural/brass/copper/ebony/ivory/walnut。用 emitter:true 选择独立发光部件，没有 true 则整体发光。`
 const rules = `rule 绑定一个指标。spent 支出，surplus 结余，over 超支额（未超支为 0），pending 待办数，completed 完成数。op 选 > >= < <= ==，threshold 是原话数值，任务为 0 到 12 的整数。when 必须是对应的直接比较。actions 数组含 lift 升起、tilt 倾斜、spin 转向或 glow 发光。color 选 amber/warm/mint/blue。message 是简短管家台词，无则空字符串。click 选 turn/lift/tilt/glow，与条件动作分开。`
 const full =
   '完整字段 {title,source,materials:[{part,matter,tint,emitter?}],rule:{metric,op,threshold,when,actions,color,message},click}。每个实体恰好一条材质记录。'

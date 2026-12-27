@@ -49,6 +49,9 @@
 ---
 
 ### 🔥 Q3.5 · 架构升级：可插拔物理引擎抽象（`PhysicsProvider`）与活体物件关节协议（S0 / S1 / S8 · 面向物理智能仿真可扩展）
+
+**分支已实测，待合入。** [活体工坊实拍与复现步骤](habitat/physics-articulation.md)覆盖 L1、L2、关节门禁、撤销和断网重开。L2 用轻量约束动力学插件验证切换，Rapier 保留适配接口。L3 通过内存模拟端验证协议，外部仿真进程尚未接入。详见[三档契约](architecture.md#物件怎样接入不同的物理引擎)。
+
 > 架构硬要求（与 `AssetStoreProvider` 同级的核心扩展缝）：严守原型铁则，不在内核写死重型刚体物理引擎，而是锁死干净协议与三档可插拔驱动，使同一份 `World IR` 与 S8 活体资产既能在手机 Web 轻量运行，也能无缝向上扩展到物理智能 / 具身机器人仿真环境。
 
 - **S8 活体物件关节与物理元数据（`AssetArticulation`，对齐 URDF / OpenUSD Articulation 语义）**：声明式支持 `joints`（`revolute` 铰链旋转、`prismatic` 直线滑轨）、`colliders`（部件级简化碰撞体 AABB/OBB）、`slots`（内部容器槽位）及可选 `dynamics`（`mass` / `friction` / `restitution` / `damping`）；

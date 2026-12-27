@@ -27,6 +27,10 @@ const walkBounds = z
   .tuple([z.number(), z.number(), z.number(), z.number()])
   .refine(([left, right, back, front]) => left < right && back < front)
 const contracts = {
+  physics: common.extend({
+    tier: z.enum(['kinematic', 'browser-rigid', 'simulation-bridge']).optional(),
+    create: callable,
+  }),
   lenses: common.extend({
     mode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     barrel: z.number().min(-0.25).max(0.25),
@@ -297,6 +301,7 @@ export class PluginRegistry implements Disposable {
   readonly models = new ExtensionPort('models')
   readonly lenses = new ExtensionPort('lenses')
   readonly actors = new ExtensionPort('actors')
+  readonly physics = new ExtensionPort('physics')
   private readonly installed = new Map<string, Installed>()
   private readonly failures: PluginError[] = []
   get errors(): readonly PluginError[] {
@@ -397,6 +402,7 @@ export class PluginRegistry implements Disposable {
         models: bind(this.models),
         lenses: bind(this.lenses),
         actors: bind(this.actors),
+        physics: bind(this.physics),
       }
       const cleanup: unknown = item.plugin.register(host)
       if (cleanup instanceof Promise) {
