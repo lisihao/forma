@@ -1,0 +1,246 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom Forma · signature: a live blueprint paired with strict geometry proofs · v2.0.0 */
+/* Critique: keep the entered world visible around the dialog, and keep the bill beside the geometry. */
+#world-open {
+  position: absolute;
+  top: 20px;
+  left: var(--pad);
+  padding-inline: 16px;
+  background: var(--brass);
+  color: var(--brass-ink);
+  font-weight: 620;
+}
+#world-open:hover:not(:disabled) {
+  color: var(--light);
+  background: var(--dark);
+}
+#room:has(#portal-ui:not([hidden])) #world-open {
+  display: none;
+}
+#room #shape-open {
+  left: calc(var(--pad) + 152px);
+}
+@container room (max-width: 685px) {
+  #room #world-open {
+    top: 68px;
+    left: 12px;
+  }
+  #room #shape-open {
+    left: 12px;
+  }
+}
+@container room (max-height: 250px) {
+  #room #world-open {
+    display: none;
+  }
+}
+#sheet:has(.world-builder) {
+  width: min(94%, 552px);
+}
+#sheet:has(.world-builder.has-ir) {
+  width: min(94%, 1040px);
+}
+.world-builder,
+.world-compose,
+.world-fields,
+.world-builder label,
+.world-selects {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.world-builder {
+  gap: 20px;
+}
+.world-builder.has-ir {
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+}
+.world-compose {
+  align-content: start;
+}
+.world-builder label {
+  font-weight: 550;
+  gap: 4px;
+  font-size: 13px;
+}
+.world-builder :is(select, input, textarea) {
+  width: 100%;
+  font-weight: 420;
+  font-size: 14px;
+}
+.world-builder :is(select, input) {
+  height: 40px;
+}
+.world-builder :is(button:not(.primary), select, input, textarea):hover:not(:disabled) {
+  border-color: var(--stroke);
+}
+.world-builder summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 560;
+  padding-block: 4px;
+}
+.world-builder summary:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: 2px;
+}
+.world-builder summary:hover {
+  color: var(--stroke);
+}
+.world-builder button:active:not(:disabled) {
+  border-color: var(--stroke);
+}
+.world-builder button:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  color: var(--muted);
+  background: var(--pale);
+}
+.world-builder button:not(.primary) {
+  border: 1px solid var(--rule);
+}
+.world-selects {
+  grid-template-columns: minmax(0, 1fr) 112px;
+  margin-bottom: 8px;
+}
+.world-model {
+  display: grid;
+  min-width: 0;
+}
+.world-fields {
+  margin-block: 8px;
+}
+.world-actions,
+.world-examples,
+.world-line,
+.world-footer,
+.world-validated {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.world-hint,
+.world-object span,
+.world-line span,
+.world-footer span,
+.world-actions span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.world-examples button {
+  padding-inline: 8px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.world-validated {
+  margin-top: 12px;
+  color: var(--accent);
+  font-weight: 550;
+}
+#world-status:empty {
+  display: none;
+}
+#world-status {
+  max-height: 140px;
+  overflow: auto;
+}
+.world-line,
+.world-footer {
+  justify-content: space-between;
+}
+.world-blueprint {
+  min-width: 0;
+}
+.world-blueprint:not([open]),
+.world-footer,
+#world-receipt {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.world-footer {
+  grid-column: 1/-1;
+}
+.world-blueprint[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.world-blueprint[open]::details-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+#world-ir {
+  flex: 1;
+  min-height: 320px;
+  height: 48dvh;
+  max-height: 64dvh;
+  padding: 16px;
+  background: var(--dark);
+  color: var(--on-dark);
+  caret-color: var(--brass);
+  font: 13px/1.65 var(--code);
+  tab-size: 2;
+}
+#world-ir::placeholder {
+  color: var(--door-muted);
+}
+.world-object {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+}
+.world-thumb {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  border-radius: 6px;
+  background: var(--pale);
+  color: var(--accent);
+}
+.world-thumb img {
+  width: 124px;
+  height: 124px;
+}
+.world-object span {
+  display: block;
+}
+.world-object strong {
+  font-weight: 570;
+}
+#world-receipt .world-line h3 {
+  font-size: 18px;
+}
+@media (max-width: 800px) {
+  .world-builder.has-ir {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .world-builder button {
+    min-height: 44px;
+  }
+  .world-builder :is(select, input, textarea) {
+    font-size: 16px;
+  }
+  .world-examples {
+    gap: 4px;
+  }
+  .world-examples button {
+    padding-inline: 4px;
+  }
+  #world-ir {
+    height: 36dvh;
+    min-height: 216px;
+    flex: auto;
+  }
+  .world-footer {
+    flex-direction: column-reverse;
+  }
+  #world-enter {
+    width: 100%;
+  }
+}

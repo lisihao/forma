@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Orbit,
   Plus,
   Box,
   Braces,
@@ -65,6 +66,9 @@ import { amountText } from './layout'
 import { mountHabitat, type HabitatStage } from './stage'
 import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
+import { openWorldPanel } from '../world-ir/panel'
+import { adoptWorld } from '../world-ir/compiler'
+import type { WorldIR } from '../world-ir/ir'
 import { createInspector } from './inspector'
 import { PortalPair } from './portals'
 import { createLawDialog } from './law'
@@ -153,6 +157,50 @@ const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
 // log and only replace that actor's allowlisted resource on explicit export.
 type LocalActor = { id: string; resource: string; file: File; sizeDelta: number }
 const actorFiles = new WeakMap<StudioSession, LocalActor>()
+// Keep the editable source outside application snapshots. Recompiles of the
+// same creation share its entry point, so a single undo always exits it.
+type Creation = { origin: StudioSession; skin: string; ir: WorldIR; actor?: LocalActor }
+const creations = new WeakMap<StudioSession, Creation>()
+function buildWorld() {
+  const owner = current()
+  const created = creations.get(owner)
+  const previous =
+    owner.canUndo && created && view.spec.meta.id === (created.ir.world.id ?? 'forma-world')
+      ? created
+      : undefined
+  const ir = previous && structuredClone(previous.ir)
+  if (ir) {
+    // Retain the current ledger, moved books and live widget values on follow-up.
+    ir.domain.ledger = view.spec.ledger
+    ir.domain.tasks = view.spec.tasks
+    for (const item of ir.objects)
+      if (item.kind === 'widget') {
+        const live = view.spec.widgets?.find((w) => w.id === item.id && w.type === item.type)
+        if (live) item.config = live.config
+      }
+  }
+  openWorldPanel(current, ir, (result, revise) => {
+    const base =
+      revise && previous
+        ? previous
+        : {
+            origin: owner.fork(),
+            skin: skinInView(),
+            actor: activeFile(),
+          }
+    const session = adoptWorld(base.origin, result.spec)
+    const skin = result.spec.meta.skin
+    creations.set(session, { ...base, ir: result.ir })
+    if (inspector.open()) btn('hide').click()
+    if (!revise || !previous) domain = worlds.length
+    worlds[domain] = { session, skin, firstSkin: skin, defaultSkin: skin }
+    mode = 'space'
+    integrity = undefined
+    byId('integrity').textContent = ''
+    stage?.home()
+    refresh()
+  })
+}
 let choosing: AbortController | undefined
 function activeFile() {
   const asset = actorFiles.get(world().session)
@@ -442,7 +490,7 @@ function refresh(adopted?: number) {
     tab.title = examples[index].meta.title
   }
   if (domain === 1) btn('example').title = '返回' + personal.meta.title
-  btn('shape-open').disabled = btn('shape').disabled = !ready || !!future
+  btn('world-open').disabled = btn('shape-open').disabled = btn('shape').disabled = !ready || !!future
   for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]')) {
     const target = btn(jump.dataset.topic!)
     jump.hidden = target.getAttribute('aria-pressed') === 'true'
@@ -737,6 +785,7 @@ function bind() {
     export: Download,
     pack: Download,
     'shape-open': Plus,
+    'world-open': Orbit,
     law: ScrollText,
     compare: Columns2,
     home: Focus,
@@ -747,6 +796,7 @@ function bind() {
   for (const [id, symbol] of Object.entries(symbols)) btn(id).prepend(icon(symbol))
   btn('choose-domain').append(icon(ChevronsUpDown, 15))
   on('choose-domain', chooseDomain)
+  on('world-open', buildWorld)
   on('shape-open', () => btn('shape').click())
   for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]'))
     jump.onclick = () => btn(jump.dataset.topic!).click()
@@ -777,11 +827,24 @@ function bind() {
     () => domain < examples.length,
   )
   on('undo', () => {
-    current().undo()
+    const session = current()
+    session.undo()
+    const creation = creations.get(session)
+    if (creation && !session.canUndo) {
+      if (creation.actor) actorFiles.set(session, creation.actor)
+      world().skin = creation.skin
+      world().defaultSkin = readHabitat(session.current).spec.meta.skin
+    }
     refresh()
   })
   on('redo', () => {
-    current().redo()
+    const session = current()
+    const entering = !session.canUndo && creations.has(session)
+    session.redo()
+    if (entering) {
+      actorFiles.delete(session)
+      world().skin = readHabitat(session.current).spec.meta.skin
+    }
     refresh()
   })
   for (const id of ['space', 'enter']) on(id, () => showMode('space'))
@@ -915,6 +978,7 @@ async function start() {
       inventory.openEditor(entry)
     }
     if (location.hash === '#tour') btn('tour').click()
+    if (location.hash === '#world') btn('world-open').click()
     if (location.hash === '#shape') btn('shape').click()
     if (location.hash === '#plugins') {
       btn('inspect').click()
