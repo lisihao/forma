@@ -22,6 +22,10 @@ const mountable = common.extend({
     .optional(),
 })
 const gain = z.number().min(0).max(1)
+const point = z.tuple([z.number(), z.number(), z.number()])
+const walkBounds = z
+  .tuple([z.number(), z.number(), z.number(), z.number()])
+  .refine(([left, right, back, front]) => left < right && back < front)
 const contracts = {
   lenses: common.extend({
     mode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
@@ -40,6 +44,13 @@ const contracts = {
     .refine((a) => !a.file || a.resources?.includes(a.file.resource), 'Undeclared actor file resource'),
   worlds: mountable.extend({
     scale: z.enum(['desk', 'room', 'world']),
+    navigation: z
+      .strictObject({
+        bird: z.strictObject({ eye: point, target: point }),
+        bounds: walkBounds,
+        paths: z.array(walkBounds).max(32).optional(),
+      })
+      .optional(),
     exposure: z.number().positive().optional(),
     reflection: z.number().nonnegative().optional(),
     audio: z

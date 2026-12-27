@@ -34,6 +34,7 @@ export function createRoomLens(
     depthWrite: false,
     uniforms: {
       cameraMode: mode,
+      deepFocus: { value: false },
       gain,
       distortion,
       frustum: { value: frustum },
@@ -57,6 +58,7 @@ export function createRoomLens(
       uniform sampler2D zBuffer;
       uniform vec2 size;
       uniform float distortion;
+      uniform bool deepFocus;
       uniform vec2 clip,frustum,air;
       ${realCameraShader}
       float depthAt(vec2 p) {
@@ -100,7 +102,7 @@ export function createRoomLens(
           light*=proximity(uv,p,normalize(cross(vx,vy)));
         }
         float coc=.41*smoothstep(4.7,9.6,depth)+.59*smoothstep(7.2,15.7,depth);
-        if(coc>.002){
+        if(!deepFocus && coc>.002){
           float radius=coc*clamp(size.x*.0019,1.25,4.3);
           vec2 delta=vec2(radius,0.);
           vec3 sum=light;
@@ -136,8 +138,12 @@ export function createRoomLens(
       air.set(sun, mist)
     },
     meter,
+    deepFocus(value: boolean) {
+      material.uniforms.deepFocus.value = value
+    },
     render(scene: THREE.Scene, now: number, full: boolean, pane?: Viewport, submit?: () => void) {
       if (full) {
+        material.uniforms.clip.value.set(camera.near, camera.far)
         frustum.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5])
         if (pane) {
           const ratio = renderer.getPixelRatio()

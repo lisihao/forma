@@ -73,6 +73,7 @@ export function demandView(
       : createRoomLens(renderer, camera, resolve)
   let world: Mount<WorldInstance> | undefined
   let comparison: Comparison | undefined
+  let deepFocus = false
   let secondary: typeof lens,
     activeLens = lens
   let dirty = true,
@@ -234,8 +235,11 @@ export function demandView(
     scene,
     camera,
     setupEnvironment,
-    setWorld(next: Mount<WorldInstance> | undefined) {
+    setWorld(next: Mount<WorldInstance> | undefined, landscape = false) {
       world = next
+      deepFocus = landscape
+      lens?.deepFocus(deepFocus)
+      secondary?.deepFocus(deepFocus)
     },
     setCamera(preset: CameraPreset, config?: LensExtension) {
       const a = lens?.meter.setCamera(preset, config)
@@ -245,6 +249,7 @@ export function demandView(
     compare(next?: Comparison) {
       if (next && !comparison && lens) {
         secondary = createRoomLens(renderer, camera, resolve)
+        secondary?.deepFocus(deepFocus)
         secondary?.meter.setCamera(lens.meter.camera, lens.meter.optics)
       } else if (!next) {
         secondary?.dispose()

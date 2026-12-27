@@ -102,12 +102,21 @@ export type WorldFrame = {
   now: number
 }
 export type WorldInstance = Instance<EnvironmentFrame> & {
+  /** A world may handle taps on its own landmarks after the host's objects. */
+  activate?(ray: THREE.Raycaster): boolean
   /** Replace the full scene submission. The host owns viewport, lens and scheduling. */
   render?(frame: WorldFrame): void
+}
+type WalkBounds = [minX: number, maxX: number, minZ: number, maxZ: number]
+export type WorldNavigation = {
+  bird: { eye: [number, number, number]; target: [number, number, number] }
+  bounds: WalkBounds
+  paths?: WalkBounds[]
 }
 export type WorldExtension = Extension &
   ResourceOwner & {
     scale: 'desk' | 'room' | 'world'
+    navigation?: WorldNavigation
     exposure?: number
     reflection?: number
     audio?: { air: number; rain: number; birds: number; wind: number }
