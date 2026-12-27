@@ -21,7 +21,8 @@
   justify-content: space-between;
 }
 #project-panel h2 {
-  padding: 6px 8px 10px;
+  padding: 8px;
+  text-wrap: balance;
   font-size: 19px;
 }
 .project-head button {
@@ -40,8 +41,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 44px auto;
   text-align: right;
-  gap: 6px;
-  padding: 7px 8px;
+  gap: 8px;
+  padding: 8px;
   min-height: 50px;
 }
 .project-list span:first-child {
@@ -55,7 +56,7 @@
 }
 .project-list progress {
   display: block;
-  margin-top: 5px;
+  margin-top: 4px;
   width: 100%;
   height: 4px;
   appearance: none;
@@ -111,7 +112,7 @@
 }
 @media (min-width: 371px) and (max-width: 495px) {
   header:has(+ #work #project-panel:not([hidden])) {
-    padding-inline: 6px;
+    padding-inline: 4px;
   }
   header:has(+ #work #project-panel:not([hidden])) .tools button {
     width: 38px;
@@ -130,7 +131,7 @@
     left: 12px;
     width: min(320px, 100% - 24px);
     max-height: calc(100% - 128px);
-    padding: 6px 10px;
+    padding: 8px;
   }
   #project-panel[data-selected=''] .project-head button[aria-expanded]::after {
     content: '展开';

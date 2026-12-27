@@ -28,7 +28,7 @@
   gap: 4px;
 }
 #part-object {
-  border: none;
+  border: 1px solid var(--muted);
   max-width: 154px;
   text-overflow: ellipsis;
   background-color: transparent;
@@ -37,6 +37,13 @@
 }
 #part-panel[data-editing='true'] #part-object {
   max-width: none;
+}
+#part-panel :is(button, summary, select, input):focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: 1px;
+}
+#part-panel button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 #part-panel #explode {
   background: var(--dark);
@@ -61,14 +68,15 @@
 }
 .part-body button {
   flex: 1;
-  padding-inline: 6px;
+  padding-inline: 4px;
   min-height: 36px;
   background: var(--pale);
+  border: 1px solid transparent;
 }
 .part-body button[aria-pressed='true'] {
   background: var(--positive);
   color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--stroke);
+  border-color: var(--stroke);
 }
 .part-options > span {
   margin-right: 4px;
@@ -101,10 +109,10 @@
 }
 .part-body summary {
   cursor: pointer;
-  padding: 5px 0;
+  padding: 4px 0;
 }
 .part-body details select {
-  margin: 6px 0;
+  margin: 8px 0;
 }
 .part-body input[type='range'] {
   width: 42%;
