@@ -2,7 +2,13 @@ import { z } from 'zod'
 import { plugins } from '../plugins/catalog'
 import { habitatResourcePaths } from '../composer/world-resources'
 import type { StudioSession } from '../composer/studio'
-import { habitatProject, parseHabitat, type HabitatSpec, type WidgetSpec } from '../composer/habitat'
+import {
+  habitatProject,
+  parseHabitat,
+  widgetConfig,
+  type HabitatSpec,
+  type WidgetSpec,
+} from '../composer/habitat'
 import { createLibrary, schema as forgeWidget, type Review } from '../../plugins/forge-sculta/artifact'
 import {
   checkBindings,
@@ -12,6 +18,7 @@ import {
 } from '../../plugins/forge-sculta/proposal'
 import {
   habitatFor,
+  worldObjectLimit,
   parseWorldIR,
   widgetSpec,
   type ScultaObject,
@@ -32,7 +39,7 @@ export const modelBill = z.strictObject({
         usage: usageSchema.nullable(),
       }),
     )
-    .max(10),
+    .max(3 + 2 * worldObjectLimit),
 })
 export type ModelBill = z.infer<typeof modelBill>
 export type Geometry = Pick<Review, 'design' | 'receipt'>
@@ -91,7 +98,24 @@ export async function assembleWorld(ir: WorldIR, resolve: ResolveGeometry) {
   const objects = []
   // Native Sculta runs one bounded job at a time.
   for (const object of ir.objects) objects.push(await compileObject(object, resolve))
-  const widgets: WidgetSpec[] = objects.map((o) => o.widget)
+  const meshes = new Map<string, string>()
+  const widgets: WidgetSpec[] = objects.map(({ widget }) => {
+    const config = widget.config
+    if (
+      widget.type !== 'forge' ||
+      !config ||
+      typeof config !== 'object' ||
+      Array.isArray(config) ||
+      !('design' in config) ||
+      typeof config.design !== 'string'
+    )
+      return widget
+    const { design, ...local } = config
+    const from = meshes.get(design)
+    if (from) return { ...widget, config: local, shared: { from, field: 'design' } }
+    meshes.set(design, widget.id)
+    return widget
+  })
   const spec = habitatFor(ir, widgets)
   return {
     ir,
@@ -109,11 +133,30 @@ export async function assembleWorld(ir: WorldIR, resolve: ResolveGeometry) {
 
 const timing = z.object({
   elapsedMs: duration,
-  reused: z.array(z.string().max(22)).max(4),
+  reused: z.array(z.string().max(22)).max(worldObjectLimit),
   ai: modelBill.nullable(),
 })
 type Assembly = Awaited<ReturnType<typeof assembleWorld>>
 export type WorldResult = Assembly & { receipt: Assembly['receipt'] & z.infer<typeof timing> }
+
+// Static Pages ships just the distinct, strictly compiled models. Inspect
+// them with the same codec and match the source before binding any object.
+export async function assemblePreset(ir: WorldIR, packed: unknown): Promise<WorldResult> {
+  const start = performance.now()
+  const library = createLibrary()
+  const designs = z.array(z.string().startsWith('v1.')).min(1).max(worldObjectLimit).parse(packed)
+  const models = await Promise.all(designs.map((design) => library.inspect(design)))
+  const result = await assembleWorld(ir, async (object) => {
+    const model = models.find(({ receipt }) => receipt.source === object.source)
+    if (!model) throw Error('模型和蓝图不匹配')
+    return { design: model.design, receipt: { ...model.receipt, compileMs: 0 } }
+  })
+  const reused = result.assets.meshes.map((mesh) => mesh.id)
+  return {
+    ...result,
+    receipt: { ...result.receipt, elapsedMs: performance.now() - start, ai: null, reused },
+  }
+}
 
 // The response cannot introduce another widget, script, URL or mismatched GLB.
 // Reconstruct the exact declaration from the reviewed source and local codecs.
@@ -128,7 +171,9 @@ export async function reviewWorld(
       spec: z.unknown(),
       assets: z.unknown(),
       receipt: timing.extend({
-        objects: z.array(z.object({ id: z.string(), compileMs: duration.optional() })).max(4),
+        objects: z
+          .array(z.object({ id: z.string(), compileMs: duration.optional() }))
+          .max(worldObjectLimit),
       }),
     })
     .parse(raw)
@@ -139,9 +184,12 @@ export async function reviewWorld(
   const { objects, ...bill } = wire.receipt
   const library = createLibrary()
   const parsed = await assembleWorld(ir, async ({ id }) => {
-    const { design } = forgeWidget.parse(spec.widgets?.find((w) => w.id === id)?.config)
+    const widget = spec.widgets?.find((w) => w.id === id)
+    if (widget?.type !== 'forge') throw Error('缺少造物 · ' + id)
+    const { design } = forgeWidget.parse(widgetConfig(widget, spec.widgets))
     if (!design.startsWith('v1.')) throw Error('缺少内嵌资产 · ' + id)
     const review = await library.inspect(design)
+    library.retain(review)
     thumbnail?.(id, review.image)
     const compileMs = objects.find((o) => o.id === id)?.compileMs
     return { design, receipt: { ...review.receipt, compileMs } }

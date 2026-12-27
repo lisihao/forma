@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { planTransfer } from './interaction'
+import { environmentCondition } from '../spatial/environment'
 import { plugins } from '../plugins/catalog'
 import { StudioSession, type Turn } from './studio'
 import {
@@ -34,11 +36,41 @@ export function previewHabitat(session: StudioSession, turn: Turn, input: unknow
 }
 export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) => void) {
   if (session.status !== 'idle') throw Error('请先结束当前预览')
-  const next = readHabitat(session.current).spec
+  const { spec: next, facts } = readHabitat(session.current)
   edit(next)
   if (next.portals.some((p) => !next.ledger.some((r) => r.id === p.ledgerId))) next.portals = []
-  const review = previewHabitat(session, session.begin(), next)
-  session.adopt(review)
+  let review = previewHabitat(session, session.begin(), next)
+  // Evaluate only rising edges while this edit is still a detached preview.
+  // Undo, reopening and rendering never emit business actions.
+  try {
+    for (const actor of next.ecs ?? []) {
+      if (!actor.transfer?.when) continue
+      const test = environmentCondition(actor.transfer.when)
+      if (test.evaluate(facts) || !test.evaluate(readHabitat(session.shown).facts)) continue
+      const plan = planTransfer(next.ecs!, actor.id)
+      if (!plan) continue
+      next.ecs = plan.settled
+      review = session.amend(review, habitatProject(next))
+      session.adopt(review)
+      return plan.animation
+    }
+    session.adopt(review)
+  } catch (error) {
+    session.cancel()
+    throw error
+  }
+}
+
+export function triggerTransfer(session: StudioSession, id: string) {
+  if (session.status !== 'idle') throw Error('请先结束当前预览')
+  const spec = readHabitat(session.current).spec
+  if (!spec.ecs?.some((row) => row.id === id && row.transfer)) throw Error('未知的交互物件')
+  const plan = planTransfer(spec.ecs, id)
+  if (!plan) return
+  spec.ecs = plan.settled
+  const review = previewHabitat(session, session.begin(), spec)
+  session.adopt(review, false, 'transfer/' + id)
+  return plan.animation
 }
 /** Scope an editor to its own first instance. Existing IDs, titles and rule
  * references survive replacement. Invalid changes fail before adoption. */
@@ -49,9 +81,30 @@ export function editWidget(session: StudioSession, type: string, config: unknown
   editHabitat(session, (spec) => {
     const widgets = (spec.widgets ??= [])
     const index = widgets.findIndex((w) => w.type === type)
+    // Editing the original must not replace resources on its other instances.
+    const owner = widgets[index]
+    if (owner) {
+      const keepers = new Map<string, string>()
+      for (const instance of widgets) {
+        if (instance.shared?.from !== owner.id) continue
+        const { field } = instance.shared
+        const keeper = keepers.get(field)
+        if (keeper) instance.shared.from = keeper
+        else {
+          instance.config = z.json().parse(widgetConfig(instance, widgets))
+          delete instance.shared
+          keepers.set(field, instance.id)
+        }
+      }
+      delete owner.shared
+    }
     if (next === null) {
       if (index < 0) throw Error('桌上没有这件物品')
-      widgets.splice(index, 1)
+      const [removed] = widgets.splice(index, 1)
+      if (spec.ecs) {
+        spec.ecs = spec.ecs.filter((row) => row.id.split('/')[0] !== removed.id)
+        if (!spec.ecs.length) delete spec.ecs
+      }
       if (!widgets.length) delete spec.widgets
     } else if (index >= 0) widgets[index].config = next
     else {
@@ -71,9 +124,25 @@ export function dispatchWidget(session: StudioSession, id: string, action: strin
       w.type,
       (def) => {
         if (!def.actions || !Object.hasOwn(def.actions, action)) throw Error('未知控件操作')
-        const next = def.actions[action](widgetConfig(w), now)
+        const config = widgetConfig(w, spec.widgets)
+        const next = def.actions[action](structuredClone(config), now)
         assertPlainData(next)
-        return z.json().parse(next)
+        const saved = z.json().parse(next)
+        if (w.shared) {
+          const { field } = w.shared
+          if (
+            saved &&
+            typeof saved === 'object' &&
+            !Array.isArray(saved) &&
+            config &&
+            typeof config === 'object' &&
+            field in config &&
+            Reflect.get(config, field) === saved[field]
+          )
+            delete saved[field]
+          else delete w.shared
+        }
+        return saved
       },
       'action',
     )
@@ -87,13 +156,23 @@ export function replaceLedger(session: StudioSession, source: string) {
   })
 }
 export function includeEntry(session: StudioSession, id: string, include: boolean) {
-  const row = readHabitat(session.current).ledger.find((r) => r.id === id)
+  const { ledger, spec } = readHabitat(session.current)
+  const row = ledger.find((r) => r.id === id)
   if (!row) throw Error('没有该账目')
+  if (spec.ecs?.some((r) => r.transfer?.when))
+    return editHabitat(session, (s) => {
+      s.ledger.find((r) => r.id === id)!.included = include
+    })
   session.apply({ op: 'basket', id: row.instance, include })
 }
 export function changeTask(session: StudioSession, id: string, change: boolean | [number, number]) {
-  const task = readHabitat(session.current).tasks.find((t) => t.id === id)
+  const { tasks, spec } = readHabitat(session.current)
+  const task = tasks.find((t) => t.id === id)
   if (!task) throw Error('没有该待办')
+  if (typeof change === 'boolean' && spec.ecs?.some((r) => r.transfer?.when))
+    return editHabitat(session, (s) => {
+      s.tasks.find((t) => t.id === id)!.done = change
+    })
   if (typeof change === 'boolean')
     session.apply({ op: 'set', id: task.instance, fields: { done: Number(change) } })
   else {

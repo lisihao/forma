@@ -1,0 +1,335 @@
+{
+  "version": "forma.world.v1",
+  "world": {
+    "id": "tea-ceremony",
+    "title": "山海茶会",
+    "skin": "coastal-valley",
+    "camera": "clean",
+    "character": {
+      "name": "林岚",
+      "role": "山海茶主人",
+      "greeting": "点一下茶壶，给下一只杯子斟茶。",
+      "actor": "linlan",
+      "lines": []
+    }
+  },
+  "domain": {
+    "budget": 100,
+    "ledger": [],
+    "tasks": []
+  },
+  "laws": [
+    {
+      "id": "morning",
+      "title": "开席放晴",
+      "metric": "pending",
+      "op": "==",
+      "threshold": 0,
+      "when": "pending == 0",
+      "target": "weather",
+      "value": "1"
+    }
+  ],
+  "objects": [
+    {
+      "kind": "sculta",
+      "id": "teapot",
+      "position": [-0.33, -0.05],
+      "title": "山岚鎏金茶壶",
+      "source": "units(\"mm\")\nbody = revolve([(0,3),(29,3),(38,6),(45,13),(50,24),(52,36),(50,47),(45,57),(37,65),(30,68),(0,68)], segs=64)\nfoot = revolve([(0,0),(28,0),(30,1),(30,3),(0,3)], segs=64)\ncollar = revolve([(0,68),(30,68),(31,69),(31,71),(0,71)], segs=64)\nlid = revolve([(0,71),(31,71),(30,73),(25,76),(15,79),(0,80)], segs=64)\nknob = revolve([(0,80),(5,80),(7,82),(7,86),(5,89),(0,89)], segs=40)\nspout = tube([(51.5,0,40),(63,0,41),(72,0,45),(81,0,52),(89,0,61),(97,0,65)], r=4)\nhandle = tube([(-49,0,44),(-63,0,48),(-72,0,49),(-81,0,45),(-86,0,38),(-87,0,29),(-84,0,21),(-77,0,16),(-67,0,16),(-47,0,21)], r=4)\n",
+      "materials": [
+        {
+          "part": "body",
+          "matter": "porcelain",
+          "tint": "ebony"
+        },
+        {
+          "part": "foot",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "collar",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        },
+        {
+          "part": "lid",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "knob",
+          "matter": "porcelain",
+          "tint": "ebony"
+        },
+        {
+          "part": "spout",
+          "matter": "porcelain",
+          "tint": "ebony"
+        },
+        {
+          "part": "handle",
+          "matter": "oak",
+          "tint": "ebony"
+        }
+      ],
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": ["glow"],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      },
+      "click": "glow",
+      "ecs": {
+        "transfer": {
+          "mode": "pour",
+          "targetTag": "cup",
+          "amount": 1,
+          "tiltAngle": 42,
+          "streamColor": "#b96e22",
+          "durationMs": 2600,
+          "spout": [0.245289, 0.17117, 0]
+        }
+      }
+    },
+    {
+      "kind": "sculta",
+      "id": "cup1",
+      "position": [-0.25, 0.27],
+      "title": "白瓷品茗杯 1",
+      "source": "units(\"mm\")\nbody = revolve([(0,2),(27,2),(34,5),(40,11),(45,20),(48,30),(49,40),(46,40),(45,31),(42,22),(37,15),(31,10),(25,8),(0,8)], segs=64)\nfoot = revolve([(0,0),(25,0),(27,1),(27,2),(0,2)], segs=64)\nrim = revolve([(46,40),(49,40),(49,42),(46,42),(46,40)], segs=64)\n",
+      "materials": [
+        {
+          "part": "body",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "foot",
+          "matter": "porcelain",
+          "tint": "ebony"
+        },
+        {
+          "part": "rim",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        }
+      ],
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": ["glow"],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      },
+      "click": "glow",
+      "ecs": {
+        "size": 0.17,
+        "tags": ["cup"],
+        "container": {
+          "level": 0,
+          "capacity": 1,
+          "color": "#bd7428",
+          "radius": 0.0785,
+          "baseRadius": 0.043367,
+          "base": 0.013878,
+          "rim": 0.064184
+        }
+      }
+    },
+    {
+      "kind": "sculta",
+      "id": "cup2",
+      "position": [-0.05, 0.34],
+      "title": "白瓷品茗杯 2",
+      "source": "units(\"mm\")\nbody = revolve([(0,2),(27,2),(34,5),(40,11),(45,20),(48,30),(49,40),(46,40),(45,31),(42,22),(37,15),(31,10),(25,8),(0,8)], segs=64)\nfoot = revolve([(0,0),(25,0),(27,1),(27,2),(0,2)], segs=64)\nrim = revolve([(46,40),(49,40),(49,42),(46,42),(46,40)], segs=64)\n",
+      "materials": [
+        {
+          "part": "body",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "foot",
+          "matter": "porcelain",
+          "tint": "ebony"
+        },
+        {
+          "part": "rim",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        }
+      ],
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": ["glow"],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      },
+      "click": "glow",
+      "ecs": {
+        "size": 0.17,
+        "tags": ["cup"],
+        "container": {
+          "level": 0,
+          "capacity": 1,
+          "color": "#bd7428",
+          "radius": 0.0785,
+          "baseRadius": 0.043367,
+          "base": 0.013878,
+          "rim": 0.064184
+        }
+      }
+    },
+    {
+      "kind": "sculta",
+      "id": "cup3",
+      "position": [0.16, 0.33],
+      "title": "白瓷品茗杯 3",
+      "source": "units(\"mm\")\nbody = revolve([(0,2),(27,2),(34,5),(40,11),(45,20),(48,30),(49,40),(46,40),(45,31),(42,22),(37,15),(31,10),(25,8),(0,8)], segs=64)\nfoot = revolve([(0,0),(25,0),(27,1),(27,2),(0,2)], segs=64)\nrim = revolve([(46,40),(49,40),(49,42),(46,42),(46,40)], segs=64)\n",
+      "materials": [
+        {
+          "part": "body",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "foot",
+          "matter": "porcelain",
+          "tint": "ebony"
+        },
+        {
+          "part": "rim",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        }
+      ],
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": ["glow"],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      },
+      "click": "glow",
+      "ecs": {
+        "size": 0.17,
+        "tags": ["cup"],
+        "container": {
+          "level": 0,
+          "capacity": 1,
+          "color": "#bd7428",
+          "radius": 0.0785,
+          "baseRadius": 0.043367,
+          "base": 0.013878,
+          "rim": 0.064184
+        }
+      }
+    },
+    {
+      "kind": "sculta",
+      "id": "cup4",
+      "position": [0.35, 0.23],
+      "title": "白瓷品茗杯 4",
+      "source": "units(\"mm\")\nbody = revolve([(0,2),(27,2),(34,5),(40,11),(45,20),(48,30),(49,40),(46,40),(45,31),(42,22),(37,15),(31,10),(25,8),(0,8)], segs=64)\nfoot = revolve([(0,0),(25,0),(27,1),(27,2),(0,2)], segs=64)\nrim = revolve([(46,40),(49,40),(49,42),(46,42),(46,40)], segs=64)\n",
+      "materials": [
+        {
+          "part": "body",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "foot",
+          "matter": "porcelain",
+          "tint": "ebony"
+        },
+        {
+          "part": "rim",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        }
+      ],
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": ["glow"],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      },
+      "click": "glow",
+      "ecs": {
+        "size": 0.17,
+        "tags": ["cup"],
+        "container": {
+          "level": 0,
+          "capacity": 1,
+          "color": "#bd7428",
+          "radius": 0.0785,
+          "baseRadius": 0.043367,
+          "base": 0.013878,
+          "rim": 0.064184
+        }
+      }
+    },
+    {
+      "kind": "sculta",
+      "id": "cup5",
+      "position": [0.46, 0.05],
+      "title": "白瓷品茗杯 5",
+      "source": "units(\"mm\")\nbody = revolve([(0,2),(27,2),(34,5),(40,11),(45,20),(48,30),(49,40),(46,40),(45,31),(42,22),(37,15),(31,10),(25,8),(0,8)], segs=64)\nfoot = revolve([(0,0),(25,0),(27,1),(27,2),(0,2)], segs=64)\nrim = revolve([(46,40),(49,40),(49,42),(46,42),(46,40)], segs=64)\n",
+      "materials": [
+        {
+          "part": "body",
+          "matter": "porcelain",
+          "tint": "ivory"
+        },
+        {
+          "part": "foot",
+          "matter": "porcelain",
+          "tint": "ebony"
+        },
+        {
+          "part": "rim",
+          "matter": "brushed_steel",
+          "tint": "brass"
+        }
+      ],
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": ["glow"],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      },
+      "click": "glow",
+      "ecs": {
+        "size": 0.17,
+        "tags": ["cup"],
+        "container": {
+          "level": 0,
+          "capacity": 1,
+          "color": "#bd7428",
+          "radius": 0.0785,
+          "baseRadius": 0.043367,
+          "base": 0.013878,
+          "rim": 0.064184
+        }
+      }
+    }
+  ]
+}

@@ -100,6 +100,11 @@ function dimensions(scalars: readonly string[]) {
       throw Error('无效的环境变量 ' + key)
   return { ...units, ...Object.fromEntries(scalars.map((key) => [key, {}])) }
 }
+export function environmentCondition(source: string, scalars: readonly string[] = []) {
+  const condition = compileExpression(source, dimensions(scalars))
+  if (!scalar(condition.dimension) || !isCondition(source)) throw Error('环境条件必须是单一真假判断')
+  return condition
+}
 export function assertEnvironmentBindings(
   bindings: unknown,
   scalars: readonly string[] = [],
@@ -107,8 +112,7 @@ export function assertEnvironmentBindings(
   const allowed = dimensions(scalars)
   const parsed = environmentBindingsSchema.parse(bindings)
   for (const b of parsed) {
-    const condition = compileExpression(b.when, allowed)
-    if (!scalar(condition.dimension) || !isCondition(b.when)) throw Error('环境条件必须是单一真假判断')
+    environmentCondition(b.when, scalars)
     const value = compileExpression(b.value, allowed)
     if (!scalar(value.dimension)) throw Error('环境值必须是无量纲数值')
   }

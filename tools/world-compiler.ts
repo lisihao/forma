@@ -4,7 +4,7 @@ import { resolveProvider } from './ai-providers.mjs'
 import { forgeGrammar } from '../plugins/forge-sculta/prompt'
 import { createLibrary } from '../plugins/forge-sculta/artifact'
 import { checkBindings, geometryRepair } from '../plugins/forge-sculta/proposal'
-import { parseWorldIR, type WorldIR, type ScultaObject } from '../src/world-ir/ir'
+import { parseWorldIR, worldObjectLimit, type WorldIR, type ScultaObject } from '../src/world-ir/ir'
 import {
   assembleWorld,
   type Geometry,
@@ -34,11 +34,14 @@ function worldPrompt(prompt: string, current?: WorldIR) {
   return [
     '按用户需求设计可交互的桌面世界。只返回完整 JSON，严格使用以下字段。? 表示可省略。除非明确要求，设计两件不同的水密多部件造物与一个专注表盘。',
     '{version:"forma.world.v1",world:{id?,title,skin,camera,character:{name,role?,greeting,actor?,lines?:[{when,say}]}},domain:{measure?,budget,monthlyIncome?,ledger:[{id,name,amount,included,category}],tasks:[{id,name,urgency,done,tags,position?}]},laws:[{id,title,metric,op,threshold,when,target,value}],objects:[...]}',
-    'skin 选 jiangnan-study / modern-atelier / night-atelier。camera 选 cinema / handheld-real / clean。actor 选 linlan / vrm。角色 lines 可省略；若填写，when 仅允许 total、budget、income、count、items（不可写 pending/completed/over/surplus）。所有 id 用小写英文字母开头，限 20 位小写英文字母、数字、下划线。标题不超过 40 字。',
+    'skin 选 jiangnan-study / modern-atelier / night-atelier / coastal-valley（临海山谷，可鸟瞰漫游）。camera 选 cinema / handheld-real / clean。actor 选 linlan / vrm。角色 lines 可省略；若填写，when 仅允许 total、budget、income、count、items（不可写 pending/completed/over/surplus）。所有 id 用小写英文字母开头，限 20 位小写英文字母、数字、下划线。标题不超过 40 字。',
     'budget 为正数，账目和预算最多两位小数，included、done 为布尔值。urgency 选 1/2/3，tags 是短字符串数组。账目和任务合计最多 16 项，任务最多 12 项。默认人民币。自定义业务单位时不要填 monthlyIncome，填 measure:{unit,amount,budget,surplus,over,tasks}，均为最多 12 字的显示标签，可同时加 income 标签和数字 reference。',
     'laws 条件与造物 rule 的 metric/op/threshold/when 四个字段遵守相同规则，例 {"id":"sun","title":"雨停","metric":"spent","op":"<","threshold":500,"when":"spent < 500","target":"weather","value":"1"}。value 为数字字符串，weather 晴1雨0，scaleTilt -0.28到0.28，fruitCount 0到8，deskFog/lampGlow/rain/birds/wind 为0到1。',
-    'objects 是 1–4 个独立物件，id 唯一。若用户要多件同类小物（如五个杯子），可把它们做在同一组茶盘/杯组 Sculta 装配里（多部件）并配一把独立茶壶！坐标 [x,z] 单位米，x 在 -1.2 到 1.2，z 在 -0.42 到 0.42，间距至少 0.55。左后方是天平。可用 [0,0.32]、[0.62,0.32]、[1.19,-0.1]，书册放在 [0.2,-0.36] 等不重叠处。',
+    'objects 通常 1–4 个独立物件，带 ecs.container 的小容器可额外添加，总数最多 8，id 唯一。坐标 [x,z] 单位米，x 在 -1.2 到 1.2，z 在 -0.42 到 0.42，标准大件间距至少 0.55，小容器按实际尺寸留空。左后方是天平。可用 [0,0.32]、[0.62,0.32]、[1.19,-0.1]，书册放在 [0.2,-0.36] 等不重叠处。',
     '控件例 {"kind":"widget","id":"focus","type":"focus-dial","title":"专注表盘","config":{"minutes":25,"position":[1.19,-0.1]}}。造物每件都在下列完整字段外加 kind:"sculta"、id、position。注意：matter 必须严格从给定列表选（黄铜/铜用 brushed_steel 或 chrome 配 tint:"brass"/"copper"，玻璃/灯罩用 porcelain 或 quartz，严禁编造 brass/glass/wood 等名称）。',
+    '倒水、冲咖啡、浇水或传递必须用跨物件 ecs。每个 object 可加 ecs。点击施动者时 transfer 优先于 click，仍须提供原 click 和 rule。例：一把壶和五只杯子要生成 6 件独立 sculta，壶嘴朝 +X，杯子敞口，5 杯共用完全相同的 source 和 materials，依次写在数组中，坐标各不相同，勿加无关物件。每件至少两个水密部件。',
+    '壶加 "ecs":{"transfer":{"mode":"pour","targetTag":"cup","amount":1,"tiltAngle":42,"durationMs":2600,"streamColor":"#cf8129","spout":[0.24,0.17,0]}}。mode 也可用 deliver。tiltAngle 是度；spout 是壶嘴相对底部中心的坐标 [x,y,z] 米，Y 向上。用户要求满足条件自动传递时，在 transfer 内加 when 如 "completed >= 1"，仅从假变真时触发。',
+    '杯子各加 "ecs":{"size":0.17,"tags":["cup"],"container":{"level":0,"capacity":1,"color":"#bd7428","base":0.014,"rim":0.064,"baseRadius":0.043,"radius":0.078}}。size 指物件最长边米，默认 0.5。按实际内腔填写杯底和满液面高度及半径（米）。也可在同一组合件的 ecs 内声明 tags 和 slots:[{offset:[x,y,z],container:{level,capacity,color,...}}]，offset 为相对物件底部的米坐标。浇水用 pot 等匹配标签，按数组顺序跳过满容器。',
     forgeGrammar,
     current
       ? '根据追问改动当前蓝图，未提到的物件、源码、规则与数据原样保留。当前蓝图 ' +
@@ -81,7 +84,7 @@ export function createWorldCompiler({ compile = forgeSculta }: Options = {}) {
       receipt.compileMs = compileMs
       if (receipt.parts.length < 2) throw Error('每件造物至少需要两个独立水密部件')
       cache.set(object.source, { design, receipt })
-      if (cache.size > 4) cache.delete(cache.keys().next().value!)
+      if (cache.size > worldObjectLimit) cache.delete(cache.keys().next().value!)
       return { design, receipt }
     }
     const result = await assembleWorld(ir, async (object) => {

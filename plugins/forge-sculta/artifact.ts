@@ -243,6 +243,7 @@ type Read = typeof readWorldResource
 export function createLibrary(read: Read = readWorldResource) {
   let last: Review | undefined
   const listeners = new Set<(value: Review) => void>()
+  const loading = new Map<string, Promise<GlbAsset>>()
   const cached = new Map<Sample, Promise<{ receipt: Receipt; asset: GlbAsset }>>()
   function builtin(id: Sample) {
     if (!cached.has(id)) {
@@ -318,7 +319,16 @@ export function createLibrary(read: Read = readWorldResource) {
     },
     async model(design: string) {
       if (last?.design === design) return last.asset
-      return isSample(design) ? (await builtin(design)).asset : (await inspect(design)).asset
+      if (isSample(design)) return (await builtin(design)).asset
+      // Identical instances share one in-flight decode, never a retained history.
+      if (!loading.has(design))
+        loading.set(
+          design,
+          inspect(design)
+            .then((value) => value.asset)
+            .finally(() => loading.delete(design)),
+        )
+      return loading.get(design)!
     },
   }
 }

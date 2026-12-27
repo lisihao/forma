@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { interactionDeclaration, entitiesFor } from '../composer/interaction'
 import { assertPlainData } from '../modeling/plain-data'
 import { plugins } from '../plugins/catalog'
 import { extensionId } from '../plugins/registry'
@@ -11,14 +12,18 @@ const { meta, character, ledger, tasks } = habitatSchema.shape
 const { title, id, budget, monthlyIncome, measure } = meta.shape
 const widget = habitatSchema.shape.widgets.unwrap().element
 const objectId = widget.shape.id.max(22)
+export const worldObjectLimit = 8
+const ecs = interactionDeclaration.optional()
 export const scultaObject = forgeProposal.extend({
   kind: z.literal('sculta'),
   id: objectId,
+  ecs,
   position: forgeWidget.shape.position.unwrap(),
 })
-const widgetObject = widget.extend({
+const widgetObject = widget.omit({ shared: true }).extend({
   kind: z.literal('widget'),
   id: objectId,
+  ecs,
   type: extensionId.refine(
     (key) => key !== 'forge' && key !== 'desk-items' && !!plugins.widgets.get(key),
     '请使用已启用的普通 S0 控件，造物请用 sculta',
@@ -45,11 +50,12 @@ const document = z.strictObject({
   }),
   domain: z.strictObject({ measure, budget, monthlyIncome, ledger, tasks }),
   laws: z.array(law).max(24),
-  objects: z.array(worldObject).min(1).max(4),
+  objects: z.array(worldObject).min(1).max(worldObjectLimit),
 })
 export type WorldIR = z.infer<typeof document>
 
-export function habitatFor({ world, domain, laws }: WorldIR, widgets: WidgetSpec[]) {
+export function habitatFor({ world, domain, laws, objects }: WorldIR, widgets: WidgetSpec[]) {
+  const ecs = entitiesFor(objects)
   const { actor = 'linlan', lines = [], ...host } = world.character
   const { measure, monthlyIncome, budget, ledger, tasks } = domain
   const hostLines = lines.map((line) => ({
@@ -71,11 +77,16 @@ export function habitatFor({ world, domain, laws }: WorldIR, widgets: WidgetSpec
     ledger,
     tasks,
     widgets,
+    ...(ecs && widgets.length === objects.length ? { ecs } : {}),
     envBindings: laws.map(({ metric: _metric, op: _op, threshold: _threshold, ...binding }) => binding),
     portals: [],
   })
 }
-export function widgetSpec({ kind: _kind, ...spec }: z.infer<typeof widgetObject>): WidgetSpec {
+export function widgetSpec({
+  kind: _kind,
+  ecs: _ecs,
+  ...spec
+}: z.infer<typeof widgetObject>): WidgetSpec {
   return spec
 }
 
@@ -87,6 +98,9 @@ export const worldIRSchema = document.superRefine((ir, ctx) => {
       ctx.addIssue({ code: 'custom', path, message: e instanceof Error ? e.message : '世界声明无效' })
     }
   }
+  // Keep v1's four ordinary objects. More slots are only for participating containers.
+  if (ir.objects.filter((o) => !o.ecs?.container).length > 4)
+    ctx.addIssue({ code: 'custom', path: ['objects'], message: '普通物件最多 4 件，另可添加交互容器' })
   const ids = new Set<string>()
   const widgets: WidgetSpec[] = []
   ir.objects.forEach((object, i) => {

@@ -31,7 +31,7 @@ type Stage =
   | { status: 'awaiting'; turn: Turn; abort: AbortController }
   | { status: 'preview'; app: SpatialApplication; approval: Approval; sameTimeline: boolean }
 type Timeline = { offset: number; events: number[] }
-type History = { archive: Archive; timeline: Timeline; cursor: number }
+type History = { archive: Archive; timeline: Timeline; cursor: number; group?: string }
 const newTimeline = (): Timeline => ({ offset: 0, events: [] })
 const cursor = (timeline: Timeline) => timeline.offset + timeline.events.length
 const size = (a: Archive) => JSON.stringify(a).length
@@ -296,7 +296,7 @@ export class StudioSession {
       }
     }
   }
-  adopt(approval: Approval, confirmed = false) {
+  adopt(approval: Approval, confirmed = false, group?: string) {
     if (
       this.stage.status !== 'preview' ||
       this.stage.approval !== approval ||
@@ -305,11 +305,15 @@ export class StudioSession {
       throw Error('这次预览已失效，请重新确认')
     if (approval.pending.length && confirmed !== true)
       throw Error('请先核对草案中待确认的名称、数字和规则')
-    this.keep(this.prior, {
-      archive: this.world.save(),
-      timeline: this.timeline,
-      cursor: cursor(this.timeline),
-    })
+    // Adjacent actions in one gesture share its first undo point. An edit,
+    // a history step, or another actor starts a new group.
+    if (!group || this.next.length || this.prior.at(-1)?.group !== group)
+      this.keep(this.prior, {
+        archive: this.world.save(),
+        timeline: this.timeline,
+        cursor: cursor(this.timeline),
+        group,
+      })
     if (!this.stage.sameTimeline) this.timeline = newTimeline()
     this.world = this.stage.app
     this.next = []
