@@ -1,0 +1,28 @@
+# Forma 赋形
+
+> Build worlds. Run software. Make them yours. Open a world, change a rule, and pass on a single offline HTML file.
+
+This guide is for people and coding agents covered by [MITNC-1.0](https://github.com/lisihao/forma/blob/main/LICENSE), including Codex, Gemini, DeepSeek, Qwen and open-source agents. Check the grant first. Excluded parties have no permission to use this work. Keep the required notices and Section 2 restrictions in copies and derivatives. Check third-party asset licenses separately.
+
+- [Play](https://lisihao.github.io/forma/) · [Tea and beacon](./habitat.html#island-beacon) · [World editor](./habitat.html#world) · [Asset Hub](./habitat.html#assets)
+- [Ten-minute guide and 25-line example](https://lisihao.github.io/forma/docs/contribute.md) · [Repository](https://github.com/lisihao/forma) · [Plugin guide](https://github.com/lisihao/forma/blob/main/docs/plugins.md)
+
+## How a world runs
+
+- World IR (`forma.world.v1`) declares world, domain, laws and objects. `src/world-ir/ir.ts` validates the data. `compiler.ts` assembles assets, widgets and Sculta designs into a HabitatSpec.
+- Micro-ECS (`src/ecs/`) drives interactions such as pouring. Workspace owns committed data. StudioSession owns preview, adoption and undo. Portable exports use `src/composer/portable.ts`.
+- Asset Hub (`src/assets-hub/`) resolves versioned asset:// references. S0 exposes six extension points — widgets, worlds, importers, models, lenses and actors. Review code before including it in `plugins/index.ts`.
+
+## Pick one ten-minute first contribution
+
+1. Copy `examples/habitat/island-beacon.world.json` into a new 25-line world. Change the title and the beacon rule, then show when the light turns on. Keep metric, op, threshold and when in sync.
+2. Add a free 3D object to `public/assets/hub/catalog.json` with its reviewed model, attribution, license and a click action or rule. Try it in the Asset Hub.
+3. Make a small S0 widget. Run `node tools/habitat.mjs create-plugin widget signal-block`, change the click response, then run `node tools/habitat.mjs check-plugin plugins/signal-block`.
+4. Add a Micro-ECS system. Follow `src/ecs/transfer.ts`, register the behavior and show one input, a settled snapshot and its restoration.
+5. Try the offline handoff on a real device. Report the browser, actions, expected and observed result in an [issue](https://github.com/lisihao/forma/issues), or fix one reproducible edge case.
+
+## Work from the repository root
+
+- Use Node.js >= 22.14. Run `npm ci` on a fresh checkout, then `npm run dev`.
+- Compile the example with `npm run world -- compile examples/habitat/island-beacon.world.json --out island.json`. Its prebuilt assets require no AI or native Sculta. New geometry needs the [local toolchain](https://github.com/lisihao/forma/blob/main/docs/agent-setup.md).
+- Before a PR run `npm run check && npm test && npm run build`. Describe how to try the result and what you verified. Keep keys, personal data and local exports out of Git.

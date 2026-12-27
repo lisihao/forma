@@ -20,6 +20,7 @@ const mime = {
   '.ktx2': 'image/ktx2',
   '.opus': 'audio/ogg',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
 }
 
 /** No dev middleware, routing fallback, API, COOP/COEP or root aliases. */
