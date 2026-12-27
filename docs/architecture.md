@@ -33,11 +33,49 @@ Forma 的名字来自五个概念。**Fields** 描述空间与边界，**Objects
 | --- | --- | --- |
 | 数据和已有规则 | [Habitat 声明](../src/composer/habitat.ts) | 改咖啡预算、替换账目、设定晴雨条件 |
 | 跨物件行为 | [交互声明](../src/composer/interaction.ts)与 [Micro-ECS](../src/ecs/) | 改目标标签或单次传递量，按条件向容器分配 |
+| 关节和槽位 | [PhysicsProvider](../src/physics/) 与 [AssetArticulation](../src/physics/types.ts) | 开门放杯、拉开抽屉、导出 URDF |
 | 外观和取景 | [World、Lens、Actor](../src/plugins/types.ts) | 换成临海山谷、调整镜头、载入 VRM 角色 |
 | 新控件和输入 | [Widget、Importer、Model](plugins.md) | 加一个专注表盘、导入数据、接入模型 |
 | 历史与分支 | [StudioSession](../src/composer/studio.ts) 与 [平行未来](habitat/phase4.md) | 先在副本里试，再采纳结果或撤销 |
 
-当前有六类 S0 扩展口。插件源码经 [plugins/index.ts](../plugins/index.ts) 装配。Micro-ECS 可注册组件与系统，如何让外部作者把新行为直接交给蓝图使用，仍在探索。
+当前有[七类 S0 扩展口](plugins.md)。经审阅的插件源码在 [plugins/index.ts](../plugins/index.ts) 装配，蓝图只选择已注册的能力。
+
+## 物件怎样接入不同的物理引擎
+
+[活体工坊](habitat/physics-articulation.md)的烤箱和账册柜复用了 [S8 公共目录](../public/assets/hub/catalog.json)里的两份机构声明。资产提供方负责交付可核验的几何与声明，物理提供方接收[从 HabitatSpec 提取的场景](../src/composer/mechanics.ts)。场景只含物件标识、米制位置、尺寸、机构和可选重力，模型字节、业务账本和凭据都不随之传输。
+
+### PhysicsProvider 的三档实现
+
+`forma.world.v1` 可加顶层 `"physics": { "provider": "kinematic-ecs", "gravity": [0, -9.81, 0] }`。未指定驱动时使用内置运动学。没有关节声明的旧场景不会挂载物理层或启动步进循环。
+
+| 档位 | 已实现的行为 | 使用边界 |
+| --- | --- | --- |
+| L1 · `kinematic` | [kinematic-ecs](../src/physics/kinematic.ts) 以 10 ms 固定步长驱动 Micro-ECS，300 ms 平滑插值，精确停在限位内。 | 运动学、占用与门禁，无自由刚体求解。 |
+| L2 · `browser-rigid` | 可选 [physics-dynamics](../plugins/physics-dynamics/) 插件计算受约束弹簧、惯性、摩擦阻尼、止挡回弹和沿 Y 轴的重力落槽。 | 本插件的 `rigidBody`、`forceTorque` 均为 `false`。可另写 `physics-rapier` 适配器，在驱动加载时单独取得 WASM。当前未打包 Rapier。 |
+| L3 · `simulation-bridge` | [SimulationBridgeProvider](../src/physics/bridge.ts) 接收显式传输函数和对端能力，经 [JSON-RPC 2.0](https://www.jsonrpc.org/specification) 发送 `physics.reset`、`act`、`step`、`observe`、`snapshot`、`restore`、`dispose`，方法均带 `physics.` 前缀。 | 独立内存端实测。接入 MuJoCo、PhysX、Isaac Sim 或 Genesis 仍需对端适配器。回执不明会阻断后续写入，调用方须先核对执行结果。 |
+
+S0 通过 `host.physics.register({ id, title, tier, create })` 登记工厂，每个场景独占一个[驱动实例](../src/physics/types.ts)。调用方按 `joints`、`colliders`、`rigidBody`、`forceTorque`、`deterministic`、`sleepToIdle` 选择能力。先 `load(scene)`，再用 `act(command)` 和 `step(dtMs)` 推进，`observe()` 读取关节、占用、落槽高度与休眠状态。`snapshot()` 还包含目标、速度、插值进度和剩余时间。换引擎时[用同一场景加载新实例并恢复快照](../src/physics/transfer.ts)，成功后再释放旧实例。浏览器内置路径是同步的，外部传输可以异步。
+
+### AssetArticulation 与业务规则
+
+[协议校验](../src/physics/schema.ts)同时适用于物件和目录资产。物件的 `articulation` 可整体覆盖目录声明。模型以底面中心为原点，Y 向上，长度单位为米。各关节相对物件基座，`part` 是主部件，`parts` 列出同一运动连杆携带的其余网格。
+
+- `joints` 的 `revolute` 使用 `pivot`、`axis` 和以度表示的 `range`、`initial`。`prismatic` 沿轴滑动，限位和初值以米表示。部件不能被两个关节同时驱动。
+- `colliders` 声明局部中心、全尺寸和可选 XYZ 欧拉角（弧度）。[分离轴检查](../src/physics/geometry.ts)允许表面接触，拒绝越界、重叠和穿过障碍的垂直落槽。没有做所有运动部件的连续刚体碰撞。
+- `slots` 声明底面中心 `position`、净空 `size` 和可选随动部件。`requiresJoint: { id: "door", min: 60 }` 对放入和取出都生效。柜门合拢保留已放入的物件。同一个物件一次只能占一个槽。
+- `dynamics` 提供 `mass`（kg）、`friction`、`restitution` 和 `damping`。插件将这些值用于约束运动，未标定实际电机或接触材料。
+
+[蓝图](../examples/habitat/living-mechanics.world.json)里的 `laws` 和 `rule` 共享变量域。`oven_door >= 60` 读取角度，`drawer_slide >= 0.15` 读取位移，`oven_slot == 1` 表示有杯。带门禁的槽位还提供 `oven_slot_closed`，只有已占用且关节到达下限时才为 1。这让“放杯”和“关门亮灯”成为两个可观察的动作，空箱合门也不会亮灯。
+
+[Workspace](../src/composer/habitat-session.ts) 一次提交一个动作的结算快照，派生指标、规则和管家提示一起进入撤销历史。[视口](../src/habitat/physics-layer.ts)按需播放过渡，休眠后不再请求帧。撤销、切换空间或重开存档后，旧动画不能回写新状态。L1/L2 选择属于当前会话，切换不改变源蓝图，也不消耗撤销点。
+
+### 机器人描述和场景语义
+
+[URDF 导出器](../src/physics/urdf.ts)提供两个纯函数。`exportAssetToURDF(asset)` 接受单个 S8 资产。`exportWorldToURDF(physicsSceneFor(spec), name)` 接受装配后的物理场景。两者均返回独立 XML 字符串。
+
+导出器按 [URDF 连杆树](https://ros-industrial.github.io/ros2_i_training/_source/urdf/introduction.html)生成刚性连杆、父子关节和碰撞盒，固定根绕 X 轴旋转 π/2，将 Y 向上转换为 Z 向上。子连杆几何相对支点表达，关节轴归一化，旋转上下限转换成弧度。质量在各物件的基座和运动连杆间均分，惯量按包围盒近似。关节摩擦和阻尼写入 `dynamics`。[解析器要求的 effort 和 velocity](https://github.com/ros/urdfdom/blob/master/urdf_parser/src/joint.cpp) 均用 1 占位，使用方需要按执行器参数替换。URDF 描述零位结构，重力、恢复系数、当前姿态、门禁、槽内物件和业务规则仍由场景或快照承载。
+
+与 [OpenUSD 的 UsdPhysics](https://openusd.org/release/api/usd_physics_page_front.html) 对接时，关节分别对应 RevoluteJoint 和 PrismaticJoint，碰撞盒、质量和关节树根对应 CollisionAPI、MassAPI 和 ArticulationRootAPI。适配器还需处理局部关节坐标系、轴和舞台单位。当前只做语义对齐，未生成 USD 文件。
 
 ## 技术进展
 
@@ -45,18 +83,18 @@ Forma 的名字来自五个概念。**Fields** 描述空间与边界，**Objects
 
 | 方向 | 已有的能力和证据 | 接下来要验证的事 |
 | --- | --- | --- |
-| S0 插件 | [六类扩展口、模板与自检](habitat/s0.md) | 外部贡献者能否独立接入新行为与资产源 |
+| S0 插件 | [七类扩展口与插件自检](plugins.md) | 外部贡献者能否独立接入新行为与资产源 |
 | S1 运行内核 | [工作区、传递、撤销和重开](habitat/ecs-world.md) | 让其他物件和地标也能使用容器状态 |
-| S2 世界编译 | [模型路由、蓝图与多物件装配](habitat/world-ir.md) | 让蓝图为第五杯水位直接绑定一盏灯 |
+| S2 世界编译 | [模型路由、蓝图与多物件装配](habitat/world-ir.md) | 跨场景复用含关节和槽位的蓝图 |
 | S3 持续创作 | [局部改造与条件反例](habitat/ai-refine.md) | 记录真实模型处理陌生需求的全过程 |
 | S4 画质 | [烘焙](habitat/phase2.md)、[镜头](habitat/phase3.md)、[程序材质](habitat/matsynth.md) | 让创作者复用高质量角色与材质 |
 | S5 空间交互 | [临海山谷、漫游与鸟瞰](habitat/ecs-world.md) | 让距离、遮挡和取用顺序参与更多应用决策 |
 | S6 分发 | [单文件与断网回放](habitat/ecs-world.md) | 实体 iOS 和 Android 的持续交互体验 |
 | S7 共建 | [在线试玩](https://lisihao.github.io/forma/)、[首个空间](developer-quickstart.md)、[插件教程](plugins.md) | 让接收者直接修改并分享另一版作品 |
-| S8 活体资产库 | 已有[几何复用](../src/world-ir/compiler.ts)，公共资产库在开发中 | 让同一盏灯在咖啡馆与茶席承担不同任务 |
+| S8 活体资产库 | [版本化资产](habitat/asset-hub.md)、[活体关节与槽位](habitat/physics-articulation.md) | 由外部作者验证新机构的跨场景复用 |
 | S9 原生出口 | 目前交付 Web 播放器 | 研究复用蓝图的原生构建与硬件光追 |
 
-**下一步的例子。** Habitat 的环境绑定已经能读取 `cup5_level`。目前 World IR 的指标仍限于支出、结余、超支、待办和已完成数。Q1 要让创作者从公共目录取来一盏灯，通过蓝图把它绑定到第五杯水位，无需重写渲染代码。
+[跨世界航标灯](habitat/asset-hub.md)用 `cup5_level` 读取第五杯水位。[活体工坊](habitat/physics-articulation.md)把同样的规则机制用到关节和槽位。
 
 ## 空间运行时与模型验算
 

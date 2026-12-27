@@ -145,7 +145,7 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | Q1 活体资产库 | 把咖啡馆的灯带进茶席，重新指定亮灯条件 | [已合入主线](docs/habitat/asset-hub.md) |
 | Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | [已合入主线](docs/habitat/q2-remix.md) |
 | Q3 我的项目之岛 | 用五只杯子跟踪项目，拆件改材质，体验真实模型创作的蓝染台 | [已合入主线](docs/habitat/project-island.md) |
-| Q3.5 可插拔物理与活体关节 | 为活体物件增加铰链/滑轨/槽位与三档物理接口，面向物理智能可扩展 | 进行中 |
+| Q3.5 可插拔物理与活体关节 | 开门暖杯、拉抽屉收纳，切换动力学并导出 URDF | [分支实测](docs/habitat/physics-articulation.md)，待合入 |
 | Q4 角色与材质 | 为同一件作品换角色、表面质感和场景风格 | 计划中 |
 | Q5 实录与真人体验 | 在真实手机上操作，邀请外部创作者独立完成第一件作品 | 计划中 |
 
@@ -156,7 +156,7 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 
 | 方向 | 现在可以做什么 | 下一步 |
 | --- | --- | --- |
-| S0 插件 | 从[六类模板](docs/plugins.md)创建扩展 | 接入外部行为和资产源 |
+| S0 插件 | [六类模板和七个扩展口](docs/plugins.md)，含物理驱动 | 接入外部行为和资产源 |
 | S1 内核 | [物件传递](src/ecs/transfer.ts)、分支、撤销、保存 | 让不同物件共享状态 |
 | S2 世界编译 | [World IR](docs/habitat/world-ir.md) 装配多件造物 | 用水位等物件状态写规则 |
 | S3 持续创作 | [修改部件并保留规则](docs/habitat/ai-refine.md)、[真实模型创作实录](docs/habitat/project-island.md#真实模型创作实录) | 陌生创作者实测 |
@@ -164,7 +164,7 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | S5 交互 | [鸟瞰、漫游、斟茶](docs/habitat/ecs-world.md) | 让距离和遮挡影响更多决策 |
 | S6 分发 | [单文件离线运行和二次导出](docs/habitat/q2-remix.md) | 实体手机持续体验 |
 | S7 共建 | [试玩站](https://lisihao.github.io/forma/)和[首次贡献指南](docs/contribute.md) | 陌生创作者实测 |
-| S8 资产库 | [公共目录、跨世界重绑与本地注册](docs/habitat/asset-hub.md) | 由社区贡献更多可复用物件 |
+| S8 资产库 | [公共目录与本地注册](docs/habitat/asset-hub.md)、[关节与槽位](docs/habitat/physics-articulation.md) | 由社区贡献更多可复用物件 |
 | S9 原生应用 | 目前交付 Web 播放器 | 原生构建与硬件光追列入远期探索 |
 
 </details>
