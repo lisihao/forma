@@ -18,6 +18,7 @@ export const worldObjectLimit = 8
 const ecs = interactionDeclaration.optional()
 export const scultaObject = forgeProposal.extend({
   kind: z.literal('sculta'),
+  partEdits: forgeWidget.shape.partEdits,
   id: objectId,
   ecs,
   position: forgeWidget.shape.position.unwrap(),
@@ -33,6 +34,7 @@ const widgetObject = widget.omit({ shared: true, asset: true }).extend({
 })
 const assetObject = z.strictObject({
   kind: z.literal('asset'),
+  partEdits: forgeWidget.shape.partEdits,
   asset: assetUri,
   id: objectId,
   position: forgeWidget.shape.position.unwrap(),

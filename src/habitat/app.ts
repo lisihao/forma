@@ -25,6 +25,7 @@ import sprint from '../../examples/habitat/sprint-board.json'
 import cafe from '../../examples/habitat/cafe-day.json'
 import studio from '../../examples/habitat/studio-ops.json'
 import projectIsland from '../../examples/habitat/project-island.world.json'
+import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
 import island from '../../examples/habitat/island-beacon.world.json'
 import {
@@ -165,11 +166,21 @@ function presentTransfer(animation: Snapshot, pane?: number) {
     (target?.title ? '　' + target.title : '')
 }
 const board = projectPanel(current, () => stage, refresh, presentTransfer)
+const parts = partPanel(
+  current,
+  () => stage,
+  refresh,
+  (angle) => {
+    if (view.projects && board.selected()) stage?.focusProject(board.selected())
+    else stage?.orbit(...angle)
+  },
+)
 function widgetAction(id: string, action: string, pane?: number) {
   const session = pane === undefined ? current() : future?.fork.branches[pane]?.session
   if (!session || session.status !== 'idle') return false
   try {
     const shown = pane === undefined ? view : future?.views[pane]
+    if (pane === undefined) parts.remember(id)
     if (shown?.projects) {
       if (shown.spec.board?.signal === id || shown.projects.some((p) => p.id === id)) {
         const project = shown.projects.find((p) => p.id === id)
@@ -505,6 +516,7 @@ function renderView(adopted?: number) {
   byId('ledger').hidden = space
   byId('room').hidden = !space
   btn('toggle-view').hidden = !space
+  parts.render(view, space && !future)
   board.render(view, space && !future)
   if (space) {
     widgetPanel.clear()
@@ -663,6 +675,7 @@ function refresh(adopted?: number) {
   if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
 }
 function showMode(next: typeof mode) {
+  if (parts.active()) parts.exit()
   mode = next
   renderView()
   inspector.update()
@@ -1009,12 +1022,13 @@ function bind() {
   for (const id of ['table', 'toggle-view']) on(id, () => showMode('table'))
   for (const id of viewpoints)
     on(id, () => {
+      if (parts.active()) parts.exit()
       stage?.setMode(id)
       canvas.focus({ preventScroll: true })
       if (id === 'walk') feedback('点地行走，拖动转向。也可用 WASD 或方向键。', false, 2400)
       if (id === 'bird') feedback('点击桌子所在的区域，回到桌前。', false, 2300)
     })
-  on('home', () => (view.projects ? board.focus() : stage?.home()))
+  on('home', () => (parts.active() ? parts.exit() : view.projects ? board.focus() : stage?.home()))
   on('portal-home', () => stage?.home())
   on('skin', changeSkin)
   on('isp', () => btn('camera').click())
@@ -1032,6 +1046,7 @@ function bind() {
   })
   on('compare', () => {
     if (inspector.open()) btn('hide').click()
+    if (parts.active()) parts.exit()
     if (view.projects) board.focus()
     future = new PortalPair(current())
     mode = 'space'
@@ -1060,6 +1075,7 @@ function bind() {
   on('pack', exportApp)
   document.addEventListener('keydown', (e) => {
     if (byId<HTMLDialogElement>('sheet').open) return
+    if (e.key === 'Escape' && parts.active()) return parts.exit()
     if (e.key === 'Escape' && future) leavePortals()
     if (e.key === 'Escape' && inspector.open()) btn('hide').click()
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
@@ -1093,6 +1109,8 @@ async function start() {
     },
     error: report,
     mode: indicateViewpoint,
+    editingParts: parts.active,
+    part: parts.pick,
     signal: () => board.signal(view),
     widget: widgetAction,
     owner: (pane) =>

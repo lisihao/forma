@@ -26,6 +26,8 @@ import type { Snapshot } from '../ecs/transfer'
 type Hooks = {
   frame: () => void
   mode: (value: NavigationMode) => void
+  editingParts: () => boolean
+  part: (id: string, name: string) => void
   signal: () => void
   widget: (id: string, action: string, pane?: number) => boolean
   owner: (pane?: number) => object
@@ -257,7 +259,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const tree = createPersimmonTree(17, assets.bark)
   const daylight = { center: new V(), radius: 2 }
   let actor: Mount<ActorInstance> | undefined, actorId: string | undefined, actorFile: File | undefined
-  let subject: { id: string; owner: object } | undefined
+  let subject: { id: string; owner: object; parts?: boolean } | undefined
   const widgets = [0, 1].map((i) =>
     widgetSurface(
       stage,
@@ -357,7 +359,10 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       target.copy(center)
       // On a phone with a bottom sheet the top strip belongs to room
       // controls. Keep the subject below it while preserving its scale.
-      if (single.view.spec.board?.cups.includes(subject!.id))
+      if (subject?.parts && camera.aspect < 0.9) {
+        const size = single.view.spec.ecs?.find((e) => e.id === subject?.id)?.size ?? 0.5
+        target.y -= size * 0.64
+      } else if (single.view.spec.board?.cups.includes(subject!.id))
         target.y += camera.aspect < 0.85 ? -0.135 : 0.09
       else if (canvas.clientHeight < 390) target.y += 0.07
     }
@@ -381,6 +386,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     )
     camera.zoom = zoom * (1 - 0.09 * (split ? 1 - Math.abs(split.position) : 0))
     if (center) camera.zoom *= clamp(1.5 / camera.aspect, 1, 1.5)
+    if (subject?.parts && center && camera.aspect < 0.9) camera.zoom *= 0.88
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -661,7 +667,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       subject = undefined
       orbit(0, 0.335, 1)
     }
-    if (next.projects && !pair) widgets[0].focus(subject?.id)
+    if (!pair) widgets[0].focus(next.projects && !subject?.parts ? subject?.id : undefined)
     const secondary = pair ? widgets[1].sync(pair.views[1], hooks.owner(1)) : false
     if (!pair) {
       widgets[0].visible(true)
@@ -754,6 +760,10 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const room = split?.rooms[index] ?? single
     if (placed !== room) placeItems(room)
     point(x, y, index)
+    if (!split && hooks.editingParts()) {
+      const hit = widgets[0].pickPart(ray)
+      return hit && 'part:' + hit.id + ':' + encodeURIComponent(hit.name)
+    }
     const picked = widgets[layerIndex(index)].pick(ray)
     if (picked) return picked
     if (actor?.call('pick', (a) => a.pick?.(ray))) return 'host'
@@ -827,7 +837,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     canEdit: hooks.canEdit,
     gestureOwner(key) {
       const sameSession = hooks.gestureOwner()
-      if (!key?.startsWith('widget:')) return sameSession
+      if (!key?.startsWith('widget:') && !key?.startsWith('part:')) return sameSession
       const sameMount = widgets[layerIndex(split?.active ?? 0)].capture(key.split(':')[1])
       const pressedWorld = world
       return () => sameSession() && sameMount() && world === pressedWorld
@@ -854,7 +864,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       hooks.dragging()
       if (!key) {
         if (drag) release()
-        else if (!moved && !split && hooks.canEdit()) {
+        else if (!moved && !split && hooks.canEdit() && !hooks.editingParts()) {
           point(x, y, 0)
           const activated =
             (navigation.mode() !== 'bird' || single.view.spec.board) &&
@@ -875,6 +885,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         return
       }
       try {
+        if (key.startsWith('part:')) {
+          const [, id, part] = key.split(':')
+          if (!moved && hooks.editingParts()) hooks.part(id, decodeURIComponent(part))
+          return
+        }
         if (key.startsWith('widget:')) {
           const [, id, action] = key.split(':')
           if (!moved) hooks.widget(id, action, branches()?.active)
@@ -976,6 +991,15 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     orbit(yaw: number, pitch: number, zoom: number) {
       subject = undefined
       orbit(yaw, pitch, zoom)
+    },
+    parts: widgets[0].parts,
+    inspectParts: widgets[0].inspectParts,
+    frameParts(id: string) {
+      if (split) return
+      subject = { id, owner: hooks.owner(), parts: true }
+      widgets[0].focus()
+      const size = single.view.spec.ecs?.find((e) => e.id === id)?.size ?? 0.5
+      orbit(0.32, 0.16, clamp(0.88 / size, 1, 5.6))
     },
     focusProject(id?: string) {
       if (split) return

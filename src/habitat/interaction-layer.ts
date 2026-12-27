@@ -116,6 +116,7 @@ export function interactionLayer(
     root.add(surface)
     return surface
   }
+  let expanded: string | undefined
   function place(advance = false) {
     const action = ecs.query('motion', 'transfer', 'transform')[0]
     stream.visible = steam.visible = false
@@ -132,7 +133,7 @@ export function interactionLayer(
           .add(at(p))
           .sub(anchor.clone().multiply(group.scale).applyQuaternion(group.quaternion))
         const contact = group.getObjectByName('Contact shadow')
-        if (contact) contact.visible = !row.motion
+        if (contact) contact.visible = !row.motion && expanded !== row.id
       }
       const c = row.container,
         surface = liquids.get(row.id)
@@ -141,7 +142,8 @@ export function interactionLayer(
       const fraction = c.level / c.capacity
       const r = c.radius ?? 0.075
       const bottom = c.base ?? 0.01
-      surface.visible = c.level > 0 && !!model(row.id.split('/')[0])?.group
+      const parent = row.id.split('/')[0]
+      surface.visible = c.level > 0 && expanded !== parent && !!model(parent)?.group
       surface.position.copy(at(p))
       surface.position.y += THREE.MathUtils.lerp(bottom, c.rim ?? 0.12, fraction)
       surface.scale.setScalar(THREE.MathUtils.lerp(c.baseRadius ?? r, r, Math.sqrt(fraction)))
@@ -184,6 +186,10 @@ export function interactionLayer(
     previous = 0
   return {
     root,
+    explode(id?: string) {
+      expanded = id
+      place()
+    },
     focus(id?: string) {
       const row = ecs.query('container', 'transform').find((e) => e.id === id)
       focusRing.visible = !!row

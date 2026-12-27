@@ -12,10 +12,6 @@
   overflow: auto;
   font-variant-numeric: tabular-nums;
 }
-#room:has(#project-panel:not([hidden])) #tour {
-  left: auto;
-  right: var(--pad);
-}
 #project-panel :is(.project-head, .project-task, h2, label) {
   display: flex;
   align-items: center;
@@ -126,7 +122,6 @@
 }
 @container scene (max-width: 900px) {
   .project-head strong,
-  #room:has(#project-panel:not([hidden])) #tour,
   .project-list[data-open='false'] {
     display: none;
   }

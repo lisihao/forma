@@ -45,6 +45,10 @@ export type WidgetState<T = unknown> = {
 export type Instance<S> = Disposable & { update(state: S): void }
 export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   pick?(ray: THREE.Raycaster): string | undefined
+  /** Optional presentation controls. Persistent changes still go through the host. */
+  parts?(): readonly string[]
+  pickPart?(ray: THREE.Raycaster): { name: string; distance: number } | undefined
+  inspectParts?(open: boolean, part?: string): void
   diagnostics?(): unknown
 }
 export type WidgetSelection<T> = { id: string; config: T } | undefined

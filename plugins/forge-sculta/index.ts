@@ -3,6 +3,7 @@ import type { FormaPlugin, WidgetContext, WidgetInstance } from '../../src/plugi
 import type { GlbAsset } from '../../src/spatial/glb'
 import { createLibrary, displayName, resources, schema, type Config, type Library } from './artifact'
 import { buildObject, objectPose } from './finish'
+import { createExplosion, partOutline } from './explode'
 import { edit } from './editor'
 import { ruleActive, type ForgeFacts } from './proposal'
 import manifest from './plugin.json'
@@ -22,7 +23,12 @@ const active = (config: Config, facts: ForgeFacts) => {
   const binding = behavior(config)
   return !!binding && ruleActive(binding.rule, facts)
 }
-type Display = ReturnType<typeof buildObject> & { digest: string }
+type Display = ReturnType<typeof buildObject> & {
+  digest: string
+  explosion: ReturnType<typeof createExplosion>
+  outline: ReturnType<typeof partOutline>
+  parts: string[]
+}
 type MountState =
   | { phase: 'empty' | 'disposed' }
   | { phase: 'loading'; design: string; previous?: Display }
@@ -35,6 +41,8 @@ export function mountObject(
 ): WidgetInstance<Config> {
   let state: MountState = { phase: 'empty' }
   let config: Config
+  let expanded = false
+  let selected: string | undefined
   let triggered = false
   let motion: number | undefined
   function stopMotion() {
@@ -49,6 +57,8 @@ export function mountObject(
         : undefined
   }
   function release(display?: Display) {
+    display?.outline()
+    display?.explosion.dispose()
     display?.group.removeFromParent()
     display?.dispose()
   }
@@ -91,10 +101,19 @@ export function mountObject(
   }
   function attach(design: string, asset: GlbAsset) {
     if (config.app && config.app.glb !== asset.digest) throw Error('作品与模型回执的几何摘要不符')
-    const display = { ...buildObject(ctx, asset, config.app?.materials), digest: asset.digest }
+    const built = buildObject(ctx, asset, config.app?.materials, config.partEdits)
+    const display = {
+      ...built,
+      digest: asset.digest,
+      parts: asset.parts.map((p) => p.name),
+      explosion: createExplosion(built.group, () => ctx.geometryChanged?.()),
+      outline: partOutline(built.group),
+    }
     ctx.root.add(display.group)
     release(visible())
     state = { phase: 'ready', design, display }
+    display.explosion.set(expanded, true)
+    display.outline(selected)
     pose(display, true)
   }
   const unwatch = library.onReview?.(({ design, asset }) => {
@@ -120,7 +139,8 @@ export function mountObject(
         'design' in state &&
         state.design === next.design &&
         previous.app?.glb === next.app?.glb &&
-        JSON.stringify(previous.app?.materials) === JSON.stringify(next.app?.materials)
+        JSON.stringify(previous.app?.materials) === JSON.stringify(next.app?.materials) &&
+        JSON.stringify(previous.partEdits) === JSON.stringify(next.partEdits)
       ) {
         if (
           state.phase === 'ready' &&
@@ -159,6 +179,23 @@ export function mountObject(
           ctx.error?.(message)
         })
     },
+    parts: () => visible()?.parts ?? [],
+    inspectParts(open, part) {
+      expanded = open
+      selected = part
+      const display = visible()
+      display?.explosion.set(open)
+      display?.outline(part)
+      ctx.request()
+    },
+    pickPart(ray) {
+      if (state.phase !== 'ready') return
+      const { group } = state.display
+      group.updateWorldMatrix(true, true)
+      const hit = ray.intersectObjects(group.children, false)[0]
+      if (hit?.object.userData.partName)
+        return { name: hit.object.userData.partName, distance: hit.distance }
+    },
     pick(ray) {
       if (state.phase !== 'ready') return
       state.display.group.updateWorldMatrix(true, true)
@@ -181,6 +218,14 @@ export function mountObject(
       return {
         phase: state.phase,
         digest: state.display.digest,
+        explosion: state.display.explosion.amount,
+        selected,
+        parts: meshes.map((m) => ({
+          name: m.userData.partName,
+          finish: m.material.map?.name.split('/')[1],
+          glow: m.material.emissive.getHexString(),
+          position: m.position.toArray(),
+        })),
         turn: config.turn,
         ...(binding
           ? {

@@ -7,6 +7,7 @@ import { materials as matters, type Matter } from '../material-matsynth/kernel'
 
 import { glowColors } from '../../src/composer/behavior'
 export { objectPose } from '../../src/composer/behavior'
+import { checkParts, type PartEdit } from './parts'
 import type { ForgeProposal } from './proposal'
 export type PartFinish = ForgeProposal['materials'][number]
 
@@ -213,7 +214,12 @@ export function buildObject(
   ctx: Pick<MountContext, 'request' | 'signal'>,
   asset: GlbAsset,
   bindings?: readonly PartFinish[],
+  edits?: readonly PartEdit[],
 ) {
+  checkParts(
+    edits,
+    asset.parts.map((p) => p.name),
+  )
   let selected: Map<string, Finish> | undefined
   const emitters = new Set(bindings?.filter((b) => b.emitter).map((b) => b.part))
   if (bindings !== undefined) {
@@ -250,23 +256,32 @@ export function buildObject(
     albedo: THREE.Color
     color: THREE.Color
     intensity: number
+    manual?: PartEdit['glow']
+    bound: boolean
   }[] = []
   let disposed = false
-  let glow: keyof typeof glowColors | null = null
+  let glow: keyof typeof glowColors | null | undefined
   function setGlow(color: keyof typeof glowColors | null) {
     if (color !== null && !Object.hasOwn(glowColors, color))
       throw Error('Unknown Sculta glow: ' + color)
     if (disposed || glow === color) return
     glow = color
     for (const emission of emissions) {
+      const driven = emission.bound ? color : null
+      // Keep a live warning visible. Otherwise use the local setting, or
+      // follow the original business rule when no override was requested.
+      const light = driven === 'red' ? driven : (emission.manual ?? driven)
       emission.material.color.copy(emission.albedo)
-      if (color === 'red') emission.material.color.multiplyScalar(0.07)
-      if (color === null) {
+      if (light === 'red') emission.material.color.multiplyScalar(0.07)
+      if (light === 'off') {
+        emission.material.emissive.setHex(0)
+        emission.material.emissiveIntensity = 0
+      } else if (light === null) {
         emission.material.emissive.copy(emission.color)
         emission.material.emissiveIntensity = emission.intensity
       } else {
-        emission.material.emissive.setHex(glowColors[color])
-        emission.material.emissiveIntensity = emitters.size ? 1.25 : 0.32
+        emission.material.emissive.setHex(glowColors[light])
+        emission.material.emissiveIntensity = emission.manual || emitters.size ? 1.25 : 0.32
       }
     }
     ctx.request()
@@ -281,7 +296,20 @@ export function buildObject(
   }
   try {
     for (const part of asset.parts) {
-      const finish = selected ? selected.get(part.name)! : finishFor(part.name)
+      const base = selected ? selected.get(part.name)! : finishFor(part.name)
+      const edit = edits?.find((e) => e.part === part.name)
+      // Split only edited finishes. Unedited primitives keep sharing leases.
+      const finish = edit ? { ...base } : base
+      if (edit?.matter || edit?.tint)
+        Object.assign(
+          finish,
+          explicitFinish({
+            part: part.name,
+            matter: edit.matter ?? base.matter,
+            tint: edit.tint ?? bindings?.find((b) => b.part === part.name)?.tint ?? 'natural',
+          }),
+        )
+      if (edit?.roughness) finish.roughness = edit.roughness
       let material = materials.get(finish)
       if (!material) {
         material = new THREE.MeshPhysicalMaterial({
@@ -289,15 +317,18 @@ export function buildObject(
           metalness: finish.metalness,
           roughness: Math.min(0.54, finish.roughness),
           envMapIntensity: finish.metalness > 0.7 ? 2.1 : 1,
-          clearcoat: finish === finishes.porcelain ? 0.25 : 0.03,
-          emissive: finish === finishes.opal ? 0xf69e44 : 0,
+          clearcoat: base === finishes.porcelain ? 0.25 : 0.03,
+          emissive: base === finishes.opal ? 0xf69e44 : 0,
           emissiveIntensity: 0.7,
           clearcoatRoughness: 0.25,
         })
         material.name = finish.label
         materials.set(finish, material)
-        if (!emitters.size || emitters.has(part.name))
+        const bound = !emitters.size || emitters.has(part.name)
+        if (bound || edit?.glow)
           emissions.push({
+            bound,
+            manual: edit?.glow,
             material,
             albedo: material.color.clone(),
             color: material.emissive.clone(),
@@ -321,6 +352,7 @@ export function buildObject(
         const mesh = new THREE.Mesh(geometry, material)
         mesh.name = `${part.name} / ${index + 1}`
         mesh.userData.partKey = part.key
+        mesh.userData.partName = part.name
         mesh.castShadow = mesh.receiveShadow = true
         group.add(mesh)
       }
@@ -353,5 +385,6 @@ export function buildObject(
     dispose()
     throw error
   }
+  if (edits?.length) setGlow(null)
   return { group, dispose, setGlow }
 }
