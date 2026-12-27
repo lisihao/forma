@@ -217,13 +217,13 @@ flowchart TB
 
 | 维度 | 当前实测结果 | 坦诚边界（仍在推进中） |
 | :--- | :--- | :--- |
-| **自动化验证** | TypeScript **775/775**（0 跳过）+ Rust **46/46** + Linux GitHub CI 全绿 + Pages `/forma/` **170 路径 0 404** | WebGL 性能、原生 Sculta 编译与触屏验收在本机 M4 完成 |
+| **自动化验证** | TypeScript **780/780**（0 跳过）+ Rust **46/46** + Linux GitHub CI 全绿 + Pages `/forma/` **170 路径 0 404** | WebGL 性能、原生 Sculta 编译与触屏验收在本机 M4 完成 |
 | **S0 插件与开源集成** | 6 大扩展口 + 10 内置插件 + 7 独立示范插件（专注表盘、深夜工坊、OpenAI 兼容、截图赋形、`@pixiv/three-vrm`、`Matsynth`、`Sculta`）；新增 6 类插件核心 272 文件 **0 改动** | 新增前端插件目前需写入 `plugins/index.ts` 并构建；现有 3 套世界均为 `desk` 桌面尺度 |
 | **Sculta 原生热造物** | 原生 `sculta v0.5.1` 编译摩卡壶（14 部件）**20.7 ms**、江南小亭（89 部件）**9.1 ms**；完整热替换中位数 **338.9 ms**；16 次热变体 + 8 次卸载 0 句柄增长 | 原生编译需本机安装 `sculta`（AI 可按声明自动装）；静态页与离线包展示已核验成品 |
 | **Matsynth 程序 PBR** | **88,577 字节** WASM 涵盖 27 种通体材质；7 种整批合成 `512²` **891 ms**、`1024²` **3,368 ms**（最高支持 `4096²`）；禁用释放全部 21 张纹理 | 计时不含 GPU 上传；极近距部分自然表面仍有程序感 |
 | **实时渲染与停帧** | 单屏稳态 **22–23 Draw Calls**，双方案同屏 **47 次**；桌面与竖屏模拟均约 **60 fps**；环视 **0 阴影更新**；静置 1.1s **0 rAF / 0 GL 绘制** | 手机指标来自 Chrome 390×844 触屏模拟，**实体 iOS/Android 真机帧率、Safari 内存与发热待实测** |
 | **实拍镜头 & 离线包** | Real-Camera ISP 将雨天饱和度中位从 `31.1%` 压至 `18.5%`，暗部转青；离线单文件（6.88–9.78 MB）断网 `file://` 回放 **0 HTTP / 0 模型请求 / 0 报错** | 林岚底层造型与内置示范 VRM 近看仍偏模型感；录音经自动解码验证，未经实体手机扬声器人工听审 |
-| **AI 造物与持续雕琢** | 一句话造物、局部持续雕琢（16 部件水密保留 + 3D 前后对比 + 一步撤销）、四维透明校验与多点意图反例拦截已跑通 | 面向 ≥ Qwen4-35B 的 OpenAI 兼容端点目前以回环 mock 验穿；真实 Vision 与高阶模型端到端创作待接真实端点实测 |
+| **多 AI 与 World IR 建世界** | 支持 `codex`（API/CLI）、`neon`、`ds`、`local`（Ollama/MLX）可配置路由；一句话生成 `forma.world.v1` 多物体世界（29 部件 Sculta + S0 表盘 + 5 条法则）、手改 JSON 0-token 重编译、局部持续雕琢与一步撤销全通 | 面向 ≥ Qwen4-35B 档端点目前以回环 mock 验穿；真实云端/本地大模型与 Vision 准确率待接实盘端点实测 |
 
 ---
 
@@ -239,10 +239,14 @@ flowchart TB
 - [x] **AI 原生能力装配 + 原生 Sculta 0.5.1 水密造物与 338.9 ms 热注入管线**（[sculta-forge.md](docs/habitat/sculta-forge.md)）
 - [x] **S2 × S3 · 一句话 AI 驱动铁三角闭环（`Sculta-Pipe` + Matsynth PBR + 规则自修复热注入）**（[ai-forge.md](docs/habitat/ai-forge.md)）
 - [x] **AI 持续雕琢 + 四维意图校验 + S0 轻量解耦**（[ai-refine.md](docs/habitat/ai-refine.md)）
+- [x] **S2 · 多 AI 可配置网关（Codex/Neon/DeepSeek/本地 AI）+ `World IR` 结构化世界编译器**（[world-ir.md](docs/habitat/world-ir.md) · [ai-providers.md](docs/ai-providers.md)）
 
-### Backlog（[docs/BACKLOG.md](docs/BACKLOG.md)）
-- [ ] **Backlog #1（S5 · 面向未来）· `mote` 密度场 3DGS / WebGPU 宏观开放世界插件**：将 [`3merillon/mote`](https://github.com/3merillon/mote) 代表的密度场 3DGS / WebGPU 宏观星球与开放地形能力纳入 `scale: 'world'` 可选世界插件，面向桌面与未来高算力移动端展示下一代空间应用天花板。
-- [ ] **Backlog #2（S6 × S7 · 对外引爆与真机补齐）· 终极 90 秒全能力实录 + 实体手机/真人验证**：重录涵盖「实拍镜头 + 表格/截图赋形 + VRM + Matsynth 88 KB 微距 + Sculta 热造物 + AI 造物闭环」的 90 秒标杆视频，补齐实体 iOS/Android 真机性能功耗实测与真人对照。
+### 演进 Backlog（S0–S9 全量清单见 [docs/BACKLOG.md](docs/BACKLOG.md)）
+- [ ] **Backlog #1（S8 · 下一棒）· Forma 资产商城（Asset Hub）**：默认对接 GitHub 静态 `catalog.json` AI 语义目录 + 本地注册库，通过 `AssetStoreProvider` 协议无缝切换未来独立专业商城，AI 建世界优先查库复用（`kind: "asset"`）。
+- [ ] **Backlog #2（S4 × S8）· `synth-6k`（MIT）与高写实 PBR 材质包**：先挑 10–15 套现成 CC0 4K 扫描压 KTX2 进商城 + WebGL2 `antiRepeat` 去重复；进阶支持 `.s6k` 神经材质上传与开发者训练上架。
+- [ ] **Backlog #3（S4 × S8）· 高颜值角色工坊封装**：封装 `sleepy-character-lab` / `figurecue` 为 `actor-turntable` 2.5D/360° 高颜值转盘角色插件与精美免费 VRM，替换偏僵硬的默认角色。
+- [ ] **Backlog #4（S9 · 双出口原生光追）· `ThreeRT`（MIT）原生 App 发布目标 + r188 Meshlet & 硬件 Ray Queries**：同一份 `World IR` 一键构建 9.9 MB 跨端原生 App，光追硬件实时算软阴影/AO/反弹光/反射（免离线烘焙）。
+- [ ] **Backlog #5–#8**：`Sculta + Physika` 编译期刚体/破碎动画 `.glb`、`mote` / 轻量 `scale: 'world'` 宏观开放世界、终极 90 秒全能力王炸实录 + 实体手机实测、以及远期 `ftlc`（MIT）AI 即时编译 C/C++ → WASM 算子。
 
 ---
 

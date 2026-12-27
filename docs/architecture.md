@@ -1,4 +1,32 @@
-# Forma 空间运行时与模型验算
+# Forma 总体架构（`World IR` 一源双出口 · S0–S9）
+
+## 总体分层：从自然语言意图到 Web / Native 双出口空间应用
+
+Forma 把「AI 创世」与「确定性运行」彻底解耦：**AI 不直接输出脆弱的 Three.js / HTML 代码**，而是通过可配置多 AI 网关（[ai-providers.md](ai-providers.md)）生成可读、可手改、强 Schema 校验的世界结构化描述语言 **`forma.world.v1`（World IR）**（[world-ir.md](habitat/world-ir.md)）。
+
+```mermaid
+flowchart TB
+    U["用户 / 开发者输入<br/>自然语言 · CSV/表格 · 截图 · 手改 World IR"]
+    L1["1. 可配置多 AI 规划网关<br/>codex (API/CLI) · neon (Gemini) · ds (DeepSeek) · local (Ollama/MLX ≥ Qwen4-35B) · Apple"]
+    L2["2. 世界结构化描述语言（Forma World IR · forma.world.v1）<br/>world（皮肤/镜头/角色） · domain（度量/账本/任务） · laws[] · objects[]（asset / sculta / widget）"]
+    HUB["S8 资产商城（Asset Hub · 规划中）<br/>AssetStoreProvider 协议：默认 GitHub 静态目录 + 本地注册库<br/>无缝切换未来独立专业商城"]
+    COMP["World Compiler<br/>表达式+意图反例双门禁 · 优先查库复用 · 缺失走原生 Sculta --strict（+ 可选 Physika）"]
+    CORE["S1 确定性内核（不可变 Workspace 事务 · 撤销 · 一键换世）<br/>+ S0 开放插件总线（Widget · World · Importer · Model · Lens · Actor + Sidecar）"]
+    WEB["Web 零安装传播出口（默认主线）<br/>单画布 WebGL2 + 严格停帧 · Cycles 烘焙 · KTX2 · Matsynth 88KB · Real-Camera ISP<br/>→ GitHub Pages / 单文件离线 HTML（0 HTTP / 0 Token）"]
+    NAT["S9 Native 原生光追出口（ThreeRT · MIT · Backlog）<br/>同一份 World IR + Three.js r188 场景图 + 系统 WebView DOM<br/>→ 9.9 MB macOS / Windows / iOS / Android 原生 App<br/>Meshlet GPU 裁剪 + 硬件 Ray Queries（免离线烘焙实时 GI/反射）"]
+
+    U --> L1 --> L2 --> COMP
+    HUB <-->|"逻辑 URI：asset://..."| COMP
+    COMP --> CORE
+    CORE --> WEB
+    CORE --> NAT
+```
+
+- **Web 与 Native 互补不冲突**：浏览器 WebGPU 尚未开放硬件 Ray Query API，因此 WebGL2 主线继续负责“点开即玩、单文件离线 HTML 零安装传播”；未来通过 [ThreeRT](https://github.com/meshy-dev/ThreeRT)（MIT）作为 `forma build --target native` 出口，用同一份 `World IR` 一键构建 9.9 MB 跨端原生 App，并在光追硬件上解锁 Meshlet + 硬件光追实时全局光照。完整 S0–S9 演进项见 [BACKLOG.md](BACKLOG.md)。
+
+---
+
+# Forma 空间运行时与模型验算（核心细节）
 
 ## 场景、模型与动作如何组合
 
