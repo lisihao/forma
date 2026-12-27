@@ -69,7 +69,7 @@ export function showVerification(
   failure?: ForgeReceipt,
 ) {
   const app = review?.app
-  const proof = (app?.receipt ?? failure)?.verification
+  const proof = (app?.receipt.mode === 'world' ? undefined : (app?.receipt ?? failure))?.verification
   root.hidden = !app && !proof
   root.replaceChildren()
   const titles = {

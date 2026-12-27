@@ -89,7 +89,7 @@ export const generated = z.discriminatedUnion('ok', [
   z.strictObject({
     ok: z.literal(true),
     design: packed,
-    app: applicationSchema,
+    app: applicationSchema.safeExtend({ receipt: aiReceipt }),
     checks: ruleChecks,
   }),
 ])

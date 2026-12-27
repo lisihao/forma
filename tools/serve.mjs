@@ -56,6 +56,15 @@ const server = createServer({ maxHeaderSize: 12000, requestTimeout: 35000 }, asy
   res.setHeader('referrer-policy', 'no-referrer')
   try {
     const u = new URL(req.url, 'http://' + host)
+    if (u.pathname.startsWith('/api/forma/world/')) {
+      const world = ai && await import('./world.mjs').catch((error) => {
+        if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error
+        return null
+      })
+      if (world) return world.worldMiddleware(req, res, () => fail(404, '未知接口'))
+      res.writeHead(503, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ error: '离线模式可运行已打包的世界，请在完整的 Forma 项目中编译。' }))
+    }
     if (u.pathname === '/api/forma/sculta/generate' && ai) {
       const forge = await import('./sculta-ai.mjs').catch((error) => {
         if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error

@@ -3,7 +3,12 @@ import type { ForgeApp, ForgeReceipt, verifyRule } from '../plugins/forge-sculta
 import type { forgeSculta } from './sculta-forge.mjs'
 
 export type Generation =
-  | { ok: true; design: string; app: ForgeApp; checks: ReturnType<typeof verifyRule>['checks'] }
+  | {
+      ok: true
+      design: string
+      app: ForgeApp & { receipt: ForgeReceipt }
+      checks: ReturnType<typeof verifyRule>['checks']
+    }
   | { ok: false; receipt: ForgeReceipt; error: string }
 export function generateSculta(
   input: unknown,
