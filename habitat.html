@@ -87,6 +87,7 @@
             aria-label="拖动木牌上秤或移出，点书归架，按住木牌或书册可滑动查看，拖动空白处环视。漫游时点地行走，或使用 WASD 和方向键。鸟瞰时点击露台返回。也可使用表格操作。"
             tabindex="0"
           ></canvas>
+          <section id="companion-panel" aria-label="伴侣外观" hidden></section>
           <div id="loading" role="status">正在布置房间…</div>
           <button type="button" id="world-open" aria-haspopup="dialog">一句话建世界</button>
           <button type="button" id="shape-open" aria-haspopup="dialog" title="从截图或表格赋形">
@@ -169,6 +170,7 @@
               <div id="numbers"></div>
             </div>
             <div class="actions">
+              <button type="button" id="companion" aria-expanded="false" aria-controls="companion-panel">伴侣</button>
               <button type="button" id="toggle-view">表格</button>
               <button type="button" id="compare">平行未来</button>
               <button type="button" id="law" class="primary">立规矩</button>

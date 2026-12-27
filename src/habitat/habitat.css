@@ -7,6 +7,7 @@
 @import './portals.css';
 @import './tour.css';
 @import './project-panel.css';
+@import './companion-panel.css';
 @import './part-panel.css';
 @import './physics-panel.css';
 @import '../world-ir/panel.css';

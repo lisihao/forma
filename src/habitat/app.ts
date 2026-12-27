@@ -29,6 +29,7 @@ import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
+import { companionPanel } from './companion-panel'
 import island from '../../examples/habitat/island-beacon.world.json'
 import {
   btn,
@@ -344,6 +345,13 @@ async function useActor(id: string, file?: File | null) {
   mode = 'space'
   refresh()
 }
+const companion = companionPanel(
+  current,
+  () => stage,
+  refresh,
+  useActor,
+  () => choosing?.abort(),
+)
 const inventory = pluginPanel(
   refresh,
   changeSkin,
@@ -559,7 +567,10 @@ function refresh(adopted?: number) {
   const session = current(),
     ready = session.status === 'idle'
   const previous = shownSession === session ? view : undefined
-  if (!previous || future) stage?.cue(null)
+  if (!previous || future) {
+    companion.close()
+    stage?.cue(null)
+  }
   shownSession = session
   view = readHabitat(session.shown)
   const { spec, guide, line, facts, environment } = view
@@ -694,6 +705,11 @@ function refresh(adopted?: number) {
   audioScene()
   renderFutures()
   renderView(adopted)
+  companion.render(
+    view,
+    ready && !future && mode === 'space' && !inspector.open(),
+    activeFile()?.file.name,
+  )
   inspector.render(view)
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile()?.file.name)
@@ -702,14 +718,16 @@ function refresh(adopted?: number) {
   if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
 }
 function showMode(next: typeof mode) {
+  companion.close()
   if (parts.active()) parts.exit()
   mode = next
+  companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile()?.file.name)
   renderView()
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
 function focusMechanics() {
-  stage?.orbit(0.11, 0.33, canvas.clientWidth < 950 ? 1.64 : 1.74)
+  stage?.orbit(-0.2, 0.168, canvas.clientWidth < 950 ? 1.275 : 1.435)
 }
 let loadingWorkshop: Promise<number> | undefined
 async function enterWorkshop() {

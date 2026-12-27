@@ -73,6 +73,7 @@ export function demandView(
       : createRoomLens(renderer, camera, resolve)
   let world: Mount<WorldInstance> | undefined
   let comparison: Comparison | undefined
+  let inspection: THREE.Scene | undefined
   let deepFocus = false
   let secondary: typeof lens,
     activeLens = lens
@@ -163,7 +164,8 @@ export function demandView(
         renderer.setViewport(0, 0, w, h)
         renderer.setScissor(0, 0, w, h)
       }
-    } else render(lens)
+    } else if (inspection) renderer.render(inspection, camera)
+    else render(lens)
     calls = renderer.info.render.calls
     triangles = renderer.info.render.triangles
     if (full) {
@@ -245,6 +247,10 @@ export function demandView(
       const a = lens?.meter.setCamera(preset, config)
       const b = secondary?.meter.setCamera(preset, config)
       if (a || b) resolve()
+    },
+    inspect(next?: THREE.Scene) {
+      inspection = next
+      request()
     },
     compare(next?: Comparison) {
       if (next && !comparison && lens) {

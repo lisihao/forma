@@ -5,7 +5,7 @@
     "title": "我的项目之岛",
     "skin": "coastal-valley",
     "camera": "clean",
-    "character": {"name": "林岚", "role": "项目管家", "greeting": "点杯子看任务，点红灯定位风险。"}
+    "character": {"name": "林岚", "role": "项目管家", "greeting": "点杯子看任务，点红灯定位风险。", "actor": "anime-code", "appearance": {"preset": "ocean"}}
   },
   "domain": {
     "budget": 12,

@@ -59,13 +59,8 @@ test('clicking the workshop cup uses the real physics gate and closing a filled 
   )
   Object.assign(globalThis, { document: dom.document, window: dom.window })
   const { physicsPanel } = await import('../src/habitat/physics-panel')
-  const { spec } = await assembleAssets(
-    parseWorldIR({
-      ...workshop,
-      world: { ...workshop.world, character: { ...workshop.world.character, actor: 'lin' } },
-    }),
-    publicHub,
-  )
+  const { spec } = await assembleAssets(parseWorldIR(workshop), publicHub)
+  assert.equal(spec.character.actor, 'anime-code')
   const session = openHabitat(spec).session
   const layer = physicsLayer(session, () => {})
   layer.sync(spec)
@@ -119,11 +114,8 @@ test('project warning and completion dispatch performances through panel events'
     },
   })
   const { projectPanel } = await import('../src/habitat/project-panel')
-  const fixture = {
-    ...island,
-    world: { ...island.world, character: { ...island.world.character, actor: 'lin' } },
-  }
-  const { spec } = await assembleAssets(parseWorldIR(fixture), publicHub)
+  const { spec } = await assembleAssets(parseWorldIR(island), publicHub)
+  assert.equal(spec.character.actor, 'anime-code')
   const session = openHabitat(spec).session
   const cues: { id: string; targetId?: string; line?: string }[] = []
   let after: { id: string; targetId?: string } | null | undefined

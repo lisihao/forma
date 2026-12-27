@@ -1,0 +1,160 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Forma · signature: live portrait and iris swatches · v2.0.0 */
+/* Critique: Keep the figure unobstructed at portrait distance. Fit the palette below it on a phone. */
+#room[data-fitting] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 344px;
+  grid-template-rows: minmax(0, 1fr);
+}
+#room[data-fitting] > :not(#scene, #companion-panel),
+#room[data-fitting] ~ footer {
+  display: none;
+}
+#room[data-fitting] #scene {
+  min-width: 0;
+  min-height: 0;
+}
+#companion-panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  min-width: 0;
+  overflow: auto;
+  padding: 20px;
+  gap: 16px;
+}
+#companion-panel :is(button, input):focus-visible,
+#companion:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: -2px;
+}
+#companion-panel button {
+  min-height: 44px;
+  padding-inline: 6px;
+  font-size: 14px;
+  gap: 6px;
+}
+.companion-heading,
+.companion-colors {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.companion-heading h2 {
+  font-size: 20px;
+  font-weight: 620;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.companion-options,
+.companion-camera,
+.companion-presets,
+.companion-outfits {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.companion-options {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  background: var(--pale);
+  border-radius: var(--round);
+}
+#companion-panel .companion-options [aria-pressed='true'] {
+  color: var(--on-dark);
+  background: var(--dark);
+}
+.companion-camera + .companion-camera {
+  margin-top: -12px;
+}
+.companion-camera button[aria-pressed='true'],
+.companion-presets button[aria-pressed='true'],
+.companion-outfits button[aria-pressed='true'] {
+  background: var(--positive);
+  color: var(--accent);
+}
+.companion-presets {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.companion-presets button::before,
+.companion-colors button::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sample);
+}
+.companion-colors button {
+  width: 40px;
+  position: relative;
+}
+.companion-colors button::before {
+  width: 26px;
+  height: 26px;
+}
+.companion-colors button[aria-pressed='true']::before {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.companion-colors button[aria-pressed='true'] {
+  background: transparent;
+}
+.companion-colors svg {
+  position: absolute;
+  stroke-width: 3;
+  color: var(--paper);
+}
+.companion-colors input {
+  width: 96px;
+  height: 40px;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+}
+.companion-note {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@container room (max-width: 745px) {
+  #room[data-fitting] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #companion-panel {
+    max-height: 54dvh;
+    padding: 8px 16px max(12px, env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+  .companion-camera + .companion-camera {
+    margin: 0;
+  }
+  .companion-presets {
+    padding-top: 4px;
+  }
+  #companion-panel .companion-options {
+    grid-template-columns: 1.3fr 1.25fr 0.8fr 1.22fr;
+  }
+  #companion-panel .companion-options button {
+    padding-inline: 0;
+    font-size: 13px;
+  }
+  .actions:has(#companion) {
+    gap: 4px;
+  }
+  .actions:has(#companion) button {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+}
+@container room (max-width: 375px) {
+  .actions:has(#companion) button svg {
+    display: none;
+  }
+  #companion-panel :is(.companion-colors button) {
+    width: 34px;
+  }
+}

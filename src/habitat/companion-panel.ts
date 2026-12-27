@@ -1,0 +1,244 @@
+import { Check, Shirt, Upload, X } from 'lucide'
+import { palette, cuts, styles } from '../../plugins/actor-anime-code/palette'
+import type { ActorAppearance } from '../composer/appearance'
+import type { HabitatView } from '../composer/habitat'
+import { editHabitat } from '../composer/habitat-session'
+import type { StudioSession } from '../composer/studio'
+import { plugins } from '../plugins/catalog'
+import { btn, button, byId, el, icon, message } from '../studio/controls'
+import type { Framing } from './portrait'
+import type { HabitatStage } from './stage'
+
+const cameras = { face: '特写', half: '半身', full: '全身' } as const
+const actorLabels: Record<string, string> = {
+  'anime-code': '赛璐璐 3D',
+  turntable: '360° 转盘',
+  vrm: 'VRM',
+  lin: '经典 GNM',
+}
+const irisOptions = {
+  '#4f86f7': '星海蓝',
+  '#c97b3e': '琥珀金',
+  '#3eb89a': '薄荷青',
+  '#9b6be8': '暮紫',
+}
+const hairOptions = {
+  '#35416b': '海夜',
+  '#78433e': '栗棕',
+  '#386268': '青黛',
+  '#907db2': '雾藤',
+}
+export function companionPanel(
+  current: () => StudioSession,
+  stage: () => HabitatStage | undefined,
+  refresh: () => void,
+  useActor: (id: string, file?: File | null) => Promise<void>,
+  cancelFile: () => void,
+) {
+  const panel = byId('companion-panel')
+  const launch = btn('companion')
+  const status = el('p', undefined, 'companion-note')
+  const canvas = byId('scene')
+  const label = canvas.getAttribute('aria-label')!
+  let frame: Framing = 'face'
+  let lastActor = ''
+  let turn = 0
+  const room = byId('room')
+  launch.prepend(icon(Shirt))
+  status.setAttribute('role', 'status')
+  function close() {
+    if (panel.hidden) return
+    cancelFile()
+    launch.setAttribute('aria-expanded', 'false')
+    panel.hidden = true
+    delete room.dataset.fitting
+    canvas.setAttribute('aria-label', label)
+    stage()?.portrait()
+    launch.focus({ preventScroll: true })
+  }
+  function frameAt(next: Framing, radians = turn) {
+    frame = next
+    turn = radians
+    stage()?.portrait(frame, turn)
+    for (const b of panel.querySelectorAll<HTMLButtonElement>('[data-frame]'))
+      b.setAttribute('aria-pressed', String(b.dataset.frame === frame))
+  }
+  function open() {
+    if (!stage() || launch.disabled) return
+    if (!panel.hidden) return close()
+    launch.setAttribute('aria-expanded', 'true')
+    panel.hidden = false
+    room.dataset.fitting = 'true'
+    canvas.setAttribute('aria-label', '伴侣预览，拖动环视，滚轮或双指缩放')
+    lastActor = ''
+    status.textContent = ''
+    refresh()
+    btn('companion-close').focus({ preventScroll: true })
+  }
+  launch.onclick = open
+  document.addEventListener('keydown', (e) => {
+    if (!panel.hidden && e.key === 'Escape' && !document.querySelector('dialog[open]')) close()
+  })
+  function change(value: ActorAppearance) {
+    if (panel.hidden || current().status !== 'idle') return
+    editHabitat(current(), (draft) => {
+      draft.character.appearance = value
+    })
+    refresh()
+  }
+  function row(className: string, name: string) {
+    const group = el('div', undefined, className)
+    group.setAttribute('role', 'group')
+    group.setAttribute('aria-label', name)
+    return group
+  }
+  function swatches(view: HabitatView, key: 'iris' | 'hair') {
+    const appearance = view.spec.character.appearance
+    const label = key === 'iris' ? '瞳色' : '发色'
+    const color = palette(appearance)[key].toLowerCase()
+    const group = row('companion-colors', label)
+    group.append(el('span', label))
+    const edit = (value: string) => {
+      const next = value.trim().toLowerCase()
+      if (!/^#[0-9a-f]{6}$/.test(next)) {
+        status.textContent = '请填写 # 加六位十六进制色号。'
+        return
+      }
+      if (next !== color) change({ ...appearance, [key]: next })
+    }
+    for (const [hex, name] of Object.entries(key === 'iris' ? irisOptions : hairOptions)) {
+      const swatch = button('', () => edit(hex))
+      swatch.title = name + ' ' + hex
+      swatch.setAttribute('aria-label', label + ' ' + name)
+      swatch.setAttribute('aria-pressed', String(hex === color))
+      swatch.dataset[key] = hex
+      swatch.style.setProperty('--sample', hex)
+      if (hex === color) swatch.append(icon(Check, 15))
+      group.append(swatch)
+    }
+    const input = el('input')
+    input.id = 'companion-' + key
+    input.autocomplete = 'off'
+    input.spellcheck = false
+    input.maxLength = 7
+    input.value = color
+    input.setAttribute('aria-label', label + '十六进制色号')
+    input.oninput = () => {
+      if (/^#[0-9a-f]{6}$/i.test(input.value)) edit(input.value)
+    }
+    input.onchange = () => {
+      if (input.isConnected) edit(input.value)
+    }
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') input.blur()
+    }
+    group.append(input)
+    return group
+  }
+  function render(view: HabitatView, enabled: boolean, fileName?: string) {
+    launch.disabled = !enabled || !stage()
+    if (panel.hidden) return
+    if (launch.disabled) return close()
+    const id = view.spec.character.actor ?? 'lin'
+    const focus =
+      document.activeElement instanceof HTMLElement && panel.contains(document.activeElement)
+        ? document.activeElement.id
+        : ''
+    const heading = el('div', undefined, 'companion-heading')
+    const done = button('', close, X)
+    done.id = 'companion-close'
+    done.setAttribute('aria-label', '返回空间')
+    heading.append(el('h2', view.guide.name + '的外观'), done)
+    const choices = row('companion-options', '伴侣形象')
+    for (const key of Object.keys(actorLabels)) {
+      const actor = plugins.actors.get(key)
+      if (!actor) continue
+      const b = button(actorLabels[key], () => useActor(key))
+      b.dataset.actor = key
+      b.id = 'select-' + key
+      b.setAttribute('aria-pressed', String(id === key))
+      choices.append(b)
+    }
+    if (id !== lastActor) {
+      lastActor = id
+      frameAt(id === 'anime-code' ? 'face' : 'full', 0)
+    }
+    const camera = row('companion-camera', '拍摄景别')
+    for (const key of Object.keys(cameras) as Framing[]) {
+      const b = button(cameras[key], () => frameAt(key))
+      b.dataset.frame = key
+      b.setAttribute('aria-pressed', String(key === frame))
+      camera.append(b)
+    }
+    const orbit = row('companion-camera', '环视角度')
+    for (const [name, radians] of [
+      ['正面', 0],
+      ['3/4 侧脸', 0.645],
+      ['侧面', Math.PI / 2],
+      ['背面', Math.PI],
+    ] as const) {
+      const b = button(name, () => frameAt(frame, radians))
+      b.dataset.angle = String(Math.round((radians * 180) / Math.PI))
+      orbit.append(b)
+    }
+    panel.replaceChildren(heading, choices, camera, orbit)
+    if (id === 'anime-code') {
+      const appearance = view.spec.character.appearance
+      const style = palette(appearance)
+      const presets = row('companion-presets', '整套预设')
+      for (const key of Object.keys(styles) as (keyof typeof styles)[]) {
+        const b = button(styles[key].title, () => change({ preset: key }))
+        b.dataset.preset = key
+        b.setAttribute('aria-pressed', String(style.preset === key))
+        b.style.setProperty('--sample', styles[key].iris)
+        presets.append(b)
+      }
+      const outfits = row('companion-outfits', '服装')
+      for (const key of Object.keys(cuts) as (keyof typeof cuts)[]) {
+        const b = button(cuts[key].label, () => change({ ...appearance, outfit: key }))
+        b.dataset.outfit = key
+        b.setAttribute('aria-pressed', String(style.outfit === key))
+        outfits.append(b)
+      }
+      panel.append(presets, swatches(view, 'iris'), swatches(view, 'hair'), outfits)
+    }
+    const source = plugins.actors.get(id)?.file
+    if (source) {
+      const file = el('input')
+      file.type = 'file'
+      file.hidden = true
+      file.accept = source.accept
+      file.dataset.importActor = id
+      const load = button(
+        id === 'turntable' ? '导入 360° 图集包' : '导入 VRM 模型',
+        () => file.click(),
+        Upload,
+        'primary',
+      )
+      file.onchange = async () => {
+        const next = file.files?.[0]
+        if (!next || !file.isConnected) return
+        file.value = ''
+        load.disabled = true
+        status.textContent = '正在校验本地文件…'
+        try {
+          await useActor(id, next)
+        } catch (error) {
+          if (file.isConnected) status.textContent = message(error)
+        } finally {
+          load.disabled = false
+        }
+      }
+      panel.append(file, load)
+      if (fileName) panel.append(button('恢复内置形象', () => useActor(id, null)))
+    }
+    status.textContent = source
+      ? fileName
+        ? '导出将包含 ' + fileName
+        : '文件仅在本机读取，分享前请确认使用权。'
+      : '拖动环视，双指或滚轮缩放。改动可撤销。'
+    panel.append(status)
+    if (focus) document.getElementById(focus)?.focus({ preventScroll: true })
+  }
+  return { render, close }
+}
