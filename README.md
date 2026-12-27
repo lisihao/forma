@@ -143,7 +143,7 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | --- | --- | --- |
 | Q0 山海茶会 | 从鸟瞰落到茶席，斟茶、撤销、离线续倒 | [已上线](https://lisihao.github.io/forma/habitat.html#world) |
 | Q1 活体资产库 | 把咖啡馆的灯带进茶席，重新指定亮灯条件 | [已合入主线](docs/habitat/asset-hub.md) |
-| Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | [断网实测](docs/habitat/q2-remix.md) |
+| Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | [已合入主线](docs/habitat/q2-remix.md) |
 | Q3 我的项目之岛 | 让五只杯子分别跟踪五个项目，用真实模型完成现场创作 | 计划中 |
 | Q4 角色与材质 | 为同一件作品换角色、表面质感和场景风格 | 计划中 |
 | Q5 实录与真人体验 | 在真实手机上操作，邀请外部创作者独立完成第一件作品 | 计划中 |
