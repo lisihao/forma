@@ -1,18 +1,18 @@
-[![Forma 赋形，3D Game is App。点击进入临海山谷的山海茶会](docs/visuals/forma-valley.webp)](https://lisihao.github.io/forma/habitat.html#world)
+[![Forma 赋形，3D Game is App。点击进入临海山谷的山海茶会](docs/visuals/forma-valley.webp)](https://lisihao.github.io/forma/habitat.html#island-beacon)
 
 # 造一个能运行的世界
 
-**Forma 赋形** 是一个 3D 空间应用开发框架原型。你可以让 AI 起草蓝图，自己改规则，再把整个世界装进一个 HTML 文件。朋友收到后，断网也能接着玩。
+**Forma 赋形** 是一个 3D 空间应用开发框架原型。你可以让 AI 起草蓝图，自己改规则，再把整个世界装进一个 HTML 文件。朋友收到后，断网也能改规则、换皮肤，再分享自己的版本。
 
-**[试玩茶席](https://lisihao.github.io/forma/habitat.html#world)**　[创作](#改一个世界)　[架构](#一把茶壶怎样成为应用的一部分)　[共建](#加入共建)　[路线图](#研发路线图)
+**[试玩茶席](https://lisihao.github.io/forma/habitat.html#island-beacon)**　[创作](#改一个世界)　[架构](#一把茶壶怎样成为应用的一部分)　[共建](#加入共建)　[路线图](#研发路线图)
 
 ## 从山谷飞到茶席
 
-[打开山海茶会](https://lisihao.github.io/forma/habitat.html#world)，选「茶席倒水」。切到「鸟瞰」，点露台回到桌前。**点一下壶，看看它会给哪只杯子倒茶。**
+[打开山海茶会](https://lisihao.github.io/forma/habitat.html#island-beacon)。切到「鸟瞰」，点露台回到桌前。**点一下壶，看看它会给哪只杯子倒茶。**
 
-[![茶席运行实拍。第三杯正在接茶，前两杯已满，后两杯还空着](docs/habitat/ecs-world/pour.webp)](https://lisihao.github.io/forma/habitat.html#world)
+[![茶席运行实拍。第三杯正在接茶，前两杯已满，后两杯还空着](docs/habitat/ecs-world/pour.webp)](https://lisihao.github.io/forma/habitat.html#island-beacon)
 
-前两杯满了，壶会跳过它们。你可以连续斟满五杯再一步撤销，也可以只倒一杯就导出 HTML。断网打开文件，再点茶壶，它会从第二杯接着倒。
+前两杯满了，壶会跳过它们。第五杯满时，航标灯亮起。撤销一次，第五杯变空，灯熄灭。也可以只倒一杯就导出 HTML，断网打开后从第二杯接着倒。
 
 **换个世界，试试另一种选择。** 在[平行未来互动剧场](https://lisihao.github.io/forma/habitat.html#tour)里，一边买下相机，一边退掉相机。随时接管，把左边的相机拖到右边。预算和天气跟着变，右边刚完成的待办依然保留。
 
@@ -34,6 +34,8 @@
 ## 改一个世界
 
 ### 直接在浏览器里改
+
+[让第二杯点亮一盏薄荷绿灯](docs/habitat/q2-remix.md)。从山海茶会导出带 World IR 的单文件，在浏览器里打开「改造世界」，把 `cup5_level >= 1` 改成 `cup2_level >= 1`，把灯色改成 `mint`。点「重编译并应用」，再导出发给朋友。
 
 打开[表格赋形](https://lisihao.github.io/forma/habitat.html#shape)，粘贴下面三行，确认「度量列」为 `amount`，把阈值设为 50，再进入空间。拿走「画框」这块木牌，总量从 90 降到 30，天平翻转，窗外放晴。
 
@@ -85,7 +87,7 @@ node tools/habitat.mjs serve my-space.json
 
 ## 加入共建
 
-**我们希望你能拿走别人做的物件，改出一个原作者没想到的应用。** 眼下最想验证的是一盏灯的第二种用途。它在咖啡馆提醒超支，到了山谷，能否让它在第五杯倒满时自动点亮？这是正在开发的 [Q1 跨世界复用](docs/BACKLOG.md)，欢迎带着自己的用例来试。
+**拿走别人做的物件，改出一个原作者没想到的应用。** [咖啡馆的预算航标灯](docs/habitat/asset-hub.md)在山谷里能读懂茶杯水位。你会让它响应什么？从[十分钟贡献指南](docs/contribute.md)挑一件小事，或把 [llms.txt](public/llms.txt) 交给你的 Coding Agent。
 
 | 你想做什么 | 从这里开始 |
 | --- | --- |
@@ -107,8 +109,8 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | 阶段 | 想让你亲手做到的事 | 进展 |
 | --- | --- | --- |
 | Q0 山海茶会 | 从鸟瞰落到茶席，斟茶、撤销、离线续倒 | [已上线](https://lisihao.github.io/forma/habitat.html#world) |
-| Q1 活体资产库 | 把咖啡馆的灯带进茶席，重新指定亮灯条件 | 开发中 |
-| Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | 计划中 |
+| Q1 活体资产库 | 把咖啡馆的灯带进茶席，重新指定亮灯条件 | [已合入主线](docs/habitat/asset-hub.md) |
+| Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | [断网实测](docs/habitat/q2-remix.md) |
 | Q3 我的项目之岛 | 让五只杯子分别跟踪五个项目，用真实模型完成现场创作 | 计划中 |
 | Q4 角色与材质 | 为同一件作品换角色、表面质感和场景风格 | 计划中 |
 | Q5 实录与真人体验 | 在真实手机上操作，邀请外部创作者独立完成第一件作品 | 计划中 |
@@ -126,9 +128,9 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | S3 持续创作 | [修改部件并保留规则](docs/habitat/ai-refine.md) | 记录真实模型处理陌生需求的全过程 |
 | S4 画质 | [烘焙光照](docs/habitat/phase2.md)、镜头和材质 | 共享角色与材质包 |
 | S5 交互 | [鸟瞰、漫游、斟茶](docs/habitat/ecs-world.md) | 让距离和遮挡影响更多决策 |
-| S6 分发 | 单文件 HTML 离线运行 | 实体手机持续体验 |
-| S7 共建 | [试玩站](https://lisihao.github.io/forma/)和[入门教程](docs/developer-quickstart.md) | 接收者能继续编辑源蓝图 |
-| S8 资产库 | 已能在同一世界复用几何 | 公共目录与跨世界重绑正在开发 |
+| S6 分发 | [单文件离线运行和二次导出](docs/habitat/q2-remix.md) | 实体手机持续体验 |
+| S7 共建 | [试玩站](https://lisihao.github.io/forma/)和[首次贡献指南](docs/contribute.md) | 陌生创作者实测 |
+| S8 资产库 | [公共目录、跨世界重绑与本地注册](docs/habitat/asset-hub.md) | 由社区贡献更多可复用物件 |
 | S9 原生应用 | 目前交付 Web 播放器 | 原生构建与硬件光追列入远期探索 |
 
 </details>
