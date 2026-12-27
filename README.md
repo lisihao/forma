@@ -145,8 +145,8 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | Q1 活体资产库 | 把咖啡馆的灯带进茶席，重新指定亮灯条件 | [已合入主线](docs/habitat/asset-hub.md) |
 | Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | [已合入主线](docs/habitat/q2-remix.md) |
 | Q3 我的项目之岛 | 用五只杯子跟踪项目，拆件改材质，体验真实模型创作的蓝染台 | [已合入主线](docs/habitat/project-island.md) |
-| Q3.5 可插拔物理与活体关节 | 开门暖杯、拉抽屉收纳，切换动力学并导出 URDF | [分支实测](docs/habitat/physics-articulation.md)，待合入 |
-| Q4 角色与材质 | 为同一件作品换角色、表面质感和场景风格 | 计划中 |
+| Q3.5 可插拔物理与活体关节 | 开门暖杯、拉抽屉收纳，切换动力学并导出 URDF | [已合入主线](docs/habitat/physics-articulation.md) |
+| Q4 绝美数字伴侣与照片级世界 | Q4A 绝美伴侣与空间陪伴 → Q4B 黄金草坡与体积云风暴 → Q4C 多通道照片级书房与 3DGS | 进行中（Q4A） |
 | Q5 实录与真人体验 | 在真实手机上操作，邀请外部创作者独立完成第一件作品 | 计划中 |
 
 [完整 Backlog 与 R1–R10 社区课题](docs/BACKLOG.md) · [S0–S9 技术进展](docs/architecture.md#技术进展) · [讨论与提案](https://github.com/lisihao/forma/issues)

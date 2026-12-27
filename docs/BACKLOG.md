@@ -48,34 +48,36 @@
 
 ---
 
-### 🔥 Q3.5 · 架构升级：可插拔物理引擎抽象（`PhysicsProvider`）与活体物件关节协议（S0 / S1 / S8 · 面向物理智能仿真可扩展）
+### ✅ Q3.5 · 架构升级：可插拔物理引擎抽象（`PhysicsProvider`）与活体物件关节协议（已完成并合入 `main` · [实测报告](habitat/physics-articulation.md)）
 
-**分支已实测，待合入。** [活体工坊实拍与复现步骤](habitat/physics-articulation.md)覆盖 L1、L2、关节门禁、撤销和断网重开。L2 用轻量约束动力学插件验证切换，Rapier 保留适配接口。L3 通过内存模拟端验证协议，外部仿真进程尚未接入。详见[三档契约](architecture.md#物件怎样接入不同的物理引擎)。
-
-> 架构硬要求（与 `AssetStoreProvider` 同级的核心扩展缝）：严守原型铁则，不在内核写死重型刚体物理引擎，而是锁死干净协议与三档可插拔驱动，使同一份 `World IR` 与 S8 活体资产既能在手机 Web 轻量运行，也能无缝向上扩展到物理智能 / 具身机器人仿真环境。
-
-- **S8 活体物件关节与物理元数据（`AssetArticulation`，对齐 URDF / OpenUSD Articulation 语义）**：声明式支持 `joints`（`revolute` 铰链旋转、`prismatic` 直线滑轨）、`colliders`（部件级简化碰撞体 AABB/OBB）、`slots`（内部容器槽位）及可选 `dynamics`（`mass` / `friction` / `restitution` / `damping`）；
-- **`PhysicsProvider` 三档可插拔驱动接口**：
-  - **L1 轻量默认（内置 · Web/手机 3D App）**：`Micro-ECS` 确定性运动学求解器（`setJoint` / `step` / 碰撞盒与槽位吸附、静止 0 rAF、一步撤销）；
-  - **L2 浏览器真物理（可选 S0 插件接口）**：面向 `physics-rapier`（Rapier3D WASM，确定性 + 休眠停帧）的按需挂载契约与可切换验证；
-  - **L3 重量级物理智能仿真桥接契约（远期外接 / S9）**：统一 `observe() / act() / step() / snapshot() / restore()` 与标准 **URDF** 导出/校验接口，面向 MuJoCo / NVIDIA PhysX / Isaac Sim / Genesis / Physika 零改蓝图挂载；
-- **直观可玩验收**：用多部件活体物件验证“点击/指令平滑开门（`revolute`）、拉抽屉（`prismatic`）、将物件放入内部槽位触发业务规则、切换物理驱动、一步撤销与离线重开”。
+- **三档可插拔驱动（`src/physics/` + S0 物理扩展口）**：L1 内置 `Micro-ECS` 确定性运动学、L2 独立 S0 约束动力学插件（惯性回弹/阻尼/重力落槽，界面无损热切 `L1 ↔ L2`；预留 Rapier WASM 适配位）、L3 JSON-RPC 外部仿真桥接契约与标准 **URDF XML** 导出器（9 连杆、8 关节、24 碰撞盒，通过 `xmllint` + `urdfdom` 官方 XSD 校验；详见[架构说明](architecture.md#物件怎样接入不同的物理引擎)）；
+- **活体工坊实测验收**：复古茶焙箱 `smart-oven@1`（105° 铰链门 + 门禁烤盘槽位 + 关门暖灯规则）与胡桃木账册柜 `archive-drawer@1`（0.260 m 滑轨抽屉收纳）全链路跑通，离线模板仅增 25 KB，静止 0 rAF / 0 GL 绘制，827/827 测试全绿。
 
 ---
 
-### 🟢 Q4 · 标志性视觉与交互标杆、高颜值角色工坊与 CC0 写实材质（S4 / S5 / S8）
-- **Q4.1 高颜值角色三件套全链路（升级为 2.5D + 真 3D 双路径运行时，彻底替换偏僵硬的默认小人）**：
-  - 上游姿势词典：[`pbvcity/figurecue-open-library`](https://github.com/pbvcity/figurecue-open-library)（CC BY 4.0，语义标签供 AI Agent 自查）；
-  - 中游原画与部件工厂：[`sleepy-zone/sleepy-character-lab`](https://github.com/sleepy-zone/sleepy-character-lab)（统一画风角色卡 + 原子部件库 + 标准正/侧/背四视图与 360° 序列图）；
-  - 下游双路径 S0 `ActorExtension` + S8 `kind: "actor"`：**路径 A `actor-turntable`**（2.5D/360° 随环视切角、1 Draw Call、手机 120fps，10 秒快换立绘管家/NPC）；**路径 B `actor-anime-code`**（吸收 [`andrewtdiz/anime-pilot`](https://github.com/andrewtdiz/anime-pilot) MIT 方法论：GLSL 数学大眼秒换瞳色与眨眼 + 赛璐璐双色阴影描边 + 发丝/衣摆轻弹簧 + 程序化步态，精简至 2–3 万面 / < 2.5 MB，改 `World IR` 几行参数即刻变身，并提供「四视图 → 离线造人 Skill → 上架 S8 资产库」创作者路径）。
-- **Q4.2 CC0 4K 真实扫描材质包（KTX2）+ WebGL2 `antiRepeat` + 4 行物理做旧着色器**：
-  - 从 [`IanCadle/synth-6k`](https://github.com/IanCadle/synth-6k) 整理的 34 套 CC0-1.0 清单挑 10–15 套极品（人字拼木、大理石、花砖、旧皮革、老粉墙、红砖、青苔石、熔岩等）压 KTX2 上架免费材质包；
-  - WebGL2 管线增加 4×4 `antiRepeat` 去重复平铺、`PerInstanceCustomData` 实例种子差异化，以及基于局部高度的 4 行物理成因做旧着色器（墙脚返潮 + 檐口水渍同步驱动 `BaseColor` 与 `Roughness`，0 KB 贴图增量）。
-- **Q4.3 室外 VeriStreet `/field/` 级 + 室内 Green Chair × 江南老家照片级双标杆（WebGL2 兜底 + WebGPU 渐进增强）**：
-  - **室外自然标杆**：程序化单叶草海 + 枯茎 + 少量高精度 WebP 野花实例化底座（< 1.5 MB），动态踏草压弯（Trample）、1.65 m 临界阻尼弹簧漫游、`Walk / Drone` 一键丝滑切换、实时太阳历法与大气雾滑杆、URL 机位分享，并引入 ECS 距离分级表现（`LOD → Data-Only`）；
-  - **室内照片级标杆**：升级 Cycles 烘焙为 **2–4 通道可混合光照图集**（日光 + 室内灯 + 业务告警/氛围灯，学 Green Chair Apartment，0 实时光追开销实现实时开关灯与业务变光）+ **Floor Plan 平面图导航 / Views 画廊 / Lighting 面板** + 轻量真实环境声景（雨声/风声/茶沸声）；
-  - **视觉校准铁律**：按 [`garycaogan/gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d)「真照片五条尺子」校准写实世界（影子发青只暗 0.7–1.8 档、旧痕有来路、自然叠压不摆样板间、半米近景有肌理、饱和度中位 15–23%），并在 S0 `LensExtension` 内置 `Cinema / Film / Natural` 胶片光学滤镜 + 透视台法线/AO/深度/线框检查模式；
-  - 同步补齐 Hyper3D 余下 3 项交互（空间包围盒占位、草稿↔精雕双档、点部件绑 ECS 动作）。
+### 🔥 Q4 · 绝美数字伴侣与照片级双世界标杆（拆分为 Q4A → Q4B → Q4C 三小棒，每棒独立出爆款 Demo）
+
+> **核心产品共识**：用户将在 Forma 创造的世界里使用、交互、生活、工作、娱乐，并与自己的数字伴侣朝夕相处。**「10 分绝美容颜」是第一生命线与核心愿景，绝不妥协**；在此之上叠加「懂空间、会指点、能协同解决问题」的活体灵魂，颜值与交互双拉满。
+
+#### 🔥 Q4A（进行中）· 绝美数字伴侣 × 空间陪伴交互（S0 / S4 / S8）
+- **彻底替换偏僵硬默认小人，落地两套轻量高颜值 S0 伴侣插件（手机 60fps、10 MB 离线 HTML 装得下）**：
+  - **`actor-anime-code`（绝美赛璐璐真 3D 伴侣，≤ 3 万面 / < 2.5 MB，吸收 [`andrewtdiz/anime-pilot`](https://github.com/andrewtdiz/anime-pilot) MIT 方法论）**：纯代码生成高颜值主角，内置 **GLSL 数学曲线动漫大眼（角膜高光滑移、自然眨眼、改十六进制色号秒换美瞳！）**、有色双色赛璐璐阴影与等宽描边、长发/衣摆轻弹簧物理与优雅步态、多套可切换伴侣外观预设（`World IR` 改几行参数秒换瞳色/发色/穿搭）；
+  - **`actor-turntable`（2.5D/360° 极速高颜值伴侣，1 Draw Call）**：兼容 [`sleepy-zone/sleepy-character-lab`](https://github.com/sleepy-zone/sleepy-character-lab) 角色卡/360° 序列与 [`pbvcity/figurecue-open-library`](https://github.com/pbvcity/figurecue-open-library)（CC BY 4.0）姿势语义标签，支持 10 秒快换精绘立绘伴侣与自定义图集；
+- **统一 S0 伴侣交互与表演接口（吸收 Lina 34 项实战经验，全角色通用）**：
+  - 对齐 **ARKit 52 核心表情标准**，实现 **情绪层（眉眼：开心/担忧/专注/惊讶）× 口型层（音频时钟/节奏驱动，未来可直挂 CPU 20ms 实时口型与 Kokoro/Whisper 语音）双层解耦**，动作平滑分层（躯干头部沉稳、手势利落），动作结束严格静止 `0 rAF`；
+  - 新增极窄可选表演指令（`targetId` + `look / point / speak`）：在《我的项目之岛》点红灯时伴侣自然低头看向对应项目杯、转头抬手指向并忧虑提醒，在《活体工坊》关门被拦时优雅指向门把手提醒；换任意伴侣外观（赛璐璐 3D / 360° / VRM / GNM）业务与表演零丢失。
+
+#### 🟢 Q4B（下一棒）· 室外 VeriStreet 黄金草坡 × 踏草压弯 × 无天空盒体积云/风暴闪电（S4 / S5）
+- **自然草海与微肌理**：程序化 GPU 单叶草海 + 枯茎 + 少量高精度 WebP 野花实例化底座（< 1.5 MB），远景平滑融入 [`IanCadle/synth-6k`](https://github.com/IanCadle/synth-6k) 整理的 CC0 4K 扫描地皮（KTX2 + 4×4 `antiRepeat` 去重复）与实例种子差异化，并引入 ECS 距离分级表现（`LOD → Data-Only`）；
+- **无天空盒程序化昼夜体积云与风暴闪电（吸收 [`georgevibing/raysynapse`](https://github.com/georgevibing/raysynapse) MIT 天空思路）**：0 MB 天空盒贴图，直连 Forma `weather` 业务法则——预算超支/项目告警时海湾乌云翻滚、电闪雷鸣；风险清零后拨云见日、15° 黄金落日洒满草海；
+- **游戏级漫游手感与开发者透视**：动态踏草压弯（Trample）、1.65 m 人眼高度临界阻尼弹簧漫游、`Walk / Drone` 一键丝滑切换、实时太阳历法滑杆、URL 机位分享、S0 `LensExtension`（`Cinema / Film / Natural` 胶片光学滤镜）与透视台法线/AO/深度/线框检查模式。
+
+#### 🟢 Q4C（再下一棒）· 照片级多通道书房 × CC0 4K & 4 行物理做旧 × Spark 3DGS 实景与 8 MB 真人美女管家（S4 / S5 / S8 / R11 提权合体）
+- **室内照片级标杆（Green Chair × [`garycaogan/gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) 合体）**：升级 Cycles 烘焙为 **2–4 通道可混合光照图集**（日光 + 室内灯 + 业务告警/氛围灯，学 Green Chair Apartment，0 实时光追实现实时开关灯与业务变光）+ **Floor Plan 平面图导航 / Views 画廊 / Lighting 面板** + 10–15 套 CC0 4K KTX2 材质 + 4 行物理成因做旧着色器（墙脚返潮 + 檐口水渍，0 KB 贴图增量）+ 轻量真实环境声景；按「真照片五条尺子」校准写实光影与低饱和度；
+- **Spark 3DGS 一鱼两吃（一次性引入 MIT `@sparkjsdev/spark`，原生兼容 `three 0.187` + WebGL 2）**：
+  - **`world-splat` + `importer-splat`**：支持单文件 `.spz/.sog/.rad` 及**混合场景包协议（背景 3DGS + 前景独立可移动 `.glb` 物件 + 位姿清单，上游无关通吃 HY-World 3 / Marble / 开源拆解器）**，搭配超轻 `< 300 KB` `world-depth-parallax`（15 KB 单目深度图 + 20 步 Ray Marching）窗外/实景纵深舞台；
+  - **`actor-splat-gnm`（7–9 MB 照片级 3DGS 真人美女管家）**：严格独立干净实现（绝不碰 AGPL 代码与无授权模型），基于 Spark `dyno` GPU 变形（MIT）+ Google GNM Head v4（Apache-2.0）+ `open-annie` 手势（CC0）+ 手机预算红线 **≤ 25 万高斯点**，打造照片级东方美女数字伴侣；
+- 同步补齐 Hyper3D 余下 3 项交互（空间包围盒占位、极速草稿↔精雕双档、点部件绑 ECS/关节动作）。
 
 ---
 
@@ -93,11 +95,11 @@
 | **R1** | [`OpenCities`](https://github.com/william-wei-zhu/opencities)（MIT + ODbL）联邦城市源 + VeriStreet `/concepts/` 开放地理数据程序化编译 | S5 / S8 | OSM/Overture/开放 DEM 高程 → 资产库程序化装配 → 叠加 Micro-ECS 与平行未来对比（保留 ODbL 署名；WebGPU 4×MSAA/Governor 作高配渐进增强） |
 | **R2** | `Sculta +` [`Physika`](https://github.com/voyager-so/physika)（MIT/Apache-2.0，外部 `uvx`）编译期刚体/破碎动画 `.glb` | S3 / S5 / S8 | 出现明确物理破坏/堆叠动效需求时按需接入，运行期 0 物理算力 |
 | **R3** | [`synth-6k`](https://github.com/IanCadle/synth-6k)（MIT）`.s6k` 神经材质 WebGPU 插件（50+ 现成预设、用户上传与开发者训练上架） | S4 / S8 | WebGPU 路径与 Apple Silicon / 移动端兼容成熟后接入 |
-| **R4** | [`ThreeRT`](https://github.com/meshy-dev/ThreeRT)（MIT）9.9 MB 跨端原生 App 出口 + Three.js r188 Meshlet & 硬件 Ray Queries | S6 / S9 | Web 主线验证价值后启动 v2 原生出口（免离线烘焙实时 GI/反射），或由图形专家认领 |
+| **R4** | [`ThreeRT`](https://github.com/meshy-dev/ThreeRT)（MIT）9.9 MB 跨端原生 App 出口 + Three.js r188 Meshlet & 硬件 Ray Queries（附 [`RaySynapse`](https://github.com/georgevibing/raysynapse) MIT D3D12/WebGPU 渲染器参考） | S6 / S9 | Web 主线验证价值后启动 v2 原生出口（免离线烘焙实时 GI/反射），或由图形专家认领 |
 | **R5** | [`mote`](mote.md) 密度场/3DGS 宏观星球插件 + 代码程序化 GPU 实例化植被生态（树叶/草/花/竹林） | S4 / S5 | 高配桌面大尺度开放世界需求与社区共建 |
 | **R6** | [`PixRenderer`](https://github.com/Enderfga/PixRenderer)（Apache-2.0）云端 Colab / 本地 GPU 神经渲染出口（Seedance / Gemini 文生图首帧 → 4K 成片 & `Neural Lens`） | S4 / S7 / S9 | 有确定性交互世界与云端/本地 24GB+ CUDA GPU 时接入 |
 | **R7** | [`ftlc`](https://github.com/rysana-os/ftlc)（MIT）AI 现场编 C23/C++23 → 毫秒级 `.wasm` 高性能算子 | S0 / S3 | 现有 TS / Rust WASM 行为系统遇到高性能自定义算子瓶颈时接入 |
 | **R8** | 真实图片、视频与现实空间 3D 重建适配器（含 [`gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) MIT `video-to-scene/`、可选外部 `MeshGeneratorProvider`：Hyper3D / fal.ai / 开源 Hunyuan3D / TRELLIS） | S2 / S4 / S8 | 通用 World IR 与资产绑定接口稳定后扩展，一次入库永久复用，核心不绑死闭源 |
 | **R9** | 独立专业资产商城（CDN / 鉴权 / 创作者分成） | S7 / S8 | 通过 Q1 `AssetStoreProvider` 协议无缝切换，待社区持续产资产后启动 |
 | **R10** | 高级空间关系求解（距离/优先级/遮挡/可达性/有限资源转移） | S1 / S2 / S5 | 从具体业务场景提炼通用空间约束与决策原语 |
-| **R11** | [`@sparkjsdev/spark`](https://github.com/sparkjsdev/spark)（MIT）3DGS 混合世界插件（`world-splat` + `importer-splat` + S8 `.spz/.sog/.rad` 资产支持） | S4 / S5 / S8 | 原生兼容 Forma 当前 `three 0.187.0` + WebGL2 98%+ 设备；支持手机实扫真实房间或世界模型 `.spz` 与活体 Mesh 同场深度遮挡、透明代理放置面与静止停帧（阶段复盘时可提权提前实施） |
+| **R11** | [`@sparkjsdev/spark`](https://github.com/sparkjsdev/spark)（MIT）3DGS 混合世界插件（`world-splat` + `importer-splat` 混合场景包协议 + `actor-splat-gnm` 8 MB 真人管家 + `world-depth-parallax` 超轻视差） | S4 / S5 / S8 | **已提权并入 Q4C 合体落地**：原生兼容 `three 0.187.0` + WebGL 2；通吃手机实扫、HY-World 3 / Marble 混合场景包（背景 3DGS + 前景独立 `.glb` 活体物件）与 7–9 MB 照片级 3DGS 东方美女管家 |
