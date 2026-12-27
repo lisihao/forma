@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { assetUri, restoreModels, separateModels } from '../assets-hub/uri'
+import { parseWorldIR, worldIRSchema, type WorldIR } from '../world-ir/ir'
 import { planTransfer } from './interaction'
 import { compileExpression } from '../engine/expression'
 import { environmentCondition } from '../spatial/environment'
@@ -311,26 +312,45 @@ export class FutureBranchController {
 const envelope = z.strictObject({
   format: z.literal('forma.habitat/1'),
   models: z.record(assetUri, z.string().startsWith('v1.').max(1_500_000)).optional(),
+  worldIR: worldIRSchema.optional(),
   app: z.unknown(),
   skin,
 })
-export function saveHabitat(session: StudioSession, world: WorldSkinId) {
+export function saveHabitat(
+  session: StudioSession,
+  world: WorldSkinId,
+  options: { worldIR?: WorldIR; stripBusiness?: boolean } = {},
+) {
   const id = skin.parse(world)
   if (session.status !== 'idle') throw Error('请先采纳或取消草案')
-  readHabitat(session.current)
+  const { spec } = readHabitat(session.current)
+  const worldIR = options.worldIR && parseWorldIR(options.worldIR)
+  if (options.stripBusiness) {
+    // Compile a new archive. The old script, operation log and ledger-linked
+    // portals can identify individual rows even if the table itself is empty.
+    spec.ledger = []
+    spec.tasks = []
+    spec.portals = []
+    session = new StudioSession(habitatProject(spec))
+    if (worldIR) {
+      worldIR.domain.ledger = []
+      worldIR.domain.tasks = []
+    }
+  }
   const app = session.save()
   const models = separateModels(app.project.kind === 'script' && app.project.plan.habitat)
   return {
     format: 'forma.habitat/1' as const,
     app,
     skin: id,
+    ...(worldIR ? { worldIR } : {}),
     ...(Object.keys(models).length ? { models } : {}),
   }
 }
 export function openHabitat(input: unknown) {
   assertPlainData(input)
   if (input && typeof input === 'object' && 'format' in input) {
-    const { app, skin, models } = envelope.parse(structuredClone(input))
+    const { app, skin, models, worldIR } = envelope.parse(structuredClone(input))
     if (models) {
       const archived = z
         .object({ project: z.object({ plan: z.object({ habitat: z.unknown() }) }) })
@@ -338,9 +358,11 @@ export function openHabitat(input: unknown) {
       restoreModels(archived.project.plan.habitat, models)
     }
     const session = StudioSession.reopen(app)
-    readHabitat(session.current)
-    return { session, skin }
+    const { spec } = readHabitat(session.current)
+    if (worldIR && (worldIR.world.id ?? 'forma-world') !== spec.meta.id)
+      throw Error('源蓝图与当前世界的标识不匹配')
+    return { session, skin, worldIR }
   }
   const spec = parseHabitat(input)
-  return { session: new StudioSession(habitatProject(spec)), skin: spec.meta.skin }
+  return { session: new StudioSession(habitatProject(spec)), skin: spec.meta.skin, worldIR: undefined }
 }

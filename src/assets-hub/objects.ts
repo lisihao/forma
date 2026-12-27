@@ -9,20 +9,26 @@ import { assetEntry, type AssetEntry, type AssetHub } from './store'
 
 export type LoadedAsset = { entry: AssetEntry; model?: Review }
 
+export async function inspectAsset(
+  entry: AssetEntry,
+  inspect: (design: string) => Promise<Review> = createLibrary().inspect,
+): Promise<LoadedAsset> {
+  const widget = entry.widget
+  if (!widget) return { entry }
+  if (widget.type === 'desk-items' || !plugins.widgets.get(widget.type))
+    throw Error('请选择已启用的桌上资产 · ' + entry.uri)
+  if (widget.type !== 'forge') return { entry }
+  const design = forgeWidget.shape.design.unwrap().parse(widget.config?.design)
+  if (!design.startsWith('v1.')) return { entry }
+  return { entry, model: await inspect(design) }
+}
+
 /** Cache only for this assembly. Resolving five cups inspects one verified model. */
 export function assetLoader(hub: AssetHub) {
   const library = createLibrary()
   const loaded = new Map<string, Promise<LoadedAsset>>()
   async function load(uri: string): Promise<LoadedAsset> {
-    const entry = await hub.fetch(uri)
-    const widget = entry.widget
-    if (!widget) return { entry }
-    if (widget.type === 'desk-items' || !plugins.widgets.get(widget.type))
-      throw Error('请选择已启用的桌上资产 · ' + uri)
-    if (widget.type !== 'forge') return { entry }
-    const design = forgeWidget.shape.design.unwrap().parse(widget.config?.design)
-    if (!design.startsWith('v1.')) return { entry }
-    return { entry, model: await library.inspect(design) }
+    return inspectAsset(await hub.fetch(uri), library.inspect)
   }
   return (uri: string) => {
     if (!loaded.has(uri)) {
@@ -99,7 +105,7 @@ export function objectEcs(spec: HabitatSpec, id: string) {
   return interactionDeclaration.parse({ ...ecs, ...(slots.length ? { slots } : {}) })
 }
 
-export function localEntry(spec: HabitatSpec, id: string, original?: AssetEntry) {
+export function localEntry(spec: HabitatSpec, id: string, original?: AssetEntry, uri?: string) {
   const w = spec.widgets?.find((w) => w.id === id)
   if (!w) throw Error('找不到要注册的物件')
   const widget = plugins.widgets.get(w.type)
@@ -117,7 +123,7 @@ export function localEntry(spec: HabitatSpec, id: string, original?: AssetEntry)
   const name = w.title ?? forge?.app?.title ?? widget.title
   const trigger = rule ? forgeProposal.shape.rule.parse(rule) : undefined
   return assetEntry.parse({
-    uri: 'asset://local/' + id + '-' + crypto.randomUUID().slice(0, 8) + '@1',
+    uri: uri ?? 'asset://local/' + id + '-' + crypto.randomUUID().slice(0, 8) + '@1',
     type: original?.type ?? 'object',
     title: { zh: name, en: original?.title.en ?? name },
     description: {
@@ -128,7 +134,7 @@ export function localEntry(spec: HabitatSpec, id: string, original?: AssetEntry)
     size: original?.size,
     preview: original?.preview,
     license: original?.license ?? '本地作品，公开前请确认许可',
-    attribution: original?.attribution ?? '本地创作者',
+    attribution: original?.attribution ?? (w.asset ? '来源未随作品提供 · ' + w.asset : '本地创作者'),
     capabilities: {
       states: [
         ...Object.keys(widget.bindings ?? {}),
@@ -147,7 +153,7 @@ export function localEntry(spec: HabitatSpec, id: string, original?: AssetEntry)
       rule: trigger,
     },
     widget: { type: w.type, config },
-    materials: forge?.app?.materials,
+    materials: forge?.app?.materials ?? original?.materials,
     ecs,
   })
 }

@@ -225,7 +225,8 @@ async function play(p) {
 async function save(p, path) {
   await p.waitForSelector('#estimate[data-bytes]', { state: 'attached' })
   const estimate = Number(await p.getAttribute('#estimate', 'data-bytes'))
-  const [download] = await Promise.all([p.waitForEvent('download'), p.click('#export')])
+  await p.click('#export')
+  const [download] = await Promise.all([p.waitForEvent('download'), p.click('#share-download')])
   await download.saveAs(path)
   const bytes = await readFile(path)
   assert.equal(bytes.length, estimate)

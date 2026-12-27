@@ -95,6 +95,17 @@ const catalogRow = assetEntry.safeExtend({
     .strictObject({ file: z.enum(['cafe-models', 'tea-models']), index: z.int().nonnegative() })
     .optional(),
 })
+/** Metadata embedded in portable players; geometry remains in the world. */
+export function embeddedAsset(uri: string): AssetEntry | undefined {
+  if (typeof document === 'undefined') return
+  const source = document.getElementById('forma-asset-catalog')?.textContent
+  if (!source) return
+  const rows = z.array(catalogRow).parse(JSON.parse(source))
+  const row = rows.find((entry) => entry.uri === assetUri.parse(uri))
+  if (!row) return
+  const { model: _model, ...entry } = row
+  return assetEntry.parse(entry)
+}
 export function githubStore(
   read: ReadCatalog = (path) => readJSON(siteResource(path)),
 ): AssetStoreProvider {

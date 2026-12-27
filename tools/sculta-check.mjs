@@ -296,6 +296,7 @@ async function lifetime(p) {
   return { cycles: rounds + 1, stableAfterWarmup: true, samples }
 }
 async function download(p, name) {
+  await p.click('#export')
   const [d] = await Promise.all([
     Promise.race([
       p.waitForEvent('download'),
@@ -303,7 +304,7 @@ async function download(p, name) {
         throw Error(await banner.innerText())
       }),
     ]),
-    p.click('#export'),
+    p.click('#share-download'),
   ])
   await d.saveAs(path(name))
   return readFile(path(name))

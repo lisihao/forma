@@ -324,7 +324,8 @@ async function orbit(p) {
   return { frames: after.frames - before.frames, shadowUpdates: after.shadows - before.shadows }
 }
 async function download(p, name) {
-  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#export')])
+  await p.click('#export')
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#share-download')])
   await d.saveAs(path(name))
   const html = await readFile(path(name))
   const envelope = JSON.parse(html.toString().match(/id="portable">([^<]*)</)[1])

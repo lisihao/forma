@@ -1,12 +1,32 @@
-import { ArrowRight, Check, Download, Maximize2, Timer, WandSparkles } from 'lucide'
+import { ArrowRight, Check, Copy, Download, Maximize2, Timer, WandSparkles } from 'lucide'
 import cafe from '../../examples/habitat/midnight-cafe.world.json'
 import island from '../../examples/habitat/island-beacon.world.json'
 import { readBounded } from '../../plugins/forge-sculta/artifact'
 import { hasLocalBackend } from '../site-url'
 import { plugins } from '../plugins/catalog'
-import { btn, button, byId, close, download, el, icon, message, sheet } from '../studio/controls'
+import {
+  btn,
+  button,
+  byId,
+  close,
+  download,
+  el,
+  feedback,
+  icon,
+  message,
+  sheet,
+} from '../studio/controls'
 import type { StudioSession } from '../composer/studio'
-import { assembleAssets, modelBill, reviewWorld, type ModelBill, type WorldResult } from './compiler'
+import { readHabitat } from '../composer/habitat'
+import { readWorldEdit } from './source'
+import {
+  assembleAssets,
+  recompileWorld,
+  modelBill,
+  reviewWorld,
+  type ModelBill,
+  type WorldResult,
+} from './compiler'
 import { parseWorldIR, type WorldIR } from './ir'
 import { field, providerFields } from './providers'
 
@@ -20,18 +40,45 @@ const tea = {
 }
 
 function formatIR(ir: WorldIR) {
-  if (!ir.objects.every((o) => o.kind === 'asset')) return JSON.stringify(ir, null, 2)
-  const lines = (items: unknown[]) => items.map((v) => '    ' + JSON.stringify(v)).join(',\n')
+  if (matchMedia('(max-width: 640px)').matches || !ir.objects.every((o) => o.kind === 'asset'))
+    return JSON.stringify(ir, null, 2)
+  // Keep repeated references on one line, with conditions and messages
+  // together on their own lines instead of wrapping in the middle of a metric.
+  const fields = (value: object) =>
+    Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => JSON.stringify(k) + ': ' + JSON.stringify(v))
+      .join(', ')
+  const { character, ...world } = ir.world
+  const lines = ir.objects.map(({ rule, ...ref }) => {
+    const head = '    { ' + fields(ref)
+    if (!rule) return head + ' }'
+    const { actions, color, message, ...condition } = rule
+    return (
+      head +
+      ',\n      "rule": { ' +
+      fields(condition) +
+      ',\n        ' +
+      fields({ actions, color, message }) +
+      ' } }'
+    )
+  })
   return [
     '{',
     '  "version": "' + ir.version + '",',
-    '  "world": ' + JSON.stringify(ir.world) + ',',
-    '  "domain": ' + JSON.stringify(ir.domain) + ',',
+    '  "world": { ' + fields(world) + ',',
+    '    "character": { ' + fields(character) + ' } },',
+    '  "domain": { ' + fields(ir.domain) + ' },',
     '  "laws": [',
-    lines(ir.laws),
+    ir.laws
+      .map(
+        ({ metric, op, threshold, ...law }) =>
+          '    { ' + fields(law) + ',\n      ' + fields({ metric, op, threshold }) + ' }',
+      )
+      .join(',\n'),
     '  ],',
     '  "objects": [',
-    lines(ir.objects),
+    lines.join(',\n'),
     '  ]',
     '}',
   ].join('\n')
@@ -148,18 +195,12 @@ export function openWorldPanel(
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   const owner = current(),
     revision = owner.revision
-  if (document.getElementById('portable') || location.protocol === 'file:') {
-    sheet(
-      '一句话建世界',
-      el('p', '离线作品可直接操作。要编译新蓝图，请在 Forma 里打开。'),
-      button('下载海岛航标蓝图', () => download('island-beacon.world', island), Download),
-      button('下载咖啡馆蓝图', () => download('midnight-cafe.world', cafe), Download),
-    )
-    return
-  }
+  const portable = !!document.getElementById('portable') || location.protocol === 'file:'
+  const source = initial ?? (!local && !portable ? parseWorldIR(island) : undefined)
   const lifetime = new AbortController(),
     { signal } = lifetime
   const root = el('div', undefined, 'world-builder')
+  root.classList.toggle('world-remix', !local)
   const left = el('div', undefined, 'world-compose')
   const fields = local ? providerFields(signal, render) : undefined
   const prompt = el('textarea'),
@@ -217,8 +258,7 @@ export function openWorldPanel(
     prompt.placeholder = '写下想要的空间、物件和联动规则'
     prompt.focus()
   })
-  if (local) actions.append(generate, demo)
-  actions.append(fresh)
+  if (local) actions.append(generate, demo, fresh)
   const receipt = el('section')
   receipt.id = 'world-receipt'
   const note = el('span', undefined, 'world-hint')
@@ -229,7 +269,8 @@ export function openWorldPanel(
   if (fields) left.append(input)
   left.append(examples)
   if (fields) left.append(fields.root)
-  left.append(actions, note, status, receipt)
+  if (local) left.append(actions)
+  left.append(note, status, receipt)
   const blueprint = el('details', undefined, 'world-blueprint')
   const title = el('summary', 'World IR 蓝图')
   code.id = 'world-ir'
@@ -237,9 +278,40 @@ export function openWorldPanel(
   code.wrap = 'soft'
   code.setAttribute('aria-label', 'World IR 蓝图 JSON')
   code.placeholder = '在这里粘贴 forma.world.v1 JSON，或先生成一座世界。'
-  const compile = button('重编译世界', () => run('compile'))
+  const compile = button(
+    local ? '重编译世界' : '重编译并应用',
+    () => run('compile'),
+    undefined,
+    local ? undefined : 'primary',
+  )
   compile.id = 'world-compile'
-  const save = button('下载', () => download('forma.world', readIR()), Download)
+  const save = button(
+    '下载蓝图',
+    () => {
+      const ir = readIR()
+      download(ir.world.title + '.world', ir)
+    },
+    Download,
+  )
+  save.id = 'world-download'
+  const copy = button(
+    '复制蓝图',
+    async () => {
+      const text = formatIR(readIR())
+      try {
+        await navigator.clipboard.writeText(text)
+        if (valid()) status.textContent = '已复制 World IR 蓝图。'
+      } catch {
+        if (!valid()) return
+        code.value = text
+        code.focus()
+        code.select()
+        status.textContent = '浏览器未允许复制，已选中蓝图。请手动复制。'
+      }
+    },
+    Copy,
+  )
+  copy.id = 'world-copy'
   const operations = el('div', undefined, 'world-actions')
   const expand = button(
     '展开蓝图',
@@ -251,7 +323,7 @@ export function openWorldPanel(
     Maximize2,
   )
   expand.id = 'world-expand'
-  operations.append(compile, save, expand, el('span', '0 Token'))
+  operations.append(copy, save, expand, el('span', '0 Token'), compile)
   blueprint.append(title, code, operations)
   const approve = button(
     '进入这座世界',
@@ -270,10 +342,8 @@ export function openWorldPanel(
   root.append(left, blueprint, footer)
   let state: State = { phase: 'edit' }
   let revise = !!initial
-  if (initial) {
-    code.value = formatIR(initial)
-    blueprint.open = true
-  }
+  if (source) code.value = formatIR(source)
+  blueprint.open = !local || !!initial
   const valid = () =>
     !signal.aborted &&
     dialog.open &&
@@ -283,7 +353,7 @@ export function openWorldPanel(
     owner.revision === revision
   function readIR() {
     try {
-      return parseWorldIR(JSON.parse(code.value))
+      return readWorldEdit(code.value, revise ? initial : source)
     } catch (e) {
       if (e instanceof SyntaxError) throw Error('请检查蓝图 JSON 语法。' + e.message)
       throw e
@@ -302,12 +372,18 @@ export function openWorldPanel(
     prompt.readOnly = code.readOnly = running
     if (fields) fields.root.inert = running
     examples.inert = running
-    compile.disabled = save.disabled = running || !editing
+    compile.disabled = copy.disabled = save.disabled = running || !editing
     fresh.disabled = demo.disabled = running
     fresh.hidden = !editing
-    demo.hidden = examples.hidden = editing
+    demo.hidden = editing
+    examples.hidden = local ? editing : !!initial || portable
     note.textContent = !local
-      ? '可直接编译资产蓝图。使用本机服务可生成新造物。'
+      ? (initial
+          ? (portable ? '离线作品。' : '') + '直接改标题、皮肤或物件规则，应用后可撤销。'
+          : portable
+            ? '此作品未附源蓝图，可粘贴使用已有物件的蓝图。'
+            : '从山海茶会示例开始，或粘贴自己的蓝图。') +
+        '调用 AI 模型或编译全新几何源码需本机运行 npm run dev。'
       : editing
         ? '追问会把当前蓝图发给所选模型。仅改 JSON 可直接重编译。'
         : '生成会请求所选模型。茶席倒水与直接编译示例均消耗 0 Token。'
@@ -360,10 +436,24 @@ export function openWorldPanel(
       const images = new Map<string, string>()
       const thumbnail = (id: string, png: string) => images.set(id, png)
       const result =
-        route === 'compile' && currentIR && !currentIR.objects.some((o) => o.kind === 'sculta')
-          ? await assembleAssets(currentIR, undefined, thumbnail)
-          : await remote(route, currentIR, thumbnail)
-      if (!valid()) throw Error('空间已更新，请重新打开创世面板。')
+        !local && currentIR && route === 'compile'
+          ? await recompileWorld(currentIR, readHabitat(owner.current).spec)
+          : route === 'compile' && currentIR && !currentIR.objects.some((o) => o.kind === 'sculta')
+            ? await assembleAssets(currentIR, undefined, thumbnail)
+            : await remote(route, currentIR, thumbnail)
+      if (!valid()) throw Error('空间已更新，请重新打开蓝图。')
+      if (!local) {
+        enter(result, revise)
+        close()
+        feedback(
+          '已应用「' +
+            result.spec.meta.title +
+            '」　' +
+            ms(result.receipt.elapsedMs) +
+            '，0 Token。可撤销或导出。',
+        )
+        return
+      }
       code.value = formatIR(result.ir)
       code.scrollTop = code.scrollLeft = 0
       blueprint.open = true
@@ -389,8 +479,8 @@ export function openWorldPanel(
     },
     { once: true },
   )
-  sheet('一句话建世界', root)
+  sheet(initial || portable ? '改造世界' : '一句话建世界', root)
   render()
   if (local) prompt.focus()
-  else ceremony.focus()
+  else if (!matchMedia('(pointer: coarse)').matches) code.focus({ preventScroll: true })
 }

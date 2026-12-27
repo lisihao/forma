@@ -69,6 +69,17 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
   const sizeTag = resourceSize
     ? '<meta name="forma-resource-bytes" content="' + resourceSize + '">'
     : ''
+  // Only the small public descriptors travel with the player. Geometry stays
+  // in the deduplicated application archive, never a second model library.
+  const catalog =
+    surface === 'habitat'
+      ? '<script type="application/json" id="forma-asset-catalog">' +
+        JSON.stringify(JSON.parse(readFileSync('public/assets/hub/catalog.json', 'utf8'))).replaceAll(
+          '<',
+          '\\u003c',
+        ) +
+        '</script>\n'
+      : ''
   const template = readFileSync(surface + '.html', 'utf8')
     .replace(
       /<meta\s+charset="utf-8"\s*\/?>/i,
@@ -84,6 +95,7 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
     .replace(
       /<script type="module"[^>]*><\/script>/,
       () =>
+        catalog +
         '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="forma-world-resources">null</script>\n<script type="application/json" id="credits">' +
         notice +
         '</script>\n<script type="module">' +

@@ -257,7 +257,7 @@
 .world-expanded #world-ir {
   height: 61dvh;
   flex: auto;
-  padding: 22px;
+  padding: 24px;
   font-size: 14px;
   line-height: 1.7;
 }
@@ -267,4 +267,64 @@
 }
 .world-blueprint #world-expand {
   margin-left: auto;
+}
+
+/* Static and single-file builds devote the sheet to the editable source. */
+#sheet:has(.world-remix.has-ir) {
+  width: min(94%, 1120px);
+  box-shadow: none;
+}
+#sheet:has(.world-remix.world-expanded) {
+  width: min(96%, 1300px);
+}
+.world-builder.world-remix {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.world-remix .world-compose {
+  gap: 8px;
+}
+.world-remix .world-examples {
+  margin-bottom: 8px;
+}
+.world-remix #world-ir {
+  flex: auto;
+  min-height: 240px;
+  height: 57dvh;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.world-remix.world-expanded #world-ir {
+  height: 64dvh;
+}
+.world-remix #world-expand {
+  margin: 0 auto 0 0;
+}
+.world-remix #world-compile {
+  min-height: 44px;
+}
+.world-remix .world-hint {
+  font-size: 14px;
+}
+@media (max-width: 800px) {
+  .world-remix #world-ir {
+    min-height: 164px;
+    height: 43dvh;
+    padding: 12px;
+  }
+  .world-remix .world-actions button {
+    padding-inline: 8px;
+  }
+  .world-remix #world-expand {
+    display: none;
+  }
+  .world-remix #world-copy {
+    margin-right: auto;
+  }
+  .world-remix #world-compile {
+    flex: 1;
+  }
+  .world-remix .world-actions span {
+    margin-inline: 8px;
+  }
 }
