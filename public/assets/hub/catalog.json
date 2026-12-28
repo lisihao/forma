@@ -1534,5 +1534,274 @@
         "damping": 0.5
       }
     }
+  },
+  {
+    "uri": "asset://forma/mist-teapot@2",
+    "type": "object",
+    "title": {
+      "zh": "山岚手执壶",
+      "en": "Mist Teapot · Compact"
+    },
+    "description": {
+      "zh": "黑瓷描金小壶，短把适合单手提壶斟茶。",
+      "en": "A compact black porcelain pot with a short loop for one-handed pouring."
+    },
+    "tags": [
+      "tea",
+      "porcelain",
+      "pour",
+      "ceremony",
+      "山岚茶壶",
+      "倒水",
+      "斟茶"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "size": [
+      0.23973376,
+      0.112,
+      0.13
+    ],
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom"
+      ],
+      "actions": [
+        "turn",
+        "glow",
+        "pour"
+      ],
+      "click": "glow",
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      }
+    },
+    "widget": {
+      "type": "forge"
+    },
+    "materials": [
+      {
+        "part": "body",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "foot",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "collar",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      },
+      {
+        "part": "lid",
+        "matter": "porcelain",
+        "tint": "ivory"
+      },
+      {
+        "part": "knob",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "spout",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "handle",
+        "matter": "oak",
+        "tint": "ebony"
+      }
+    ],
+    "ecs": {
+      "transfer": {
+        "mode": "pour",
+        "targetTag": "cup",
+        "amount": 1,
+        "tiltAngle": 42,
+        "streamColor": "#b96e22",
+        "durationMs": 2600,
+        "spout": [
+          0.11763312,
+          0.089,
+          0
+        ]
+      },
+      "size": 0.23973376
+    },
+    "articulation": {
+      "anchors": [
+        {
+          "id": "loop",
+          "kind": "handle",
+          "part": "handle",
+          "position": [
+            -0.11186688,
+            0.051,
+            0
+          ],
+          "normal": [
+            -1,
+            0,
+            0
+          ],
+          "approach": [
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "spout",
+          "kind": "spout",
+          "part": "spout",
+          "position": [
+            0.11763312,
+            0.089,
+            0
+          ],
+          "normal": [
+            0.913812,
+            0.406138,
+            0
+          ],
+          "approach": [
+            0,
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    "model": {
+      "file": "tea-models",
+      "index": 2
+    }
+  },
+  {
+    "uri": "asset://forma/porcelain-cup@2",
+    "type": "object",
+    "title": {
+      "zh": "白瓷小盏",
+      "en": "Porcelain Tasting Cup"
+    },
+    "description": {
+      "zh": "与手执壶配套的金边白瓷小盏。",
+      "en": "A small gilt-rimmed cup for the compact teapot."
+    },
+    "tags": [
+      "tea",
+      "porcelain",
+      "cup",
+      "ceremony",
+      "茶杯",
+      "饮茶"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "size": [
+      0.104,
+      0.04457143,
+      0.104
+    ],
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom",
+        "level"
+      ],
+      "actions": [
+        "turn",
+        "glow"
+      ],
+      "click": "glow",
+      "rule": {
+        "metric": "pending",
+        "op": ">",
+        "threshold": 0,
+        "when": "pending > 0",
+        "actions": [
+          "glow"
+        ],
+        "color": "amber",
+        "message": "一盏清茶，静待知音。"
+      }
+    },
+    "widget": {
+      "type": "forge"
+    },
+    "materials": [
+      {
+        "part": "body",
+        "matter": "porcelain",
+        "tint": "ivory"
+      },
+      {
+        "part": "foot",
+        "matter": "porcelain",
+        "tint": "ebony"
+      },
+      {
+        "part": "rim",
+        "matter": "brushed_steel",
+        "tint": "brass"
+      }
+    ],
+    "ecs": {
+      "size": 0.104,
+      "tags": [
+        "cup"
+      ],
+      "container": {
+        "level": 0,
+        "capacity": 1,
+        "color": "#bd7428",
+        "radius": 0.04802353,
+        "baseRadius": 0.0265304,
+        "base": 0.00849007,
+        "rim": 0.03926551
+      }
+    },
+    "articulation": {
+      "anchors": [
+        {
+          "id": "rim",
+          "kind": "carry",
+          "part": "rim",
+          "position": [
+            -0.04368,
+            0.04457318,
+            0.02520471
+          ],
+          "normal": [
+            -0.866,
+            0,
+            0.5
+          ],
+          "approach": [
+            0,
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    "model": {
+      "file": "tea-models",
+      "index": 1
+    },
+    "preview": "porcelain-cup"
   }
 ]

@@ -172,6 +172,7 @@ test('companion hot switches preserve the workspace and release graphics resourc
       assert.equal(snapshot.lost, 0, `${id}: WebGL context lost`)
       assert.equal(snapshot.contextLost, false, `${id}: scene context lost`)
       assert.equal(snapshot.glError, 0, `${id} cycle ${cycle + 1}: WebGL error ${errors.join(' ')}`)
+      assert.equal(Object.keys(snapshot.live).length, 10)
       assert.ok(Object.values(snapshot.live).every((count) => count >= 0))
       if (id === 'turntable') {
         assert.equal(snapshot.metrics.drawCalls, 1, 'turntable preview draw calls')

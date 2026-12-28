@@ -1,267 +1,312 @@
 import * as THREE from 'three'
 import { easeIn, expressionAt } from '../../src/plugins/actor-expression'
 import { activePerformance, targetAngles } from '../../src/plugins/actor-pose'
-import { solveGrip, validGrip } from '../../src/plugins/arm-ik'
-import type { ActorPerformance } from '../../src/plugins/types'
-import type { Joint, Point } from './form'
-import type { Rig } from './tailor'
-import type { brushes } from './silk'
+import { gripStep, twoBonePoints, validGrip } from '../../src/plugins/arm-ik'
+import type { ActorGrip, ActorPerformance } from '../../src/plugins/types'
+import { createHand } from './hand'
+import { Knees } from './knees'
+import { pilotSprings } from './springs'
 
-const V = THREE.Vector3
-const Q = THREE.Quaternion
-const rest = (p: Point) => new V(...p)
-
-// Wrist-local contact centres (cm) and closed joint angles (radians), fitted
-// against the skinned digits. A curved loop needs room for the outer fingers.
-// The cup is pinched between the outer thumb and fingers inside its rim.
-const holds = {
-  bar: {
-    center: new V(2.63, -5.62, 0.9),
-    thumb: [0.44, 1.22, 0.68],
-    index: [1.13, 1.37],
-    fingers: [0.971, 1.387],
-  },
-  loop: {
-    center: new V(2.8, -5.62, 0.5),
-    thumb: [0.467, 1.23, 0.713],
-    index: [0.949, 1.223],
-    fingers: [0.665, 1.632],
-  },
-  rim: {
-    center: new V(2.33, -4.34, 2.75),
-    thumb: [0.404, 1.55, 0.633],
-    index: [0.972, 1.744],
-    fingers: [0.704, 1.775],
-  },
-} as const
-
-/** Bend in the joint's parent frame. The forearm, then the index, are re-aimed
- * from their actual world origins, even when the elbow is still coming up. */
-function aim(j: Joint, end: Point, target: THREE.Vector3, weight: number, bias?: THREE.Vector3) {
-  const parent = j.bone.parent!
-  const toward = target.clone().sub(j.bone.getWorldPosition(new V())).normalize()
-  toward.applyQuaternion(parent.getWorldQuaternion(new Q()).invert())
-  if (bias) toward.add(bias).normalize()
-  const local = rest(end).sub(rest(j.at)).normalize()
-  j.bone.quaternion.slerp(new Q().setFromUnitVectors(local, toward), weight)
+const V = THREE.Vector3,
+  Q = THREE.Quaternion
+const world = (b: THREE.Object3D) => b.getWorldPosition(new V())
+function orient(b: THREE.Object3D, q: THREE.Quaternion) {
+  b.quaternion.copy(b.parent!.getWorldQuaternion(new Q()).invert().multiply(q))
+  b.updateWorldMatrix(true, true)
+}
+function aim(b: THREE.Object3D, child: THREE.Object3D, point: THREE.Vector3) {
+  const origin = world(b)
+  const delta = new Q().setFromUnitVectors(
+    world(child).sub(origin).normalize(),
+    point.clone().sub(origin).normalize(),
+  )
+  orient(b, delta.multiply(b.getWorldQuaternion(new Q())))
 }
 
-/** Damped secondary motion integrated in seconds. The analytic envelope brings
- * the tail to exact rest before the finite host tick window closes. */
-function spring() {
-  let value = 0,
-    speed = 0
-  return (target: number, delta: number) => {
-    if (delta <= 0 || delta > 0.18) {
-      value = target
-      speed = 0
-      return value
-    }
-    const steps = Math.ceil(delta * 90)
-    for (let i = 0; i < steps; i++) {
-      speed += (((target - value) * 115 - speed * 13) * delta) / steps
-      value += (speed * delta) / steps
-    }
-    return value
+// Place from a fixed standing shoulder. Feeding back the previous frame's
+// breathing or lean here makes a stationary handle move the whole actor.
+function step(root: THREE.Group, shoulder: THREE.Vector3, grip: ActorGrip) {
+  const base = world(root)
+  const serving =
+    grip.stance === 'rear' ? easeIn(0, 1.04, Math.abs(Math.atan2(grip.normal.z, -grip.normal.x))) : 0
+  if (grip.stance) {
+    const dir =
+      grip.stance === 'front' && grip.anchorId === 'door'
+        ? grip.normal.clone().negate()
+        : grip.position.clone().sub(base)
+    if (root.parent) dir.applyQuaternion(root.parent.getWorldQuaternion(new Q()).invert())
+    const angle =
+      grip.kind === 'carry'
+        ? Math.PI
+        : grip.anchorId === 'pull'
+          ? 2.92
+          : THREE.MathUtils.lerp(Math.atan2(dir.x, dir.z), 0, serving)
+    const turn = angle - root.rotation.y
+    root.rotation.y +=
+      Math.atan2(Math.sin(turn), Math.cos(turn)) * THREE.MathUtils.clamp(grip.weight, 0, 1)
   }
+  const origin = root.localToWorld(shoulder.clone())
+  const offset = gripStep(base, origin, grip, 0.405)
+  const contact = easeIn(0.35, 0.93, grip.weight)
+  if (grip.stance === 'front') {
+    if (grip.anchorId === 'door') {
+      // Stand to the hinge side of the handle, with the elbow below it.
+      const along = new V(1, 0, 0).applyQuaternion(grip.rotation)
+      offset.addScaledVector(along, -0.19 * contact)
+    } else if (grip.kind === 'carry') {
+      // Keep the right elbow clear of the forelocks and tuck the free arm below.
+      offset.x -= 0.09 * contact
+      offset.z += 0.04 * contact
+    } else if (grip.anchorId === 'pull') {
+      offset.x -= 0.12 * contact
+    }
+  } else if (!grip.stance && !grip.obstacle && grip.anchorId !== 'handle') {
+    // For a free-standing prop there is no prescribed side of the desk.
+    // Approach a vertical bar from its outward, non-hinge side.
+    const n = grip.normal.clone().setY(0).normalize()
+    const across = new V(n.z, 0, -n.x)
+    const place = grip.position.clone().sub(origin).setY(0).addScaledVector(n, 0.21)
+    if (grip.kind === 'handle') place.addScaledVector(across, grip.anchorId === 'pull' ? -0.08 : -0.18)
+    offset.lerp(place, contact)
+  } else if (grip.stance === 'rear') {
+    // As the spout turns toward the cup, follow the lifted kettle with
+    // a lateral step. Keep the elbow outside the rib cage through the pour.
+    offset.x = THREE.MathUtils.lerp(offset.x, grip.position.x - base.x + 0.22, serving * contact)
+    offset.z = THREE.MathUtils.lerp(
+      offset.z,
+      Math.min(offset.z, grip.position.z - base.z - 0.415),
+      serving * contact,
+    )
+  }
+  base.add(offset)
+  root.position.copy(root.parent ? root.parent.worldToLocal(base) : base)
 }
 
-export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: THREE.Group) {
-  const { spine, chest, neck, head, hair, ends, drape, train, arms } = rig
-  const { brow, lips, gaze } = paint.uniforms
-  let current: ActorPerformance | null = null
-  const crown = spring(),
-    tips = spring(),
-    skirt = spring(),
-    seam = spring()
-  let previous = 0
-  let pointed = 0
-  const capture = () => ({
-    bones: rig.g.joints.map((j) => j.bone.quaternion.clone()),
-    gaze: gaze.value.clone(),
-    brow: brow.value.clone(),
-    lips: lips.value.clone(),
-    pointed,
-  })
-  let from: ReturnType<typeof capture> | undefined
-  let gripCenter = holds.bar.center
-  const eyePosition = () => head.bone.localToWorld(new V(0, 7, 7))
-  function pose(now: number, stride = 0) {
+export function choreography(
+  model: THREE.Group,
+  mixer: THREE.AnimationMixer,
+  clips: THREE.AnimationClip[],
+) {
+  const joint = (name: string) => {
+    const node = model.getObjectByName(name)
+    if (!(node instanceof THREE.Bone)) throw Error('角色缺少骨骼 ' + name)
+    return node
+  }
+  const action = (name: string) => {
+    const clip = clips.find((c) => c.name === name)
+    if (!clip) throw Error('角色缺少动画 ' + name)
+    return mixer.clipAction(clip).play()
+  }
+  const knees = new Knees(model),
+    springs = pilotSprings(model),
+    hand = createHand(model)
+  const hips = joint('pelvis'),
+    back = joint('spine_01'),
+    chest = joint('spine_03')
+  const neck = joint('neck_01'),
+    head = joint('Head'),
+    freeArm = joint('upperarm_l')
+  const legs = ['l', 'r'].map((s) => ({
+    thigh: joint('thigh_' + s),
+    calf: joint('calf_' + s),
+    foot: joint('foot_' + s),
+  }))
+  const eye = head.worldToLocal(new V(0, 1.534, 0.01))
+  const eyePosition = () => head.localToWorld(eye.clone())
+  const idle = action('Idle_Loop'),
+    walk = action('Walk_Loop')
+  walk.setEffectiveWeight(0)
+  mixer.update(0)
+  model.updateMatrixWorld(true)
+  const shoulder = world(joint('upperarm_r'))
+  // PropertyMixer skips writes for unchanged keys. Restore the pre-IK pose
+  // before it runs, including the 15 finger tracks and pelvis translation.
+  const animated = clips[0].tracks
+    .filter((t) => t.name.endsWith('.quaternion'))
+    .map((t) => {
+      const bone = joint(t.name.split('.')[0])
+      return { bone, rotation: bone.quaternion.clone() }
+    })
+  const gripRest = animated
+    .filter(({ bone }) => /^(index|middle|ring|pinky|thumb)_0[1-3]_r$/.test(bone.name))
+    .map(({ bone }) => ({ bone, rotation: bone.quaternion.clone() }))
+  const hipBase = hips.position.clone()
+  let previous: number | undefined, lastPosition: THREE.Vector3 | undefined
+  let expression: ReturnType<typeof expressionAt> | undefined
+  let point = 0,
+    yaw = 0,
+    pitch = 0
+  const gaze = new THREE.Vector2()
+
+  function stoop(root: THREE.Group, drop: number) {
+    if (drop <= 0) return
+    const feet = legs.map(({ foot }) => ({
+      at: world(foot),
+      rotation: foot.getWorldQuaternion(new Q()),
+    }))
+    hips.position.copy(hips.parent!.worldToLocal(world(hips).add(new V(0, -drop, 0))))
+    const pole = root.getWorldDirection(new V())
+    legs.forEach(({ thigh, calf, foot }, i) => {
+      const a = world(thigh),
+        b = world(calf)
+      const solution = twoBonePoints(a, feet[i].at, pole, a.distanceTo(b), b.distanceTo(world(foot)))
+      if (!solution) return
+      aim(thigh, calf, solution.elbow)
+      aim(calf, foot, feet[i].at)
+      orient(foot, feet[i].rotation)
+    })
+  }
+
+  function pose(now: number, current: ActorPerformance | null, root: THREE.Group) {
     const cue = activePerformance(current, now)
-    const dt = cue ? now - previous : 0
+    const dt =
+      previous === undefined || now <= previous || now - previous > 0.25 ? 1 / 60 : now - previous
     previous = now
-    const face = cue && expressionAt(cue, now)
-    const time = cue ? now - cue.startedAt : 0
     const sample = cue?.intent === 'manipulate' ? cue.grip?.() : undefined
     const grip = validGrip(sample) ? sample : undefined
-    const left = grip
+    const weight = THREE.MathUtils.clamp(grip?.weight ?? 0, 0, 1)
+    if (grip) step(root, shoulder, grip)
+    const location = world(root)
+    // Ease out the walk before the hand enters the grip. A long full-speed
+    // passing stride also puts the boot through the trailing coat.
+    const stride =
+      grip && lastPosition
+        ? Math.min(0.42, location.distanceTo(lastPosition) / (dt * 1.45)) *
+          (1 - easeIn(0.53, 0.76, weight))
+        : 0
+    lastPosition = location
+    const elapsed = cue ? now - cue.startedAt : 0
+    // Keep the mannequin's own Idle and Walk. The idle's later independent
+    // look-around must not override an authored gaze or keep requesting frames.
+    for (const { bone, rotation } of animated) bone.quaternion.copy(rotation)
+    hips.position.copy(hipBase)
+    idle.setEffectiveWeight(1 - stride)
+    walk.setEffectiveWeight(stride)
+    idle.time = cue ? 0.53 * (1 - Math.cos(elapsed * 1.6)) : 0
+    walk.time = elapsed % walk.getClip().duration
+    mixer.update(0)
+    for (const { bone, rotation } of animated) rotation.copy(bone.quaternion)
+    hipBase.copy(hips.position)
+    root.updateWorldMatrix(true, true)
+
+    const target = cue?.target?.()
+    const angles = targetAngles(root, () => target, root.localToWorld(new V(0, 1.5, 0)))
+    const remaining = grip
       ? grip.phase === 'release'
-        ? grip.weight + 0.14
+        ? weight + 0.14
         : Infinity
       : cue
-        ? (cue.durationMs ?? 2400) / 1000 - time
+        ? (cue.durationMs ?? 2400) / 1000 - elapsed
         : 0
-    const object = cue?.target?.()
-    const target = object && [object.x, object.y, object.z].every(Number.isFinite) ? object : undefined
-    // During manipulation turn from the upright eye line, before bending.
-    // A close handle can alternate sides of the previous frame's tilted head.
-    const origin = grip ? root.localToWorld(new V(0, (head.at[1] + 7) / 100, 0)) : eyePosition()
-    const angles = targetAngles(root, () => target, origin)
-    const glance = (from ? 1 : easeIn(0, 0.19, time)) * easeIn(0.14, 0.61, left)
-    const turn = (from ? 1 : easeIn(0.023, 0.54, time)) * easeIn(0.155, 0.76, left)
-    const lean = (from ? 1 : easeIn(0.08, 0.71, time)) * easeIn(0.15, 0.83, left)
-    const nod = cue?.mood === 'happy' ? Math.sin(time * 7.2) * Math.exp(-1.18 * time) * 0.21 : 0
-    const yaw = angles?.yaw ?? 0,
-      pitch = angles?.pitch ?? 0
-    const gripWeight = grip ? THREE.MathUtils.clamp(grip.weight, 0, 1) : 0
-    const pointing = cue?.intent === 'point' && target
-    const lift = pointing ? easeIn(0.295, 0.775, time) * easeIn(0.18, 0.76, left) : 0
-    const side = yaw < -0.045 ? -1 : 1
-    pointed = lift * side
-    // Slight shift of weight, open shoulders, and a relaxed wrist at rest.
-    const reachLean = grip?.stance === 'front' ? (grip.kind === 'handle' ? 0.28 : 0.48) * gripWeight : 0
-    spine.bone.rotation.set(0.025 * lean + reachLean * 0.45, 0.27 * yaw * lean, 0.014 + 0.021 * pointed)
-    chest.bone.rotation.set(
-      0.052 * turn + gripWeight * 0.075 + reachLean * 0.55,
-      0.15 * yaw * lean,
-      -0.022 - 0.036 * pointed,
-    )
-    neck.bone.rotation.set(0.18 * pitch * turn, 0.19 * yaw * turn, -0.027)
-    head.bone.position.y = 8.78
-    head.bone.rotation.set(
-      0.016 + 0.58 * pitch * turn + nod * (face?.weight ?? 0),
-      0.43 * yaw * turn,
-      0.016 + 0.066 * (face?.browInnerUp ?? 0),
-      'YXZ',
-    )
-    brow.value.set(
-      face?.browInnerUp ?? 0,
-      face?.browDown ?? 0,
-      face?.eyeWide ?? 0,
-      face?.eyeSquint ?? 0,
-    )
-    lips.value.set(
-      face?.jawOpen ?? 0,
-      face?.mouthSmile ?? 0,
-      face?.eyeBlink ?? 0,
-      face?.browInnerUp ?? 0,
-    )
-    gaze.value.set(
-      THREE.MathUtils.clamp(yaw * (glance * 1.57 - turn * 0.91), -0.65, 0.65),
-      THREE.MathUtils.clamp(-pitch * (glance * 1.92 - turn * 0.86), -0.51, 0.51),
-    )
-    for (const arm of arms) {
-      const { shoulder, elbow, wrist, hand, fingers, tips, index, indexTip } = arm
-      const s = arm.side,
-        active = s === side ? lift : 0
-      shoulder.bone.rotation.set(s < 0 ? 0.08 : 0.087, 0, s * 0.081)
-      if (s > 0 && grip?.door) shoulder.bone.rotation.z = THREE.MathUtils.lerp(0.081, -0.38, gripWeight)
-      elbow.bone.rotation.set(s < 0 ? -0.48 : -0.29, s * 0.04, -s * 0.044)
-      wrist.bone.rotation.set(0.08, s * 0.21, -s * 0.084)
-      index.bone.rotation.z = 0
-      indexTip.bone.rotation.z = 0
-      arm.thumb.bone.rotation.set(0, 0, 0)
-      fingers.bone.rotation.z = -s * (0.091 + 0.825 * active)
-      tips.bone.rotation.z = -s * (0.177 + 1.13 * active)
-      hand.bone.rotation.x = -0.014
-      if (!active || !target) continue
-      aim(shoulder, elbow.at, target, active, new V(0.196 * s, -0.43, -0.02))
-      aim(elbow, wrist.at, target, active)
-      aim(wrist, [22.47 * s, 68.47, 9.55], target, active)
-    }
-    for (const side of [-1, 1]) {
-      const prefix = side < 0 ? 'Right' : 'Left'
-      const leg = rig.g.joints.find((joint) => joint.bone.name === prefix + 'Leg')!
-      const knee = rig.g.joints.find((joint) => joint.bone.name === prefix + 'Knee')!
-      const swing = Math.sin(now * 9) * side * stride
-      leg.bone.rotation.x = swing * 0.27
-      knee.bone.rotation.x = Math.max(0, -swing) * 0.38
-    }
-    const driving = 0.129 * yaw * turn + 0.048 * pointed
-    const swing = crown(driving, dt)
-    const end = tips(swing, dt)
-    const cloth = skirt(driving, dt)
-    const hem = seam(cloth, dt)
-    const release = easeIn(0, 0.19, left)
-    hair.bone.rotation.set(-0.018 * lift, 0.125 * yaw * turn, (swing - driving) * release)
-    ends.bone.rotation.z = 1.4 * (end - driving) * release
-    drape.bone.rotation.y = cloth * release
-    train.bone.rotation.z = (hem - driving) * release
-    if (from) {
-      // Follow a moving vessel straight from the last point. Only the held
-      // transforms survive this short blend, never the old target resolver.
-      const mix = 1 - easeIn(0, 0.355, time)
-      for (const { id, bone } of rig.g.joints) bone.quaternion.slerp(from.bones[id], mix)
-      gaze.value.lerp(from.gaze, 1 - easeIn(0, 0.13, time))
-      brow.value.lerp(from.brow, mix)
-      lips.value.lerp(from.lips, mix)
-      pointed = THREE.MathUtils.lerp(pointed, from.pointed, mix)
-      if (mix === 0 || !cue) from = undefined
-    }
-    if (grip && gripWeight > 0) {
-      const arm = arms.find((a) => a.side === -1)!
-      const pole = new V(-0.45, -1, -0.45).applyQuaternion(root.getWorldQuaternion(new Q()))
-      const hold =
-        grip.kind === 'carry' ? holds.rim : grip.anchorId === 'handle' ? holds.loop : holds.bar
-      gripCenter = hold.center
-      solveGrip(
-        arm.shoulder.bone,
-        arm.elbow.bone,
-        arm.wrist.bone,
-        gripCenter,
-        grip,
-        pole,
-        new V(1, 0, 0),
-        new V(0, 0, 1),
+    const glance = easeIn(0, 0.19, elapsed) * easeIn(0.14, 0.61, remaining)
+    const turn = easeIn(0.023, 0.54, elapsed) * easeIn(0.155, 0.76, remaining)
+    const lean = grip?.stance === 'rear' ? 0.36 : grip?.kind === 'carry' ? 0.33 : 0.25
+    if (grip && !grip.stance && grip.anchorId !== 'handle') {
+      stoop(
+        root,
+        THREE.MathUtils.clamp(1.18 - root.worldToLocal(grip.position.clone()).y, 0, 0.14) * weight,
       )
-      const close = THREE.MathUtils.clamp(grip.closure, 0, 1) * gripWeight
-      // Oppose the thumb on approach. Closing directly from the relaxed
-      // thumb would sweep it through the rim or handle before lifting.
-      arm.thumb.bone.rotation.set(
-        hold.thumb[0] * gripWeight + 0.32 * (gripWeight - close),
-        hold.thumb[1] * gripWeight,
-        hold.thumb[2] * gripWeight,
-      )
-      arm.index.bone.rotation.z = hold.index[0] * close
-      arm.indexTip.bone.rotation.z = hold.index[1] * close
-      arm.fingers.bone.rotation.z = THREE.MathUtils.lerp(0.091, hold.fingers[0], close)
-      arm.tips.bone.rotation.z = THREE.MathUtils.lerp(0.177, hold.fingers[1], close)
     }
+    const twist =
+      grip?.stance === 'front'
+        ? (grip.kind === 'carry' ? 0.3 : grip.anchorId === 'pull' ? 0.25 : 0) * weight
+        : 0
+    if (grip?.stance) {
+      const drop =
+        (grip.anchorId === 'door'
+          ? 0.15
+          : grip.anchorId === 'pull'
+            ? 0.073
+            : THREE.MathUtils.clamp(1.115 - grip.position.y, 0, 0.17)) * weight
+      stoop(root, drop)
+      back.rotateX(lean * weight * 0.55)
+      chest.rotateX(lean * weight * 0.45)
+      if (grip.door) freeArm.rotateZ(-0.64 * weight)
+      // Lead the reach with the right shoulder so the sleeve passes outside
+      // the front locks. Let the neck compensate for this turn below.
+      chest.rotateY(twist)
+    }
+    point =
+      cue?.intent === 'point' && angles
+        ? easeIn(0.295, 0.775, elapsed) * easeIn(0.18, 0.76, remaining)
+        : 0
+    if (grip && weight) {
+      for (const { bone, rotation } of gripRest) bone.quaternion.slerp(rotation, weight)
+      const clearance =
+        (grip.anchorId === 'door' ? 0.2 : grip.anchorId === 'pull' ? 0.09 : 0) *
+        Math.sin(Math.PI * weight)
+      // Stage the reaching hand beside the body until the feet are in
+      // place. Extending straight at a distant target crosses the chest.
+      const front = grip.stance === 'front'
+      const armWeight = front ? easeIn(grip.kind === 'carry' ? 0.5 : 0.56, 0.98, weight) : weight
+      const position = grip.position.clone()
+      if (front) {
+        // Unfold the elbow over several frames, following the same path on
+        // withdrawal. Clear the 18 mm rail before the thumb swings sideways.
+        const approach =
+          1 - (grip.anchorId === 'door' ? easeIn(0.74, 0.94, weight) : easeIn(0.79, 0.965, weight))
+        const side =
+          grip.anchorId === 'door'
+            ? new V(-0.145, 0, -0.21)
+            : grip.kind === 'carry'
+              ? new V(-0.21, 0, -0.25)
+              : new V(-0.17, 0, -0.27)
+        position.addScaledVector(side.applyQuaternion(root.getWorldQuaternion(new Q())), approach)
+      }
+      if (grip.kind === 'carry') {
+        // Clear the lip before sliding the fingers into the cup. Align the
+        // wrist during the descent, and lift vertically again after opening.
+        const lift = 0.075 * easeIn(0.42, 0.86, weight) * (1 - easeIn(0.935, 1, weight))
+        position.addScaledVector(grip.normal, lift * 0.115)
+        position.y += lift
+      } else position.addScaledVector(grip.normal, clearance)
+      hand.solve({ ...grip, weight: armWeight, position })
+    } else if (point && target) hand.point(target, point)
+    expression = cue ? expressionAt(cue, now) : undefined
+    const nod = cue?.mood === 'happy' ? Math.sin(elapsed * 7.2) * Math.exp(-1.18 * elapsed) * 0.21 : 0
+    yaw = (angles?.yaw ?? 0) * turn * 0.75 - twist
+    pitch = (angles?.pitch ?? 0) * turn * 0.76 + nod * (expression?.weight ?? 0)
+    const tilt = pitch - (grip?.stance ? lean * weight * 0.72 : 0)
+    neck.rotateY(yaw * 0.32).rotateX(tilt * 0.3)
+    head
+      .rotateY(yaw * 0.68)
+      .rotateX(tilt * 0.7)
+      .rotateZ(0.055 * (expression?.browInnerUp ?? 0))
+    gaze.set(
+      THREE.MathUtils.clamp((angles?.yaw ?? 0) * (glance * 1.57 - turn * 0.91), -0.65, 0.65),
+      THREE.MathUtils.clamp(-(angles?.pitch ?? 0) * (glance * 1.92 - turn * 0.86), -0.51, 0.51),
+    )
+    root.updateMatrixWorld(true)
+    knees.update()
+    const moving = springs.update(dt, !!cue)
+    root.updateMatrixWorld(true)
+    return moving
   }
-  function perform(cue: ActorPerformance | null) {
-    from = cue && activePerformance(current, cue.startedAt) ? capture() : undefined
-    current = cue
-    if (!cue) pose(0)
-  }
-  pose(0)
   return {
     pose,
-    perform,
     eyePosition,
+    gaze,
+    expression: () => expression,
     diagnostics() {
-      const side = pointed < 0 ? -1 : 1
-      const hand = arms.find((a) => a.side === side)!.hand
+      const grip = hand.diagnostics()
       return {
-        grip: (() => {
-          const arm = arms.find((a) => a.side === -1)!
-          return {
-            palm: arm.wrist.bone.localToWorld(gripCenter.clone()).toArray(),
-            wrist: arm.wrist.bone.getWorldPosition(new V()).toArray(),
-            elbow: arm.elbow.bone.getWorldPosition(new V()).toArray(),
-          }
-        })(),
-        point: pointed,
-        yaw: head.bone.rotation.y,
-        pitch: head.bone.rotation.x,
-        gaze: gaze.value.toArray(),
-        finger: hand.bone.localToWorld(new V(-0.49 * side, -10.63, 3.07)).toArray(),
-        wrist: hand.bone.parent!.getWorldPosition(new V()).toArray(),
-        jawOpen: lips.value.x,
-        mouthSmile: lips.value.y,
-        eyeBlink: lips.value.z,
-        brow: brow.value.toArray(),
-        hairSwing: ends.bone.rotation.z,
-        hemSwing: train.bone.rotation.z,
+        grip,
+        finger: grip.finger,
+        wrist: grip.wrist,
+        point,
+        yaw,
+        pitch,
+        gaze: gaze.toArray(),
+        jawOpen: expression?.jawOpen ?? 0,
+        mouthSmile: expression?.mouthSmile ?? 0,
+        eyeBlink: expression?.eyeBlink ?? 0,
+        brow: [
+          expression?.browInnerUp ?? 0,
+          expression?.browDown ?? 0,
+          expression?.eyeWide ?? 0,
+          expression?.eyeSquint ?? 0,
+        ],
+        ...springs.diagnostics(),
       }
     },
   }

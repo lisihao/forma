@@ -181,7 +181,7 @@ export async function assembleWorld(
     ir,
     spec,
     assets: {
-      resources: habitatResourcePaths(),
+      resources: habitatResourcePaths(undefined, spec.character.actor),
       meshes: objects.flatMap((o, i) => (o.asset && !widgets[i].shared ? [o.asset] : [])),
     },
     receipt: {

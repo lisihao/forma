@@ -1,177 +1,120 @@
 import * as THREE from 'three'
+import type { ActorAppearance } from '../../src/composer/appearance'
 import type {
   ActorContext,
   ActorInstance,
   ActorPerformance,
   FormaPlugin,
 } from '../../src/plugins/types'
-import type { ActorAppearance } from '../../src/composer/appearance'
-import { palette } from './palette'
-import { brushes } from './silk'
-import { tailor } from './tailor'
-import { choreography } from './motion'
-import { activePerformance } from '../../src/plugins/actor-pose'
-import { gripStep, validGrip } from '../../src/plugins/arm-ik'
+import type { Pilot } from './runtime'
+import { pilotResources } from './resources'
 import manifest from './plugin.json'
 
-export function dress(root: THREE.Group, appearance?: ActorAppearance) {
-  let style = palette(appearance)
-  const rig = tailor(style.outfit)
-  const rightShoulder = new THREE.Vector3(...rig.arms.find((arm) => arm.side === -1)!.shoulder.at)
-  const paint = brushes()
-  paint.paint(style)
-  const skeleton = new THREE.Skeleton(rig.g.joints.map((j) => j.bone))
-  const geometry = rig.g.finish()
-  const mesh = new THREE.SkinnedMesh(geometry, paint.materials)
-  mesh.name = 'Linlan'
-  mesh.add(rig.hip.bone)
-  mesh.bind(skeleton)
-  mesh.scale.setScalar(0.01)
-  // The small skinned figure can move beyond its rest-pose bounding sphere.
-  mesh.frustumCulled = false
-  mesh.castShadow = true
-  root.add(mesh)
-  const flow = choreography(rig, paint, root)
-  const size = new THREE.Vector2(),
-    eye = new THREE.Vector3()
-  mesh.onBeforeRender = (renderer, _scene, camera) => {
-    renderer.getDrawingBufferSize(size)
-    paint.uniforms.painted.value = renderer.getRenderTarget()?.texture.userData.formaPainted === true
-    const pixels = THREE.MathUtils.clamp(size.y * 0.00177, 0.95, 2.53)
-    paint.uniforms.pixels.value.set(pixels / size.x, pixels / size.y)
-    const view = rig.head.bone.worldToLocal(camera.getWorldPosition(eye)).normalize()
-    paint.uniforms.cameraGlint.value.set(view.x * 0.217, view.y * 0.21)
-    paint.uniforms.profile.value = THREE.MathUtils.smoothstep(Math.abs(view.x), 0.84, 0.998)
-  }
-  return {
-    style: () => style,
-    paint(next: ActorAppearance | undefined) {
-      style = palette(next)
-      paint.paint(style)
-    },
-    mesh,
-    // Placement must not depend on the shoulder left by the previous
-    // frame's gaze and lean. The arm solver still starts at the posed joint.
-    standingShoulder: () => mesh.localToWorld(rightShoulder.clone()),
-    ...flow,
-    dispose() {
-      mesh.removeFromParent()
-      geometry.dispose()
-      skeleton.dispose()
-      paint.dispose()
-    },
-  }
-}
-function mount(ctx: ActorContext): ActorInstance {
-  let body: ReturnType<typeof dress> | undefined
-  let active: ActorPerformance | null = null
+type Mount = { phase: 'loading' | 'failed' | 'disposed' } | { phase: 'ready'; body: Pilot }
+
+// A mount owns one load. A late completion can only release its own model;
+// appearance and cue changes while loading are consumed at attachment time.
+export function mountPilot(
+  ctx: ActorContext,
+  load = async () => {
+    const { loadPilot } = await import('./runtime')
+    ctx.signal.throwIfAborted()
+    return loadPilot(ctx.signal)
+  },
+): ActorInstance {
+  let state: Mount = { phase: 'loading' }
+  let cue: ActorPerformance | null = null
+  let appearance: ActorAppearance | undefined
   const base = new THREE.Vector3()
-  let baseYaw = 0
-  let lastStep: THREE.Vector3 | undefined
-  let lastStepTime = 0
+  let yaw = 0
+  const body = () => (state.phase === 'ready' ? state.body : undefined)
+  const setBase = () => {
+    ctx.root.position.copy(base)
+    ctx.root.rotation.y = yaw
+  }
+  const frame = (seconds: number) => {
+    const actor = body()
+    if (!actor) return
+    setBase()
+    if (actor.pose(seconds, cue, ctx) && !cue?.grip) ctx.request({ animate: 0.035 })
+  }
+  const dispose = () => {
+    const current = body()
+    state = { phase: 'disposed' }
+    cue = null
+    current?.dispose()
+    ctx.signal.removeEventListener('abort', dispose)
+  }
+  if (ctx.signal.aborted) dispose()
+  else {
+    ctx.signal.addEventListener('abort', dispose, { once: true })
+    void load()
+      .then((next) => {
+        if (state.phase !== 'loading') return next.dispose()
+        state = { phase: 'ready', body: next }
+        ctx.root.add(next.model)
+        next.paint(appearance)
+        frame(performance.now() / 1000)
+        ctx.request({ shadow: true })
+      })
+      .catch((error: unknown) => {
+        if (state.phase === 'disposed') return
+        body()?.dispose()
+        state = { phase: 'failed' }
+        ctx.error('无法加载赛璐璐伴侣。' + (error instanceof Error ? error.message : String(error)))
+        ctx.request()
+      })
+  }
   return {
     update(view) {
-      const { x, z, yaw } = view.guide.pose
+      if (state.phase === 'disposed') return
+      const { x, z, yaw: heading } = view.guide.pose
       base.set(x, 0, z)
-      ctx.root.position.copy(base)
-      baseYaw = Math.PI - yaw
-      ctx.root.rotation.y = baseYaw
-      const look = view.spec.character.appearance
-      if (!body || palette(look).outfit !== body.style().outfit) {
-        const next = dress(ctx.root, look)
-        body?.dispose()
-        body = next
-        body.perform(active)
-        body.pose(performance.now() / 1000)
+      yaw = Math.PI - heading
+      appearance = view.spec.character.appearance
+      setBase()
+      const actor = body()
+      if (actor) {
+        actor.paint(appearance)
         ctx.request({ shadow: true })
-      } else body.paint(look)
-    },
-    canManipulate: () => !!body,
-    head: () => body?.eyePosition(),
-    pick(ray) {
-      if (!body) return false
-      body.mesh.computeBoundingSphere()
-      return ray.intersectObject(body.mesh, false).length > 0
-    },
-    perform(cue) {
-      active = cue
-      if (!cue) {
-        ctx.root.position.copy(base)
-        ctx.root.rotation.y = baseYaw
-        lastStep = undefined
       }
-      body?.perform(cue)
+    },
+    pendingFrame: () => state.phase === 'loading',
+    canManipulate: () => !!body(),
+    head: () => body()?.eyePosition(),
+    pick: (ray) => body()?.pick(ray) ?? false,
+    perform(next) {
+      if (state.phase === 'disposed') return
+      cue = next
+      // Clear the interaction synchronously even when the host ends the cue
+      // without another animation tick. Only secondary motion may coast.
+      if (!next) frame(performance.now() / 1000)
     },
     speak(seconds) {
-      active = { id: 'voice', intent: 'speak', mood: 'happy', startedAt: seconds, durationMs: 1580 }
-      body?.perform(active)
-      ctx.request({ animate: 1.6 })
+      if (state.phase === 'disposed') return
+      cue = { id: 'voice', intent: 'speak', mood: 'happy', startedAt: seconds, durationMs: 1580 }
+      ctx.request({ animate: 1.58 })
     },
-    tick(seconds) {
-      ctx.root.position.copy(base)
-      ctx.root.rotation.y = baseYaw
-      const sample = activePerformance(active, seconds)?.grip?.()
-      const grip = validGrip(sample) ? sample : undefined
-      if (grip?.stance) {
-        const localTarget = ctx.root.parent
-          ? ctx.root.parent.worldToLocal(grip.position.clone())
-          : grip.position.clone()
-        // Face a hinged panel as it swings. Turning only towards the handle
-        // from the initial standing position pushes the free arm into it.
-        const direction = localTarget.sub(base)
-        if (grip.stance === 'front' && grip.anchorId === 'door') {
-          direction.copy(grip.normal).negate()
-          if (ctx.root.parent)
-            direction.applyQuaternion(
-              ctx.root.parent.getWorldQuaternion(new THREE.Quaternion()).invert(),
-            )
-        }
-        const turn = Math.atan2(direction.x, direction.z) - baseYaw
-        ctx.root.rotation.y =
-          baseYaw +
-          Math.atan2(Math.sin(turn), Math.cos(turn)) * THREE.MathUtils.clamp(grip.weight, 0, 1)
-      }
-      if (grip && body) {
-        const worldBase = ctx.root.getWorldPosition(new THREE.Vector3())
-        const offset = gripStep(worldBase, body.standingShoulder(), grip)
-        const localEnd = ctx.root.parent
-          ? ctx.root.parent.worldToLocal(worldBase.add(offset))
-          : worldBase.add(offset)
-        ctx.root.position.copy(localEnd)
-      }
-      const location = ctx.root.getWorldPosition(new THREE.Vector3())
-      const dt = seconds - lastStepTime
-      const stride =
-        lastStep && dt > 0 && dt < 0.2 ? Math.min(1, location.distanceTo(lastStep) / dt / 0.5) : 0
-      lastStep = location
-      lastStepTime = seconds
-      body?.pose(seconds, stride)
+    tick: frame,
+    syncLighting() {
+      return body()?.syncView(ctx) ?? false
     },
     diagnostics() {
-      if (!body) return { ready: false }
-      const { mesh } = body
-      return {
-        ready: true,
-        root: ctx.root.getWorldPosition(new THREE.Vector3()).toArray(),
-        ...body.style(),
-        triangles: mesh.geometry.index!.count / 3,
-        submitted: mesh.geometry.groups.reduce((n, g) => n + g.count / 3, 0),
-        bones: mesh.skeleton.bones.length,
-        ...body.diagnostics(),
-      }
+      return body()?.diagnostics() ?? { ready: false, phase: state.phase }
     },
-    dispose() {
-      active = null
-      body?.dispose()
-      body = undefined
-    },
+    dispose,
   }
 }
 const plugin: FormaPlugin = {
   ...manifest,
   apiVersion: 1,
   register(host) {
-    const lease = host.actors.register({ id: 'anime-code', title: '林岚 · 赛璐璐 3D', mount })
+    const lease = host.actors.register({
+      id: 'anime-code',
+      title: manifest.title,
+      resources: pilotResources,
+      mount: mountPilot,
+    })
     return () => lease.dispose()
   },
 }

@@ -6,16 +6,26 @@ import { parseHabitat, readHabitat } from '../src/composer/habitat'
 import { editHabitat, openHabitat, saveHabitat } from '../src/composer/habitat-session'
 import { habitatFor, parseWorldIR } from '../src/world-ir/ir'
 import { liveWorldIR } from '../src/world-ir/source'
+import { palette } from '../plugins/actor-anime-code/palette'
 
 test('appearance accepts only the bounded optional fields and full hex colors', () => {
   assert.deepEqual(appearanceSchema.parse({}), {})
   assert.deepEqual(
-    appearanceSchema.parse({ preset: 'mint', iris: '#aB12Cd', hair: '#000000', outfit: 'breeze' }),
+    appearanceSchema.parse({
+      preset: 'mint',
+      iris: '#aB12Cd',
+      hair: '#000000',
+      highlight: '#ffffff',
+      outfit: 'breeze',
+      pistol: true,
+    }),
     {
       preset: 'mint',
       iris: '#aB12Cd',
       hair: '#000000',
+      highlight: '#ffffff',
       outfit: 'breeze',
+      pistol: true,
     },
   )
   for (const bad of [
@@ -23,12 +33,41 @@ test('appearance accepts only the bounded optional fields and full hex colors', 
     { outfit: 'other' },
     { iris: '#abc' },
     { hair: '#12345678' },
+    { highlight: '#abc' },
+    { pistol: 'true' },
     { iris: '123456' },
     { iris: '#12345g' },
     { unknown: 'x' },
     null,
   ])
     assert.equal(appearanceSchema.safeParse(bad).success, false)
+})
+
+test('palette retains old explicit presets and defaults to the original pilot', () => {
+  assert.deepEqual(palette(), {
+    preset: 'ocean',
+    iris: '#8c9bcf',
+    hair: '#373f60',
+    highlight: '#3f62b6',
+    outfit: 'tide',
+    pistol: false,
+  })
+  assert.deepEqual(palette({ preset: 'ocean' }), {
+    preset: 'ocean',
+    iris: '#4f86f7',
+    hair: '#35416b',
+    highlight: '#3f62b6',
+    outfit: 'tide',
+    pistol: false,
+  })
+  assert.deepEqual(palette({ preset: 'mint', iris: '#123456', highlight: '#abcdef', pistol: true }), {
+    preset: 'mint',
+    iris: '#123456',
+    hair: '#386268',
+    highlight: '#abcdef',
+    outfit: 'breeze',
+    pistol: true,
+  })
 })
 
 test('World IR, Workspace, export and offline archive preserve appearance across one undo', () => {
@@ -44,11 +83,25 @@ test('World IR, Workspace, export and offline archive preserve appearance across
   const { session, skin } = openHabitat(spec)
   const before = session.save()
   editHabitat(session, (draft) => {
-    draft.character.appearance = { preset: 'amber', outfit: 'maple' }
+    draft.character.appearance = {
+      preset: 'amber',
+      iris: '#123456',
+      hair: '#abcdef',
+      highlight: '#654321',
+      outfit: 'maple',
+      pistol: true,
+    }
   })
   const current = readHabitat(session.current).spec
   const live = liveWorldIR(parsed, current, skin)
-  assert.deepEqual(live.world.character.appearance, { preset: 'amber', outfit: 'maple' })
+  assert.deepEqual(live.world.character.appearance, {
+    preset: 'amber',
+    iris: '#123456',
+    hair: '#abcdef',
+    highlight: '#654321',
+    outfit: 'maple',
+    pistol: true,
+  })
   assert.deepEqual(live.domain.tasks, current.tasks)
   assert.deepEqual(live.physics, parsed.physics)
   const archive = JSON.parse(JSON.stringify(saveHabitat(session, skin, { worldIR: live })))
@@ -64,6 +117,12 @@ test('World IR, Workspace, export and offline archive preserve appearance across
     readHabitat(session.current).spec.character.appearance,
     parsed.world.character.appearance,
   )
+  assert.ok(session.redo())
+  assert.deepEqual(
+    readHabitat(session.current).spec.character.appearance,
+    live.world.character.appearance,
+  )
+  assert.ok(session.undo())
   const removed = structuredClone(readHabitat(session.current).spec)
   delete removed.character.appearance
   delete removed.character.actor

@@ -162,14 +162,18 @@ async function studio(p) {
     await waitForHabitat(p)
     await shot(p, name)
     const { guide, triangles, calls } = await read(p)
-    assert.ok(triangles <= 30000)
+    if (guide.bones) {
+      assert.equal(triangles, guide.submitted)
+      assert.ok(guide.triangles >= 250000 && guide.triangles <= 300000)
+    }
     return { model: guide.triangles, triangles, calls, bones: guide.bones }
   }
   report.ocean = await frame('portrait-front')
   await frame('portrait-three-quarter', '[data-angle="37"]')
   await frame('portrait-profile', '[data-angle="90"]')
   await click(p, '[data-angle="0"]')
-  await frame('iris-violet', '[data-iris="#9b6be8"]')
+  await p.locator('#companion-iris').fill('#9b6be8')
+  await frame('iris-violet')
   assert.equal((await read(p)).guide.iris, '#9b6be8')
   await click(p, '#undo')
   assert.equal((await read(p)).guide.iris, '#4f86f7')
@@ -203,6 +207,9 @@ async function studio(p) {
     )
   await imported()
   await click(p, '[data-actor=anime-code]')
+  await p.waitForFunction(
+    () => window.__habitat.stage.guide?.ready && window.__habitat.stage.guide.preset === 'mint',
+  )
   assert.equal((await read(p)).guide.preset, 'mint')
   await click(p, '[data-actor=turntable]')
   await imported()

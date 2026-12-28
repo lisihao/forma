@@ -22,12 +22,12 @@ test('catalog anchors resolve in project island, golden meadow and workshop', as
   ]) {
     const { spec } = await assembleAssets(parseWorldIR(raw), publicHub)
     for (const w of spec.widgets ?? []) {
-      if (w.asset === 'asset://forma/mist-teapot@1')
+      if (w.asset === 'asset://forma/mist-teapot@2')
         assert.deepEqual(
           w.articulation?.anchors?.map((a) => a.id),
-          ['handle', 'spout'],
+          ['loop', 'spout'],
         )
-      if (w.asset === 'asset://forma/porcelain-cup@1')
+      if (w.asset?.startsWith('asset://forma/porcelain-cup@'))
         assert.equal(w.articulation?.anchors?.[0].id, 'rim')
       if (w.asset === 'asset://forma/smart-oven@1')
         assert.equal(w.articulation?.anchors?.[0].id, 'door')
@@ -103,7 +103,7 @@ test('anchors follow revolute and prismatic links, including direction vectors',
 test('operator survives World IR assembly and source round-trip; legacy stays optional', async () => {
   const ir = parseWorldIR(island)
   const pot = ir.objects.find((o) => o.id === 'teapot')!
-  const potEntry = await publicHub.fetch('asset://forma/mist-teapot@1')
+  const potEntry = await publicHub.fetch('asset://forma/mist-teapot@2')
   pot.ecs = { ...potEntry.ecs, transfer: { ...potEntry.ecs!.transfer!, operator: 'auto' } }
   const result = await assembleAssets(ir, publicHub)
   assert.equal(result.spec.ecs!.find((r) => r.id === 'teapot')!.transfer!.operator, 'auto')

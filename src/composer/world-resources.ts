@@ -59,9 +59,15 @@ export const worldResourcePaths = Object.freeze([
   ...habitatPaths,
 ] as const)
 
-export function habitatResourcePaths(omitActor?: string): readonly string[] {
+const pilotPrefix = '/plugins/actor-anime-code/'
+export function isPilotResource(path: string): boolean {
+  return path.startsWith(pilotPrefix)
+}
+export function habitatResourcePaths(omitActor?: string, actor?: string): readonly string[] {
   const unused = omitActor && plugins.actors.get(omitActor)?.file?.resource
-  return [...new Set([...habitatPaths, ...plugins.resources()])].filter((path) => path !== unused)
+  return [...new Set([...habitatPaths, ...plugins.resources()])].filter(
+    (path) => path !== unused && (actor === 'anime-code' || !isPilotResource(path)),
+  )
 }
 export function assertWorldResource(path: string): void {
   if (

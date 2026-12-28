@@ -4,6 +4,7 @@ import { palette, cuts, styles } from '../../plugins/actor-anime-code/palette'
 import type { ActorAppearance } from '../composer/appearance'
 import type { HabitatView } from '../composer/habitat'
 import { editHabitat } from '../composer/habitat-session'
+import { supportsWorldResource } from '../composer/world-resources'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
 import { btn, button, byId, el, icon, message } from '../studio/controls'
@@ -18,16 +19,22 @@ const actorLabels: Record<string, string> = {
   'splat-gnm': '3DGS 真人',
 }
 const irisOptions = {
+  '#8c9bcf': '原色',
   '#4f86f7': '星海蓝',
   '#c97b3e': '琥珀金',
   '#3eb89a': '薄荷青',
-  '#9b6be8': '暮紫',
 }
 const hairOptions = {
+  '#373f60': '原色',
   '#35416b': '海夜',
   '#78433e': '栗棕',
   '#386268': '青黛',
-  '#907db2': '雾藤',
+}
+const highlightOptions = {
+  '#3f62b6': '原色',
+  '#d6a77a': '暖茶',
+  '#81c6bb': '薄荷',
+  '#ad8bce': '雾藤',
 }
 export function companionPanel(
   current: () => StudioSession,
@@ -93,7 +100,15 @@ export function companionPanel(
     if (panel.hidden || current().status !== 'idle') return
     const a = palette(before)
     const b = palette(value)
-    if (a.preset === b.preset && a.iris === b.iris && a.hair === b.hair && a.outfit === b.outfit) return
+    if (
+      before?.preset === value.preset &&
+      a.iris.toLowerCase() === b.iris.toLowerCase() &&
+      a.hair.toLowerCase() === b.hair.toLowerCase() &&
+      a.highlight.toLowerCase() === b.highlight.toLowerCase() &&
+      a.outfit === b.outfit &&
+      a.pistol === b.pistol
+    )
+      return
     editHabitat(current(), (draft) => {
       draft.character.appearance = value
     })
@@ -105,14 +120,16 @@ export function companionPanel(
     group.setAttribute('aria-label', name)
     return group
   }
-  function swatches(view: HabitatView, key: 'iris' | 'hair') {
+  function swatches(view: HabitatView, key: 'iris' | 'hair' | 'highlight') {
     const appearance = view.spec.character.appearance
-    const label = key === 'iris' ? '瞳色' : '发色'
+    const label = key === 'iris' ? '瞳色' : key === 'hair' ? '发色' : '挑染'
     const color = palette(appearance)[key].toLowerCase()
     const group = row('companion-colors', label)
     group.append(el('span', label))
     const edit = (value: string) => change(appearance, { ...appearance, [key]: value.toLowerCase() })
-    for (const [hex, name] of Object.entries(key === 'iris' ? irisOptions : hairOptions)) {
+    for (const [hex, name] of Object.entries(
+      key === 'iris' ? irisOptions : key === 'hair' ? hairOptions : highlightOptions,
+    )) {
       const swatch = button('', () => edit(hex))
       swatch.title = name + ' ' + hex
       swatch.setAttribute('aria-label', label + ' ' + name)
@@ -169,6 +186,11 @@ export function companionPanel(
       if (!actor) continue
       const label = id === key && staticGlb ? 'GLB 静态' : actorLabels[key]
       const b = button(label, () => useActor(key))
+      if (key === 'anime-code' && !actor.resources?.every(supportsWorldResource)) {
+        b.disabled = true
+        b.title = '此离线文件未包含赛璐璐模型'
+        b.textContent = '赛璐璐未打包'
+      }
       b.dataset.actor = key
       b.id = 'select-' + key
       b.setAttribute('aria-pressed', String(id === key))
@@ -258,10 +280,12 @@ export function companionPanel(
       const style = palette(appearance)
       const presets = row('companion-presets', '整套预设')
       for (const key of Object.keys(styles) as (keyof typeof styles)[]) {
-        const b = button(styles[key].title, () => change(appearance, { preset: key }))
+        const b = button(styles[key].title, () =>
+          change(appearance, { preset: key, pistol: appearance?.pistol }),
+        )
         b.id = 'companion-preset-' + key
         b.dataset.preset = key
-        b.setAttribute('aria-pressed', String(style.preset === key))
+        b.setAttribute('aria-pressed', String(appearance?.preset === key))
         b.style.setProperty('--sample', styles[key].iris)
         presets.append(b)
       }
@@ -273,7 +297,21 @@ export function companionPanel(
         b.setAttribute('aria-pressed', String(style.outfit === key))
         outfits.append(b)
       }
-      panel.append(presets, swatches(view, 'iris'), swatches(view, 'hair'), outfits)
+      const pistol = button('手枪配件', () =>
+        change(appearance, { ...appearance, pistol: !style.pistol }),
+      )
+      pistol.id = 'companion-pistol'
+      pistol.setAttribute('aria-pressed', String(style.pistol))
+      pistol.className = 'companion-pistol'
+      pistol.append(el('span', style.pistol ? '已显示' : '已隐藏'))
+      panel.append(
+        presets,
+        swatches(view, 'iris'),
+        swatches(view, 'hair'),
+        swatches(view, 'highlight'),
+        outfits,
+        pistol,
+      )
     }
     const source = plugins.actors.get(id)?.file
     if (source) {

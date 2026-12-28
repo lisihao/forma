@@ -141,6 +141,7 @@ async function begin(p, action) {
       const error = palm && 1000 * Math.hypot(...palm.map((v, i) => v - h.position[i]))
       log.push({
         phase: h.phase,
+        wristAngleDeg: stage.guide.grip?.wristAngleDeg,
         weight: h.weight,
         closure: h.closure,
         error,
@@ -169,6 +170,16 @@ async function finish(p, key, max = 5) {
     meanMm: rows.reduce((s, r) => s + r.error, 0) / rows.length,
   })
   const result = { touch: metric(touch), grasp: metric(hold) }
+  if (samples.some((s) => s.wristAngleDeg !== undefined)) {
+    assert.ok(
+      samples.every((s) => Number.isFinite(s.wristAngleDeg) && s.wristAngleDeg <= 48.01),
+      key + ' wrist bend',
+    )
+    result.wrist = {
+      max: Math.max(...samples.map((s) => s.wristAngleDeg)),
+      held: Math.max(...hold.map((s) => s.wristAngleDeg)),
+    }
+  }
   // A perfect palm constraint can mask a rapidly oscillating torso. Check
   // the default rig's independent world origin while the anchor is still.
   if (Array.isArray(hold[0]?.root)) {
@@ -263,7 +274,9 @@ async function island() {
   await begin(f, () => click(f, '#project-advance'))
   await during(f, () => {
     const s = window.contactSamples.at(-1)
-    return s?.phase === 'grasp' && s.center[1] > 1.014 && !s.stream
+    // Measure lift from the table. The two vessel sizes have different
+    // outlet heights and the smaller pot pitches at a lower world Y.
+    return s?.phase === 'grasp' && s.center[1] - window.contactSamples[0].center[1] > 0.165 && !s.stream
   })
   await shot(f, 'tea-lift')
   await during(f, () => window.contactSamples.at(-1)?.stream)
