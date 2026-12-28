@@ -143,6 +143,7 @@ async function begin(p, action) {
         closure: h.closure,
         error,
         point: h.position,
+        root: stage.guide.root,
         center: h.objectCenter,
         stream: !!stage.interaction?.stream,
         angle: stage.physics?.observation.joints.oven_door,
@@ -166,6 +167,19 @@ async function finish(p, key, max = 5) {
     meanMm: rows.reduce((s, r) => s + r.error, 0) / rows.length,
   })
   const result = { touch: metric(touch), grasp: metric(hold) }
+  // A perfect palm constraint can mask a rapidly oscillating torso. Check
+  // the default rig's independent world origin while the anchor is still.
+  if (Array.isArray(hold[0]?.root)) {
+    const distance = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]))
+    const still = []
+    for (let i = 1; i < hold.length; i++) {
+      const a = hold[i - 1],
+        b = hold[i]
+      if (distance(a.point, b.point) < 1e-9) still.push(distance(a.root, b.root) * 1000)
+    }
+    assert.ok(still.length > 1 && Math.max(...still) < 0.01, key + ' unstable stance')
+    result.stance = { pairs: still.length, maxMm: Math.max(...still) }
+  }
   report.hand[key] = result
   await writeFile(join(work, key + '.json'), JSON.stringify(samples))
   console.log(key, JSON.stringify(result))
@@ -297,7 +311,12 @@ async function workshop() {
   assert.equal(loaded.slots.oven_slot, 'cup')
   await click(f, '#provider-physics-dynamics')
   await begin(f, () => click(f, '#joint-drawer_slide'))
-  await during(f, () => window.contactSamples.at(-1)?.slide >= 0.259999)
+  // L2 can rebound slightly after the first stop. Capture the settled end
+  // of the slide while the fingers are still closed around the pull.
+  await during(f, () =>
+    window.contactSamples.slice(-4).every((s) => s.phase === 'grasp' && s.slide === 0.26),
+  )
+  assert.equal(await f.locator('[data-reading=drawer_slide]').innerText(), '0.260 m')
   await shot(f, 'drawer-pull')
   const slide = await finish(f, 'pull')
   assert.ok(slide.some((s) => s.slide > 0.04 && s.slide < 0.24))

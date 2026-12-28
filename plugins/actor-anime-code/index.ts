@@ -17,6 +17,7 @@ import manifest from './plugin.json'
 export function dress(root: THREE.Group, appearance?: ActorAppearance) {
   let style = palette(appearance)
   const rig = tailor(style.outfit)
+  const rightShoulder = new THREE.Vector3(...rig.arms.find((arm) => arm.side === -1)!.shoulder.at)
   const paint = brushes()
   paint.paint(style)
   const skeleton = new THREE.Skeleton(rig.g.joints.map((j) => j.bone))
@@ -49,6 +50,9 @@ export function dress(root: THREE.Group, appearance?: ActorAppearance) {
       paint.paint(style)
     },
     mesh,
+    // Placement must not depend on the shoulder left by the previous
+    // frame's gaze and lean. The arm solver still starts at the posed joint.
+    standingShoulder: () => mesh.localToWorld(rightShoulder.clone()),
     ...flow,
     dispose() {
       mesh.removeFromParent()
@@ -112,16 +116,24 @@ function mount(ctx: ActorContext): ActorInstance {
         const localTarget = ctx.root.parent
           ? ctx.root.parent.worldToLocal(grip.position.clone())
           : grip.position.clone()
-        const turn = Math.atan2(localTarget.x - base.x, localTarget.z - base.z) - baseYaw
+        // Face a hinged panel as it swings. Turning only towards the handle
+        // from the initial standing position pushes the free arm into it.
+        const direction = localTarget.sub(base)
+        if (grip.stance === 'front' && grip.anchorId === 'door') {
+          direction.copy(grip.normal).negate()
+          if (ctx.root.parent)
+            direction.applyQuaternion(
+              ctx.root.parent.getWorldQuaternion(new THREE.Quaternion()).invert(),
+            )
+        }
+        const turn = Math.atan2(direction.x, direction.z) - baseYaw
         ctx.root.rotation.y =
           baseYaw +
           Math.atan2(Math.sin(turn), Math.cos(turn)) * THREE.MathUtils.clamp(grip.weight, 0, 1)
       }
-      const shoulder = body?.mesh.skeleton.getBoneByName('RightShoulder')
-      if (grip && shoulder) {
-        ctx.root.updateWorldMatrix(true, true)
+      if (grip && body) {
         const worldBase = ctx.root.getWorldPosition(new THREE.Vector3())
-        const offset = gripStep(worldBase, shoulder.getWorldPosition(new THREE.Vector3()), grip)
+        const offset = gripStep(worldBase, body.standingShoulder(), grip)
         const localEnd = ctx.root.parent
           ? ctx.root.parent.worldToLocal(worldBase.add(offset))
           : worldBase.add(offset)

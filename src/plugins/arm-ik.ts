@@ -210,7 +210,12 @@ export function gripStep(base: THREE.Vector3, shoulder: THREE.Vector3, grip: Act
         : -Infinity
     // While traversing the worktop, also leave room for the carried vessel
     // between the torso and the shelf. The shelf alone is not a safe limit.
-    const carriedFront = grip.kind === 'carry' ? grip.position.z + 0.28 : -Infinity
+    const carriedFront =
+      grip.kind === 'carry'
+        ? grip.position.z + 0.28
+        : grip.anchorId === 'pull'
+          ? grip.position.z + 0.17
+          : -Infinity
     step.z = Math.max(step.z, Math.max(desk.z + 0.34, obstacleFront, carriedFront) - base.z)
   }
   if (

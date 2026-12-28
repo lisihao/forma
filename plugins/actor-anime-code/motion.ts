@@ -103,7 +103,10 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
         : 0
     const object = cue?.target?.()
     const target = object && [object.x, object.y, object.z].every(Number.isFinite) ? object : undefined
-    const angles = targetAngles(root, () => target, eyePosition())
+    // During manipulation turn from the upright eye line, before bending.
+    // A close handle can alternate sides of the previous frame's tilted head.
+    const origin = grip ? root.localToWorld(new V(0, (head.at[1] + 7) / 100, 0)) : eyePosition()
+    const angles = targetAngles(root, () => target, origin)
     const glance = (from ? 1 : easeIn(0, 0.19, time)) * easeIn(0.14, 0.61, left)
     const turn = (from ? 1 : easeIn(0.023, 0.54, time)) * easeIn(0.155, 0.76, left)
     const lean = (from ? 1 : easeIn(0.08, 0.71, time)) * easeIn(0.15, 0.83, left)

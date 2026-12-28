@@ -9,6 +9,8 @@ import { parseWorldIR } from '../src/world-ir/ir'
 import { readHabitat } from '../src/composer/habitat'
 import { openHabitat, triggerPhysics, triggerTransfer } from '../src/composer/habitat-session'
 import { widgetSurface } from '../src/habitat/widget-surface'
+import { gateEdge } from '../src/habitat/hands-on'
+import { anchorPose } from '../src/physics/geometry'
 import { presence } from '../src/habitat/presence'
 import type { ActorPerformance } from '../src/plugins/types'
 import type { PhysicsCommand } from '../src/physics/types'
@@ -211,9 +213,8 @@ function intersectsDoor(
   return false
 }
 
-test('sleeve and skirt clear the open door and carried cup during placement and extraction', async () => {
+async function workshopActor() {
   const { plugins } = await import('../src/plugins/catalog')
-  const { session, surface, advance, issue } = await fixture(workshop)
   const root = new THREE.Group()
   const actor = plugins.actors.get('anime-code')!.mount({
     root,
@@ -225,6 +226,73 @@ test('sleeve and skirt clear the open door and carried cup during placement and 
     assets: {} as import('../src/plugins/types').ActorContext['assets'],
     error: assert.fail,
   })
+  return { root, actor }
+}
+
+test('a stationary handle cannot feed back into stance or gaze, and the moving panels stay clear', async () => {
+  const { session, surface, advance, issue } = await fixture(workshop)
+  const { root, actor } = await workshopActor()
+  try {
+    actor.update(readHabitat(session.current))
+    const mesh = root.getObjectByName('Linlan') as THREE.SkinnedMesh
+    for (const [id, joint, value] of [
+      ['oven', 'door', 105],
+      ['oven', 'door', 0],
+      ['drawer', 'slide', 0.26],
+      ['drawer', 'slide', 0],
+    ] as const) {
+      const hand = issue({ type: 'joint', id, joint, value })!
+      actor.perform!({ id, intent: 'manipulate', startedAt: 0, grip: hand.grip, target: hand.target })
+      const prop = surface.physics()!.scene.objects.find((o) => o.id === id)!
+      const plate = prop.articulation!.colliders.find((c) =>
+        id === 'oven' ? c.part === 'door' : c.part === 'drawer' && c.center[2] > 0,
+      )!
+      let previous: { point: THREE.Vector3; root: THREE.Vector3; yaw: number } | undefined
+      let stoppedFrames = 0
+      for (let frame = 1; frame < 320 && surface.moving(); frame++) {
+        advance(20)
+        actor.tick!(frame / 50)
+        const grip = hand.grip()
+        if (!grip) continue
+        if (frame % 6 === 0) {
+          root.updateMatrixWorld(true)
+          const { observation } = surface.physics()!
+          const panel = gateEdge(prop, joint, observation)
+          const { position } = anchorPose(
+            prop,
+            { id, kind: 'handle', part: plate.part, position: plate.center },
+            observation,
+          )
+          const center = new THREE.Vector3(...position).add(new THREE.Vector3(desk.x, desk.top, desk.z))
+          const half = new THREE.Vector3(plate.size[0] / 2, 0, 0)
+          const slab = panel ?? {
+            from: center.clone().sub(half),
+            to: center.add(half),
+            thickness: plate.size[2],
+          }
+          assert.ok(!intersectsDoor(mesh, slab, plate.size[1]), id + ' crossed at frame ' + frame)
+        }
+        if (grip.phase !== 'grasp') continue
+        const { yaw } = actor.diagnostics!() as { yaw: number }
+        if (previous && grip.position.distanceTo(previous.point) < 1e-9) {
+          assert.ok(root.position.distanceTo(previous.root) < 1e-5, id + ' stance oscillated')
+          assert.ok(Math.abs(yaw - previous.yaw) < 1e-5, id + ' gaze oscillated')
+          stoppedFrames++
+        }
+        previous = { point: grip.position, root: root.position.clone(), yaw }
+      }
+      assert.ok(stoppedFrames >= 6)
+      actor.perform!(null)
+    }
+  } finally {
+    actor.dispose()
+    surface.clear()
+  }
+})
+
+test('sleeve and skirt clear the open door and carried cup during placement and extraction', async () => {
+  const { session, surface, advance, issue } = await fixture(workshop)
+  const { root, actor } = await workshopActor()
   try {
     issue({ type: 'joint', id: 'oven', joint: 'door', value: 105 })
     advance(5500)
