@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { CoastalUniforms } from './uniforms'
+import { aerialPerspective, type CoastalUniforms } from './uniforms'
 
 /** Deterministic, locally owned vegetation. All animation comes from the shared clock. */
 export function addGrove(
@@ -89,6 +89,7 @@ export function addGrove(
       fragmentShader: `
       uniform sampler2D leafMap; uniform vec3 uSun, uMist;
       uniform float uDay,uGold,uStorm,uFlash;
+      ${aerialPerspective}
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vNormal; varying float vShade;
       void main() {
         vec4 foliage=texture2D(leafMap,vUv,-.37);
@@ -106,10 +107,7 @@ export function addGrove(
         vec3 light=vec3(.38,.46,.38)*(0.35+0.65*uDay)+vec3(1.,.69,.35)*lit*(.18+.48*uGold)*(1.-.65*uStorm);
         vec3 col=base*light*canopy+base*uFlash*.65;
         col+=vec3(.051,.036,.013)*pow(max(0.,vein),3.)*uGold*(.7+facing*facing)*(1.-uStorm);
-        float fog=1.-exp(-.008*max(0.,length(cameraPosition-vWorld)-20.));
-        fog=clamp(fog+(1.-smoothstep(-2.,12.,vWorld.y))*.058,0.,.91);
-        col=mix(col,uMist,fog*(.73+.18*uStorm));
-        gl_FragColor=vec4(col,1.);
+        gl_FragColor=vec4(airborne(col,vWorld),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -155,13 +153,12 @@ export function addGrove(
         gl_Position=projectionMatrix*viewMatrix*world;
       }`,
       fragmentShader: `varying vec3 vWorld;
-      uniform vec3 uMist;
-      uniform float uDay,uFlash,uStorm;
+      uniform vec3 uMist,uSun;
+      uniform float uDay,uFlash,uStorm,uGold;
+      ${aerialPerspective}
       void main(){
-        float fog=1.-exp(-.008*max(0.,length(cameraPosition-vWorld)-20.));
-        fog=clamp(fog+(1.-smoothstep(-2.,12.,vWorld.y))*.058,0.,.91);
         vec3 wood=vec3(.025,.018,.012)*(.18+.82*uDay+uFlash);
-        gl_FragColor=vec4(mix(wood,uMist,fog*(.73+.18*uStorm)),1.);
+        gl_FragColor=vec4(airborne(wood,vWorld),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

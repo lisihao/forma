@@ -54,6 +54,8 @@ export type FrameMetrics = {
   meterDraws: number
   sceneCalls: number
   sceneTriangles: number
+  /** The wireframe pass draws edges. Its only solid triangles are the resolve quad. */
+  sceneLines?: number
 }
 
 /** No perpetual loop. A transition may explicitly request its next paint.
@@ -114,6 +116,7 @@ export function demandView(
     while (recent.length && recent[0] <= now - 1000) recent.shift()
     return now - start < 1000 ? null : recent.length
   }
+  let sceneLines: number | undefined
   let calls = 0,
     triangles = 0,
     shadowDraws = 0,
@@ -193,6 +196,10 @@ export function demandView(
     if (full) {
       sceneCalls = calls - shadowDraws - meterDraws
       sceneTriangles = triangles - shadowTriangles - meterDraws
+      sceneLines =
+        renderMode === 'wireframe' && !comparison && !inspection
+          ? renderer.info.render.lines
+          : undefined
     }
     frames++
     recent.push(performance.now())
@@ -252,6 +259,7 @@ export function demandView(
       meterDraws,
       sceneCalls,
       sceneTriangles,
+      sceneLines,
     }
   }
   return {

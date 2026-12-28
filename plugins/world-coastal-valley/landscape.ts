@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { readWorldResource } from '../../src/composer/world-resources'
 import { decodeImage, loadImageBatch } from '../../src/studio/world-assets'
 import type { WorldContext } from '../../src/plugins/types'
-import type { CoastalUniforms } from './uniforms'
+import { aerialPerspective, type CoastalUniforms } from './uniforms'
 
 const { smoothstep: smooth } = THREE.MathUtils
 export const seaLevel = -1.6
@@ -40,7 +40,20 @@ export function elevation(x: number, z: number) {
     hill(u + 66, v + 88, 28, 23, 25),
     hill(u - 6, v + 123, 54, 23, 25),
   )
-  const mountain = seaLevel - 5.1 + ridge + rough * smooth(ridge, 2, 12)
+  // A second, much more distant watershed appears through the saddle. Keep
+  // its lowest elevations below the bay and all of the walkable foreground.
+  const divide =
+    z < -54
+      ? Math.max(
+          hill(u + 65, v + 93, 31, 16, 29),
+          hill(u + 44, v + 104, 25, 19, 26),
+          hill(u + 25, v + 98, 17, 14, 22),
+          hill(u - 7, v + 109, 28, 19, 27),
+          hill(u - 31, v + 95, 22, 19, 26),
+        )
+      : 0
+  const ridgeHeight = Math.max(ridge, divide)
+  const mountain = seaLevel - 5.1 + ridgeHeight + rough * smooth(ridgeHeight, 2, 12)
   const cape = Math.hypot((x + 5) / 2.3, (z + 12) / 2.65) + 0.07 * rough
   const island = -0.16 - 5 * smooth(cape, 0.68, 1.27)
   const east = smooth(x, 6, 13)
@@ -92,6 +105,7 @@ const surface = /* glsl */ `
   uniform sampler2D canopy;
   uniform float uGold, uStorm, uDay, uFlash;
   varying vec3 vCoast, vSlope;
+  ${aerialPerspective}
   float dice(vec2 p){
     vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));
     h+=dot(h,h.yzx+33.33);
@@ -236,8 +250,6 @@ export function addGround(
         .replace(
           '#include <opaque_fragment>',
           `
-        float span=length(vViewPosition);
-        float fogFactor=1.-exp(-max(0.,span-10.)*(.0062+.011*uStorm)*exp(-.022*vCoast.y));
         float detail=clamp((ground.a-.39)*.95+.87,.32,1.64);
         vec2 cover=(vCoast.xz+vec2(80.,96.))/160.;
         vec2 drift=uSun.xz*(1.4/max(.32,uSun.y))/160.;
@@ -246,7 +258,7 @@ export function addGround(
         float shadow=clamp(.81*crown+.46*shade+.19*texture2D(canopy,cover+drift).r,0.,1.);
         outgoingLight*=detail*mix(vec3(1.),vec3(.104,.157,.188),shadow);
         outgoingLight+=vec3(.006,.014,.017)*crown*uDay;
-        outgoingLight=mix(outgoingLight,uMist,clamp(fogFactor,0.,.995));
+        outgoingLight=airborne(outgoingLight,vCoast);
         #include <opaque_fragment>`,
         )
   }

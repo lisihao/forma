@@ -47,6 +47,35 @@ test('sky leases its own 3D texture, shares uniforms and makes mobile and deskto
     assert.equal(water.uniforms.uSun, uniforms.uSun)
     assert.ok(lease.cloudMaterial.fragmentShader.includes(`i<${mobile ? 8 : 18}`))
     assert.ok(lease.cloudMaterial.uniforms.uCloudNoise!.value instanceof THREE.Data3DTexture)
+    const original = new THREE.WebGLRenderTarget(1920, 1080)
+    const camera = new THREE.PerspectiveCamera()
+    const scene = new THREE.Scene()
+    let target = original
+    let submitted = 0
+    let fail = false
+    const renderer = {
+      getRenderTarget: () => target,
+      setRenderTarget: (value: THREE.WebGLRenderTarget) => {
+        target = value
+      },
+      render(pass: THREE.Scene) {
+        if (pass === scene) assert.equal(target, original)
+        else {
+          assert.ok(target.width * target.height < (mobile ? 180000 : 580000))
+          assert.equal(target.depthBuffer, false)
+          if (fail) throw new Error('cloud pass failed')
+        }
+        submitted++
+      },
+    } as unknown as THREE.WebGLRenderer
+    const frame = { renderer, scene, camera, now: 100 }
+    lease.submit(frame)
+    assert.equal(submitted, 2)
+    assert.equal(target, original)
+    fail = true
+    assert.throws(() => lease.submit(frame), /cloud pass failed/)
+    assert.equal(target, original)
+    original.dispose()
     let disposed = false
     lease.cloudMaterial.uniforms.uCloudNoise!.value.addEventListener('dispose', () => {
       disposed = true

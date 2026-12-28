@@ -14,6 +14,7 @@ import {
   stepRadius,
   trampleField,
 } from '../plugins/world-coastal-valley/trample'
+import { addMeadow } from '../plugins/world-coastal-valley/meadow'
 import { coastalUniforms } from '../plugins/world-coastal-valley/uniforms'
 import { lightningPulse, outdoorWeather } from '../plugins/world-coastal-valley/weather'
 import type { WorldContext } from '../src/plugins/types'
@@ -122,16 +123,67 @@ test('the weather law owns the settled sky, a flash expires, demo cannot clear a
   assert.equal(u.uFlash.value, 0)
   weather.control({ lightning: true })
   assert.ok(weather.step(3000))
+  for (let i = 1; i <= 56; i++) weather.step(3000 + i * 100)
+  assert.equal(u.uStrike.value, 1)
   weather.control({ lightning: false })
-  assert.equal(weather.step(3100), false)
+  assert.equal(weather.step(8700), false)
   assert.equal(u.uStorm.value, 1)
   weather.sync(1)
   assert.equal(u.uStorm.value, 0)
   assert.ok(u.uGold.value > 0.99)
   weather.control({ minutes: 720, breeze: true })
-  assert.ok(weather.read().elevation > 50 && weather.step(3200))
+  assert.ok(weather.read().elevation > 50 && weather.step(8800))
   weather.control({ breeze: false, minutes: NaN })
   assert.equal(weather.read().minutes, 720)
-  assert.equal(weather.step(3300), false)
+  assert.equal(weather.step(8900), false)
+  // Rebinding the two sides of a comparison cannot schedule a discharge.
+  weather.sync(0)
+  weather.sync(1)
+  assert.equal(weather.step(9000), false)
+  assert.equal(u.uFlash.value, 0)
   assert.equal(paints, 4)
+})
+
+test('the same meadow buffers thin in the distance and cull outside the 65 m field', () => {
+  const meshes: THREE.Mesh[] = []
+  const meadow = addMeadow(
+    (geometry, material, name) => {
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.name = name
+      meshes.push(mesh)
+      return mesh
+    },
+    coastalUniforms(),
+    true,
+    true,
+  )
+  const camera = new THREE.PerspectiveCamera(67, 1.5, 0.02, 180)
+  const target = new THREE.Vector3(15, 1, 6)
+  const tile = meshes.find(
+    (m) => m.name === 'meadow-blade' && m.geometry.boundingBox?.containsPoint(target),
+  )!
+  assert.ok(tile)
+  const geo = tile.geometry as THREE.InstancedBufferGeometry
+  const roots = geo.getAttribute('root')
+  const pose = (distance: number) => {
+    camera.position.copy(geo.boundingSphere!.center)
+    camera.position.z += distance + geo.boundingSphere!.radius
+    camera.lookAt(geo.boundingSphere!.center)
+    meadow.prepare(camera)
+    assert.equal(geo.getAttribute('root'), roots)
+    return tile.visible ? [geo.drawRange.count, geo.instanceCount] : []
+  }
+  assert.deepEqual(pose(21), [24, roots.count])
+  const medium = pose(31)
+  assert.equal(medium[0], 9)
+  assert.ok(medium[1] < roots.count)
+  const far = pose(52)
+  assert.equal(far[0], 3)
+  assert.ok(far[1] > 0 && far[1] < medium[1])
+  assert.deepEqual(pose(66), [])
+  assert.deepEqual(pose(10), [24, roots.count])
+  assert.equal(meadow.stats().tracks, 0)
+  meadow.dispose()
+  for (const mesh of meshes) mesh.geometry.dispose()
+  for (const mat of new Set(meshes.map((m) => m.material as THREE.Material))) mat.dispose()
 })

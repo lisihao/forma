@@ -116,7 +116,8 @@ export function createInspector(
         m.shadowDraws +
         ' 次'
     byId('calls').textContent = String(m.sceneCalls)
-    byId('triangles').textContent = m.sceneTriangles.toLocaleString('en-US')
+    byId('primitive-label').textContent = m.sceneLines === undefined ? 'Triangles' : 'Lines'
+    byId('triangles').textContent = (m.sceneLines ?? m.sceneTriangles).toLocaleString('en-US')
     byId('shadows').textContent = String(m.shadowUpdates)
     byId('idle').textContent = m.idleRedraws === null || m.queued ? '测量中' : String(m.idleRedraws)
     byId('viewport').textContent = m.dpr + ' / ' + window.innerWidth + ' × ' + window.innerHeight

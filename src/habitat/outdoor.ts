@@ -18,7 +18,7 @@ import { encodeViewpoint, parseViewpoint, type Viewpoint } from './viewpoint'
 
 export const overlook: Omit<Viewpoint, 'sun'> = {
   by: 'drone',
-  at: [21.3, 2.58, 3.35, 0.675, 0.034, 1.33],
+  at: [21.3, 2.73, 3.35, 0.675, 0.038, 1.24],
 }
 
 /** These are view controls. Only a lens choice edits the existing portable declaration. */
