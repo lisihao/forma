@@ -64,12 +64,15 @@ export function demandView(
   onRender: () => void,
 ) {
   const renderer = createAssetRenderer(canvas)
-  const gl=renderer.getContext()
-  const details=gl.getExtension('WEBGL_debug_renderer_info')
+  const gl = renderer.getContext()
+  const details = gl.getExtension('WEBGL_debug_renderer_info')
   // Software WebGL can expose the same shader limits as a discrete GPU.
   // Pass only a budget hint to worlds, never driver or device identifiers.
-  const softwareRenderer=!!details && /SwiftShader|llvmpipe|softpipe|software rasterizer|Microsoft Basic Render Driver/i.test(
-    gl.getParameter(details.UNMASKED_RENDERER_WEBGL))
+  const softwareRenderer =
+    !!details &&
+    /SwiftShader|llvmpipe|softpipe|software rasterizer|Microsoft Basic Render Driver/i.test(
+      gl.getParameter(details.UNMASKED_RENDERER_WEBGL),
+    )
   renderer.toneMapping = THREE.AgXToneMapping
   renderer.info.autoReset = false
   const scene = new THREE.Scene(),
@@ -263,8 +266,8 @@ export function demandView(
       setRenderMode('final')
       world = next
       deepFocus = landscape
-      lens?.deepFocus(deepFocus,softwareRenderer)
-      secondary?.deepFocus(deepFocus,softwareRenderer)
+      lens?.deepFocus(deepFocus, softwareRenderer)
+      secondary?.deepFocus(deepFocus, softwareRenderer)
     },
     setCamera(preset: CameraPreset, config?: LensExtension) {
       const a = lens?.meter.setCamera(preset, config)
@@ -278,7 +281,7 @@ export function demandView(
     compare(next?: Comparison) {
       if (next && !comparison && lens) {
         secondary = createRoomLens(renderer, camera, resolve)
-        secondary?.deepFocus(deepFocus,softwareRenderer)
+        secondary?.deepFocus(deepFocus, softwareRenderer)
         secondary?.meter.setCamera(lens.meter.camera, lens.meter.optics)
       } else if (!next) {
         secondary?.dispose()

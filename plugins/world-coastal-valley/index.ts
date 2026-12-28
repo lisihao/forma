@@ -8,6 +8,7 @@ import { addSky } from './sky'
 import { addMeadow } from './meadow'
 import { addGrove } from './grove'
 import { outdoorWeather } from './weather'
+import { addChannel } from './channel'
 import { landmarks } from './pavilion'
 
 // One host clock for the entire coast: generated geometry is owned here; furnished objects remain host-owned.
@@ -54,11 +55,6 @@ const plugin: FormaPlugin = {
         const materials = new Set<THREE.Material>()
         const standard = (color: number, options: THREE.MeshStandardMaterialParameters = {}) => {
           const value = new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...options })
-          materials.add(value)
-          return value
-        }
-        const basic = (color: number, options: THREE.MeshBasicMaterialParameters = {}) => {
-          const value = new THREE.MeshBasicMaterial({ color, ...options })
           materials.add(value)
           return value
         }
@@ -130,14 +126,14 @@ const plugin: FormaPlugin = {
         const mobile =
           typeof matchMedia !== 'undefined' &&
           (matchMedia('(max-width: 720px)').matches || matchMedia('(pointer: coarse)').matches)
-        const software=!!ctx.softwareRenderer
-        const compact=mobile||software
+        const software = !!ctx.softwareRenderer
+        const compact = mobile || software
         const uniforms = coastalUniforms()
         const weather = outdoorWeather(ctx, uniforms, compact)
-        const skyscape = addSky(add, uniforms, compact, seaLevel, elevation,software)
-        const ground = addGround(add, ctx, uniforms, compact)
+        const skyscape = addSky(add, uniforms, compact, seaLevel, elevation, software)
         const meadow = addMeadow(add, uniforms, compact, software)
-        const grove = addGrove(own, uniforms, compact, elevation, seaLevel,software)
+        const grove = addGrove(own, uniforms, compact, elevation, seaLevel, software)
+        const ground = addGround(add, ctx, uniforms, compact, grove.canopy)
         const { tower, stripe, lantern, roof, beacon, dark } = landmarks(add, grain)
         const supports: THREE.BufferGeometry[] = []
         for (let x = -4.9; x < 0; x += 2.2) supports.push(box(0.15, 2.35, 0.15, x, -1.2, -7.88))
@@ -149,70 +145,7 @@ const plugin: FormaPlugin = {
             supports.push(box(0.22, height, 0.22, x, -0.15 - height / 2, z))
           }
         batch(supports, edge, 'deck-supports')
-        // Two lateen sails and a few gulls make the depth of the channel legible.
-        const canvas: number[] = [],
-          keels: THREE.BufferGeometry[] = []
-        for (const [x, z, s] of [
-          [7.5, -36, 0.92],
-          [4, -46, 0.63],
-        ]) {
-          const y = seaLevel + 0.17 * s
-          keels.push(
-            new THREE.CylinderGeometry(1, 0.73, 0.32, 10)
-              .scale(1.34 * s, s, 0.43 * s)
-              .translate(x, y - 0.1, z),
-            box(0.035, 3.28 * s, 0.035, x, y + 1.6 * s, z),
-          )
-          for (const dir of [-1, 1])
-            canvas.push(
-              x + dir * 0.05,
-              y + 0.23 * s,
-              z,
-              x + dir * (dir < 0 ? 1.35 : 1.02) * s,
-              y + 0.24 * s,
-              z + 0.14,
-              x + dir * 0.05,
-              y + (dir < 0 ? 3.05 : 2.34) * s,
-              z,
-            )
-        }
-        const sails = new THREE.BufferGeometry()
-        sails.setAttribute('position', new THREE.Float32BufferAttribute(canvas, 3))
-        sails.computeVertexNormals()
-        add(sails, standard(0xe9e2cb, { side: THREE.DoubleSide }), 'bay-sails')
-        batch(keels, dark, 'sailing-boats')
-        const gulls: number[] = []
-        for (const [x, y, z, s] of [
-          [-3, 7, -25, 0.75],
-          [-4.5, 7.4, -29, 0.62],
-          [0.2, 6.7, -30, 0.52],
-          [3, 7.6, -35, 0.6],
-          [5, 7.2, -37, 0.46],
-        ])
-          for (const d of [-1, 1])
-            gulls.push(
-              x,
-              y,
-              z,
-              x + 0.33 * s * d,
-              y + 0.18 * s,
-              z + 0.2,
-              x + s * d,
-              y + 0.09 * s,
-              z,
-              x,
-              y,
-              z,
-              x + 0.33 * s * d,
-              y + 0.18 * s,
-              z + 0.2,
-              x + 0.44 * s * d,
-              y + 0.1 * s,
-              z + 0.3,
-            )
-        const wings = new THREE.BufferGeometry()
-        wings.setAttribute('position', new THREE.Float32BufferAttribute(gulls, 3))
-        add(wings, basic(0x142e38, { side: THREE.DoubleSide }), 'gulls')
+        addChannel(add, batch, dark)
         let manual = true
         let boundGlow: number | undefined
         let signalColor: number | undefined
@@ -246,11 +179,21 @@ const plugin: FormaPlugin = {
         let disposed = false
         return {
           outdoor: weather.control,
+          render(frame) {
+            meadow.prepare(frame.camera)
+            skyscape.submit(frame)
+          },
           advance(now, camera, walking) {
             const growing = meadow.step(now * 0.001, camera, walking)
             return weather.step(now) || growing
           },
-          diagnostics: () => ({ ...weather.read(), ...meadow.stats(), mapped: ground.ready(), mobile, software }),
+          diagnostics: () => ({
+            ...weather.read(),
+            ...meadow.stats(),
+            mapped: ground.ready(),
+            mobile,
+            software,
+          }),
           signalPosition: () => lantern.getWorldPosition(new THREE.Vector3()),
           update(frame, bound, color) {
             signalColor = color

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { WorldFrame } from '../../src/plugins/types'
 import type { CoastalUniforms } from './uniforms'
 
 /** A repeatable local solar clock. Minutes wrap at midnight, including negatives. */
@@ -26,14 +27,43 @@ export function solarTime(minutes: number): {
 // Trilinearly filtered periodic 3D noise: no browser canvas or external texture.
 function cloudNoise() {
   const size = 32
-  const bytes = new Uint8Array(size ** 3)
+  // R contains smooth value noise, G a tileable inverted Worley distance.
+  // Sampling the two together gives a broad moisture field and rounded,
+  // eroded lobes without a nearest-feature search inside the ray marcher.
+  const bytes = new Uint8Array(size ** 3 * 2)
   let seed = 714391
-  for (let i = 0; i < bytes.length; i++) {
+  function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    bytes[i] = seed >>> 24
+    return seed / 4294967296
   }
+  for (let i = 0; i < bytes.length; i += 2) bytes[i] = Math.floor(random() * 256)
+  const n = 8,
+    points = Float32Array.from({ length: 3 * n ** 3 }, random)
+  for (let z = 0; z < size; z++)
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const u = (x * n) / size,
+          v = (y * n) / size,
+          w = (z * n) / size
+        const a = Math.floor(u),
+          b = Math.floor(v),
+          c = Math.floor(w)
+        let distance = 2
+        for (let i = a - 1; i <= a + 1; i++)
+          for (let j = b - 1; j <= b + 1; j++)
+            for (let k = c - 1; k <= c + 1; k++) {
+              const key = 3 * ((i & 7) + n * ((j & 7) + n * (k & 7)))
+              const dx = i + points[key] - u,
+                dy = j + points[key + 1] - v,
+                dz = k + points[key + 2] - w
+              distance = Math.min(distance, dx * dx + dy * dy + dz * dz)
+            }
+        bytes[(x + size * (y + size * z)) * 2 + 1] = Math.round(
+          255 * Math.max(0, 1 - Math.sqrt(distance)),
+        )
+      }
   const texture = new THREE.Data3DTexture(bytes, size, size, size)
-  texture.format = THREE.RedFormat
+  texture.format = THREE.RGFormat
   texture.type = THREE.UnsignedByteType
   texture.minFilter = THREE.LinearFilter
   texture.magFilter = THREE.LinearFilter
@@ -53,7 +83,7 @@ const vertex = `
 `
 const common = `
   uniform vec3 uSun;
-  uniform float uDay, uGold, uStorm, uFlash, uTime;
+  uniform float uDay, uGold, uStorm, uFlash, uTime,uStrike;
   uniform vec3 uMist;
   varying vec3 vWorld;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -63,15 +93,17 @@ const common = `
   }
   float zig(float t, float seed) {
     float a=floor(t);
-    return mix(hash(vec2(a,seed)),hash(vec2(a+1.,seed)),fract(t))-.5;
+    float phase=seed+uStrike*3.73;
+    return mix(hash(vec2(a,phase)),hash(vec2(a+1.,phase)),fract(t))-.5;
   }
   float strand(vec2 p,float width) {
     float x=p.x+.057*zig(p.y*27.,13.)+.022*zig(p.y*66.,5.)+.008*zig(p.y*176.,3.)+.003*zig(p.y*381.,1.);
     return exp(-abs(x)/width)+.13*exp(-abs(x)/(width*8.));
   }
+  float originX() { return -.423+.21*sin(17.719*uStrike); }
   float bolt(vec2 p) {
     // Signed tangent-plane distance from a broken, branching leader.
-    vec2 q=vec2(p.x+.423+.16*(p.y-.24),p.y);
+    vec2 q=vec2(p.x-originX()+.16*(p.y-.24),p.y);
     float fade=smoothstep(.016,.072,p.y)*(1.-smoothstep(.29,.46,p.y));
     float main=strand(q,.00092);
     float streak=.36*strand(q+vec2(max(.24-q.y,0.)*.55,0.),.00058)*smoothstep(.098,.19,q.y)*step(q.y,.24);
@@ -81,14 +113,14 @@ const common = `
   vec3 skyColor(vec3 d) {
     float h=clamp(d.y,0.,1.), mu=max(dot(d,uSun),0.);
     vec3 night=mix(vec3(.032,.053,.099),vec3(.0016,.004,.014),smoothstep(0.0,.48,h));
-    vec3 day=mix(vec3(.88,1.02,1.25),vec3(.023,.107,.282),1.-exp(-8.3*h));
+    vec3 day=mix(vec3(.88,1.02,1.25),vec3(.024,.15,.388),1.-exp(-9.8*h));
     vec3 color=mix(night,day,uDay);
     color+=vec3(.013,.021,.03)*pow(1.-h,3.)*(1.-uDay);
     // Thin aerosol band, plus strong directional forward scattering.
     float m=length(d-uSun);
-    vec3 warm=mix(vec3(1.04,1.,.94),vec3(1.53,.805,.282),uGold);
-    color+=vec3(.99,.466,.127)*uGold*exp(-h*10.);
-    color+=warm*(.066*pow(mu,7.)+1.96*exp(-m*8.4)+6.7*exp(-m*32.))*uDay;
+    vec3 warm=mix(vec3(1.04,1.,.94),vec3(1.53,.874,.303),uGold);
+    color+=vec3(.96,.562,.156)*uGold*exp(-h*11.7);
+    color+=warm*(.066*pow(mu,7.)+1.46*exp(-m*9.7)+6.7*exp(-m*32.))*uDay;
     color+=warm*(1.-smoothstep(.010,.012,m))*36.*uDay;
     vec3 overcast=mix(vec3(.223,.288,.36),vec3(.024,.049,.095),smoothstep(.0,.57,h));
     return mix(color,overcast*(.18+.82*uDay),uStorm*.98);
@@ -108,75 +140,117 @@ export function addSky(
   mobile: boolean,
   seaLevel: number,
   elevation: (x: number, z: number) => number,
-  software=false,
-): { dispose(): void } {
-  const steps=software?5:mobile?8:18
+  software = false,
+) {
+  const steps = software ? 5 : mobile ? 8 : 18
   const noise = cloudNoise()
-  const sky = new THREE.ShaderMaterial({
+  // Integrate the low-frequency cloud radiance and transmittance once in a
+  // bounded RGBA8 target. No float extension, readback or temporal replay.
+  const volume = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const pixel = { value: new THREE.Vector2() }
+  const skyVertex = `
+    varying vec3 vWorld;
+    varying vec4 vClip;
+    void main(){
+      vWorld=position+cameraPosition;
+      vClip=projectionMatrix*viewMatrix*vec4(vWorld,1.);
+      gl_Position=vClip.xyww;
+    }`
+  const cloudMaterial = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: { ...uniforms, uCloudNoise: { value: noise } },
-    vertexShader: vertex
-      .replace(
-        'vec4 world = modelMatrix * vec4(position, 1.0);',
-        'vec4 world = vec4(position+cameraPosition,1.);',
-      )
-      .replace('viewMatrix * world;', 'viewMatrix * world; gl_Position.z=gl_Position.w;'),
+    vertexShader: skyVertex,
     fragmentShader:
       'out vec4 skyFragColor;\n#define gl_FragColor skyFragColor\n' +
       common +
       `
       uniform highp sampler3D uCloudNoise;
-      float layer(vec3 p) {return texture(uCloudNoise,p/32.).r;}
+      vec2 layer(vec3 p) {return texture(uCloudNoise,p/32.).rg;}
       float field(vec3 p) {
         float h=p.y;
-        vec3 q=p*vec3(1.08,.92,1.08);
-        float n=.54*layer(q)+.243*layer(q*2.11+13.49)+.124*layer(q*4.74-7.3);
-        ${software?'n+=.047;':'n+=.056*layer(q*10.13)+.026*layer(q*22.7)+.011*layer(q*46.);'}
-        float edge=.24*pow(abs(h-.39)*1.81,2.);
-        return clamp((n-.522-edge+uStorm*.204)*8.,0.,1.)*smoothstep(.0,.12,h)*(1.-smoothstep(.8,1.,h));
+        vec3 q=p*vec3(1.27,1.53,1.27);
+        vec2 large=layer(q);
+        vec2 mid=layer(q*2.17+13.49);
+        vec2 fine=layer(q*5.18-7.3);
+        vec2 billow=layer(q*11.2+3.4);
+        float n=.447*large.x+.214*mid.x+.106*fine.x+.057*billow.x;
+        n+=.18*billow.y+.064*fine.y;
+        ${software ? 'n+=.047;' : 'n+=.068*layer(q*24.2).y+.039*layer(q*53.1).y;'}
+        float edge=.18*pow(abs(h-.33)*1.91,2.);
+        float wet=n-.654-edge+uStorm*.16;
+        return clamp(wet*10.,0.,1.)*smoothstep(.035,.097,h)*(1.-smoothstep(.8,1.,h));
       }
       void main(){
         vec3 d=normalize(vWorld-cameraPosition);
-        vec3 col=skyColor(d);
-        if(d.y>.004) {
+        if(d.y<.054){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+        {
           float h=max(d.y,.055);
           vec3 march=d/h;
-          vec3 p=march*(1.49-.4*uStorm)+vec3(13.7+uTime*.043,0.,6.46+uTime*.023);
+          vec3 p=march*(1.26-.3*uStorm)+vec3(13.7+uTime*(.032+.036*uStorm),0.,6.46+uTime*.018);
           p.y=0.;
-          vec3 stepRay=vec3(march.x*.48,1.,march.z*.48)/float(${steps});
-          float noise=fract(dot(vec2(.75487766,.56984029),gl_FragCoord.xy));
-          p+=stepRay*(.19+.62*noise);
+          vec3 stepRay=vec3(march.x*.68,1.,march.z*.68)/float(${steps});
+          // A neighbourhood integrates four different substeps. Decorrelate
+          // the substeps just enough to avoid a repeated screen-space grid.
+          vec2 sampleID=mod(floor(gl_FragCoord.xy),2.);
+          float jitter=hash(floor(gl_FragCoord.xy));
+          float phase=hash(floor(gl_FragCoord.xy*.5));
+          float substep=fract((mod(sampleID.x+sampleID.y,2.)*2.+sampleID.y+.58*jitter)*.25+phase);
+          p+=stepRay*substep;
           vec3 clouds=vec3(0.);
           float through=1.;
           float forward=max(dot(d,uSun),0.);
           float edge=pow(forward,12.)+.56*pow(forward,80.);
           vec3 sunColor=mix(vec3(1.2,1.16,1.07),vec3(1.65,1.064,.551),uGold);
-          vec3 shade=mix(vec3(.143,.195,.287),vec3(.027,.037,.057),uStorm);
+          vec3 shade=mix(vec3(.123,.174,.251),vec3(.022,.033,.051),uStorm);
           vec3 low=shade*(.19+.81*uDay);
           vec3 shift=vec3(uSun.x,.12+.69*uSun.y,uSun.z);
           for(int i=0;i<${steps};i++){
             float den=field(p);
             if(den>.001) {
               float ahead=field(p+shift*.21);
-              float depth=.24*den+ahead*1.54+${software?'ahead':'field(p+shift*.52)'}*1.47;
+              float depth=.36*den+ahead*1.47+${software ? 'ahead' : 'field(p+shift*.52)'}*1.24;
               float light=exp(-depth);
               float alpha=1.-exp(-den*stepRay.y*(10.5+4.*uStorm)/(h+.33));
               float silver=light*edge;
-              vec3 ambient=low*(.51+p.y*1.04+light*.52);
-              vec3 scatter=ambient+sunColor*((.14+.68*p.y)*light*2.6+silver*1.84)*uDay*(1.-.96*uStorm);
-              scatter+=vec3(.53,.64,1.16)*uFlash*(.046+1.78*exp(-length(d-vec3(-.472,.32,-.81))*5.))*(1.2-.6*den);
+              vec3 ambient=low*(.52+p.y*1.13+light*.49);
+              vec3 scatter=ambient+sunColor*((.061+.84*p.y)*light*3.72+silver*1.39)*uDay*(1.-.973*uStorm);
+              scatter+=vec3(.53,.64,1.16)*uFlash*(.046+1.78*exp(-length(d-vec3(originX()*1.12,.32,-.81))*5.))*(1.2-.6*den);
               clouds+=through*alpha*scatter;
               through*=1.-alpha;
               if(through<.018)break;
             }
             p+=stepRay;
           }
-          float ridge=smoothstep(.044,.159,d.y);
-          col=mix(col,clouds+col*through,ridge);
+          gl_FragColor=vec4(sqrt(clouds*.125),through);
+        }
+      }`,
+  })
+  const sky = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: { ...uniforms, cloudLight: { value: volume.texture }, pixel },
+    vertexShader: skyVertex,
+    fragmentShader:
+      common +
+      `
+      varying vec4 vClip;
+      uniform sampler2D cloudLight;
+      uniform vec2 pixel;
+      void main(){
+        vec3 d=normalize(vWorld-cameraPosition);
+        vec3 col=skyColor(d);
+        if(d.y>.004){
+          vec2 uv=.5+.5*vClip.xy/vClip.w;
+          vec2 a=pixel*vec2(.5,.5);
+          vec2 b=vec2(-a.y,a.x);
+          vec4 light=(texture2D(cloudLight,uv-a)+texture2D(cloudLight,uv+a)
+                     +texture2D(cloudLight,uv-b)+texture2D(cloudLight,uv+b))*.25;
+          vec3 clouds=light.rgb*light.rgb*8.;
+          col=mix(col,clouds+col*light.a,smoothstep(.056,.174,d.y));
           vec2 plane=vec2(d.x/max(.16,1.+d.y),d.y);
-          if(uFlash>0. && d.z<0.)col+=(vec3(9.,12.,19.)*bolt(plane)+vec3(.23,.38,.68)*exp(-length(plane-vec2(-.423,.25))*10.))*uFlash;
+          if(uFlash>0. && d.z<0.)col+=(vec3(9.,12.,19.)*bolt(plane)+vec3(.23,.38,.68)*exp(-length(plane-vec2(originX(),.25))*10.))*uFlash;
         }
       ` +
       finish,
@@ -184,8 +258,32 @@ export function addSky(
   const dome = add(new THREE.SphereGeometry(145, 32, 20), sky, 'coastal-sky')
   dome.renderOrder = 1000
   dome.frustumCulled = false
+  const volumeScene = new THREE.Scene()
+  const layer = new THREE.Mesh(dome.geometry, cloudMaterial)
+  layer.frustumCulled = false
+  volumeScene.add(layer)
+  const size = new THREE.Vector2()
+  function submit({ renderer, scene, camera }: WorldFrame) {
+    const previous = renderer.getRenderTarget()
+    if (previous) size.set(previous.width, previous.height)
+    else renderer.getDrawingBufferSize(size)
+    const scale = Math.min(
+      mobile ? 0.36 : 0.5,
+      Math.sqrt((mobile ? 175000 : 575000) / (size.x * size.y)),
+    )
+    size.multiplyScalar(scale).ceil()
+    volume.setSize(Math.max(1, size.x), Math.max(1, size.y))
+    pixel.value.set(1 / volume.width, 1 / volume.height)
+    renderer.setRenderTarget(volume)
+    try {
+      renderer.render(volumeScene, camera)
+    } finally {
+      renderer.setRenderTarget(previous)
+    }
+    renderer.render(scene, camera)
+  }
 
-  const segments = software?64:mobile ? 90 : 150
+  const segments = software ? 64 : mobile ? 90 : 150
   const water = new THREE.PlaneGeometry(220, 210, segments, segments)
     .rotateX(-Math.PI / 2)
     .translate(0, seaLevel, -9)
@@ -252,7 +350,7 @@ export function addSky(
         col+=vec3(1.8,1.1,.48)*sun*uDay*(1.0-uStorm*.8);
         col+=vec3(.19,.27,.39)*uFlash*uStorm*(.15+.85*fresnel);
         vec2 reflectedBolt=vec2(ray.x/max(.16,1.0+ray.y),ray.y);
-        col+=vec3(2.8,3.9,6.1)*bolt(reflectedBolt)*uFlash*uStorm*fresnel;
+        if(uFlash>0. && ray.z<0.)col+=vec3(2.8,3.9,6.1)*bolt(reflectedBolt)*uFlash*uStorm*fresnel;
         float t=(-10.-p.y)/ray.z;
         vec2 arch=vWorld.xy+ray.xy*t;
         if(t>0. && arch.y<3.28 && abs(arch.x-11.)<1.97 && (arch.y<.3 || arch.y>2.25 || abs(abs(arch.x-11.)-1.5)<.135))col*=.53;
@@ -269,7 +367,11 @@ export function addSky(
   })
   add(water, sea, 'sunlit-ripples')
   return {
+    submit,
+    cloudMaterial,
     dispose() {
+      volume.dispose()
+      cloudMaterial.dispose()
       noise.dispose()
       heights.dispose()
     },

@@ -27,12 +27,13 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
   const reduced =
     typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
   let solar = solarTime(settings.minutes)
-  let front: number | undefined
+  let front = 0
+  let lastPresented: number | undefined
   let previous: number | undefined
   let flashAge = Infinity
   const update = () => {
     const { day, gold, direction } = solar
-    const storm = settings.lightning ? 1 : (front ?? 0)
+    const storm = settings.lightning ? 1 : front
     const flash = uFlash()
     u.uSun.value.copy(direction)
     u.uGold.value = gold
@@ -47,8 +48,8 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
       .multiplyScalar(1 + flash * 0.63)
     sky.copy(u.uMist.value)
     fog.color.copy(sky)
-    fog.near = 7
-    fog.far = 93 - storm * 24
+    fog.near = 10
+    fog.far = 114 - storm * 44
     sun.position.copy(sun.target.position).addScaledVector(direction, 39)
     sun.color.setHex(0xfff1d7).lerp(tint.setHex(0xffcf91), gold)
     sun.intensity = day * (3.2 + gold * 1.94) * (1 - 0.94 * storm)
@@ -56,19 +57,17 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
     hemi.groundColor.setHex(0x8d9495)
     hemi.intensity = (0.19 + day * 1.32) * (1 - 0.55 * storm) + 1.98 * flash
     fill.color.setHex(0xc0d9e1)
-    fill.intensity = 0.08 + 0.27 * day + 0.64 * flash
+    fill.intensity = 0.08 + 0.39 * day + 0.64 * flash
     lamp.intensity = 0
     ctx.atmosphere?.(day * (1 - 0.84 * storm), 0)
   }
-  const uFlash = () => lightningPulse(flashAge) * (settings.lightning ? 1 : (front ?? 0))
+  const uFlash = () => lightningPulse(flashAge) * (settings.lightning ? 1 : front)
   update()
   return {
     sync(value: number) {
       const next = THREE.MathUtils.clamp(1 - value, 0, 1)
-      if (!settings.lightning && !reduced && front !== undefined && front < 0.88 && next >= 0.88)
-        flashAge = 0
-      if (next === 0 && !settings.lightning) flashAge = Infinity
       front = next
+      if (front === 0 && !settings.lightning) flashAge = Infinity
       update()
     },
     control(next?: Partial<OutdoorSettings>) {
@@ -86,6 +85,7 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
         if (typeof next.lightning === 'boolean') {
           settings.lightning = next.lightning
           flashAge = settings.lightning ? 0 : Infinity
+          u.uStrike.value = 0
         }
         previous = undefined
         update()
@@ -98,8 +98,24 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
       const wind = settings.breeze || settings.lightning
       if (wind || flashAge <= 1.2) u.uTime.value += dt
       flashAge += dt
-      if ((settings.lightning || (settings.breeze && front === 1 && !reduced)) && flashAge >= 5.3)
+      // A pane switch only rebinds uniforms. Trigger a discharge on a real
+      // presentation of an incoming front, never between two comparison panes.
+      if (
+        !settings.lightning &&
+        !reduced &&
+        lastPresented !== undefined &&
+        lastPresented < 0.88 &&
+        front >= 0.88
+      ) {
         flashAge = 0
+        u.uStrike.value = 0
+      }
+      lastPresented = front
+      const delay = 5.3 + 1.6 * Math.sin(u.uStrike.value * 13.8)
+      if ((settings.lightning || (settings.breeze && front === 1 && !reduced)) && flashAge >= delay) {
+        flashAge = 0
+        u.uStrike.value++
+      }
       const more = wind || flashAge <= 1.2
       previous = more ? now : undefined
       update()

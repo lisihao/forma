@@ -646,7 +646,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
               if (!signal.aborted) stage.request()
             },
             lighting: exterior.lighting,
-            softwareRenderer:stage.softwareRenderer,
+            softwareRenderer: stage.softwareRenderer,
             error: hooks.error,
             atmosphere:
               stage.atmosphere &&
@@ -1083,7 +1083,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     },
     drive: navigation.drive,
     snapshot: navigation.snapshot,
-    restore: navigation.restore,
+    restore(...args: Parameters<typeof navigation.restore>) {
+      if (split || portrait.active()) return false
+      shot = undefined
+      return navigation.restore(...args)
+    },
     outdoor(settings?: Partial<OutdoorSettings>) {
       if (settings?.minutes !== undefined) stage.shadow()
       return world?.call('outdoor', (w) => w.outdoor?.(settings))
@@ -1129,7 +1133,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       orbit(0.32, 0.16, clamp(0.88 / size, 1, 5.6))
     },
     focusProject(id?: string) {
-      if (split || navigation.mode()!=='orbit') return
+      if (split || navigation.mode() !== 'orbit') return
       widgets[0].focus(id)
       subject = id ? { id, owner: hooks.owner() } : undefined
       if (id) travel([-0.16, camera.aspect < 0.93 ? 0.195 : 0.095, 1.63], 415)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
 import { addSky, solarTime } from '../plugins/world-coastal-valley/sky'
-import type { CoastalUniforms } from '../plugins/world-coastal-valley/uniforms'
+import { coastalUniforms } from '../plugins/world-coastal-valley/uniforms'
 
 test('solar clock wraps and reproduces the evening view and blue hour', () => {
   const sunset = solarTime(19 * 60 + 32)
@@ -22,15 +22,7 @@ test('solar clock wraps and reproduces the evening view and blue hour', () => {
 })
 
 test('sky leases its own 3D texture, shares uniforms and makes mobile and desktop meshes in Node', () => {
-  const uniforms: CoastalUniforms = {
-    uSun: { value: new THREE.Vector3(0, 1, 0) },
-    uDay: { value: 1 },
-    uGold: { value: 0 },
-    uStorm: { value: 0 },
-    uFlash: { value: 0 },
-    uTime: { value: 0 },
-    uMist: { value: new THREE.Color() },
-  }
+  const uniforms = coastalUniforms()
   for (const mobile of [false, true]) {
     const meshes: THREE.Mesh[] = []
     const lease = addSky(
@@ -53,10 +45,10 @@ test('sky leases its own 3D texture, shares uniforms and makes mobile and deskto
     const water = meshes[1]!.material as THREE.ShaderMaterial
     assert.equal(sky.uniforms.uStorm, uniforms.uStorm)
     assert.equal(water.uniforms.uSun, uniforms.uSun)
-    assert.ok(sky.fragmentShader.includes(`i<${mobile ? 8 : 18}`))
-    assert.ok(sky.uniforms.uCloudNoise!.value instanceof THREE.Data3DTexture)
+    assert.ok(lease.cloudMaterial.fragmentShader.includes(`i<${mobile ? 8 : 18}`))
+    assert.ok(lease.cloudMaterial.uniforms.uCloudNoise!.value instanceof THREE.Data3DTexture)
     let disposed = false
-    sky.uniforms.uCloudNoise!.value.addEventListener('dispose', () => {
+    lease.cloudMaterial.uniforms.uCloudNoise!.value.addEventListener('dispose', () => {
       disposed = true
     })
     lease.dispose()

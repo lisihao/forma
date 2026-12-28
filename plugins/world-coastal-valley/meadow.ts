@@ -11,9 +11,9 @@ const blade = /* glsl */ `
   uniform sampler2D footMap;
   uniform vec2 footOrigin;
   uniform float footWidth;
-  varying vec3 vColor;
-  varying vec2 vLocal;
-  varying float vSeed;
+  centroid varying vec3 vColor;
+  centroid varying vec2 vLocal;
+  centroid varying float vSeed;
   vec3 seeds(float n){
     vec3 p=fract(n*vec3(13.32,37.26,83.71));
     p+=dot(p,p.yzx+19.19);
@@ -31,13 +31,14 @@ const blade = /* glsl */ `
     vec2 across=normalize(vec2(toward.z,-toward.x)+vec2(.001));
     float a=rnd.x*6.2831853;
     vec2 bearing=vec2(cos(a),sin(a));
-    float band=sin(base.x*.47+base.z*.25)+.62*sin(base.z*.85-base.x*.29)+.44*sin(dot(base.xz,vec2(1.81,1.03)));
+    float patchy=sin(dot(base.xz,vec2(.78,1.03)))+.73*cos(dot(base.xz,vec2(-.93,.61)));
+    float band=sin(base.x*.47+base.z*.25+.68*patchy)+.62*sin(base.z*.85-base.x*.29)+.44*sin(dot(base.xz,vec2(1.81,1.03))+.6*patchy);
     float tuft=.5+.26*sin(base.x*.94+base.z*.47)+.18*sin(base.x*2.6-base.z*1.65);
     float stalk=min(1.,position.y);
     float arched=stalk*stalk;
-    float dry=smoothstep(.28,1.04,rnd.y+.11*band+.17*tuft);
-    float size=(.31+.59*root.w)*(.93+.15*band);
-    float width=.0035+.0052*rnd.z;
+    float dry=smoothstep(.23,.91,rnd.y+.09*band+.17*tuft+.11*patchy);
+    float size=(.27+.64*root.w)*(.92+.17*band+.05*patchy);
+    float width=.0032+.0059*rnd.z;
     float tip=pow(max(0.,1.-stalk),.74);
     float wave=sin(dot(base.xz,vec2(.89,.45))-1.72*uTime)+.45*sin(base.z*1.97+base.x*.23-2.57*uTime);
     vec2 curl=bearing*(.17+.68*rnd.z)+vec2(.14+.29*wave,.08+.113*wave);
@@ -60,12 +61,15 @@ const blade = /* glsl */ `
     // Distance thinning is stochastic and nested within each tile, with a
     // gradual tip retreat into the scanned ground cover at the outer edge.
     float fade=1.-smoothstep(37.,65.,dist);
-    size*=fade;
-    float bend=smoothstep(0.,1.,press);
+    // Keep near-lens stems from crossing the camera plane during low flight.
+    // An upright walker above the canopy sees the full pressure footprint.
+    float clearance=max(smoothstep(.19,1.08,length(toward.xz)),smoothstep(.99,1.53,toward.y));
+    size*=fade*mix(.14,1.,clearance);
+    float bend=smoothstep(0.,1.,press)*(.82+.18*rnd.y);
     float amount=length(curl);
     vec3 pos=base;
     pos.y+=size*(stalk*(1.-.86*bend)-.27*amount*amount*stalk*arched*(1.-bend))-.025;
-    vec2 flatPose=push*(.22*stalk+.64*arched)+bearing*stalk*(.055+.089*rnd.x);
+    vec2 flatPose=push*(.43*stalk+.47*arched)+bearing*arched*(.13+.18*rnd.x);
     pos.xz+=size*mix(curl*arched,flatPose,bend);
     pos.y+=bend*(dot(gradient,pos.xz-base.xz)+size*(.087+.12*rnd.z)*stalk);
     float widening=1.+smoothstep(5.,22.,dist)*1.15+smoothstep(19.,51.,dist)*1.1;
@@ -89,21 +93,24 @@ const blade = /* glsl */ `
     vSeed=root.w;
     vec3 facing=normalize(vec3(-bearing.x,.21+stalk*amount,-bearing.y));
     float leaf=abs(dot(facing,uSun));
-    float back=pow(max(0.,dot(-toward/dist,uSun)),6.);
+    float back=pow(max(0.,dot(-toward/max(.001,dist),uSun)),6.);
     float light=(.08+1.07*leaf)*(.51+.71*rnd.z);
     float upper=smoothstep(.03,.96,stalk);
-    float openSky=clamp(.58+.36*band+.44*tuft,.13,1.53);
-    vec3 pigment=mix(vec3(.094,.138,.038),vec3(.44,.27,.087),dry);
-    vec3 cyan=vec3(.009,.028,.037)*(.42+.51*upper);
+    float openSky=clamp(.86+.32*band+.32*tuft-.19*patchy,.26,1.62);
+    vec3 pigment=mix(vec3(.078,.136,.031),vec3(.52,.322,.085),dry);
+    vec3 cyan=vec3(.011,.029,.038)*(.49+.54*upper);
     vec3 ambient=cyan+pigment*vec3(.17,.26,.24)*(.17+.66*upper);
-    vec3 direct=mix(vec3(.94,1.,.92),vec3(1.34,.94,.55),uGold);
-    vec3 lightThrough=mix(vec3(.33,.37,.081),vec3(.95,.49,.126),dry);
-    float transmission=back*(.035+1.14*upper)*(.25+.87*root.w);
+    vec3 direct=mix(vec3(.94,1.,.92),vec3(1.37,1.04,.50),uGold);
+    vec3 lightThrough=mix(vec3(.39,.49,.061),vec3(1.29,.72,.143),dry);
+    float transmission=back*(.033+1.27*upper)*(.18+.97*root.w);
     vec3 lit=(pigment*(.25+light)*direct+lightThrough*transmission);
-    float ao=(.064+.936*upper*upper)*openSky;
+    float ao=(.072+.928*upper*sqrt(upper))*openSky;
     vec3 col=ambient+lit*ao*(.19+.81*uDay)*(1.-.91*uStorm);
     col*=.4+.78*rnd.x;
-    col*=mix(1.,.53+.48*upper,bend);
+    // Only sun-facing cuts catch the hot streak along a folded blade.
+    float rim=pow(max(0.,1.-abs(dot(facing,toward/max(.001,dist)))),9.);
+    col+=vec3(1.33,.9,.36)*rim*upper*upper*(.14+.86*back)*openSky*(1.-uStorm);
+    col*=mix(1.,.62+.37*upper,bend);
     #ifdef INFLORESCENCE
       col+=vec3(.52,.30,.091)*(.27+1.93*back)*smoothstep(.76,.94,stalk)*(.5+1.17*rnd.y)*(1.-.85*uStorm);
     #endif
@@ -118,14 +125,14 @@ const blade = /* glsl */ `
       }
     #endif
     col=col*mix(vec3(.088,.137,.214),vec3(1.),uDay)+uFlash*vec3(.22,.27,.38)*(.095+upper*.83)*(.32+.68*rnd.y)*(.58+.42*light);
-    float haze=1.-exp(-max(dist-5.,0.)*(.01+.007*uStorm));
+    float haze=1.-exp(-max(dist-9.,0.)*(.0046+.009*uStorm));
     vColor=mix(col,uMist,haze);
     gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
   }`
 const fragment = /* glsl */ `
-  varying vec3 vColor;
-  varying vec2 vLocal;
-  varying float vSeed;
+  centroid varying vec3 vColor;
+  centroid varying vec2 vLocal;
+  centroid varying float vSeed;
   void main(){
     float vein=.88+.12*(1.-abs(vLocal.x))+.09*exp(-abs(vLocal.x)*17.);
     #ifdef INFLORESCENCE
@@ -142,7 +149,7 @@ const fragment = /* glsl */ `
         vein=.57+max(0.,1.-grain)*.96+.21*sin(floor(q)*18.+vSeed);
       }
     #endif
-    gl_FragColor=vec4(vColor*vein,1.);
+    gl_FragColor=vec4(max(vec3(.0001),vColor*vein),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`
@@ -158,6 +165,12 @@ function ribbon(kind: Kind) {
     vertices.push(-1, t, ear, 1, t, ear)
     const j = i * 2
     if (i) indices.push(j - 2, j - 1, j, j, j - 1, j + 1)
+  }
+  if (kind === 'blade') {
+    // Reuse the same vertices for two-segment and single-triangle silhouettes.
+    // The tip positions coincide, so the last quad only needs one triangle.
+    geo.setDrawRange(0, indices.length)
+    indices.push(0, 1, 4, 4, 1, 5, 4, 5, 8, 0, 1, 8)
   }
   if (kind === 'flower') {
     // Anther disc and a whorl of individually cupped, round-ended petals.
@@ -191,7 +204,7 @@ function ribbon(kind: Kind) {
   return geo
 }
 
-export function addMeadow(add: AddMesh, u: CoastalUniforms, mobile: boolean,software=false) {
+export function addMeadow(add: AddMesh, u: CoastalUniforms, mobile: boolean, software = false) {
   const field = trampleField()
   const shared = {
     ...u,
@@ -224,7 +237,7 @@ export function addMeadow(add: AddMesh, u: CoastalUniforms, mobile: boolean,soft
   for (let z = -14; z < 35; z += span)
     for (let x = -28; x < 35; x += span) {
       const edge = z < -7 || z >= 28 || x < -21 || x >= 28
-      const density = (software?58:mobile ? 191 : 324) * (edge ? 0.14 : 1)
+      const density = (software ? 58 : mobile ? 191 : 324) * (edge ? 0.14 : 1)
       const blades: number[] = [],
         stems: number[] = [],
         petals: number[] = []
@@ -312,30 +325,42 @@ export function addMeadow(add: AddMesh, u: CoastalUniforms, mobile: boolean,soft
     }
   let submitted = 0
   const frustum = new THREE.Frustum(),
-    view = new THREE.Matrix4()
-  function step(now: number, camera: THREE.PerspectiveCamera, walking: boolean) {
+    view = new THREE.Matrix4(),
+    lastView = new THREE.Matrix4()
+  // The two panes of a comparison share the ground but have separate frusta.
+  // Preparing either view must never age the trail or emit a new footprint.
+  function prepare(camera: THREE.PerspectiveCamera) {
     const p = camera.position
-    const moving = field.step(now, walking && growing(p.x, p.z) ? p : undefined)
     camera.updateMatrixWorld()
-    frustum.setFromProjectionMatrix(
-      view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    )
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    if (view.equals(lastView)) return
+    lastView.copy(view)
+    frustum.setFromProjectionMatrix(view)
     submitted = 0
     for (const { mesh, geo, sphere, count, kind } of cells) {
       const range = Math.max(0, sphere.distanceToPoint(p))
       const limit = kind === 'blade' ? 65 : kind === 'stalk' ? 40 : 29
       mesh.visible = range < limit && frustum.intersectsSphere(sphere)
       if (!mesh.visible) continue
-      const ratio = 1 - 0.92 * THREE.MathUtils.smoothstep(range, 10, 32)
+      if (kind === 'blade') {
+        if (range < 22) geo.setDrawRange(0, 24)
+        else if (range < 41) geo.setDrawRange(24, 9)
+        else geo.setDrawRange(33, 3)
+      }
+      const ratio = 1 - 0.92 * THREE.MathUtils.smoothstep(range, 22, 43)
       geo.instanceCount = Math.ceil(
         count * ratio * (1 - THREE.MathUtils.smoothstep(range, limit * 0.68, limit)),
       )
       if (kind === 'blade') submitted += geo.instanceCount
     }
-    return moving
   }
   return {
-    step,
+    prepare,
+    step(now: number, camera: THREE.PerspectiveCamera, walking: boolean) {
+      const p = camera.position
+      prepare(camera)
+      return field.step(now, walking && growing(p.x, p.z) ? p : undefined)
+    },
     dispose: field.dispose,
     stats: () => ({ ...totals, submitted, tracks: field.count() }),
   }

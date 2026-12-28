@@ -7,10 +7,28 @@ export function landmarks(add: AddMesh, grain: THREE.Texture | null) {
   const mat = (color: number, options: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.88, ...options })
   const dark = mat(0x303b3a, { metalness: 0.42 })
-  const timber = mat(0x795337, { map: grain, roughness: 0.78 })
-  const trim = mat(0x473327)
-  const tile = mat(0x414d4a, { roughness: 0.95 })
-  const tileEdge = mat(0x66706a)
+  const timber = mat(0xbda08a, { map: grain, roughness: 0.79 })
+  const trim = mat(0x765641, { map: grain })
+  for (const wood of [timber, trim]) {
+    // Sun-bleached edges and fine grain over the existing scan. Preserve cool
+    // diffuse bounce even where the scan itself contains baked dark pores.
+    wood.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+        #include <map_fragment>
+        #ifdef USE_MAP
+          float u=vMapUv.x, v=vMapUv.y;
+          float axis=v+.0018*sin(u*17.+v*18.)+.003*cos(u*8.+v*52.);
+          float fibres=.85+.095*sin(412.*axis)+.055*cos(193.*axis+u*27.);
+          diffuseColor.rgb=diffuseColor.rgb*1.36+vec3(.123,.086,.063)*fibres;
+        #endif
+      `,
+      )
+    }
+  }
+  const tile = mat(0x515957, { roughness: 0.86 })
+  const tileEdge = mat(0x747b74)
   const iron = mat(0x303735, { metalness: 0.7, roughness: 0.6 })
   const white = mat(0xc5c0aa)
   const red = mat(0x79493e)
@@ -30,7 +48,7 @@ export function landmarks(add: AddMesh, grain: THREE.Texture | null) {
           `#include <color_fragment>
         float n = fract(sin(dot(floor(weatherPos * vec3(13., 8., 13.)), vec3(12.9898,78.233,37.719))) * 43758.5453);
         float streak = sin(atan(weatherPos.z, weatherPos.x) * 47. + sin(weatherPos.y * 1.7) * 0.8);
-        diffuseColor.rgb *= 0.83 + 0.12 * n + 0.05 * streak;`,
+        diffuseColor.rgb *= 0.69 + 0.22 * n + 0.062 * streak + .068*sin(weatherPos.y*5.1+3.*streak);`,
         )
     }
   }
@@ -92,11 +110,20 @@ export function landmarks(add: AddMesh, grain: THREE.Texture | null) {
       )
   }
   const metal: THREE.BufferGeometry[] = [
-    new THREE.CylinderGeometry(0.96, 0.85, 0.15, 20).translate(-5, 3.69, -12),
+    new THREE.CylinderGeometry(0.868, 0.889, 0.14, 32).translate(-5, 0.228, -12),
+    new THREE.CylinderGeometry(0.842, 0.86, 0.048, 32).translate(-5, 0.347, -12),
+    new THREE.CylinderGeometry(0.652, 0.598, 0.084, 32).translate(-5, 3.46, -12),
+    new THREE.CylinderGeometry(0.77, 0.64, 0.127, 32).translate(-5, 3.552, -12),
+    new THREE.CylinderGeometry(0.96, 0.85, 0.15, 32).translate(-5, 3.69, -12),
+    new THREE.CylinderGeometry(0.817, 0.81, 0.032, 24).translate(-5, 4.56, -12),
+    new THREE.CylinderGeometry(0.14, 0.22, 0.075, 12).translate(-5, 4.923, -12),
     new THREE.CylinderGeometry(0.025, 0.055, 0.38, 8).translate(-5, 5.05, -12),
     new THREE.CylinderGeometry(0.52, 0.52, 0.07, 12).translate(-5, 3.79, -12),
     new THREE.CylinderGeometry(0.54, 0.54, 0.07, 12).translate(-5, 4.53, -12),
-    box(0.49, 1.04, 0.08, -5, 0.75, -11.245),
+    box(0.49, 1.04, 0.134, -5, 0.75, -11.21),
+    box(0.56, 0.063, 0.17, -5, 1.288, -11.19),
+    box(0.037, 0.84, 0.07, -5.257, 0.75, -11.18),
+    box(0.037, 0.84, 0.07, -4.743, 0.75, -11.18),
     box(0.025, 0.86, 0.025, -4.82, 0.75, -11.19),
   ]
   for (let i = 0; i < 12; i++) {
@@ -104,7 +131,15 @@ export function landmarks(add: AddMesh, grain: THREE.Texture | null) {
       b = ((i + 1) * Math.PI) / 6
     metal.push(box(0.035, 0.72, 0.035, -5 + Math.cos(a) * 0.49, 4.15, -12 + Math.sin(a) * 0.49))
     metal.push(box(0.045, 0.51, 0.045, -5 + Math.cos(a) * 0.86, 3.99, -12 + Math.sin(a) * 0.86))
-    for (const y of [3.78, 4.22])
+    if (i % 2 === 0)
+      metal.push(
+        beam(
+          new THREE.Vector3(-5 + Math.cos(a) * 0.55, 3.22, -12 + Math.sin(a) * 0.55),
+          new THREE.Vector3(-5 + Math.cos(a) * 0.91, 3.66, -12 + Math.sin(a) * 0.91),
+          0.042,
+        ),
+      )
+    for (const y of [3.78, 4.03, 4.22])
       metal.push(
         beam(
           new THREE.Vector3(-5 + Math.cos(a) * 0.86, y, -12 + Math.sin(a) * 0.86),
@@ -115,15 +150,26 @@ export function landmarks(add: AddMesh, grain: THREE.Texture | null) {
   }
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4
-    metal.push(
-      box(0.15, 0.31, 0.045, 0, 0, 0)
-        .rotateY(-a)
-        .translate(-5 + Math.sin(a) * 0.7, 1.4, -12 + Math.cos(a) * 0.7),
-    )
+    for (const [height, r] of [
+      [1.52, 0.752],
+      [3.02, 0.633],
+    ]) {
+      const piece = (w: number, h: number, d: number, y: number, dr: number) =>
+        box(w, h, d, 0, 0, 0)
+          .rotateY(a)
+          .translate(-5 + Math.sin(a) * (r + dr), height + y, -12 + Math.cos(a) * (r + dr))
+      metal.push(
+        piece(0.118, 0.238, 0.031, 0, 0),
+        piece(0.157, 0.019, 0.074, 0.125, 0),
+        piece(0.15, 0.022, 0.058, -0.125, 0),
+      )
+    }
   }
   batch(metal, iron, 'lighthouse-ironwork')
 
-  const structure: THREE.BufferGeometry[] = [box(3.4, 0.16, 2.6, 11, 0.2, -10)]
+  const structure: THREE.BufferGeometry[] = []
+  for (let i = 0; i < 16; i++)
+    structure.push(box(3.4, 0.16, 0.157, 11, 0.2, -11.3 + ((i + 0.5) * 2.6) / 16))
   const details: THREE.BufferGeometry[] = []
   for (const x of [9.5, 12.5])
     for (const z of [-11.1, -8.9]) {
@@ -168,9 +214,20 @@ export function landmarks(add: AddMesh, grain: THREE.Texture | null) {
     }
   }
   for (const x of [9.23, 12.77]) structure.push(box(0.17, 0.23, 2.42, x, 2.47, -10))
-  details.push(box(3.76, 0.165, 2.92, 11, 2.572, -10))
-  batch(structure, timber, 'waterside-pavilion')
-  batch(details, trim, 'pavilion-joinery')
+  details.push(box(3.76, 0.133, 2.92, 11, 2.505, -10))
+  for (const [pieces, material, name] of [
+    [structure, timber, 'waterside-pavilion'],
+    [details, trim, 'pavilion-joinery'],
+  ] as const) {
+    const mesh = batch(pieces, material, name)
+    const { position: p, normal: n, uv } = mesh.geometry.attributes
+    for (let i = 0; i < p.count; i++) {
+      const horizontal = Math.abs(n.getY(i)) > 0.5
+      const u = horizontal ? p.getX(i) : p.getY(i)
+      const v = horizontal ? p.getZ(i) : p.getX(i) + p.getZ(i)
+      uv.setXY(i, u * 0.41 + Math.sin(Math.floor(i / 24) * 37.4), v * 0.71)
+    }
+  }
 
   // Four swept hip slopes. The shallow reverse curve lifts the outer corners.
   const roofHeight = (x: number, z: number) => {

@@ -173,7 +173,9 @@ export function createRoomLens(
           float peak=max(rgb.r,max(rgb.g,rgb.b));
           float range=peak-min(rgb.r,min(rgb.g,rgb.b));
           float chroma=range/max(peak,.001);
-          float response=finish<1.5 ? (.249+.048*smoothstep(2.,9.,depth))*(1.-exp(-8.1*chroma)) :
+          // Preserve a little extra chroma in high-luminance sunlit straw.
+          float warmRim=smoothstep(.14,.46,(rgb.r-rgb.b)/max(peak,.001))*smoothstep(.42,.74,y);
+          float response=finish<1.5 ? (.225+.057*smoothstep(.27,.65,y)+.075*warmRim)*(1.-exp(-8.31*chroma)) :
             (finish<2.5 ? .267*(1.-exp(-7.5*chroma)) : .91*chroma);
           float scale=response*y/max(.0005,range-response*(peak-y));
           gl_FragColor.rgb=mix(vec3(y),rgb,scale);
@@ -202,7 +204,7 @@ export function createRoomLens(
     },
     meter,
     deepFocus(value: boolean, software = false) {
-      compact=value && software
+      compact = value && software
       material.uniforms.deepFocus.value = value
     },
     render(scene: THREE.Scene, now: number, full: boolean, pane?: Viewport, submit?: () => void) {
@@ -218,8 +220,8 @@ export function createRoomLens(
         } else renderer.getDrawingBufferSize(size)
         // Bound the shaded pixels on a software rasterizer. The output and
         // interaction coordinates continue to use the full-size canvas.
-        if(compact && size.x*size.y>235000)
-          size.multiplyScalar(Math.sqrt(235000/(size.x*size.y))).ceil()
+        if (compact && size.x * size.y > 235000)
+          size.multiplyScalar(Math.sqrt(235000 / (size.x * size.y))).ceil()
         target.setSize(size.x, size.y)
         renderer.setRenderTarget(target)
         try {

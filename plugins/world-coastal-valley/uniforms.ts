@@ -8,6 +8,7 @@ export function coastalUniforms() {
     uGold: { value: 1 },
     uStorm: { value: 0 },
     uFlash: { value: 0 },
+    uStrike: { value: 0 },
     uTime: { value: 0 },
     uMist: { value: new THREE.Color(0xb7c2c5) },
   }

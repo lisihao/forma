@@ -458,10 +458,13 @@ export function createNavigation(
     transitioning: () => !!transition,
     snapshot(): Omit<Viewpoint, 'sun'> | undefined {
       if (mode === 'orbit') return undefined
-      const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
+      // Intermediate flight coordinates can lie outside all walkable areas.
+      // A share made in flight names the destination, including its optics.
+      const { position, quaternion, zoom } = transition?.to ?? camera
+      const e = new THREE.Euler().setFromQuaternion(quaternion, 'YXZ')
       return {
         by: mode === 'walk' ? 'walk' : 'drone',
-        at: [camera.position.x, camera.position.y, camera.position.z, e.y, e.x, camera.zoom],
+        at: [position.x, position.y, position.z, e.y, e.x, zoom],
       }
     },
     restore(pose: Omit<Viewpoint, 'sun'>, animated = false): boolean {

@@ -88,7 +88,8 @@ export function growing(x: number, z: number) {
 const surface = /* glsl */ `
   uniform sampler2D sod, sodHeight, soil, soilHeight, stone, stoneHeight;
   uniform bool mapped;
-  uniform vec3 uMist;
+  uniform vec3 uMist,uSun;
+  uniform sampler2D canopy;
   uniform float uGold, uStorm, uDay, uFlash;
   varying vec3 vCoast, vSlope;
   float dice(vec2 p){
@@ -107,8 +108,8 @@ const surface = /* glsl */ `
     vec2 uv=rot*p+offset;
     return vec4(textureGrad(albedo,uv,rot*dx,rot*dy).rgb,textureGrad(relief,uv,rot*dx,rot*dy).r);
   }
-  vec4 antiRepeat(sampler2D albedo,sampler2D relief,vec2 p){
-    vec2 b=floor(p), w=smoothstep(.19,.81,fract(p)), dx=dFdx(p),dy=dFdy(p);
+  vec4 antiRepeat(sampler2D albedo,sampler2D relief,vec2 p,vec2 dx,vec2 dy){
+    vec2 b=floor(p), w=smoothstep(.19,.81,fract(p));
     return mix(mix(patchAt(albedo,relief,p,b,dx,dy),patchAt(albedo,relief,p,b+vec2(1,0),dx,dy),w.x),
                mix(patchAt(albedo,relief,p,b+vec2(0,1),dx,dy),patchAt(albedo,relief,p,b+1.,dx,dy),w.x),w.y);
   }
@@ -125,13 +126,21 @@ const surface = /* glsl */ `
     vec4 grass=vec4(.26,.215,.096,.5);
     vec4 dirt=vec4(.26,.165,.098,.5);
     vec4 rock=vec4(.18,.165,.137,.5);
+    // Derivatives must be evaluated in uniform control flow. Skip a texture
+    // family entirely when its blend weight is zero, including far cliffs.
+    vec3 dx=dFdx(p),dy=dFdy(p);
     if(mapped){
-      grass=antiRepeat(sod,sodHeight,uv*.31);
-      dirt=antiRepeat(soil,soilHeight,uv*.275);
-      vec4 scarp=antiRepeat(stone,stoneHeight,p.xy*.239);
-      vec4 rib=antiRepeat(stone,stoneHeight,p.zy*.239);
-      rock=mix(antiRepeat(stone,stoneHeight,uv*.211),mix(scarp,rib,smoothstep(-.42,.42,side.x-side.z)),
-        smoothstep(.12,.78,1.-side.y));
+      grass=antiRepeat(sod,sodHeight,uv*.31,dx.xz*.31,dy.xz*.31);
+      if(max(wear,shore)>0.) dirt=antiRepeat(soil,soilHeight,uv*.275,dx.xz*.275,dy.xz*.275);
+      if(outcrop>0.){
+        float slope=smoothstep(.12,.78,1.-side.y);
+        if(slope<1.) rock=antiRepeat(stone,stoneHeight,uv*.211,dx.xz*.211,dy.xz*.211);
+        if(slope>0.){
+          vec4 scarp=antiRepeat(stone,stoneHeight,p.xy*.239,dx.xy*.239,dy.xy*.239);
+          vec4 rib=antiRepeat(stone,stoneHeight,p.zy*.239,dx.zy*.239,dy.zy*.239);
+          rock=mix(rock,mix(scarp,rib,smoothstep(-.42,.42,side.x-side.z)),slope);
+        }
+      }
     }
     float lush=smoothstep(.8,8.,altitude+contour*1.35+2.7*sin(.22*p.z+.13*p.x));
     float grain=dot(grass.rgb,vec3(.27,.56,.17));
@@ -145,10 +154,16 @@ const surface = /* glsl */ `
     return mix(mix(grass,dirt,max(wear,shore)),rock,outcrop);
   }`
 
-export function addGround(add: AddMesh, ctx: WorldContext, uniforms: CoastalUniforms, mobile: boolean) {
+export function addGround(
+  add: AddMesh,
+  ctx: WorldContext,
+  uniforms: CoastalUniforms,
+  mobile: boolean,
+  canopy: THREE.DataTexture,
+) {
   // Dense around the walker, coarser toward the horizon. Shared normals remove
   // faceting without forcing the whole coast to pay for a quarter-metre grid.
-  const steps = ctx.softwareRenderer?126:mobile ? 254 : 356
+  const steps = ctx.softwareRenderer ? 126 : mobile ? 254 : 356
   const geometry = new THREE.PlaneGeometry(2, 2, steps, steps).rotateX(-Math.PI / 2)
   const positions = geometry.getAttribute('position')
   const warp = (v: number) => v * (45 + Math.abs(v) ** 3 * 103)
@@ -191,7 +206,7 @@ export function addGround(add: AddMesh, ctx: WorldContext, uniforms: CoastalUnif
       })
   }
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { mapped })
+    Object.assign(shader.uniforms, uniforms, { mapped, canopy: { value: canopy } })
     names.forEach((name, i) => {
       shader.uniforms[name] = { value: textures[i] }
     })
@@ -222,14 +237,22 @@ export function addGround(add: AddMesh, ctx: WorldContext, uniforms: CoastalUnif
           '#include <opaque_fragment>',
           `
         float span=length(vViewPosition);
-        float fogFactor=1.-exp(-max(0.,span-5.)*(.008+.009*uStorm)*exp(-.025*vCoast.y));
+        float fogFactor=1.-exp(-max(0.,span-10.)*(.0062+.011*uStorm)*exp(-.022*vCoast.y));
         float detail=clamp((ground.a-.39)*.95+.87,.32,1.64);
-        outgoingLight*=detail;
+        vec2 cover=(vCoast.xz+vec2(80.,96.))/160.;
+        vec2 drift=uSun.xz*(1.4/max(.32,uSun.y))/160.;
+        float crown=texture2D(canopy,cover).r;
+        float shade=texture2D(canopy,cover+drift*.51).r;
+        float shadow=clamp(.81*crown+.46*shade+.19*texture2D(canopy,cover+drift).r,0.,1.);
+        outgoingLight*=detail*mix(vec3(1.),vec3(.104,.157,.188),shadow);
+        outgoingLight+=vec3(.006,.014,.017)*crown*uDay;
         outgoingLight=mix(outgoingLight,uMist,clamp(fogFactor,0.,.995));
         #include <opaque_fragment>`,
         )
   }
   const mesh = add(geometry, material, 'coastal-terrain')
+  // Let opaque blades and buildings reject covered terrain fragments early.
+  mesh.renderOrder = 10
   mesh.receiveShadow = true
   return {
     ready: () => mapped.value,

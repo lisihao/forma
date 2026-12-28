@@ -115,3 +115,18 @@ test('restored viewpoints and free flight respect terrain and world limits', () 
   assert.equal(nav.moving(), false)
   nav.dispose()
 })
+
+test('sharing a dive to the meadow records the reachable endpoint even over open water', () => {
+  const { nav, camera } = setup()
+  assert.ok(nav.restore({ by: 'drone', at: [31, 14, -36, 0.6, -0.25, 1.4] }))
+  nav.setMode('walk')
+  nav.step(performance.now() + 80)
+  assert.ok(nav.transitioning() && camera.position.z < -20)
+  const share = nav.snapshot()!
+  assert.equal(share.by, 'walk')
+  assert.deepEqual(share.at.slice(0, 3), [0, 1.65, 0])
+  nav.step(performance.now() + 1000)
+  assert.deepEqual(nav.snapshot(), share)
+  assert.ok(nav.restore(share))
+  nav.dispose()
+})

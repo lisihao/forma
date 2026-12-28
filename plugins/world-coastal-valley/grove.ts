@@ -9,8 +9,8 @@ export function addGrove(
   mobile: boolean,
   elevation: (x: number, z: number) => number,
   seaLevel: number,
-  software=false,
-): { dispose(): void } {
+  software = false,
+) {
   const group = new THREE.Group()
   group.name = 'coastal-grove'
   root.add(group)
@@ -91,7 +91,7 @@ export function addGrove(
       uniform float uDay,uGold,uStorm,uFlash;
       varying vec2 vUv; varying vec3 vWorld; varying vec3 vNormal; varying float vShade;
       void main() {
-        vec4 foliage=texture2D(leafMap,vUv);
+        vec4 foliage=texture2D(leafMap,vUv,-.37);
         if(foliage.a<.43) discard;
         // Hardware mips average transparent texels too. Unpremultiply the
         // radiance so distant clusters do not acquire black outlines.
@@ -100,14 +100,14 @@ export function addGrove(
         float facing=max(0.,dot(normalize(vWorld-cameraPosition),uSun));
         vec3 base=mix(vec3(.028,.053,.031),vec3(.165,.144,.06),vShade);
         base*=.19+1.16*vein;
-        float fleck=sin(vWorld.x*8.1+vWorld.z*15.4+vWorld.y*11.3);
-        float canopy=.71+.21*fleck+.22*cos(vWorld.x*3.65-vWorld.z*4.25);
+        float fleck=sin(vWorld.x*8.1+vWorld.z*15.4+vWorld.y*11.3+2.*sin(vWorld.y*7.7+vWorld.x*8.1));
+        float canopy=(.78+.12*fleck+.15*cos(vWorld.x*3.65-vWorld.z*4.25))*(.48+.81*vUv.y);
         canopy*=.76+.22*sin(vWorld.x*.49+vWorld.z*.23)+.18*cos(vWorld.z*.78-vWorld.x*.25);
         vec3 light=vec3(.38,.46,.38)*(0.35+0.65*uDay)+vec3(1.,.69,.35)*lit*(.18+.48*uGold)*(1.-.65*uStorm);
         vec3 col=base*light*canopy+base*uFlash*.65;
         col+=vec3(.051,.036,.013)*pow(max(0.,vein),3.)*uGold*(.7+facing*facing)*(1.-uStorm);
-        float fog=1.-exp(-.014*max(0.,length(cameraPosition-vWorld)-19.));
-        fog=clamp(fog+(1.-smoothstep(-2.,12.,vWorld.y))*.048,0.,.91);
+        float fog=1.-exp(-.008*max(0.,length(cameraPosition-vWorld)-20.));
+        fog=clamp(fog+(1.-smoothstep(-2.,12.,vWorld.y))*.058,0.,.91);
         col=mix(col,uMist,fog*(.73+.18*uStorm));
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
@@ -143,8 +143,36 @@ export function addGrove(
     }
   const woodGeo = ownGeometry(mergeGeometries(woodParts)!)
   woodParts.forEach((g) => g.dispose())
-  const woodMat = ownMaterial(new THREE.MeshStandardMaterial({ color: 0x1d2118, roughness: 1 }))
-  const cardGeo = ownGeometry(new THREE.PlaneGeometry(1.93, 1.68))
+  // Match the canopy's aerial perspective. Applying the host's far-plane
+  // fog to trunks alone makes white branches shine through distant foliage.
+  const woodMat = ownMaterial(
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: `varying vec3 vWorld;
+      void main(){
+        vec4 world=modelMatrix*instanceMatrix*vec4(position,1.);
+        vWorld=world.xyz;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+      fragmentShader: `varying vec3 vWorld;
+      uniform vec3 uMist;
+      uniform float uDay,uFlash,uStorm;
+      void main(){
+        float fog=1.-exp(-.008*max(0.,length(cameraPosition-vWorld)-20.));
+        fog=clamp(fog+(1.-smoothstep(-2.,12.,vWorld.y))*.058,0.,.91);
+        vec3 wood=vec3(.025,.018,.012)*(.18+.82*uDay+uFlash);
+        gl_FragColor=vec4(mix(wood,uMist,fog*(.73+.18*uStorm)),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  const cardGeo = ownGeometry(new THREE.PlaneGeometry(1.93, 1.68, 2, 2))
+  // A bowed branch carries leaf clusters facing several directions.
+  const blade = cardGeo.getAttribute('position')
+  for (let i = 0; i < blade.count; i++)
+    blade.setZ(i, 0.29 * (1 - blade.getX(i) ** 2) - 0.17 * blade.getY(i) ** 2)
+  cardGeo.computeVertexNormals()
   const rockGeo = ownGeometry(new THREE.IcosahedronGeometry(1, 2))
   const rp = rockGeo.getAttribute('position')
   for (let i = 0; i < rp.count; i++) {
@@ -177,7 +205,7 @@ export function addGrove(
     (x > 7 && x < 29 && z > -8 && z < 8) ||
     (x > -9 && x < 15 && z > -16 && z < 7) ||
     (z < 2 && z > -28 && x > -13 && x < 18)
-  for (let i = 0; i < (software?355:mobile ? 2100 : 3400); i++) {
+  for (let i = 0; i < (software ? 355 : mobile ? 2100 : 3400); i++) {
     const x = rnd() * 128 - 64,
       z = rnd() * 112 - 84
     const y = elevation(x, z)
@@ -187,7 +215,7 @@ export function addGrove(
       y: y - 0.12,
       z,
       scale: 0.48 + rnd() * 0.67,
-      height: 0.4 + rnd() * 0.35,
+      height: 0.49 + rnd() * 0.56,
       width: 0.85 + rnd() * 0.4,
       angle: rnd() * Math.PI * 2,
     }
@@ -198,7 +226,7 @@ export function addGrove(
     } else if (y > seaLevel - 0.35 && y < seaLevel + 2.5 && slope < 1.7 && rnd() < 0.52) rocks.push(p)
   }
   // Keep the cliff faces broken up by narrow, irregular lines of low scrub.
-  for (let k = 0; k < (software?60:mobile ? 350 : 670); k++) {
+  for (let k = 0; k < (software ? 60 : mobile ? 350 : 670); k++) {
     const x = k % 2 ? -8 - rnd() * 20 : 16 + rnd() * 21
     const z = -7 - rnd() * 33,
       y = elevation(x, z)
@@ -242,6 +270,24 @@ export function addGrove(
   trunks.computeBoundingSphere()
   group.add(trunks)
   const all = [...trees, ...shrubs]
+  // A blurred footprint of each crown attenuates the light between leaf cards
+  // and the slope. Its sun-facing sample moves along with the solar clock.
+  const dim = 320
+  const cover = new Uint8Array(dim * dim)
+  for (const p of all) {
+    const x = (p.x + 80) * 2,
+      z = (p.z + 96) * 2,
+      r = 5.85 * p.scale * p.width
+    for (let j = Math.max(0, Math.floor(z - r)); j < Math.min(dim, z + r); j++)
+      for (let i = Math.max(0, Math.floor(x - r)); i < Math.min(dim, x + r); i++) {
+        const d = ((i + 0.5 - x) ** 2 + (j + 0.5 - z) ** 2) / (r * r)
+        const k = j * dim + i
+        cover[k] = Math.max(cover[k], Math.round(255 * (1 - THREE.MathUtils.smoothstep(d, 0.025, 1))))
+      }
+  }
+  const canopy = new THREE.DataTexture(cover, dim, dim, THREE.RedFormat)
+  canopy.minFilter = canopy.magFilter = THREE.LinearFilter
+  canopy.needsUpdate = true
   const cards = new THREE.InstancedMesh(cardGeo, foliage, all.length * twigs.length * 2)
   cards.name = 'grove-leaf-clusters'
   let count = 0
@@ -284,6 +330,7 @@ export function addGrove(
   group.add(stones)
   let disposed = false
   return {
+    canopy,
     dispose() {
       if (disposed) return
       disposed = true
@@ -293,6 +340,7 @@ export function addGrove(
       stones.dispose()
       geometries.forEach((g) => g.dispose())
       materials.forEach((m) => m.dispose())
+      canopy.dispose()
       texture.dispose()
     },
   }
