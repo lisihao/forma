@@ -34,7 +34,7 @@ import homeWorld from '../../examples/habitat/co-built-home.world.json'
 import { homeConfig } from '../../plugins/world-co-built-home/config'
 import { homePanel } from './home-panel'
 import { reopenHome } from './home-save'
-import { shareHome } from './home-runtime'
+import { memoryKey, shareHome } from './home-runtime'
 import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
 import { partPanel } from './part-panel'
@@ -960,7 +960,9 @@ async function templateHtml(includeSplat = false) {
   return player
 }
 function isHome() {
-  return !!homeConfig(view.spec)
+  // Removing or renaming the console in the editor must not turn sharing a
+  // home into permission to package the current personal companion.
+  return view.spec.meta.id === homeWorld.world.id || !!homeConfig(view.spec)
 }
 function archive(embed = true, stripBusiness = false) {
   const source = embed ? currentSource() : undefined
@@ -1427,10 +1429,11 @@ async function openLibrary() {
     const initialAsset = embedded
       ? actorFiles.get(current())?.get(readHabitat(current().current).spec.character.actor ?? 'lin')
       : undefined
-    const config = homeConfig(readHabitat(current().current).spec)
+    const { spec } = readHabitat(current().current)
+    const config = homeConfig(spec)
     let name = await libraryDatabase(embedded?.textContent ?? undefined, initialAsset)
     if (embedded) home.scope(name)
-    if (config) name += '-home-' + config.userAvatar.id + '-' + config.aiCompanion.id
+    if (config) name += '/' + memoryKey(spec.meta.id, config)
     const { CompanionStore } = await import('./companion-store')
     return new CompanionStore(name)
   })

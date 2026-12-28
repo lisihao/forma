@@ -259,6 +259,54 @@ test('World IR cartridge swap compiles and runs the same S8 path for moon chime'
   assert.equal(projection(session).glow, 1)
 })
 
+test('pickup requires a valid win, the declared item, reach and carry skill exactly once', async () => {
+  const { session } = await setup()
+  const config = homeConfig(view(session).spec)!
+  const card = config.cartridges[0]
+  const lamp = await resolveReward(card.reward, publicHub)
+  const moon = await resolveReward('asset://forma/moon-chime@1', publicHub)
+  const visit = new HomeVisit()
+  const profile = emptyMemories()
+  const won = { outcome: 'won', score: 6 } as const
+  const start = () => visit.enter(config, card.id)
+  const far = structuredClone(config)
+  far.anchors.ferry_pickup = [0, far.userAvatar.capabilities.reach + 0.01, 0]
+  const noCarry = structuredClone(config)
+  noCarry.userAvatar.capabilities.skills = ['catch', 'activate', 'hang']
+  for (const restricted of [far, noCarry]) {
+    assert.throws(() => visit.leave(start(), won, restricted, lamp, profile), /携带能力/)
+    assert.deepEqual(visit.current, { place: 'home', control: 'user' })
+  }
+  for (const score of [5, 9, NaN, 6.5]) {
+    assert.throws(() => visit.leave(start(), { ...won, score }, config, lamp, profile), /不符/)
+  }
+  assert.throws(() => visit.leave(start(), won, config, moon, profile), /不符/)
+  const old = start()
+  assert.equal(visit.leave(old, { outcome: 'exit', score: 8 }, config, lamp, profile), profile)
+  const trip = start()
+  assert.equal(visit.leave(old, won, config, lamp, profile), profile)
+  assert.equal(visit.current, trip)
+  assert.deepEqual(profile, emptyMemories())
+  const earned = visit.leave(trip, won, config, lamp, profile)
+  assert.equal(earned.earned.length, 1)
+  assert.equal(visit.leave(trip, won, config, lamp, earned), earned)
+  assert.deepEqual(visit.leave(start(), won, config, lamp, earned), earned)
+})
+
+test('the private key separates both roles, world and file even for hyphenated IDs', async () => {
+  const { session } = await setup()
+  const first = homeConfig(view(session).spec)!
+  first.userAvatar.id = 'me-one'
+  first.aiCompanion.id = 'friend'
+  const other = structuredClone(first)
+  other.userAvatar.id = 'me'
+  other.aiCompanion.id = 'one-friend'
+  const key = memoryKey('co-built-home', first)
+  assert.notEqual(key, memoryKey('co-built-home', other))
+  assert.notEqual(key, memoryKey('elsewhere', first))
+  assert.notEqual(key, memoryKey('offline-copy/co-built-home', first))
+})
+
 test('default sharing drops personal appearance and business data while retaining the world keepsake', async () => {
   storage.clear()
   const { ir, session } = await setup()

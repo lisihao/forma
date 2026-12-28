@@ -88,6 +88,9 @@ jobs:
       - name: Verify the recorded AI object, Workspace rules and offline interaction without Sculta
         run: npm run test:habitat:ai-forge -- --ci
 
+      - name: Play both home cartridges, review the night rule and replay disconnected exports
+        run: node tools/co-built-home-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

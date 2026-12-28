@@ -295,15 +295,10 @@ export async function previewWindow(
 
 /** Rebuild the public archive without a personal appearance, actor selection or operation history.
  * Acquired inventory, bindings and model settings have never entered this world. */
-export function shareHome(
-  session: StudioSession,
-  skin: string,
-  source?: WorldIR,
-  actor = 'anime-code',
-) {
+export function shareHome(session: StudioSession, skin: string, source?: WorldIR) {
   if (session.status !== 'idle') throw Error('请先结束当前预览')
   const { spec } = readHabitat(session.current)
-  spec.character.actor = actor
+  spec.character.actor = 'anime-code'
   delete spec.character.appearance
   const ir = source && liveWorldIR(source, spec, skin)
   return saveHabitat(openHabitat(spec).session, skin, { worldIR: ir, stripBusiness: true })
