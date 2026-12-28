@@ -159,8 +159,10 @@ export function choreography(
 
   function pose(now: number, current: ActorPerformance | null, root: THREE.Group) {
     const cue = activePerformance(current, now)
-    const dt =
-      previous === undefined || now <= previous || now - previous > 0.25 ? 1 / 60 : now - previous
+    const elapsedFrame = previous === undefined || now <= previous ? 1 / 60 : now - previous
+    // A fresh gesture may follow a long idle pause. During wind-down the
+    // springs still need the real elapsed interval on a slow renderer.
+    const dt = cue && elapsedFrame > 0.25 ? 1 / 60 : elapsedFrame
     previous = now
     const sample = cue?.intent === 'manipulate' ? cue.grip?.() : undefined
     const grip = validGrip(sample) ? sample : undefined

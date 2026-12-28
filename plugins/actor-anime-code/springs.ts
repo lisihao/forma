@@ -880,7 +880,13 @@ export function pilotSprings(model: Object3D): {
       if (!Number.isFinite(dt) || dt <= 0) {
         return active || settled < 0.25
       }
-      const step = Math.min(dt, 0.05)
+      // An idle mount has no previous on-screen pose. Let gravity and the
+      // collision constraints find their equilibrium before the first draw.
+      // During release, catch up to elapsed time with bounded CPU substeps,
+      // even when a software renderer takes longer than 50 ms per frame.
+      const duration = active ? Math.min(dt, 0.05) : havePrevious ? Math.min(dt, 1.5) : 1.5
+      const steps = Math.ceil(duration / 0.05)
+      const step = duration / steps
       model.getWorldPosition(feet)
       velocity.set(0, 0, 0)
       if (havePrevious) {
@@ -898,7 +904,7 @@ export function pilotSprings(model: Object3D): {
       }
       previous.copy(feet)
       havePrevious = true
-      clock += step
+      clock += Math.min(dt, 0.05)
       // A trailing foot needs more room under the rear hem. Leave the
       // authored idle silhouette and the open front edge unchanged.
       let moved = 0,
@@ -916,14 +922,17 @@ export function pilotSprings(model: Object3D): {
         leg.r = 0.052 + 0.01 * clearance
         leg.tip = 0.044 + 0.011 * clearance
       }
-      springs.update(feet, velocity, 0, clock, step, active)
-      const state = springs.diagnostics()
-      if (!active && state.maxSpeed < 0.006 && state.maxDisplacement < 0.00015) {
-        settled += step
-      } else {
-        settled = 0
+      for (let i = 0; i < steps; i++) {
+        springs.update(feet, velocity, 0, clock, step, active)
+        const state = springs.diagnostics()
+        if (!active && state.maxSpeed < 0.006 && state.maxDisplacement < 0.00015) {
+          settled += step
+          if (settled >= 0.25) return false
+        } else {
+          settled = 0
+        }
       }
-      return active || settled < 0.25
+      return true
     },
     reset() {
       springs.reset()
