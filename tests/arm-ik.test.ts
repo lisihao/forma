@@ -2,21 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { dress } from '../plugins/actor-anime-code/index'
+import { mountedPilot } from '../plugins/actor-anime-code/fixture'
 import { loadRig, animateRig } from '../plugins/actor-vrm/rig'
 import { GnmActor, restPose } from '../src/spatial/gnm'
 import type { ActorGrip } from '../src/plugins/types'
-import { gripStep } from '../src/plugins/arm-ik'
-import { kettleTube } from './kettle-contact'
-
-// For the original rod/rim checks, keep the same vertex groups even
-// after the fingertips acquire independent joints for the curved loop.
-function contactGroup(name: string) {
-  if (name === 'RightIndexDistal') return 'RightIndexTip'
-  if (name === 'RightThumbTip') return 'RightThumb'
-  if (name === 'RightRingTip' || name === 'RightLittleTip') return 'RightKnuckles'
-  return name
-}
+import { gripStep, solveGrip } from '../src/plugins/arm-ik'
+import { glove, fingerJoints, checkWrap, checkWrist, wristAngle, cupSection } from './pilot-hand'
 
 const grip = (position: THREE.Vector3): ActorGrip => ({
   phase: 'grasp',
@@ -39,13 +30,13 @@ const cue = (g: ActorGrip) => ({
   target: () => g.position,
 })
 
-test('anime hand follows reachable world-space targets with rigid bone lengths', () => {
+test('anime hand follows reachable world-space targets with rigid bone lengths', async () => {
   const root = new THREE.Group()
-  const body = dress(root)
+  const body = await mountedPilot(root)
   root.updateMatrixWorld(true)
-  const shoulder = body.mesh.skeleton.getBoneByName('RightShoulder')!
-  const elbow = body.mesh.skeleton.getBoneByName('RightElbow')!
-  const wrist = body.mesh.skeleton.getBoneByName('RightWrist')!
+  const shoulder = body.mesh.skeleton.getBoneByName('upperarm_r')!
+  const elbow = body.mesh.skeleton.getBoneByName('lowerarm_r')!
+  const wrist = body.mesh.skeleton.getBoneByName('hand_r')!
   const lengths = [
     shoulder
       .getWorldPosition(new THREE.Vector3())
@@ -62,7 +53,8 @@ test('anime hand follows reachable world-space targets with rigid bone lengths',
     body.pose(1)
     const diag = body.diagnostics().grip
     const error = new THREE.Vector3().fromArray(diag.palm).distanceTo(g.position)
-    assert.ok(error < 0.025, `palm error ${error}`)
+    checkWrist(root, body.actor, g)
+    assert.ok(error < 0.005, `palm error ${error}`)
     assert.ok(
       Math.abs(
         shoulder
@@ -78,16 +70,23 @@ test('anime hand follows reachable world-space targets with rigid bone lengths',
       ) < 1e-6,
     )
   }
-  const indexTip = body.mesh.skeleton.getBoneByName('RightIndexTip')!
+  const indexTip = body.mesh.skeleton.getBoneByName('index_04_leaf_r')!
   const fingerDistance = () =>
     indexTip
-      .localToWorld(new THREE.Vector3(0, -4.5, 0))
+      .getWorldPosition(new THREE.Vector3())
       .distanceTo(new THREE.Vector3().fromArray(body.diagnostics().grip.palm))
   g.closure = 0
   body.pose(1)
+  const digits = body.mesh.skeleton.bones.filter((b) =>
+    /^(index|middle|ring|pinky|thumb)_0[1-3]_r$/.test(b.name),
+  )
+  assert.equal(digits.length, 15)
+  const opened = digits.map((b) => b.quaternion.clone())
   const open = fingerDistance()
   g.closure = 1
   body.pose(1)
+  for (const [i, bone] of digits.entries())
+    assert.ok(opened[i].angleTo(bone.quaternion) > 0.005, bone.name)
   assert.ok(fingerDistance() < open, 'finger tip should curl toward the real palm')
   body.dispose()
 })
@@ -187,28 +186,54 @@ test('cup station stays to the right of the supplied open door', () => {
   assert.ok(signed >= 0.29 + g.door.thickness / 2 - 1e-9)
 })
 
-test('the deformed palm, thumb and fingertips surround both rods without protruding through the panel', () => {
+test('an infeasible palm direction is clamped without stretching the wrist', async (t) => {
+  const b = await mountedPilot()
+  t.after(b.dispose)
+  const at = (name: string) => b.mesh.skeleton.getBoneByName(name)!
+  const upper = at('upperarm_r'),
+    lower = at('lowerarm_r'),
+    hand = at('hand_r')
+  const world = (bone: THREE.Bone) => bone.getWorldPosition(new THREE.Vector3())
+  const forward = hand
+    .worldToLocal(
+      world(at('index_01_r'))
+        .add(world(at('middle_01_r')))
+        .add(world(at('ring_01_r')))
+        .divideScalar(3),
+    )
+    .normalize()
+  const length = world(hand).distanceTo(world(lower))
+  const g = grip(world(upper).add(new THREE.Vector3(0, 0, -0.45)))
+  // Forward is deliberately opposed to the required forearm direction.
+  const ok = solveGrip(
+    upper,
+    lower,
+    hand,
+    new THREE.Vector3(),
+    g,
+    new THREE.Vector3(0, -1, 0),
+    forward.clone().negate(),
+    undefined,
+    forward,
+    { forward, limit: THREE.MathUtils.degToRad(48) },
+  )
+  assert.equal(ok, false)
+  assert.ok(Math.abs(wristAngle(b.root) - 48) < 0.001)
+  assert.ok(Math.abs(world(hand).distanceTo(world(lower)) - length) < 1e-7)
+})
+
+test('the deformed palm, thumb and fingertips surround both rods without protruding through the panel', async () => {
   const root = new THREE.Group()
-  const body = dress(root)
+  const body = await mountedPilot(root)
   try {
     const mesh = body.mesh
     root.updateMatrixWorld(true)
     const target = mesh.skeleton
-      .getBoneByName('RightShoulder')!
+      .getBoneByName('upperarm_r')!
       .getWorldPosition(new THREE.Vector3())
       .add(new THREE.Vector3(-0.15, -0.21, 0.24))
     const g = grip(target)
-    const { skinIndex, skinWeight } = mesh.geometry.attributes
-    const groups = new Map<string, number[]>()
-    for (let i = 0; i < skinIndex.count; i++) {
-      const bone = contactGroup(
-        mesh.skeleton.bones[skinWeight.getX(i) > 0.5 ? skinIndex.getX(i) : skinIndex.getY(i)].name,
-      )
-      if (!['RightKnuckles', 'RightIndexTip', 'RightHand', 'RightThumb'].includes(bone)) continue
-      if (!groups.has(bone)) groups.set(bone, [])
-      groups.get(bone)!.push(i)
-    }
-    assert.equal(groups.size, 4)
+    const { groups, sample, checkTube } = glove(mesh)
     for (const id of ['door', 'pull']) {
       g.anchorId = id
       g.rotation.setFromAxisAngle(
@@ -217,27 +242,34 @@ test('the deformed palm, thumb and fingertips surround both rods without protrud
       )
       g.normal.set(0, 0, 1).applyQuaternion(g.rotation)
       body.perform(cue(g))
-      body.pose(1)
-      root.updateMatrixWorld(true)
       const inverse = g.rotation.clone().invert()
-      for (const [part, indices] of groups) {
-        let radial = Infinity
-        let minZ = Infinity,
-          maxZ = -Infinity
-        for (const index of indices) {
-          const p = mesh
-            .localToWorld(mesh.getVertexPosition(index, new THREE.Vector3()))
-            .sub(target)
-            .applyQuaternion(inverse)
-          radial = Math.min(radial, Math.hypot(id === 'door' ? p.x : p.y, p.z))
-          minZ = Math.min(minZ, p.z)
-          maxZ = Math.max(maxZ, p.z)
+      const end = id === 'door' ? new THREE.Vector3(0, 0.103, 0) : new THREE.Vector3(0.072, 0, 0)
+      const axis = new THREE.Line3(end.clone().negate(), end)
+      for (let step = 0; step <= 20; step++) {
+        g.closure = step / 20
+        body.pose(1)
+        root.updateMatrixWorld(true)
+        sample()
+        checkWrist(root, body.actor, g)
+        if (g.closure === 1) checkWrap(mesh, g)
+        checkTube([axis], id === 'door' ? 0.009 : 0.008, target, inverse, g.closure === 1)
+        for (const [part, indices] of groups) {
+          let minZ = Infinity,
+            maxZ = -Infinity
+          for (const index of indices) {
+            const p = mesh
+              .localToWorld(mesh.getVertexPosition(index, new THREE.Vector3()))
+              .sub(target)
+              .applyQuaternion(inverse)
+            minZ = Math.min(minZ, p.z)
+            maxZ = Math.max(maxZ, p.z)
+          }
+          // 8–9 mm radii. Check the actual skin on both sides of the rod.
+          assert.ok(minZ > -0.041, part + ' crossed the panel')
+          if (g.closure < 1) continue
+          if (part === 'palm') assert.ok(maxZ > 0.021)
+          else assert.ok(minZ < -0.016, part + ' did not curl around the rod')
         }
-        // 8–9 mm radii. Check the actual skin on both sides of the rod.
-        assert.ok(radial >= 0.0075 && radial < 0.0105, id + ' ' + part + ' radial distance: ' + radial)
-        assert.ok(minZ > -0.041, part + ' crossed the panel')
-        if (part === 'RightHand') assert.ok(maxZ > 0.021)
-        else assert.ok(minZ < -0.016, part + ' did not curl around the rod')
       }
     }
   } finally {
@@ -247,21 +279,40 @@ test('the deformed palm, thumb and fingertips surround both rods without protrud
 
 test('skinned digits wrap the actual curved kettle loop and pinch opposite sides of the cup wall', async () => {
   const { publicHub } = await import('../tools/world-compiler')
-  const { lines, radius } = await kettleTube()
+  const { createLibrary } = await import('../plugins/forge-sculta/artifact')
+  const library = createLibrary()
   const root = new THREE.Group()
-  const body = dress(root)
+  const body = await mountedPilot(root)
   const { mesh } = body
-  const { skinIndex, skinWeight } = mesh.geometry.attributes
+  const { groups, sample: checkSkin, checkTube } = glove(mesh)
   try {
     root.updateMatrixWorld(true)
     const target = mesh.skeleton
-      .getBoneByName('RightShoulder')!
+      .getBoneByName('upperarm_r')!
       .getWorldPosition(new THREE.Vector3())
       .add(new THREE.Vector3(-0.15, -0.21, 0.24))
-    for (const name of ['mist-teapot', 'porcelain-cup']) {
-      const asset = await publicHub.fetch('asset://forma/' + name + '@1')
+    for (const name of ['mist-teapot@1', 'mist-teapot@2', 'porcelain-cup@1']) {
+      const asset = await publicHub.fetch('asset://forma/' + name)
       const anchor = asset.articulation!.anchors![0]
       const isCup = anchor.kind === 'carry'
+      const { asset: model } = await library.inspect(String(asset.widget!.config!.design))
+      const bounds = model.source.bounds
+      const scale = asset.size![0] / (bounds.max[0] - bounds.min[0])
+      const axis: THREE.Vector3[] = []
+      let radius = 0
+      if (!isCup) {
+        const { positions } = model.parts.find((p) => p.name === 'handle')!.primitives[0]
+        // The outer Z meridian of each ring gives its centre on the X/Y plane.
+        radius = new THREE.Box3().setFromArray(positions).max.z
+        for (let i = 0; i < positions.length; i += 3) {
+          if (positions[i + 2] !== radius) continue
+          const point = new THREE.Vector3(positions[i], positions[i + 1], 0).multiplyScalar(scale)
+          if (!axis.some((v) => v.equals(point))) axis.push(point)
+        }
+        assert.ok(axis.length >= 10)
+        assert.ok(axis.some((v) => v.distanceTo(new THREE.Vector3(...anchor.position)) < 0.00001))
+      }
+      const lines = axis.slice(1).map((end, i) => new THREE.Line3(axis[i], end))
       const g = grip(target)
       g.kind = isCup ? 'carry' : 'handle'
       g.anchorId = anchor.id
@@ -271,42 +322,63 @@ test('skinned digits wrap the actual curved kettle loop and pinch opposite sides
       g.objectCenter.sub(new THREE.Vector3(...anchor.position).applyQuaternion(g.rotation))
       body.perform(cue(g))
       const inverse = g.rotation.clone().invert()
-      for (const closure of [0, 0.5, 1]) {
+      for (let sample = 0; sample <= 20; sample++) {
+        const closure = sample / 20
         g.closure = closure
         body.pose(1)
         root.updateMatrixWorld(true)
-        const gaps = new Map<string, number>()
-        for (let i = 0; i < skinIndex.count; i++) {
-          const j = skinWeight.getX(i) > 0.5 ? skinIndex.getX(i) : skinIndex.getY(i)
-          const bone = contactGroup(mesh.skeleton.bones[j].name)
-          if (!/^Right(Thumb|Hand|Knuckles|IndexTip)$/.test(bone)) continue
-          const p = mesh
-            .localToWorld(mesh.getVertexPosition(i, new THREE.Vector3()))
-            .sub(g.objectCenter)
-            .applyQuaternion(inverse)
-          let gap: number
-          if (isCup) {
-            // Porcelain cross section, in the source's millimetres. The
-            // thumb belongs outside, the fingers inside, the palm above.
-            const unit = 0.17 / 98
-            const h = p.y / unit
-            const r = Math.hypot(p.x, p.z) / unit
-            const inner = Math.min(46, 45 + (h - 31) / 9, 42 + (h - 22) / 3, 37 + ((h - 15) * 5) / 7)
-            const outer = Math.min(49, 48 + (h - 30) / 10, 45 + (h - 20) * 0.3)
-            const side = bone === 'RightThumb' ? r - outer : inner - r
-            gap = (bone === 'RightHand' ? h - 42 : Math.max(side, h - 42)) * unit
-          } else {
-            const distances = lines.map((line) =>
-              line.closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p),
+        checkSkin()
+        checkWrist(root, body.actor, g)
+        if (!isCup) checkTube(lines, radius * scale, g.objectCenter, inverse, closure === 1)
+        if (closure === 1 && name === 'mist-teapot@2') checkWrap(mesh, g)
+        if (closure === 1 && isCup) {
+          const tips = fingerJoints(mesh).map((row) => row[3].clone().sub(g.objectCenter))
+          let previous = Infinity
+          for (const [mcp, pip, dip, tip] of fingerJoints(mesh).slice(0, 4)) {
+            const middle = dip.clone().sub(pip)
+            const bend = THREE.MathUtils.radToDeg(pip.clone().sub(mcp).angleTo(middle))
+            const end = THREE.MathUtils.radToDeg(middle.angleTo(tip.clone().sub(dip)))
+            assert.ok(
+              bend > 30 && bend < 90 && end > 12 && end < 60,
+              'cup finger curvature ' + [bend, end],
             )
-            gap = Math.min(...distances) - radius
           }
-          gaps.set(bone, Math.min(gap, gaps.get(bone) ?? Infinity))
+          for (const tip of tips.slice(0, 4)) {
+            const azimuth = Math.atan2(tip.z, tip.x)
+            assert.ok(azimuth < previous - 0.05, 'finger tips crossed on the rim')
+            assert.ok(tip.y < 0.069 && Math.hypot(tip.x, tip.z) < 0.08)
+            previous = azimuth
+          }
+          assert.ok(Math.hypot(tips[4].x, tips[4].z) > 0.083, 'thumb belongs outside the cup')
         }
-        assert.equal(gaps.size, 4)
+        const gaps = new Map<string, number>()
+        for (const [bone, indices] of groups)
+          for (const i of indices) {
+            const p = mesh
+              .localToWorld(mesh.getVertexPosition(i, new THREE.Vector3()))
+              .sub(g.objectCenter)
+              .applyQuaternion(inverse)
+            let gap: number
+            if (isCup) {
+              // Porcelain cross section, in the source's millimetres. The
+              // thumb belongs outside, the fingers inside, the palm above.
+              const { unit, h, r, inner, outer } = cupSection(p)
+              const side = bone === 'thumb' ? r - outer : inner - r
+              gap = (bone === 'palm' ? h - 42 : Math.max(side, h - 42)) * unit
+            } else {
+              if (name === 'mist-teapot@2' && p.y > 0.004 && p.y < 0.088)
+                assert.ok(Math.hypot(p.x, p.z) > 0.065, 'glove crossed the pot body')
+              const distances = lines.map((line) =>
+                line.closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p),
+              )
+              gap = Math.min(...distances) - radius * scale
+            }
+            gaps.set(bone, Math.min(gap, gaps.get(bone) ?? Infinity))
+          }
+        assert.equal(gaps.size, 6)
         for (const [part, gap] of gaps) {
           assert.ok(gap >= 0, name + ' crossed by ' + part + ' at closure ' + closure)
-          if (closure === 1 && !(isCup && part === 'RightHand'))
+          if (closure === 1 && isCup && part !== 'palm')
             assert.ok(gap < 0.0015, name + ' lost contact with ' + part + ': ' + gap)
         }
       }

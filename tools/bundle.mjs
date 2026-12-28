@@ -109,7 +109,7 @@ try {
   }
   if (sha('dist/forma.wasm') !== sha('public/forma.wasm')) throw Error('需要重新构建渲染器')
   const { habitatResourcePaths } = await import('../dist/composer.mjs')
-  for (const f of [...worldAssets, ...habitatResourcePaths()])
+  for (const f of [...worldAssets, ...habitatResourcePaths(undefined, 'anime-code')])
     if (sha('dist' + f) !== sha('public' + f)) throw Error('请用最新素材重新构建 ' + f)
   const worker = (await build({ ...opts, format: 'iife', entryPoints: ['src/places/tile-worker.ts'] }))
     .outputFiles[0].text
@@ -408,6 +408,7 @@ try {
       'docs/contribute.md',
       'tools/photoreal-ruler.mjs',
       'docs/habitat.md',
+      'docs/habitat/anime-pilot-actor.md',
       'docs/developer-quickstart.md',
       'docs/plugins.md',
       'docs/BACKLOG.md',

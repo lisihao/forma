@@ -72,6 +72,7 @@ import {
   packageHabitatWithResources,
   estimateHabitatBytes,
   habitatRuntimeBytes,
+  pilotResourceBytes,
 } from '../composer/portable'
 import { habitatRecordings, readWorldResource } from '../composer/world-resources'
 import { createHabitatAudio } from '../spatial/habitat-audio'
@@ -956,9 +957,11 @@ async function estimateExport() {
   }
   try {
     const asset = activeFile()
-    const delta = asset?.sizeDelta ?? 0
+    const pilot = view.spec.character.actor === 'anime-code'
     const splat = view.spec.character.actor === 'splat-gnm'
-    const separate = splat || !!asset?.remote
+    // Optional sheets and geometry add bytes without replacing a stock file.
+    const delta = pilot ? pilotResourceBytes(await templateHtml()) : (asset?.sizeDelta ?? 0)
+    const separate = pilot || splat || !!asset?.remote
     const bytes =
       playerBytes?.splat === splat && playerBytes.delta === delta && playerBytes.separate === separate
         ? playerBytes.bytes

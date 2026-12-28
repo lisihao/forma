@@ -6,7 +6,9 @@ export const appearanceSchema = z.strictObject({
   preset: z.enum(['ocean', 'amber', 'mint']).optional(),
   iris: color.optional(),
   hair: color.optional(),
+  highlight: color.optional(),
   outfit: z.enum(['tide', 'maple', 'breeze']).optional(),
+  pistol: z.boolean().optional(),
 })
 
 export type ActorAppearance = z.infer<typeof appearanceSchema>

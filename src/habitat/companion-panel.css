@@ -99,6 +99,19 @@
   background: var(--positive);
   color: var(--accent);
 }
+#companion-panel .companion-pistol {
+  justify-content: space-between;
+  background: var(--pale);
+  padding-inline: 12px;
+}
+#companion-panel .companion-pistol span {
+  font-size: 13px;
+  font-weight: 500;
+}
+#companion-panel .companion-pistol[aria-pressed='true'] {
+  background: var(--positive);
+  color: var(--accent);
+}
 .companion-presets {
   border-top: 1px solid var(--rule);
   padding-top: 16px;

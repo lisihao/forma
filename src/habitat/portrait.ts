@@ -112,7 +112,7 @@ export function portraitCamera(camera: THREE.PerspectiveCamera) {
       center,
       theta,
       pitch,
-      distance: (face ? (ref.style === 'stylized' ? 0.89 : 1.01) : full ? 5.165 : 2.32) * scale,
+      distance: (face ? (ref.style === 'stylized' ? 1.1 : 1.01) : full ? 5.165 : 2.32) * scale,
       zoom,
       full: full ? 1 : 0,
     }

@@ -61,6 +61,34 @@ function aim(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vector3,
   bone.updateWorldMatrix(true, true)
 }
 
+// At a fixed wrist the elbow can swivel on a circle around the
+// shoulder-to-wrist axis. Choose the arc where the forearm can meet the
+// measured palm direction without exceeding the bend budget. This leaves
+// the contact and both link lengths untouched.
+function swivel(
+  shoulder: THREE.Vector3,
+  elbow: THREE.Vector3,
+  wrist: THREE.Vector3,
+  forward: THREE.Vector3,
+  limit: number,
+) {
+  const axis = wrist.clone().sub(shoulder).normalize()
+  const center = shoulder.clone().addScaledVector(axis, elbow.clone().sub(shoulder).dot(axis))
+  const radius = elbow.distanceTo(center)
+  const length = elbow.distanceTo(wrist)
+  const closest = forward.clone().projectOnPlane(axis).negate()
+  const span = closest.length() * radius
+  if (span < 1e-8) return
+  closest.normalize()
+  const preferred = elbow.clone().sub(center).normalize()
+  const angle = Math.atan2(vec().crossVectors(closest, preferred).dot(axis), closest.dot(preferred))
+  const threshold = (Math.cos(limit) * length - wrist.clone().sub(center).dot(forward)) / span
+  const arc = Math.acos(THREE.MathUtils.clamp(threshold, -1, 1))
+  elbow
+    .copy(center)
+    .addScaledVector(closest.applyAxisAngle(axis, THREE.MathUtils.clamp(angle, -arc, arc)), radius)
+}
+
 /** Apply to real bones; palmLocal is measured in the hand bone's coordinates. */
 export function solveGrip(
   upper: THREE.Object3D,
@@ -71,6 +99,8 @@ export function solveGrip(
   pole: THREE.Vector3,
   palmAxis = new THREE.Vector3(0, 0, 1),
   spreadAxis?: THREE.Vector3,
+  fingerAxis = new THREE.Vector3(0, -1, 0),
+  wristControl?: { forward: THREE.Vector3; limit: number },
 ) {
   if (!validGrip(grip)) return false
   const weight = THREE.MathUtils.clamp(grip.weight, 0, 1)
@@ -109,8 +139,8 @@ export function solveGrip(
           : new THREE.Vector3().crossVectors(normal, grip.approach).normalize()
       if (tangent.lengthSq() < 0.5 && grip.kind === 'handle') tangent.set(0, -1, 0)
       if (tangent.lengthSq() > 0.5) {
-        if (tangent.y > 0) tangent.negate()
-        const finger = new THREE.Vector3(0, -1, 0).applyQuaternion(rotated)
+        if (grip.anchorId !== 'point' && tangent.y > 0) tangent.negate()
+        const finger = fingerAxis.clone().normalize().applyQuaternion(rotated)
         const angle = Math.atan2(
           new THREE.Vector3().crossVectors(finger, tangent).dot(facing),
           finger.dot(tangent),
@@ -119,6 +149,7 @@ export function solveGrip(
       }
     }
   }
+  const relaxed = hand.quaternion.clone()
   const local = hand.parent!.getWorldQuaternion(quat()).invert().multiply(rotated)
   hand.quaternion.slerp(local, weight)
   hand.updateWorldMatrix(true, true)
@@ -135,13 +166,54 @@ export function solveGrip(
     elbow.distanceTo(wrist),
   )
   if (!solved) return false
+  if (wristControl) {
+    const forward = wristControl.forward.clone().normalize().applyQuaternion(rotated)
+    swivel(shoulder, solved.elbow, solved.wrist, forward, wristControl.limit * 0.87)
+  }
   aim(upper, lower, solved.elbow, weight)
   aim(lower, hand, solved.wrist, weight)
+  if (wristControl) {
+    // Transfer pronation to the sleeve, around the real forearm axis. The
+    // projected twist changes neither the wrist location nor the elbow pole.
+    const axis = hand.getWorldPosition(vec()).sub(lower.getWorldPosition(vec())).normalize()
+    const rest = lower.getWorldQuaternion(quat()).multiply(relaxed)
+    const delta = rotated.clone().multiply(rest.invert())
+    const twist = 2 * Math.atan2(axis.dot(vec().set(delta.x, delta.y, delta.z)), delta.w)
+    const roll = THREE.MathUtils.clamp(Math.atan2(Math.sin(twist), Math.cos(twist)), -1.65, 1.65)
+    const world = quat()
+      .setFromAxisAngle(axis, roll * weight * 0.78)
+      .multiply(lower.getWorldQuaternion(quat()))
+    lower.quaternion.copy(lower.parent!.getWorldQuaternion(quat()).invert().multiply(world))
+    lower.updateWorldMatrix(true, true)
+    hand.quaternion.copy(relaxed)
+  }
   // Parent rotations change the hand's world orientation; restore desired world pose.
   const adjusted = hand.parent!.getWorldQuaternion(quat()).invert().multiply(rotated)
   hand.quaternion.slerp(adjusted, weight)
   hand.updateWorldMatrix(true, true)
+  if (wristControl && !limitWristBend(lower, hand, wristControl)) return false
   return solved.reachable
+}
+
+/** Final safeguard for partial reaches, pointing and infeasible targets.
+ * Return false when the requested orientation had to yield to the wrist. */
+export function limitWristBend(
+  lower: THREE.Object3D,
+  hand: THREE.Object3D,
+  wristControl: { forward: THREE.Vector3; limit: number },
+) {
+  const axis = hand.getWorldPosition(vec()).sub(lower.getWorldPosition(vec())).normalize()
+  const world = hand.getWorldQuaternion(quat())
+  const forward = wristControl.forward.clone().normalize().applyQuaternion(world)
+  const bend = axis.angleTo(forward)
+  if (bend > wristControl.limit) {
+    const correction = quat().setFromUnitVectors(forward, axis)
+    world.premultiply(quat().slerp(correction, 1 - wristControl.limit / bend))
+    hand.quaternion.copy(hand.parent!.getWorldQuaternion(quat()).invert().multiply(world))
+    hand.updateWorldMatrix(true, true)
+    return false
+  }
+  return true
 }
 
 /** A small horizontal step only when the wrist would be beyond comfortable reach. */

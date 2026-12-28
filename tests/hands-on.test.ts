@@ -16,7 +16,9 @@ import type { ActorPerformance } from '../src/plugins/types'
 import type { PhysicsCommand } from '../src/physics/types'
 import { activePerformance } from '../src/plugins/actor-pose'
 import { desk } from '../src/spatial/desk'
-import { kettleContact } from './kettle-contact'
+import { mountedPilot } from '../plugins/actor-anime-code/fixture'
+import { checkWrist, checkWrap, glove, cupSection } from './pilot-hand'
+import { outlet } from '../src/ecs/transfer'
 
 async function fixture(input: unknown) {
   const { spec } = await assembleAssets(parseWorldIR(input), publicHub)
@@ -69,7 +71,7 @@ test('reach leaves tea on the table, grasp follows the live tilt, undo cancels t
   const pot = surface.interaction()!.entities.find((e) => e.id === 'teapot')!
   const h = pot.transform!
   assert.ok(h.tilt! < -0.7)
-  const physical = new THREE.Vector3(-0.23925, 0.07637, 0)
+  const physical = new THREE.Vector3(-0.11186688, 0.051, 0)
     .applyEuler(new THREE.Euler(0, h.yaw, h.tilt, 'YXZ'))
     .add(new THREE.Vector3(desk.x + h.x, desk.top + h.y, desk.z + h.z))
   assert.ok(physical.distanceTo(grip.position) < 1e-6)
@@ -93,9 +95,13 @@ test('reach leaves tea on the table, grasp follows the live tilt, undo cancels t
   surface.clear()
 })
 
-test('the lifted kettle and the hand clear the signal lamp on every project route', async () => {
+test('five pours stay on the handle, obey the wrist limit, hit the cup and clear the lamp', async (t) => {
   const { session, surface, advance, sync } = await fixture(island)
+  const rig = await mountedPilot()
+  t.after(rig.dispose)
+  t.after(() => surface.clear())
   const { widgets, board } = readHabitat(session.current).spec
+  rig.actor.update(readHabitat(session.current))
   const lamp = island.objects.find((o) => o.id === board!.signal)!
   const signal = widgets!.find((w) => w.id === lamp.id)!
   const nearEdge = desk.x + lamp.position[0] - signal.size![0] / 2
@@ -105,11 +111,32 @@ test('the lifted kettle and the hand clear the signal lamp on every project rout
     const action = triggerTransfer(session, board!.source, project)!
     sync()
     const hand = surface.play(action, true)!
-    let gap = Infinity
+    let gap = Infinity,
+      flowing = 0
+    rig.perform({
+      id: project,
+      intent: 'manipulate',
+      startedAt: 0,
+      grip: hand.grip,
+      target: hand.target,
+    })
     for (let t = 0; t < 6500; t += 20) {
       advance(20)
       const grip = hand.grip()
       if (!grip) break
+      rig.pose(t / 1000)
+      const angle = checkWrist(rig.root, rig.actor, grip)
+      const active = surface.interaction()!
+      if (active.stream) {
+        assert.ok(angle < 33, 'pour bend ' + angle)
+        if (!flowing) checkWrap(rig.mesh, grip)
+        const source = active.entities.find((e) => e.id === board!.source)!
+        const cup = active.entities.find((e) => e.id === project)!
+        const tip = outlet(source.transform!, source.transfer!)
+        assert.ok(Math.hypot(tip.x - cup.transform!.x, tip.z - cup.transform!.z) < 1e-5)
+        assert.ok(tip.y > cup.transform!.y + cup.container!.rim!)
+        flowing++
+      }
       // Project the whole rotated box onto X. The model origin is on
       // the bottom face. Also reserve 90 mm around the gripping hand.
       const e = rotation.makeRotationFromQuaternion(grip.rotation).elements
@@ -121,11 +148,12 @@ test('the lifted kettle and the hand clear the signal lamp on every project rout
       gap = Math.min(gap, nearEdge - Math.max(right, grip.position.x + 0.09))
     }
     assert.equal(surface.moving(), false)
+    rig.perform(null)
+    assert.ok(flowing > 20)
     assert.ok(Number.isFinite(gap) && gap > 0.02, project + ' lamp clearance in m: ' + gap)
     assert.ok(session.undo())
     sync()
   }
-  surface.clear()
 })
 
 test('the same hand follows the live hinge across driver handoff and both directions of tray transport', async () => {
@@ -209,146 +237,28 @@ function intersectsDoor(
   const triangle = new THREE.Triangle()
   for (let i = 0; i < index.count; i += 3) {
     triangle.set(vertices[index.getX(i)], vertices[index.getX(i + 1)], vertices[index.getX(i + 2)])
+    const { a, b, c } = triangle
+    if (Math.min(a.z, b.z, c.z) > box.max.z || Math.max(a.z, b.z, c.z) < box.min.z) continue
     if (box.intersectsTriangle(triangle)) return true
   }
   return false
 }
 
-async function mountAnime() {
-  const { plugins } = await import('../src/plugins/catalog')
-  const root = new THREE.Group()
-  const actor = plugins.actors.get('anime-code')!.mount({
-    root,
-    desk,
-    signal: new AbortController().signal,
-    request() {},
-    camera: new THREE.PerspectiveCamera(),
-    daylight: { center: new THREE.Vector3(), radius: 2 },
-    assets: {} as import('../src/plugins/types').ActorContext['assets'],
-    error: assert.fail,
-  })
-  return { root, actor }
+async function workshopActor() {
+  const { root, actor, body } = await mountedPilot()
+  const meshes = body.look.meshes.filter(
+    (m): m is THREE.SkinnedMesh => m instanceof THREE.SkinnedMesh && m.visible,
+  )
+  assert.equal(meshes.length, 5)
+  return { root, actor, meshes }
 }
-
-// Read the rendered bones independently of the capture tool's palm marker.
-// A marker locked exactly to the handle used to hide up to 149° of wrist bend.
-test('Linlan pours all five cups without a bent-back wrist, stretch or a one-frame flip', async () => {
-  const { session, surface, sync, advance } = await fixture(island)
-  const { root, actor } = await mountAnime()
-  try {
-    const view = readHabitat(session.current)
-    actor.update(view)
-    const mesh = root.getObjectByName('Linlan') as THREE.SkinnedMesh
-    const bone = (name: string) => mesh.skeleton.getBoneByName('Right' + name)!
-    const position = (name: string) => bone(name).getWorldPosition(new THREE.Vector3())
-    const rotation = (name: string) => bone(name).getWorldQuaternion(new THREE.Quaternion())
-    const initial = root.position.clone()
-    const lengths = () => [
-      position('Shoulder').distanceTo(position('Elbow')),
-      position('Elbow').distanceTo(position('Wrist')),
-      position('Wrist').distanceTo(position('Hand')),
-    ]
-    const checkContact = await kettleContact(mesh)
-    const rest = lengths()
-    const neutral = bone('Wrist').quaternion.clone()
-    const projects = view.spec.board!.cups
-    assert.equal(projects.length, 5)
-    for (const project of projects) {
-      const action = triggerTransfer(session, 'teapot', project)!
-      sync()
-      const hand = surface.play(action, true)!
-      actor.perform!({
-        id: project,
-        intent: 'manipulate',
-        startedAt: 0,
-        grip: hand.grip,
-        target: hand.target,
-      })
-      const phases = new Set<string>()
-      const started = performance.now()
-      let fixed: THREE.Quaternion | undefined
-      let previous: THREE.Quaternion[] | undefined
-      for (let frame = 1; frame < 330 && surface.moving(); frame++) {
-        surface.step(started + frame * 20)
-        actor.tick!(frame / 50)
-        const grip = hand.grip()
-        if (!grip) break
-        root.updateMatrixWorld(true)
-        phases.add(grip.phase)
-        if (surface.interaction()?.stream) phases.add('pour')
-        const wrist = position('Wrist')
-        const bend = wrist.clone().sub(position('Elbow')).angleTo(position('Hand').sub(wrist))
-        const label = project + ' ' + grip.phase + ' frame ' + frame
-        assert.ok(THREE.MathUtils.radToDeg(bend) < 32, label + ' elbow–wrist–palm bend')
-        assert.ok(
-          THREE.MathUtils.radToDeg(bone('Wrist').quaternion.angleTo(new THREE.Quaternion())) < 36,
-          label + ' wrist joint rotation',
-        )
-        lengths().forEach((v, i) => assert.ok(Math.abs(v - rest[i]) < 1e-6, label + ' bone ' + i))
-        const now = ['Shoulder', 'Elbow', 'Wrist'].map(rotation)
-        if (previous)
-          for (const [i, q] of now.entries())
-            assert.ok(q.angleTo(previous[i]) < 0.4, label + ' angular discontinuity at joint ' + i)
-        previous = now
-        // Reach and release share one stationary pot. During carriage the
-        // hand is a rigid transform of the loop, checked on every route.
-        if ((project === projects[0] && grip.phase !== 'grasp') || (grip.phase === 'grasp' && !fixed))
-          checkContact(grip, label)
-        if (grip.phase === 'grasp') {
-          assert.ok(THREE.MathUtils.radToDeg(bend) < 24, label + ' loaded wrist bend')
-          const relative = grip.rotation.clone().invert().multiply(now[2])
-          fixed ??= relative
-          assert.ok(relative.angleTo(fixed) < 1e-5, label + ' slipped around the loop')
-          const contact = (actor.diagnostics!() as { grip: { palm: number[] } }).grip
-          assert.ok(
-            grip.position.distanceTo(new THREE.Vector3().fromArray(contact.palm)) < 1e-5,
-            label + ' lost contact',
-          )
-        }
-      }
-      assert.deepEqual([...phases], ['reach', 'grasp', 'pour', 'release'])
-      actor.perform!(null)
-      assert.ok(root.position.distanceTo(initial) < 1e-6)
-      assert.ok(neutral.angleTo(bone('Wrist').quaternion) < 1e-6)
-      assert.ok(session.undo())
-      sync()
-    }
-    // Interrupt the tilt before the return/release path can mask a stale pose.
-    const action = triggerTransfer(session, 'teapot', projects.at(-1)!)!
-    sync()
-    const hand = surface.play(action, true)!
-    actor.perform!({
-      id: 'interrupt',
-      intent: 'manipulate',
-      startedAt: 0,
-      grip: hand.grip,
-      target: hand.target,
-    })
-    advance(2300)
-    actor.tick!(2.3)
-    assert.ok(surface.interaction()?.stream)
-    assert.ok(root.position.distanceTo(initial) > 0.2)
-    assert.ok(session.undo())
-    surface.interrupt()
-    actor.perform!(null)
-    sync()
-    assert.equal(hand.grip(), undefined)
-    assert.equal(surface.interaction()!.stream, null)
-    assert.ok(root.position.distanceTo(initial) < 1e-6)
-    assert.ok(neutral.angleTo(bone('Wrist').quaternion) < 1e-6)
-    assert.ok(bone('Cuff').position.length() < 1e-6)
-  } finally {
-    actor.dispose()
-    surface.clear()
-  }
-})
 
 test('a stationary handle cannot feed back into stance or gaze, and the moving panels stay clear', async () => {
   const { session, surface, advance, issue } = await fixture(workshop)
-  const { root, actor } = await mountAnime()
+  const { root, actor, meshes } = await workshopActor()
   try {
     actor.update(readHabitat(session.current))
-    const mesh = root.getObjectByName('Linlan') as THREE.SkinnedMesh
+    const { checkTube } = glove(meshes.find((mesh) => mesh.name === 'Torso')!)
     for (const [id, joint, value] of [
       ['oven', 'door', 105],
       ['oven', 'door', 0],
@@ -361,6 +271,15 @@ test('a stationary handle cannot feed back into stance or gaze, and the moving p
       const plate = prop.articulation!.colliders.find((c) =>
         id === 'oven' ? c.part === 'door' : c.part === 'drawer' && c.center[2] > 0,
       )!
+      const rail = prop.articulation!.colliders.find(
+        (c) => c.part === (id === 'oven' ? 'door_handle' : 'handle'),
+      )!
+      const radius = rail.size[2] / 2
+      const end =
+        id === 'oven'
+          ? new THREE.Vector3(0, rail.size[1] / 2, 0)
+          : new THREE.Vector3(rail.size[0] / 2, 0, 0)
+      const axis = [new THREE.Line3(end.clone().negate(), end)]
       let previous: { point: THREE.Vector3; root: THREE.Vector3; yaw: number } | undefined
       let stoppedFrames = 0
       for (let frame = 1; frame < 320 && surface.moving(); frame++) {
@@ -368,6 +287,14 @@ test('a stationary handle cannot feed back into stance or gaze, and the moving p
         actor.tick!(frame / 50)
         const grip = hand.grip()
         if (!grip) continue
+        checkWrist(root, actor, grip)
+        if (grip.phase === 'grasp' && frame % 6 === 0) checkWrap(meshes[0], grip)
+        // Check both sides of the motion. The thumb used to cut back through
+        // the rail just after opening its grip on the fully extended door.
+        if (grip.weight > 0.8 && (grip.phase !== 'grasp' || frame % 6 === 0)) {
+          root.updateMatrixWorld(true)
+          checkTube(axis, radius, grip.position, grip.rotation.clone().invert(), grip.phase === 'grasp')
+        }
         if (frame % 6 === 0) {
           root.updateMatrixWorld(true)
           const { observation } = surface.physics()!
@@ -384,7 +311,11 @@ test('a stationary handle cannot feed back into stance or gaze, and the moving p
             to: center.add(half),
             thickness: plate.size[2],
           }
-          assert.ok(!intersectsDoor(mesh, slab, plate.size[1]), id + ' crossed at frame ' + frame)
+          for (const mesh of meshes)
+            assert.ok(
+              !intersectsDoor(mesh, slab, plate.size[1]),
+              mesh.name + ' crossed ' + id + ' at frame ' + frame,
+            )
         }
         if (grip.phase !== 'grasp') continue
         const { yaw } = actor.diagnostics!() as { yaw: number }
@@ -406,7 +337,7 @@ test('a stationary handle cannot feed back into stance or gaze, and the moving p
 
 test('sleeve and skirt clear the open door and carried cup during placement and extraction', async () => {
   const { session, surface, advance, issue } = await fixture(workshop)
-  const { root, actor } = await mountAnime()
+  const { root, actor, meshes } = await workshopActor()
   try {
     issue({ type: 'joint', id: 'oven', joint: 'door', value: 105 })
     advance(5500)
@@ -415,14 +346,18 @@ test('sleeve and skirt clear the open door and carried cup during placement and 
       .widgets!.find((w) => w.id === 'oven')!
       .articulation!.colliders.find((c) => c.part === 'door')!.size[1]
     actor.update(view)
-    const mesh = root.getObjectByName('Linlan') as THREE.SkinnedMesh
-    assert.ok(mesh.isSkinnedMesh)
-    const { skinIndex, skinWeight } = mesh.geometry.attributes
-    const outsideHand = Array.from({ length: skinIndex.count }, (_, i) => i).filter((i) => {
-      const joint = skinWeight.getX(i) > 0.5 ? skinIndex.getX(i) : skinIndex.getY(i)
-      return !/^Right(Hand|Knuckles|Fingers|Ring|Little|Index|Wrist|Thumb)/.test(
-        mesh.skeleton.bones[joint].name,
-      )
+    const torso = meshes.find((mesh) => mesh.name === 'Torso')!
+    const digits = glove(torso).groups
+    const outside = meshes.map((mesh) => {
+      const { skinIndex, skinWeight } = mesh.geometry.attributes
+      const outsideHand = Array.from({ length: skinIndex.count }, (_, i) => i).filter((i) => {
+        let strongest = 0
+        for (let k = 1; k < 4; k++)
+          if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, strongest)) strongest = k
+        const joint = skinIndex.getComponent(i, strongest)
+        return !/^(hand|(?:thumb|index|middle|ring|pinky)_0\d)_r$/.test(mesh.skeleton.bones[joint].name)
+      })
+      return { mesh, outsideHand }
     })
     const [diameter, cupHeight] = view.spec.widgets!.find((w) => w.id === 'cup')!.size!
     const v = new THREE.Vector3()
@@ -446,27 +381,39 @@ test('sleeve and skirt clear the open door and carried cup during placement and 
         actor.tick!(frame / 50)
         const grip = hand.grip()
         if (!grip?.door) continue
+        checkWrist(root, actor, grip)
         // Attached SkinnedMesh updates its inverse bind matrix here, just
         // as in the renderer. Updating only its local matrix is insufficient.
         root.updateMatrixWorld(true)
-        if (frame % 9 === 0)
-          assert.ok(
-            !intersectsDoor(mesh, grip.door, height),
-            command.type + ' crossed the door at sample ' + frame,
-          )
-        if (grip.phase === 'grasp') {
-          if (frame % 3 === 0) {
-            for (const i of outsideHand) {
-              mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).sub(grip.objectCenter)
+        if (grip.phase !== 'grasp' && grip.weight > 0.5) {
+          for (const [part, indices] of digits)
+            for (const i of indices) {
+              torso.getVertexPosition(i, v).applyMatrix4(torso.matrixWorld).sub(grip.objectCenter)
               if (v.y < 0 || v.y > cupHeight) continue
+              const { inner, r, outer, h } = cupSection(v)
               assert.ok(
-                Math.hypot(v.x, v.z) > diameter / 2,
-                mesh.skeleton.bones[skinWeight.getX(i) > 0.5 ? skinIndex.getX(i) : skinIndex.getY(i)]
-                  .name +
-                  ' crossed cup at sample ' +
-                  frame,
+                h >= 42 || r <= inner || r >= outer,
+                part + ' crossed cup wall during ' + command.type + ' ' + grip.phase + ' at ' + frame,
               )
             }
+        }
+        if (frame % 9 === 0)
+          for (const mesh of meshes)
+            assert.ok(
+              !intersectsDoor(mesh, grip.door, height),
+              mesh.name + ' on ' + command.type + ' crossed the door at sample ' + frame,
+            )
+        if (grip.phase === 'grasp') {
+          if (frame % 3 === 0) {
+            for (const { mesh, outsideHand } of outside)
+              for (const i of outsideHand) {
+                mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).sub(grip.objectCenter)
+                if (v.y < 0 || v.y > cupHeight) continue
+                assert.ok(
+                  Math.hypot(v.x, v.z) > diameter / 2,
+                  mesh.name + ' crossed cup at sample ' + frame,
+                )
+              }
           }
           const { palm } = (actor.diagnostics!() as { grip: { palm: number[] } }).grip
           assert.ok(

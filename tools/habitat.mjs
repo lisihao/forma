@@ -58,7 +58,9 @@ async function pack(sdk, { session, skin, worldIR }) {
     'utf8',
   )
   const assets = await Promise.all(
-    sdk.habitatPlayerPaths(player).map(async (path) => [path, await load(path.slice(1))]),
+    sdk
+      .habitatPlayerPaths(player, sdk.readHabitat(session.current).spec.character.actor)
+      .map(async (path) => [path, await load(path.slice(1))]),
   )
   return sdk.packageHabitat(
     sdk.saveHabitat(session, skin, { worldIR }),

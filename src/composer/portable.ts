@@ -3,9 +3,11 @@ import {
   assertWorldResource,
   daylightPaths,
   habitatResourcePaths,
+  isPilotResource,
   readWorldResource,
 } from './world-resources'
 import { openHabitat, saveHabitat } from './habitat-session'
+import { readHabitat } from './habitat'
 
 const marker = '<script type="application/json" id="portable">null</script>'
 const resourceMarker = '<script type="application/json" id="forma-world-resources">null</script>'
@@ -55,6 +57,14 @@ export function packageApplication(
   return embed(archive, runtimeHtml, required, resources)
 }
 const bytes = (s: string) => new TextEncoder().encode(s).length
+/** Additional encoded entries, including separators, outside the base resource count. */
+export function pilotResourceBytes(runtimeHtml: string) {
+  const size = Number(
+    runtimeHtml.match(/<meta name="forma-pilot-resource-bytes" content="(\d+)">/)?.[1],
+  )
+  if (!Number.isSafeInteger(size) || size <= 0) throw Error('播放器缺少角色资源大小信息')
+  return size
+}
 /** The two null placeholders in the runtime will be replaced by the resource
  * dictionary and the escaped snapshot. This estimate never allocates Base64. */
 export function habitatRuntimeBytes(runtimeHtml: string, resourceDelta = 0) {
@@ -75,27 +85,28 @@ export function estimateHabitatBytes(base: number, snapshot: ReturnType<typeof s
 }
 // A player built without an optional actor should never request, embed or
 // count its placeholder. Older players carry the full public registry.
-export function habitatPlayerPaths(runtime: string) {
+export function habitatPlayerPaths(runtime: string, actor?: string) {
   const omitted = runtime.match(/<meta name="forma-omitted-actor" content="([a-z0-9-]+)">/)?.[1]
-  return habitatResourcePaths(omitted)
+  return habitatResourcePaths(omitted, actor)
+}
+function prepareHabitatPackage(value: unknown, runtimeHtml: string) {
+  const { session, skin, worldIR } = openHabitat(value)
+  if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
+  return {
+    archive: saveHabitat(session, skin, { worldIR }),
+    paths: habitatPlayerPaths(runtimeHtml, readHabitat(session.current).spec.character.actor),
+  }
 }
 export function packageHabitat(
   value: unknown,
   runtimeHtml: string,
   resources: Readonly<Record<string, Uint8Array>>,
 ) {
-  const { session, skin, worldIR } = openHabitat(value)
-  if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
-  return embed(
-    saveHabitat(session, skin, { worldIR }),
-    runtimeHtml,
-    habitatPlayerPaths(runtimeHtml),
-    resources,
-  )
+  const { archive, paths } = prepareHabitatPackage(value, runtimeHtml)
+  return embed(archive, runtimeHtml, paths, resources)
 }
 type ResourceFile = { resource: string; file: Blob; remote?: never }
 async function collectResources(paths: readonly string[], asset?: ResourceFile) {
-  if (asset?.remote) throw Error('远程伴侣不能作为内嵌模型。')
   if (asset && !paths.includes(asset.resource)) throw Error('未注册的本地资源')
   const entries = await Promise.all(
     paths.map(
@@ -115,11 +126,9 @@ export async function packageHabitatWithResources(
   runtimeHtml: string,
   asset?: ResourceFile,
 ) {
-  return packageHabitat(
-    value,
-    runtimeHtml,
-    await collectResources(habitatPlayerPaths(runtimeHtml), asset),
-  )
+  if (asset?.remote) throw Error('远程伴侣不能作为内嵌模型。')
+  const { archive, paths } = prepareHabitatPackage(value, runtimeHtml)
+  return embed(archive, runtimeHtml, paths, await collectResources(paths, asset))
 }
 function embed(
   archive: unknown,
@@ -136,10 +145,17 @@ function embed(
   const payload = json(archive)
   if (payload.length > 2_000_000) throw Error('应用记录过长，无法打包')
   const files: Record<string, string> = Object.create(null)
+  let baseSize = 2
+  let baseCount = 0
   for (const path of required) {
     const bytes = Object.hasOwn(resources, path) ? resources[path] : undefined
     if (!(bytes instanceof Uint8Array) || !bytes.length) throw Error('离线应用缺少资源：' + path)
     files[path] = base64(bytes)
+    if (!isPilotResource(path)) {
+      // Keys use the same escaped JSON representation as the resource payload;
+      // Base64 values contain no characters requiring JSON escaping.
+      baseSize += json(path).length + 3 + files[path].length + (baseCount++ ? 1 : 0)
+    }
   }
   if (required.length && runtimeHtml.split(resourceMarker).length !== 2)
     throw Error('离线播放器不支持内嵌资源，请重新构建开发包')
@@ -153,7 +169,7 @@ function embed(
   return html
     .replace(
       /<meta name="forma-resource-bytes" content="\d+">/,
-      '<meta name="forma-resource-bytes" content="' + encoded.length + '">',
+      '<meta name="forma-resource-bytes" content="' + baseSize + '">',
     )
     .replace(
       resourceMarker,

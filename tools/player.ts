@@ -73,9 +73,15 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
   // Resolve the exact same reviewed plugin set as the CLI. Keep application
   // imports out of Vite's config graph and do no work for the Studio player.
   const omitted = surface === 'habitat' && !splat ? 'splat-gnm' : undefined
+  const composer =
+    surface === 'habitat' ? await tsImport('../src/composer/index.ts', import.meta.url) : undefined
   const habitatPaths: readonly string[] =
+    surface === 'habitat' ? composer!.habitatResourcePaths(omitted) : []
+  const pilotPaths: readonly string[] =
     surface === 'habitat'
-      ? (await tsImport('../src/composer/index.ts', import.meta.url)).habitatResourcePaths(omitted)
+      ? composer!
+          .habitatResourcePaths(omitted, 'anime-code')
+          .filter((path: string) => !habitatPaths.includes(path))
       : []
   const resourceSize =
     surface === 'habitat'
@@ -83,7 +89,19 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
         habitatPaths.reduce((n, key) => n + 4 * Math.ceil(statSync('public' + key).size / 3), 0)
       : 0
   const sizeTag = resourceSize
-    ? '<meta name="forma-resource-bytes" content="' + resourceSize + '">'
+    ? '<meta name="forma-resource-bytes" content="' +
+      resourceSize +
+      '">' +
+      '<meta name="forma-pilot-resource-bytes" content="' +
+      pilotPaths.reduce(
+        (n, key) =>
+          n +
+          Buffer.byteLength(JSON.stringify(key)) +
+          4 +
+          4 * Math.ceil(statSync('public' + key).size / 3),
+        0,
+      ) +
+      '">'
     : ''
   // Only the small public descriptors travel with the player. Geometry stays
   // in the deduplicated application archive, never a second model library.

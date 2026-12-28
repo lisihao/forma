@@ -160,7 +160,10 @@ export function interactionLayer(
         const axis = start.clone().sub(end)
         stream.visible = axis.lengthSq() > 1e-8
         stream.position.lerpVectors(start, end, 0.5)
-        stream.scale.y = axis.length()
+        // The stream emerges from the scaled nozzle in exactly the same
+        // frame as the outlet. Preserve the original gauge for older worlds.
+        const gauge = transfer.mode === 'pour' ? Math.min(1, (action.size ?? 0.5) / 0.5) : 1
+        stream.scale.set(gauge, axis.length(), gauge)
         stream.quaternion.setFromUnitVectors(up, axis.normalize())
         stream.material.uniforms.tint.value
           .set(transfer.streamColor ?? c.color)

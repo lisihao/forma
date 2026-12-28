@@ -16,6 +16,7 @@ If they already have an idea, pick the smallest action that will make it visible
 - World IR (`forma.world.v1`) declares world, domain, laws and objects. `src/world-ir/ir.ts` validates the data. `compiler.ts` assembles assets, widgets and Sculta designs into a HabitatSpec.
 - Micro-ECS (`src/ecs/`) drives interactions such as pouring. Workspace owns committed data. StudioSession owns preview, adoption and undo. Portable exports use `src/composer/portable.ts`.
 - Asset Hub (`src/assets-hub/`) resolves versioned asset:// references. S0 exposes six extension points — widgets, worlds, importers, models, lenses and actors. Review code before including it in `plugins/index.ts`.
+- [Anime Pilot as an S0 actor](./docs/habitat/anime-pilot-actor.md) covers the MIT character, four-view measurement, overlay calibration, offline baking, appearance fields and hand placement. The upstream reference artwork is excluded.
 
 ## Pick one ten-minute first contribution
 

@@ -1,5 +1,7 @@
 # 林岚在桌边 · Q4A 验收
 
+> 本页保留 Q4A 原版角色的验收记录。当前赛璐璐伴侣的来源、许可和复现步骤见 [Anime Pilot 移植说明](anime-pilot-actor.md)。
+
 运行 `npm run dev`，打开 `/habitat.html#project-island` 或 `/habitat.html#living-mechanics`。两处默认使用赛璐璐 3D 林岚。点底栏「伴侣」能在同一个 WebGL 画布上环视、切换景别和换装。按 Esc 返回桌边。
 
 | [正面 · 星海蓝](companion-q4a/portrait-front.png) | [同机位 · 暮紫](companion-q4a/iris-violet.png) |
