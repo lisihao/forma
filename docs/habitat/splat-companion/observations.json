@@ -1,0 +1,806 @@
+{
+  "chrome": "159.0.8154.113",
+  "hand": {
+    "island": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.00921157876688548,
+        "meanMm": 0.0008374162515350437
+      },
+      "grasp": {
+        "samples": 166,
+        "maxMm": 7.108895957933346e-13,
+        "meanMm": 1.6315866555557148e-13
+      },
+      "stance": {
+        "pairs": 72,
+        "maxMm": 0
+      }
+    },
+    "open": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 4.440892098500626e-13,
+        "meanMm": 4.440892098500626e-13
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 8.881784197001252e-13,
+        "meanMm": 3.800175136004786e-13
+      },
+      "stance": {
+        "pairs": 41,
+        "maxMm": 0
+      }
+    },
+    "place": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 4.577566798522238e-13,
+        "meanMm": 4.577566798522238e-13
+      },
+      "grasp": {
+        "samples": 96,
+        "maxMm": 9.485749680535094e-13,
+        "meanMm": 2.9275351885038335e-13
+      },
+      "stance": {
+        "pairs": 14,
+        "maxMm": 0
+      }
+    },
+    "pull": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.010037810347384542,
+        "meanMm": 0.0009125282138147376
+      },
+      "grasp": {
+        "samples": 69,
+        "maxMm": 6.377745716588144e-13,
+        "meanMm": 2.1715809710368357e-13
+      },
+      "stance": {
+        "pairs": 19,
+        "maxMm": 0
+      }
+    },
+    "push": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.0011852955079029507,
+        "meanMm": 0.00010775413718301579
+      },
+      "grasp": {
+        "samples": 69,
+        "maxMm": 1.0175362097255203e-12,
+        "meanMm": 3.288717347752534e-13
+      },
+      "stance": {
+        "pairs": 19,
+        "maxMm": 0
+      }
+    },
+    "take": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 96,
+        "maxMm": 9.155133597044475e-13,
+        "meanMm": 3.043991311855473e-13
+      },
+      "stance": {
+        "pairs": 14,
+        "maxMm": 0
+      }
+    },
+    "close": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 4.440892098500626e-13,
+        "meanMm": 4.440892098500626e-13
+      },
+      "grasp": {
+        "samples": 79,
+        "maxMm": 9.930136612989092e-13,
+        "meanMm": 3.107170793594865e-13
+      },
+      "stance": {
+        "pairs": 20,
+        "maxMm": 0
+      }
+    },
+    "direct-oven": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 4.440892098500626e-13,
+        "meanMm": 4.440892098500626e-13
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 8.881784197001252e-13,
+        "meanMm": 3.800175136004786e-13
+      },
+      "stance": {
+        "pairs": 41,
+        "maxMm": 0
+      }
+    },
+    "direct-cup": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.000028586468827094124,
+        "meanMm": 0.000002598770309514629
+      },
+      "grasp": {
+        "samples": 97,
+        "maxMm": 9.155133597044475e-13,
+        "meanMm": 2.6869218648056466e-13
+      },
+      "stance": {
+        "pairs": 14,
+        "maxMm": 0
+      }
+    },
+    "warm-close": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 4.440892098500626e-13,
+        "meanMm": 4.440892098500626e-13
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 8.881784197001252e-13,
+        "meanMm": 3.706072950608757e-13
+      },
+      "stance": {
+        "pairs": 41,
+        "maxMm": 0
+      }
+    },
+    "direct-drawer": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 4.577566798522238e-13,
+        "meanMm": 4.577566798522238e-13
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 2.274246172020071e-13
+      },
+      "stance": {
+        "pairs": 41,
+        "maxMm": 0
+      }
+    },
+    "direct-ink": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.010577946678866896,
+        "meanMm": 0.0009616315163615563
+      },
+      "grasp": {
+        "samples": 96,
+        "maxMm": 9.155133597044475e-13,
+        "meanMm": 3.1663153962658186e-13
+      },
+      "stance": {
+        "pairs": 14,
+        "maxMm": 0
+      }
+    },
+    "meadow": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 8.881784197001252e-13,
+        "meanMm": 1.524766611260434e-13
+      },
+      "stance": {
+        "pairs": 75,
+        "maxMm": 0
+      }
+    },
+    "anime-code-engine": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.00004294508134139031,
+        "meanMm": 0.000003904098303762756
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 7.108895957933346e-13,
+        "meanMm": 1.6250036269647155e-13
+      },
+      "stance": {
+        "pairs": 75,
+        "maxMm": 0
+      }
+    },
+    "anime-code-market": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.007239543853418677,
+        "meanMm": 0.0006581403503107888
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 9.930136612989092e-13,
+        "meanMm": 1.5126981993614826e-13
+      },
+      "stance": {
+        "pairs": 75,
+        "maxMm": 0
+      }
+    },
+    "anime-code-visual": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 171,
+        "maxMm": 9.930136612989092e-13,
+        "meanMm": 1.6618513336617167e-13
+      },
+      "stance": {
+        "pairs": 75,
+        "maxMm": 0
+      }
+    },
+    "anime-code-mobile": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 171,
+        "maxMm": 8.881784197001252e-13,
+        "meanMm": 1.7179004545149653e-13
+      },
+      "stance": {
+        "pairs": 75,
+        "maxMm": 0
+      }
+    },
+    "anime-code-film": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.006516983605437687,
+        "meanMm": 0.0005924530550397897
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 1.3568290222025418e-13
+      },
+      "stance": {
+        "pairs": 75,
+        "maxMm": 0
+      }
+    },
+    "vrm-engine": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 2.220446049250313e-13,
+        "meanMm": 2.220446049250313e-13
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 2.679223454131409e-13
+      }
+    },
+    "vrm-market": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 4.577566798522238e-13,
+        "meanMm": 2.434729753729579e-13
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 1.0175362097255203e-12,
+        "meanMm": 2.572611347101931e-13
+      }
+    },
+    "vrm-visual": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 8.950904182623619e-13,
+        "meanMm": 2.893491862587644e-13
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 7.691850745534255e-13,
+        "meanMm": 3.5734452271811525e-13
+      }
+    },
+    "vrm-mobile": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 2.220446049250313e-13,
+        "meanMm": 1.9984014443252818e-13
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 9.930136612989092e-13,
+        "meanMm": 3.6135901849154764e-13
+      }
+    },
+    "vrm-film": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 4.577566798522238e-13,
+        "meanMm": 2.4561581241775053e-13
+      },
+      "grasp": {
+        "samples": 171,
+        "maxMm": 8.881784197001252e-13,
+        "meanMm": 3.7638167723502537e-13
+      }
+    },
+    "vrm-door": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 4.965068306494546e-13,
+        "meanMm": 4.965068306494547e-13
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 7.691850745534255e-13,
+        "meanMm": 2.7474053959676846e-13
+      }
+    },
+    "vrm-cup": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.018099498896149445,
+        "meanMm": 0.001645408990962758
+      },
+      "grasp": {
+        "samples": 96,
+        "maxMm": 1.0175362097255203e-12,
+        "meanMm": 3.994100061729698e-13
+      }
+    },
+    "vrm-drawer": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.007641268213402824,
+        "meanMm": 0.0006946607470767014
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 6.377745716588144e-13,
+        "meanMm": 3.296139737738617e-13
+      }
+    },
+    "lin-engine": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.00005967273172812392,
+        "meanMm": 0.000005424794020480406
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 1.980195415342935e-13
+      }
+    },
+    "lin-market": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 6.2803698347351e-13,
+        "meanMm": 1.0280512220238547e-13
+      }
+    },
+    "lin-visual": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 4.965068306494546e-13,
+        "meanMm": 7.556447556542303e-14
+      }
+    },
+    "lin-mobile": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 4.965068306494546e-13,
+        "meanMm": 8.707517476155147e-14
+      }
+    },
+    "lin-film": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 1.0771865361790715e-13
+      }
+    },
+    "lin-door": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.0032025156546717074,
+        "meanMm": 0.000291137786949824
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 6.2803698347351e-13,
+        "meanMm": 1.9958408674125733e-13
+      }
+    },
+    "lin-cup": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 4.577566798522238e-13,
+        "meanMm": 4.1614243622929433e-14
+      },
+      "grasp": {
+        "samples": 96,
+        "maxMm": 4.965068306494546e-13,
+        "meanMm": 1.7391292841310969e-13
+      }
+    },
+    "lin-drawer": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 1.1102230246251565e-13,
+        "meanMm": 1.1102230246251565e-13
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 4.577566798522238e-13,
+        "meanMm": 2.516517029730376e-13
+      }
+    },
+    "warm-pour": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.0003863459979308022,
+        "meanMm": 0.00003512236344825474
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 8.005932084973443e-13,
+        "meanMm": 1.601379712482592e-13
+      },
+      "stance": {
+        "pairs": 75,
+        "maxMm": 0
+      }
+    },
+    "splat-test-rig": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 4.965068306494546e-13,
+        "meanMm": 1.2736629478870643e-13
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 9.155133597044475e-13,
+        "meanMm": 2.9376459497413535e-13
+      }
+    },
+    "splat-fixture-door": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 6.2803698347351e-13,
+        "meanMm": 3.779067836791123e-13
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 2.630899513429889e-13
+      }
+    },
+    "splat-fixture-cup": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.0004165819965830145,
+        "meanMm": 0.00003787109070947816
+      },
+      "grasp": {
+        "samples": 97,
+        "maxMm": 9.930136612989092e-13,
+        "meanMm": 3.6824538111595053e-13
+      }
+    },
+    "splat-fixture-drawer": {
+      "touch": {
+        "samples": 11,
+        "maxMm": 0.0006627757718518863,
+        "meanMm": 0.000060252342997797894
+      },
+      "grasp": {
+        "samples": 72,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 2.3258855841684303e-13
+      }
+    },
+    "phone": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 1.0877919644084146e-12,
+        "meanMm": 1.753796242450605e-13
+      },
+      "stance": {
+        "pairs": 75,
+        "maxMm": 0
+      }
+    }
+  },
+  "quiet": {
+    "interrupt": {
+      "ms": 1116.9000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "island": {
+      "ms": 1116.1999998092651,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "islandFileImport": {
+      "ms": 1113,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "islandRestored": {
+      "ms": 1114.2000000476837,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "turntableFallback": {
+      "ms": 1113.7999999523163,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "workshop": {
+      "ms": 1107.4000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "workshopFileImport": {
+      "ms": 1106.6000001430511,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "workshopRestored": {
+      "ms": 1107.9000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "warm": {
+      "ms": 1106.0999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "interruptDrawer": {
+      "ms": 1104.9000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "ink": {
+      "ms": 1104.2000000476837,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "meadow": {
+      "ms": 1113.4000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "anime-code-project-island": {
+      "ms": 1114,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "vrm-project-island": {
+      "ms": 1112.9000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "vrm-living-mechanics": {
+      "ms": 1106.0999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "lin-project-island": {
+      "ms": 1114.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "lin-living-mechanics": {
+      "ms": 1106.9000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "spark": {
+      "ms": 1113.9000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "warmAfterPour": {
+      "ms": 1113.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "generatedFixture": {
+      "ms": 1114,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "splatAfterPour": {
+      "ms": 1115.3999998569489,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "imported": {
+      "ms": 1113.5999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "offlineSpark": {
+      "ms": 1112.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "splatMechanics": {
+      "ms": 1106.2999999523163,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "phoneSpark": {
+      "ms": 1115.1000001430511,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "phonePour": {
+      "ms": 1116.1000001430511,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    }
+  },
+  "offline": [],
+  "errors": [],
+  "photos": [
+    "tea-lift",
+    "tea-pour",
+    "oven-open",
+    "cup-carry",
+    "cup-tray",
+    "drawer-pull",
+    "golden-pour",
+    "splat-check",
+    "splat-gpu",
+    "splat-import",
+    "phone-splat",
+    "phone-pour"
+  ],
+  "offlinePlayerDelta": 1378700,
+  "offlineBill": {
+    "input": 0,
+    "output": 0,
+    "unknown": 0,
+    "calls": 0
+  },
+  "paths": 96,
+  "sparkRequests": {
+    "beforeSelection": 0,
+    "firstSelection": 1
+  },
+  "loopback": {
+    "posts": 1,
+    "mode": "fixture",
+    "inference": false
+  },
+  "graphics": {
+    "cold": {
+      "Texture": 51,
+      "Buffer": 382,
+      "Framebuffer": 43,
+      "Renderbuffer": 2,
+      "VertexArray": 200,
+      "Program": 39,
+      "Shader": 0,
+      "Sampler": 0,
+      "Query": 0,
+      "TransformFeedback": 0
+    },
+    "returned": {
+      "Texture": 51,
+      "Buffer": 382,
+      "Framebuffer": 43,
+      "Renderbuffer": 2,
+      "VertexArray": 200,
+      "Program": 39,
+      "Shader": 0,
+      "Sampler": 0,
+      "Query": 0,
+      "TransformFeedback": 0
+    },
+    "baseline": {
+      "Texture": 51,
+      "Buffer": 483,
+      "Framebuffer": 43,
+      "Renderbuffer": 2,
+      "VertexArray": 280,
+      "Program": 45,
+      "Shader": 0,
+      "Sampler": 0,
+      "Query": 0,
+      "TransformFeedback": 0
+    },
+    "released": {
+      "Texture": 51,
+      "Buffer": 483,
+      "Framebuffer": 43,
+      "Renderbuffer": 2,
+      "VertexArray": 280,
+      "Program": 45,
+      "Shader": 0,
+      "Sampler": 0,
+      "Query": 0,
+      "TransformFeedback": 0
+    }
+  }
+}
