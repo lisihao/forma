@@ -102,7 +102,9 @@ test('disposal before the runtime import resolves cannot mount or request anothe
     error: assert.fail,
   } as unknown as import('../src/plugins/types').ActorContext
   const lease = registry.actors.get('splat-gnm')!.mount(ctx)
+  assert.equal(lease.pendingFrame?.(), true)
   lease.dispose()
+  assert.equal(lease.pendingFrame?.(), false)
   lease.dispose()
   await import('../plugins/actor-splat-gnm/runtime')
   await new Promise((resolve) => setImmediate(resolve))

@@ -240,7 +240,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     try {
       const [assets, person] = await Promise.all([textures, loader.character('/guide/lin.fgm')])
       view = demandView(canvas, paint, () => {
-        if (began !== undefined && !moving()) {
+        if (began !== undefined && !settling()) {
           settledMs = performance.now() - began
           began = undefined
         }
@@ -353,6 +353,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
     !!actorUntil ||
     performanceState.active()
+  // Waiting for an async render receipt is distinct from requesting the
+  // next animation frame. Spark will wake the host on its final sort.
+  const settling = () => moving() || !!actor?.call('pendingFrame', (a) => a.pendingFrame?.())
   const selected = () => (split ? split.rooms[split.active] : single)
   const navigation = createNavigation(camera, canvas, stage.request, reduced, hooks.mode, orbitPose)
   function pose(pane?: Viewport) {
@@ -1273,7 +1276,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         elevation,
         zoom,
         settledMs,
-        animated: moving(),
+        animated: settling(),
         guide: actor?.call('diagnostics', (a) => a.diagnostics?.()),
         tilt: selected().tilt,
       }

@@ -862,10 +862,10 @@ function changeSkin(target = nextWorld().id) {
     '上次换世核对 ' + integrity.toLocaleString() + ' 字节的工作区快照，差异 0 字节。'
 }
 const players = new Map<string, Promise<string>>()
-async function templateHtml() {
+async function templateHtml(includeSplat = false) {
   if (offline !== undefined) return offline
   const name =
-    view.spec.character.actor === 'splat-gnm'
+    includeSplat || view.spec.character.actor === 'splat-gnm'
       ? './forma-habitat-splat-runtime.html'
       : './forma-habitat-runtime.html'
   const cached = players.get(name)
@@ -940,6 +940,16 @@ function shareSettings() {
     '分享前剥离个人业务数据',
     '清空账目与待办明细，保留造型、物件和规则。不会更改你的原作。',
   )
+  // Optional for other actors. An exported player can switch and import
+  // models offline only if the matching decoder is already in the file.
+  const include =
+    !embedded && view.spec.character.actor !== 'splat-gnm' && plugins.actors.get('splat-gnm')
+      ? option(
+          'share-splat',
+          '包含离线 3DGS 播放器',
+          '收件人可断网导入 .spz。含渲染自检体，文件约增加 1.38 MB。',
+        )
+      : undefined
   const summary = el('p')
   summary.setAttribute('role', 'status')
   const update = () => {
@@ -960,15 +970,22 @@ function shareSettings() {
     '下载离线 HTML',
     async () => {
       close()
-      await exportApp(embed.box.checked, strip.box.checked)
+      await exportApp(embed.box.checked, strip.box.checked, include?.box.checked)
     },
     Download,
     'primary',
   )
   save.id = 'share-download'
-  sheet('分享「' + view.spec.meta.title + '」', embed.row, strip.row, summary, save)
+  sheet(
+    '分享「' + view.spec.meta.title + '」',
+    embed.row,
+    strip.row,
+    ...(include ? [include.row] : []),
+    summary,
+    save,
+  )
 }
-async function exportApp(embed = true, stripBusiness = false) {
+async function exportApp(embed = true, stripBusiness = false, includeSplat = false) {
   const s = current(),
     rev = s.revision,
     skin = skinInView(),
@@ -979,7 +996,7 @@ async function exportApp(embed = true, stripBusiness = false) {
   target.setAttribute('aria-busy', 'true')
   try {
     const asset = activeFile()
-    const runtime = await templateHtml()
+    const runtime = await templateHtml(includeSplat)
     const html = asset?.splat
       ? await packageHabitatWithResources(
           snapshot,

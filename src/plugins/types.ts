@@ -207,6 +207,9 @@ export type ActorInstance = Instance<HabitatView> & {
   /** Replace the current performance, or synchronously return to rest on null. */
   perform?(cue: ActorPerformance | null): void
   canManipulate?(): boolean
+  /** Async work that can request another paint. The host must wait for its
+   * callback before declaring rest, without polling it in an rAF loop. */
+  pendingFrame?(): boolean
   head?(): THREE.Vector3 | undefined
   pick?(ray: THREE.Raycaster): boolean
   speak?(seconds: number): void

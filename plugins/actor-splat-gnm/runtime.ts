@@ -190,6 +190,8 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       releaseQuad = acquireQuad(spark)
       nextRenderer = new spark.SparkRenderer({
         renderer: ctx.renderer,
+        // Our bounded, non-paged SPZ never requires another LoD worker.
+        enableLod: false,
         onDirty: () => {
           if (!gone()) ctx.request()
         },
@@ -322,6 +324,17 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       ctx.root.position.set(x, 0, z)
       ctx.root.rotation.y = Math.PI - yaw
     },
+    // In particular SwiftShader can complete the final readback/sort well
+    // after the last pose tick. onDirty owns the subsequent render request.
+    pendingFrame: () =>
+      !gone() &&
+      (state === 'loading' ||
+        (!!renderer &&
+          (renderer.sorting ||
+            renderer.sortDirty ||
+            renderer.sortTimeoutId !== undefined ||
+            renderer.updateTimeoutId !== undefined ||
+            renderer.dirty))),
     canManipulate: () =>
       !!palmLocal &&
       (['rightUpperArm', 'rightForearm', 'rightHand'] as const).every((name) => {
