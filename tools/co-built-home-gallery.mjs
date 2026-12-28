@@ -8,8 +8,9 @@ const fixed = (value) => (typeof value === 'number' ? +value.toFixed(3) : '未�
 const table = (
   labels,
   rows,
-) => `<div class="scroll"><table><thead><tr>${labels.map((t) => '<th>' + escape(t) + '</th>').join('')}</tr></thead>
-<tbody>${rows.map(([k, ...values]) => `<tr><th>${escape(k)}</th>${values.map((v) => '<td>' + escape(v) + '</td>').join('')}</tr>`).join('')}</tbody></table></div>`
+  counts = false,
+) => `<div class="scroll"><table${counts ? ' class="counts"' : ''}><thead><tr>${labels.map((t) => '<th>' + escape(t) + '</th>').join('')}</tr></thead>
+<tbody>${rows.map(([k, ...values]) => `<tr><th>${escape(k)}</th>${values.map((v, i) => '<td data-label="' + escape(labels[i + 1]) + '">' + escape(v) + '</td>').join('')}</tr>`).join('')}</tbody></table></div>`
 
 // Hallmark · shape: report · signature: the original Chrome night view and unedited contact sheets.
 const style = `
@@ -59,8 +60,14 @@ footer{padding:24px clamp(16px,4vw,64px);background:var(--ink);color:var(--white
 @media(max-width:560px){
   .gallery{grid-template-columns:minmax(0,1fr)}
   nav,nav div,.links{gap:12px}
-  th,td{padding:8px}
-  table{font-size:14px}
+  th,td{padding:8px 4px}
+  table{font-size:13px;white-space:normal;overflow-wrap:anywhere}
+  .counts,.counts tbody{display:block}
+  .counts thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .counts tr{display:grid;grid-template-columns:repeat(3,1fr)}
+  .counts th{grid-column:1/-1;padding-top:16px}
+  .counts td{text-align:left}
+  .counts td::before{content:attr(data-label);display:block;color:var(--muted)}
 }`
 
 export function galleryPage(report) {
@@ -149,7 +156,7 @@ ${table(['度量', '样本', 'p50 · ms', 'p95 · ms'], timing)}
 <h3>静止观察</h3>
 ${table(['场景', '时长 · ms', 'rAF 请求', 'GL 绘制', '新增帧'], quiet)}
 <h3>十类 WebGL 句柄</h3><p>各自预热后比较挂灯前、夜里亮灯时和撤销后的活跃数量。这里统计对象数，无法据此推算显存字节数。</p>
-${table(['类型', '桌面起点', '挂星', '撤销', '窄屏起点', '挂月铃', '撤销'], gl)}
+${table(['类型', '桌面起点', '挂星', '撤销', '窄屏起点', '挂月铃', '撤销'], gl, true)}
 <h3>断网打开单文件</h3><p>此次共建使用本地离线提案器，模型调用和 token 消耗均为零。真实模型接口仅用协议夹具测试。</p>
 ${table(['页面', '尺寸', 'HTTP', '模型请求', 'Token', '错误'], offline)}
 </section>

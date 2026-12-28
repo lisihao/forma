@@ -1,0 +1,106 @@
+# 共建家与星灯渡口 · Q4C-2
+
+> 把刚才捡到的星星挂到窗边，以后天黑就亮。
+
+运行 `npm run dev`，在本机首页点「共建家与星灯渡口」，或直接打开 `/habitat.html#co-built-home`。想从空挂钩开始，可在 Chrome 里打开本机验收包的 `Star-Cartridge.html`。要直接看效果，打开 `CoBuilt-Home.html`，把「夜晚」切到「白天」再切回来。
+
+[![入夜的窗畔书房，桌灯和拾星灯同时照亮房间](co-built-home/night-room.webp)](co-built-home/night-room.webp)
+
+## 从电视到窗边
+
+1. 点电视、手柄或「星灯渡口」，选「开始夜航」。一局 16 秒，共八轮。每两秒一颗星，每轮只记第一次选择，接住六颗即可。按 **1 / 2 / 3**、方向键或点左中右三处接星。按 Esc 可退出，未胜利不会拿到奖励。
+2. 选「请林岚指路」。她会举灯照亮本轮的方向，玩家仍需亲自接星。点「交还给我」关闭辅助。胜利后点「带回家」，本机收藏增加一盏拾星灯。再次赢得同一件物品不会重复累加。
+3. 点「共建窗灯」，输入上面那句话或选「用示例」，再点「预览」。看窗边的实际摆放位置，核对物件 URI、挂钩和规则后点「采纳」。取消会丢弃预览，采纳前不会写入房间。
+4. 切到「夜晚」验证亮灯。刚挂好后的连续时段切换并入这次布置，**撤销一次**即可同时移除物件和规则，保留已赢得的收藏。重做恢复二者和最后的时段。采纳完成后刷新本机示例，摆放、规则和收藏仍在。
+
+| 伴侣举灯指路 | 过关带回拾星灯 | 本机收藏与共建入口 |
+| --- | --- | --- |
+| [![夜航中，光束指向左边](co-built-home/guide.webp)](co-built-home/guide.webp) | [![八颗星全部接住，选择带回家](co-built-home/win.webp)](co-built-home/win.webp) | [![回到房间，挂钩还空着](co-built-home/return.webp)](co-built-home/return.webp) |
+
+| 空挂钩 | 空间预览和规则变更 | 采纳后的白天 |
+| --- | --- | --- |
+| [![窗边挂钩](co-built-home/hook.webp)](co-built-home/hook.webp) | [![林岚展示即将写入的挂件和规则](co-built-home/preview.webp)](co-built-home/preview.webp) | [![白天不发光的金属星灯](co-built-home/day.webp)](co-built-home/day.webp) |
+| **切到夜晚** | **撤销** | **重做** |
+| [![星灯的暖色内芯和窗外夜景](co-built-home/night.webp)](co-built-home/night.webp) | [![撤销后摘灯，收藏仍在](co-built-home/undo.webp)](co-built-home/undo.webp) | 原始截图与左侧夜景逐字节相同，可在验收页查看独立的重做截图。 |
+
+## 三种影调，一个世界
+
+| 赛璐璐 · `anime` | 电影 · `cinema` | 写真 · `glamour` |
+| --- | --- | --- |
+| [![默认赛璐璐风格](co-built-home/anime.webp)](co-built-home/anime.webp) | [![电影镜头与环境布光](co-built-home/cinema.webp)](co-built-home/cinema.webp) | [![摄影棚式轮廓光](co-built-home/glamour.webp)](co-built-home/glamour.webp) |
+
+以上为同机位、同一内置 [MIT anime-pilot](anime-pilot-actor.md) 的 Chrome 实拍。切换影调会修改 `home_console.config.style` 和世界镜头，支持撤销与重做。电影与写真通过材质、镜头、补光和轮廓光呈现，保留角色原有造型。全景、书桌、窗边、近颜和背面可独立切换。
+
+书房使用实时 WebGL 2、PBR 材质与程序化几何。窗外远景是[已有的 CC0 摄影素材](../../plugins/world-co-built-home/README.md)的裁切，暮色与星夜由着色器混合。室内灯、天光与纪念物的点光源独立变化。时段由用户选择，未接现实日落时间。近看可辨出简化的家居几何和固定远景，场景没有使用 4DGS 或 CUDA。
+
+## 谁在行动，谁在写入
+
+[World IR 示例](../../examples/habitat/co-built-home.world.json)在 `home_console.config` 中声明两套固定身份、场景投影、以米计的 `reach` 和技能。房间中的用户是第一人称化身，进入渡口后操作小舟。伴侣在房间使用当前形象，在游戏中以举灯人出现。指路属于本地确定性玩法，无需模型。
+
+| 动作 | 判定和提交 |
+| --- | --- |
+| 启动、拾取、挂放 | `userAvatar` 要有相应技能，且从所在场景的声明原点能触及 `home_console`、`ferry_pickup` 或 `window_hook`。 |
+| 接星与返程 | 时间戳与输入意图进入[纯游戏规则](../../src/habitat/ferry-logic.ts)。计时器推进轮次，动画仅绘制。只有当前旅程能结算一次，分数和卡带奖励都要匹配。 |
+| 协助与交还 | 默认 `user`。需要 `guide` 才能进入 `companion-guided`。伴侣起草时短暂使用 `autonomous`，预览、失败或取消后交还，采纳权始终归用户。 |
+| 夜灯 | S0 控件公开 `home_console_night`，只有夜晚为 1。提案新增 `window_hook` 资产引用和 `window-night` 规则。已有 World IR 编译器校验 `home_console_night == 1 → lampGlow = 1`，Workspace 在一次采纳中提交。挂件读取 `lampGlow` 更新灯芯和真实点光源。 |
+
+[确定性回归](../../tests/co-built-home.test.ts)对 `anime-code`、`vrm`、`turntable`、`splat-gnm` 与三种影调的 12 种组合重放相同行动，并改变计时回调节奏。比较规则、物件、夜间状态、存档恢复后的业务字段和个人收藏。形象、风格与镜头本身允许不同。没有把骨骼序号、手型、渲染点数、LOD 或帧率用于判定。
+
+### 提案来源与分享边界
+
+- **本地离线提案器**只解析示例及少量同义表达。两次实拍均用此模式，0 次模型调用、0 token。
+- 联网页面的「提案设置」复用 [model-openai-compat](../../plugins/model-openai-compat/index.ts)。填写服务和模型后，点预览才会发送这句话与已获得物件的名称、URI 和约束。界面优先显示服务返回的模型名及用量。未返回时标明请求名或用量缺失。失败不会静默改用本地结果。本次仅用[协议测试夹具](../../tests/home-proposal.test.ts)验证这条路径，未调用真实 LLM。
+- 本机示例将已提交的 Workspace 与蓝图保存到 localStorage。收藏、共同行程记忆按世界和双身份分开保存，衣橱属于本机工作区，导入的伴侣与选择记录使用 IndexedDB。刷新会重开已保存状态，撤销栈只在当前会话中保留。
+- 分享 HTML 保留公开世界、卡带、已挂物件、规则与可编辑的 World IR，统一使用内置形象。个人物件获得记录、记忆、衣橱、个人绑定、外部伴侣文件与 URL、模型设置均不随文件转移。浏览器验收在启用测试配置及换入本地 VRM 后分别导出，检查最终 HTML 和内置 VRM 字节。接收者可看见摆设，个人收藏从空白开始。离线编辑后需再导出才能把修改带入新文件。
+
+## 只改一张卡带
+
+在空挂钩版本里打开「改造世界」，找到 `objects` 中 `id` 为 `home_console` 的对象。只改 `config.cartridges[0].reward` 即可更换奖品。要同时改卡带名和标识，可用下面的数组替换 `config.cartridges`。
+
+```json
+[
+  {
+    "id": "moon-ferry",
+    "title": "月铃渡口",
+    "game": "star-ferry",
+    "reward": "asset://forma/moon-chime@1"
+  }
+]
+```
+
+点「重编译并应用」后导出。保留原卡带并追加新卡带也可以，电视会改为先选卡带。这里验证了一种玩法、两件独立的 [S8 物件](../../public/assets/hub/catalog.json)，没有引入多应用系统。自有资产可复用 [S0 挂件插件](../../plugins/widget-keepsake/README.md)，声明吊环 `anchor: "loop"` 和 `glow` 能力。离线文件只能解析随播放器打包的目录和几何。
+
+| 窄屏举灯指路 | 核对风铃提案 | 夜里挂好风铃 | 拾星灯离线回放 |
+| --- | --- | --- | --- |
+| ![触控接星](co-built-home/moon-guide.webp) | ![月光风铃预览](co-built-home/moon-preview.webp) | ![月光风铃夜景](co-built-home/moon-night.webp) | ![390 × 844 断网文件](co-built-home/offline-mobile.webp) |
+
+[![接收者把改造后的房间再导出，在另一份断网上下文中重开](co-built-home/moon-offline.webp)](co-built-home/moon-offline.webp)
+
+Chrome 自动化用隔离的浏览器上下文分别扮演作者和接收者。作者只改 World IR，接收者在断网文件中获胜、挂铃、切夜、撤销、重做、再导出。另一个上下文重开后再次验证日夜状态。窄屏采用 Chrome 触控模拟，外部陌生作者本人和实体手机仍需 Q5 验证。
+
+## 本机实测
+
+2026-12-29，功能提交 `900c72a`，Apple M4，Chrome 159.0.8154.113，ANGLE Metal。使用生产构建，桌面视口 1440 × 900、DPR 1，实际 3D 画布 1440 × 748。对默认全景拖动取样，GPU 使用 `EXT_disjoint_timer_query_webgl2` 在另一次相同拖动中独立计时。三行各自计量，不能相加。该视角的采样帧有 131 次场景绘制，提交 589,541 个三角形。
+
+| 拖动量测 | 样本 | p50 | p95 |
+| --- | ---: | ---: | ---: |
+| CPU 绘制回调 | 83 | 2.000 ms | 2.800 ms |
+| GPU 绘制 | 83 | 5.002 ms | 8.293 ms |
+| 相邻绘制帧间隔 | 82 | 16.666 ms | 16.668 ms |
+
+- 两局各接住 8/8 颗星。从开始到结算分别为 16,001.5 ms 和 16,000.1 ms。两次都交还给 `user`，挂点均为 `[3.78, 2.04, 0.32]`。桌面拾星灯的夜间与重做截图 SHA-256 相同。
+- 空房间、挂灯后、桌面和窄屏离线重开、风铃再导出重开，共 5 个静止窗口，每个 1,102.9–1,105.5 ms，均为 **0 rAF 请求、0 GL 绘制、0 新帧**。
+- 先预热对应机位，再比较本场景的活动 WebGL 句柄。桌面 Buffer 为 502 → 713 → 502，VertexArray 为 315 → 368 → 315，Program 为 32 → 33 → 32。窄屏风铃的三组数值依次为 506 → 609 → 506、311 → 337 → 311、29 → 30 → 29。两次撤销后 **10 类句柄逐项回到各自基线**，完整计数见验收页。句柄计数不能直接换算显存。
+- 实际浏览器下载的 `CoBuilt-Home.html` 为 **18,576,411 B**，风铃版为 **18,576,004 B**。两个空挂钩入口分别为 18,575,641 B 和 18,575,639 B。5 个断网 `file://` 上下文均为 **0 HTTP、0 模型请求、0 token、0 报错**。此结论只覆盖已内嵌的资源和本地规则。
+- 验收包含 36 张原始 PNG 与一段 1440 × 900、30 fps、约 39.47 秒的无声 H.264 实录。文档图片由原始截图转为 WebP，方便在仓库中查看。
+
+## 如何复验
+
+按仓库要求安装依赖和本机 Chrome，在仓库根目录运行下面两条命令。安装了 ffmpeg 时会同时录制无声 MP4。
+
+```sh
+npm run build
+node tools/co-built-home-check.mjs --deliver
+```
+
+本机验收包位于 `deliverables/Habitat-Q4C2-CoBuiltHome/`，由 Git 忽略。用 Chrome 打开 `index.html` 看截图和量测。两个空挂钩入口是 `Star-Cartridge.html` 和 `Moon-Cartridge.html`，已布置好的版本是 `CoBuilt-Home.html` 和 `Moon-Chime-Home.html`。`verified.json` 保存运行时与输入摘要、逐页请求、两条控制与领奖记录、帧时和逐类句柄。CI 的 `--ci` 模式用 SwiftShader 检查行为，不采集硬件性能数据。
