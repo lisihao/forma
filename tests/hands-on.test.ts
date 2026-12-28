@@ -90,6 +90,41 @@ test('reach leaves tea on the table, grasp follows the live tilt, undo cancels t
   surface.clear()
 })
 
+test('the lifted kettle and the hand clear the signal lamp on every project route', async () => {
+  const { session, surface, advance, sync } = await fixture(island)
+  const { widgets, board } = readHabitat(session.current).spec
+  const lamp = island.objects.find((o) => o.id === board!.signal)!
+  const signal = widgets!.find((w) => w.id === lamp.id)!
+  const nearEdge = desk.x + lamp.position[0] - signal.size![0] / 2
+  const [width, height, depth] = widgets!.find((w) => w.id === board!.source)!.size!
+  const rotation = new THREE.Matrix4()
+  for (const project of board!.cups) {
+    const action = triggerTransfer(session, board!.source, project)!
+    sync()
+    const hand = surface.play(action, true)!
+    let gap = Infinity
+    for (let t = 0; t < 6500; t += 20) {
+      advance(20)
+      const grip = hand.grip()
+      if (!grip) break
+      // Project the whole rotated box onto X. The model origin is on
+      // the bottom face. Also reserve 90 mm around the gripping hand.
+      const e = rotation.makeRotationFromQuaternion(grip.rotation).elements
+      const right =
+        grip.objectCenter.x +
+        Math.abs(e[0]) * width * 0.5 +
+        Math.max(0, e[4]) * height +
+        Math.abs(e[8]) * depth * 0.5
+      gap = Math.min(gap, nearEdge - Math.max(right, grip.position.x + 0.09))
+    }
+    assert.equal(surface.moving(), false)
+    assert.ok(Number.isFinite(gap) && gap > 0.02, project + ' lamp clearance in m: ' + gap)
+    assert.ok(session.undo())
+    sync()
+  }
+  surface.clear()
+})
+
 test('the same hand follows the live hinge across driver handoff and both directions of tray transport', async () => {
   const { session, surface, issue, advance, sync } = await fixture(workshop)
   const initial = session.save()
@@ -163,7 +198,6 @@ function intersectsDoor(
     new THREE.Vector3(0, -height / 2, -gate.thickness / 2),
     new THREE.Vector3(width, height / 2, gate.thickness / 2),
   )
-  mesh.updateWorldMatrix(true, true)
   const transform = frame.multiply(mesh.matrixWorld)
   const vertices = Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) =>
     mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(transform),
@@ -177,7 +211,7 @@ function intersectsDoor(
   return false
 }
 
-test('the actual animated sleeve and skirt clear the open door during placement and extraction', async () => {
+test('sleeve and skirt clear the open door and carried cup during placement and extraction', async () => {
   const { plugins } = await import('../src/plugins/catalog')
   const { session, surface, advance, issue } = await fixture(workshop)
   const root = new THREE.Group()
@@ -201,6 +235,13 @@ test('the actual animated sleeve and skirt clear the open door during placement 
     actor.update(view)
     const mesh = root.getObjectByName('Linlan') as THREE.SkinnedMesh
     assert.ok(mesh.isSkinnedMesh)
+    const { skinIndex, skinWeight } = mesh.geometry.attributes
+    const outsideHand = Array.from({ length: skinIndex.count }, (_, i) => i).filter((i) => {
+      const joint = skinWeight.getX(i) > 0.5 ? skinIndex.getX(i) : skinIndex.getY(i)
+      return !/^Right(Hand|Knuckles|Fingers|Index|Wrist|Thumb)/.test(mesh.skeleton.bones[joint].name)
+    })
+    const [diameter, cupHeight] = view.spec.widgets!.find((w) => w.id === 'cup')!.size!
+    const v = new THREE.Vector3()
     for (const command of [
       { type: 'place', id: 'oven', slot: 'slot', item: 'cup' },
       { type: 'take', id: 'oven', slot: 'slot' },
@@ -221,12 +262,22 @@ test('the actual animated sleeve and skirt clear the open door during placement 
         actor.tick!(frame / 50)
         const grip = hand.grip()
         if (!grip?.door) continue
+        // Attached SkinnedMesh updates its inverse bind matrix here, just
+        // as in the renderer. Updating only its local matrix is insufficient.
+        root.updateMatrixWorld(true)
         if (frame % 9 === 0)
           assert.ok(
             !intersectsDoor(mesh, grip.door, height),
             command.type + ' crossed the door at sample ' + frame,
           )
         if (grip.phase === 'grasp') {
+          if (frame % 3 === 0) {
+            for (const i of outsideHand) {
+              mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).sub(grip.objectCenter)
+              if (v.y < 0 || v.y > cupHeight) continue
+              assert.ok(Math.hypot(v.x, v.z) > diameter / 2, 'body crossed cup at sample ' + frame)
+            }
+          }
           const { palm } = (actor.diagnostics!() as { grip: { palm: number[] } }).grip
           assert.ok(
             new THREE.Vector3().fromArray(palm).distanceTo(grip.position) < 0.005,

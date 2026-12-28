@@ -162,9 +162,15 @@ async function frontDoor(p, mobile) {
   )
   assert.deepEqual(
     entries.map((e) => e.path),
-    ['#living-mechanics', '#project-island', '#island-beacon', '#jiangnan', '#world', '#assets'].map(
-      (h) => '/forma/habitat.html' + h,
-    ),
+    [
+      '#golden-meadow',
+      '#living-mechanics',
+      '#project-island',
+      '#island-beacon',
+      '#jiangnan',
+      '#world',
+      '#assets',
+    ].map((h) => '/forma/habitat.html' + h),
   )
   assert.ok(entries.every((e) => e.fits))
   assert.ok(
@@ -199,6 +205,8 @@ async function frontDoor(p, mobile) {
     }
   }
   for (const [hash, selector] of [
+    ['#golden-meadow', '#field-projects'],
+    ['#project-island', '#project-panel:not([hidden])'],
     ['#living-mechanics', '#physics-panel:not([hidden])'],
     ['#jiangnan', '#loading[hidden]'],
     ['#shape', '#shape-source'],

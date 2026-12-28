@@ -111,8 +111,8 @@
       "id": "beacon",
       "title": "风险航标灯",
       "position": [
-        0.34,
-        -0.18
+        0.86,
+        0.16
       ],
       "click": "turn",
       "rule": {"metric": "project_risks", "op": ">", "threshold": 0, "when": "project_risks > 0", "actions": ["glow"], "color": "red", "message": "项目有风险，点灯查看。"}

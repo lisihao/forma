@@ -233,3 +233,97 @@ test('the deformed palm, thumb and fingertips surround both rods without protrud
     body.dispose()
   }
 })
+
+test('skinned digits wrap the actual curved kettle loop and pinch opposite sides of the cup wall', async () => {
+  const { gunzipSync } = await import('node:zlib')
+  const { importGlb } = await import('../src/spatial/glb')
+  const { publicHub } = await import('../tools/world-compiler')
+  const models: string[] = JSON.parse(readFileSync('public/habitat/tea-models.json', 'utf8'))
+  const { response } = JSON.parse(gunzipSync(Buffer.from(models[0].slice(3), 'base64')).toString())
+  const parts = (await importGlb(Buffer.from(response.glb, 'base64'), { identityMode: 'file-only' }))
+    .parts
+  const bounds = new THREE.Box3()
+  for (const part of parts)
+    for (const primitive of part.primitives)
+      bounds.union(new THREE.Box3().setFromArray(primitive.positions))
+  const scale = 0.5 / (bounds.max.x - bounds.min.x)
+  const { positions } = parts.find((p) => p.name === 'handle')!.primitives[0]
+  // At the outer Z meridian of each swept ring, X and Y are the coordinates
+  // of its centre. Recover the actual bent tube instead of assuming a rod.
+  const radius = new THREE.Box3().setFromArray(positions).max.z
+  const axis: THREE.Vector3[] = []
+  for (let i = 0; i < positions.length; i += 3) {
+    if (positions[i + 2] !== radius) continue
+    const center = new THREE.Vector3(positions[i], positions[i + 1], 0).multiplyScalar(scale)
+    if (!axis.some((point) => point.equals(center))) axis.push(center)
+  }
+  assert.equal(axis.length, 10)
+  const lines = axis.slice(1).map((end, i) => new THREE.Line3(axis[i], end))
+  const root = new THREE.Group()
+  const body = dress(root)
+  const { mesh } = body
+  const { skinIndex, skinWeight } = mesh.geometry.attributes
+  try {
+    root.updateMatrixWorld(true)
+    const target = mesh.skeleton
+      .getBoneByName('RightShoulder')!
+      .getWorldPosition(new THREE.Vector3())
+      .add(new THREE.Vector3(-0.15, -0.21, 0.24))
+    for (const name of ['mist-teapot', 'porcelain-cup']) {
+      const asset = await publicHub.fetch('asset://forma/' + name + '@1')
+      const anchor = asset.articulation!.anchors![0]
+      const isCup = anchor.kind === 'carry'
+      const g = grip(target)
+      g.kind = isCup ? 'carry' : 'handle'
+      g.anchorId = anchor.id
+      if (!isCup) g.rotation.setFromEuler(new THREE.Euler(0, -1.04, -0.73, 'YXZ'))
+      g.normal.fromArray(anchor.normal!).applyQuaternion(g.rotation)
+      g.approach.fromArray(anchor.approach!).applyQuaternion(g.rotation)
+      g.objectCenter.sub(new THREE.Vector3(...anchor.position).applyQuaternion(g.rotation))
+      body.perform(cue(g))
+      const inverse = g.rotation.clone().invert()
+      for (const closure of [0, 0.5, 1]) {
+        g.closure = closure
+        body.pose(1)
+        root.updateMatrixWorld(true)
+        const gaps = new Map<string, number>()
+        for (let i = 0; i < skinIndex.count; i++) {
+          const j = skinWeight.getX(i) > 0.5 ? skinIndex.getX(i) : skinIndex.getY(i)
+          const bone = mesh.skeleton.bones[j].name
+          if (!/^Right(Thumb|Hand|Knuckles|IndexTip)$/.test(bone)) continue
+          const p = mesh
+            .localToWorld(mesh.getVertexPosition(i, new THREE.Vector3()))
+            .sub(g.objectCenter)
+            .applyQuaternion(inverse)
+          let gap: number
+          if (isCup) {
+            // Porcelain cross section, in the source's millimetres. The
+            // thumb belongs outside, the fingers inside, the palm above.
+            const unit = 0.17 / 98
+            const h = p.y / unit
+            const r = Math.hypot(p.x, p.z) / unit
+            const inner = Math.min(46, 45 + (h - 31) / 9, 42 + (h - 22) / 3, 37 + ((h - 15) * 5) / 7)
+            const outer = Math.min(49, 48 + (h - 30) / 10, 45 + (h - 20) * 0.3)
+            const side = bone === 'RightThumb' ? r - outer : inner - r
+            gap = (bone === 'RightHand' ? h - 42 : Math.max(side, h - 42)) * unit
+          } else {
+            const distances = lines.map((line) =>
+              line.closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p),
+            )
+            gap = Math.min(...distances) - radius * scale
+          }
+          gaps.set(bone, Math.min(gap, gaps.get(bone) ?? Infinity))
+        }
+        assert.equal(gaps.size, 4)
+        for (const [part, gap] of gaps) {
+          assert.ok(gap >= 0, name + ' crossed by ' + part + ' at closure ' + closure)
+          if (closure === 1 && !(isCup && part === 'RightHand'))
+            assert.ok(gap < 0.0015, name + ' lost contact with ' + part + ': ' + gap)
+        }
+      }
+      body.perform(null)
+    }
+  } finally {
+    body.dispose()
+  }
+})

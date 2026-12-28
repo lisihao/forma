@@ -11,6 +11,30 @@ const V = THREE.Vector3
 const Q = THREE.Quaternion
 const rest = (p: Point) => new V(...p)
 
+// Wrist-local contact centres (cm) and closed joint angles (radians), fitted
+// against the skinned digits. A curved loop needs room for the outer fingers.
+// The cup is pinched between the outer thumb and fingers inside its rim.
+const holds = {
+  bar: {
+    center: new V(2.63, -5.62, 0.9),
+    thumb: [0.44, 1.22, 0.68],
+    index: [1.13, 1.37],
+    fingers: [0.971, 1.387],
+  },
+  loop: {
+    center: new V(2.8, -5.62, 0.5),
+    thumb: [0.467, 1.23, 0.713],
+    index: [0.949, 1.223],
+    fingers: [0.665, 1.632],
+  },
+  rim: {
+    center: new V(2.33, -4.34, 2.75),
+    thumb: [0.404, 1.55, 0.633],
+    index: [0.972, 1.744],
+    fingers: [0.704, 1.775],
+  },
+} as const
+
 /** Bend in the joint's parent frame. The forearm, then the index, are re-aimed
  * from their actual world origins, even when the elbow is still coming up. */
 function aim(j: Joint, end: Point, target: THREE.Vector3, weight: number, bias?: THREE.Vector3) {
@@ -60,9 +84,7 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     pointed,
   })
   let from: ReturnType<typeof capture> | undefined
-  // Centre of the gap between the palmar surface and closed fingertips, in
-  // wrist-local centimetres. A rod placed at the palm bone would cut the hand.
-  const gripCenter = new V(2.63, -5.62, 0.9)
+  let gripCenter = holds.bar.center
   const eyePosition = () => head.bone.localToWorld(new V(0, 7, 7))
   function pose(now: number, stride = 0) {
     const cue = activePerformance(current, now)
@@ -176,6 +198,9 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     if (grip && gripWeight > 0) {
       const arm = arms.find((a) => a.side === -1)!
       const pole = new V(-0.45, -1, -0.45).applyQuaternion(root.getWorldQuaternion(new Q()))
+      const hold =
+        grip.kind === 'carry' ? holds.rim : grip.anchorId === 'handle' ? holds.loop : holds.bar
+      gripCenter = hold.center
       solveGrip(
         arm.shoulder.bone,
         arm.elbow.bone,
@@ -187,11 +212,17 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
         new V(0, 0, 1),
       )
       const close = THREE.MathUtils.clamp(grip.closure, 0, 1) * gripWeight
-      arm.thumb.bone.rotation.set(0.44 * close, 1.22 * close, 0.68 * close)
-      arm.index.bone.rotation.z = 1.13 * close
-      arm.indexTip.bone.rotation.z = 1.37 * close
-      arm.fingers.bone.rotation.z = 0.091 + 0.88 * close
-      arm.tips.bone.rotation.z = 0.177 + 1.21 * close
+      // Oppose the thumb on approach. Closing directly from the relaxed
+      // thumb would sweep it through the rim or handle before lifting.
+      arm.thumb.bone.rotation.set(
+        hold.thumb[0] * gripWeight + 0.32 * (gripWeight - close),
+        hold.thumb[1] * gripWeight,
+        hold.thumb[2] * gripWeight,
+      )
+      arm.index.bone.rotation.z = hold.index[0] * close
+      arm.indexTip.bone.rotation.z = hold.index[1] * close
+      arm.fingers.bone.rotation.z = THREE.MathUtils.lerp(0.091, hold.fingers[0], close)
+      arm.tips.bone.rotation.z = THREE.MathUtils.lerp(0.177, hold.fingers[1], close)
     }
   }
   function perform(cue: ActorPerformance | null) {

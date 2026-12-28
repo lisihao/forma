@@ -145,6 +145,10 @@ const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 const xyz = (a: Vector3): Point3 => ({ x: a.x, y: a.y, z: a.z })
 const rot = (x = 0, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
+// Finger rotations below are absolute relative to the wrist. Accumulate
+// flexion along the phalanges so the fingertips curl back around the bar.
+const thumbFlexion = [0.45, 0.86, 1.04, 1.04]
+const fingerFlexion = [1.18, 2.38, 3.04, 3.04]
 function normals(p: Float32Array, indices: Uint16Array) {
   const n = new Float32Array(p.length)
   for (let i = 0; i < indices.length; i += 3) {
@@ -475,7 +479,7 @@ export class GnmActor {
               (1 - (finger === 1 ? point : 0))
         const closure =
           side === -1 && a.grip ? Math.max(0, Math.min(1, a.grip.closure * a.grip.weight)) : 0
-        const curl = mix(naturalCurl, finger === 0 ? 0.65 : 1.1, closure)
+        const curl = mix(naturalCurl, (finger === 0 ? thumbFlexion : fingerFlexion)[knuckle], closure)
         q[i]
           .copy(q[s + 2])
           .multiply(rot(0, side * (finger === 0 ? 0.19 : (2 - finger) * 0.062), -side * curl))

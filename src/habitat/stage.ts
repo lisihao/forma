@@ -420,9 +420,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       // Keep the selected object, the guide and the intervening gesture in the
       // same shot. Leave a working strip above the narrow layout's bottom sheet.
       const narrow = camera.aspect < 0.93
-      const anchor = new V(desk.x - (narrow ? 0.213 : 0.33), narrow ? 0.947 : 1.145, desk.z - 0.2)
+      // The board's signal sits beyond the last cup, outside the sweep of
+      // the kettle. Keep it tappable on the right and the first cup clear
+      // of the project list on the left.
+      const anchor = new V(desk.x + (narrow ? 0.05 : -0.055), narrow ? 0.947 : 1.145, desk.z - 0.2)
       if (physical) {
-        anchor.x += narrow ? 0.09 : 0.01
+        anchor.x = desk.x - (narrow ? 0.123 : 0.32)
         anchor.z += 0.38
         anchor.y += narrow ? -0.025 : 0.01
       }
@@ -502,8 +505,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const points: Record<string, ReturnType<typeof screen>> = {}
     for (const [id, t] of room.shown) points[id] = screen(t.at, pane)
     points.pan = screen(room.pan, pane)
-    points.desk = screen(new V(3.06, desk.top + 0.01, 3.09), pane)
-    points.player = screen(new V(desk.x + 1.27, desk.top + 0.068, desk.z - 0.49), pane)
+    const tableZ = kit?.table.group.position.z ?? desk.z
+    points.desk = screen(new V(3.06, desk.top + 0.01, tableZ + 0.47), pane)
+    points.player = screen(new V(desk.x + 1.27, desk.top + 0.068, tableZ - 0.49), pane)
     for (const [key, at] of widgets[layerIndex(index)].centers()) points[key] = screen(at, pane)
     const signal = world?.call('signalPosition', (instance) => instance.signalPosition?.())
     if (signal) points.signal = screen(signal, pane)

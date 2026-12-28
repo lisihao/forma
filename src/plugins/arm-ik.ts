@@ -208,7 +208,10 @@ export function gripStep(base: THREE.Vector3, shoulder: THREE.Vector3, grip: Act
       obstacle && finite(obstacle.center) && finite(obstacle.size)
         ? obstacle.center.z + Math.abs(obstacle.size.z) / 2 + 0.15
         : -Infinity
-    step.z = Math.max(step.z, Math.max(desk.z + 0.34, obstacleFront) - base.z)
+    // While traversing the worktop, also leave room for the carried vessel
+    // between the torso and the shelf. The shelf alone is not a safe limit.
+    const carriedFront = grip.kind === 'carry' ? grip.position.z + 0.28 : -Infinity
+    step.z = Math.max(step.z, Math.max(desk.z + 0.34, obstacleFront, carriedFront) - base.z)
   }
   if (
     grip.stance === 'front' &&
