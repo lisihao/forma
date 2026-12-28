@@ -3,6 +3,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm'
 import { z } from 'zod'
 import type { FigureDaylight } from '../../src/spatial/figure-daylight'
+import type { ActorPerformance } from '../../src/plugins/types'
+import { activePerformance, targetAngles } from '../../src/plugins/actor-pose'
+import { expressionAt } from '../../src/plugins/actor-expression'
 
 // A VRM is a single GLB. Never let a model cause a fetch of a sidecar file.
 // Reject references before handing bytes to Three (including unused images).
@@ -133,12 +136,16 @@ export function animateRig(vrm: VRM, window: FigureDaylight) {
   // Normalized axes work for both VRM generations and authored joint rotations.
   for (const side of ['left', 'right'] as const) {
     const sign = side === 'left' ? 1 : -1
-    bone(`${side}UpperArm`)!.rotation.set(-0.09, -0.08 * sign, -1.41 * sign)
-    bone(`${side}LowerArm`)!.rotation.set(0, -0.5 * sign, -0.25 * sign)
-    bone(`${side}Hand`)!.rotation.set(0, 0, -0.1 * sign)
+    bone(`${side}UpperArm`)?.rotation.set(-0.09, -0.08 * sign, -1.41 * sign)
+    bone(`${side}LowerArm`)?.rotation.set(0, -0.5 * sign, -0.25 * sign)
+    bone(`${side}Hand`)?.rotation.set(0, 0, -0.1 * sign)
   }
-  const spine = bone('chest') ?? bone('spine')!
-  const head = bone('head')!
+  const spine = bone('chest') ?? bone('spine')
+  const head = bone('head')
+  const pointingArm = bone('rightUpperArm')
+  const pointingForearm = bone('rightLowerArm')
+  const armRest = pointingArm?.rotation.clone()
+  const forearmRest = pointingForearm?.rotation.clone()
   vrm.update(0)
   scene.updateMatrixWorld(true)
   const bounds = new THREE.Box3().setFromObject(scene, true)
@@ -150,6 +157,7 @@ export function animateRig(vrm: VRM, window: FigureDaylight) {
   let start = -Infinity,
     speech = -Infinity,
     previous = 0
+  let cue: ActorPerformance | null = null
   const expressions = face?.expressionMap
   const blink = expressions?.blink ? ['blink'] : ['blinkLeft', 'blinkRight']
   const mouth = ['aa', 'oh', 'ih', 'ou'].find((name) => expressions?.[name])
@@ -160,11 +168,58 @@ export function animateRig(vrm: VRM, window: FigureDaylight) {
     const breath = progress === 1 ? 0 : Math.sin(Math.PI * progress) ** 2
     const eyelids = Math.max(0, 1 - Math.abs(t - 0.58) / 0.112)
     const voice = Math.max(0, seconds - speech)
-    const open =
-      voice < 0.91 ? Math.sin((Math.PI * voice) / 0.91) * (0.14 + 0.84 * Math.sin(voice * 19) ** 2) : 0
-    spine.rotation.x = -0.021 * breath
-    head.rotation.set(0.035 + 0.018 * breath + open * 0.05, -0.052, 0.024)
-    for (const key of blink) if (expressions?.[key]) face!.setValue(key, eyelids)
+    const current = activePerformance(cue, seconds)
+    const expression = current ? expressionAt(current, seconds) : undefined
+    const open = current
+      ? expression!.jawOpen
+      : voice < 0.91
+        ? Math.sin((Math.PI * voice) / 0.91) * (0.14 + 0.84 * Math.sin(voice * 19) ** 2)
+        : 0
+    const angles =
+      current && (current.intent === 'look' || current.intent === 'point')
+        ? targetAngles(scene, current.target, head?.getWorldPosition(new THREE.Vector3()))
+        : undefined
+    if (spine) spine.rotation.x = -0.021 * breath
+    head?.rotation.set(
+      0.035 + 0.018 * breath + open * 0.05 + (angles?.pitch ?? 0) * (expression?.weight ?? 0),
+      -0.052 + (angles?.yaw ?? 0) * (expression?.weight ?? 0),
+      0.024,
+    )
+    if (pointingArm && armRest) {
+      pointingArm.rotation.copy(armRest)
+      if (current?.intent === 'point' && angles) {
+        pointingArm.rotation.x = THREE.MathUtils.lerp(
+          armRest.x,
+          -1.1 + angles.pitch,
+          expression!.weight,
+        )
+        pointingArm.rotation.y = THREE.MathUtils.lerp(armRest.y, angles.yaw * 0.5, expression!.weight)
+        pointingArm.rotation.z = THREE.MathUtils.lerp(armRest.z, 0.3, expression!.weight)
+      }
+    }
+    if (pointingForearm && forearmRest) {
+      pointingForearm.rotation.copy(forearmRest)
+      if (current?.intent === 'point' && angles)
+        pointingForearm.rotation.set(
+          THREE.MathUtils.lerp(forearmRest.x, -0.25, expression!.weight),
+          THREE.MathUtils.lerp(forearmRest.y, 0, expression!.weight),
+          THREE.MathUtils.lerp(forearmRest.z, 0.15, expression!.weight),
+        )
+    }
+    const mood = current?.mood ?? 'neutral'
+    for (const key of ['happy', 'sad', 'angry', 'surprised'] as const)
+      if (expressions?.[key])
+        face!.setValue(
+          key,
+          (mood === 'happy' && key === 'happy') ||
+            (mood === 'concerned' && key === 'sad') ||
+            (mood === 'focused' && key === 'angry') ||
+            (mood === 'surprised' && key === 'surprised')
+            ? (expression?.weight ?? 0) * 0.7
+            : 0,
+        )
+    for (const key of blink)
+      if (expressions?.[key]) face!.setValue(key, expression ? expression.eyeBlink : eyelids)
     if (mouth) face!.setValue(mouth, open)
     else if (jaw) jaw.rotation.x = open * 0.22
     vrm.update(previous ? THREE.MathUtils.clamp(seconds - previous, 0, 1 / 20) : 0)
@@ -180,6 +235,11 @@ export function animateRig(vrm: VRM, window: FigureDaylight) {
     speak(seconds: number) {
       speech = start = seconds
     },
+    perform(next: ActorPerformance | null) {
+      cue = next
+      // Clear the previous legacy speech channel when a cue takes ownership.
+      speech = -Infinity
+    },
     tick: pose,
     head: () => humanoid.getRawBoneNode('head')!.getWorldPosition(new THREE.Vector3()),
     pick: (ray: THREE.Raycaster) => ray.intersectObjects(meshes, false).length > 0,
@@ -191,7 +251,7 @@ export function animateRig(vrm: VRM, window: FigureDaylight) {
       bones: Object.keys(humanoid.humanBones).length,
       blink: face?.getValue(blink[0]) ?? null,
       mouth: mouth ? face?.getValue(mouth) : null,
-      breath: spine.rotation.x,
+      breath: spine?.rotation.x ?? 0,
     }),
     dispose: () => release(scene),
   }

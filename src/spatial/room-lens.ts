@@ -21,6 +21,7 @@ export function createRoomLens(
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
     samples: Math.min(4, samples?.[0] ?? 0),
   })
+  target.texture.userData.formaPainted = true
   const scatter = lensScatter(renderer, target.texture)
   const meter = lightMeter(renderer, target.texture, wake)
   const mode = { value: 1 },
@@ -89,7 +90,15 @@ export function createRoomLens(
         vec2 q=vUv*2.-1.;
         float r2=dot(q,q)*.5;
         vec2 uv=vUv+q*(cameraMode>0. ? distortion*.5*(r2-1.) : 0.);
-        vec3 light=texture2D(beauty,uv).rgb;
+        vec4 sampleColor=texture2D(beauty,uv);
+        // Negative alpha is reserved for opaque, display-referred ink in the
+        // floating-point color target. Its shadows and exposure are already painted.
+        if(sampleColor.a<-.25){
+          gl_FragColor=vec4(sampleColor.rgb,1.);
+          #include <colorspace_fragment>
+          return;
+        }
+        vec3 light=sampleColor.rgb;
         float depth=depthAt(uv);
         vec3 p=atEye(uv,depth);
         if(depth<5.5){

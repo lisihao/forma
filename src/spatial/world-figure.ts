@@ -4,6 +4,9 @@ import { GnmActor, type BodyContact } from './gnm'
 import { GuideMotion, type MotionFrame, type MotionScene } from './motion'
 import type { Projection } from './layout'
 import type { CharacterSpec, CharacterState } from './space-contract'
+import type { ActorPerformance } from '../plugins/types'
+import { activePerformance } from '../plugins/actor-pose'
+import { expressionAt } from '../plugins/actor-expression'
 
 export type WorldCast = {
   /** Stable application identity, distinct even when character IDs are reused. */
@@ -40,6 +43,7 @@ const destinationKey = (s: CharacterState) =>
 /** One timeline per identity; the persisted state supplies goals, never frame-by-frame positions. */
 export class WorldFigures {
   private figures = new Map<string, Person>()
+  private performance: ActorPerformance | null = null
   private texture?: THREE.CanvasTexture
   private images?: WorldCast['assets']
   private worldId?: object
@@ -290,6 +294,40 @@ diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)
           0.02
       )
         frame.pose.yaw = p.desired.pose.yaw
+      const cue = activePerformance(this.performance, time)
+      if (cue) {
+        const expression = expressionAt(cue, time)
+        const pose = frame.pose
+        if (cue.intent === 'look' || cue.intent === 'point') {
+          const target = cue.target?.()
+          if (target && [target.x, target.y, target.z].every(Number.isFinite)) {
+            this.root.updateWorldMatrix(true, false)
+            const local = this.root.worldToLocal(target.clone())
+            const dx = local.x - pose.origin.x,
+              dz = local.z - pose.origin.z
+            const angle = Math.atan2(dx, -dz) - pose.yaw
+            pose.look =
+              THREE.MathUtils.clamp(Math.atan2(Math.sin(angle), Math.cos(angle)), -0.8, 0.8) *
+              expression.weight
+            pose.nod =
+              THREE.MathUtils.clamp(
+                Math.atan2(pose.origin.y + 1.58 - local.y, Math.hypot(dx, dz)),
+                -0.3,
+                0.3,
+              ) * expression.weight
+            pose.gaze = { yaw: pose.look * 0.18, pitch: pose.nod * 0.33 }
+            if (cue.intent === 'point') pose.point = expression.weight
+          }
+        }
+        pose.face = {
+          ...pose.face,
+          open: expression.jawOpen,
+          smile: expression.mouthSmile,
+          blink: expression.eyeBlink,
+          brow: expression.browInnerUp,
+          concern: expression.browDown,
+        }
+      }
       p.frame = frame
       p.contact = p.actor.pose(frame.pose)
       ;(p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
@@ -297,6 +335,9 @@ diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)
       live ||= frame.live || p.pending
     }
     return live
+  }
+  perform(cue: ActorPerformance | null) {
+    this.performance = cue
   }
   speak(id: string, time: number, duration?: number) {
     const p = this.figures.get(id)
@@ -321,6 +362,7 @@ diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)
     return [...this.figures.values()].map((p) => p.mesh)
   }
   clear() {
+    this.performance = null
     for (const p of this.figures.values()) this.remove(p)
     this.figures.clear()
     this.texture?.dispose()

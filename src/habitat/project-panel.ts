@@ -1,11 +1,12 @@
 import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, ListChecks } from 'lucide'
 import { changeTask, editHabitat } from '../composer/habitat-session'
-import type { HabitatView } from '../composer/habitat'
+import { readHabitat, type HabitatView } from '../composer/habitat'
 import { riskLabel, type ProjectRow } from '../composer/project-board'
 import type { StudioSession } from '../composer/studio'
 import type { Snapshot } from '../ecs/transfer'
 import { button, byId, el, feedback, icon, report } from '../studio/controls'
 import type { HabitatStage } from './stage'
+import { riskCue } from './presence'
 
 export function projectPanel(
   current: () => StudioSession,
@@ -18,7 +19,14 @@ export function projectPanel(
   let owner: StudioSession | undefined
   let listOpen = false
 
+  function attend(view: HabitatView, id: string) {
+    selected = id
+    listOpen = false
+    stage()?.focusProject(id)
+    render(view, true)
+  }
   function focus(id?: string) {
+    if (selected !== id) stage()?.cue(null)
     selected = id
     listOpen = false
     stage()?.focusProject(id)
@@ -27,7 +35,20 @@ export function projectPanel(
   function signal(view: HabitatView) {
     const risks = view.projects?.filter((p) => p.atRisk.length)
     if (!risks?.length) return feedback('当前没有风险项目。', false, 1800)
-    focus(risks[(risks.findIndex((p) => p.id === selected) + 1) % risks.length].id)
+    const project = risks[(risks.findIndex((p) => p.id === selected) + 1) % risks.length]
+    attend(view, project.id)
+    stage()?.cue(riskCue('risk', project))
+  }
+  function follow(view: HabitatView, id: string) {
+    const source = view.spec.board?.source
+    if (source)
+      stage()?.cue(
+        { id: 'transfer:' + id, targetId: source, intent: 'look', mood: 'happy', durationMs: 12000 },
+        riskCue(
+          'next',
+          view.projects?.find((p) => p.atRisk.length),
+        ),
+      )
   }
   function complete(id: string, done: boolean) {
     if (stage()?.interactionBusy()) {
@@ -36,7 +57,10 @@ export function projectPanel(
     }
     const animation = changeTask(current(), id, done)
     refresh()
-    if (animation) play(animation)
+    if (animation) {
+      play(animation)
+      if (done) follow(readHabitat(current().current), id)
+    }
   }
   function detail(p: ProjectRow, projects: ProjectRow[]) {
     const index = projects.indexOf(p)
@@ -77,6 +101,7 @@ export function projectPanel(
         risk.classList.toggle('hot', !!task.risk)
         risk.onchange = () => {
           try {
+            stage()?.cue(null)
             editHabitat(current(), (draft) => {
               const t = draft.tasks.find((t) => t.id === task.id)!
               if (risk.value === 'late' || risk.value === 'blocked') t.risk = risk.value
@@ -160,5 +185,5 @@ export function projectPanel(
     }
     panel.append(list)
   }
-  return { render, focus, signal, selected: () => selected }
+  return { render, focus, attend, signal, follow, selected: () => selected }
 }

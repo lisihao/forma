@@ -152,7 +152,25 @@ export type ActorContext = Omit<MountContext, 'request'> & {
   daylight: FigureDaylight
   error(message: string): void
 }
+export type ActorMood = 'neutral' | 'happy' | 'concerned' | 'focused' | 'surprised'
+/** Portable intent. Scene references and clocks are deliberately not part of the declaration. */
+export type ActorCue = {
+  id: string
+  targetId?: string
+  partName?: string
+  intent: 'look' | 'point' | 'speak' | 'react'
+  mood?: ActorMood
+  line?: string
+  durationMs?: number
+}
+export type ActorPerformance = ActorCue & {
+  /** Same monotonic seconds as tick. Re-resolve on every tick, e.g. for a moving teapot. */
+  startedAt: number
+  target?: () => THREE.Vector3 | undefined
+}
 export type ActorInstance = Instance<HabitatView> & {
+  /** Replace the current performance, or synchronously return to rest on null. */
+  perform?(cue: ActorPerformance | null): void
   head?(): THREE.Vector3 | undefined
   pick?(ray: THREE.Raycaster): boolean
   speak?(seconds: number): void

@@ -4,6 +4,8 @@ import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../compose
 import { plugins } from '../plugins/catalog'
 import type { Mount } from '../plugins/registry'
 import type { ActorInstance, WorldInstance } from '../plugins/types'
+import { presence, riskCue } from './presence'
+import { portraitCamera, type Framing } from './portrait'
 import { widgetSurface } from './widget-surface'
 import { habitatLights, readWorldResource } from '../composer/world-resources'
 import { createWorldAssetLoader, decodeImage, loadImageBatch } from '../studio/world-assets'
@@ -30,6 +32,7 @@ type Hooks = {
   editingParts: () => boolean
   part: (id: string, name: string) => void
   signal: () => void
+  attend: (id: string) => void
   widget: (id: string, action: string, pane?: number) => boolean
   owner: (pane?: number) => object
   error: (text: string) => void
@@ -256,10 +259,30 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   const { assets, person, maps, stage } = await prepare()
   const { scene, camera, renderer } = stage
+  const portrait = portraitCamera(camera)
+  let actorRoot: THREE.Group | undefined
   let exterior: ReturnType<typeof createWeather>
   const tree = createPersimmonTree(17, assets.bark)
   const daylight = { center: new V(), radius: 2 }
   let actor: Mount<ActorInstance> | undefined, actorId: string | undefined, actorFile: File | undefined
+  let indicated: string | undefined
+  const performanceState = presence(
+    () => performance.now() / 1000,
+    (id, part) => widgets[0].target(id, part),
+    (cue) => {
+      actorUntil = 0
+      if (indicated && !hooks.editingParts()) widgets[0].inspectParts(indicated, false)
+      indicated = undefined
+      if (cue?.intent === 'point' && cue.targetId && !hooks.editingParts()) {
+        if (cue.partName) {
+          indicated = cue.targetId
+          widgets[0].inspectParts(indicated, false, cue.partName)
+        } else if (single?.view.spec.board?.cups.includes(cue.targetId)) hooks.attend(cue.targetId)
+      }
+      actor?.call('perform', (a) => a.perform?.(cue))
+    },
+    () => stage.request(),
+  )
   let subject: { id: string; owner: object; parts?: boolean } | undefined
   const widgets = [0, 1].map((i) =>
     widgetSurface(
@@ -322,7 +345,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     widgets.some((layer) => layer.moving()) ||
     (!!split && split.motion.kind !== 'open') ||
     (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
-    !!actorUntil
+    !!actorUntil ||
+    performanceState.active()
   const selected = () => (split ? split.rooms[split.active] : single)
   const navigation = createNavigation(camera, canvas, stage.request, reduced, hooks.mode, orbitPose)
   function pose(pane?: Viewport) {
@@ -333,6 +357,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (pane) camera.aspect = pane.width / pane.height
     else if (canvas.clientWidth && canvas.clientHeight)
       camera.aspect = canvas.clientWidth / canvas.clientHeight
+    if (!pane && portrait.active() && single) return portrait.place(single.view)
     const vertical = THREE.MathUtils.smoothstep(camera.aspect, 0.57, 0.86)
     // Beyond the original overview range, ease the optical axis down onto
     // the working surface. Projection, picking and both portals share it.
@@ -344,7 +369,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     )
     const objects = single?.view.spec.ecs
     const physical = !pane && widgets[0].physics()
-    if (physical) {
+    const duo = !pane && !subject?.parts && (physical || single?.view.spec.board)
+    // At inspection distance, hand the optical axis back to the selected
+    // object or to the bounds of the authored scene, even on a small screen.
+    const together = duo ? 1 - THREE.MathUtils.smoothstep(zoom, 1.65, 2.8) : 0
+    if (physical && together < 1) {
       const bounds = new THREE.Box3()
       for (const obj of physical.scene.objects) {
         if (!obj.size) continue
@@ -353,18 +382,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         bounds.expandByPoint(new V(x - w / 2, y, z - d / 2))
         bounds.expandByPoint(new V(x + w / 2, y + h, z + d / 2))
       }
-      if (!bounds.isEmpty()) {
-        const focus = bounds.getCenter(new V()).add(new V(desk.x, desk.top, desk.z))
-        if (canvas.clientWidth <= 950) {
-          focus.x -= 0.075
-          focus.y -= 0.12
-        } else {
-          // Keep the door sweep clear of the instrument panel as the canvas resizes.
-          focus.x -= 0.105 + (0.94 * 314) / (canvas.clientWidth - 314)
-        }
-        target.lerp(focus, THREE.MathUtils.smoothstep(zoom, 1, 1.6))
-      }
-    } else if (!pane && objects?.length) {
+      if (!bounds.isEmpty()) target.copy(bounds.getCenter(new V()).add(new V(desk.x, desk.top, desk.z)))
+    } else if (!pane && objects?.length && together < 1) {
       const focus = new THREE.Box3()
       for (const { transform: p, size = 0.5 } of objects) {
         const center = new V(desk.x + p.x, desk.top + p.y + 0.165, desk.z + p.z)
@@ -388,6 +407,21 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         target.y += camera.aspect < 0.85 ? -0.135 : 0.09
       else if (canvas.clientHeight < 390) target.y += 0.07
     }
+    if (together) {
+      // Keep the selected object, the guide and the intervening gesture in the
+      // same shot. Leave a working strip above the narrow layout's bottom sheet.
+      const narrow = camera.aspect < 0.93
+      const anchor = new V(desk.x - (narrow ? 0.213 : 0.33), narrow ? 0.947 : 1.145, desk.z - 0.2)
+      if (physical) {
+        anchor.x += narrow ? -0.07 : -0.236
+        anchor.y += narrow ? -0.025 : 0.01
+      }
+      if (center) {
+        anchor.x += 0.2 * (center.x - desk.x)
+        if (narrow) anchor.y -= 0.25
+      }
+      target.lerp(anchor, together)
+    }
     const angle = Math.min(
       96,
       Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(0.537 / camera.aspect))),
@@ -407,12 +441,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       target.z + Math.cos(yaw) * across,
     )
     camera.zoom = zoom * (1 - 0.09 * (split ? 1 - Math.abs(split.position) : 0))
-    if (physical && !center && canvas.clientWidth > 950) {
-      const available = 1 - 314 / canvas.clientWidth
-      const width = 2 * radius * Math.tan(THREE.MathUtils.degToRad(angle / 2)) * camera.aspect
-      camera.zoom *= Math.min(1.24, (width * available) / (1.88 * 1.74))
-    }
-    if (center) camera.zoom *= clamp(1.5 / camera.aspect, 1, 1.5)
+    if (together && camera.aspect >= 0.93)
+      camera.zoom *= THREE.MathUtils.lerp(1, clamp(camera.aspect / 1.74, 0.67, 1), together)
+    if (center) camera.zoom *= THREE.MathUtils.lerp(clamp(1.5 / camera.aspect, 1, 1.5), 1, together)
     if (subject?.parts && center && camera.aspect < 0.9) camera.zoom *= 0.88
     camera.lookAt(target)
     camera.updateProjectionMatrix()
@@ -553,9 +584,10 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       single.advance(now, kit?.balance, drag)
       applyRoom(single)
     }
-    if (actorUntil) {
+    performanceState.step(now / 1000, widgets[0].moving())
+    if (actorUntil || performanceState.active()) {
       actor?.call('tick', (a) => a.tick?.(now / 1000))
-      if (now >= actorUntil) actorUntil = 0
+      if (actorUntil && now >= actorUntil) actorUntil = 0
     }
     return moving()
   }
@@ -577,6 +609,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       pose()
     }
     if (switched) {
+      if (world) performanceState.clear()
       navigation.configure(style.navigation)
       camera.far = style.scale === 'world' ? 180 : 70
       world?.dispose()
@@ -653,7 +686,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       actorFile = file
       actorId = nextActor
       const root = new THREE.Group()
-      scene.add(root)
+      actorRoot = root
+      const stageScene = portrait.active() ? portrait.scene : scene
+      stageScene.add(root)
       actor = plugins.actors.mount(
         nextActor,
         (definition, signal) =>
@@ -668,7 +703,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
                 stage.watchCasters(root)
                 stage.shadow()
               }
-              if (!reduced && Number.isFinite(animate) && animate > 0)
+              if (!performanceState.active() && !reduced && Number.isFinite(animate) && animate > 0)
                 actorUntil = Math.max(actorUntil, performance.now() + 1000 * animate)
               stage.request()
             },
@@ -682,6 +717,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         () => root.removeFromParent(),
       )
       actor?.call('update', (a) => a.update(structuredClone(next)))
+      performanceState.restore()
       stage.watchCasters(root)
     } else actor?.call('update', (a) => a.update(structuredClone(next)))
     const primary = widgets[0].sync(pair?.views[0] ?? next, hooks.owner(pair ? 0 : undefined))
@@ -776,7 +812,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   let hoverPane: number | undefined
   function pick(x: number, y: number, press = false) {
-    if (!single || navigation.mode() === 'bird') return
+    if (!single || portrait.active() || navigation.mode() === 'bird') return
     const index = indexAt(x, y)
     if (index < 0) return
     // Adoption is already atomic. Until the visual collapse finishes, the
@@ -805,6 +841,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   function animateSpeech() {
     if (!single || reduced) return
+    performanceState.clear()
     const now = performance.now()
     actor?.call('speak', (a) => a.speak?.(now / 1000))
     began ??= now
@@ -870,10 +907,20 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       return () => sameSession() && sameMount() && world === pressedWorld
     },
     orbit(dx, dy) {
+      if (portrait.active()) {
+        portrait.orbit(dx, dy)
+        pose()
+        return stage.request()
+      }
       if (navigation.mode() !== 'orbit') return navigation.orbit(dx, dy)
       orbit(yaw - dx * 0.005, elevation + dy * 0.004, zoom)
     },
     zoom(f) {
+      if (portrait.active()) {
+        portrait.magnify(f)
+        pose()
+        return stage.request()
+      }
       if (navigation.mode() !== 'orbit') return navigation.zoom(f)
       orbit(yaw, elevation, zoom * f)
     },
@@ -888,6 +935,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
     },
     end(key, x, y, moved) {
+      if (portrait.active()) return
       hooks.dragging()
       if (!key) {
         if (drag) release()
@@ -991,11 +1039,33 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const live = stage.metrics()
     const light = lightmap ? maps.get(lightmap) : undefined
     if (light) live.renderer += ' · ' + format(light)
-    return live
+    return { ...live, presence: performanceState.diagnostics() }
   }
   return {
     show,
+    portrait(framing?: Framing, angle?: number) {
+      if (framing && split) return
+      shot = undefined
+      navigation.reset()
+      portrait.frame(framing, angle)
+      const next = framing ? portrait.scene : scene
+      if (actorRoot && actorRoot.parent !== next) next.add(actorRoot)
+      stage.inspect(framing ? portrait.scene : undefined)
+      if (!framing) stage.shadow()
+      pose()
+    },
+    cue: performanceState.cue,
+    cueLine: performanceState.line,
+    syncPresence(view: HabitatView) {
+      performanceState.cue(
+        riskCue(
+          'history',
+          view.projects?.find((p) => p.atRisk.length),
+        ),
+      )
+    },
     suspendWidgets() {
+      performanceState.clear()
       navigation.reset()
       pose()
       widgets.forEach((layer) => layer.clear())
@@ -1042,8 +1112,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (split) return
       widgets[0].focus(id)
       subject = id ? { id, owner: hooks.owner() } : undefined
-      if (id) orbit(0.19, 0.445, 2.25)
-      else orbit(0.34, 0.064, 1.17)
+      if (id) travel([-0.16, camera.aspect < 0.93 ? 0.195 : 0.095, 1.63], 415)
+      else orbit(0.205, 0.092, 1.47)
     },
     frameWidget(id: string) {
       if (split) return
@@ -1109,6 +1179,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
     },
     dispose() {
+      performanceState.clear()
       observer.disconnect()
       navigation.dispose()
       gestures()

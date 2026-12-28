@@ -8,6 +8,8 @@
     "camera": "clean",
     "character": {
       "name": "林岚",
+      "actor": "anime-code",
+      "appearance": {"preset": "ocean"},
       "role": "工坊管家",
       "greeting": "点开箱门，放入白瓷杯。关上门，暖杯灯就会亮起。"
     }

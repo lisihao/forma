@@ -116,10 +116,45 @@ export function physicsPanel(
       feedback('请等关节停稳再操作。', false, 1200)
       return false
     }
-    const motion = triggerPhysics(current(), command, live.id)
+    let motion: ReturnType<typeof triggerPhysics>
+    try {
+      motion = triggerPhysics(current(), command, live.id)
+    } catch (error) {
+      if (error instanceof Error && error.message === '请先打开箱门' && command.type !== 'joint') {
+        host.cue({
+          id: `door-blocked:${command.id}`,
+          targetId: command.id,
+          partName: 'door_handle',
+          intent: 'point',
+          mood: 'concerned',
+          line: error.message,
+        })
+        feedback(error.message, false, 2000)
+        return false
+      }
+      throw error
+    }
+    host.cue(null)
     feedback('')
     refresh()
     host.playPhysics(motion)
+    if (command.type === 'joint' && command.joint === 'door') {
+      const object = live.scene.objects.find((o) => o.id === command.id)
+      const joint = object?.articulation?.joints.find((j) => j.id === command.joint)
+      const occupied = object?.articulation?.slots.some(
+        (slot) =>
+          slot.requiresJoint?.id === 'door' && live.observation.slots[command.id + '_' + slot.id],
+      )
+      if (joint && command.value === joint.range[0] && occupied)
+        host.cue({
+          id: `door-warm:${command.id}`,
+          targetId: command.id,
+          partName: 'door_handle',
+          intent: 'react',
+          mood: 'happy',
+          line: '暖杯开始了。',
+        })
+    }
     update()
     return true
   }

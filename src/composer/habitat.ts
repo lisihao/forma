@@ -28,6 +28,7 @@ import type { ApplicationView } from './studio'
 import type { Project } from './application'
 import { distanceFormula } from './measure'
 import { verifyRule, type RuleDomains, type RuleDomain } from './behavior'
+import { appearanceSchema } from './appearance'
 
 const text = (n: number) =>
   z
@@ -113,7 +114,7 @@ export const habitatSchema = z
       .max(12),
     character: characterSpecSchema
       .pick({ name: true, role: true, greeting: true, lines: true })
-      .extend({ actor: actor.optional() }),
+      .extend({ actor: actor.optional(), appearance: appearanceSchema.optional() }),
     widgets: z.array(widget).optional(),
     ecs: interactionSnapshot.optional(),
     physics: physicsOptions.optional(),
@@ -426,8 +427,13 @@ export function compileHabitat(input: unknown): SceneScript {
           lines: character.lines,
           id: 'host',
           modelKey: '/guide/lin.fgm',
-          // Leave clearance at the edge of a close-up mechanical workbench.
-          pose: { x: spec.widgets?.some((w) => w.articulation) ? 0.64 : 1.37, z: 1.45, yaw: 2.73 },
+          // Stand behind the rear edge of the desk. The same mark applies to
+          // every actor so switching a costume cannot move the guide or the cups.
+          pose: spec.board
+            ? { x: desk.x - 0.88, z: desk.z - 1.04, yaw: 3.045 }
+            : spec.widgets?.some((w) => w.articulation)
+              ? { x: desk.x - 1.23, z: desk.z - 1.04, yaw: 3.025 }
+              : { x: 1.37, z: 1.45, yaw: 2.73 },
           canWalk: false,
         },
       ],

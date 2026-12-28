@@ -29,6 +29,7 @@ import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
+import { companionPanel } from './companion-panel'
 import island from '../../examples/habitat/island-beacon.world.json'
 import {
   btn,
@@ -219,6 +220,7 @@ function widgetAction(id: string, action: string, pane?: number) {
       }
       refresh()
       presentTransfer(animation, pane)
+      if (pane === undefined && shown.projects) board.follow(view, String(session.revision))
     } else {
       dispatchWidget(session, id, action)
       refresh()
@@ -233,7 +235,12 @@ const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
 // The declaration holds the actor id. File bytes stay outside the transaction
 // log and only replace that actor's allowlisted resource on explicit export.
 type LocalActor = { id: string; resource: string; file: File; sizeDelta: number }
-const actorFiles = new WeakMap<StudioSession, LocalActor>()
+const actorFiles = new WeakMap<StudioSession, Map<string, LocalActor>>()
+function rememberFile(session: StudioSession, asset: LocalActor) {
+  const files = actorFiles.get(session) ?? new Map<string, LocalActor>()
+  files.set(asset.id, asset)
+  actorFiles.set(session, files)
+}
 // Only a compilation changes the source. Bookmark both ends with the
 // Studio timeline identities restored by undo/redo, even if world ids match.
 type Creation = { worldIR?: WorldIR; skin: string; actor?: LocalActor }
@@ -259,7 +266,7 @@ function buildWorld() {
     const actor = previous.actor?.id === result.spec.character.actor ? previous.actor : undefined
     creations.set(before, previous)
     creations.set(session.clockIdentity, { worldIR: result.ir, skin, actor })
-    if (actor) actorFiles.set(session, actor)
+    if (actor) rememberFile(session, actor)
     else actorFiles.delete(session)
     if (inspector.open()) btn('hide').click()
     if (!replace) domain = worlds.length
@@ -277,20 +284,23 @@ function buildWorld() {
 function stepHistory(step: 'undo' | 'redo') {
   const session = current()
   if (!session[step]()) return
+  stage?.cue(null)
+  const tasks = view.spec.tasks
   const checkpoint = creations.get(session.clockIdentity)
   if (checkpoint) {
-    if (checkpoint.actor) actorFiles.set(session, checkpoint.actor)
+    if (checkpoint.actor) rememberFile(session, checkpoint.actor)
     else actorFiles.delete(session)
     world().worldIR = checkpoint.worldIR
     world().skin = checkpoint.skin
     world().defaultSkin = readHabitat(session.current).spec.meta.skin
   }
   refresh()
+  if (view.projects && JSON.stringify(tasks) !== JSON.stringify(view.spec.tasks))
+    stage?.syncPresence(view)
 }
 let choosing: AbortController | undefined
 function activeFile() {
-  const asset = actorFiles.get(world().session)
-  return asset?.id === view.spec.character.actor ? asset : undefined
+  return actorFiles.get(world().session)?.get(view.spec.character.actor ?? 'lin')
 }
 async function useActor(id: string, file?: File | null) {
   choosing?.abort()
@@ -334,11 +344,18 @@ async function useActor(id: string, file?: File | null) {
       else s.character.actor = id
     })
   }
-  if (next) actorFiles.set(session, next)
-  if (file === null) actorFiles.delete(session)
+  if (next) rememberFile(session, next)
+  if (file === null) actorFiles.get(session)?.delete(id)
   mode = 'space'
   refresh()
 }
+const companion = companionPanel(
+  current,
+  () => stage,
+  refresh,
+  useActor,
+  () => choosing?.abort(),
+)
 const inventory = pluginPanel(
   refresh,
   changeSkin,
@@ -545,6 +562,7 @@ function renderView(adopted?: number) {
   }
   mechanics.render(view, space && !future && !parts.active())
 }
+let shownSession: StudioSession | undefined
 function refresh(adopted?: number) {
   // Replacing the panel also ends any file choice owned by its previous
   // inputs. Returning to the same session and revision cannot revive it.
@@ -552,7 +570,12 @@ function refresh(adopted?: number) {
   choosing = undefined
   const session = current(),
     ready = session.status === 'idle'
-  const previous = view
+  const previous = shownSession === session ? view : undefined
+  if (!previous || future) {
+    companion.close()
+    stage?.cue(null)
+  }
+  shownSession = session
   view = readHabitat(session.shown)
   const { spec, guide, line, facts, environment } = view
   // Only an explicit change of the declaration's default replaces a live skin choice.
@@ -611,7 +634,7 @@ function refresh(adopted?: number) {
   )
   btn('speak').textContent = guide.name
   btn('speak').title = guide.role ?? guide.name
-  byId('line').textContent = line
+  byId('line').textContent = stage?.cueLine() ?? line
   const labels = measureOf(spec)
   const summary = [
     el('span', labels.amount + ' ' + amountText(view, facts.spent)),
@@ -686,22 +709,37 @@ function refresh(adopted?: number) {
   audioScene()
   renderFutures()
   renderView(adopted)
+  companion.render(
+    view,
+    ready && !future && mode === 'space' && !inspector.open(),
+    activeFile()?.file.name,
+  )
   inspector.render(view)
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile()?.file.name)
     estimateExport()
   } else inventory.clear()
-  if (previous && !future && line !== previous.line && mode === 'space') stage?.speak()
+  if (
+    previous &&
+    !view.projects &&
+    !stage?.physics() &&
+    !future &&
+    line !== previous.line &&
+    mode === 'space'
+  )
+    stage?.speak()
 }
 function showMode(next: typeof mode) {
+  companion.close()
   if (parts.active()) parts.exit()
   mode = next
+  companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile()?.file.name)
   renderView()
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
 function focusMechanics() {
-  stage?.orbit(0.11, 0.33, canvas.clientWidth < 950 ? 1.64 : 1.74)
+  stage?.orbit(-0.2, 0.168, canvas.clientWidth < 950 ? 1.275 : 1.435)
 }
 let loadingWorkshop: Promise<number> | undefined
 async function enterWorkshop() {
@@ -1060,7 +1098,7 @@ function bind() {
         // Keep all built-in sessions and their undo stacks independent. The
         // imported session starts as a fork, with one undo back to its source.
         const source = activeFile()
-        if (source) actorFiles.set(next, source)
+        if (source) rememberFile(next, source)
         worlds.push({ ...world(), session: next })
         domain = worlds.length - 1
       }
@@ -1175,6 +1213,9 @@ async function start() {
         serving.label.textContent = serving.settled
         serving = undefined
       }
+      const caption = byId('line')
+      const line = stage?.cueLine() ?? view.line
+      if (caption.textContent !== line) caption.textContent = line
       byId('loading').hidden = true
       mechanics.update()
       inspector.update()
@@ -1185,6 +1226,9 @@ async function start() {
     editingParts: parts.active,
     part: parts.pick,
     signal: () => board.signal(view),
+    attend: (id) => {
+      if (!future && view.projects && id !== board.selected()) board.attend(view, id)
+    },
     widget: widgetAction,
     owner: (pane) =>
       pane === undefined ? current() : (future?.fork.branches[pane].session ?? current()),
