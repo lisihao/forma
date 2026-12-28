@@ -107,7 +107,7 @@ const executable = async (p) => {
     return false
   }
 }
-async function findExecutable(name, paths) {
+export async function findExecutable(name, paths = []) {
   for (const p of paths) if (await executable(p)) return p
   for (const dir of (process.env.PATH || '').split(delimiter).filter(Boolean)) {
     const p = resolve(dir, name)

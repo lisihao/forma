@@ -45,7 +45,7 @@
   transform: translateY(-50%);
   color: var(--muted);
 }
-.asset-hub #asset-search {
+#sheet .asset-hub #asset-search {
   padding-left: 40px;
 }
 .asset-hub input::placeholder {
@@ -307,7 +307,7 @@
     font-size: 16px;
   }
   .hub-bar {
-    grid-template-columns: minmax(0, 1fr) 132px;
+    grid-template-columns: minmax(0, 1fr) min(54%, 176px);
     gap: 8px;
   }
   .hub-register {
@@ -348,5 +348,113 @@
   }
   .hub-register button svg {
     display: none;
+  }
+}
+
+/* The external catalog is text-first. A preview only loads for the selected package. */
+#sheet .asset-hub #asset-category {
+  width: auto;
+  max-width: 55%;
+  margin-bottom: 8px;
+}
+.hub-paging,
+.hub-link,
+.hub-external-media {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hub-paging {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.hub-paging button[aria-label] {
+  width: 34px;
+  min-height: 34px;
+}
+.hub-external {
+  padding: 12px;
+}
+.hub-external strong {
+  font-weight: 550;
+}
+.hub-external-media {
+  flex-direction: column;
+  justify-content: center;
+  min-height: 174px;
+  background: var(--pale);
+}
+.hub-external-media img {
+  height: 210px;
+  object-fit: contain;
+}
+.hub-preview-status {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  padding-inline: 12px;
+}
+.hub-external-media button,
+.hub-actions button:not(.primary) {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+.hub-detail .hub-command {
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--ink);
+}
+.hub-remote-actions button {
+  min-width: fit-content;
+}
+.hub-link {
+  color: var(--accent);
+  text-underline-offset: 3px;
+  min-height: 36px;
+}
+.hub-external-media button:hover,
+.hub-actions button:not(.primary):hover {
+  background: var(--hover);
+}
+@media (max-width: 780px) {
+  .hub-filters:has(#asset-category:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  #sheet .asset-hub #asset-source,
+  #sheet .asset-hub #asset-category {
+    font-size: 14px;
+    padding-inline: 8px;
+  }
+  .hub-paging {
+    gap: 0;
+  }
+  .hub-paging button[aria-label] {
+    min-height: 44px;
+    width: 36px;
+  }
+  .hub-paging .hub-connections {
+    padding-bottom: 0;
+  }
+  #sheet .asset-hub #asset-category {
+    width: 100%;
+    max-width: 100%;
+  }
+  .hub-external-media {
+    min-height: 128px;
+  }
+  .hub-external-media img {
+    height: 152px;
+  }
+  .hub-remote-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .hub-link {
+    min-height: 44px;
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 }

@@ -1,6 +1,6 @@
 # 把咖啡馆的航标灯搬到山海茶会
 
-运行 `npm run dev`，打开 `/habitat.html#world`，选 **茶席倒水 → 进入这座世界**。桌上有一把壶和五只空杯。右上角的 **资产库** 可搜索[公共目录](../../public/assets/hub/catalog.json)里的资产，包括[活体工坊](physics-articulation.md)的茶焙箱和账册柜，也能切到当前浏览器的本地库。
+运行 `npm run dev`，打开 `/habitat.html#world`，选 **茶席倒水 → 进入这座世界**。桌上有一把壶和五只空杯。右上角的 **资产库** 可搜索[公共目录](../../public/assets/hub/catalog.json)里的资产，包括[活体工坊](physics-articulation.md)的茶焙箱和账册柜，也能切到当前浏览器的本地库。要检索外部 OpenUSD 资产并用 CLI 按需拉取，见 [NVIDIA SimReady 索引](simready-assets.md)。
 
 1. 搜索「航标灯」，选择潮汐咖啡馆的 **预算航标灯**。预览图展示模拟触发效果，图下方的验算结果取自当前世界。
 2. 把触发条件从 `spent >= 800` 换成 `cup5_level >= 1`，动作选「亮灯」，点 **装进当前世界**。

@@ -38,6 +38,7 @@ const commands = [
   'serve',
   'create-plugin',
   'check-plugin',
+  'assets',
 ]
 const usage =
   'node tools/habitat.mjs <' +
@@ -46,7 +47,9 @@ const usage =
   'node tools/habitat.mjs create-plugin <widget|world|importer|model|lens|actor> <name>\n' +
   'node tools/habitat.mjs check-plugin <dir>\n' +
   'node tools/habitat.mjs capabilities [--json]\n' +
-  'node tools/habitat.mjs install sculta'
+  'node tools/habitat.mjs install sculta\n' +
+  'node tools/habitat.mjs assets search <query> [--source=nvidia-simready]\n' +
+  'node tools/habitat.mjs assets fetch <uri>'
 async function pack(sdk, { session, skin, worldIR }) {
   const load = (p, encoding) => readFile(new URL('../dist/' + p, import.meta.url), encoding)
   const assets = await Promise.all(
@@ -60,6 +63,27 @@ async function pack(sdk, { session, skin, worldIR }) {
 }
 async function run([cmd, source, arg, ...extra]) {
   if (cmd === '--help' && !source && !arg && !extra.length) return usage + '\n'
+  if (cmd === 'assets') {
+    if (
+      source === 'search' &&
+      arg &&
+      extra.length <= 1 &&
+      (!extra.length || extra[0] === '--source=nvidia-simready')
+    ) {
+      const { tsImport } = await import('tsx/esm/api')
+      const { searchAssets } = await tsImport('./assets-cli.ts', import.meta.url)
+      return searchAssets(arg, extra[0] === '--source=nvidia-simready')
+    }
+    if (source === 'fetch' && arg && !extra.length) {
+      const { useCliProxy } = await import('./simready-tree.mjs')
+      useCliProxy()
+      const { fetchSimready } = await import('./simready-fetch.mjs')
+      const result = await fetchSimready(arg)
+      if (result.conversion.status === 'failed') process.exitCode = 1
+      return result
+    }
+    throw Error(usage)
+  }
   if (cmd === 'capabilities') {
     if (arg || extra.length || (source && source !== '--json')) throw Error(usage)
     const { probeCapabilities } = await import('./capabilities.mjs')

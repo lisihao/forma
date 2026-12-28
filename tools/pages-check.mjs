@@ -162,9 +162,15 @@ async function frontDoor(p, mobile) {
   )
   assert.deepEqual(
     entries.map((e) => e.path),
-    ['#living-mechanics', '#project-island', '#island-beacon', '#jiangnan', '#world', '#assets'].map(
-      (h) => '/forma/habitat.html' + h,
-    ),
+    [
+      '#golden-meadow',
+      '#living-mechanics',
+      '#project-island',
+      '#island-beacon',
+      '#jiangnan',
+      '#world',
+      '#assets',
+    ].map((h) => '/forma/habitat.html' + h),
   )
   assert.ok(entries.every((e) => e.fits))
   assert.ok(
@@ -202,6 +208,7 @@ async function frontDoor(p, mobile) {
     ['#living-mechanics', '#physics-panel:not([hidden])'],
     ['#jiangnan', '#loading[hidden]'],
     ['#shape', '#shape-source'],
+    ['#assets', '#asset-source option[value="nvidia-simready"]'],
     ['#plugins', '#plugin-list:not([hidden])'],
   ]) {
     await p.goto(site.url)

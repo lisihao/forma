@@ -7,6 +7,9 @@ import { extensionId } from '../plugins/registry'
 import { siteResource } from '../site-url'
 import { assetArticulation } from '../physics/schema'
 import { assetUri } from './uri'
+import { canPreviewSimready, offlinePlayer, simready, simreadyDescriptor } from './simready'
+import { SIMREADY_ATTRIBUTION, SIMREADY_LICENSE } from './simready-index'
+export { simreadyStore } from './simready'
 
 const text = z.string().trim().min(1).max(280)
 const localized = z.strictObject({ zh: text, en: text })
@@ -22,6 +25,7 @@ export const assetEntry = z
     size: z.tuple([side, side, side]).optional(),
     license: text,
     attribution: text,
+    simready: simreadyDescriptor.optional(),
     preview: z
       .string()
       .regex(/^[a-z][a-z0-9-]{0,63}$/)
@@ -42,21 +46,28 @@ export const assetEntry = z
   })
   .refine(
     (e) =>
-      e.type === 'world' || e.type === 'actor'
-        ? !!e.extension && !e.widget
-        : !!e.widget && !e.extension,
-    '资产缺少对应的 S0 扩展',
+      e.simready
+        ? e.type === 'object' &&
+          !e.widget &&
+          !e.extension &&
+          e.uri === 'asset://nvidia-simready/' + e.simready.id.toLowerCase() + '@1' &&
+          e.license === SIMREADY_LICENSE &&
+          e.attribution === SIMREADY_ATTRIBUTION
+        : e.type === 'world' || e.type === 'actor'
+          ? !!e.extension && !e.widget
+          : !!e.widget && !e.extension,
+    '资产类型、来源或 S0 扩展不匹配',
   )
 export type AssetEntry = z.infer<typeof assetEntry>
 export const assetPackage = z.strictObject({ version: z.literal('forma.asset.v1'), entry: assetEntry })
 
-/** search / resolve return descriptions. Only fetch needs to materialize the geometry. */
+/** search and resolve describe assets. fetch may add geometry or validated external metadata. */
 export interface AssetStoreProvider {
   id: string
   title: string
   search(query: string): Promise<AssetEntry[]>
   resolve(uri: string): Promise<AssetEntry | undefined>
-  fetch(uri: string): Promise<AssetEntry>
+  fetch(uri: string, signal?: AbortSignal): Promise<AssetEntry>
   register?(entry: AssetEntry): Promise<void>
 }
 
@@ -79,11 +90,7 @@ function matches(entry: AssetEntry, query: string) {
 
 export type ReadCatalog = (path: string) => Promise<unknown>
 async function readJSON(url: string) {
-  if (
-    typeof document !== 'undefined' &&
-    (location.protocol === 'file:' || document.getElementById('portable'))
-  )
-    throw Error('离线作品只能使用已打包的资源和本地库')
+  if (offlinePlayer()) throw Error('离线作品只能使用已打包的资源和本地库')
   const response = await fetch(url, { redirect: 'error', credentials: 'omit' })
   if (!response.ok) throw Error('读取资产失败，HTTP ' + response.status)
   return JSON.parse(
@@ -128,7 +135,7 @@ export function githubStore(
   const describe = ({ model: _model, ...entry }: z.infer<typeof catalogRow>) => entry
   return {
     id: 'forma',
-    title: 'GitHub 公共库',
+    title: 'Forma 公共库',
     async search(query) {
       return (await catalog()).filter((e) => matches(e, query)).map(describe)
     },
@@ -219,7 +226,7 @@ export function httpStore(id: string, title: string, endpoint: string): AssetSto
 
 export class AssetHub {
   private readonly routes = new Map<string, AssetStoreProvider>()
-  constructor(providers: AssetStoreProvider[] = [githubStore(), localStore()]) {
+  constructor(providers: AssetStoreProvider[] = [githubStore(), simready, localStore()]) {
     for (const provider of providers) this.use(provider)
   }
   use(provider: AssetStoreProvider, namespace = provider.id) {
@@ -254,8 +261,8 @@ export class AssetHub {
     if (entry === undefined) return
     return this.checked(uri, entry)
   }
-  async fetch(uri: string) {
-    return this.checked(uri, await this.provider(uri).fetch(uri))
+  async fetch(uri: string, signal?: AbortSignal) {
+    return this.checked(uri, await this.provider(uri).fetch(uri, signal))
   }
   private checked(uri: string, value: unknown) {
     assertPlainData(value)
@@ -267,7 +274,8 @@ export class AssetHub {
 export const assets = new AssetHub()
 // A portable player never asks another origin for thumbnails.
 export function previewImage(entry: AssetEntry) {
-  return entry.preview && location.protocol !== 'file:' && !document.getElementById('portable')
+  if (entry.simready) return canPreviewSimready() ? entry.simready.thumbnailUrl : undefined
+  return entry.preview && !offlinePlayer()
     ? siteResource('/assets/hub/thumbs/' + entry.preview + '.webp')
     : undefined
 }

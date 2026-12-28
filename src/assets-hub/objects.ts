@@ -29,6 +29,11 @@ export function assetLoader(hub: AssetHub) {
   const library = createLibrary()
   const loaded = new Map<string, Promise<LoadedAsset>>()
   async function load(uri: string): Promise<LoadedAsset> {
+    if (uri.startsWith('asset://nvidia-simready/') && (await hub.resolve(uri))?.simready)
+      throw Error(
+        'SimReady 是外部 OpenUSD 包，不能直接装入世界。请运行 node tools/habitat.mjs assets fetch ' +
+          uri,
+      )
     return inspectAsset(await hub.fetch(uri), library.inspect)
   }
   return (uri: string) => {

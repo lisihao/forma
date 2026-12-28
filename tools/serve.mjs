@@ -47,9 +47,13 @@ const server = createServer({ maxHeaderSize: 12000, requestTimeout: 600000 }, as
   }
   const host = req.headers.host
   if (host !== '127.0.0.1:' + port && host !== 'localhost:' + port) return fail(403, '仅限本机')
+  // Only the online Habitat document can request SimReady previews.
+  const habitat = req.url?.split('?')[0] === '/habitat.html'
+  const metadata = ai && habitat ? ' https://huggingface.co' : ''
+  const thumbnails = metadata ? metadata + ' https://*.cdn.hf.co' : ''
   res.setHeader(
     'content-security-policy',
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' blob: data:${metadata}; img-src 'self' data: blob:${thumbnails}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
   )
   res.setHeader('x-content-type-options', 'nosniff')
   res.setHeader('cross-origin-opener-policy', 'same-origin')
@@ -119,7 +123,9 @@ const server = createServer({ maxHeaderSize: 12000, requestTimeout: 600000 }, as
     const file = await realpath(path)
     const type = mimes[extname(file)]
     if (!type || relative(root, file).startsWith('..')) return fail(404, '文件不存在')
-    const data = await readFile(file)
+    let data = await readFile(file)
+    if (!ai && habitat)
+      data = Buffer.from(data.toString('utf8').replace('<head>', '<head><meta id="forma-no-remote-assets">'))
     res.writeHead(200, {
       'content-type': type,
       'content-length': data.length,
