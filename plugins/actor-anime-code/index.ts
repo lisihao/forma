@@ -10,6 +10,8 @@ import { palette } from './palette'
 import { brushes } from './silk'
 import { tailor } from './tailor'
 import { choreography } from './motion'
+import { activePerformance } from '../../src/plugins/actor-pose'
+import { gripStep, validGrip } from '../../src/plugins/arm-ik'
 import manifest from './plugin.json'
 
 export function dress(root: THREE.Group, appearance?: ActorAppearance) {
@@ -59,11 +61,17 @@ export function dress(root: THREE.Group, appearance?: ActorAppearance) {
 function mount(ctx: ActorContext): ActorInstance {
   let body: ReturnType<typeof dress> | undefined
   let active: ActorPerformance | null = null
+  const base = new THREE.Vector3()
+  let baseYaw = 0
+  let lastStep: THREE.Vector3 | undefined
+  let lastStepTime = 0
   return {
     update(view) {
       const { x, z, yaw } = view.guide.pose
-      ctx.root.position.set(x, 0, z)
-      ctx.root.rotation.y = Math.PI - yaw
+      base.set(x, 0, z)
+      ctx.root.position.copy(base)
+      baseYaw = Math.PI - yaw
+      ctx.root.rotation.y = baseYaw
       const look = view.spec.character.appearance
       if (!body || palette(look).outfit !== body.style().outfit) {
         const next = dress(ctx.root, look)
@@ -74,6 +82,7 @@ function mount(ctx: ActorContext): ActorInstance {
         ctx.request({ shadow: true })
       } else body.paint(look)
     },
+    canManipulate: () => !!body,
     head: () => body?.eyePosition(),
     pick(ray) {
       if (!body) return false
@@ -82,6 +91,11 @@ function mount(ctx: ActorContext): ActorInstance {
     },
     perform(cue) {
       active = cue
+      if (!cue) {
+        ctx.root.position.copy(base)
+        ctx.root.rotation.y = baseYaw
+        lastStep = undefined
+      }
       body?.perform(cue)
     },
     speak(seconds) {
@@ -90,13 +104,43 @@ function mount(ctx: ActorContext): ActorInstance {
       ctx.request({ animate: 1.6 })
     },
     tick(seconds) {
-      body?.pose(seconds)
+      ctx.root.position.copy(base)
+      ctx.root.rotation.y = baseYaw
+      const sample = activePerformance(active, seconds)?.grip?.()
+      const grip = validGrip(sample) ? sample : undefined
+      if (grip?.stance) {
+        const localTarget = ctx.root.parent
+          ? ctx.root.parent.worldToLocal(grip.position.clone())
+          : grip.position.clone()
+        const turn = Math.atan2(localTarget.x - base.x, localTarget.z - base.z) - baseYaw
+        ctx.root.rotation.y =
+          baseYaw +
+          Math.atan2(Math.sin(turn), Math.cos(turn)) * THREE.MathUtils.clamp(grip.weight, 0, 1)
+      }
+      const shoulder = body?.mesh.skeleton.getBoneByName('RightShoulder')
+      if (grip && shoulder) {
+        ctx.root.updateWorldMatrix(true, true)
+        const worldBase = ctx.root.getWorldPosition(new THREE.Vector3())
+        const offset = gripStep(worldBase, shoulder.getWorldPosition(new THREE.Vector3()), grip)
+        const localEnd = ctx.root.parent
+          ? ctx.root.parent.worldToLocal(worldBase.add(offset))
+          : worldBase.add(offset)
+        ctx.root.position.copy(localEnd)
+      }
+      const location = ctx.root.getWorldPosition(new THREE.Vector3())
+      const dt = seconds - lastStepTime
+      const stride =
+        lastStep && dt > 0 && dt < 0.2 ? Math.min(1, location.distanceTo(lastStep) / dt / 0.5) : 0
+      lastStep = location
+      lastStepTime = seconds
+      body?.pose(seconds, stride)
     },
     diagnostics() {
       if (!body) return { ready: false }
       const { mesh } = body
       return {
         ready: true,
+        root: ctx.root.getWorldPosition(new THREE.Vector3()).toArray(),
         ...body.style(),
         triangles: mesh.geometry.index!.count / 3,
         submitted: mesh.geometry.groups.reduce((n, g) => n + g.count / 3, 0),

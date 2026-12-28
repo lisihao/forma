@@ -123,7 +123,7 @@ test(
       })()`) as Promise<Snapshot>
       const checkpoint = new Map<string, Pick<Snapshot, 'graphics' | 'live'>>()
       for (let cycle = 0; cycle < 3; cycle++) {
-        for (const id of ['anime-code', 'turntable', 'vrm', 'lin']) {
+        for (const id of ['anime-code', 'turntable', 'vrm', 'lin', 'splat-gnm']) {
           await page.locator(`[data-actor="${id}"]`).click()
           await page.waitForFunction(
             `(() => {

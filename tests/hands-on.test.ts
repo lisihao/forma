@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as THREE from 'three'
+import island from '../examples/habitat/project-island.world.json'
+import workshop from '../examples/habitat/living-mechanics.world.json'
+import { publicHub } from '../tools/world-compiler'
+import { assembleAssets } from '../src/world-ir/compiler'
+import { parseWorldIR } from '../src/world-ir/ir'
+import { readHabitat } from '../src/composer/habitat'
+import { openHabitat, triggerPhysics, triggerTransfer } from '../src/composer/habitat-session'
+import { widgetSurface } from '../src/habitat/widget-surface'
+import { presence } from '../src/habitat/presence'
+import type { ActorPerformance } from '../src/plugins/types'
+import type { PhysicsCommand } from '../src/physics/types'
+import { activePerformance } from '../src/plugins/actor-pose'
+import { desk } from '../src/spatial/desk'
+
+async function fixture(input: unknown) {
+  const { spec } = await assembleAssets(parseWorldIR(input), publicHub)
+  const { session } = openHabitat(spec)
+  const surface = widgetSurface({ scene: new THREE.Scene(), request() {}, watchCasters() {} }, () => {})
+  const sync = () => surface.sync(readHabitat(session.current), session)
+  sync()
+  let now = performance.now()
+  const advance = (ms: number) => {
+    now = Math.max(now, performance.now())
+    for (let i = 0; i < ms; i += 20) surface.step((now += 20))
+  }
+  const issue = (command: PhysicsCommand) => {
+    const before = surface.physics()!
+    const motion = triggerPhysics(session, command, before.id)
+    sync()
+    return surface.playPhysics(motion, command, before.observation)
+  }
+  return { surface, session, sync, advance, issue }
+}
+
+test('reach leaves tea on the table, grasp follows the live tilt, undo cancels the hand and stream', async () => {
+  const { session, surface, sync, advance } = await fixture(island)
+  const initial = session.save()
+  const original = surface.interaction()!.entities
+  const action = triggerTransfer(session, 'teapot', 'engine')!
+  sync()
+  const hand = surface.play(action, true)!
+  const calls: (ActorPerformance | null)[] = []
+  const actor = presence(
+    () => 0,
+    () => undefined,
+    (c) => calls.push(c),
+    () => {},
+  )
+  actor.manipulate(hand)
+  actor.cue({ id: 'transfer', intent: 'look' }, { id: 'late', intent: 'point' })
+  const cue = calls[0]!
+  assert.equal(cue.intent, 'manipulate')
+  advance(500)
+  assert.equal(hand.grip()?.phase, 'reach')
+  assert.equal(hand.grip()?.objectCenter.y, desk.top)
+  assert.equal(surface.interaction()!.stream, null)
+  advance(2050)
+  const grip = hand.grip()!
+  assert.equal(grip.phase, 'grasp')
+  assert.equal(grip.closure, 1)
+  assert.equal(activePerformance(cue, 120), cue, 'a suspended tab cannot drop a live pot')
+  assert.ok(surface.interaction()!.stream)
+  const pot = surface.interaction()!.entities.find((e) => e.id === 'teapot')!
+  const h = pot.transform!
+  assert.ok(h.tilt! < -0.7)
+  const physical = new THREE.Vector3(-0.23925, 0.07637, 0)
+    .applyEuler(new THREE.Euler(0, h.yaw, h.tilt, 'YXZ'))
+    .add(new THREE.Vector3(desk.x + h.x, desk.top + h.y, desk.z + h.z))
+  assert.ok(physical.distanceTo(grip.position) < 1e-6)
+  assert.ok(session.undo())
+  surface.interrupt()
+  actor.clear()
+  sync()
+  advance(6000)
+  actor.step(8, false)
+  assert.equal(cue.grip?.(), undefined)
+  assert.equal(activePerformance(cue, 120), null)
+  assert.equal(cue.target?.(), undefined)
+  assert.deepEqual(
+    calls.map((c) => c?.id),
+    ['grip:teapot', undefined],
+  )
+  assert.equal(surface.interaction()!.stream, null)
+  assert.deepEqual(surface.interaction()!.entities, original)
+  assert.equal(surface.moving(), false)
+  assert.deepEqual(session.save(), initial)
+  surface.clear()
+})
+
+test('the same hand follows the live hinge across driver handoff and both directions of tray transport', async () => {
+  const { session, surface, issue, advance, sync } = await fixture(workshop)
+  const initial = session.save()
+  const hand = issue({ type: 'joint', id: 'oven', joint: 'door', value: 105 })!
+  const start = hand.grip()!.position
+  advance(1780)
+  const mid = hand.grip()!
+  assert.equal(mid.phase, 'grasp')
+  const angle = surface.physics()!.observation.joints.oven_door
+  assert.ok(angle > 0 && angle < 105)
+  const hinge = new THREE.Vector3(desk.x - 0.36 - 0.318, desk.top + 0.23, desk.z - 0.045 + 0.193)
+  assert.ok(Math.abs(mid.position.distanceTo(hinge) - start.distanceTo(hinge)) < 1e-7)
+  surface.switchPhysics('physics-dynamics')
+  assert.ok(hand.grip()!.position.distanceTo(mid.position) < 1e-7)
+  advance(5200)
+  assert.equal(surface.physics()!.observation.joints.oven_door, 105)
+  assert.equal(surface.moving(), false)
+  const carried = issue({ type: 'place', id: 'oven', slot: 'slot', item: 'cup' })!
+  const original = carried.grip()!.objectCenter
+  advance(2050)
+  assert.equal(carried.grip()!.phase, 'grasp')
+  assert.ok(carried.grip()!.objectCenter.y > original.y + 0.08)
+  advance(5300)
+  const remove = issue({ type: 'take', id: 'oven', slot: 'slot' })!
+  assert.ok(Math.abs(remove.grip()!.objectCenter.y - desk.top - 0.093) < 1e-6)
+  advance(2110)
+  assert.ok(remove.grip()!.objectCenter.y > desk.top + 0.12)
+  assert.ok(session.undo())
+  surface.interrupt()
+  sync()
+  advance(5500)
+  assert.equal(surface.physics()!.observation.slots.oven_slot, 'cup')
+  assert.equal(surface.physics()!.id, 'physics-dynamics')
+  assert.equal(surface.moving(), false)
+  assert.ok(session.undo() && session.undo())
+  assert.deepEqual(session.save(), initial)
+  surface.clear()
+})
+
+test('an explicit automatic operator and a handless actor never hold up ECS playback', async () => {
+  for (const automatic of [false, true]) {
+    const raw = parseWorldIR(island)
+    if (automatic) raw.objects[0].operator = 'auto'
+    const { surface, session, sync, advance } = await fixture(raw)
+    const action = triggerTransfer(session, 'teapot')!
+    sync()
+    assert.equal(surface.play(action, automatic), undefined)
+    advance(3000)
+    assert.equal(surface.moving(), false)
+    assert.equal(surface.interaction()!.stream, null)
+    surface.clear()
+  }
+})
+
+// Transform real skinned vertices into the open slab's frame. This catches
+// a sleeve or skirt cutting through the door despite an accurate palm marker.
+function intersectsDoor(
+  mesh: THREE.SkinnedMesh,
+  gate: NonNullable<import('../src/plugins/types').ActorGrip['door']>,
+  height: number,
+) {
+  const x = gate.to.clone().sub(gate.from)
+  const width = x.length()
+  const up = new THREE.Vector3(0, 1, 0)
+  x.normalize()
+  const frame = new THREE.Matrix4()
+    .makeBasis(x, up, x.clone().cross(up))
+    .setPosition(gate.from)
+    .invert()
+  const box = new THREE.Box3(
+    new THREE.Vector3(0, -height / 2, -gate.thickness / 2),
+    new THREE.Vector3(width, height / 2, gate.thickness / 2),
+  )
+  mesh.updateWorldMatrix(true, true)
+  const transform = frame.multiply(mesh.matrixWorld)
+  const vertices = Array.from({ length: mesh.geometry.attributes.position.count }, (_, i) =>
+    mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(transform),
+  )
+  const index = mesh.geometry.index!
+  const triangle = new THREE.Triangle()
+  for (let i = 0; i < index.count; i += 3) {
+    triangle.set(vertices[index.getX(i)], vertices[index.getX(i + 1)], vertices[index.getX(i + 2)])
+    if (box.intersectsTriangle(triangle)) return true
+  }
+  return false
+}
+
+test('the actual animated sleeve and skirt clear the open door during placement and extraction', async () => {
+  const { plugins } = await import('../src/plugins/catalog')
+  const { session, surface, advance, issue } = await fixture(workshop)
+  const root = new THREE.Group()
+  const actor = plugins.actors.get('anime-code')!.mount({
+    root,
+    desk,
+    signal: new AbortController().signal,
+    request() {},
+    camera: new THREE.PerspectiveCamera(),
+    daylight: { center: new THREE.Vector3(), radius: 2 },
+    assets: {} as import('../src/plugins/types').ActorContext['assets'],
+    error: assert.fail,
+  })
+  try {
+    issue({ type: 'joint', id: 'oven', joint: 'door', value: 105 })
+    advance(5500)
+    const view = readHabitat(session.current)
+    const height = view.spec
+      .widgets!.find((w) => w.id === 'oven')!
+      .articulation!.colliders.find((c) => c.part === 'door')!.size[1]
+    actor.update(view)
+    const mesh = root.getObjectByName('Linlan') as THREE.SkinnedMesh
+    assert.ok(mesh.isSkinnedMesh)
+    for (const command of [
+      { type: 'place', id: 'oven', slot: 'slot', item: 'cup' },
+      { type: 'take', id: 'oven', slot: 'slot' },
+    ] as const) {
+      const hand = issue(command)!
+      actor.perform!({
+        id: 'carry',
+        intent: 'manipulate',
+        mood: 'focused',
+        startedAt: 0,
+        durationMs: 10000,
+        grip: hand.grip,
+        target: hand.target,
+      })
+      let held = 0
+      for (let frame = 1; frame < 320 && surface.moving(); frame++) {
+        advance(20)
+        actor.tick!(frame / 50)
+        const grip = hand.grip()
+        if (!grip?.door) continue
+        if (frame % 9 === 0)
+          assert.ok(
+            !intersectsDoor(mesh, grip.door, height),
+            command.type + ' crossed the door at sample ' + frame,
+          )
+        if (grip.phase === 'grasp') {
+          const { palm } = (actor.diagnostics!() as { grip: { palm: number[] } }).grip
+          assert.ok(
+            new THREE.Vector3().fromArray(palm).distanceTo(grip.position) < 0.005,
+            'held cup drift',
+          )
+          held++
+        }
+      }
+      assert.ok(held > 50)
+      actor.perform!(null)
+    }
+  } finally {
+    actor.dispose()
+    surface.clear()
+  }
+})

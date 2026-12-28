@@ -142,3 +142,77 @@ test('direct Sculta tea blueprint retains scaled anchors', async () => {
   )
   assert.equal(result.spec.widgets!.find((w) => w.id === 'cup1')!.articulation!.anchors![0].part, 'rim')
 })
+
+test('a single per-instance operator override retains inherited anchors and transfer config', async () => {
+  for (const [raw, id] of [
+    [island, 'teapot'],
+    [workshop, 'oven'],
+  ] as const) {
+    const ir = parseWorldIR(raw)
+    ir.objects.find((o) => o.id === id)!.operator = 'auto'
+    const { spec } = await assembleAssets(parseWorldIR(ir), publicHub)
+    assert.equal(spec.widgets!.find((w) => w.id === id)!.articulation!.operator, 'auto')
+    assert.ok(spec.widgets!.find((w) => w.id === id)!.articulation!.anchors!.length)
+    if (id === 'teapot') assert.equal(spec.ecs!.find((e) => e.id === id)?.transfer?.operator, 'auto')
+    assert.equal(
+      liveWorldIR(ir, spec, spec.meta.skin).objects.find((o) => o.id === id)!.operator,
+      'auto',
+    )
+  }
+  assert.throws(() =>
+    parseWorldIR({ ...island, objects: island.objects.map((o) => ({ ...o, operator: 'unknown' })) }),
+  )
+})
+
+test('malformed and unbound anchors are rejected before mounting', async () => {
+  const base = { id: 'grip', kind: 'handle', part: 'missing', position: [0, 0, 0] }
+  for (const bad of [
+    { position: [0, 1] },
+    { normal: [0, 0, 0] },
+    { approach: [0, Infinity, 0] },
+    { kind: 'look' },
+  ]) {
+    assert.throws(() =>
+      parseScene({
+        objects: [{ id: 'cup', position: [0, 0, 0], articulation: { anchors: [{ ...base, ...bad }] } }],
+      }),
+    )
+  }
+  const ir = parseWorldIR(workshop)
+  const entry = await publicHub.fetch('asset://forma/smart-oven@1')
+  ir.objects[0].articulation = structuredClone(entry.articulation!)
+  ir.objects[0].articulation.anchors![0].part = 'missing'
+  await assert.rejects(assembleAssets(ir, publicHub), /未知部件/)
+})
+
+test('the forged rods themselves are centred on the anchors and leave room for fingers', async () => {
+  const { gunzipSync } = await import('node:zlib')
+  const { importGlb } = await import('../src/spatial/glb')
+  const models: string[] = JSON.parse(readFileSync('public/assets/hub/mechanics-models.json', 'utf8'))
+  for (const [i, uri] of ['asset://forma/smart-oven@1', 'asset://forma/archive-drawer@1'].entries()) {
+    const { response } = JSON.parse(gunzipSync(Buffer.from(models[i].slice(3), 'base64')).toString())
+    const asset = await importGlb(new Uint8Array(Buffer.from(response.glb, 'base64')), {
+      identityMode: 'file-only',
+    })
+    const { articulation } = await publicHub.fetch(uri)
+    const anchor = articulation!.anchors![0]
+    const { primitives } = asset.parts.find((part) => part.name === anchor.part)!
+    const { proxy } = asset.parts.find((part) => part.name === (i ? 'drawer' : 'door'))!
+    // The round ends are outside both standoffs. Use their actual vertices,
+    // not the bounds of the union of the cylinder with its two supports.
+    const caps: number[][] = [[], [], []]
+    for (const { positions } of primitives)
+      for (let k = 0; k < positions.length; k += 3) {
+        const axis = i ? 0 : 1
+        const halfLength = i ? 0.072 : 0.103
+        if (Math.abs(positions[k + axis] - anchor.position[axis]) < halfLength - 1e-6) continue
+        for (let j = 0; j < 3; j++) caps[j].push(positions[k + j])
+      }
+    for (let j = 0; j < 3; j++) {
+      assert.ok(caps[j].length >= 24)
+      close((Math.max(...caps[j]) + Math.min(...caps[j])) / 2, anchor.position[j])
+    }
+    const gap = Math.min(...caps[2]) - (proxy.z + proxy.d / 2)
+    assert.ok(gap > 0.032 && gap < 0.035, uri + ' finger clearance ' + gap)
+  }
+})

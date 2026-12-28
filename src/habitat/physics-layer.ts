@@ -38,8 +38,15 @@ export function physicsLayer(
     driver = next
     project()
   }
+  function advance(ms: number) {
+    if (shown.sleeping) return false
+    driver.step(Math.min(100, Math.max(ms, 0)))
+    project()
+    return true
+  }
   return {
-    sync(spec: HabitatSpec) {
+    advance,
+    sync(spec: HabitatSpec, force = false) {
       const next = physicsSceneFor(spec)
       const key = JSON.stringify([next, spec.physicsState, spec.physics?.provider])
       let id = choices.get(owner) ?? spec.physics?.provider ?? 'kinematic-ecs'
@@ -50,7 +57,7 @@ export function physicsLayer(
         id = 'kinematic-ecs'
         choices.set(owner, id)
       }
-      if (key === signature && driver?.id === id) {
+      if (!force && key === signature && driver?.id === id) {
         draw(scene, shown)
         return false
       }
@@ -70,11 +77,9 @@ export function physicsLayer(
       project()
     },
     step(now: number) {
-      if (shown.sleeping) return false
-      driver.step(Math.min(100, Math.max(now - previous, 0)))
+      const changed = advance(now - previous)
       previous = Math.max(previous, now)
-      project()
-      return true
+      return changed
     },
     moving: () => !shown.sleeping,
     read: () => ({ id: driver.id, tier: driver.tier, scene, observation: shown }),

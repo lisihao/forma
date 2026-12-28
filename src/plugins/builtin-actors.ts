@@ -29,6 +29,7 @@ export const lin: FormaPlugin = {
             )
             last = key
           },
+          canManipulate: () => !!figures.characters().length,
           head() {
             const head = figures.characters()[0]?.head
             return head && new Vector3(head.x, head.y - 0.18, head.z)
@@ -50,7 +51,7 @@ export const lin: FormaPlugin = {
             return !!ray.intersectObjects(figures.meshes(), false).length
           },
           diagnostics() {
-            return figures.characters()[0]
+            return { ...figures.characters()[0], grip: figures.grip() }
           },
           dispose() {
             figures.clear()

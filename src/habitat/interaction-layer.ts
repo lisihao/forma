@@ -136,7 +136,7 @@ export function interactionLayer(
           .add(at(p))
           .sub(anchor.clone().multiply(group.scale).applyQuaternion(group.quaternion))
         const contact = group.getObjectByName('Contact shadow')
-        if (contact) contact.visible = !row.motion && expanded !== row.id
+        if (contact) contact.visible = !row.motion && p.y < 0.002 && expanded !== row.id
       }
       const c = row.container,
         surface = liquids.get(row.id)
@@ -185,6 +185,11 @@ export function interactionLayer(
       }
     }
   }
+  function advance(ms: number) {
+    const changed = ecs.step(ms)
+    if (changed) place(true)
+    return changed
+  }
   let key = '',
     previous = 0
   return {
@@ -204,9 +209,9 @@ export function interactionLayer(
       focusRing.position.copy(at(row.transform)).y += 0.003
       focusRing.scale.setScalar((row.container.radius ?? 0.075) * 1.24)
     },
-    sync(rows: SceneEntities) {
+    sync(rows: SceneEntities, force = false) {
       const signature = JSON.stringify(rows)
-      if (signature !== key) {
+      if (force || signature !== key) {
         key = signature
         ecs.restore(rows)
         for (const [id, surface] of liquids) {
@@ -228,10 +233,10 @@ export function interactionLayer(
       place()
     },
     moving: () => !!ecs.query('motion').length,
+    advance,
     step(now: number) {
-      const changed = ecs.step(Math.max(0, now - previous))
+      const changed = advance(Math.max(0, now - previous))
       previous = Math.max(previous, now)
-      if (changed) place(true)
       return changed
     },
     diagnostics: () => ({

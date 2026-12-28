@@ -133,6 +133,9 @@
     right: 12px;
     bottom: 12px;
   }
+  #room[data-operating] #part-panel[data-editing='false'] {
+    display: none;
+  }
   #part-panel[data-editing='false'] {
     top: 124px;
     bottom: auto;

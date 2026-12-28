@@ -96,6 +96,9 @@ export function tailor(cut: Cut) {
     const hand = joint('Hand', 22.96, 79.1, 6.48, wrist)
     const fingers = joint('Fingers', 22.75, 75, 6.7, hand)
     const tips = joint('Knuckles', 22.35, 72.6, 6.6, fingers)
+    const thumb = joint('Thumb', 22.38, 79.25, 8.14, hand)
+    const index = joint('Index', 22.75, 75, 6.7, hand)
+    const indexTip = joint('IndexTip', 22.35, 72.6, 6.6, index)
     const arm = ([, y]: Point) =>
       y > 128 ? blend(chest, shoulder, (139 - y) / 11) : blend(shoulder, elbow, (113 - y) / 13)
     const sleeve: Section[] = [
@@ -153,10 +156,10 @@ export function tailor(cut: Cut) {
         }),
         14,
       )
-    return { side, shoulder, elbow, wrist, hand, fingers, tips }
+    return { side, shoulder, elbow, wrist, hand, fingers, tips, index, indexTip, thumb }
   })
   g.outline()
-  for (const { side, hand, wrist, fingers, tips } of arms) {
+  for (const { side, hand, wrist, fingers, tips, index, indexTip, thumb } of arms) {
     // Sculpt the palm in cross-section, with a separate thumb and four tapered digits.
     const palm = ([, y]: Point) => blend(hand, wrist, (y - 77) / 5)
     g.loft(
@@ -189,10 +192,11 @@ export function tailor(cut: Cut) {
       ]
       g.loft(
         dye.skin,
-        i
-          ? ([, y]) =>
-              y > 73.5 ? blend(fingers, hand, (y - 74) / 1.37) : blend(tips, fingers, (y - 71.6) / 1.87)
-          : hand,
+        ([, y]) => {
+          const base = i ? fingers : index,
+            end = i ? tips : indexTip
+          return y > 73.5 ? blend(base, hand, (y - 74) / 1.37) : blend(end, base, (y - 71.6) / 1.87)
+        },
         finger,
         9,
         9,
@@ -200,7 +204,7 @@ export function tailor(cut: Cut) {
     }
     g.cord(
       dye.skin,
-      hand,
+      thumb,
       [
         [side * 22.38, 79.25, 8.14],
         [side * 21.44, 77.2, 9.06],

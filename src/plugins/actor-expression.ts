@@ -13,7 +13,7 @@ export function blinkAt(seconds: number) {
 /** Symmetric ARKit-style coefficients. No silent periodic animation or ambient speech. */
 export function expressionAt(cue: ActorPerformance, seconds: number) {
   const t = seconds - cue.startedAt
-  const remaining = (cue.durationMs ?? 2400) / 1000 - t
+  const remaining = cue.grip ? Infinity : (cue.durationMs ?? 2400) / 1000 - t
   const weight = easeIn(0, 0.32, t) * easeIn(0, 0.42, remaining)
   const brow = cue.mood ?? 'neutral'
   const speaking = cue.intent === 'speak' || !!cue.line

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { easeIn, expressionAt } from '../../src/plugins/actor-expression'
 import { activePerformance, targetAngles } from '../../src/plugins/actor-pose'
+import { solveGrip, validGrip } from '../../src/plugins/arm-ik'
 import type { ActorPerformance } from '../../src/plugins/types'
 import type { Joint, Point } from './form'
 import type { Rig } from './tailor'
@@ -59,14 +60,25 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     pointed,
   })
   let from: ReturnType<typeof capture> | undefined
+  // Centre of the gap between the palmar surface and closed fingertips, in
+  // wrist-local centimetres. A rod placed at the palm bone would cut the hand.
+  const gripCenter = new V(2.63, -5.62, 0.9)
   const eyePosition = () => head.bone.localToWorld(new V(0, 7, 7))
-  function pose(now: number) {
+  function pose(now: number, stride = 0) {
     const cue = activePerformance(current, now)
     const dt = cue ? now - previous : 0
     previous = now
     const face = cue && expressionAt(cue, now)
     const time = cue ? now - cue.startedAt : 0
-    const left = cue ? (cue.durationMs ?? 2400) / 1000 - time : 0
+    const sample = cue?.intent === 'manipulate' ? cue.grip?.() : undefined
+    const grip = validGrip(sample) ? sample : undefined
+    const left = grip
+      ? grip.phase === 'release'
+        ? grip.weight + 0.14
+        : Infinity
+      : cue
+        ? (cue.durationMs ?? 2400) / 1000 - time
+        : 0
     const object = cue?.target?.()
     const target = object && [object.x, object.y, object.z].every(Number.isFinite) ? object : undefined
     const angles = targetAngles(root, () => target, eyePosition())
@@ -76,13 +88,19 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     const nod = cue?.mood === 'happy' ? Math.sin(time * 7.2) * Math.exp(-1.18 * time) * 0.21 : 0
     const yaw = angles?.yaw ?? 0,
       pitch = angles?.pitch ?? 0
+    const gripWeight = grip ? THREE.MathUtils.clamp(grip.weight, 0, 1) : 0
     const pointing = cue?.intent === 'point' && target
     const lift = pointing ? easeIn(0.295, 0.775, time) * easeIn(0.18, 0.76, left) : 0
     const side = yaw < -0.045 ? -1 : 1
     pointed = lift * side
     // Slight shift of weight, open shoulders, and a relaxed wrist at rest.
-    spine.bone.rotation.set(0.025 * lean, 0.27 * yaw * lean, 0.014 + 0.021 * pointed)
-    chest.bone.rotation.set(0.052 * turn, 0.15 * yaw * lean, -0.022 - 0.036 * pointed)
+    const reachLean = grip?.stance === 'front' ? (grip.kind === 'handle' ? 0.28 : 0.48) * gripWeight : 0
+    spine.bone.rotation.set(0.025 * lean + reachLean * 0.45, 0.27 * yaw * lean, 0.014 + 0.021 * pointed)
+    chest.bone.rotation.set(
+      0.052 * turn + gripWeight * 0.075 + reachLean * 0.55,
+      0.15 * yaw * lean,
+      -0.022 - 0.036 * pointed,
+    )
     neck.bone.rotation.set(0.18 * pitch * turn, 0.19 * yaw * turn, -0.027)
     head.bone.position.y = 8.78
     head.bone.rotation.set(
@@ -108,12 +126,16 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
       THREE.MathUtils.clamp(-pitch * (glance * 1.92 - turn * 0.86), -0.51, 0.51),
     )
     for (const arm of arms) {
-      const { shoulder, elbow, wrist, hand, fingers, tips } = arm
+      const { shoulder, elbow, wrist, hand, fingers, tips, index, indexTip } = arm
       const s = arm.side,
         active = s === side ? lift : 0
       shoulder.bone.rotation.set(s < 0 ? 0.08 : 0.087, 0, s * 0.081)
+      if (s > 0 && grip?.door) shoulder.bone.rotation.z = THREE.MathUtils.lerp(0.081, -0.38, gripWeight)
       elbow.bone.rotation.set(s < 0 ? -0.48 : -0.29, s * 0.04, -s * 0.044)
       wrist.bone.rotation.set(0.08, s * 0.21, -s * 0.084)
+      index.bone.rotation.z = 0
+      indexTip.bone.rotation.z = 0
+      arm.thumb.bone.rotation.set(0, 0, 0)
       fingers.bone.rotation.z = -s * (0.091 + 0.825 * active)
       tips.bone.rotation.z = -s * (0.177 + 1.13 * active)
       hand.bone.rotation.x = -0.014
@@ -121,6 +143,14 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
       aim(shoulder, elbow.at, target, active, new V(0.196 * s, -0.43, -0.02))
       aim(elbow, wrist.at, target, active)
       aim(wrist, [22.47 * s, 68.47, 9.55], target, active)
+    }
+    for (const side of [-1, 1]) {
+      const prefix = side < 0 ? 'Right' : 'Left'
+      const leg = rig.g.joints.find((joint) => joint.bone.name === prefix + 'Leg')!
+      const knee = rig.g.joints.find((joint) => joint.bone.name === prefix + 'Knee')!
+      const swing = Math.sin(now * 9) * side * stride
+      leg.bone.rotation.x = swing * 0.27
+      knee.bone.rotation.x = Math.max(0, -swing) * 0.38
     }
     const driving = 0.129 * yaw * turn + 0.048 * pointed
     const swing = crown(driving, dt)
@@ -143,6 +173,26 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
       pointed = THREE.MathUtils.lerp(pointed, from.pointed, mix)
       if (mix === 0 || !cue) from = undefined
     }
+    if (grip && gripWeight > 0) {
+      const arm = arms.find((a) => a.side === -1)!
+      const pole = new V(-0.45, -1, -0.45).applyQuaternion(root.getWorldQuaternion(new Q()))
+      solveGrip(
+        arm.shoulder.bone,
+        arm.elbow.bone,
+        arm.wrist.bone,
+        gripCenter,
+        grip,
+        pole,
+        new V(1, 0, 0),
+        new V(0, 0, 1),
+      )
+      const close = THREE.MathUtils.clamp(grip.closure, 0, 1) * gripWeight
+      arm.thumb.bone.rotation.set(0.44 * close, 1.22 * close, 0.68 * close)
+      arm.index.bone.rotation.z = 1.13 * close
+      arm.indexTip.bone.rotation.z = 1.37 * close
+      arm.fingers.bone.rotation.z = 0.091 + 0.88 * close
+      arm.tips.bone.rotation.z = 0.177 + 1.21 * close
+    }
   }
   function perform(cue: ActorPerformance | null) {
     from = cue && activePerformance(current, cue.startedAt) ? capture() : undefined
@@ -158,6 +208,14 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
       const side = pointed < 0 ? -1 : 1
       const hand = arms.find((a) => a.side === side)!.hand
       return {
+        grip: (() => {
+          const arm = arms.find((a) => a.side === -1)!
+          return {
+            palm: arm.wrist.bone.localToWorld(gripCenter.clone()).toArray(),
+            wrist: arm.wrist.bone.getWorldPosition(new V()).toArray(),
+            elbow: arm.elbow.bone.getWorldPosition(new V()).toArray(),
+          }
+        })(),
         point: pointed,
         yaw: head.bone.rotation.y,
         pitch: head.bone.rotation.x,

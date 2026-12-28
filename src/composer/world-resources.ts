@@ -59,8 +59,9 @@ export const worldResourcePaths = Object.freeze([
   ...habitatPaths,
 ] as const)
 
-export function habitatResourcePaths(): readonly string[] {
-  return [...new Set([...habitatPaths, ...plugins.resources()])]
+export function habitatResourcePaths(omitActor?: string): readonly string[] {
+  const unused = omitActor && plugins.actors.get(omitActor)?.file?.resource
+  return [...new Set([...habitatPaths, ...plugins.resources()])].filter((path) => path !== unused)
 }
 export function assertWorldResource(path: string): void {
   if (

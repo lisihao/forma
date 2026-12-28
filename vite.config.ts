@@ -12,8 +12,10 @@ function connect(server: ViteDevServer | PreviewServer) {
   if ('transformRequest' in server)
     server.middlewares.use((req, res, next) => {
       const path = req.url?.split('?')[0]
-      if (path !== '/forma-runtime.html' && path !== '/forma-habitat-runtime.html') return next()
-      playerTemplate(path === '/forma-runtime.html' ? 'studio' : 'habitat').then((body) => {
+      const splat = path === '/forma-habitat-splat-runtime.html'
+      if (!splat && path !== '/forma-runtime.html' && path !== '/forma-habitat-runtime.html')
+        return next()
+      playerTemplate(path === '/forma-runtime.html' ? 'studio' : 'habitat', splat).then((body) => {
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
         res.end(body)
       }, next)
@@ -61,6 +63,11 @@ export default defineConfig({
           type: 'asset',
           fileName: 'forma-habitat-runtime.html',
           source: await playerTemplate('habitat'),
+        })
+        this.emitFile({
+          type: 'asset',
+          fileName: 'forma-habitat-splat-runtime.html',
+          source: await playerTemplate('habitat', true),
         })
         this.emitFile({
           type: 'asset',

@@ -1,3 +1,4 @@
+import type { LocalActor, SelectActor } from './splat-package'
 import { Check, Shirt, Upload, X } from 'lucide'
 import { palette, cuts, styles } from '../../plugins/actor-anime-code/palette'
 import type { ActorAppearance } from '../composer/appearance'
@@ -15,6 +16,7 @@ const actorLabels: Record<string, string> = {
   turntable: '360° 转盘',
   vrm: 'VRM',
   lin: '经典 GNM',
+  'splat-gnm': '3DGS 真人',
 }
 const irisOptions = {
   '#4f86f7': '星海蓝',
@@ -32,7 +34,7 @@ export function companionPanel(
   current: () => StudioSession,
   stage: () => HabitatStage | undefined,
   refresh: () => void,
-  useActor: (id: string, file?: File | null) => Promise<void>,
+  useActor: SelectActor,
   cancelFile: () => void,
 ) {
   const panel = byId('companion-panel')
@@ -40,6 +42,7 @@ export function companionPanel(
   const status = el('p', undefined, 'companion-note')
   const canvas = byId('scene')
   const label = canvas.getAttribute('aria-label')!
+  let splat: AbortController | undefined
   let frame: Framing = 'face'
   let lastActor = ''
   const room = byId('room')
@@ -47,6 +50,7 @@ export function companionPanel(
   status.setAttribute('role', 'status')
   function close() {
     if (panel.hidden) return
+    splat?.abort()
     cancelFile()
     launch.setAttribute('aria-expanded', 'false')
     panel.hidden = true
@@ -133,7 +137,9 @@ export function companionPanel(
     group.append(input)
     return group
   }
-  function render(view: HabitatView, enabled: boolean, fileName?: string) {
+  function render(view: HabitatView, enabled: boolean, asset?: LocalActor) {
+    const fileName = asset?.file.name
+    splat?.abort()
     launch.disabled = !enabled || !stage()
     if (panel.hidden) return
     if (launch.disabled) return close()
@@ -180,6 +186,21 @@ export function companionPanel(
       orbit.append(b)
     }
     panel.replaceChildren(heading, choices, camera, orbit)
+    if (id === 'splat-gnm') {
+      const owner = (splat = new AbortController())
+      void import('./splat-panel')
+        .then(({ splatPanel }) => {
+          if (!owner.signal.aborted) splatPanel(panel, asset, useActor, owner.signal)
+        })
+        .catch((error) => {
+          if (!owner.signal.aborted) {
+            status.textContent = message(error)
+            panel.append(status)
+          }
+        })
+      if (focus) document.getElementById(focus)?.focus({ preventScroll: true })
+      return
+    }
     if (id === 'anime-code') {
       const appearance = view.spec.character.appearance
       const style = palette(appearance)

@@ -1,3 +1,4 @@
+import type { LocalActor } from './splat-package'
 import * as THREE from 'three'
 import { glowColors } from '../composer/behavior'
 import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../composer/habitat'
@@ -23,7 +24,7 @@ import { pairedViews, paneAt, type Viewport } from '../spatial/viewports'
 import { portalFrame } from './portal-frame'
 import { installGestures } from './touch'
 import { createNavigation, type NavigationMode } from './navigation'
-import type { PhysicsState } from '../physics/types'
+import type { PhysicsCommand, PhysicsObservation, PhysicsState } from '../physics/types'
 import type { Snapshot } from '../ecs/transfer'
 
 type Hooks = {
@@ -340,6 +341,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   )
   let shot: Shot | undefined
   let worldMoving = false
+  // A short cut-in follows the contact, never the character's solver. Manual
+  // orbit or zoom immediately returns control to the user.
+  let followHand = false
   const moving = () =>
     !!shot ||
     worldMoving ||
@@ -415,7 +419,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       const narrow = camera.aspect < 0.93
       const anchor = new V(desk.x - (narrow ? 0.213 : 0.33), narrow ? 0.947 : 1.145, desk.z - 0.2)
       if (physical) {
-        anchor.x += narrow ? -0.07 : -0.236
+        anchor.x += narrow ? 0.09 : 0.01
+        anchor.z += 0.38
         anchor.y += narrow ? -0.025 : 0.01
       }
       if (center) {
@@ -424,6 +429,24 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
       target.lerp(anchor, together)
     }
+    const grip = !pane && followHand && performanceState.grip()
+    let viewYaw = yaw,
+      pitch = elevation
+    if (grip && grip.stance) {
+      const k = THREE.MathUtils.smoothstep(grip.weight, 0, 1)
+      const pot = grip.stance === 'rear'
+      const door = grip.anchorId === 'door'
+      const cup = grip.kind === 'carry'
+      const at = grip.position.clone()
+      if (pot) at.lerp(grip.objectCenter, 0.73)
+      if (door) at.lerp(grip.objectCenter, 0.16)
+      at.y = camera.aspect < 0.93 ? 1.1 : pot ? 1.19 : 1.16
+      if (camera.aspect >= 0.93 && !pot) at.x -= 0.09
+      target.lerp(at, k)
+      const side = pot ? -0.79 : door ? -0.37 : cup ? 0.67 : 0.66
+      viewYaw = THREE.MathUtils.lerp(yaw, side, k)
+      pitch = THREE.MathUtils.lerp(elevation, pot ? 0.09 : door ? 0.22 : 0.29, k)
+    }
     const angle = Math.min(
       96,
       Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(0.537 / camera.aspect))),
@@ -431,22 +454,27 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     camera.fov = angle
     const radius = 3.18
     const across = Math.min(
-      radius * Math.cos(elevation),
-      (Math.sin(yaw) > 0 ? 6.35 - target.x : target.x - 0.05) /
-        Math.max(0.001, Math.abs(Math.sin(yaw))),
-      (Math.cos(yaw) > 0 ? 5.94 - target.z : target.z - 0.06) /
-        Math.max(0.001, Math.abs(Math.cos(yaw))),
+      radius * Math.cos(pitch),
+      (Math.sin(viewYaw) > 0 ? 6.35 - target.x : target.x - 0.05) /
+        Math.max(0.001, Math.abs(Math.sin(viewYaw))),
+      (Math.cos(viewYaw) > 0 ? 5.94 - target.z : target.z - 0.06) /
+        Math.max(0.001, Math.abs(Math.cos(viewYaw))),
     )
     camera.position.set(
-      target.x + Math.sin(yaw) * across,
-      Math.min(3.37, target.y + radius * Math.sin(elevation)),
-      target.z + Math.cos(yaw) * across,
+      target.x + Math.sin(viewYaw) * across,
+      Math.min(3.37, target.y + radius * Math.sin(pitch)),
+      target.z + Math.cos(viewYaw) * across,
     )
     camera.zoom = zoom * (1 - 0.09 * (split ? 1 - Math.abs(split.position) : 0))
     if (together && camera.aspect >= 0.93)
       camera.zoom *= THREE.MathUtils.lerp(1, clamp(camera.aspect / 1.74, 0.67, 1), together)
     if (center) camera.zoom *= THREE.MathUtils.lerp(clamp(1.5 / camera.aspect, 1, 1.5), 1, together)
     if (subject?.parts && center && camera.aspect < 0.9) camera.zoom *= 0.88
+    if (grip && grip.stance) {
+      const k = THREE.MathUtils.smoothstep(grip.weight, 0, 1)
+      const close = camera.aspect < 0.93 ? 2.42 : grip.stance === 'rear' ? 1.92 : 1.96
+      camera.zoom = THREE.MathUtils.lerp(camera.zoom, close, k)
+    }
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -484,6 +512,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   function placeItems(room: RoomState) {
     if (!kit) return
     kit.balance.group.visible = !widgetOnly(room.view.spec)
+    // Move the 1.55 m deep desk under the work, leaving a real aisle for
+    // the guide. The ECS, all joint axes and the world origin stay fixed.
+    const { spec } = room.view
+    const front = spec.widgets?.some(
+      (w) => w.articulation?.joints.length || w.articulation?.slots.length,
+    )
+    kit.table.group.position.z = desk.z + (front ? -0.595 : spec.board ? 0.445 : 0)
     kit.items?.call('update', (widget) =>
       widget.update({ view: room.view, config: {}, poses: room.shown, frame: room.frame }),
     )
@@ -594,19 +629,35 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         w.advance?.(now, camera, navigation.mode() === 'walk' && !navigation.transitioning()),
       )
     performanceState.step(now / 1000, widgets[0].moving())
+    if (followHand) {
+      pose()
+      if (!performanceState.manipulating()) followHand = false
+    }
     if (actorUntil || performanceState.active()) {
       actor?.call('tick', (a) => a.tick?.(now / 1000))
       if (actorUntil && now >= actorUntil) actorUntil = 0
     }
     return moving()
   }
+  function canManipulate() {
+    return !!actor?.active && !!actor.call('canManipulate', (a) => a.canManipulate?.() && !!a.perform)
+  }
+  function interrupt() {
+    if (performanceState.manipulating()) widgets[0].interrupt()
+    performanceState.clear()
+    if (followHand) {
+      followHand = false
+      pose()
+    }
+  }
   function show(
     next: HabitatView,
     nextSkin: WorldSkinId,
     pair?: { views: [HabitatView, HabitatView]; active: number },
     adopted?: number,
-    file?: File,
+    local?: LocalActor,
   ) {
+    const file = local?.file
     const style = plugins.worlds.get(nextSkin) ?? plugins.worlds.list()[0]
     const lens =
       plugins.lenses.get(next.spec.meta.camera ?? defaultCamera) ?? plugins.lenses.get(defaultCamera)
@@ -618,7 +669,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       pose()
     }
     if (switched) {
-      if (world) performanceState.clear()
+      if (world) interrupt()
       navigation.configure(style.navigation)
       camera.far = style.scale === 'world' ? 180 : 70
       world?.dispose()
@@ -692,6 +743,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const nextActor = next.spec.character.actor ?? 'lin'
     const actorChanged = actorId !== nextActor || file !== actorFile || !actor?.active
     if (actorChanged) {
+      if (performanceState.manipulating()) interrupt()
       actor?.dispose()
       actorUntil = 0
       actorFile = file
@@ -708,6 +760,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
             desk,
             signal,
             file,
+            splatRig: local?.splat?.rig,
+            splatLimit: local?.splat && local.splat.count > 250000 ? 1000000 : undefined,
             request: ({ animate = 0, shadow } = {}) => {
               if (signal.aborted) return
               if (shadow) {
@@ -718,6 +772,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
                 actorUntil = Math.max(actorUntil, performance.now() + 1000 * animate)
               stage.request()
             },
+            renderer,
             assets: person,
             camera,
             daylight,
@@ -851,7 +906,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     return ray.ray.intersectPlane(new THREE.Plane(new V(0, 1, 0), -height), new V())
   }
   function animateSpeech() {
-    if (!single || reduced) return
+    if (!single || reduced || performanceState.manipulating()) return
     performanceState.clear()
     const now = performance.now()
     actor?.call('speak', (a) => a.speak?.(now / 1000))
@@ -924,6 +979,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         return stage.request()
       }
       if (navigation.mode() !== 'orbit') return navigation.orbit(dx, dy)
+      followHand = false
       orbit(yaw - dx * 0.005, elevation + dy * 0.004, zoom)
     },
     zoom(f) {
@@ -933,6 +989,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
         return stage.request()
       }
       if (navigation.mode() !== 'orbit') return navigation.zoom(f)
+      followHand = false
       orbit(yaw, elevation, zoom * f)
     },
     drag(key, x, y) {
@@ -1066,6 +1123,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       pose()
     },
     cue: performanceState.cue,
+    interrupt,
+    manipulating: performanceState.manipulating,
     cueLine: performanceState.line,
     syncPresence(view: HabitatView) {
       performanceState.cue(
@@ -1101,7 +1160,14 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     },
     interactionBusy: (pane = 0) => widgets[pane]?.moving() ?? false,
     play(snapshot: Snapshot, pane = 0) {
-      if (!reduced) widgets[pane]?.play(snapshot)
+      if (!reduced) {
+        const hands = widgets[pane]?.play(snapshot, !split && !pane && canManipulate())
+        if (hands) {
+          if (navigation.mode() !== 'orbit') orbit(0.205, 0.092, 1.47)
+          followHand = true
+          performanceState.manipulate(hands)
+        }
+      }
       stage.shadow()
       stage.request()
     },
@@ -1118,8 +1184,15 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       widgets[0].switchPhysics(id)
       stage.request()
     },
-    playPhysics(state: PhysicsState, pane = 0) {
-      if (!reduced) widgets[pane]?.playPhysics(state)
+    playPhysics(state: PhysicsState, command: PhysicsCommand, before: PhysicsObservation) {
+      if (!reduced) {
+        const hands = widgets[0].playPhysics(state, canManipulate() ? command : undefined, before)
+        if (hands) {
+          if (navigation.mode() !== 'orbit') orbit(0.205, 0.092, 1.47)
+          followHand = true
+          performanceState.manipulate(hands)
+        }
+      }
       stage.shadow()
       stage.request()
     },

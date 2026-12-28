@@ -73,6 +73,12 @@ export function habitatRuntimeBytes(runtimeHtml: string, resourceDelta = 0) {
 export function estimateHabitatBytes(base: number, snapshot: ReturnType<typeof saveHabitat>) {
   return base + bytes(json(snapshot))
 }
+// A player built without an optional actor should never request, embed or
+// count its placeholder. Older players carry the full public registry.
+export function habitatPlayerPaths(runtime: string) {
+  const omitted = runtime.match(/<meta name="forma-omitted-actor" content="([a-z0-9-]+)">/)?.[1]
+  return habitatResourcePaths(omitted)
+}
 export function packageHabitat(
   value: unknown,
   runtimeHtml: string,
@@ -80,7 +86,12 @@ export function packageHabitat(
 ) {
   const { session, skin, worldIR } = openHabitat(value)
   if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
-  return embed(saveHabitat(session, skin, { worldIR }), runtimeHtml, habitatResourcePaths(), resources)
+  return embed(
+    saveHabitat(session, skin, { worldIR }),
+    runtimeHtml,
+    habitatPlayerPaths(runtimeHtml),
+    resources,
+  )
 }
 type ResourceFile = { resource: string; file: Blob }
 async function collectResources(paths: readonly string[], asset?: ResourceFile) {
@@ -103,7 +114,11 @@ export async function packageHabitatWithResources(
   runtimeHtml: string,
   asset?: ResourceFile,
 ) {
-  return packageHabitat(value, runtimeHtml, await collectResources(habitatResourcePaths(), asset))
+  return packageHabitat(
+    value,
+    runtimeHtml,
+    await collectResources(habitatPlayerPaths(runtimeHtml), asset),
+  )
 }
 function embed(
   archive: unknown,

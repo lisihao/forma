@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { tsImport } from 'tsx/esm/api'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
@@ -23,12 +24,26 @@ function compressedModule(js: string) {
 
 /** Inline the same application surface and license notices. This is a build
  * helper; an exported app neither starts an HTTP service nor imports code. */
-export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
+export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', splat = false) {
   const result = await build({
     entryPoints: ['src/' + surface + '/app.ts', 'src/' + surface + '/' + surface + '.css'],
     outdir: 'player',
     bundle: true,
     write: false,
+    define: { __FORMA_SPLAT_PLAYER__: String(splat) },
+    // The S0 module only defines its manifest until registered. Mark that
+    // single edge pure, so esbuild can drop Spark even with splitting off.
+    plugins: [
+      {
+        name: 'optional-splat-actor',
+        setup(builder) {
+          builder.onResolve({ filter: /^\.\/actor-splat-gnm$/ }, ({ resolveDir }) => ({
+            path: resolve(resolveDir, 'actor-splat-gnm/index.ts'),
+            sideEffects: false,
+          }))
+        },
+      },
+    ],
     platform: 'browser',
     target: 'es2022',
     format: 'esm',
@@ -57,9 +72,10 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
   // allowlisted binary. The inspector need not read or encode any assets.
   // Resolve the exact same reviewed plugin set as the CLI. Keep application
   // imports out of Vite's config graph and do no work for the Studio player.
+  const omitted = surface === 'habitat' && !splat ? 'splat-gnm' : undefined
   const habitatPaths: readonly string[] =
     surface === 'habitat'
-      ? (await tsImport('../src/composer/index.ts', import.meta.url)).habitatResourcePaths()
+      ? (await tsImport('../src/composer/index.ts', import.meta.url)).habitatResourcePaths(omitted)
       : []
   const resourceSize =
     surface === 'habitat'
@@ -87,6 +103,7 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
         '<meta charset="utf-8"><meta name="forma-runtime" content="1"><meta http-equiv="Content-Security-Policy" content="' +
         policy +
         '">' +
+        (omitted ? '<meta name="forma-omitted-actor" content="' + omitted + '">' : '') +
         sizeTag,
     )
     .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
@@ -96,6 +113,7 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio') {
       /<script type="module"[^>]*><\/script>/,
       () =>
         catalog +
+        (splat ? '<script type="application/json" id="forma-splat-companion">null</script>\n' : '') +
         '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="forma-world-resources">null</script>\n<script type="application/json" id="credits">' +
         notice +
         '</script>\n<script type="module">' +

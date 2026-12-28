@@ -25,6 +25,8 @@ export type Transfer = {
 type Motion = {
   phase: 'approach' | 'tilt' | 'stream' | 'fill' | 'return'
   target: string
+  /** Optional view-only wrist turn. Home remains the authored transform. */
+  servingYaw?: number
   home: Transform
   initial: number
   end?: number
@@ -111,14 +113,18 @@ export const TransferSystem: System<Components> = ({ query, set }, action, dtMs)
   const reach = ease(t / 0.25) * (1 - ease((t - 0.8) / 0.2))
   const pour = ease((t - 0.25) / 0.11) * (1 - ease((t - 0.76) / 0.12))
   const angle = (-(transfer.tiltAngle ?? (transfer.mode === 'pour' ? 42 : 0)) * Math.PI) / 180
-  const tip = outlet({ ...home, x: 0, y: 0, z: 0, tilt: angle }, transfer)
-  const height = goal.y + (container.rim ?? 0.12) + Math.max(0.17, 0.215 - tip.y)
+  const yaw = motion.servingYaw ?? home.yaw ?? 0
+  const tip = outlet({ ...home, x: 0, y: 0, z: 0, tilt: angle, yaw }, transfer)
+  const gap = motion.servingYaw === undefined ? 0.215 : 0.116
+  const lift = motion.servingYaw === undefined ? 0.17 : 0.135
+  const height = goal.y + (container.rim ?? 0.12) + Math.max(lift, gap - tip.y)
   set(id, 'transform', {
     ...home,
     x: mix(home.x, goal.x - tip.x, reach),
     z: mix(home.z, goal.z - tip.z, reach),
     y: mix(home.y, height, reach) + Math.sin(reach * Math.PI) * 0.085,
     tilt: mix(home.tilt ?? 0, angle, pour),
+    ...(motion.servingYaw === undefined ? {} : { yaw: mix(home.yaw ?? 0, yaw, reach) }),
   })
   set(id, 'motion', { ...motion, elapsed, phase })
 }
@@ -169,6 +175,7 @@ export function createInteraction(snapshot: Snapshot = []) {
       (v) =>
         object(v) &&
         pose(v.home) &&
+        (v.servingYaw === undefined || Number.isFinite(v.servingYaw)) &&
         typeof v.target === 'string' &&
         typeof v.initial === 'number' &&
         (v.end === undefined || positive(v.end)) &&

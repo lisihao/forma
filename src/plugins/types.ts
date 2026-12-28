@@ -160,6 +160,10 @@ export type ActorContext = Omit<MountContext, 'request'> & {
   /** A finite tick window for a newly loaded pose. No independent frame loop. */
   request(options?: { animate?: number; shadow?: boolean }): void
   file?: File
+  /** Reuse the host context. An actor never owns the animation loop or canvas. */
+  renderer?: THREE.WebGLRenderer
+  splatRig?: unknown
+  splatLimit?: number
   camera: THREE.PerspectiveCamera
   assets: WorldCast['assets']
   daylight: FigureDaylight
@@ -171,19 +175,38 @@ export type ActorCue = {
   id: string
   targetId?: string
   partName?: string
-  intent: 'look' | 'point' | 'speak' | 'react'
+  intent: 'look' | 'point' | 'speak' | 'react' | 'manipulate'
   mood?: ActorMood
   line?: string
   durationMs?: number
+}
+/** A sample of the live object in world metres. A hand follows this transform,
+ * including joint rebound. Neither the hand nor its callbacks write history. */
+export type ActorGrip = {
+  phase: 'reach' | 'grasp' | 'release'
+  weight: number
+  closure: number
+  position: THREE.Vector3
+  normal: THREE.Vector3
+  approach: THREE.Vector3
+  rotation: THREE.Quaternion
+  kind: 'handle' | 'grasp' | 'carry'
+  anchorId: string
+  stance?: 'front' | 'rear'
+  objectCenter: THREE.Vector3
+  obstacle?: { center: THREE.Vector3; size: THREE.Vector3 }
+  door?: { from: THREE.Vector3; to: THREE.Vector3; thickness: number }
 }
 export type ActorPerformance = ActorCue & {
   /** Same monotonic seconds as tick. Re-resolve on every tick, e.g. for a moving teapot. */
   startedAt: number
   target?: () => THREE.Vector3 | undefined
+  grip?: () => ActorGrip | undefined
 }
 export type ActorInstance = Instance<HabitatView> & {
   /** Replace the current performance, or synchronously return to rest on null. */
   perform?(cue: ActorPerformance | null): void
+  canManipulate?(): boolean
   head?(): THREE.Vector3 | undefined
   pick?(ray: THREE.Raycaster): boolean
   speak?(seconds: number): void
@@ -196,7 +219,7 @@ export type ActorExtension = Extension &
     file?: {
       accept: string
       resource: string
-      validate(file: File, signal: AbortSignal): Promise<void>
+      validate(file: File, signal: AbortSignal, pointLimit?: number): Promise<void>
     }
     mount(ctx: ActorContext): ActorInstance
   }

@@ -37,7 +37,10 @@ function containers(live: Live) {
         objects
           .filter(
             (o) =>
-              o.size && !hasMechanism(o) && !used.has(o.id) && o.size.every((v, i) => v <= slot.size[i]),
+              o.size &&
+              !hasMechanism(o) &&
+              !used.has(o.id) &&
+              o.size.every((v, i) => v <= slot.size[i]),
           )
           .sort((a, b) => distance(a) - distance(b))[0]?.id
       used.add(item)
@@ -138,7 +141,7 @@ export function physicsPanel(
     host.cue(null)
     feedback('')
     refresh()
-    host.playPhysics(motion)
+    host.playPhysics(motion, command, live.observation)
     if (command.type === 'joint' && command.joint === 'door') {
       const object = live.scene.objects.find((o) => o.id === command.id)
       const joint = object?.articulation?.joints.find((j) => j.id === command.joint)

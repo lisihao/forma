@@ -3,9 +3,11 @@ import type { ActorPerformance } from './types'
 
 /** The host and actor use the same monotonic seconds clock. */
 export function activePerformance(cue: ActorPerformance | null, seconds: number) {
-  return cue && seconds >= cue.startedAt && seconds < cue.startedAt + (cue.durationMs ?? 2400) / 1000
-    ? cue
-    : null
+  if (!cue || !(seconds >= cue.startedAt)) return null
+  // A live hand samples the object's simulation clock. A suspended tab can
+  // outlast any wall-clock deadline without ending the held interaction.
+  if (cue.intent === 'manipulate' && cue.grip) return cue.grip() ? cue : null
+  return seconds < cue.startedAt + (cue.durationMs ?? 2400) / 1000 ? cue : null
 }
 
 /** Direction in the actor's parent space; malformed or coincident targets are ignored. */

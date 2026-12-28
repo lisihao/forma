@@ -1,3 +1,5 @@
+import * as THREE from 'three'
+import { gripStep, validGrip } from '../../src/plugins/arm-ik'
 import type {
   ActorContext,
   ActorInstance,
@@ -30,6 +32,10 @@ function mount(ctx: ActorContext): ActorInstance {
   let rig: Rig | undefined
   let disposed = false
   let cue: ActorPerformance | null = null
+  const base = new THREE.Vector3()
+  let baseYaw = 0
+  let lastStep: THREE.Vector3 | undefined
+  let lastStepTime = 0
   const gone = () => disposed || ctx.signal.aborted
   async function open() {
     const { loadRig, animateRig, release } = await import('./rig')
@@ -66,9 +72,12 @@ function mount(ctx: ActorContext): ActorInstance {
   return {
     update(view) {
       const { x, z, yaw } = view.guide.pose
-      ctx.root.position.set(x, 0, z)
-      ctx.root.rotation.y = Math.PI - yaw
+      base.set(x, 0, z)
+      ctx.root.position.copy(base)
+      baseYaw = Math.PI - yaw
+      ctx.root.rotation.y = baseYaw
     },
+    canManipulate: () => !!rig?.canManipulate,
     head: () => rig?.head(),
     pick: (ray) => rig?.pick(ray) ?? false,
     speak(seconds) {
@@ -81,10 +90,45 @@ function mount(ctx: ActorContext): ActorInstance {
     perform(next) {
       if (gone()) return
       cue = next
+      if (!next) {
+        ctx.root.position.copy(base)
+        ctx.root.rotation.y = baseYaw
+        lastStep = undefined
+      }
       rig?.perform(next)
       rig?.tick(performance.now() / 1000)
     },
-    tick: (seconds) => rig?.tick(seconds),
+    tick(seconds) {
+      ctx.root.position.copy(base)
+      ctx.root.rotation.y = baseYaw
+      const sample = activePerformance(cue, seconds)?.grip?.()
+      const grip = validGrip(sample) ? sample : undefined
+      if (grip?.stance) {
+        const localTarget = ctx.root.parent
+          ? ctx.root.parent.worldToLocal(grip.position.clone())
+          : grip.position.clone()
+        const turn = Math.atan2(localTarget.x - base.x, localTarget.z - base.z) - baseYaw
+        ctx.root.rotation.y =
+          baseYaw +
+          Math.atan2(Math.sin(turn), Math.cos(turn)) * THREE.MathUtils.clamp(grip.weight, 0, 1)
+      }
+      const shoulder = rig?.shoulder()
+      if (grip && shoulder) {
+        const worldBase = ctx.root.getWorldPosition(new THREE.Vector3())
+        const offset = gripStep(worldBase, shoulder, grip)
+        const localEnd = ctx.root.parent
+          ? ctx.root.parent.worldToLocal(worldBase.add(offset))
+          : worldBase.add(offset)
+        ctx.root.position.copy(localEnd)
+      }
+      const location = ctx.root.getWorldPosition(new THREE.Vector3())
+      const dt = seconds - lastStepTime
+      const stride =
+        lastStep && dt > 0 && dt < 0.2 ? Math.min(1, location.distanceTo(lastStep) / dt / 0.5) : 0
+      lastStep = location
+      lastStepTime = seconds
+      rig?.tick(seconds, stride)
+    },
     diagnostics: () => rig?.diagnostics() ?? { ready: false },
     dispose() {
       disposed = true

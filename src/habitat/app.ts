@@ -1,3 +1,4 @@
+import type { LocalActor, SplatOptions } from './splat-package'
 import { hasMechanism } from '../composer/mechanics'
 import {
   ArrowLeftRight,
@@ -95,8 +96,10 @@ const embedded = document.getElementById('portable')
 function embeddedTemplate() {
   // Capture the trusted player before it acquires any user text or transient controls.
   const root = document.documentElement.cloneNode(true) as HTMLElement
-  for (const id of ['portable', 'forma-world-resources'])
-    root.querySelector('#' + id)!.textContent = 'null'
+  for (const id of ['portable', 'forma-world-resources', 'forma-splat-companion']) {
+    const node = root.querySelector('#' + id)
+    if (node) node.textContent = 'null'
+  }
   root.querySelector('#close')!.replaceChildren()
   return '<!doctype html>\n' + root.outerHTML
 }
@@ -247,7 +250,6 @@ function widgetAction(id: string, action: string, pane?: number) {
 const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
 // The declaration holds the actor id. File bytes stay outside the transaction
 // log and only replace that actor's allowlisted resource on explicit export.
-type LocalActor = { id: string; resource: string; file: File; sizeDelta: number }
 const actorFiles = new WeakMap<StudioSession, Map<string, LocalActor>>()
 function rememberFile(session: StudioSession, asset: LocalActor) {
   const files = actorFiles.get(session) ?? new Map<string, LocalActor>()
@@ -297,7 +299,8 @@ function buildWorld() {
 function stepHistory(step: 'undo' | 'redo') {
   const session = current()
   if (!session[step]()) return
-  stage?.cue(null)
+  const interrupted = stage?.manipulating()
+  stage?.interrupt()
   const tasks = view.spec.tasks
   const checkpoint = creations.get(session.clockIdentity)
   if (checkpoint) {
@@ -308,14 +311,14 @@ function stepHistory(step: 'undo' | 'redo') {
     world().defaultSkin = readHabitat(session.current).spec.meta.skin
   }
   refresh()
-  if (view.projects && JSON.stringify(tasks) !== JSON.stringify(view.spec.tasks))
+  if (!interrupted && view.projects && JSON.stringify(tasks) !== JSON.stringify(view.spec.tasks))
     stage?.syncPresence(view)
 }
 let choosing: AbortController | undefined
 function activeFile() {
   return actorFiles.get(world().session)?.get(view.spec.character.actor ?? 'lin')
 }
-async function useActor(id: string, file?: File | null) {
+async function useActor(id: string, file?: File | null, options?: SplatOptions) {
   choosing?.abort()
   const request = new AbortController()
   choosing = request
@@ -325,21 +328,27 @@ async function useActor(id: string, file?: File | null) {
   if (file) {
     const asset = plugins.actors.get(id)?.file
     if (!asset) throw Error('此角色不支持本地文件')
-    // Snapshot the chosen file once. A later edit on disk cannot silently
-    // change a validated model during a switch or an offline export.
-    const local = new File([await file.arrayBuffer()], file.name, { type: file.type })
-    if (request.signal.aborted) return
-    const [, original] = await Promise.all([
-      plugins.actors.run(id, (actor, signal) =>
-        actor.file!.validate(local, AbortSignal.any([signal, request.signal])),
-      ),
-      readWorldResource(asset.resource),
-    ])
-    next = {
-      id,
-      file: local,
-      resource: asset.resource,
-      sizeDelta: 4 * (Math.ceil(local.size / 3) - Math.ceil(original.length / 3)),
+    if (id === 'splat-gnm') {
+      const { splatAsset } = await import('./splat-package')
+      next = await splatAsset(file, asset.resource, options)
+      options?.signal?.throwIfAborted()
+    } else {
+      // Snapshot the chosen file once. A later edit on disk cannot silently
+      // change a validated model during a switch or an offline export.
+      const local = new File([await file.arrayBuffer()], file.name, { type: file.type })
+      if (request.signal.aborted) return
+      const [, original] = await Promise.all([
+        plugins.actors.run(id, (actor, signal) =>
+          actor.file!.validate(local, AbortSignal.any([signal, request.signal])),
+        ),
+        readWorldResource(asset.resource),
+      ])
+      next = {
+        id,
+        file: local,
+        resource: asset.resource,
+        sizeDelta: 4 * (Math.ceil(local.size / 3) - Math.ceil(original.length / 3)),
+      }
     }
   }
   if (
@@ -565,7 +574,7 @@ function renderView(adopted?: number) {
       skinInView(),
       future && { views: future.views, active: future.index },
       adopted,
-      activeFile()?.file,
+      activeFile(),
     )
   } else {
     stage?.suspendWidgets()
@@ -591,7 +600,7 @@ function refresh(adopted?: number) {
   const previous = shownSession === session ? view : undefined
   if (!previous || future) {
     companion.close()
-    stage?.cue(null)
+    stage?.interrupt()
   }
   shownSession = session
   view = readHabitat(session.shown)
@@ -727,11 +736,7 @@ function refresh(adopted?: number) {
   audioScene()
   renderFutures()
   renderView(adopted)
-  companion.render(
-    view,
-    ready && !future && mode === 'space' && !inspector.open(),
-    activeFile()?.file.name,
-  )
+  companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
   inspector.render(view)
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile()?.file.name)
@@ -751,13 +756,13 @@ function showMode(next: typeof mode) {
   companion.close()
   if (parts.active()) parts.exit()
   mode = next
-  companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile()?.file.name)
+  companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
   renderView()
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
 function focusMechanics() {
-  stage?.orbit(-0.2, 0.168, canvas.clientWidth < 950 ? 1.275 : 1.435)
+  stage?.orbit(0.54, 0.24, canvas.clientWidth < 950 ? 1.17 : 1.34)
 }
 let loadingWorkshop: Promise<number> | undefined
 async function enterWorkshop() {
@@ -856,21 +861,28 @@ function changeSkin(target = nextWorld().id) {
   byId('integrity').textContent =
     '上次换世核对 ' + integrity.toLocaleString() + ' 字节的工作区快照，差异 0 字节。'
 }
-let player: Promise<string> | undefined
+const players = new Map<string, Promise<string>>()
 async function templateHtml() {
   if (offline !== undefined) return offline
-  player ??= fetch('./forma-habitat-runtime.html', { redirect: 'error' })
+  const name =
+    view.spec.character.actor === 'splat-gnm'
+      ? './forma-habitat-splat-runtime.html'
+      : './forma-habitat-runtime.html'
+  const cached = players.get(name)
+  if (cached) return cached
+  const player = fetch(name, { redirect: 'error' })
     .then((r) => {
       if (!r.ok) throw Error('无法读取离线播放器')
       return r.text()
     })
     .catch((error) => {
-      player = undefined
+      players.delete(name)
       throw error
     })
+  players.set(name, player)
   return player
 }
-let playerBytes: { delta: number; bytes: number } | undefined,
+let playerBytes: { delta: number; bytes: number; splat: boolean } | undefined,
   estimateRevision = 0
 async function estimateExport() {
   const ticket = ++estimateRevision
@@ -884,13 +896,16 @@ async function estimateExport() {
   }
   try {
     const delta = activeFile()?.sizeDelta ?? 0
+    const splat = view.spec.character.actor === 'splat-gnm'
     const bytes =
-      playerBytes?.delta === delta
+      playerBytes?.splat === splat && playerBytes.delta === delta
         ? playerBytes.bytes
-        : habitatRuntimeBytes(await templateHtml(), delta)
+        : splat
+          ? habitatRuntimeBytes(await templateHtml()) + delta
+          : habitatRuntimeBytes(await templateHtml(), delta)
     if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
       return
-    playerBytes = { delta, bytes }
+    playerBytes = { delta, bytes, splat }
     const size = estimateHabitatBytes(bytes, saveHabitat(s, skinInView(), { worldIR: currentSource() }))
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
@@ -932,6 +947,12 @@ function shareSettings() {
     summary.textContent = strip.box.checked
       ? '文件中不含账目或待办明细。标题、角色台词和规则文字仍会保留。'
       : '文件将包含 ' + ledger.length + ' 条账目、' + tasks.length + ' 项待办。'
+    const asset = activeFile()
+    if (asset?.splat)
+      summary.textContent +=
+        ' 将嵌入当前伴侣，约增加 ' +
+        (asset.sizeDelta / 1e6).toFixed(2) +
+        ' MB。照片和服务令牌不会打包。'
   }
   strip.box.onchange = update
   update()
@@ -958,7 +979,13 @@ async function exportApp(embed = true, stripBusiness = false) {
   target.setAttribute('aria-busy', 'true')
   try {
     const asset = activeFile()
-    const html = await packageHabitatWithResources(snapshot, await templateHtml(), asset)
+    const runtime = await templateHtml()
+    const html = asset?.splat
+      ? await packageHabitatWithResources(
+          snapshot,
+          await (await import('./splat-package')).embedSplat(runtime, asset),
+        )
+      : await packageHabitatWithResources(snapshot, runtime, asset)
     if (
       current() !== s ||
       s.revision !== rev ||
@@ -1243,10 +1270,33 @@ async function start() {
     domain = worlds.length
     worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
   }
+  const payload = document.getElementById('forma-splat-companion')?.textContent
+  if (
+    embedded &&
+    payload &&
+    payload !== 'null' &&
+    readHabitat(current().current).spec.character.actor === 'splat-gnm'
+  ) {
+    const { openSplat } = await import('./splat-package')
+    const source = plugins.actors.get('splat-gnm')!.file!.resource
+    try {
+      rememberFile(current(), await openSplat(payload, source))
+    } catch (error) {
+      const { desktopBudget } = await import('./splat-panel')
+      if (
+        error instanceof RangeError &&
+        desktopBudget() &&
+        window.confirm('这个离线伴侣超过 25 万点。是否允许最多 100 万点？会增加显存占用和加载时间。')
+      )
+        rememberFile(current(), await openSplat(payload, source, true))
+      else report('3DGS 伴侣未载入，当前为自检体。' + message(error))
+    }
+  }
   bind()
   refresh()
   stage = await mountHabitat(canvas, {
     frame: () => {
+      byId('room').toggleAttribute('data-operating', !!stage?.manipulating())
       if (serving && !stage?.interactionBusy(serving.pane)) {
         serving.label.textContent = serving.settled
         serving = undefined

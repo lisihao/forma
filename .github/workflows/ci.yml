@@ -45,6 +45,7 @@ jobs:
           node tools/habitat.mjs check-plugin plugins/actor-vrm
           node tools/habitat.mjs check-plugin plugins/actor-anime-code
           node tools/habitat.mjs check-plugin plugins/actor-turntable
+          node tools/habitat.mjs check-plugin plugins/actor-splat-gnm
           node tools/habitat.mjs check-plugin plugins/material-matsynth
           node tools/habitat.mjs check-plugin plugins/forge-sculta
           node tools/sculta-examples.mjs --check
