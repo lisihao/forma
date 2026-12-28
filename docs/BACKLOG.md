@@ -62,7 +62,7 @@
 
 ---
 
-### 🔥 Q4 · 绝美数字伴侣与照片级双世界标杆（拆分为 Q4A → Q4B → Q4C 三小棒，每棒独立出爆款 Demo）
+### ✅ Q4 · 绝美数字伴侣与照片级双世界标杆（Q4A / Q4B / Q4C-1 / Q4C-Anime / Q4C-2 均已合入 `main`）
 
 > **核心产品共识**：用户将在 Forma 创造的世界里使用、交互、生活、工作、娱乐，并与自己的数字伴侣朝夕相处。**「10 分绝美容颜」是第一生命线与核心愿景，绝不妥协**；在此之上叠加「懂空间、会指点、能协同解决问题」的活体灵魂，颜值与交互双拉满。
 
@@ -86,24 +86,26 @@
 - **串行整合与远端 CI 验收**：`feat/q4c-anime-pilot-main-integration@73ea70a`（[CI #52345553468](https://github.com/lisihao/forma/actions/runs/52345553468) 19/19 通过，耗时 14 分 39 秒）与 Q4C-1 IndexedDB 多伴侣库、3DGS 底座、远程加载、`ActorLighting` / 阴影代理及 S8 SimReady 共存通过；本地与远端 `npm test` **980 通过、0 失败、0 跳过**；59 个静止窗口（≥ 1.1 s）均为 0 rAF / 0 GL 绘制 / 0 新渲染帧，10 类 WebGL 句柄全部回基线；
 - **诚实边界**：3DGS 仍为原创抽象自检体（雨景默认机位裁到上沿）；仓库选择器验收使用模拟响应、SimReady 验收未下载外部模型；390×844 为 Chrome 触控模拟；构建含大分包警告，`npm ci` 含 3 项高危依赖告警（本轮未动依赖版本）。
 
-#### 🔥 Q4C-2（进行中 · `feat/q4c2-co-built-home-thin-loop`）· 共建家房间薄闭环 × 双身份契约 × 纪念物规则 × 三轨风格（S0 / S4 / S5 / S8）
+#### ✅ Q4C-2（已完成并合入 `main` `78a42fe` · [实测报告](habitat/co-built-home.md)）· 共建家房间薄闭环 × 双身份契约 × 纪念物规则 × 三轨风格（S0 / S4 / S5 / S8）
 > **更新北极星愿景**：「用户和 AI 共建家，自己的化身生活、上网、穿越游戏，数字伴侣就是 AI 本尊，二人共同成长。」
 
-[共建家操作与 Chrome 实拍](habitat/co-built-home.md) · [World IR 示例](../examples/habitat/co-built-home.world.json)。分支验证用独立浏览器上下文扮演作者与接收者，Q5 的外部真人与实体手机体验仍待开展。
+[共建家操作与 Chrome 实拍](habitat/co-built-home.md) · [World IR 示例](../examples/habitat/co-built-home.world.json)。
 
 - **① 确定性交互契约准则（吸收 Day 4 / Day 5 审计结论）**：
   - 「能否拿起物件、是否开电视、是否获得游戏纪念物」仅由可复现的世界状态、动作意图、稳定交互锚点与显式能力定义（如臂长/技能差异）决定，并由运行时提交一次；
-  - 角色外观、渲染点数/LOD 与帧率（rAF）仅负责表现结果，不得作为业务状态判据；同一角色换外观或设备行为保持一致；不固化 `lin.fgm` 骨骼号、单一手型或 `8 mm` 阈值。
+  - 角色外观、渲染点数/LOD 与帧率（rAF）仅负责表现结果，不得作为业务状态判据；`4 × 3` 外观×风格确定性测试已通过，不固化 `lin.fgm` 骨骼号、单一手型或 `8 mm` 阈值。
 - **② 薄闭环交付（不铺大而全的 OS）**：
-  - 一间可住可玩的房间（`#co-built-home`），带多通道光影切换（白天/夜晚/室内暖灯/窗边纪念物柔光）、窗边挂点 `window_hook`、电视与游戏机入口 `home_console`；
-  - 全局 **三轨风格预设**：`cinema`（电影写实 / PBR）、`glamour`（魅力写真 / 轻熟高级时尚，非色情低俗）、`anime`（现代二次元 / MIT `anime-pilot` & VRM 作第一条稳定可运行路径）；
-  - **最小双身份契约**：分开稳定 `userAvatar`（用户化身）与 `aiCompanion`（AI 本尊），明确控制权归属与交还、按世界映射外形与技能，严格区分 **私有存档** 与 **可分享世界**；
-  - **小游戏 → 纪念物 → 共建家规则闭环**：经 `home_console` 进入 1 个原创可玩确定性小游戏（《星灯渡口》），带回真实 S8 纪念物 `star-lantern@1`；复用现有灯具与 World IR 规则引擎实现「把刚才捡到的星星挂到窗边，以后天黑就亮」（提案预览、采纳即成可撤销规则、区分真 AI 与本地离线提案器、切换夜晚自动亮灯、刷新与离线 `file://` 0 HTTP / 0 Token 生效），并附独立第二件 S8 纪念物（`moon-chime@1`）验证陌生作者无需改核心即可替换奖励；
-- **③ 按范围裁剪的后续视觉项**：`world-splat` + `importer-splat` 混合场景包、`< 300 KB` `world-depth-parallax` 窗外视差舞台、S8 SimReady GLB 运行时自动装配及 Hyper3D 余下 3 项交互按需推进，不拖慢薄闭环交付。
+  - 新增 `plugins/world-co-built-home/`（`#co-built-home` 窗畔书房、昼/暮/夜多通道光影、窗边挂点 `window_hook`、电视/游戏机入口 `home_console`、全局三轨风格 `anime / cinema / glamour`）与 `plugins/widget-keepsake/`；
+  - 最小双身份契约（`userAvatar` 与 `aiCompanion`、控制权交还、`World IR` 与私人存档/衣橱分离，HTML 与蓝图导出均剥离私人数据）；
+  - 《星灯渡口》确定性小游戏（16 秒 8 轮，两次游玩均 8/8）→ 奖励 `star-lantern@1` → 复用现有灯具与 World IR 规则完成「挂到窗边、天黑就亮」（预览→采纳→可撤销规则→夜晚亮灯→断网 `file://` 0 HTTP / 0 Token）；附独立 `moon-chime@1` 验证只改 `cartridges[0].reward` 即可替换奖励；
+- **③ 实测指标与诚实边界**：
+  - [CI #52361446441](https://github.com/lisihao/forma/actions/runs/52361446441) 20/20 步通过（26 分 9 秒），本地与远端 `npm test` **996 通过、0 失败、0 跳过**、14/14 插件、2/2 Sculta 示例、46/46 Rust、10/10 Python、1/1 Matsynth、双尺寸 Pages 检查零 404；
+  - Apple M4 / Chrome 159（1440×900）：离线房间 `18,576,623 B`，拖动 CPU p50/p95 `2.500 / 2.900 ms`、GPU 独立计时 `6.494 / 8.477 ms`、帧间隔 `16.666 / 16.666 ms`，5 个静止窗口均为 0 rAF / 0 GL 绘制 / 0 新帧，桌面与窄屏 10/10 WebGL 句柄回基线，5 个断网上下文 0 HTTP / 0 token / 0 报错；
+  - **诚实边界**：实拍使用明确标注的本地离线提案器，真实 LLM 仅通过协议夹具与本机回环验证；陌生作者与 390×844 为模拟环境；全景机位下 `glamour` 与 `anime` 影调区分较克制、左侧椅子为简化程序化几何；窗景复用已有 CC0 摄影素材与着色器混合；未引入 4DGS / CUDA / WebGPU。
 
 ---
 
-### 🟢 Q5 · 陌生作者首轮实测、发布成片与实体真机验证（S6 / S7）
+### 🟢 Q5（下一棒 · 待拍板启动）· 陌生作者首轮实测、发布成片与实体真机验证（S6 / S7）
 - **提前首轮陌生作者验证**：保留并提前验证「陌生作者用公开接口替换一个物件/玩法，另一人可玩可改」（不只测捏脸），严格区分真实 AI、脚本与离线回放；
 - 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**）+ AI 自动挑出片机位 + 实拍↔线框滑块制作 1080p60 发布会成片，并补齐实体 iOS Safari / Android Chrome 真机核验；
 - **4DGS 5 天隔离预研收官裁定（不自动续期、主线独立推进）**：已知拓扑驱动 + 官方 5 流 ZSTD SPZ v4（Spark 2.5 原生 WASM 解码）+ `F4R1` 裁定 **GO**（主仓既有 `inspectSpz` 仍仅接受 gzip v1–3）；桌面离线运行/画质与确定性代理道具交互裁定 **CONDITIONAL GO**（近景仍有彩噪/白边，手机真机/独立 GPU 计时/随机背景去白边与 `deepmint` 级照片画质未证）；单图未知拓扑真人重建裁定 **UNPROVEN / NO-GO**。当前不用这版高斯人物作 Q5 首发主角，Q4C-2 / Q5 保持独立推进。
