@@ -137,8 +137,33 @@ async function begin(p, action) {
         window.recordingGrip = false
         return
       }
-      const palm = stage.guide.grip?.palm
+      const hand = stage.guide.grip
+      const palm = hand?.palm
       const error = palm && 1000 * Math.hypot(...palm.map((v, i) => v - h.position[i]))
+      // Measure the actual bone origins. Position error alone cannot detect a
+      // wrist bent almost at right angles while the palm remains on the handle.
+      const wrist = hand?.wrist,
+        elbow = hand?.elbow,
+        palmRoot = hand?.palmRoot
+      let wristDeg = null,
+        forearmMm = null,
+        palmMm = null
+      if (
+        [wrist, elbow, palmRoot].every(
+          (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite),
+        )
+      ) {
+        const forearm = wrist.map((v, i) => v - elbow[i])
+        const palmAxis = palmRoot.map((v, i) => v - wrist[i])
+        const a = Math.hypot(...forearm),
+          b = Math.hypot(...palmAxis)
+        if (a > 1e-9 && b > 1e-9) {
+          const cosine = forearm.reduce((sum, v, i) => sum + v * palmAxis[i], 0) / (a * b)
+          wristDeg = (Math.acos(Math.max(-1, Math.min(1, cosine))) * 180) / Math.PI
+          forearmMm = a * 1000
+          palmMm = b * 1000
+        }
+      }
       log.push({
         phase: h.phase,
         weight: h.weight,
@@ -148,6 +173,9 @@ async function begin(p, action) {
         root: stage.guide.root,
         center: h.objectCenter,
         stream: !!stage.interaction?.stream,
+        wristDeg,
+        forearmMm,
+        palmMm,
         angle: stage.physics?.observation.joints.oven_door,
         slide: stage.physics?.observation.joints.drawer_slide,
       })
@@ -161,6 +189,8 @@ const during = (p, signal) => p.waitForFunction(signal)
 async function finish(p, key, max = 5) {
   await p.waitForFunction(() => !window.recordingGrip, undefined, { polling: 80 })
   const samples = await p.evaluate(() => window.contactSamples)
+  // Keep the raw sample even if a later wrist or contact assertion fails.
+  await writeFile(join(work, key + '.json'), JSON.stringify(samples))
   const hold = samples.filter((s) => s.phase === 'grasp')
   const touch = samples.filter((s) => s.phase === 'reach' && s.weight >= 0.9999)
   const metric = (rows) => ({
@@ -169,6 +199,42 @@ async function finish(p, key, max = 5) {
     meanMm: rows.reduce((s, r) => s + r.error, 0) / rows.length,
   })
   const result = { touch: metric(touch), grasp: metric(hold) }
+  // The default anime actor performs tea service in all these cases. Require
+  // telemetry on every sampled frame rather than silently skipping a missing
+  // palmRoot or accepting a partial stream/release recording.
+  const teaRig =
+    /^(?:island|meadow|phone|warm-pour|anime-code-(?:engine|market|visual|mobile|film))$/.test(key)
+  if (teaRig) {
+    assert.ok(
+      samples.every((s) => [s.wristDeg, s.forearmMm, s.palmMm].every(Number.isFinite)),
+      key + ' missing or invalid wrist telemetry',
+    )
+    const wristMetric = (rows) => {
+      assert.ok(rows.length, key + ' missing wrist phase')
+      const angles = rows.map((s) => s.wristDeg).sort((a, b) => a - b)
+      const middle = Math.floor(angles.length / 2)
+      const extent = (field) => {
+        const lengths = rows.map((s) => s[field])
+        const min = Math.min(...lengths),
+          max = Math.max(...lengths)
+        return { min, max, span: max - min }
+      }
+      return {
+        samples: rows.length,
+        peakDeg: angles.at(-1),
+        medianDeg: angles.length % 2 ? angles[middle] : (angles[middle - 1] + angles[middle]) / 2,
+        forearmMm: extent('forearmMm'),
+        palmMm: extent('palmMm'),
+      }
+    }
+    result.wrist = {
+      reach: wristMetric(touch),
+      hold: wristMetric(hold),
+      pour: wristMetric(hold.filter((s) => s.stream)),
+      release: wristMetric(samples.filter((s) => s.phase === 'release')),
+      all: wristMetric(samples),
+    }
+  }
   // A perfect palm constraint can mask a rapidly oscillating torso. Check
   // the default rig's independent world origin while the anchor is still.
   if (Array.isArray(hold[0]?.root)) {
@@ -183,8 +249,15 @@ async function finish(p, key, max = 5) {
     result.stance = { pairs: still.length, maxMm: Math.max(...still) }
   }
   report.hand[key] = result
-  await writeFile(join(work, key + '.json'), JSON.stringify(samples))
   console.log(key, JSON.stringify(result))
+  if (teaRig) {
+    assert.ok(result.wrist.all.peakDeg <= 32, key + ' wrist bent beyond 32 degrees')
+    assert.ok(result.wrist.hold.peakDeg <= 24, key + ' wrist bent beyond 24 degrees while holding')
+    assert.ok(
+      result.wrist.all.forearmMm.span <= 0.1 && result.wrist.all.palmMm.span <= 0.1,
+      key + ' arm or palm bone length changed by more than 0.1 mm',
+    )
+  }
   assert.ok(
     touch.length && hold.length >= 4 && samples.some((s) => s.phase === 'release'),
     key + ' missing stage',

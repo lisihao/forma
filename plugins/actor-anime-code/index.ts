@@ -10,11 +10,12 @@ import { palette } from './palette'
 import { brushes } from './silk'
 import { tailor } from './tailor'
 import { choreography } from './motion'
+import { isKettleGrip, kettleFacing } from './kettle'
 import { activePerformance } from '../../src/plugins/actor-pose'
 import { gripStep, validGrip } from '../../src/plugins/arm-ik'
 import manifest from './plugin.json'
 
-export function dress(root: THREE.Group, appearance?: ActorAppearance) {
+export function dress(root: THREE.Group, appearance?: ActorAppearance, atBoard?: () => boolean) {
   let style = palette(appearance)
   const rig = tailor(style.outfit)
   const rightShoulder = new THREE.Vector3(...rig.arms.find((arm) => arm.side === -1)!.shoulder.at)
@@ -31,7 +32,7 @@ export function dress(root: THREE.Group, appearance?: ActorAppearance) {
   mesh.frustumCulled = false
   mesh.castShadow = true
   root.add(mesh)
-  const flow = choreography(rig, paint, root)
+  const flow = choreography(rig, paint, root, atBoard)
   const size = new THREE.Vector2(),
     eye = new THREE.Vector3()
   mesh.onBeforeRender = (renderer, _scene, camera) => {
@@ -67,6 +68,7 @@ function mount(ctx: ActorContext): ActorInstance {
   let active: ActorPerformance | null = null
   const base = new THREE.Vector3()
   let baseYaw = 0
+  let board = false
   let lastStep: THREE.Vector3 | undefined
   let lastStepTime = 0
   return {
@@ -76,9 +78,10 @@ function mount(ctx: ActorContext): ActorInstance {
       ctx.root.position.copy(base)
       baseYaw = Math.PI - yaw
       ctx.root.rotation.y = baseYaw
+      board = !!view.spec.board
       const look = view.spec.character.appearance
       if (!body || palette(look).outfit !== body.style().outfit) {
-        const next = dress(ctx.root, look)
+        const next = dress(ctx.root, look, () => board)
         body?.dispose()
         body = next
         body.perform(active)
@@ -126,14 +129,24 @@ function mount(ctx: ActorContext): ActorInstance {
               ctx.root.parent.getWorldQuaternion(new THREE.Quaternion()).invert(),
             )
         }
-        const turn = Math.atan2(direction.x, direction.z) - baseYaw
+        const turn =
+          (isKettleGrip(grip) ? kettleFacing(grip) : Math.atan2(direction.x, direction.z)) - baseYaw
         ctx.root.rotation.y =
           baseYaw +
           Math.atan2(Math.sin(turn), Math.cos(turn)) * THREE.MathUtils.clamp(grip.weight, 0, 1)
       }
       if (grip && body) {
         const worldBase = ctx.root.getWorldPosition(new THREE.Vector3())
-        const offset = gripStep(worldBase, body.standingShoulder(), grip)
+        // Use a stable station for gaze and stride, independent of the last
+        // posed shoulder. holdKettle refines it against the current two links.
+        const offset = isKettleGrip(grip)
+          ? grip.position
+              .clone()
+              .sub(worldBase)
+              .setY(0)
+              .add(new THREE.Vector3(-0.08, 0, -0.5))
+              .multiplyScalar(THREE.MathUtils.clamp(grip.weight, 0, 1))
+          : gripStep(worldBase, body.standingShoulder(), grip)
         const localEnd = ctx.root.parent
           ? ctx.root.parent.worldToLocal(worldBase.add(offset))
           : worldBase.add(offset)

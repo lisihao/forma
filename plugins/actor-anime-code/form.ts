@@ -3,6 +3,7 @@ import * as THREE from 'three'
 export type Point = [x: number, y: number, z: number]
 export type Joint = { id: number; bone: THREE.Bone; at: Point }
 export type Weights = Joint | [Joint, Joint, number]
+type Skin = Weights | ((p: Point, u: number, v: number) => Weights)
 type Paint = number
 export const dye = {
   face: 0,
@@ -77,7 +78,7 @@ export class Pattern {
   // A ring goes from back to front via -X. U cross V faces outwards.
   surface(
     paint: Paint,
-    joint: Weights | ((p: Point, u: number, v: number) => Weights),
+    joint: Skin,
     columns: number,
     rows: number,
     sample: (u: number, v: number) => Point,
@@ -107,7 +108,7 @@ export class Pattern {
   }
   loft(
     paint: Paint,
-    joint: Weights | ((p: Point, u: number, v: number) => Weights),
+    joint: Skin,
     sections: Section[],
     n = 16,
     steps = sections.length - 1,
@@ -124,7 +125,7 @@ export class Pattern {
   /** Tapered brush stroke through 3D control points, also used for piping and jewellery. */
   cord(
     paint: Paint,
-    joint: Weights,
+    joint: Skin,
     path: Point[],
     radius: number | ((t: number) => number),
     steps = 8,

@@ -5,6 +5,8 @@ import { solveGrip, validGrip } from '../../src/plugins/arm-ik'
 import type { ActorPerformance } from '../../src/plugins/types'
 import type { Joint, Point } from './form'
 import type { Rig } from './tailor'
+import { bendKnee, holdKettle, loopCenter, pourTilt, isKettleGrip } from './kettle'
+import { desk } from '../../src/spatial/desk'
 import type { brushes } from './silk'
 
 const V = THREE.Vector3
@@ -66,7 +68,12 @@ function spring() {
   }
 }
 
-export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: THREE.Group) {
+export function choreography(
+  rig: Rig,
+  paint: ReturnType<typeof brushes>,
+  root: THREE.Group,
+  atBoard?: () => boolean,
+) {
   const { spine, chest, neck, head, hair, ends, drape, train, arms } = rig
   const { brow, lips, gaze } = paint.uniforms
   let current: ActorPerformance | null = null
@@ -114,6 +121,14 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     const yaw = angles?.yaw ?? 0,
       pitch = angles?.pitch ?? 0
     const gripWeight = grip ? THREE.MathUtils.clamp(grip.weight, 0, 1) : 0
+    if (!grip) gripCenter = holds.bar.center
+    const kettle = grip && isKettleGrip(grip)
+    const low = kettle
+      ? 1 - THREE.MathUtils.smoothstep(grip.objectCenter.y, desk.top, desk.top + 0.19)
+      : 0
+    const dip = low * THREE.MathUtils.smoothstep(gripWeight, 0.175, 0.835)
+    const drop = 8.7 * dip // rig units are centimetres
+    rig.hip.bone.position.y = rig.hip.at[1] - drop
     const pointing = cue?.intent === 'point' && target
     const lift = pointing ? easeIn(0.295, 0.775, time) * easeIn(0.18, 0.76, left) : 0
     const side = yaw < -0.045 ? -1 : 1
@@ -134,6 +149,22 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
       0.016 + 0.066 * (face?.browInnerUp ?? 0),
       'YXZ',
     )
+    // Lower the shoulder for pickup and raise the elbow for the pour.
+    // Counter-rotate the neck so the eyes stay on the spout.
+    if (kettle) {
+      const raise = 0.15 * pourTilt(grip) * gripWeight
+      chest.bone.rotation.z -= raise
+      neck.bone.rotation.z += raise
+    }
+    if (dip) {
+      spine.bone.rotation.x += 0.37 * dip
+      spine.bone.rotation.z += 0.14 * dip
+      chest.bone.rotation.x += 0.1 * dip
+      chest.bone.rotation.z += 0.12 * dip
+      neck.bone.rotation.x -= 0.22 * dip
+      neck.bone.rotation.z -= 0.14 * dip
+      head.bone.rotation.x -= 0.17 * dip
+    }
     brow.value.set(
       face?.browInnerUp ?? 0,
       face?.browDown ?? 0,
@@ -152,17 +183,28 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     )
     for (const arm of arms) {
       const { shoulder, elbow, wrist, hand, fingers, tips, index, indexTip } = arm
+      if (arm.sleeveEnd)
+        arm.sleeveEnd.bone.position
+          .copy(wrist.bone.position)
+          .normalize()
+          .multiplyScalar(kettle ? -1.65 * gripWeight : 0)
       const s = arm.side,
         active = s === side ? lift : 0
-      shoulder.bone.rotation.set(s < 0 ? 0.08 : 0.087, 0, s * 0.081)
+      shoulder.bone.rotation.set(s < 0 ? (atBoard?.() ? 0.26 : 0.08) : 0.087, 0, s * 0.081)
       if (s > 0 && grip?.door) shoulder.bone.rotation.z = THREE.MathUtils.lerp(0.081, -0.38, gripWeight)
       elbow.bone.rotation.set(s < 0 ? -0.48 : -0.29, s * 0.04, -s * 0.044)
       wrist.bone.rotation.set(0.08, s * 0.21, -s * 0.084)
-      index.bone.rotation.z = 0
+      index.bone.rotation.set(0, 0, 0)
       indexTip.bone.rotation.z = 0
+      if (arm.indexDistal) arm.indexDistal.bone.rotation.z = 0
       arm.thumb.bone.rotation.set(0, 0, 0)
+      if (arm.thumbTip) arm.thumbTip.bone.rotation.z = 0
       fingers.bone.rotation.z = -s * (0.091 + 0.825 * active)
       tips.bone.rotation.z = -s * (0.177 + 1.13 * active)
+      for (const { base, end } of arm.outer) {
+        base.bone.rotation.set(0, 0, fingers.bone.rotation.z)
+        end.bone.rotation.z = tips.bone.rotation.z
+      }
       hand.bone.rotation.x = -0.014
       if (!active || !target) continue
       aim(shoulder, elbow.at, target, active, new V(0.196 * s, -0.43, -0.02))
@@ -173,9 +215,11 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
       const prefix = side < 0 ? 'Right' : 'Left'
       const leg = rig.g.joints.find((joint) => joint.bone.name === prefix + 'Leg')!
       const knee = rig.g.joints.find((joint) => joint.bone.name === prefix + 'Knee')!
-      const swing = Math.sin(now * 9) * side * stride
+      const ankle = rig.g.joints.find((joint) => joint.bone.name === prefix + 'Ankle')!
+      const swing = Math.sin(now * 9) * side * stride * (1 - dip)
       leg.bone.rotation.x = swing * 0.27
       knee.bone.rotation.x = Math.max(0, -swing) * 0.38
+      bendKnee(leg.bone, knee.bone, ankle.bone, drop)
     }
     const driving = 0.129 * yaw * turn + 0.048 * pointed
     const swing = crown(driving, dt)
@@ -200,6 +244,11 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
     }
     if (grip && gripWeight > 0) {
       const arm = arms.find((a) => a.side === -1)!
+      if (kettle) {
+        gripCenter = loopCenter
+        holdKettle(root, arm, grip, low)
+        return
+      }
       const pole = new V(-0.45, -1, -0.45).applyQuaternion(root.getWorldQuaternion(new Q()))
       const hold =
         grip.kind === 'carry' ? holds.rim : grip.anchorId === 'handle' ? holds.loop : holds.bar
@@ -226,6 +275,10 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
       arm.indexTip.bone.rotation.z = hold.index[1] * close
       arm.fingers.bone.rotation.z = THREE.MathUtils.lerp(0.091, hold.fingers[0], close)
       arm.tips.bone.rotation.z = THREE.MathUtils.lerp(0.177, hold.fingers[1], close)
+      for (const { base, end } of arm.outer) {
+        base.bone.rotation.z = arm.fingers.bone.rotation.z
+        end.bone.rotation.z = arm.tips.bone.rotation.z
+      }
     }
   }
   function perform(cue: ActorPerformance | null) {
@@ -247,6 +300,7 @@ export function choreography(rig: Rig, paint: ReturnType<typeof brushes>, root: 
           return {
             palm: arm.wrist.bone.localToWorld(gripCenter.clone()).toArray(),
             wrist: arm.wrist.bone.getWorldPosition(new V()).toArray(),
+            palmRoot: arm.hand.bone.getWorldPosition(new V()).toArray(),
             elbow: arm.elbow.bone.getWorldPosition(new V()).toArray(),
           }
         })(),
