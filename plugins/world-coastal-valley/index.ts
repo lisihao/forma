@@ -130,12 +130,14 @@ const plugin: FormaPlugin = {
         const mobile =
           typeof matchMedia !== 'undefined' &&
           (matchMedia('(max-width: 720px)').matches || matchMedia('(pointer: coarse)').matches)
+        const software=!!ctx.softwareRenderer
+        const compact=mobile||software
         const uniforms = coastalUniforms()
-        const weather = outdoorWeather(ctx, uniforms, mobile)
-        const skyscape = addSky(add, uniforms, mobile, seaLevel, elevation)
-        const ground = addGround(add, ctx, uniforms, mobile)
-        const meadow = addMeadow(add, uniforms, mobile)
-        const grove = addGrove(own, uniforms, mobile, elevation, seaLevel)
+        const weather = outdoorWeather(ctx, uniforms, compact)
+        const skyscape = addSky(add, uniforms, compact, seaLevel, elevation,software)
+        const ground = addGround(add, ctx, uniforms, compact)
+        const meadow = addMeadow(add, uniforms, compact, software)
+        const grove = addGrove(own, uniforms, compact, elevation, seaLevel,software)
         const { tower, stripe, lantern, roof, beacon, dark } = landmarks(add, grain)
         const supports: THREE.BufferGeometry[] = []
         for (let x = -4.9; x < 0; x += 2.2) supports.push(box(0.15, 2.35, 0.15, x, -1.2, -7.88))
@@ -248,7 +250,7 @@ const plugin: FormaPlugin = {
             const growing = meadow.step(now * 0.001, camera, walking)
             return weather.step(now) || growing
           },
-          diagnostics: () => ({ ...weather.read(), ...meadow.stats(), mapped: ground.ready(), mobile }),
+          diagnostics: () => ({ ...weather.read(), ...meadow.stats(), mapped: ground.ready(), mobile, software }),
           signalPosition: () => lantern.getWorldPosition(new THREE.Vector3()),
           update(frame, bound, color) {
             signalColor = color

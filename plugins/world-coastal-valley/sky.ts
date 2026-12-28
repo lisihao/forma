@@ -108,7 +108,9 @@ export function addSky(
   mobile: boolean,
   seaLevel: number,
   elevation: (x: number, z: number) => number,
+  software=false,
 ): { dispose(): void } {
+  const steps=software?5:mobile?8:18
   const noise = cloudNoise()
   const sky = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -131,7 +133,7 @@ export function addSky(
         float h=p.y;
         vec3 q=p*vec3(1.08,.92,1.08);
         float n=.54*layer(q)+.243*layer(q*2.11+13.49)+.124*layer(q*4.74-7.3);
-        n+=.056*layer(q*10.13)+.026*layer(q*22.7)+.011*layer(q*46.);
+        ${software?'n+=.047;':'n+=.056*layer(q*10.13)+.026*layer(q*22.7)+.011*layer(q*46.);'}
         float edge=.24*pow(abs(h-.39)*1.81,2.);
         return clamp((n-.522-edge+uStorm*.204)*8.,0.,1.)*smoothstep(.0,.12,h)*(1.-smoothstep(.8,1.,h));
       }
@@ -143,7 +145,7 @@ export function addSky(
           vec3 march=d/h;
           vec3 p=march*(1.49-.4*uStorm)+vec3(13.7+uTime*.043,0.,6.46+uTime*.023);
           p.y=0.;
-          vec3 stepRay=vec3(march.x*.48,1.,march.z*.48)/float(${mobile ? 8 : 18});
+          vec3 stepRay=vec3(march.x*.48,1.,march.z*.48)/float(${steps});
           float noise=fract(dot(vec2(.75487766,.56984029),gl_FragCoord.xy));
           p+=stepRay*(.19+.62*noise);
           vec3 clouds=vec3(0.);
@@ -154,17 +156,17 @@ export function addSky(
           vec3 shade=mix(vec3(.143,.195,.287),vec3(.027,.037,.057),uStorm);
           vec3 low=shade*(.19+.81*uDay);
           vec3 shift=vec3(uSun.x,.12+.69*uSun.y,uSun.z);
-          for(int i=0;i<${mobile ? 8 : 18};i++){
+          for(int i=0;i<${steps};i++){
             float den=field(p);
             if(den>.001) {
               float ahead=field(p+shift*.21);
-              float depth=.24*den+ahead*1.54+field(p+shift*.52)*1.47;
+              float depth=.24*den+ahead*1.54+${software?'ahead':'field(p+shift*.52)'}*1.47;
               float light=exp(-depth);
               float alpha=1.-exp(-den*stepRay.y*(10.5+4.*uStorm)/(h+.33));
               float silver=light*edge;
               vec3 ambient=low*(.51+p.y*1.04+light*.52);
               vec3 scatter=ambient+sunColor*((.14+.68*p.y)*light*2.6+silver*1.84)*uDay*(1.-.96*uStorm);
-              scatter+=vec3(.53,.64,1.16)*uFlash*(.14+2.65*exp(-length(d-vec3(-.472,.32,-.81))*5.))*(1.2-.6*den);
+              scatter+=vec3(.53,.64,1.16)*uFlash*(.046+1.78*exp(-length(d-vec3(-.472,.32,-.81))*5.))*(1.2-.6*den);
               clouds+=through*alpha*scatter;
               through*=1.-alpha;
               if(through<.018)break;
@@ -183,7 +185,7 @@ export function addSky(
   dome.renderOrder = 1000
   dome.frustumCulled = false
 
-  const segments = mobile ? 90 : 150
+  const segments = software?64:mobile ? 90 : 150
   const water = new THREE.PlaneGeometry(220, 210, segments, segments)
     .rotateX(-Math.PI / 2)
     .translate(0, seaLevel, -9)
@@ -248,7 +250,7 @@ export function addSky(
         float beam=exp(-abs(dot(normalize(ray.xz),vec2(-uSun.z,uSun.x)))*14.)*max(0.,dot(ray.xz,uSun.xz));
         col+=vec3(1.65,.95,.27)*beam*(.08+3.*smoothstep(.72,.975,flicker))*uGold*(1.-uStorm);
         col+=vec3(1.8,1.1,.48)*sun*uDay*(1.0-uStorm*.8);
-        col+=vec3(.38,.43,.52)*uFlash*uStorm*(.15+.85*fresnel);
+        col+=vec3(.19,.27,.39)*uFlash*uStorm*(.15+.85*fresnel);
         vec2 reflectedBolt=vec2(ray.x/max(.16,1.0+ray.y),ray.y);
         col+=vec3(2.8,3.9,6.1)*bolt(reflectedBolt)*uFlash*uStorm*fresnel;
         float t=(-10.-p.y)/ray.z;

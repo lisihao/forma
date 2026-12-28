@@ -22,14 +22,14 @@ export function projectPanel(
   function attend(view: HabitatView, id: string) {
     selected = id
     listOpen = false
-    if (!stage()?.snapshot()) stage()?.focusProject(id)
+    stage()?.focusProject(id)
     render(view, true)
   }
   function focus(id?: string) {
     if (selected !== id) stage()?.cue(null)
     selected = id
     listOpen = false
-    if (!stage()?.snapshot()) stage()?.focusProject(id)
+    stage()?.focusProject(id)
     refresh()
   }
   function signal(view: HabitatView) {

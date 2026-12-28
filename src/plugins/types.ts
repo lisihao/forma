@@ -92,6 +92,7 @@ export type WidgetExtension<T = unknown> = Extension &
     rule?(config: T): Comparison | undefined
   }
 export type WorldContext = MountContext & {
+  softwareRenderer?: boolean
   view: HabitatView
   error?(message: string): void
   atmosphere?(sun: number, mist: number): void

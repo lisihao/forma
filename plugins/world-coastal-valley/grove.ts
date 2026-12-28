@@ -9,6 +9,7 @@ export function addGrove(
   mobile: boolean,
   elevation: (x: number, z: number) => number,
   seaLevel: number,
+  software=false,
 ): { dispose(): void } {
   const group = new THREE.Group()
   group.name = 'coastal-grove'
@@ -176,7 +177,7 @@ export function addGrove(
     (x > 7 && x < 29 && z > -8 && z < 8) ||
     (x > -9 && x < 15 && z > -16 && z < 7) ||
     (z < 2 && z > -28 && x > -13 && x < 18)
-  for (let i = 0; i < (mobile ? 2100 : 3400); i++) {
+  for (let i = 0; i < (software?355:mobile ? 2100 : 3400); i++) {
     const x = rnd() * 128 - 64,
       z = rnd() * 112 - 84
     const y = elevation(x, z)
@@ -197,7 +198,7 @@ export function addGrove(
     } else if (y > seaLevel - 0.35 && y < seaLevel + 2.5 && slope < 1.7 && rnd() < 0.52) rocks.push(p)
   }
   // Keep the cliff faces broken up by narrow, irregular lines of low scrub.
-  for (let k = 0; k < (mobile ? 350 : 670); k++) {
+  for (let k = 0; k < (software?60:mobile ? 350 : 670); k++) {
     const x = k % 2 ? -8 - rnd() * 20 : 16 + rnd() * 21
     const z = -7 - rnd() * 33,
       y = elevation(x, z)

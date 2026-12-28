@@ -195,12 +195,14 @@ export function createRoomLens(
     `,
   })
   const quad = new FullScreenQuad(material)
+  let compact = false
   return {
     atmosphere(sun: number, mist: number) {
       air.set(sun, mist)
     },
     meter,
-    deepFocus(value: boolean) {
+    deepFocus(value: boolean, software = false) {
+      compact=value && software
       material.uniforms.deepFocus.value = value
     },
     render(scene: THREE.Scene, now: number, full: boolean, pane?: Viewport, submit?: () => void) {
@@ -214,6 +216,10 @@ export function createRoomLens(
             Math.max(1, Math.round(pane.bufferHeight * ratio)),
           )
         } else renderer.getDrawingBufferSize(size)
+        // Bound the shaded pixels on a software rasterizer. The output and
+        // interaction coordinates continue to use the full-size canvas.
+        if(compact && size.x*size.y>235000)
+          size.multiplyScalar(Math.sqrt(235000/(size.x*size.y))).ceil()
         target.setSize(size.x, size.y)
         renderer.setRenderTarget(target)
         try {

@@ -148,7 +148,7 @@ const surface = /* glsl */ `
 export function addGround(add: AddMesh, ctx: WorldContext, uniforms: CoastalUniforms, mobile: boolean) {
   // Dense around the walker, coarser toward the horizon. Shared normals remove
   // faceting without forcing the whole coast to pay for a quarter-metre grid.
-  const steps = mobile ? 254 : 356
+  const steps = ctx.softwareRenderer?126:mobile ? 254 : 356
   const geometry = new THREE.PlaneGeometry(2, 2, steps, steps).rotateX(-Math.PI / 2)
   const positions = geometry.getAttribute('position')
   const warp = (v: number) => v * (45 + Math.abs(v) ** 3 * 103)

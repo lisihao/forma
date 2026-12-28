@@ -117,7 +117,7 @@ const blade = /* glsl */ `
           (.39+.83*leaf+.61*back)*(1.-.61*uStorm);
       }
     #endif
-    col=col*mix(vec3(.088,.137,.214),vec3(1.),uDay)+uFlash*vec3(.31,.38,.52)*(.3+upper*.7);
+    col=col*mix(vec3(.088,.137,.214),vec3(1.),uDay)+uFlash*vec3(.22,.27,.38)*(.095+upper*.83)*(.32+.68*rnd.y)*(.58+.42*light);
     float haze=1.-exp(-max(dist-5.,0.)*(.01+.007*uStorm));
     vColor=mix(col,uMist,haze);
     gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
@@ -191,7 +191,7 @@ function ribbon(kind: Kind) {
   return geo
 }
 
-export function addMeadow(add: AddMesh, u: CoastalUniforms, mobile: boolean) {
+export function addMeadow(add: AddMesh, u: CoastalUniforms, mobile: boolean,software=false) {
   const field = trampleField()
   const shared = {
     ...u,
@@ -224,7 +224,7 @@ export function addMeadow(add: AddMesh, u: CoastalUniforms, mobile: boolean) {
   for (let z = -14; z < 35; z += span)
     for (let x = -28; x < 35; x += span) {
       const edge = z < -7 || z >= 28 || x < -21 || x >= 28
-      const density = (mobile ? 191 : 324) * (edge ? 0.14 : 1)
+      const density = (software?58:mobile ? 191 : 324) * (edge ? 0.14 : 1)
       const blades: number[] = [],
         stems: number[] = [],
         petals: number[] = []
