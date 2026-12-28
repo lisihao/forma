@@ -74,28 +74,32 @@
 - 450,294 片单叶弯曲草 + 8,487 根枯穗 + 2,425 朵野花 + 3 组 CC0 扫描地皮（4×4 `antiRepeat`），黄金主图饱和度中位 17.1%，1080p 微风 16.7 ms 满帧（GPU 7.53 ms），离线包增量仅 893 KB；
 - 动态踏草压弯（1.02 m 半径、5.8 s 回弹）、1.65 m 弹簧漫游与 `Walk / Drone` 切换、URL 机位分享、0 B 天空盒程序化体积云 + 项目延期/超支真实触发雷暴闪电、胶片 Lens 与透视台五种渲染检查模式，五种静止场景均 0 rAF / 0 GL 绘制，865/865 测试全绿。
 
-#### 🔥 Q4C-1（进行中 · 宁少勿糙，专攻两件事）· 照片级 3DGS 真人伴侣（Spark + Colab/N 卡工坊）× 伴侣亲手倒茶/开门拉抽屉（S0 / S1 / S4 / S5 / S8）
-> 审美唯一验收标准：对齐 `OpenPersonGS`（1 Photo → 1.63M Splats）与 `splat-model.deepmint.studio` 照片级真人质感，彻底告别手搓漫画脸与幽灵浮空茶壶。
+#### ✅ Q4C-1（已完成并合入 `main` `b0bcfde` · [实测报告](habitat/splat-companion.md)）· 伴侣亲手倒茶/开门拉抽屉 × Spark 3DGS 运行时 × IndexedDB 多伴侣库（S0 / S1 / S4 / S5 / S8）
+- **① 人物 × 物品耦合互动与手腕修复**：扩展 S8 `anchors` 与 S0 `Actor.perform({ intent: 'manipulate' })`；40 次操作触达最大误差 `0.00524 mm`、握持锚点偏差 `< 0.001 mm`；独立修复林岚提壶/斟茶手腕折角（五条路线握持腕角峰值 `149.28° → 20.55°`，出水峰值 `126.80° → 18.09°`，掌面及五指与壶把最近间隙 `0.21–0.53 mm`）；
+- **② Spark 3DGS 运行时与开发/运行彻底分离**：接入 MIT `@sparkjsdev/spark 2.5.0`（懒加载，选择前零请求）及 `plugins/actor-splat-gnm/`，配套 Colab / 本地 CUDA CLI / HTTP Worker 工坊脚本；新增运行态远程直链与 GitHub / Hugging Face 公开仓库扫描器（`SPZ/SOG/PLY/SPLAT/RAD/VRM/GLB`）及 `全景 / 近颜 / 背面` 机位，离线导出第三方外部资源仅保留 URL 引用；独立 AGPL-3.0 `rig2spz` 前端转换工具保持仓外解耦（Forma 主仓 `MITNC-1.0` 零第三方无授权资产、零 AGPL 代码）；
+- **③ 光照融合、多伴侣持久库与底座**：新增 `ActorLighting` 环境光匹配与隐形投射阴影代理、`实拍镜头` 曝光反向补偿、`*.splat-rig.json` 命名兼容、浏览器 IndexedDB 多伴侣持久切换库（`forma-companions-v1`）及半身裁切 3DGS 的可切换落地底座（`minY > 0.18 m`）；
+- **实测与诚实边界**：源分支 `6a5b981` CI 19/19 通过；合入 `main` 本地 `npm run check`、`npm run build`、7 项插件检查、`sculta-examples --check`、`npm test`（966 通过、0 失败、7 项需 CI 环境变量跳过）、`pages-check`（1440/390 与断网回放）及 Rust `46/46` 全通过，静止 0 rAF / 0 GL 绘制、10 类 WebGL 句柄回基线。遗留边界：工坊烤箱门手腕约 `117.5°` 本次未改；M4 未实跑 CUDA 真人重建；内置 `.spz` 仍为原创抽象自检体。
 
-- **① 人物 × 物品 × 环境统一可编程耦合互动（告别幽灵浮空茶壶与只动手指！）**：
-  - 扩展 S8 `AssetArticulation` 增加标准交互锚点 `anchors: { grasp?, handle?, spout? }`（茶壶把手、烤箱门把手、抽屉铜拉手、瓷杯）；
-  - 扩展 S0 `Actor.perform()` 新增 `intent: 'manipulate'`（`reach → grasp → follow → release`）及真实双骨/全身臂部 IK（2.5D 转盘伴侣自动优雅降级）；
-  - 两大必验亲手互动镜头：① 项目之岛/草坡中**伴侣亲手握住茶壶把手提起、移至目标杯口、压腕斟茶并轻放回位**；② 活体工坊中**伴侣亲手握住烤箱门把手顺 105° 铰链拉开门、端杯放进烤盘并关门亮灯、握铜拉手拉开抽屉收纳**（全链路可中断、一步撤销）。
-- **② Spark 3DGS 照片级真人伴侣运行时（`plugins/actor-splat-gnm/`）+ 本地 NVIDIA GPU × Google Colab 双通道工坊**：
-  - 引入 MIT `@sparkjsdev/spark`（兼容 `three 0.187` + WebGL 2），独立干净实现 `actor-splat-gnm`（零 AGPL 代码、零无授权第三方模型），加载 `.spz` + `splat-rig.json`（手机档红线 ≤ 25 万点 ~7–9 MB，静止 0 rAF），支持在试衣间拖入/导入用户生成的 `.spz` 真人伴侣即刻热替换；
-  - 交付开箱即用的 **Google Colab Notebook（`colab-lhm-companion.ipynb`，基于开源 `aigc3d/LHM` 单图直出可动全身 3DGS + `justianbuilds/OpenPersonGS` MIT 说明）**、**本地 RTX 3090/4090 CUDA 脚本** 与 **云端 GPU HTTP API 适配器**，让无 N 卡用户用 Colab、有 N 卡用户用本地 GPU 一键产出逼真真人伴侣并一次入库永久复用。
+#### 🔥 Q4C-Anime（进行中 · 隔离工作树 `feat/q4c-anime-pilot-actor`）· 集成 MIT `anime-pilot` 现代二次元伴侣
+- 引入 MIT [`andrewtdiz/anime-pilot`](https://github.com/andrewtdiz/anime-pilot)（严格排除 `prompt/` 参考原画，完整保留作者署名）替换旧 19k 程序化漫画模型，承接 `plugins/actor-anime-code/`、五指握持与生理腕角限制、表情口型与实时配色；
+- **串行集成规则**：`Q4C-1` 已先合入 `main`；待 `Q4C-Anime` 完成后基于新 `main` 变基整合，保留 `Q4C-1` 全部 `src/habitat/` 光照、伴侣库、远程链接、底座与 `arm-ik` 能力，移除仅服务旧模型的废弃文件；**合入前必须在整合后最终角色上用真实 Chrome 复验 `伸手 → 握把 → 斟茶 → 松手 / 中途撤销`、0 rAF 及 0 WebGL 泄漏**。
 
-#### 🟢 Q4C-2（下一棒）· 照片级多通道书房 × CC0 4K & 4 行物理做旧 × Spark 3DGS 混合实景与超轻视差舞台（S4 / S5 / S8）
-- **室内照片级标杆（Green Chair × [`garycaogan/gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) 合体）**：升级 Cycles 烘焙为 **2–4 通道可混合光照图集**（日光 + 室内灯 + 业务告警/氛围灯，0 实时光追实现实时开关灯与业务变光）+ **Floor Plan 平面图导航 / Views 画廊 / Lighting 面板** + 10–15 套 CC0 4K KTX2 材质 + 4 行物理成因做旧着色器（墙脚返潮 + 檐口水渍，0 KB 贴图增量）+ 轻量真实环境声景；按「真照片五条尺子」校准写实光影与低饱和度；
-- **Spark 3DGS 混合世界与超轻视差**：落地 `world-splat` + `importer-splat` 支持单文件 `.spz/.sog/.rad` 及**混合场景包协议（背景 3DGS + 前景独立可移动 `.glb` 物件 + 位姿清单，上游无关通吃 HY-World 3 / Marble / 开源拆解器）**，搭配超轻 `< 300 KB` `world-depth-parallax`（15 KB 单目深度图 + 20 步 Ray Marching）窗外/实景纵深舞台；
-- 同步补齐 Hyper3D 余下 3 项交互（空间包围盒占位、极速草稿↔精雕双档、点部件绑 ECS/关节动作）。
+#### 🟢 Q4C-2（下一棒 · 刷新后薄闭环）· 共建家房间 × 双身份契约 × 纪念物规则 × 三轨风格与混合实景（S0 / S4 / S5 / S8）
+> **更新北极星愿景**：「用户和 AI 共建家，自己的化身生活、上网、穿越游戏，数字伴侣就是 AI 本尊，二人共同成长。」
+
+- **① 薄闭环优先（不铺大而全的 OS）**：
+  - 一间可住可玩的房间（电视 / 游戏机即应用与世界入口），复用多通道可混合光照贴图（日光 + 室内灯 + 告警/氛围灯）与 Floor Plan / Views / Lighting 面板，按真实光影尺子校准；
+  - 全局 **三轨风格预设**：`cinema`（电影写实 / 3DGS + PBR）、`glamour`（魅力写真 / 轻熟高级时尚，非色情低俗）、`anime`（现代二次元 / MIT `anime-pilot` & VRM，作第一条稳定可运行路径）；
+  - **最小双身份契约**：分开稳定 `userAvatar`（用户化身）与 `aiCompanion`（AI 本尊），明确当前控制权归属与交还、按世界映射外形与技能，严格区分 **私有存档** 与 **可分享世界**；
+  - **小游戏 → 纪念物 → 共建家规则闭环**：同一用户化身携伴侣通过电视/游戏机进入 1 个原创可玩小游戏，带回 1 件真实纪念物并续存；串联示例（复用现有灯具与规则引擎，不新建编译器）：用户说「把刚才捡到的星星挂到窗边，以后天黑就亮」，伴侣引用真实物件与位置、提案预览、用户采纳后保存为可撤销规则，重开后离线触发生效，且外部作者可替换该奖励物件（模型负责理解与提案，世界运行时负责执行与续存）；
+- **② 视觉与资产收敛（按范围裁剪）**：按需保留 `world-splat` + `importer-splat` 混合场景包（背景 3DGS + 前景 `.glb` 物件）、`< 300 KB` `world-depth-parallax` 窗外/远景视差舞台、S8 SimReady GLB 运行时装配及 Hyper3D 余下 3 项交互（包围盒占位、草稿↔精雕双档、点部件绑 ECS/关节）。
 
 ---
 
-### 🟢 Q5 · 终极 90 秒发布会成片 + 实体手机与真人共建验证（S6 / S7）
-- **定位金句**：「同样用 AI 代码造景 + 程序化自然元素，传统 Blender/UE5 流程只出一段死视频，Forma 产出的是可走进去漫游、倒水、改规则、10 MB 离线永生的活体 3D 应用。」
-- 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**，`cinetic-studio`）+ AI 自动挑出片机位 + 实拍画面↔线框网格滑块对比，制作 1080p60 发布会成片；
-- 补齐实体 iOS Safari / Android Chrome 真机核验，并邀请 3–4 位陌生开发者/创作者完成首次创作与反馈记录。
+### 🟢 Q5 · 陌生作者首轮实测、发布成片与实体真机验证（S6 / S7）
+- **提前首轮陌生作者验证**：保留并提前验证「陌生作者用公开接口替换一个物件/玩法，另一人可玩可改」（不只测捏脸），严格区分真实 AI、脚本与离线回放；
+- 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**）+ AI 自动挑出片机位 + 实拍↔线框滑块制作 1080p60 发布会成片，并补齐实体 iOS Safari / Android Chrome 真机核验；
+- **4DGS 路线边界**：仅作高颜值可选视觉路线在仓外限时 5 天隔离预研（WebGPU 后置），主线不等待 4DGS，不把 Q5 排在 4DGS 之后，也不承诺全端 60 FPS / 10 MB；静态 SPZ v4 遵循官方标准，暂不锁版（现有 `inspectSpz` 仍为 gzip v1–3）。
 
 ---
 
@@ -113,4 +117,4 @@
 | **R8** | 真实图片、视频与现实空间 3D 重建适配器（含 [`gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) MIT `video-to-scene/`、可选外部 `MeshGeneratorProvider`：Hyper3D / fal.ai / 开源 Hunyuan3D / TRELLIS） | S2 / S4 / S8 | 通用 World IR 与资产绑定接口稳定后扩展，一次入库永久复用，核心不绑死闭源 |
 | **R9** | 独立专业资产商城（CDN / 鉴权 / 创作者分成 / `distribution: "licensed-stream"` 付费场景与伴侣防离线随包外泄边界） | S7 / S8 | 通过 Q1 `AssetStoreProvider` 协议无缝切换；免费资产可打包离线传播，付费世界/伴侣在线鉴权流式分发以保护创作者收益 |
 | **R10** | 高级空间关系求解（距离/优先级/遮挡/可达性/有限资源转移） | S1 / S2 / S5 | 从具体业务场景提炼通用空间约束与决策原语 |
-| **R11** | [`@sparkjsdev/spark`](https://github.com/sparkjsdev/spark)（MIT）3DGS 混合世界插件（`world-splat` + `importer-splat` 混合场景包协议 + `actor-splat-gnm` 8 MB 真人管家 + `world-depth-parallax` 超轻视差） | S4 / S5 / S8 | **已提权并入 Q4C 合体落地**：原生兼容 `three 0.187.0` + WebGL 2；通吃手机实扫、HY-World 3 / Marble 混合场景包（背景 3DGS + 前景独立 `.glb` 活体物件）与 7–9 MB 照片级 3DGS 东方美女管家 |
+| **R11** | [`@sparkjsdev/spark`](https://github.com/sparkjsdev/spark)（MIT）3DGS 混合世界插件（`actor-splat-gnm` 已合入 Q4C-1；`world-splat` + `importer-splat` + `world-depth-parallax` 留在 Q4C-2） | S4 / S5 / S8 | 伴侣运行时已于 `b0bcfde` 落地（兼容 `three 0.187.0` + WebGL 2、懒加载、远程链接只存引用）；4DGS 动态高斯仅作仓外限时 5 天隔离预研，独立于主线且暂不锁版 |
