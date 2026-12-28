@@ -320,6 +320,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     () => stage.request(),
   )
   let subject: { id: string; owner: object; parts?: boolean } | undefined
+  let focusPoint: { point: THREE.Vector3; owner: object } | undefined
   const widgets = [0, 1].map((i) =>
     widgetSurface(
       stage,
@@ -524,6 +525,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       viewYaw = THREE.MathUtils.lerp(yaw, side, k)
       pitch = THREE.MathUtils.lerp(elevation, pot ? 0.09 : door ? 0.22 : 0.29, k)
     }
+    if (!pane && focusPoint?.owner === hooks.owner()) target.copy(focusPoint.point)
     const angle = Math.min(
       96,
       Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(0.537 / camera.aspect))),
@@ -755,6 +757,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
     if (switched) {
       if (world) interrupt()
+      focusPoint = undefined
       navigation.configure(style.navigation)
       camera.far = style.scale === 'world' ? 180 : 70
       world?.dispose()
@@ -825,6 +828,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       single = new RoomState(next)
       pose()
     }
+    world?.call('sync', (w) => w.sync?.(structuredClone(next)))
     const nextActor = next.spec.character.actor ?? 'lin'
     const awaiting = !!local?.remote && !file
     const actorChanged =
@@ -1314,12 +1318,19 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       subject = { id, owner: hooks.owner() }
       orbit(0.36, 0.29, 2.8)
     },
+    frameAt(point: [number, number, number], ...angle: Angle) {
+      if (split) return
+      subject = undefined
+      focusPoint = { point: new V(...point), owner: hooks.owner() }
+      orbit(...angle)
+    },
     angle,
     travel,
     carry,
     stopDirection,
     finishSplit,
     home() {
+      focusPoint = undefined
       subject = undefined
       orbit(0, 0.335, 1)
     },

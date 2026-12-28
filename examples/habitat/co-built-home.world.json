@@ -1,0 +1,58 @@
+{
+  "version": "forma.world.v1",
+  "world": {
+    "id": "co-built-home",
+    "title": "共建家",
+    "skin": "co-built-home",
+    "camera": "clean",
+    "character": {
+      "name": "林岚",
+      "role": "一起生活的伙伴",
+      "greeting": "去渡口接几颗星星吧。赢来的灯，正好挂在窗边。",
+      "actor": "anime-code",
+      "pose": { "x": 3.21, "z": 1.46, "yaw": 3.23 },
+      "lines": []
+    }
+  },
+  "domain": { "budget": 1, "ledger": [], "tasks": [] },
+  "laws": [
+    {
+      "id": "daylight", "title": "白天和黄昏的天光",
+      "metric": "home_console_night", "op": "==", "threshold": 0,
+      "when": "home_console_night == 0", "target": "weather", "value": "1"
+    },
+    {
+      "id": "night-sky", "title": "晴夜",
+      "metric": "home_console_night", "op": "==", "threshold": 1,
+      "when": "home_console_night == 1", "target": "rain", "value": "0"
+    }
+  ],
+  "objects": [
+    {
+      "kind": "widget", "id": "home_console", "type": "home-console", "title": "窗前的游戏机",
+      "config": {
+        "style": "anime", "time": "day",
+        "anchors": {
+          "home_console": [2.22, 1.28, 2.32],
+          "window_hook": [3.78, 2.04, 0.32],
+          "ferry_pickup": [0, 0.4, 0]
+        },
+        "userAvatar": {
+          "id": "traveller", "name": "我",
+          "home": { "appearance": "first-person", "origin": [3.05, 1.55, 1.5] },
+          "ferry": { "appearance": "boat", "origin": [0, 0, 0] },
+          "capabilities": { "reach": 1.6, "skills": ["activate", "catch", "carry", "hang"] }
+        },
+        "aiCompanion": {
+          "id": "lan",
+          "home": { "appearance": "host" },
+          "ferry": { "appearance": "beacon" },
+          "capabilities": { "reach": 1.5, "skills": ["guide", "propose"] }
+        },
+        "cartridges": [
+          { "id": "starlight", "title": "星灯渡口", "game": "star-ferry", "reward": "asset://forma/star-lantern@1" }
+        ]
+      }
+    }
+  ]
+}

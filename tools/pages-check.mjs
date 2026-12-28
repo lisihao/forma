@@ -163,6 +163,7 @@ async function frontDoor(p, mobile) {
   assert.deepEqual(
     entries.map((e) => e.path),
     [
+      '#co-built-home',
       '#golden-meadow',
       '#living-mechanics',
       '#project-island',
@@ -205,6 +206,7 @@ async function frontDoor(p, mobile) {
     }
   }
   for (const [hash, selector] of [
+    ['#co-built-home', 'body[data-home] #loading[hidden]'],
     ['#golden-meadow', '#field-projects'],
     ['#project-island', '#project-panel:not([hidden])'],
     ['#living-mechanics', '#physics-panel:not([hidden])'],
@@ -216,6 +218,10 @@ async function frontDoor(p, mobile) {
     await p.goto(site.url)
     await p.locator('a[href$="habitat.html' + hash + '"]').click()
     await p.waitForSelector(selector, { state: 'attached' })
+    if (hash === '#co-built-home') {
+      assert.ok(await p.isVisible('#home-play'))
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
     assert.equal(p.url(), site.url + 'habitat.html' + hash)
   }
   return { entries, otherPages: pages.map((url) => new URL(url).pathname), idleRequests }

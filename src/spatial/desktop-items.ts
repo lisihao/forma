@@ -271,7 +271,9 @@ export function createDesktopItems(modern: boolean, scans?: CoverScans) {
         )
       }
     })
-    if (warning > 0) {
+    // The desk warning belongs to the budget weight. Other worlds can drive
+    // lampGlow without having a balance, e.g. a light hanging by a window.
+    if (warning > 0 && rests.has('budget')) {
       tmp.set(2.4, ground + 0.004, 3.33)
       glows.setMatrixAt(glows.count++, mat4.compose(tmp, flat, s.set(1.58 * warning, 0.125, 1)))
     }

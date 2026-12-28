@@ -207,6 +207,8 @@ export function pluginPanel(
             ? '远程引用，导出仅保存链接。可在「伴侣」中查看来源。'
             : '导出将包含 ' + sourceFile.file.name + '，请确认有权分享。'
         }
+        if (document.body.hasAttribute('data-home'))
+          label.textContent = '分享房间使用内置形象，不携带你的模型或远程链接。'
         picker.append(tools, label)
       }
       rows.push(picker)
@@ -261,6 +263,7 @@ export function pluginPanel(
           !builtin &&
           plugin.enabled &&
           feature?.port === 'widgets' &&
+          plugins.widgetCodec(feature.id)?.schema.safeParse({}).success &&
           !view.spec.widgets?.some((w) => w.type === feature.id)
         )
           action = button('添加', () => addWidget(feature.id))

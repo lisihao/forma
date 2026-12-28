@@ -33,6 +33,7 @@
         <button type="button" id="table" aria-pressed="false">表格</button>
         <button type="button" id="space" aria-pressed="true">空间</button>
       </div>
+      <div id="home-time" role="group" aria-label="房间时段"></div>
       <div id="portal-help" hidden>
         <strong>平行未来</strong>
         <span>拖动空白处联动环视，拖动物件跨门</span>
@@ -90,6 +91,8 @@
           <section id="companion-panel" aria-label="伴侣外观" hidden></section>
           <div id="loading" role="status">正在布置房间…</div>
           <button type="button" id="world-open" aria-haspopup="dialog">一句话建世界</button>
+          <div id="home-shots" role="group" aria-label="房间机位"></div>
+          <div id="home-styles" role="group" aria-label="全局影调"></div>
           <button type="button" id="shape-open" aria-haspopup="dialog" title="从截图或表格赋形">
             <span>截图或表格</span>赋形
           </button>
@@ -173,6 +176,25 @@
         </section>
         <div id="feedback" role="status" hidden></div>
         <footer>
+          <section id="home-compose" aria-label="共建窗灯" hidden>
+            <div class="home-intent">
+              <div id="home-input">
+                <label for="home-request">一起布置窗边</label>
+                <input id="home-request" maxlength="500" autocomplete="off" />
+                <button id="home-example" type="button">用示例</button>
+              </div>
+              <div id="home-diff" aria-live="polite" hidden></div>
+              <div class="home-source">
+                <span id="home-credit"></span>
+                <button type="button" id="home-provider">提案设置</button>
+              </div>
+            </div>
+            <div class="row">
+              <button id="home-cancel" type="button">取消</button>
+              <button id="home-preview" type="button" class="primary">预览</button>
+              <button id="home-adopt" type="button" class="primary" hidden>采纳</button>
+            </div>
+          </section>
           <div id="futures" hidden>
             <div class="portal-summary" aria-live="polite">
               <strong id="portal-delta"></strong>
@@ -188,6 +210,7 @@
           </div>
           <div id="normal">
             <div class="voice">
+              <p id="home-voice" aria-live="polite"></p>
               <p aria-live="polite">
                 <button type="button" id="speak"></button><span id="line"></span>
               </p>
@@ -195,6 +218,8 @@
             </div>
             <div class="actions">
               <button type="button" id="companion" aria-expanded="false" aria-controls="companion-panel">伴侣</button>
+              <button type="button" id="home-play" aria-haspopup="dialog">游戏机</button>
+              <button type="button" id="home-build" class="primary" hidden>共建窗灯</button>
               <button type="button" id="toggle-view">表格</button>
               <button type="button" id="compare">平行未来</button>
               <button type="button" id="law" class="primary">立规矩</button>
@@ -314,6 +339,7 @@
       <div id="panel"></div>
     </dialog>
     <noscript>请启用 JavaScript 以编辑表格、打开三维房间。</noscript>
+    <dialog id="home-game" aria-label="游戏机"></dialog>
     <script type="module" src="./src/habitat/app.ts"></script>
   </body>
 </html>

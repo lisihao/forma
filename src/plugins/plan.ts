@@ -33,6 +33,10 @@ export async function planWithModel(
             output: options.output,
             device: options.device,
             settings: options.settings,
+            servedModel(name) {
+              if (!signal.aborted && typeof name === 'string' && name.trim() && name.length <= 256)
+                options.servedModel?.(name.trim())
+            },
             usage: (value) => {
               if (
                 !signal.aborted &&

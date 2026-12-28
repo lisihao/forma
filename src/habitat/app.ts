@@ -30,6 +30,11 @@ import sprint from '../../examples/habitat/sprint-board.json'
 import cafe from '../../examples/habitat/cafe-day.json'
 import studio from '../../examples/habitat/studio-ops.json'
 import workshop from '../../examples/habitat/living-mechanics.world.json'
+import homeWorld from '../../examples/habitat/co-built-home.world.json'
+import { homeConfig } from '../../plugins/world-co-built-home/config'
+import { homePanel } from './home-panel'
+import { reopenHome } from './home-save'
+import { shareHome } from './home-runtime'
 import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
 import { partPanel } from './part-panel'
@@ -225,6 +230,7 @@ function widgetAction(id: string, action: string, pane?: number) {
   if (!session || session.status !== 'idle') return false
   try {
     const shown = pane === undefined ? view : future?.views[pane]
+    if (pane === undefined && id === 'home_console' && action === 'play') return home.launch()
     if (pane === undefined) parts.remember(id)
     if (action.startsWith('part/')) {
       if (pane !== undefined) return false
@@ -295,6 +301,13 @@ function currentSource() {
   const source = sourceForView()
   return source && liveWorldIR(source, view.spec, skinInView())
 }
+const home = homePanel({
+  current,
+  stage: () => stage,
+  refresh,
+  source: sourceForView,
+  portable: !!embedded,
+})
 function buildWorld() {
   const owner = current()
   const ir = currentSource()
@@ -318,7 +331,8 @@ function buildWorld() {
     byId('integrity').textContent = ''
     stage?.home()
     refresh()
-    if (result.spec.widgets?.some(hasMechanism)) focusMechanics()
+    if (homeConfig(result.spec)) home.reframe()
+    else if (result.spec.widgets?.some(hasMechanism)) focusMechanics()
     else if (result.spec.board) board.focus()
     else if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
   })
@@ -657,7 +671,7 @@ function refresh(adopted?: number) {
   choosing?.abort()
   choosing = undefined
   const session = current(),
-    ready = session.status === 'idle'
+    ready = session.status === 'idle' && !home.composing
   const previous = shownSession === session ? view : undefined
   if (!previous || future) {
     companion.close()
@@ -709,7 +723,7 @@ function refresh(adopted?: number) {
   btn('redo').disabled = !ready || !session.canRedo
   for (const id of ['choose-domain', 'law', 'compare', 'export', 'assets-open'])
     btn(id).disabled = !ready || !!future
-  btn('inspect').disabled = !!future
+  btn('inspect').disabled = !!future || home.composing
   btn('tour').disabled = !stage || !ready || !!future
   for (const id of ['skin', 'table', 'space', 'enter', 'toggle-view'])
     btn(id).disabled = !ready || !!future
@@ -798,6 +812,7 @@ function refresh(adopted?: number) {
   renderFutures()
   renderView(adopted)
   companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
+  home.render(view, mode === 'space' && !future && skin === 'co-built-home')
   inspector.render(view)
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile())
@@ -819,6 +834,7 @@ function showMode(next: typeof mode) {
   mode = next
   companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
   renderView()
+  home.render(view, mode === 'space' && !future && skinInView() === 'co-built-home')
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
@@ -926,7 +942,7 @@ const players = new Map<string, Promise<string>>()
 async function templateHtml(includeSplat = false) {
   if (offline !== undefined) return offline
   const name =
-    includeSplat || view.spec.character.actor === 'splat-gnm'
+    includeSplat || (!isHome() && view.spec.character.actor === 'splat-gnm')
       ? './forma-habitat-splat-runtime.html'
       : './forma-habitat-runtime.html'
   const cached = players.get(name)
@@ -943,6 +959,15 @@ async function templateHtml(includeSplat = false) {
   players.set(name, player)
   return player
 }
+function isHome() {
+  return !!homeConfig(view.spec)
+}
+function archive(embed = true, stripBusiness = false) {
+  const source = embed ? currentSource() : undefined
+  return isHome()
+    ? shareHome(current(), skinInView(), source)
+    : saveHabitat(current(), skinInView(), { worldIR: source, stripBusiness })
+}
 let playerBytes: { delta: number; bytes: number; splat: boolean; separate: boolean } | undefined,
   estimateRevision = 0
 async function estimateExport() {
@@ -956,9 +981,9 @@ async function estimateExport() {
     return
   }
   try {
-    const asset = activeFile()
-    const pilot = view.spec.character.actor === 'anime-code'
-    const splat = view.spec.character.actor === 'splat-gnm'
+    const asset = isHome() ? undefined : activeFile()
+    const pilot = isHome() || view.spec.character.actor === 'anime-code'
+    const splat = !isHome() && view.spec.character.actor === 'splat-gnm'
     // Optional sheets and geometry add bytes without replacing a stock file.
     const delta = pilot ? pilotResourceBytes(await templateHtml()) : (asset?.sizeDelta ?? 0)
     const separate = pilot || splat || !!asset?.remote
@@ -975,11 +1000,9 @@ async function estimateExport() {
       asset?.id === 'vrm' && !asset.remote
         ? stockVrmBytes((await readWorldResource(asset.resource)).length)
         : 0
-    if (ticket !== estimateRevision || asset !== activeFile() || !inspector.open()) return
-    const size = estimateHabitatBytes(
-      bytes + stock,
-      saveHabitat(s, skinInView(), { worldIR: currentSource() }),
-    )
+    if (ticket !== estimateRevision || (!isHome() && asset !== activeFile()) || !inspector.open())
+      return
+    const size = estimateHabitatBytes(bytes + stock, archive())
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
     output.title = size.toLocaleString('en-US') + ' B'
@@ -989,6 +1012,25 @@ async function estimateExport() {
 }
 function shareSettings() {
   const source = !!sourceForView()
+  if (isHome()) {
+    const save = button(
+      '下载离线 HTML',
+      async () => {
+        close()
+        await exportApp()
+      },
+      Download,
+      'primary',
+    )
+    save.id = 'share-download'
+    sheet(
+      '分享「' + view.spec.meta.title + '」',
+      el('p', '保留房间、卡带、已挂上的物件和规则' + (source ? '，附可编辑的 World IR 蓝图。' : '。')),
+      el('p', '使用内置赛璐璐形象。收藏记录、伴侣记忆、衣橱、个人绑定、外部模型和提案设置都留在本机。'),
+      save,
+    )
+    return
+  }
   const option = (id: string, label: string, hint: string) => {
     const row = el('label', undefined, 'share-option')
     const box = el('input')
@@ -1086,13 +1128,13 @@ async function exportApp(
   const s = current(),
     rev = s.revision,
     skin = skinInView(),
-    snapshot = saveHabitat(s, skin, { worldIR: embed ? currentSource() : undefined, stripBusiness })
+    snapshot = archive(embed, stripBusiness)
   const name = view.spec.meta.title.replace(/[\\/:*?"<>|]/g, '_')
   const target = btn('export')
   if (target.hasAttribute('aria-busy')) return
   target.setAttribute('aria-busy', 'true')
   try {
-    const asset = activeFile()
+    const asset = isHome() ? undefined : activeFile()
     const template = await templateHtml(includeSplat)
     const runtime =
       publicImports && !asset?.remote
@@ -1116,7 +1158,7 @@ async function exportApp(
     if (
       current() !== s ||
       s.revision !== rev ||
-      asset !== activeFile() ||
+      (!isHome() && asset !== activeFile()) ||
       skin !== skinInView() ||
       s.status !== 'idle'
     )
@@ -1366,7 +1408,8 @@ function bind() {
   on('export', shareSettings)
   on('pack', exportApp)
   document.addEventListener('keydown', (e) => {
-    if (byId<HTMLDialogElement>('sheet').open) return
+    if (document.querySelector('dialog[open]')) return
+    if (e.key === 'Escape' && !e.isComposing && home.composing) return btn('home-cancel').click()
     if (e.key === 'Escape' && parts.active()) return parts.exit()
     if (e.key === 'Escape' && future) leavePortals()
     if (e.key === 'Escape' && inspector.open()) btn('hide').click()
@@ -1384,7 +1427,10 @@ async function openLibrary() {
     const initialAsset = embedded
       ? actorFiles.get(current())?.get(readHabitat(current().current).spec.character.actor ?? 'lin')
       : undefined
-    const name = await libraryDatabase(embedded?.textContent ?? undefined, initialAsset)
+    const config = homeConfig(readHabitat(current().current).spec)
+    let name = await libraryDatabase(embedded?.textContent ?? undefined, initialAsset)
+    if (embedded) home.scope(name)
+    if (config) name += '-home-' + config.userAvatar.id + '-' + config.aiCompanion.id
     const { CompanionStore } = await import('./companion-store')
     return new CompanionStore(name)
   })
@@ -1403,7 +1449,8 @@ async function openLibrary() {
     if (setActor(current(), actor)) world().session = current().fork()
     library.bind(source, key)
     rememberFile(current(), source)
-    if (remote && !embedded && navigator.onLine) return key
+    if (remote && !embedded && navigator.onLine && !homeConfig(readHabitat(current().current).spec))
+      return key
   } catch (error) {
     library.warning = '未能恢复上次的伴侣。' + message(error)
   }
@@ -1418,6 +1465,7 @@ async function start() {
         ['#island-beacon', island],
         ['#project-island', projectIsland],
         ['#living-mechanics', workshop],
+        ['#co-built-home', homeWorld],
       ]).get(location.hash)
   if (!embedded && preset) {
     // Same editable island and laws, in a separate example with no initial blockers.
@@ -1428,10 +1476,22 @@ async function start() {
       input.world.camera = 'cinema'
       for (const task of input.domain.tasks) delete task.risk
     }
-    const { ir, spec } = await assembleAssets(input)
-    const opened = openHabitat(spec)
+    let restored: ReturnType<typeof openHabitat> | undefined
+    if (input.world.id === homeWorld.world.id) {
+      try {
+        restored = reopenHome()
+      } catch (e) {
+        feedback('未能读取上次的房间。' + message(e), true)
+      }
+    }
+    const opened = restored ?? openHabitat((await assembleAssets(input)).spec)
     domain = worlds.length
-    worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
+    worlds.push({
+      ...opened,
+      worldIR: opened.worldIR ?? input,
+      firstSkin: opened.skin,
+      defaultSkin: opened.skin,
+    })
   }
   const payload = document.getElementById('forma-splat-companion')?.textContent
   const remote = document.getElementById('forma-remote-companion')?.textContent
@@ -1557,6 +1617,7 @@ async function start() {
           domain,
           integrity,
           status: s.status,
+          home: home.diagnostics(),
           revision: s.revision,
           shown: view.spec,
           spec: live.spec,
@@ -1595,6 +1656,7 @@ async function start() {
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
       choosing?.abort()
+      home.dispose()
       tour.interrupt()
       widgetPanel.clear()
       stage?.dispose()

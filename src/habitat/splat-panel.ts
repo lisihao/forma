@@ -38,7 +38,9 @@ export function splatPanel(
     if (current && asset?.file) {
       const details = [asset.file.name, current.count.toLocaleString('zh-CN') + ' 点']
       if (current.rig?.bones.length) details.push(current.rig.bones.length + ' 个骨骼分区')
-      if (!asset.remote) details.push('离线文件约增加 ' + (asset.sizeDelta / 1e6).toFixed(2) + ' MB')
+      if (document.body.hasAttribute('data-home')) details.push('分享房间不含本机模型')
+      else if (!asset.remote)
+        details.push('离线文件约增加 ' + (asset.sizeDelta / 1e6).toFixed(2) + ' MB')
       note.append(details.join('，') + '。')
     } else {
       note.append(

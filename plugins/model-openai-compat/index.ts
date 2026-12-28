@@ -110,6 +110,7 @@ const plugin: FormaPlugin = {
         }
         const envelope = record(data),
           usage = record(envelope.usage)
+        if (!signal.aborted && typeof envelope.model === 'string') context.servedModel?.(envelope.model)
         const input = usage.prompt_tokens,
           output = usage.completion_tokens
         if (

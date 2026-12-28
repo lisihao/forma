@@ -9,6 +9,14 @@ import { parseWorldIR, type WorldIR } from './ir'
 export function liveWorldIR(source: WorldIR, spec: HabitatSpec, skin: string) {
   const ir = structuredClone(source)
   liveAssets(ir, spec)
+  // Source follows the same revision as the mounted objects, including undo.
+  // Only direct comparisons belong to the World IR v1 grammar.
+  ir.laws = spec.envBindings.flatMap((binding) => {
+    const original = source.laws.find((law) => law.id === binding.id && law.when === binding.when)
+    if (original) return [{ ...original, ...binding }]
+    const comparison = comparisonFields(binding.when)
+    return comparison ? [{ ...binding, ...comparison }] : []
+  })
   ir.world.title = spec.meta.title
   ir.world.skin = skin === 'modern-studio' ? 'modern-atelier' : skin
   ir.world.camera = spec.meta.camera ?? ir.world.camera

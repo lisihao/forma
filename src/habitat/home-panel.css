@@ -1,0 +1,275 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom Forma · signature: the empty hook and its lamp in the live room · v2.0.0 */
+/* Critique: keep the proposed object visible above the approval and let the room carry the light. */
+body:not([data-home])
+  :is(#home-time, #home-shots, #home-styles, #home-play, #home-build, #home-compose, #home-voice),
+body[data-home] :is(.modes, #jump, #shape-open, .room-tools, #tour, #toggle-view, #law, #compare),
+body[data-home] #normal .voice p:not(#home-voice),
+body[data-home] footer:has(#home-compose:not([hidden])) #normal {
+  display: none;
+}
+#home-time,
+#home-shots,
+#home-styles {
+  display: flex;
+  align-items: center;
+  border-radius: var(--round);
+  padding: 4px;
+  gap: 2px;
+}
+#home-time {
+  background: var(--pale);
+}
+#home-shots,
+#home-styles {
+  position: absolute;
+  background: var(--flag);
+  top: 20px;
+}
+#home-shots {
+  left: 50%;
+  transform: translateX(-50%);
+}
+#home-styles {
+  right: var(--pad);
+}
+body[data-home] #room:not([data-fitting]) #world-open {
+  background: var(--flag);
+  color: var(--ink);
+  min-height: 42px;
+}
+#home-time button,
+#home-shots button,
+#home-styles button {
+  min-height: 36px;
+  padding-inline: 12px;
+  font-size: var(--small);
+  gap: 8px;
+  border-radius: 6px;
+  transition: transform var(--trans);
+}
+#home-time button[aria-pressed='true'] {
+  background: var(--paper);
+  font-weight: 630;
+}
+#home-shots button[aria-pressed='true'],
+#home-styles button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--light);
+}
+#home-voice strong {
+  margin-right: 16px;
+}
+#home-play {
+  max-width: min(300px, 29vw);
+}
+#home-play span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#home-compose {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.home-intent {
+  flex: 1;
+  min-width: 0;
+  max-width: 850px;
+}
+#home-input,
+.home-source,
+#home-diff {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#home-input label {
+  font-weight: 600;
+}
+#home-request {
+  flex: 1;
+  padding: 8px 12px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  min-height: 40px;
+}
+.home-source {
+  color: var(--muted);
+  font-size: var(--small);
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+#home-provider {
+  color: var(--ink);
+  font-size: var(--small);
+  min-height: 32px;
+  padding: 0 8px;
+}
+#home-diff {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  overflow-wrap: anywhere;
+}
+#home-diff strong {
+  grid-column: 1 / -1;
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+#home-diff code {
+  color: var(--muted);
+  font: 13px/1.5 var(--code);
+}
+body[data-home] #room[data-fitting] :is(#home-shots, #home-styles) {
+  display: none;
+}
+body[data-home]:has(#room[data-fitting]) #home-time {
+  visibility: hidden;
+}
+@media (max-width: 940px) {
+  body[data-home] > header {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  #home-time button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 720px) {
+  body[data-home] > header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  body[data-home] > header #audio {
+    display: none;
+  }
+  body[data-home] #home-time {
+    position: absolute;
+    z-index: 1;
+    top: 66px;
+    left: 12px;
+    padding: 2px;
+    background: var(--flag);
+  }
+  #home-time button {
+    min-height: 42px;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  #home-time svg {
+    width: 15px;
+  }
+  body[data-home] #room:not([data-fitting]) #world-open {
+    left: auto;
+    right: 12px;
+    top: 13px;
+    min-height: 46px;
+  }
+}
+@container room (max-width: 920px) {
+  #home-shots {
+    top: auto;
+    bottom: 16px;
+  }
+  body[data-home] #hint {
+    bottom: 76px;
+  }
+  #home-compose {
+    align-items: flex-end;
+  }
+  #home-diff {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #home-diff code {
+    font-size: 12px;
+  }
+}
+@container room (max-width: 720px) {
+  #home-styles {
+    top: 72px;
+    right: 12px;
+  }
+  #home-styles button,
+  #home-shots button {
+    padding-inline: 12px;
+    min-height: 42px;
+  }
+  body[data-home] #normal {
+    gap: 8px;
+    align-items: stretch;
+  }
+  body[data-home] .actions {
+    justify-content: space-between;
+  }
+  body[data-home] footer {
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  body[data-home] #numbers {
+    font-size: var(--tiny);
+    margin-top: 4px;
+    gap: 4px 16px;
+  }
+  #home-play {
+    max-width: 42%;
+  }
+  #home-compose {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .home-intent {
+    width: 100%;
+  }
+  #home-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  #home-request {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+  #home-diff {
+    gap: 2px;
+  }
+  #home-credit {
+    max-width: 100%;
+  }
+  #home-input #home-example {
+    min-height: 36px;
+    padding-inline: 8px;
+  }
+  .home-source {
+    margin-top: 4px;
+  }
+  body[data-home] #work:has(#inspector:not([hidden])) :is(#home-shots, #home-styles, #world-open) {
+    display: none;
+  }
+}
+@container room (max-width: 360px) {
+  #home-shots button {
+    padding-inline: 8px;
+  }
+  #home-time svg {
+    display: none;
+  }
+}
+@media (max-height: 570px) {
+  body[data-home] footer {
+    max-height: 47dvh;
+    overflow-y: auto;
+  }
+  body[data-home]:has(#home-compose:not([hidden])) #home-shots {
+    display: none;
+  }
+}
+
+:is(#home-time, #home-shots, #home-styles) button:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: 1px;
+}
+:is(#home-time, #home-shots, #home-styles) button:active:not(:disabled) {
+  transform: translateY(1px);
+}

@@ -114,7 +114,11 @@ export const habitatSchema = z
       .max(12),
     character: characterSpecSchema
       .pick({ name: true, role: true, greeting: true, lines: true })
-      .extend({ actor: actor.optional(), appearance: appearanceSchema.optional() }),
+      .extend({
+        actor: actor.optional(),
+        appearance: appearanceSchema.optional(),
+        pose: characterSpecSchema.shape.pose.optional(),
+      }),
     widgets: z.array(widget).optional(),
     ecs: interactionSnapshot.optional(),
     physics: physicsOptions.optional(),
@@ -429,11 +433,11 @@ export function compileHabitat(input: unknown): SceneScript {
           modelKey: '/guide/lin.fgm',
           // Keep the same floor mark across costume changes. Front-opening
           // machinery is served from the aisle; tea from behind the counter.
-          pose: spec.board
+          pose: character.pose ?? (spec.board
             ? { x: desk.x - 0.68, z: desk.z - 0.57, yaw: 2.93 }
             : spec.widgets?.some(hasMechanism)
               ? { x: desk.x - 1.15, z: desk.z + 0.42, yaw: 2.07 }
-              : { x: 1.37, z: 1.45, yaw: 2.73 },
+              : { x: 1.37, z: 1.45, yaw: 2.73 }),
           canWalk: false,
         },
       ],

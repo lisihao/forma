@@ -41,13 +41,9 @@ jobs:
 
       - name: Verify shipped plugins and pre-forged geometry without a native modeler
         run: |
-          node tools/habitat.mjs check-plugin plugins/importer-screenshot
-          node tools/habitat.mjs check-plugin plugins/actor-vrm
-          node tools/habitat.mjs check-plugin plugins/actor-anime-code
-          node tools/habitat.mjs check-plugin plugins/actor-turntable
-          node tools/habitat.mjs check-plugin plugins/actor-splat-gnm
-          node tools/habitat.mjs check-plugin plugins/material-matsynth
-          node tools/habitat.mjs check-plugin plugins/forge-sculta
+          for manifest in plugins/*/plugin.json; do
+            node tools/habitat.mjs check-plugin "${manifest%/*}"
+          done
           node tools/sculta-examples.mjs --check
 
       - name: TypeScript unit tests with Chrome

@@ -86,7 +86,7 @@ export function companionShelf(actions: LibraryActions) {
           (state === 'memory'
             ? '未能保存，仅本次会话可用。'
             : library.items.size
-              ? '保存在此浏览器。分享仅包含当前伴侣。'
+              ? '保存在此浏览器。导出前可查看分享范围。'
               : plugins.actors.get('splat-gnm')
                 ? '可多选 SPZ 和 VRM，骨骼用同名 .splat-rig.json。'
                 : '可多选本机 VRM，保存在此浏览器。')

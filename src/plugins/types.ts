@@ -124,6 +124,8 @@ export type OutdoorSettings = {
   lightning: boolean
 }
 export type WorldInstance = Disposable & {
+  /** Consume a detached revision on edits. Animation samples still flow through update. */
+  sync?(view: HabitatView): void
   /** A finite effect or explicit user motion may request the next host paint. */
   advance?(now: number, camera: THREE.PerspectiveCamera, walking: boolean): boolean
   outdoor?(settings?: Partial<OutdoorSettings>): OutdoorSettings
@@ -277,6 +279,8 @@ export type ModelContext = {
   output?: Readonly<{ instruction: string; maxTokens: number }>
   device?: (prompt: string, signal: AbortSignal) => Promise<unknown>
   usage?: (value: { input: number; output: number }) => void
+  /** Name returned by a provider, which may differ from the requested alias. */
+  servedModel?: (name: string) => void
   settings?: Readonly<Record<string, string>>
 }
 export type ModelExtension = Extension & {

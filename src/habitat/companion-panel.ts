@@ -384,15 +384,17 @@ export function companionPanel(
       panel.append(file, load)
       if (asset) panel.append(button('恢复内置形象', () => useActor(id, null)))
     }
-    status.textContent = asset?.remote
-      ? staticGlb
-        ? '静态 GLB 仅供展示，不支持骨骼动作和抓握。'
-        : '只在本次会话中保留下载的 VRM。'
-      : source
-        ? fileName
-          ? '导出将包含 ' + fileName
-          : '文件仅在本机读取，分享前请确认使用权。'
-        : '拖动环视，双指或滚轮缩放。改动可撤销。'
+    status.textContent = document.body.hasAttribute('data-home')
+      ? '外观和本机模型仅供自己使用。分享房间使用内置赛璐璐形象。'
+      : asset?.remote
+        ? staticGlb
+          ? '静态 GLB 仅供展示，不支持骨骼动作和抓握。'
+          : '只在本次会话中保留下载的 VRM。'
+        : source
+          ? fileName
+            ? '导出将包含 ' + fileName
+            : '文件仅在本机读取，分享前请确认使用权。'
+          : '拖动环视，双指或滚轮缩放。改动可撤销。'
     panel.append(status)
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true })
   }

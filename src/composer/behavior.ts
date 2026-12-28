@@ -35,7 +35,7 @@ export const businessMetrics = ['spent', 'surplus', 'over', 'pending', 'complete
 
 export function comparisonFields(when: string) {
   const match = /^([a-zA-Z]\w*)\s*(>=|<=|==|>|<)\s*(-?(?:\d+(?:\.\d*)?|\.\d+))$/.exec(when.trim())
-  if (match) return { metric: match[1], op: match[2], threshold: Number(match[3]) }
+  if (match) return { metric: match[1], op: match[2] as Comparison['op'], threshold: Number(match[3]) }
 }
 
 // This comparison is independent of the host expression compiler.

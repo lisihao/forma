@@ -1,0 +1,283 @@
+/* Hallmark · shape: app screen · genre: playful · theme: custom Forma · signature: the companion’s handheld light picks a lane · v2.0.0 */
+/* Critique: keep every lane readable over water and leave the moon and boat visible above the controls. */
+:root {
+  --ferry-ink: #fff5df;
+  --ferry-night: #101d32;
+  --ferry-gold: #edca8d;
+  --ferry-focus: #ffe3a4;
+  --ferry-line: #d5d4c274;
+  --ferry-glass: #172b39a8;
+  --ferry-mist: #e5deca;
+  --ferry-score: #ffe4a4;
+  --ferry-label: #f2e6d0;
+  --ferry-tag: #152b39b8;
+  --ferry-edge: #e9dbc780;
+  --ferry-water: #152d3dd9;
+  --ferry-sun: #ffe0a1;
+  --ferry-hint: #f4e6ca;
+  --ferry-guide: #f4d396;
+  --ferry-veil: rgba(8, 20, 32, 0.46);
+  --ferry-sheet: #172d3bef;
+  --ferry-rim: #d3bf9980;
+  --ferry-text: #e0e0d4;
+  --ferry-on-gold: #263543;
+  --ferry-hover: #ffe1a9;
+  --ferry-over: #314757;
+  --ferry-cream: #fff0c8;
+}
+.ferry-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--ferry-night);
+  color: var(--ferry-ink);
+  overflow: hidden;
+  border-radius: 0;
+  box-shadow: none;
+  font: inherit;
+}
+.ferry-dialog::backdrop {
+  background: var(--ferry-night);
+}
+.ferry-dialog .ferry-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ferry-dialog .ferry-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.ferry-dialog .ferry-header {
+  position: absolute;
+  top: max(28px, env(safe-area-inset-top));
+  left: clamp(22px, 5vw, 72px);
+  right: clamp(22px, 5vw, 72px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  z-index: 3;
+  pointer-events: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.ferry-dialog .ferry-header h1,
+.ferry-dialog .ferry-card h2 {
+  text-wrap: balance;
+}
+.ferry-dialog .ferry-header h1 {
+  font-size: clamp(27px, 3vw, 42px);
+  font-weight: 500;
+  letter-spacing: 0;
+  margin: 4px 0 0;
+}
+
+.ferry-dialog button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+}
+.ferry-dialog button:focus-visible {
+  outline: 3px solid var(--ferry-focus);
+  outline-offset: 4px;
+}
+.ferry-dialog .ferry-close {
+  pointer-events: auto;
+  border: 1px solid var(--ferry-line);
+  background: var(--ferry-glass);
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 28px !important;
+  line-height: 1;
+}
+.ferry-dialog .ferry-status {
+  position: absolute;
+  right: clamp(22px, 5vw, 72px);
+  top: calc(max(28px, env(safe-area-inset-top)) + 68px);
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--ferry-mist);
+}
+.ferry-dialog .ferry-status strong {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ferry-score);
+}
+.ferry-dialog .ferry-identity {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ferry-label);
+}
+.ferry-dialog .ferry-identity span {
+  background: var(--ferry-tag);
+  border-radius: 20px;
+  padding: 4px 12px;
+}
+.ferry-dialog .ferry-lanes {
+  position: absolute;
+  bottom: max(120px, calc(env(safe-area-inset-bottom) + 108px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 40px));
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.ferry-dialog .ferry-lanes button {
+  min-height: 58px;
+  border: 1px solid var(--ferry-edge);
+  background: var(--ferry-water);
+  border-radius: 12px;
+  font-size: 16px;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.ferry-dialog .ferry-lanes button.is-guided {
+  background: var(--ferry-gold);
+  color: var(--ferry-night);
+  border-color: var(--ferry-sun);
+}
+.ferry-dialog .ferry-lanes button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ferry-dialog .ferry-lanes kbd {
+  font: inherit;
+  font-size: 11px;
+  margin-left: 4px;
+  opacity: 0.7;
+}
+.ferry-dialog .ferry-bottom {
+  position: absolute;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  left: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.ferry-dialog .ferry-bottom p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ferry-hint);
+  min-height: 18px;
+}
+.ferry-dialog .ferry-guide {
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--ferry-guide) !important;
+  font-size: 13px !important;
+  min-height: 36px;
+}
+.ferry-dialog .ferry-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ferry-veil);
+  padding: 24px;
+}
+.ferry-dialog .ferry-overlay[hidden] {
+  display: none;
+}
+.ferry-dialog .ferry-card {
+  width: min(390px, 100%);
+  box-sizing: border-box;
+  text-align: center;
+  padding: 40px 32px;
+  background: var(--ferry-sheet);
+  border: 1px solid var(--ferry-rim);
+  border-radius: 18px;
+}
+.ferry-dialog .ferry-card h2 {
+  font-size: clamp(26px, 5vw, 34px);
+  font-weight: 500;
+  line-height: 1.25;
+  margin: 16px 0;
+}
+.ferry-dialog .ferry-card p {
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ferry-text);
+  margin: 0 auto 24px;
+}
+.ferry-dialog .ferry-primary {
+  background: var(--ferry-gold);
+  border: 0;
+  border-radius: 30px;
+  color: var(--ferry-on-gold) !important;
+  padding: 12px 32px;
+  min-height: 48px;
+  font-weight: 600 !important;
+}
+.ferry-dialog .ferry-primary:hover {
+  background: var(--ferry-hover);
+}
+@media (max-height: 600px) {
+  .ferry-dialog .ferry-identity {
+    top: 57%;
+  }
+  .ferry-dialog .ferry-lanes {
+    bottom: 85px;
+  }
+  .ferry-dialog .ferry-bottom {
+    bottom: 8px;
+  }
+  .ferry-dialog .ferry-card {
+    padding: 24px 28px;
+  }
+  .ferry-dialog .ferry-card p {
+    margin-bottom: 16px;
+  }
+}
+
+.ferry-dialog [hidden] {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ferry-dialog *,
+  .ferry-dialog *::before,
+  .ferry-dialog *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (hover: hover) {
+  .ferry-dialog .ferry-lanes button:not(:disabled):not(.is-guided):hover {
+    background: var(--ferry-over);
+  }
+  .ferry-dialog .ferry-close:hover {
+    background: var(--ferry-over);
+  }
+  .ferry-dialog .ferry-guide:hover {
+    background: transparent;
+    color: var(--ferry-cream) !important;
+  }
+}

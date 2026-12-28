@@ -12,6 +12,8 @@ import anime from './actor-anime-code'
 import turntable from './actor-turntable'
 import splat from './actor-splat-gnm'
 import physicsDynamics from './physics-dynamics'
+import coBuiltHome from './world-co-built-home'
+import keepsake from './widget-keepsake'
 
 // A plain offline player can omit the Spark runtime altogether.
 declare const __FORMA_SPLAT_PLAYER__: boolean
@@ -29,4 +31,6 @@ export default [
   turntable,
   ...(typeof __FORMA_SPLAT_PLAYER__ === 'undefined' || __FORMA_SPLAT_PLAYER__ ? [splat] : []),
   physicsDynamics,
+  coBuiltHome,
+  keepsake,
 ]

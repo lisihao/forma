@@ -78,6 +78,8 @@ export function remotePanel(
       signal.addEventListener('abort', () => empty.remove(), { once: true })
     }
   } else info.textContent = '仅加载有权使用的公开资产。导出只保留链接。'
+  if (document.body.hasAttribute('data-home'))
+    info.textContent = '仅加载有权使用的公开资产。分享房间不含个人模型和远程链接。'
   const list = el('div')
   list.id = 'remote-results'
   const updateRig = () => {

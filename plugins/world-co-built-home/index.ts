@@ -1,0 +1,31 @@
+import type { FormaPlugin } from '../../src/plugins/types'
+import { homeSchema, type HomeConfig } from './config'
+import { mountConsole } from './console'
+import { mountHomeRoom } from './room'
+import manifest from './plugin.json'
+
+const plugin: FormaPlugin = {
+  ...manifest,
+  apiVersion: 1,
+  register(host) {
+    host.worlds.register({
+      id: 'co-built-home',
+      title: '窗畔书房',
+      scale: 'room',
+      exposure: 1,
+      reflection: 0.34,
+      resources: ['/plugins/world-co-built-home/lagoon.webp'],
+      mount: mountHomeRoom,
+    })
+    host.widgets.register<HomeConfig>({
+      id: 'home-console',
+      title: '游戏机',
+      hint: '点电视或手柄，一起去渡口',
+      schema: homeSchema,
+      bindings: { night: (config) => Number(config.time === 'night') },
+      bindingDomains: { night: [0, 1] },
+      mount: mountConsole,
+    })
+  },
+}
+export default plugin
