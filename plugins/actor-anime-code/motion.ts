@@ -52,7 +52,7 @@ function step(root: THREE.Group, shoulder: THREE.Vector3, grip: ActorGrip) {
     if (grip.anchorId === 'door') {
       // Stand to the hinge side of the handle, with the elbow below it.
       const along = new V(1, 0, 0).applyQuaternion(grip.rotation)
-      offset.addScaledVector(along, -0.19 * contact)
+      offset.addScaledVector(along, -0.21 * contact)
     } else if (grip.kind === 'carry') {
       // Keep the right elbow clear of the forelocks and tuck the free arm below.
       offset.x -= 0.09 * contact
@@ -71,10 +71,16 @@ function step(root: THREE.Group, shoulder: THREE.Vector3, grip: ActorGrip) {
   } else if (grip.stance === 'rear') {
     // As the spout turns toward the cup, follow the lifted kettle with
     // a lateral step. Keep the elbow outside the rib cage through the pour.
-    offset.x = THREE.MathUtils.lerp(offset.x, grip.position.x - base.x + 0.22, serving * contact)
+    const small = grip.anchorId === 'loop'
+    if (small) offset.z -= 0.03 * contact * (1 - serving)
+    offset.x = THREE.MathUtils.lerp(
+      offset.x,
+      grip.position.x - base.x + (small ? 0.25 : 0.22),
+      serving * contact,
+    )
     offset.z = THREE.MathUtils.lerp(
       offset.z,
-      Math.min(offset.z, grip.position.z - base.z - 0.415),
+      Math.min(offset.z, grip.position.z - base.z - (small ? 0.425 : 0.415)),
       serving * contact,
     )
   }
@@ -219,7 +225,11 @@ export function choreography(
           ? 0.15
           : grip.anchorId === 'pull'
             ? 0.073
-            : THREE.MathUtils.clamp(1.115 - grip.position.y, 0, 0.17)) * weight
+            : THREE.MathUtils.clamp(
+                1.115 - grip.position.y,
+                0,
+                grip.anchorId === 'loop' ? 0.18 : 0.17,
+              )) * weight
       stoop(root, drop)
       back.rotateX(lean * weight * 0.55)
       chest.rotateX(lean * weight * 0.45)
@@ -242,6 +252,12 @@ export function choreography(
       const front = grip.stance === 'front'
       const armWeight = front ? easeIn(grip.kind === 'carry' ? 0.5 : 0.56, 0.98, weight) : weight
       const position = grip.position.clone()
+      if (grip.stance === 'rear' && grip.anchorId === 'loop') {
+        // Swing the cuff outside the waist. Finish the lateral movement
+        // before contact so the thumb never sweeps through the handle.
+        const side = new V(-0.15, 0, 0).applyQuaternion(root.getWorldQuaternion(new Q()))
+        position.addScaledVector(side, Math.sin(Math.PI * weight) * (1 - easeIn(0.62, 0.84, weight)))
+      }
       if (front) {
         // Unfold the elbow over several frames, following the same path on
         // withdrawal. Clear the 18 mm rail before the thumb swings sideways.
@@ -249,7 +265,7 @@ export function choreography(
           1 - (grip.anchorId === 'door' ? easeIn(0.74, 0.94, weight) : easeIn(0.79, 0.965, weight))
         const side =
           grip.anchorId === 'door'
-            ? new V(-0.145, 0, -0.21)
+            ? new V(-0.2, 0, -0.21)
             : grip.kind === 'carry'
               ? new V(-0.21, 0, -0.25)
               : new V(-0.17, 0, -0.27)

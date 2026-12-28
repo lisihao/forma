@@ -376,13 +376,18 @@ async function act(p, name, button, when, offset) {
       const at = (name) => scene.getObjectByName(name).getWorldPosition(scene.position.clone())
       const wrist = at('hand_r')
       const knuckles = at('index_01_r').add(at('middle_01_r')).add(at('ring_01_r')).divideScalar(3)
-      const angle = (wrist.clone().sub(at('lowerarm_r')).angleTo(knuckles.sub(wrist)) * 180) / Math.PI
+      const forearm = wrist.clone().sub(at('lowerarm_r'))
+      const palm = knuckles.clone().sub(wrist)
+      const angle = (forearm.angleTo(palm) * 180) / Math.PI
       data.push({
         phase: g.phase,
         closure: g.closure,
         weight: g.weight,
         angle,
         reported: h.wristAngleDeg,
+        rootError: knuckles.distanceTo(knuckles.clone().fromArray(h.palmRoot)),
+        forearmMm: forearm.length() * 1000,
+        palmMm: palm.length() * 1000,
         slide: s.physics?.observation.joints.drawer_slide,
         errorMm: 1000 * Math.hypot(...g.position.map((v, i) => v - h.palm[i])),
       })
@@ -438,6 +443,10 @@ async function act(p, name, button, when, offset) {
   await p.waitForFunction(() => !window.recording, null, { polling: 100 })
   const rows = await p.evaluate(() => window.contacts)
   const held = rows.filter((row) => row.phase === 'grasp')
+  const span = (key) => {
+    const lengths = rows.map((r) => r[key])
+    return Math.max(...lengths) - Math.min(...lengths)
+  }
   const result = {
     frames: rows.length,
     held: held.length,
@@ -445,9 +454,12 @@ async function act(p, name, button, when, offset) {
     maxHeld: Math.max(...held.map((r) => r.angle)),
     closeWrist: close.angle,
     maxErrorMm: Math.max(...held.map((r) => r.errorMm)),
+    forearmSpanMm: span('forearmMm'),
+    palmSpanMm: span('palmMm'),
   }
+  assert.ok(result.forearmSpanMm < 0.1 && result.palmSpanMm < 0.1, name + ' bone stretch')
   if (name === 'tea-pour' || name === 'golden-pour') {
-    assert.ok(result.maxHeld < 34, 'pot wrist angle')
+    assert.ok(result.maxWrist <= 32 && result.maxHeld <= 24, 'pot wrist angle')
     const [x, y, z, w] = close.rotation
     result.tiltDeg = (Math.abs(Math.asin(2 * (x * y + z * w))) * 180) / Math.PI
     assert.ok(Math.abs(result.tiltDeg - 42) < 0.1, 'expected full pour')
@@ -455,7 +467,9 @@ async function act(p, name, button, when, offset) {
   console.log(name, result)
   result.close = close
   report.hand[name] = result
-  assert.ok(held.length > 3 && rows.every((r) => Math.abs(r.angle - r.reported) < 1e-4))
+  assert.ok(
+    held.length > 3 && rows.every((r) => r.rootError < 1e-6 && Math.abs(r.angle - r.reported) < 1e-4),
+  )
   assert.ok(result.maxWrist <= 48.01 && result.maxErrorMm < 5, name + ' wrist or palm')
   await waitForHabitat(p)
 }

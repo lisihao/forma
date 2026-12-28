@@ -3,7 +3,13 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { chromeWebGLArgs } from './chrome-webgl'
 
-const gpu = { skip: !process.env.FORMA_GPU_TEST, timeout: 120_000 }
+// SwiftShader rasterizes all 15 switches and the full-resolution shadow map
+// on CPU. Budget wall time for the suite's work, keeping the 20 s limit on
+// each transition and the same GL, viewport and idle assertions.
+const gpu = {
+  skip: !process.env.FORMA_GPU_TEST,
+  timeout: process.env.FORMA_CI_SWIFTSHADER === '1' ? 240_000 : 120_000,
+}
 
 type Snapshot = {
   workspace: unknown
