@@ -74,6 +74,8 @@ import { defaultCamera } from '../spatial/camera-profile'
 import { amountText } from './layout'
 import { mountHabitat, type HabitatStage } from './stage'
 import type { NavigationMode } from './navigation'
+import { parseViewpoint } from './viewpoint'
+import { outdoorControls, overlook } from './outdoor'
 import type { Snapshot } from '../ecs/transfer'
 import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
@@ -153,6 +155,16 @@ let stage: HabitatStage | undefined,
   sound = false
 let view: HabitatView, integrity: number | undefined
 const canvas = byId<HTMLCanvasElement>('scene')
+const outdoors = outdoorControls(
+  () => stage,
+  (id) => {
+    if (current().status !== 'idle' || future || !plugins.lenses.get(id)) return
+    editHabitat(current(), (d) => {
+      d.meta.camera = id
+    })
+    refresh()
+  },
+)
 const table = createTable(current, refresh)
 let serving: { label: HTMLElement; settled: string; pane?: number } | undefined
 function presentTransfer(animation: Snapshot, pane?: number) {
@@ -561,6 +573,11 @@ function renderView(adopted?: number) {
     table(view)
   }
   mechanics.render(view, space && !future && !parts.active())
+  outdoors.sync(
+    view.spec.meta.camera ?? defaultCamera,
+    inspector.open() && space,
+    current().status === 'idle' && !future,
+  )
 }
 let shownSession: StudioSession | undefined
 function refresh(adopted?: number) {
@@ -1051,6 +1068,7 @@ function drop(key: string, point?: boolean | [number, number]) {
 }
 const viewpoints = ['orbit', 'walk', 'bird'] as const
 function indicateViewpoint(value: NavigationMode) {
+  outdoors.mode(value)
   for (const id of viewpoints) btn(id).setAttribute('aria-pressed', String(id === value))
 }
 function bind() {
@@ -1125,7 +1143,14 @@ function bind() {
       stage?.setMode(id)
       canvas.focus({ preventScroll: true })
       if (id === 'walk') feedback('点地行走，拖动转向。也可用 WASD 或方向键。', false, 2400)
-      if (id === 'bird') feedback('点击桌子所在的区域，回到桌前。', false, 2300)
+      if (id === 'bird')
+        feedback(
+          stage?.outdoor()
+            ? 'WASD 移动，Q 降低，E 升高。拖动画面转向。'
+            : '点击桌子所在的区域，回到桌前。',
+          false,
+          2450,
+        )
     })
   on('home', () =>
     parts.active()
@@ -1194,13 +1219,25 @@ function bind() {
 }
 async function start() {
   // Resolve the linked world before mounting the room. A file always wins over its URL.
-  const preset = new Map<string, unknown>([
-    ['#island-beacon', island],
-    ['#project-island', projectIsland],
-    ['#living-mechanics', workshop],
-  ]).get(location.hash)
+  const shared = parseViewpoint(location.hash)
+  const meadow = shared || location.hash === '#golden-meadow'
+  const preset = meadow
+    ? structuredClone(projectIsland)
+    : new Map<string, unknown>([
+        ['#island-beacon', island],
+        ['#project-island', projectIsland],
+        ['#living-mechanics', workshop],
+      ]).get(location.hash)
   if (!embedded && preset) {
-    const { ir, spec } = await assembleAssets(parseWorldIR(preset))
+    // Same editable island and laws, in a separate example with no initial blockers.
+    const input = parseWorldIR(preset)
+    if (meadow) {
+      input.world.id = 'golden-meadow'
+      input.world.title = '黄金草坡'
+      input.world.camera = 'cinema'
+      for (const task of input.domain.tasks) delete task.risk
+    }
+    const { ir, spec } = await assembleAssets(input)
     const opened = openHabitat(spec)
     domain = worlds.length
     worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
@@ -1254,7 +1291,10 @@ async function start() {
     view.spec.widgets?.length === 1 && !view.spec.ledger.length && !view.spec.tasks.length
       ? view.spec.widgets[0]
       : undefined
-  if (stage.physics()) focusMechanics()
+  if (stage.outdoor() && (view.spec.meta.id === 'golden-meadow' || shared)) {
+    if (shared) stage.outdoor({ minutes: shared.sun })
+    if (!shared || !stage.restore(shared)) stage.restore(overlook)
+  } else if (stage.physics()) focusMechanics()
   else if (solo && plugins.widgets.get(solo.type)?.editor) stage.frameWidget(solo.id)
   else if (view.projects) stage.focusProject()
   else if (view.spec.ecs?.length) stage.orbit(0, 0.46, 2.1)

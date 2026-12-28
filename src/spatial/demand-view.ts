@@ -3,6 +3,7 @@ import type { Mount } from '../plugins/registry'
 import type { LensExtension, WorldFrame, WorldInstance } from '../plugins/types'
 import type { CameraPreset } from './camera-profile'
 import type { MeterState } from './light-meter'
+import { createRenderInspection, type RenderMode } from './render-inspection'
 import { createRoomLens } from './room-lens'
 import { createAssetRenderer } from './asset-view'
 import { daylightProbe } from './daylight'
@@ -53,6 +54,8 @@ export type FrameMetrics = {
   meterDraws: number
   sceneCalls: number
   sceneTriangles: number
+  /** The wireframe pass draws edges. Its only solid triangles are the resolve quad. */
+  sceneLines?: number
 }
 
 /** No perpetual loop. A transition may explicitly request its next paint.
@@ -63,6 +66,15 @@ export function demandView(
   onRender: () => void,
 ) {
   const renderer = createAssetRenderer(canvas)
+  const gl = renderer.getContext()
+  const details = gl.getExtension('WEBGL_debug_renderer_info')
+  // Software WebGL can expose the same shader limits as a discrete GPU.
+  // Pass only a budget hint to worlds, never driver or device identifiers.
+  const softwareRenderer =
+    !!details &&
+    /SwiftShader|llvmpipe|softpipe|software rasterizer|Microsoft Basic Render Driver/i.test(
+      gl.getParameter(details.UNMASKED_RENDERER_WEBGL),
+    )
   renderer.toneMapping = THREE.AgXToneMapping
   renderer.info.autoReset = false
   const scene = new THREE.Scene(),
@@ -74,6 +86,17 @@ export function demandView(
   let world: Mount<WorldInstance> | undefined
   let comparison: Comparison | undefined
   let inspection: THREE.Scene | undefined
+  let renderMode: RenderMode = 'final'
+  let inspector: ReturnType<typeof createRenderInspection> | undefined
+  function setRenderMode(value: RenderMode) {
+    if (value === renderMode) return
+    if (value === 'final') {
+      inspector?.dispose()
+      inspector = undefined
+    } else inspector ??= createRenderInspection(renderer)
+    renderMode = value
+    request()
+  }
   let deepFocus = false
   let secondary: typeof lens,
     activeLens = lens
@@ -93,6 +116,7 @@ export function demandView(
     while (recent.length && recent[0] <= now - 1000) recent.shift()
     return now - start < 1000 ? null : recent.length
   }
+  let sceneLines: number | undefined
   let calls = 0,
     triangles = 0,
     shadowDraws = 0,
@@ -165,12 +189,17 @@ export function demandView(
         renderer.setScissor(0, 0, w, h)
       }
     } else if (inspection) renderer.render(inspection, camera)
+    else if (renderMode !== 'final' && inspector) inspector.render(scene, camera, renderMode)
     else render(lens)
     calls = renderer.info.render.calls
     triangles = renderer.info.render.triangles
     if (full) {
       sceneCalls = calls - shadowDraws - meterDraws
       sceneTriangles = triangles - shadowTriangles - meterDraws
+      sceneLines =
+        renderMode === 'wireframe' && !comparison && !inspection
+          ? renderer.info.render.lines
+          : undefined
     }
     frames++
     recent.push(performance.now())
@@ -230,18 +259,23 @@ export function demandView(
       meterDraws,
       sceneCalls,
       sceneTriangles,
+      sceneLines,
     }
   }
   return {
     renderer,
+    softwareRenderer,
     scene,
     camera,
     setupEnvironment,
+    setRenderMode,
+    renderMode: () => renderMode,
     setWorld(next: Mount<WorldInstance> | undefined, landscape = false) {
+      setRenderMode('final')
       world = next
       deepFocus = landscape
-      lens?.deepFocus(deepFocus)
-      secondary?.deepFocus(deepFocus)
+      lens?.deepFocus(deepFocus, softwareRenderer)
+      secondary?.deepFocus(deepFocus, softwareRenderer)
     },
     setCamera(preset: CameraPreset, config?: LensExtension) {
       const a = lens?.meter.setCamera(preset, config)
@@ -255,7 +289,7 @@ export function demandView(
     compare(next?: Comparison) {
       if (next && !comparison && lens) {
         secondary = createRoomLens(renderer, camera, resolve)
-        secondary?.deepFocus(deepFocus)
+        secondary?.deepFocus(deepFocus, softwareRenderer)
         secondary?.meter.setCamera(lens.meter.camera, lens.meter.optics)
       } else if (!next) {
         secondary?.dispose()
@@ -265,7 +299,7 @@ export function demandView(
       request()
     },
     exposure: (index: number) => (index ? secondary : lens)?.meter.status(),
-    optical: () => !!lens && lens.meter.optics.mode !== 0,
+    optical: () => renderMode === 'final' && !!lens && lens.meter.optics.mode !== 0,
     lensBarrel: () => activeLens?.meter.optics.barrel ?? 0,
     atmosphere: lens ? (sun: number, mist: number) => activeLens?.atmosphere(sun, mist) : undefined,
     watchCasters,
@@ -276,6 +310,7 @@ export function demandView(
     dispose() {
       disposed = true
       cancelAnimationFrame(raf)
+      inspector?.dispose()
       probe?.dispose()
       secondary?.dispose()
       lens?.dispose()

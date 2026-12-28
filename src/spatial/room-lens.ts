@@ -26,7 +26,9 @@ export function createRoomLens(
   const meter = lightMeter(renderer, target.texture, wake)
   const mode = { value: 1 },
     gain = { value: 1 },
-    distortion = { value: 0.005 }
+    distortion = { value: 0.005 },
+    finish = { value: 0 },
+    exposureFactor = { value: 1 }
   const size = new THREE.Vector2()
   const frustum = new THREE.Vector2(),
     air = new THREE.Vector2()
@@ -38,6 +40,8 @@ export function createRoomLens(
       deepFocus: { value: false },
       gain,
       distortion,
+      finish,
+      exposureFactor,
       frustum: { value: frustum },
       air: { value: air },
       beauty: { value: target.texture },
@@ -59,6 +63,7 @@ export function createRoomLens(
       uniform sampler2D zBuffer;
       uniform vec2 size;
       uniform float distortion;
+      uniform float finish, exposureFactor;
       uniform bool deepFocus;
       uniform vec2 clip,frustum,air;
       ${realCameraShader}
@@ -101,7 +106,7 @@ export function createRoomLens(
         vec3 light=sampleColor.rgb;
         float depth=depthAt(uv);
         vec3 p=atEye(uv,depth);
-        if(depth<5.5){
+        if(depth<5.5 && (!deepFocus || cameraMode>0.)){
           // A warped pair of adjacent fragments can straddle the same
           // depth texel. Differentiate in source pixels, not in screen quads.
           vec2 ux=uv+vec2(1./size.x,0.);
@@ -111,7 +116,7 @@ export function createRoomLens(
           light*=proximity(uv,p,normalize(cross(vx,vy)));
         }
         float coc=.41*smoothstep(4.7,9.6,depth)+.59*smoothstep(7.2,15.7,depth);
-        if(!deepFocus && coc>.002){
+        if(finish<.5 && !deepFocus && coc>.002){
           float radius=coc*clamp(size.x*.0019,1.25,4.3);
           vec2 delta=vec2(radius,0.);
           vec3 sum=light;
@@ -131,6 +136,56 @@ export function createRoomLens(
           float cloud=1.-smoothstep(.05,1.,length((q+vec2(0.,.32))*vec2(1.1,2.4)));
           light=mix(light,vec3(.42,.47,.46),air.y*cloud*smoothstep(1.65,2.8,depth)*.66);
         }
+        if(finish>.5){
+          // Keep the landscape in focus. A blade crossing the front element
+          // softens only within arm's reach, proportionally to the sensor size.
+          if(deepFocus && depth<1.6 && finish<2.5){
+            float radius=(1.-smoothstep(.25,1.6,depth))*clamp(size.x*.0031,1.25,5.4);
+            vec2 turn=vec2(radius,0.);
+            vec3 gather=light;
+            for(int i=0;i<12;i++){
+              gather+=texture2D(beauty,uv+turn/size*sqrt((float(i)+.5)/12.)).rgb;
+              turn=mat2(-.73737,.67549,-.67549,-.73737)*turn;
+            }
+            light=gather/13.;
+          }
+          // Scatter is gathered in scene-linear light,
+          // before the renderer's existing AgX and output color-space resolve.
+          float level=clamp(log2(min(size.x,size.y)/720.),-.55,1.5);
+          vec3 halo=textureLod(scattered,uv,level+1.2).rgb;
+          halo+=textureLod(scattered,uv,level+3.2).rgb*.45;
+          float scatterAmount=finish<1.5 ? .075 : (finish<2.5 ? .055 : .025);
+          light=(light+halo*vec3(1.,.98,.94)*scatterAmount)*exposureFactor;
+          gl_FragColor=vec4(light,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          float y=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+
+          vec3 code=gl_FragColor.rgb;
+          vec3 contrast=code+(code-.43)*(.94-abs(code-.5)*1.62);
+          gl_FragColor.rgb=mix(code,contrast,finish<1.5 ? .47 : (finish<2.5 ? .32 : .13));
+          float cool=1.-smoothstep(.03,.38,y);
+          gl_FragColor.rgb+=vec3(-.003,.009,.015)*cool;
+          y=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+          // A soft chroma shoulder keeps sunlit straw and cyan fill distinct
+          // without pushing the most saturated pigments out of gamut.
+          vec3 rgb=max(gl_FragColor.rgb,vec3(0.));
+          float peak=max(rgb.r,max(rgb.g,rgb.b));
+          float range=peak-min(rgb.r,min(rgb.g,rgb.b));
+          float chroma=range/max(peak,.001);
+          // Preserve a little extra chroma in high-luminance sunlit straw.
+          float warmRim=smoothstep(.14,.46,(rgb.r-rgb.b)/max(peak,.001))*smoothstep(.42,.74,y);
+          float response=finish<1.5 ? (.225+.057*smoothstep(.27,.65,y)+.075*warmRim)*(1.-exp(-8.31*chroma)) :
+            (finish<2.5 ? .267*(1.-exp(-7.5*chroma)) : .91*chroma);
+          float scale=response*y/max(.0005,range-response*(peak-y));
+          gl_FragColor.rgb=mix(vec3(y),rgb,scale);
+          float vignette=finish<1.5 ? .055 : (finish<2.5 ? .04 : .018);
+          gl_FragColor.rgb*=1.-vignette*smoothstep(.15,1.,r2);
+          float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+          float grainAmount=finish<1.5 ? .004 : (finish<2.5 ? .008 : .0015);
+          gl_FragColor.rgb=clamp(gl_FragColor.rgb+grain*grainAmount,0.,1.);
+          return;
+        }
         if(cameraMode>0.){
           gl_FragColor=vec4(resolvePhone(uv,q,r2,light),1.);
           return;
@@ -142,12 +197,14 @@ export function createRoomLens(
     `,
   })
   const quad = new FullScreenQuad(material)
+  let compact = false
   return {
     atmosphere(sun: number, mist: number) {
       air.set(sun, mist)
     },
     meter,
-    deepFocus(value: boolean) {
+    deepFocus(value: boolean, software = false) {
+      compact = value && software
       material.uniforms.deepFocus.value = value
     },
     render(scene: THREE.Scene, now: number, full: boolean, pane?: Viewport, submit?: () => void) {
@@ -161,6 +218,10 @@ export function createRoomLens(
             Math.max(1, Math.round(pane.bufferHeight * ratio)),
           )
         } else renderer.getDrawingBufferSize(size)
+        // Bound the shaded pixels on a software rasterizer. The output and
+        // interaction coordinates continue to use the full-size canvas.
+        if (compact && size.x * size.y > 235000)
+          size.multiplyScalar(Math.sqrt(235000 / (size.x * size.y))).ceil()
         target.setSize(size.x, size.y)
         renderer.setRenderTarget(target)
         try {
@@ -184,6 +245,15 @@ export function createRoomLens(
       exposure.advance(now)
       mode.value = optics.mode
       distortion.value = optics.barrel
+      finish.value =
+        optics.finish === 'cinema'
+          ? 1
+          : optics.finish === 'film'
+            ? 2
+            : optics.finish === 'natural'
+              ? 3
+              : 0
+      exposureFactor.value = 2 ** (exposure.ev * 0.54)
       gain.value = renderer.toneMappingExposure * 2 ** exposure.ev
       quad.render(renderer)
       return { measured, scattered, moving: exposure.moving }

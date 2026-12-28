@@ -581,6 +581,7 @@ export function habitatSource(input: unknown, compact = false) {
     key +
     '": {\n' +
     Object.entries(value)
+      .filter(([, v]) => v !== undefined)
       .map(([k, v]) =>
         Array.isArray(v)
           ? block(k, v).replace(/^/gm, '  ')

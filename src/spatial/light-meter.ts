@@ -22,7 +22,11 @@ type Reading =
 export function resolveLens(id: string, lens?: LensExtension): LensExtension {
   const value =
     lens ?? builtinLensDefinitions.find((item) => item.id === id) ?? builtinLensDefinitions[0]
-  if (![0, 1, 2].includes(value.mode) || !Number.isFinite(value.barrel))
+  if (
+    ![0, 1, 2].includes(value.mode) ||
+    !Number.isFinite(value.barrel) ||
+    (value.finish !== undefined && !['cinema', 'film', 'natural'].includes(value.finish))
+  )
     throw Error(`Invalid lens optics: ${id}`)
   return { ...value }
 }
@@ -67,7 +71,10 @@ export function lightMeter(renderer: THREE.WebGLRenderer, beauty: THREE.Texture,
     const next = resolveLens(value, lens)
     if (
       reading.kind === 'disposed' ||
-      (value === preset && next.mode === optics.mode && next.barrel === optics.barrel)
+      (value === preset &&
+        next.mode === optics.mode &&
+        next.barrel === optics.barrel &&
+        next.finish === optics.finish)
     )
       return false
     if (reading.kind === 'scheduled') clearTimeout(reading.timer)

@@ -92,7 +92,9 @@ export type WidgetExtension<T = unknown> = Extension &
     rule?(config: T): Comparison | undefined
   }
 export type WorldContext = MountContext & {
+  softwareRenderer?: boolean
   view: HabitatView
+  error?(message: string): void
   atmosphere?(sun: number, mist: number): void
   furnish(options: { modern: boolean; lightmap?: string }): {
     group: THREE.Group
@@ -116,7 +118,16 @@ export type WorldFrame = {
   camera: THREE.PerspectiveCamera
   now: number
 }
+export type OutdoorSettings = {
+  minutes: number
+  breeze: boolean
+  lightning: boolean
+}
 export type WorldInstance = Disposable & {
+  /** A finite effect or explicit user motion may request the next host paint. */
+  advance?(now: number, camera: THREE.PerspectiveCamera, walking: boolean): boolean
+  outdoor?(settings?: Partial<OutdoorSettings>): OutdoorSettings
+  diagnostics?(): unknown
   update(
     frame: EnvironmentFrame,
     bound?: readonly (keyof EnvironmentFrame)[],
@@ -131,6 +142,8 @@ export type WorldInstance = Disposable & {
 type WalkBounds = [minX: number, maxX: number, minZ: number, maxZ: number]
 export type WorldNavigation = {
   bird: { eye: [number, number, number]; target: [number, number, number] }
+  walk?: WorldNavigation['bird']
+  groundHeight?(x: number, z: number): number
   bounds: WalkBounds
   paths?: WalkBounds[]
 }
@@ -187,7 +200,11 @@ export type ActorExtension = Extension &
     }
     mount(ctx: ActorContext): ActorInstance
   }
-export type LensExtension = Extension & { mode: 0 | 1 | 2; barrel: number }
+export type LensExtension = Extension & {
+  mode: 0 | 1 | 2
+  barrel: number
+  finish?: 'cinema' | 'film' | 'natural'
+}
 export type ImportInput = { text: string; name?: string; mime?: string; bytes?: Uint8Array }
 export type ImportReviewContext<T> = {
   root: HTMLElement

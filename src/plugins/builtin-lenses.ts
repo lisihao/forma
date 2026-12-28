@@ -4,7 +4,9 @@ import type { FormaPlugin, LensExtension } from './types'
 export const builtinLensDefinitions: LensExtension[] = [
   { id: 'clean', title: '标准 3D', mode: 0, barrel: 0.005 },
   { id: 'handheld-real', title: '实拍镜头', mode: 1, barrel: 0.005 },
-  { id: 'cinema', title: '电影镜头', mode: 2, barrel: 0.005 },
+  { id: 'cinema', title: '电影镜头', mode: 2, barrel: 0.002, finish: 'cinema' },
+  { id: 'film', title: '胶片镜头', mode: 2, barrel: 0.002, finish: 'film' },
+  { id: 'natural', title: '自然镜头', mode: 2, barrel: 0, finish: 'natural' },
 ]
 
 export const builtinLenses: FormaPlugin[] = builtinLensDefinitions.map((lens) => ({
