@@ -12,7 +12,7 @@ test('registered lens parameters reach the optical resolve and disable falls bac
   for (const plugin of builtinLenses) assert.equal(registry.install(plugin), true)
   assert.deepEqual(
     registry.lenses.list().map((lens) => lens.id),
-    ['clean', 'handheld-real', 'cinema'],
+    ['clean', 'handheld-real', 'cinema', 'film', 'natural'],
   )
   const custom: LensExtension = { id: 'test-optic', title: 'Test', mode: 2, barrel: 0.08 }
   assert.equal(

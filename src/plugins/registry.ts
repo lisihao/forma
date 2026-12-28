@@ -34,6 +34,7 @@ const contracts = {
   lenses: common.extend({
     mode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     barrel: z.number().min(-0.25).max(0.25),
+    finish: z.enum(['cinema', 'film', 'natural']).optional(),
   }),
   actors: mountable
     .extend({
@@ -51,6 +52,8 @@ const contracts = {
     navigation: z
       .strictObject({
         bird: z.strictObject({ eye: point, target: point }),
+        walk: z.strictObject({ eye: point, target: point }).optional(),
+        groundHeight: callable.optional(),
         bounds: walkBounds,
         paths: z.array(walkBounds).max(32).optional(),
       })

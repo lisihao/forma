@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { desk } from '../spatial/desk'
 import type { WorldNavigation } from '../plugins/types'
+import type { Viewpoint } from './viewpoint'
 
 export type NavigationMode = 'orbit' | 'walk' | 'bird'
 type Pose = { position: THREE.Vector3; quaternion: THREE.Quaternion; zoom: number; fov: number }
@@ -30,6 +31,8 @@ export function createNavigation(
   let yaw = 0,
     pitch = 0
   const velocity = new THREE.Vector3()
+  const acceleration = new THREE.Vector3()
+  const input = new THREE.Vector3()
   const keys = new Set<string>()
   const controller = new AbortController()
   const capture = (): Pose => ({
@@ -54,6 +57,16 @@ export function createNavigation(
   function turn() {
     camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'))
     camera.updateMatrixWorld()
+  }
+  function height(x: number, z: number) {
+    const y = config?.groundHeight?.(x, z) ?? 0
+    return Number.isFinite(y) ? y : 0
+  }
+  function dronePosition(x: number, y: number, z: number) {
+    if (!config?.groundHeight) return new THREE.Vector3(x, y, z)
+    const px = THREE.MathUtils.clamp(x, -50, 50)
+    const pz = THREE.MathUtils.clamp(z, -60, 50)
+    return new THREE.Vector3(px, THREE.MathUtils.clamp(y, Math.min(54, height(px, pz) + 0.2), 54), pz)
   }
   function allowed(x: number, z: number) {
     return (
@@ -126,6 +139,8 @@ export function createNavigation(
     route = []
     turning.set(0, 0)
     velocity.set(0, 0, 0)
+    acceleration.set(0, 0, 0)
+    input.set(0, 0, 0)
     keys.clear()
     last = undefined
     blocked = false
@@ -175,7 +190,7 @@ export function createNavigation(
       to = capture()
       apply(from)
     } else {
-      // Enter from the original desk-facing orbit pose, outside the table.
+      // Enter at the world's preferred walking viewpoint when supplied.
       orbitPose()
       const p = camera.position.clone()
       if (!allowed(p.x, p.z)) {
@@ -186,9 +201,11 @@ export function createNavigation(
           THREE.MathUtils.clamp(desk.z + 2, z0, z1),
         )
       }
-      p.y = 1.6
+      if (config?.walk) p.fromArray(config.walk.eye)
+      p.y = height(p.x, p.z) + 1.65
       camera.position.copy(p)
-      camera.lookAt(desk.x, desk.top + 0.36, desk.z)
+      if (config?.walk) camera.lookAt(new THREE.Vector3().fromArray(config.walk.target))
+      else camera.lookAt(desk.x, desk.top + 0.36, desk.z)
       camera.zoom = 1
       camera.fov = fieldOfView(next)
       to = capture()
@@ -215,6 +232,8 @@ export function createNavigation(
     )
   }
   const codes = new Set([
+    'KeyQ',
+    'KeyE',
     'KeyW',
     'KeyA',
     'KeyS',
@@ -228,7 +247,8 @@ export function createNavigation(
     'keydown',
     (e) => {
       if (
-        mode !== 'walk' ||
+        mode === 'orbit' ||
+        (mode === 'walk' && (e.code === 'KeyQ' || e.code === 'KeyE')) ||
         !codes.has(e.code) ||
         e.altKey ||
         e.ctrlKey ||
@@ -270,12 +290,18 @@ export function createNavigation(
     Number(keys.has('KeyW') || keys.has('ArrowUp')) !==
       Number(keys.has('KeyS') || keys.has('ArrowDown')) ||
     Number(keys.has('KeyD') || keys.has('ArrowRight')) !==
-      Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+      Number(keys.has('KeyA') || keys.has('ArrowLeft')) ||
+    (mode === 'bird' && keys.has('KeyQ') !== keys.has('KeyE')) ||
+    input.lengthSq() > 0
   function moving() {
     return (
       !!transition ||
       turning.lengthSq() > 0 ||
-      (mode === 'walk' && (route.length > 0 || velocity.lengthSq() > 0 || (directional() && !blocked)))
+      (mode !== 'orbit' &&
+        (route.length > 0 ||
+          velocity.lengthSq() > 0 ||
+          acceleration.lengthSq() > 0 ||
+          (directional() && !blocked)))
     )
   }
   function step(now: number) {
@@ -306,48 +332,96 @@ export function createNavigation(
       turn()
       blocked = false
     }
-    if (mode !== 'walk') return
+    if (mode === 'orbit') return
     const destination = route[0]
     const forward =
       Number(keys.has('KeyW') || keys.has('ArrowUp')) -
-      Number(keys.has('KeyS') || keys.has('ArrowDown'))
+      Number(keys.has('KeyS') || keys.has('ArrowDown')) +
+      input.z
     const side =
       Number(keys.has('KeyD') || keys.has('ArrowRight')) -
-      Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+      Number(keys.has('KeyA') || keys.has('ArrowLeft')) +
+      input.x
+    const lift = mode === 'bird' ? Number(keys.has('KeyE')) - Number(keys.has('KeyQ')) + input.y : 0
     const desired = new THREE.Vector3()
-    if (forward || side) {
+    if (forward || side || lift) {
       desired
-        .set(side, 0, -forward)
-        .normalize()
+        .set(side, lift, -forward)
+        .clampLength(0, 1)
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
-        .multiplyScalar(2.1)
+        .multiplyScalar(mode === 'bird' ? 5 : 2.1)
     } else if (destination) {
       desired.subVectors(destination, camera.position).setY(0)
       if (desired.length() < 0.035) {
         route.shift()
         velocity.set(0, 0, 0)
-      } else
-        desired.normalize().multiplyScalar(Math.min(2.1, camera.position.distanceTo(destination) * 3))
+        acceleration.set(0, 0, 0)
+      } else {
+        const distance = desired.length()
+        desired.normalize().multiplyScalar(Math.min(2.1, distance * 3))
+      }
     }
-    const response = reduced ? 1 : 1 - Math.exp(-dt * 9)
-    velocity.lerp(desired, response)
-    if (velocity.lengthSq() < 0.0001 && !desired.lengthSq()) velocity.set(0, 0, 0)
+    // Analytic critically damped spring for velocity, with acceleration as its derivative.
+    if (reduced) {
+      velocity.copy(desired)
+      acceleration.set(0, 0, 0)
+    } else {
+      const omega = 12
+      const decay = Math.exp(-omega * dt)
+      const offset = velocity.clone().sub(desired)
+      const c = acceleration.clone().addScaledVector(offset, omega)
+      velocity.copy(desired).add(offset.clone().addScaledVector(c, dt).multiplyScalar(decay))
+      acceleration.copy(acceleration.sub(c.multiplyScalar(omega * dt)).multiplyScalar(decay))
+    }
+    if (!desired.lengthSq() && velocity.lengthSq() < 1e-6 && acceleration.lengthSq() < 1e-5) {
+      velocity.set(0, 0, 0)
+      acceleration.set(0, 0, 0)
+    }
     if (velocity.lengthSq()) {
-      const changed = advance(velocity.x * dt, velocity.z * dt)
+      let changed: boolean
+      if (mode === 'bird') {
+        const next = camera.position.clone().addScaledVector(velocity, dt)
+        const constrained = dronePosition(next.x, next.y, next.z)
+        changed = !camera.position.equals(constrained)
+        camera.position.copy(constrained)
+      } else changed = advance(velocity.x * dt, velocity.z * dt)
       if (!changed) {
         velocity.set(0, 0, 0)
+        acceleration.set(0, 0, 0)
         route = []
         blocked = true
       }
+      if (mode === 'walk') camera.position.y = height(camera.position.x, camera.position.z) + 1.65
       camera.updateMatrixWorld()
     }
     if (!moving()) last = undefined
   }
   function ground(ray: THREE.Ray) {
-    const point = ray.intersectPlane(
-      new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
-      new THREE.Vector3(),
-    )
+    // Find the first crossing against the sampled height field, then refine it.
+    let point: THREE.Vector3 | null = null
+    if (config?.groundHeight) {
+      const sample = (t: number) => {
+        const p = ray.at(t, new THREE.Vector3())
+        return p.y - height(p.x, p.z)
+      }
+      let previous = sample(0)
+      for (let t = 0.25; t <= camera.far; t += 0.25) {
+        const current = sample(t)
+        if (previous >= 0 && current <= 0) {
+          let lo = t - 0.25,
+            hi = t
+          for (let i = 0; i < 20; i++) {
+            const mid = (lo + hi) / 2
+            if (sample(mid) > 0) lo = mid
+            else hi = mid
+          }
+          point = ray.at((lo + hi) / 2, new THREE.Vector3())
+          break
+        }
+        previous = current
+      }
+    } else
+      point = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3())
     if (!point) return false
     if (mode === 'bird') {
       const [x0, x1, z0, z1] = areas[0]
@@ -359,7 +433,9 @@ export function createNavigation(
     }
     if (mode !== 'walk' || transition || !allowed(point.x, point.z)) return false
     keys.clear()
+    input.set(0, 0, 0)
     velocity.set(0, 0, 0)
+    acceleration.set(0, 0, 0)
     point.y = camera.position.y
     route = pathTo(point)
     if (!route.length) return false
@@ -379,6 +455,66 @@ export function createNavigation(
       }
     },
     setMode,
+    transitioning: () => !!transition,
+    snapshot(): Omit<Viewpoint, 'sun'> | undefined {
+      if (mode === 'orbit') return undefined
+      const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
+      return {
+        by: mode === 'walk' ? 'walk' : 'drone',
+        at: [camera.position.x, camera.position.y, camera.position.z, e.y, e.x, camera.zoom],
+      }
+    },
+    restore(pose: Omit<Viewpoint, 'sun'>, animated = false): boolean {
+      if (
+        !pose ||
+        (pose.by !== 'walk' && pose.by !== 'drone') ||
+        !Array.isArray(pose.at) ||
+        pose.at.length !== 6 ||
+        !pose.at.every(Number.isFinite) ||
+        Math.abs(pose.at[4]) > Math.PI / 2 ||
+        pose.at[5] < 0.65 ||
+        pose.at[5] > 3
+      )
+        return false
+      const [x, y, z, heading, tilt, zoom] = pose.at
+      if (pose.by === 'walk' && !allowed(x, z)) return false
+      if (pose.by === 'drone' && !dronePosition(x, y, z).equals(new THREE.Vector3(x, y, z)))
+        return false
+      stop()
+      const from = capture()
+      mode = pose.by === 'walk' ? 'walk' : 'bird'
+      camera.position.set(x, pose.by === 'walk' ? height(x, z) + 1.65 : y, z)
+      camera.quaternion.setFromEuler(new THREE.Euler(tilt, heading, 0, 'YXZ'))
+      camera.zoom = zoom
+      camera.fov = fieldOfView(mode)
+      const to = capture()
+      apply(from)
+      modeChanged(mode)
+      if (animated) animate(to, 800)
+      else {
+        apply(to)
+        angles()
+        request()
+      }
+      return true
+    },
+    drive(side: number, forward: number, lift = 0) {
+      if (mode === 'orbit' || ![side, forward, lift].every(Number.isFinite)) return
+      const next = new THREE.Vector3(
+        THREE.MathUtils.clamp(side, -1, 1),
+        mode === 'bird' ? THREE.MathUtils.clamp(lift, -1, 1) : 0,
+        THREE.MathUtils.clamp(forward, -1, 1),
+      )
+      if (input.equals(next)) return
+      if (next.lengthSq()) {
+        takeControl()
+        route = []
+      }
+      input.copy(next)
+      blocked = false
+      last = undefined
+      request()
+    },
     mode: () => mode,
     step,
     moving,
