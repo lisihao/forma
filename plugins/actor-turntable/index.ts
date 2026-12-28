@@ -11,6 +11,9 @@ import { decodeCard, nearestFrame, parseCard, type Card, type Frame } from './ca
 import manifest from './plugin.json'
 
 const resource = '/plugins/actor-turntable/companion.json'
+// The portrait target and the high-resolution tile share a single crop.
+const detailBottom = 1.325,
+  detailHeight = 0.49
 const parse = (bytes: ArrayBuffer | Uint8Array) =>
   parseCard(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 async function validate(file: File, signal: AbortSignal) {
@@ -158,7 +161,8 @@ export function makeSprite(
     if (length > 1e-6) material.uniforms.facing.value.set(relative.x / length, relative.z / length)
     const angle = ((Math.atan2(relative.x, relative.z) * 180) / Math.PI + 360) % 360
     const selected = nearestFrame(card, angle, mood, pose)
-    const close = !!selected.detail && boundary(1.325) < -1 && boundary(1.815) > 1
+    const close =
+      !!selected.detail && boundary(detailBottom) < -1 && boundary(detailBottom + detailHeight) > 1
     if (selected === frame && close === portrait) return
     frame = selected
     portrait = close
@@ -175,7 +179,7 @@ export function makeSprite(
     surface.select(rect, w, h)
     material.uniforms.extent.value.set(w / texture.image.width, h / texture.image.height)
     const span = material.uniforms.span.value
-    if (close) span.set(1.325, 0.49)
+    if (close) span.set(detailBottom, detailHeight)
     else span.set(0, 1.8)
     material.uniforms.width.value = (span.y * bitmap.width * rect.width) / (bitmap.height * rect.height)
   }
@@ -258,7 +262,9 @@ function mount(ctx: ActorContext): ActorInstance {
       ctx.root.rotation.y = Math.PI - yaw
     },
     head() {
-      return sprite ? ctx.root.localToWorld(new THREE.Vector3(0, 1.65, 0)) : undefined
+      return sprite
+        ? ctx.root.localToWorld(new THREE.Vector3(0, detailBottom + detailHeight / 2, 0))
+        : undefined
     },
     pick(ray) {
       return sprite?.pick(ray) ?? false

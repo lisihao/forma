@@ -1,4 +1,5 @@
 import { defaultCamera } from '../spatial/camera-profile'
+import type { ActorSource } from './splat-package'
 import { plugins } from '../plugins/catalog'
 import { btn, button, byId, el, message } from '../studio/controls'
 import type { Instance, Port, WidgetSelection } from '../plugins/types'
@@ -113,7 +114,7 @@ export function pluginPanel(
     refresh()
   }
   let latestView: HabitatView | undefined
-  function render(view: HabitatView, skin: string, ready: boolean, localName?: string) {
+  function render(view: HabitatView, skin: string, ready: boolean, sourceFile?: ActorSource) {
     latestView = view
     if (editor && (!editor.mount.active || editor.owner !== current())) show('declaration')
     const editors = plugins.widgets.list().filter((w) => w.editor)
@@ -197,12 +198,14 @@ export function pluginPanel(
         }
         const tools = el('div', undefined, 'actor-tools')
         tools.append(load, file)
-        if (current && localName) {
+        if (current && sourceFile) {
           const reset = button('恢复随包模型', () => useActor(actor.id, null))
           reset.disabled = !ready
           reset.dataset.resetActor = actor.id
           tools.append(reset)
-          label.textContent = '导出将包含 ' + localName + '，请确认有权分享。'
+          label.textContent = sourceFile.remote
+            ? '远程引用，导出仅保存链接。可在「伴侣」中查看来源。'
+            : '导出将包含 ' + sourceFile.file.name + '，请确认有权分享。'
         }
         picker.append(tools, label)
       }

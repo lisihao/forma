@@ -93,8 +93,9 @@ export function packageHabitat(
     resources,
   )
 }
-type ResourceFile = { resource: string; file: Blob }
+type ResourceFile = { resource: string; file: Blob; remote?: never }
 async function collectResources(paths: readonly string[], asset?: ResourceFile) {
+  if (asset?.remote) throw Error('远程伴侣不能作为内嵌模型。')
   if (asset && !paths.includes(asset.resource)) throw Error('未注册的本地资源')
   const entries = await Promise.all(
     paths.map(

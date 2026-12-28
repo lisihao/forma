@@ -113,6 +113,9 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
       /<script type="module"[^>]*><\/script>/,
       () =>
         catalog +
+        (surface === 'habitat'
+          ? '<script type="application/json" id="forma-remote-companion">null</script>\n'
+          : '') +
         (splat ? '<script type="application/json" id="forma-splat-companion">null</script>\n' : '') +
         '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="forma-world-resources">null</script>\n<script type="application/json" id="credits">' +
         notice +

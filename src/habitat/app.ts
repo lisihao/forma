@@ -1,4 +1,4 @@
-import type { LocalActor, SplatOptions } from './splat-package'
+import type { ActorSource, SplatOptions } from './splat-package'
 import { hasMechanism } from '../composer/mechanics'
 import {
   ArrowLeftRight,
@@ -96,10 +96,19 @@ const embedded = document.getElementById('portable')
 function embeddedTemplate() {
   // Capture the trusted player before it acquires any user text or transient controls.
   const root = document.documentElement.cloneNode(true) as HTMLElement
-  for (const id of ['portable', 'forma-world-resources', 'forma-splat-companion']) {
+  for (const id of [
+    'portable',
+    'forma-world-resources',
+    'forma-splat-companion',
+    'forma-remote-companion',
+  ]) {
     const node = root.querySelector('#' + id)
     if (node) node.textContent = 'null'
   }
+  // An old reference must not leave its network permission in a later export.
+  const policy = root.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')
+  if (policy)
+    policy.content = policy.content.replace(/connect-src blob: data:[^;]*/, 'connect-src blob: data:')
   root.querySelector('#close')!.replaceChildren()
   return '<!doctype html>\n' + root.outerHTML
 }
@@ -248,17 +257,17 @@ function widgetAction(id: string, action: string, pane?: number) {
   }
 }
 const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
-// The declaration holds the actor id. File bytes stay outside the transaction
-// log and only replace that actor's allowlisted resource on explicit export.
-const actorFiles = new WeakMap<StudioSession, Map<string, LocalActor>>()
-function rememberFile(session: StudioSession, asset: LocalActor) {
-  const files = actorFiles.get(session) ?? new Map<string, LocalActor>()
+// Keep at most the active source for each actor type in a session. Switching
+// actors can reuse downloaded data, without any disk cache or transaction log.
+const actorFiles = new WeakMap<StudioSession, Map<string, ActorSource>>()
+function rememberFile(session: StudioSession, asset: ActorSource) {
+  const files = actorFiles.get(session) ?? new Map<string, ActorSource>()
   files.set(asset.id, asset)
   actorFiles.set(session, files)
 }
 // Only a compilation changes the source. Bookmark both ends with the
 // Studio timeline identities restored by undo/redo, even if world ids match.
-type Creation = { worldIR?: WorldIR; skin: string; actor?: LocalActor }
+type Creation = { worldIR?: WorldIR; skin: string; actor?: ActorSource }
 const creations = new WeakMap<object, Creation>()
 function sourceForView() {
   const { worldIR } = world()
@@ -324,22 +333,38 @@ async function useActor(id: string, file?: File | null, options?: SplatOptions) 
   choosing = request
   const session = current(),
     rev = session.revision
-  let next: LocalActor | undefined
+  let next: ActorSource | undefined
+  const active = options?.signal ? AbortSignal.any([request.signal, options.signal]) : request.signal
+  active.throwIfAborted()
   if (file) {
     const asset = plugins.actors.get(id)?.file
     if (!asset) throw Error('此角色不支持本地文件')
-    if (id === 'splat-gnm') {
+    if (options?.remote) {
+      const { prepareRemote } = await import('./remote-companion')
+      active.throwIfAborted()
+      next = await prepareRemote(options.remote, file, options.rig, () =>
+        plugins.actors.run(id, (actor, signal) =>
+          actor.file!.validate(
+            file,
+            AbortSignal.any([signal, active]),
+            options.high ? 1_000_000 : 250_000,
+          ),
+        ),
+      )
+      if (next.id !== id) throw Error('远程引用与角色类型不符。')
+    } else if (id === 'splat-gnm') {
       const { splatAsset } = await import('./splat-package')
       next = await splatAsset(file, asset.resource, options)
       options?.signal?.throwIfAborted()
     } else {
+      if (id === 'vrm' && !/\.vrm$/i.test(file.name)) throw Error('本地形象请选择 .vrm 文件。')
       // Snapshot the chosen file once. A later edit on disk cannot silently
       // change a validated model during a switch or an offline export.
       const local = new File([await file.arrayBuffer()], file.name, { type: file.type })
-      if (request.signal.aborted) return
+      if (active.aborted) return
       const [, original] = await Promise.all([
         plugins.actors.run(id, (actor, signal) =>
-          actor.file!.validate(local, AbortSignal.any([signal, request.signal])),
+          actor.file!.validate(local, AbortSignal.any([signal, active])),
         ),
         readWorldResource(asset.resource),
       ])
@@ -352,7 +377,7 @@ async function useActor(id: string, file?: File | null, options?: SplatOptions) 
     }
   }
   if (
-    request.signal.aborted ||
+    active.aborted ||
     current() !== session ||
     rev !== session.revision ||
     session.status !== 'idle' ||
@@ -739,7 +764,7 @@ function refresh(adopted?: number) {
   companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
   inspector.render(view)
   if (inspector.open()) {
-    inventory.render(view, skin, ready && !future, activeFile()?.file.name)
+    inventory.render(view, skin, ready && !future, activeFile())
     estimateExport()
   } else inventory.clear()
   if (
@@ -882,7 +907,7 @@ async function templateHtml(includeSplat = false) {
   players.set(name, player)
   return player
 }
-let playerBytes: { delta: number; bytes: number; splat: boolean } | undefined,
+let playerBytes: { delta: number; bytes: number; splat: boolean; separate: boolean } | undefined,
   estimateRevision = 0
 async function estimateExport() {
   const ticket = ++estimateRevision
@@ -895,17 +920,19 @@ async function estimateExport() {
     return
   }
   try {
-    const delta = activeFile()?.sizeDelta ?? 0
+    const asset = activeFile()
+    const delta = asset?.sizeDelta ?? 0
     const splat = view.spec.character.actor === 'splat-gnm'
+    const separate = splat || !!asset?.remote
     const bytes =
-      playerBytes?.splat === splat && playerBytes.delta === delta
+      playerBytes?.splat === splat && playerBytes.delta === delta && playerBytes.separate === separate
         ? playerBytes.bytes
-        : splat
+        : separate
           ? habitatRuntimeBytes(await templateHtml()) + delta
           : habitatRuntimeBytes(await templateHtml(), delta)
     if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
       return
-    playerBytes = { delta, bytes, splat }
+    playerBytes = { delta, bytes, splat, separate }
     const size = estimateHabitatBytes(bytes, saveHabitat(s, skinInView(), { worldIR: currentSource() }))
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
@@ -958,7 +985,10 @@ function shareSettings() {
       ? '文件中不含账目或待办明细。标题、角色台词和规则文字仍会保留。'
       : '文件将包含 ' + ledger.length + ' 条账目、' + tasks.length + ' 项待办。'
     const asset = activeFile()
-    if (asset?.splat)
+    if (asset?.remote)
+      summary.textContent +=
+        ' 伴侣为远程引用。只保存公开链接，接收者需联网加载，不包含下载的模型或骨骼。'
+    else if (asset?.splat)
       summary.textContent +=
         ' 将嵌入当前伴侣，约增加 ' +
         (asset.sizeDelta / 1e6).toFixed(2) +
@@ -997,12 +1027,17 @@ async function exportApp(embed = true, stripBusiness = false, includeSplat = fal
   try {
     const asset = activeFile()
     const runtime = await templateHtml(includeSplat)
-    const html = asset?.splat
+    const html = asset?.remote
       ? await packageHabitatWithResources(
           snapshot,
-          await (await import('./splat-package')).embedSplat(runtime, asset),
+          (await import('./remote-companion')).embedRemote(runtime, asset.remote),
         )
-      : await packageHabitatWithResources(snapshot, runtime, asset)
+      : asset?.splat
+        ? await packageHabitatWithResources(
+            snapshot,
+            await (await import('./splat-package')).embedSplat(runtime, asset),
+          )
+        : await packageHabitatWithResources(snapshot, runtime, asset)
     if (
       current() !== s ||
       s.revision !== rev ||
@@ -1017,7 +1052,12 @@ async function exportApp(embed = true, stripBusiness = false, includeSplat = fal
     a.download = name + '.html'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1500)
-    feedback('已打包离线 HTML，共 ' + blob.size.toLocaleString() + ' 字节')
+    feedback(
+      '已打包离线 HTML，共 ' +
+        blob.size.toLocaleString() +
+        ' 字节' +
+        (asset?.remote ? '。远程伴侣仅保留链接。' : ''),
+    )
   } finally {
     target.removeAttribute('aria-busy')
   }
@@ -1288,7 +1328,14 @@ async function start() {
     worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
   }
   const payload = document.getElementById('forma-splat-companion')?.textContent
-  if (
+  const remote = document.getElementById('forma-remote-companion')?.textContent
+  if (embedded && remote && remote !== 'null') {
+    const { openRemote } = await import('./remote-companion')
+    const id = readHabitat(current().current).spec.character.actor ?? 'lin'
+    if (payload && payload !== 'null') throw Error('伴侣包不能同时声明内嵌数据和远程引用。')
+    const policy = document.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')
+    rememberFile(current(), openRemote(remote, id, policy?.content))
+  } else if (
     embedded &&
     payload &&
     payload !== 'null' &&
@@ -1355,6 +1402,7 @@ async function start() {
     },
   })
   refresh()
+  if (activeFile()?.remote) feedback('此文件仅保存伴侣的公开链接。打开「伴侣」可查看来源并联网加载。')
   const solo =
     view.spec.widgets?.length === 1 && !view.spec.ledger.length && !view.spec.tasks.length
       ? view.spec.widgets[0]

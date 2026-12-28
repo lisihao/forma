@@ -13,10 +13,20 @@ import manifest from './plugin.json'
 
 const resource = '/plugins/actor-vrm/atelier.vrm'
 type Rig = ReturnType<typeof animateRig>
+type StaticModel = Awaited<ReturnType<typeof import('./static-glb').loadStaticGlb>>
 // Validate before replacing a live character. A first mount consumes the
 // prepared model, subsequent mounts decode the immutable file again.
 const staged = new WeakMap<File, Awaited<ReturnType<typeof loadRig>>>()
 async function validate(file: File, signal: AbortSignal) {
+  if (/\.glb$/i.test(file.name)) {
+    const { loadStaticGlb, MAX_GLB_BYTES } = await import('./static-glb')
+    if (!file.size || file.size > MAX_GLB_BYTES) throw Error('GLB 文件大小无效')
+    signal.throwIfAborted()
+    const model = await loadStaticGlb(await file.arrayBuffer())
+    model.dispose()
+    signal.throwIfAborted()
+    return
+  }
   if (!/\.vrm$/i.test(file.name) || !file.size) throw Error('请选择本地 .vrm 文件')
   const { loadRig, release } = await import('./rig')
   signal.throwIfAborted()
@@ -30,6 +40,7 @@ async function validate(file: File, signal: AbortSignal) {
 
 function mount(ctx: ActorContext): ActorInstance {
   let rig: Rig | undefined
+  let staticModel: StaticModel | undefined
   let disposed = false
   let cue: ActorPerformance | null = null
   const base = new THREE.Vector3()
@@ -38,6 +49,20 @@ function mount(ctx: ActorContext): ActorInstance {
   let lastStepTime = 0
   const gone = () => disposed || ctx.signal.aborted
   async function open() {
+    if (ctx.file && /\.glb$/i.test(ctx.file.name)) {
+      const { loadStaticGlb, MAX_GLB_BYTES } = await import('./static-glb')
+      if (gone()) return
+      if (!ctx.file.size || ctx.file.size > MAX_GLB_BYTES) throw Error('GLB 文件大小无效')
+      const bytes = await ctx.file.arrayBuffer()
+      if (gone()) return
+      const model = await loadStaticGlb(bytes)
+      if (gone()) return model.dispose()
+      staticModel = model
+      ctx.root.add(model.scene)
+      ctx.root.updateMatrixWorld(true)
+      ctx.request({ shadow: true })
+      return
+    }
     const { loadRig, animateRig, release } = await import('./rig')
     if (gone()) return
     const file = ctx.file
@@ -79,7 +104,8 @@ function mount(ctx: ActorContext): ActorInstance {
     },
     canManipulate: () => !!rig?.canManipulate,
     head: () => rig?.head(),
-    pick: (ray) => rig?.pick(ray) ?? false,
+    portraitBounds: () => rig?.portraitBounds() ?? staticModel?.portraitBounds(),
+    pick: (ray) => rig?.pick(ray) ?? staticModel?.pick(ray) ?? false,
     speak(seconds) {
       if (!rig || gone()) return
       cue = null
@@ -129,12 +155,15 @@ function mount(ctx: ActorContext): ActorInstance {
       lastStepTime = seconds
       rig?.tick(seconds, stride)
     },
-    diagnostics: () => rig?.diagnostics() ?? { ready: false },
+    diagnostics: () =>
+      rig?.diagnostics() ?? (staticModel ? { ready: true, format: 'glb' } : { ready: false }),
     dispose() {
       disposed = true
       cue = null
       rig?.dispose()
       rig = undefined
+      staticModel?.dispose()
+      staticModel = undefined
     },
   }
 }

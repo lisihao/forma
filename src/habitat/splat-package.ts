@@ -1,15 +1,32 @@
 import { inspectSpz, parseSplatRig, type SplatRig } from '../../plugins/actor-splat-gnm/protocol'
+import type { RemoteReference } from './remote-companion'
 
 export const splatId = 'splat-gnm'
-export type SplatOptions = { rig?: unknown; high?: boolean; signal?: AbortSignal }
+export type SplatOptions = {
+  rig?: unknown
+  high?: boolean
+  signal?: AbortSignal
+  remote?: RemoteReference
+}
 export type SplatAsset = { count: number; rig?: SplatRig }
 export type LocalActor = {
   id: string
+  remote?: never
   resource: string
   file: File
   sizeDelta: number
   splat?: SplatAsset
 }
+/** A remote model never has a resource override. Its File only lives in the
+ * current session. Reopened references stay unmounted until explicitly loaded. */
+export type RemoteActor = {
+  id: string
+  remote: RemoteReference
+  sizeDelta: number
+  file?: File
+  splat?: SplatAsset
+}
+export type ActorSource = LocalActor | RemoteActor
 export type SelectActor = (id: string, file?: File | null, options?: SplatOptions) => Promise<void>
 const marker = '<script type="application/json" id="forma-splat-companion">null</script>'
 const maxRig = 32 * 1024 * 1024
@@ -59,6 +76,7 @@ export async function readSplatFiles(files: File[]) {
   return { file: model[0], rig }
 }
 export async function embedSplat(runtime: string, asset: LocalActor) {
+  if (asset.remote) throw Error('远程伴侣只能导出链接。')
   if (!asset.splat || runtime.split(marker).length !== 2) throw Error('需要支持 3DGS 的离线播放器。')
   const bytes = new Uint8Array(await asset.file.arrayBuffer())
   let binary = ''

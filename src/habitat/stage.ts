@@ -1,4 +1,4 @@
-import type { LocalActor } from './splat-package'
+import type { ActorSource } from './splat-package'
 import * as THREE from 'three'
 import { glowColors } from '../composer/behavior'
 import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../composer/habitat'
@@ -346,6 +346,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   let followHand = false
   const moving = () =>
     !!shot ||
+    portrait.moving() ||
     worldMoving ||
     navigation.moving() ||
     widgets.some((layer) => layer.moving()) ||
@@ -358,6 +359,21 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const settling = () => moving() || !!actor?.call('pendingFrame', (a) => a.pendingFrame?.())
   const selected = () => (split ? split.rooms[split.active] : single)
   const navigation = createNavigation(camera, canvas, stage.request, reduced, hooks.mode, orbitPose)
+  function portraitReference() {
+    const guide = single.view.guide.pose
+    actorRoot?.updateWorldMatrix(true, true)
+    const head = actor?.call('head', (a) => a.head?.())
+    const bounds = actor?.call('portraitBounds', (a) => a.portraitBounds?.())
+    // GNM writes its figure in world coordinates rather than moving actorRoot.
+    const gnm = actorId === 'lin'
+    const origin = gnm
+      ? new V(head?.x ?? guide.x, 0, head?.z ?? guide.z)
+      : (actorRoot?.getWorldPosition(new V()) ?? new V(guide.x, 0, guide.z))
+    const forward = actorRoot?.getWorldDirection(new V())
+    const facing = !gnm && forward ? Math.atan2(forward.x, forward.z) : Math.PI - guide.yaw
+    const style = actorId === 'anime-code' ? 'stylized' : actorId === 'vrm' ? 'vrm' : undefined
+    return { origin, yaw: facing, head, bounds, style } as const
+  }
   function pose(pane?: Viewport) {
     if (!pane && (navigation.mode() !== 'orbit' || navigation.moving())) return
     orbitPose(pane)
@@ -366,7 +382,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (pane) camera.aspect = pane.width / pane.height
     else if (canvas.clientWidth && canvas.clientHeight)
       camera.aspect = canvas.clientWidth / canvas.clientHeight
-    if (!pane && portrait.active() && single) return portrait.place(single.view)
+    if (!pane && portrait.active() && single) return portrait.place(portraitReference())
     const vertical = THREE.MathUtils.smoothstep(camera.aspect, 0.57, 0.86)
     // Beyond the original overview range, ease the optical axis down onto
     // the working surface. Projection, picking and both portals share it.
@@ -644,6 +660,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       actor?.call('tick', (a) => a.tick?.(now / 1000))
       if (actorUntil && now >= actorUntil) actorUntil = 0
     }
+    if (portrait.active()) portrait.step(now, portraitReference())
     return moving()
   }
   function canManipulate() {
@@ -662,7 +679,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     nextSkin: WorldSkinId,
     pair?: { views: [HabitatView, HabitatView]; active: number },
     adopted?: number,
-    local?: LocalActor,
+    local?: ActorSource,
   ) {
     const file = local?.file
     const style = plugins.worlds.get(nextSkin) ?? plugins.worlds.list()[0]
@@ -748,7 +765,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       pose()
     }
     const nextActor = next.spec.character.actor ?? 'lin'
-    const actorChanged = actorId !== nextActor || file !== actorFile || !actor?.active
+    const awaiting = !!local?.remote && !file
+    const actorChanged =
+      actorId !== nextActor || file !== actorFile || (awaiting ? !!actor : !actor?.active)
     if (actorChanged) {
       if (performanceState.manipulating()) interrupt()
       actor?.dispose()
@@ -756,39 +775,41 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       actorFile = file
       actorId = nextActor
       const root = new THREE.Group()
-      actorRoot = root
+      actorRoot = awaiting ? undefined : root
       const stageScene = portrait.active() ? portrait.scene : scene
-      stageScene.add(root)
-      actor = plugins.actors.mount(
-        nextActor,
-        (definition, signal) =>
-          definition.mount({
-            root,
-            desk,
-            signal,
-            file,
-            splatRig: local?.splat?.rig,
-            splatLimit: local?.splat && local.splat.count > 250000 ? 1000000 : undefined,
-            request: ({ animate = 0, shadow } = {}) => {
-              if (signal.aborted) return
-              if (shadow) {
-                stage.watchCasters(root)
-                stage.shadow()
-              }
-              if (!performanceState.active() && !reduced && Number.isFinite(animate) && animate > 0)
-                actorUntil = Math.max(actorUntil, performance.now() + 1000 * animate)
-              stage.request()
-            },
-            renderer,
-            assets: person,
-            camera,
-            daylight,
-            error(message) {
-              if (!signal.aborted) hooks.error(message)
-            },
-          }),
-        () => root.removeFromParent(),
-      )
+      if (!awaiting) stageScene.add(root)
+      actor = awaiting
+        ? undefined
+        : plugins.actors.mount(
+            nextActor,
+            (definition, signal) =>
+              definition.mount({
+                root,
+                desk,
+                signal,
+                file,
+                splatRig: local?.splat?.rig,
+                splatLimit: local?.splat && local.splat.count > 250000 ? 1000000 : undefined,
+                request: ({ animate = 0, shadow } = {}) => {
+                  if (signal.aborted) return
+                  if (shadow) {
+                    stage.watchCasters(root)
+                    stage.shadow()
+                  }
+                  if (!performanceState.active() && !reduced && Number.isFinite(animate) && animate > 0)
+                    actorUntil = Math.max(actorUntil, performance.now() + 1000 * animate)
+                  stage.request()
+                },
+                renderer,
+                assets: person,
+                camera,
+                daylight,
+                error(message) {
+                  if (!signal.aborted) hooks.error(message)
+                },
+              }),
+            () => root.removeFromParent(),
+          )
       actor?.call('update', (a) => a.update(structuredClone(next)))
       performanceState.restore()
       stage.watchCasters(root)
@@ -864,6 +885,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
     drag = undefined
     if (!changed) return
+    if (actorChanged && portrait.active()) portrait.refresh(portraitReference())
     began = performance.now()
     stage.request()
   }
@@ -1122,12 +1144,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (framing && split) return
       shot = undefined
       navigation.reset()
-      portrait.frame(framing, angle)
+      portrait.frame(framing, angle, performance.now(), portraitReference(), reduced)
       const next = framing ? portrait.scene : scene
       if (actorRoot && actorRoot.parent !== next) next.add(actorRoot)
       stage.inspect(framing ? portrait.scene : undefined)
       if (!framing) stage.shadow()
       pose()
+      stage.request()
     },
     cue: performanceState.cue,
     interrupt,

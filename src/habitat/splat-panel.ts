@@ -1,6 +1,6 @@
 import { Upload } from 'lucide'
 import { button, el, message } from '../studio/controls'
-import { readSplatFiles, splatId, type LocalActor, type SelectActor } from './splat-package'
+import { readSplatFiles, splatId, type ActorSource, type SelectActor } from './splat-package'
 
 export const desktopBudget = () => matchMedia('(pointer: fine) and (min-width: 900px)').matches
 
@@ -8,23 +8,26 @@ export const desktopBudget = () => matchMedia('(pointer: fine) and (min-width: 9
  * one open panel, never to the world, saved template or a preferences store. */
 export function splatPanel(
   panel: HTMLElement,
-  asset: LocalActor | undefined,
+  asset: ActorSource | undefined,
   select: SelectActor,
   signal: AbortSignal,
+  begin: () => AbortController,
 ) {
   const area = el('div', undefined, 'splat-tools')
   const current = asset?.splat
   const note = el('p', undefined, 'companion-note')
   note.id = 'splat-source'
   note.textContent =
-    current && asset
+    current && asset?.file
       ? [
           asset.file.name,
           current.count.toLocaleString('zh-CN') + ' 点',
           current.rig?.bones.length ? current.rig.bones.length + ' 个骨骼分区' : '整体姿态',
-          '离线文件约增加 ' + (asset.sizeDelta / 1e6).toFixed(2) + ' MB。',
+          ...(asset.remote ? [] : ['离线文件约增加 ' + (asset.sizeDelta / 1e6).toFixed(2) + ' MB。']),
         ].join('，')
-      : '当前为 3DGS 渲染自检占位体，请通过 Colab / 本地 NVIDIA GPU 工坊生成您的真人 .spz 伴侣导入。'
+      : asset?.remote
+        ? ''
+        : '当前为 3DGS 渲染自检占位体，请通过 Colab / 本地 NVIDIA GPU 工坊生成您的真人 .spz 伴侣导入。'
   const entry = el('input')
   entry.type = 'file'
   entry.hidden = true
@@ -99,7 +102,7 @@ export function splatPanel(
   cancel.hidden = true
   async function load(files?: File[]) {
     if (busy || signal.aborted) return
-    const job = (busy = new AbortController())
+    const job = (busy = begin())
     const active = AbortSignal.any([signal, job.signal, AbortSignal.timeout(620_000)])
     status.textContent = files ? '正在校验本地文件…' : '等待 GPU 生成，完成后将自动载入。'
     generate.disabled = drop.disabled = high.disabled = true
@@ -177,7 +180,8 @@ export function splatPanel(
     },
     { signal },
   )
-  area.append(note, entry, drop, guide)
+  if (note.textContent) area.append(note)
+  area.append(entry, drop, guide)
   if (asset) {
     if (current?.rig) {
       const { author, license } = current.rig.attribution

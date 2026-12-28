@@ -5,6 +5,7 @@ import { activePerformance, targetAngles } from '../../src/plugins/actor-pose'
 import { expressionAt } from '../../src/plugins/actor-expression'
 import { gripStep, solveGrip, validGrip } from '../../src/plugins/arm-ik'
 import { inspectSpz, parseSplatRig, type BoneName, type SplatRig } from './protocol'
+import { inspectSplatFile, splatKind, sparkFileType } from './formats'
 type Spark = typeof import('@sparkjsdev/spark')
 type Skin = InstanceType<Spark['SplatSkinning']>
 type Mesh = InstanceType<Spark['SplatMesh']>
@@ -44,6 +45,7 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
     offsets: Float32Array | undefined,
     touched: Uint8Array | undefined
   let palmLocal: THREE.Vector3 | undefined
+  let portraitLocal: THREE.Box3 | undefined
   const gone = () => disposed || ctx.signal.aborted
   const pivot = new THREE.Group(),
     bones = new Map<BoneName, THREE.Object3D>()
@@ -159,6 +161,7 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
     offsets = undefined
     touched = undefined
     palmLocal = undefined
+    portraitLocal = undefined
   }
   async function open() {
     let nextMesh: Mesh | undefined, nextRenderer: Renderer | undefined
@@ -168,7 +171,9 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       const bytes = ctx.file
         ? new Uint8Array(await ctx.file.arrayBuffer())
         : new Uint8Array(await readWorldResource(resource))
-      count = await inspectSpz(bytes, ctx.splatLimit)
+      count = ctx.file
+        ? await inspectSplatFile(ctx.file, ctx.splatLimit, ctx.signal)
+        : await inspectSpz(bytes, ctx.splatLimit)
       if (ctx.splatRig !== undefined) rig = parseSplatRig(ctx.splatRig, count)
       if (gone()) return
       const spark = await load()
@@ -176,7 +181,8 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       if (gone()) return
       nextMesh = new spark.SplatMesh({
         fileBytes: bytes,
-        fileType: spark.SplatFileType.SPZ,
+        fileType: ctx.file ? sparkFileType(spark, splatKind(ctx.file.name)) : spark.SplatFileType.SPZ,
+        fileName: ctx.file?.name,
         maxSplats: count,
         nonLod: true,
         raycastable: true,
@@ -186,7 +192,15 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
         nextMesh.dispose()
         return
       }
-      if (nextMesh.splats?.getNumSplats() !== count) throw Error('SPZ 解码点数不一致')
+      if (nextMesh.splats?.getNumSplats() !== count) throw Error('Splat 解码点数不一致')
+      const bounds = nextMesh.getBoundingBox(true)
+      const values = [...bounds.min.toArray(), ...bounds.max.toArray()]
+      if (
+        !bounds.isEmpty() &&
+        values.every(Number.isFinite) &&
+        bounds.getSize(new THREE.Vector3()).lengthSq() > 0
+      )
+        portraitLocal = bounds
       releaseQuad = acquireQuad(spark)
       nextRenderer = new spark.SparkRenderer({
         renderer: ctx.renderer,
@@ -344,7 +358,12 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
           (name === 'rightUpperArm' || bones.get(name)!.position.lengthSq() > 1e-8)
         )
       }),
-    head: () => worldPos('head') ?? pivot.localToWorld(new THREE.Vector3(0, 1, 0)),
+    head: () => worldPos('head'),
+    portraitBounds: () => {
+      if (!mesh || !portraitLocal) return undefined
+      mesh.updateWorldMatrix(true, false)
+      return portraitLocal.clone().applyMatrix4(mesh.matrixWorld)
+    },
     pick: (ray) => !!mesh && ray.intersectObject(mesh, false).length > 0,
     speak(seconds) {
       cue = { id: 'voice', intent: 'speak', startedAt: seconds, durationMs: 1600 }

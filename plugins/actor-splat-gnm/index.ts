@@ -9,12 +9,11 @@ import manifest from './plugin.json'
 
 const resource = '/plugins/actor-splat-gnm/selfcheck.spz'
 async function validate(file: File, signal: AbortSignal, limit?: number) {
-  if (!/\.spz$/i.test(file.name) || file.size > 128_000_000)
-    throw Error('请选择 128MB 以内的 .spz 文件')
   signal.throwIfAborted()
-  const { inspectSpz } = await import('./protocol')
-  await inspectSpz(new Uint8Array(await file.arrayBuffer()), limit)
+  const { inspectSplatFile } = await import('./formats')
+  const count = await inspectSplatFile(file, limit, signal)
   signal.throwIfAborted()
+  return count
 }
 
 /** Register a cheap synchronous S0 lease. The decoder, rig and renderer are
@@ -55,6 +54,7 @@ function mount(ctx: ActorContext): ActorInstance {
     tick: (seconds) => current?.tick?.(seconds),
     speak: (seconds) => current?.speak?.(seconds),
     head: () => current?.head?.(),
+    portraitBounds: () => current?.portraitBounds?.(),
     pick: (ray) => current?.pick?.(ray) ?? false,
     diagnostics: () =>
       current?.diagnostics?.() ?? {

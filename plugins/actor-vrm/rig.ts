@@ -175,6 +175,8 @@ export function animateRig(vrm: VRM, window: FigureDaylight) {
   const bounds = new THREE.Box3().setFromObject(scene, true)
   const height = bounds.max.y - bounds.min.y
   if (!Number.isFinite(height) || height <= 0) throw Error('角色网格缺少有效尺寸')
+  // Reuse the measured rest pose, including hair above the head bone.
+  const localBounds = bounds.clone().applyMatrix4(scene.matrixWorld.clone().invert())
   const scale = 1.76 / height
   scene.scale.multiplyScalar(scale)
   scene.position.y -= bounds.min.y * scale
@@ -333,6 +335,7 @@ export function animateRig(vrm: VRM, window: FigureDaylight) {
     canManipulate: !!(pointingArm && pointingForearm && rightHand),
     shoulder: () => pointingArm?.getWorldPosition(new THREE.Vector3()),
     head: () => humanoid.getRawBoneNode('head')!.getWorldPosition(new THREE.Vector3()),
+    portraitBounds: () => localBounds.clone().applyMatrix4(scene.matrixWorld),
     pick: (ray: THREE.Raycaster) => ray.intersectObjects(meshes, false).length > 0,
     diagnostics: () => ({
       ready: true,

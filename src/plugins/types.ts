@@ -211,6 +211,8 @@ export type ActorInstance = Instance<HabitatView> & {
    * callback before declaring rest, without polling it in an rAF loop. */
   pendingFrame?(): boolean
   head?(): THREE.Vector3 | undefined
+  /** World bounds for framing actors without a standard humanoid scale. */
+  portraitBounds?(): THREE.Box3 | undefined
   pick?(ray: THREE.Raycaster): boolean
   speak?(seconds: number): void
   tick?(seconds: number): void
@@ -222,7 +224,8 @@ export type ActorExtension = Extension &
     file?: {
       accept: string
       resource: string
-      validate(file: File, signal: AbortSignal, pointLimit?: number): Promise<void>
+      /** Point-based actors return the checked count for the import budget. */
+      validate(file: File, signal: AbortSignal, pointLimit?: number): Promise<void | number>
     }
     mount(ctx: ActorContext): ActorInstance
   }

@@ -1,4 +1,4 @@
-import type { LocalActor, SelectActor } from './splat-package'
+import type { ActorSource, SelectActor } from './splat-package'
 import { Check, Shirt, Upload, X } from 'lucide'
 import { palette, cuts, styles } from '../../plugins/actor-anime-code/palette'
 import type { ActorAppearance } from '../composer/appearance'
@@ -10,7 +10,6 @@ import { btn, button, byId, el, icon, message } from '../studio/controls'
 import type { Framing } from './portrait'
 import type { HabitatStage } from './stage'
 
-const cameras = { face: '特写', half: '半身', full: '全身' } as const
 const actorLabels: Record<string, string> = {
   'anime-code': '赛璐璐 3D',
   turntable: '360° 转盘',
@@ -42,15 +41,16 @@ export function companionPanel(
   const status = el('p', undefined, 'companion-note')
   const canvas = byId('scene')
   const label = canvas.getAttribute('aria-label')!
-  let splat: AbortController | undefined
+  let imports: AbortController | undefined
   let frame: Framing = 'face'
+  let angle = 0
   let lastActor = ''
   const room = byId('room')
   launch.prepend(icon(Shirt))
   status.setAttribute('role', 'status')
   function close() {
     if (panel.hidden) return
-    splat?.abort()
+    imports?.abort()
     cancelFile()
     launch.setAttribute('aria-expanded', 'false')
     panel.hidden = true
@@ -59,11 +59,19 @@ export function companionPanel(
     stage()?.portrait()
     launch.focus({ preventScroll: true })
   }
-  function frameAt(next: Framing, radians?: number) {
+  function indicateCamera() {
+    for (const b of panel.querySelectorAll<HTMLButtonElement>('[data-frame],[data-angle]')) {
+      const active = b.dataset.frame
+        ? b.dataset.frame === frame && angle === 0
+        : Number(b.dataset.angle) === Math.round((angle * 180) / Math.PI) && angle !== 0
+      b.setAttribute('aria-pressed', String(active))
+    }
+  }
+  function frameAt(next: Framing, radians = 0) {
     frame = next
-    stage()?.portrait(frame, radians)
-    for (const b of panel.querySelectorAll<HTMLButtonElement>('[data-frame]'))
-      b.setAttribute('aria-pressed', String(b.dataset.frame === frame))
+    angle = radians
+    stage()?.portrait(frame, angle)
+    indicateCamera()
   }
   function open() {
     if (!stage() || launch.disabled) return
@@ -137,9 +145,11 @@ export function companionPanel(
     group.append(input)
     return group
   }
-  function render(view: HabitatView, enabled: boolean, asset?: LocalActor) {
-    const fileName = asset?.file.name
-    splat?.abort()
+  function render(view: HabitatView, enabled: boolean, asset?: ActorSource) {
+    const fileName = asset?.file?.name
+    const staticGlb = asset?.remote && new URL(asset.remote.url).pathname.toLowerCase().endsWith('.glb')
+    imports?.abort()
+    launch.title = asset?.remote && !asset.file ? '远程伴侣尚未载入，点击查看链接' : '伴侣外观'
     launch.disabled = !enabled || !stage()
     if (panel.hidden) return
     if (launch.disabled) return close()
@@ -157,7 +167,8 @@ export function companionPanel(
     for (const key of Object.keys(actorLabels)) {
       const actor = plugins.actors.get(key)
       if (!actor) continue
-      const b = button(actorLabels[key], () => useActor(key))
+      const label = id === key && staticGlb ? 'GLB 静态' : actorLabels[key]
+      const b = button(label, () => useActor(key))
       b.dataset.actor = key
       b.id = 'select-' + key
       b.setAttribute('aria-pressed', String(id === key))
@@ -167,37 +178,67 @@ export function companionPanel(
       lastActor = id
       frameAt(id === 'anime-code' ? 'face' : 'full', 0)
     }
-    const camera = row('companion-camera', '拍摄景别')
-    for (const key of Object.keys(cameras) as Framing[]) {
-      const b = button(cameras[key], () => frameAt(key))
-      b.dataset.frame = key
-      b.setAttribute('aria-pressed', String(key === frame))
-      camera.append(b)
-    }
+    const camera = row('companion-camera', '快捷视角')
     const orbit = row('companion-camera', '环视角度')
+    for (const [name, key] of [
+      ['全景', 'full'],
+      ['近颜', 'face'],
+      ['半身', 'half'],
+    ] as const) {
+      const b = button(name, () => frameAt(key))
+      b.dataset.frame = key
+      b.id = 'companion-view-' + key
+      ;(key === 'half' ? orbit : camera).append(b)
+    }
+    const back = button('背面', () => frameAt('full', Math.PI))
+    back.dataset.angle = '180'
+    back.id = 'companion-view-back'
+    camera.append(back)
     for (const [name, radians] of [
       ['正面', 0],
       ['3/4 侧脸', 0.645],
       ['侧面', Math.PI / 2],
-      ['背面', Math.PI],
     ] as const) {
       const b = button(name, () => frameAt(frame, radians))
       b.dataset.angle = String(Math.round((radians * 180) / Math.PI))
       orbit.append(b)
     }
     panel.replaceChildren(heading, choices, camera, orbit)
+    if (asset?.remote && !asset.file)
+      for (const b of panel.querySelectorAll<HTMLButtonElement>('.companion-camera button'))
+        b.disabled = true
+    indicateCamera()
+    // A panel owns one replaceable import. Changing actor, starting another
+    // import or closing the panel invalidates downloads and late validators.
+    const owner = (imports = new AbortController())
+    let pending: AbortController | undefined
+    const begin = () => {
+      pending?.abort()
+      return (pending = new AbortController())
+    }
+    owner.signal.addEventListener('abort', () => pending?.abort(), { once: true })
+    const failed = (error: unknown) => {
+      if (!owner.signal.aborted) {
+        status.textContent = message(error)
+        panel.append(status)
+      }
+    }
+    if (asset?.remote || !document.getElementById('portable')) {
+      const host = el('div', undefined, 'remote-tools')
+      panel.append(host)
+      void import('./remote-panel')
+        .then(({ remotePanel }) => {
+          if (!owner.signal.aborted)
+            remotePanel(host, asset, useActor, owner.signal, begin, id === 'splat-gnm' || id === 'vrm')
+        })
+        .catch(failed)
+    }
     if (id === 'splat-gnm') {
-      const owner = (splat = new AbortController())
       void import('./splat-panel')
         .then(({ splatPanel }) => {
-          if (!owner.signal.aborted) splatPanel(panel, asset, useActor, owner.signal)
+          if (!owner.signal.aborted) splatPanel(panel, asset, useActor, owner.signal, begin)
         })
-        .catch((error) => {
-          if (!owner.signal.aborted) {
-            status.textContent = message(error)
-            panel.append(status)
-          }
-        })
+        .catch(failed)
       if (focus) document.getElementById(focus)?.focus({ preventScroll: true })
       return
     }
@@ -243,7 +284,7 @@ export function companionPanel(
         load.disabled = true
         status.textContent = '正在校验本地文件…'
         try {
-          await useActor(id, next)
+          await useActor(id, next, { signal: begin().signal })
         } catch (error) {
           if (file.isConnected) status.textContent = message(error)
         } finally {
@@ -251,13 +292,17 @@ export function companionPanel(
         }
       }
       panel.append(file, load)
-      if (fileName) panel.append(button('恢复内置形象', () => useActor(id, null)))
+      if (asset) panel.append(button('恢复内置形象', () => useActor(id, null)))
     }
-    status.textContent = source
-      ? fileName
-        ? '导出将包含 ' + fileName
-        : '文件仅在本机读取，分享前请确认使用权。'
-      : '拖动环视，双指或滚轮缩放。改动可撤销。'
+    status.textContent = asset?.remote
+      ? staticGlb
+        ? '静态 GLB 仅供展示，不支持骨骼动作和抓握。'
+        : '只在本次会话中保留下载的 VRM。'
+      : source
+        ? fileName
+          ? '导出将包含 ' + fileName
+          : '文件仅在本机读取，分享前请确认使用权。'
+        : '拖动环视，双指或滚轮缩放。改动可撤销。'
     panel.append(status)
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true })
   }
