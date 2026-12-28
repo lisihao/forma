@@ -35,6 +35,7 @@ import type { Snapshot } from '../ecs/transfer'
 
 type Hooks = {
   frame: () => void
+  actorReady?: (source: ActorSource | undefined, grip: boolean) => void
   mode: (value: NavigationMode) => void
   editingParts: () => boolean
   part: (id: string, name: string) => void
@@ -425,7 +426,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const forward = actorRoot?.getWorldDirection(new V())
     const facing = !gnm && forward ? Math.atan2(forward.x, forward.z) : Math.PI - guide.yaw
     const style = actorId === 'anime-code' ? 'stylized' : actorId === 'vrm' ? 'vrm' : undefined
-    return { origin, yaw: facing, head, bounds, style } as const
+    const pedestal = !!actor?.call('pedestal', (a) => a.pedestal?.())
+    return { origin, yaw: facing, head, bounds, style, pedestal } as const
   }
   function pose(pane?: Viewport) {
     if (!pane && (navigation.mode() !== 'orbit' || navigation.moving())) return
@@ -849,6 +851,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
                 file,
                 splatRig: local?.splat?.rig,
                 splatLimit: local?.splat && local.splat.count > 250000 ? 1000000 : undefined,
+                ready: () => {
+                  if (!signal.aborted) hooks.actorReady?.(local, canManipulate())
+                },
                 request: ({ animate = 0, shadow } = {}) => {
                   if (signal.aborted) return
                   if (shadow) {
@@ -1200,6 +1205,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   return {
     show,
+    pedestal: () => actor?.call('pedestal', (a) => a.pedestal?.()),
+    setPedestal: (visible: boolean) => actor?.call('setPedestal', (a) => a.setPedestal?.(visible)),
     portrait(framing?: Framing, angle?: number) {
       if (framing && split) return
       shot = undefined

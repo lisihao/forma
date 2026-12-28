@@ -13,6 +13,7 @@ export function splatPanel(
   select: SelectActor,
   signal: AbortSignal,
   begin: () => AbortController,
+  importFiles: (files: File[], signal: AbortSignal, high?: boolean) => Promise<void>,
 ) {
   const area = el('div', undefined, 'splat-tools')
   const current = asset?.splat
@@ -129,6 +130,10 @@ export function splatPanel(
     generate.disabled = drop.disabled = high.disabled = true
     cancel.hidden = !!files
     try {
+      if (files && files.filter((file) => /\.(spz|vrm)$/i.test(file.name)).length > 1) {
+        await importFiles(files, active, high.checked && desktopBudget())
+        return
+      }
       const result = files
         ? await readSplatFiles(files)
         : await (

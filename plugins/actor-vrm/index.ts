@@ -38,6 +38,20 @@ async function validate(file: File, signal: AbortSignal) {
   staged.set(file, vrm)
 }
 
+// A batch displays only the last file. Dispose decoded images and materials
+// for the others as soon as their arm capability has been recorded.
+export async function releasePreparedVrm(file: File) {
+  const model = staged.get(file)
+  if (!model) return false
+  staged.delete(file)
+  const { release, hasGrip } = await import('./rig')
+  try {
+    return hasGrip(model)
+  } finally {
+    release(model.scene)
+  }
+}
+
 function mount(ctx: ActorContext): ActorInstance {
   let rig: Rig | undefined
   let staticModel: StaticModel | undefined
@@ -60,6 +74,7 @@ function mount(ctx: ActorContext): ActorInstance {
       staticModel = model
       ctx.root.add(model.scene)
       ctx.root.updateMatrixWorld(true)
+      ctx.ready?.()
       ctx.request({ shadow: true })
       return
     }
@@ -84,6 +99,7 @@ function mount(ctx: ActorContext): ActorInstance {
       rig.perform(cue)
       if (cue) rig.tick(now)
       const remaining = cue ? cue.startedAt + (cue.durationMs ?? 2400) / 1000 - now : 0
+      ctx.ready?.()
       ctx.request({ animate: Math.max(1.65, remaining), shadow: true })
     } catch (error) {
       release(model.scene)

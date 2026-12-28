@@ -170,6 +170,8 @@ export type ActorLighting = Readonly<{
 export type ActorContext = Omit<MountContext, 'request'> & {
   /** A finite tick window for a newly loaded pose. No independent frame loop. */
   request(options?: { animate?: number; shadow?: boolean }): void
+  /** Report the final capabilities of an asynchronously decoded model. */
+  ready?(): void
   file?: File
   /** Reuse the host context. An actor never owns the animation loop or canvas. */
   renderer?: THREE.WebGLRenderer
@@ -216,6 +218,10 @@ export type ActorPerformance = ActorCue & {
   grip?: () => ActorGrip | undefined
 }
 export type ActorInstance = Instance<HabitatView> & {
+  /** A support for a truncated model, measured in actor-local metres. */
+  pedestal?(): Readonly<{ height: number; visible: boolean }> | undefined
+  /** Change the existing support without starting an animation loop. */
+  setPedestal?(visible: boolean): void
   /** Apply the current lighting sample. True means a cached image is stale. */
   syncLighting?(): boolean
   /** Replace the current performance, or synchronously return to rest on null. */

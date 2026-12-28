@@ -8,6 +8,8 @@ export type PortraitReference = {
   yaw: number
   head?: THREE.Vector3
   bounds?: THREE.Box3
+  /** Include the supporting floor in a full portrait, without moving face framing. */
+  pedestal?: boolean
   style?: 'stylized' | 'vrm'
 }
 type Shot = {
@@ -60,6 +62,10 @@ export function portraitCamera(camera: THREE.PerspectiveCamera) {
     if (validBounds(ref.bounds)) {
       const size = ref.bounds.getSize(new THREE.Vector3())
       const center = ref.bounds.getCenter(new THREE.Vector3())
+      if (full && ref.pedestal && ref.origin.y < ref.bounds.min.y) {
+        size.y = ref.bounds.max.y - ref.origin.y
+        center.y = ref.origin.y + size.y / 2
+      }
       const hasHead = head && [head.x, head.y, head.z].every(Number.isFinite)
       if (face) {
         if (hasHead) center.copy(head)

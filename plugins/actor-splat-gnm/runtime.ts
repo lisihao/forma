@@ -59,6 +59,45 @@ export function splatShadowProxy(bounds: THREE.Box3) {
   )
   return mesh
 }
+
+/** The support is separate from the actor bounds used by the portrait camera.
+ * Its origin is the actor's ground plane and its top meets the measured scan. */
+export function splatPedestal(bounds: THREE.Box3, request: () => void) {
+  const height = bounds.min.y
+  if (
+    bounds.isEmpty() ||
+    ![...bounds.min.toArray(), ...bounds.max.toArray()].every(Number.isFinite) ||
+    height <= 0.18
+  )
+    return undefined
+  const size = bounds.getSize(new THREE.Vector3())
+  const radius = THREE.MathUtils.clamp(Math.max(size.x, size.z) * 0.32, 0.08, 0.65)
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, height, 32),
+    new THREE.MeshStandardMaterial({ color: 0x302a25, roughness: 0.94, metalness: 0.02 }),
+  )
+  mesh.name = 'splat-pedestal'
+  mesh.position.set((bounds.min.x + bounds.max.x) / 2, height / 2, (bounds.min.z + bounds.max.z) / 2)
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  let disposed = false
+  return {
+    mesh,
+    state: () => ({ height, visible: mesh.visible }),
+    setVisible(visible: boolean) {
+      if (disposed || mesh.visible === visible) return
+      mesh.visible = visible
+      request()
+    },
+    dispose() {
+      if (disposed) return
+      disposed = true
+      mesh.removeFromParent()
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    },
+  }
+}
 // Pass.js gives every FullScreenQuad one shared geometry, including the
 // Habitat exposure pass. Only release a private Spark copy on the last lease.
 let quadLease: { users: number; original: THREE.BufferGeometry } | undefined
@@ -96,6 +135,7 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
   let palmLocal: THREE.Vector3 | undefined
   let portraitLocal: THREE.Box3 | undefined
   let proxy: ReturnType<typeof splatShadowProxy> | undefined
+  let support: ReturnType<typeof splatPedestal>
   let light: ActorLighting | undefined
   let gripReady = false
   const tint = new THREE.Color()
@@ -189,6 +229,8 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
     s.updateBones()
   }
   function release() {
+    support?.dispose()
+    support = undefined
     if (proxy) {
       proxy.removeFromParent()
       proxy.geometry.dispose()
@@ -291,10 +333,13 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       if (portraitLocal) {
         proxy = splatShadowProxy(portraitLocal)
         pivot.add(proxy)
+        support = splatPedestal(portraitLocal, () => ctx.request({ shadow: true }))
+        if (support) pivot.add(support.mesh)
       }
       ctx.root.add(renderer)
       syncLighting()
       state = 'ready'
+      ctx.ready?.()
       ctx.request({ animate: 1.6, shadow: true })
     } catch (e) {
       if (nextMesh && mesh !== nextMesh) nextMesh.dispose()
@@ -431,6 +476,8 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       if (syncLighting() || shadow) ctx.request({ shadow })
     },
     syncLighting,
+    pedestal: () => support?.state(),
+    setPedestal: (visible) => support?.setVisible(visible),
     // In particular SwiftShader can complete the final readback/sort well
     // after the last pose tick. onDirty owns the subsequent render request.
     pendingFrame: () =>
@@ -474,6 +521,7 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
         canManipulate: gripReady,
         lighting: light && mesh ? { ...light, recolor: mesh.recolor.toArray() } : undefined,
         shadowProxy: proxy && { center: proxy.position.toArray(), radii: proxy.scale.toArray() },
+        pedestal: support?.state(),
         rig: rig
           ? {
               bones: rig.bones.map((b) => b.name),

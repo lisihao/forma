@@ -1,4 +1,7 @@
 import type { ActorSource, SplatOptions } from './splat-package'
+import { CompanionLibrary, libraryDatabase } from './companion-library'
+import { prepareActor, prepareSaved, prepareBatch } from './companion-source'
+import { recoverPortableVrm, withStockVrm, stockVrmBytes } from './portable-vrm'
 import { hasMechanism } from '../composer/mechanics'
 import {
   ArrowLeftRight,
@@ -112,6 +115,17 @@ function embeddedTemplate() {
     policy.content = policy.content.replace(/connect-src blob: data:[^;]*/, 'connect-src blob: data:')
   root.querySelector('#close')!.replaceChildren()
   return '<!doctype html>\n' + root.outerHTML
+}
+// Restore the stock VRM before reading resources or caching a recipient's
+// next export template. Never capture the fitting panel or the local library.
+let portableVrm: File | undefined
+if (embedded) {
+  try {
+    portableVrm = recoverPortableVrm(document, '/plugins/actor-vrm/atelier.vrm')
+  } catch (error) {
+    byId('loading').textContent = '无法恢复离线伴侣。' + message(error)
+    throw error
+  }
 }
 const offline = embedded ? embeddedTemplate() : undefined
 const examples = [
@@ -258,10 +272,12 @@ function widgetAction(id: string, action: string, pane?: number) {
   }
 }
 const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
-// Keep at most the active source for each actor type in a session. Switching
-// actors can reuse downloaded data, without any disk cache or transaction log.
+// One validated live source per actor type and world. The browser library
+// keeps a separate metadata list and never enters a Studio snapshot.
+const library = new CompanionLibrary()
 const actorFiles = new WeakMap<StudioSession, Map<string, ActorSource>>()
 function rememberFile(session: StudioSession, asset: ActorSource) {
+  if (library.key(asset) && !library.get(asset)) return
   const files = actorFiles.get(session) ?? new Map<string, ActorSource>()
   files.set(asset.id, asset)
   actorFiles.set(session, files)
@@ -312,6 +328,7 @@ function stepHistory(step: 'undo' | 'redo') {
   const interrupted = stage?.manipulating()
   stage?.interrupt()
   const tasks = view.spec.tasks
+  const priorActor = activeFile()
   const checkpoint = creations.get(session.clockIdentity)
   if (checkpoint) {
     if (checkpoint.actor) rememberFile(session, checkpoint.actor)
@@ -321,6 +338,7 @@ function stepHistory(step: 'undo' | 'redo') {
     world().defaultSkin = readHabitat(session.current).spec.meta.skin
   }
   refresh()
+  if (!future && priorActor !== activeFile()) library.select(activeFile())
   if (!interrupted && view.projects && JSON.stringify(tasks) !== JSON.stringify(view.spec.tasks))
     stage?.syncPresence(view)
 }
@@ -328,56 +346,47 @@ let choosing: AbortController | undefined
 function activeFile() {
   return actorFiles.get(world().session)?.get(view.spec.character.actor ?? 'lin')
 }
-async function useActor(id: string, file?: File | null, options?: SplatOptions) {
+function setActor(session: StudioSession, id: string) {
+  if (id === (readHabitat(session.current).spec.character.actor ?? 'lin')) return false
+  editHabitat(session, (s) => {
+    if (id === 'lin') delete s.character.actor
+    else s.character.actor = id
+  })
+  return true
+}
+
+type Choice =
+  | { kind: 'plugin'; id: string; file?: File | null; options?: SplatOptions }
+  | { kind: 'saved'; key: string; progress: (text: string) => void }
+  | { kind: 'batch'; files: File[]; high?: boolean }
+
+async function chooseActor(choice: Choice, parent?: AbortSignal) {
   choosing?.abort()
-  const request = new AbortController()
-  choosing = request
+  const request = (choosing = new AbortController())
   const session = current(),
     rev = session.revision
-  let next: ActorSource | undefined
-  const active = options?.signal ? AbortSignal.any([request.signal, options.signal]) : request.signal
-  active.throwIfAborted()
-  if (file) {
-    const asset = plugins.actors.get(id)?.file
-    if (!asset) throw Error('此角色不支持本地文件')
-    if (options?.remote) {
-      const { prepareRemote } = await import('./remote-companion')
-      active.throwIfAborted()
-      next = await prepareRemote(options.remote, file, options.rig, () =>
-        plugins.actors.run(id, (actor, signal) =>
-          actor.file!.validate(
-            file,
-            AbortSignal.any([signal, active]),
-            options.high ? 1_000_000 : 250_000,
-          ),
-        ),
-      )
-      if (next.id !== id) throw Error('远程引用与角色类型不符。')
-    } else if (id === 'splat-gnm') {
-      const { splatAsset } = await import('./splat-package')
-      next = await splatAsset(file, asset.resource, options)
-      options?.signal?.throwIfAborted()
-    } else {
-      if (id === 'vrm' && !/\.vrm$/i.test(file.name)) throw Error('本地形象请选择 .vrm 文件。')
-      // Snapshot the chosen file once. A later edit on disk cannot silently
-      // change a validated model during a switch or an offline export.
-      const local = new File([await file.arrayBuffer()], file.name, { type: file.type })
-      if (active.aborted) return
-      const [, original] = await Promise.all([
-        plugins.actors.run(id, (actor, signal) =>
-          actor.file!.validate(local, AbortSignal.any([signal, active])),
-        ),
-        readWorldResource(asset.resource),
-      ])
-      next = {
-        id,
-        file: local,
-        resource: asset.resource,
-        sizeDelta: 4 * (Math.ceil(local.size / 3) - Math.ceil(original.length / 3)),
-      }
+  const active = parent ? AbortSignal.any([request.signal, parent]) : request.signal
+  let entries: { source: ActorSource; grip?: boolean }[] = []
+  try {
+    active.throwIfAborted()
+    if (choice.kind === 'saved') {
+      const record = await library.read(choice.key)
+      const source = await prepareSaved(record, active, choice.progress)
+      if (!library.items.has(choice.key)) return
+      entries = [{ source }]
+    } else if (choice.kind === 'batch') {
+      entries = await prepareBatch(choice.files, active, choice.high)
+    } else if (choice.file) {
+      entries = [{ source: await prepareActor(choice.id, choice.file, active, choice.options) }]
     }
+  } catch (error) {
+    if (active.aborted) return
+    throw error
   }
+  const next = entries.at(-1)?.source
+  const id = choice.kind === 'plugin' ? choice.id : next?.id
   if (
+    !id ||
     active.aborted ||
     current() !== session ||
     rev !== session.revision ||
@@ -386,23 +395,48 @@ async function useActor(id: string, file?: File | null, options?: SplatOptions) 
     !plugins.actors.get(id)
   )
     return
-  if (id !== (view.spec.character.actor ?? 'lin')) {
-    editHabitat(session, (s) => {
-      if (id === 'lin') delete s.character.actor
-      else s.character.actor = id
-    })
-  }
-  if (next) rememberFile(session, next)
-  if (file === null) actorFiles.get(session)?.delete(id)
+  setActor(session, id)
+  if (next) {
+    if (choice.kind === 'saved' && !next.remote) library.bind(next, choice.key)
+    else for (const entry of entries) library.add(entry.source, entry.grip)
+    rememberFile(session, next)
+  } else if (choice.kind === 'plugin' && choice.file === null) actorFiles.get(session)?.delete(id)
+  library.select(actorFiles.get(session)?.get(id))
   mode = 'space'
   refresh()
 }
+
+function useActor(id: string, file?: File | null, options?: SplatOptions) {
+  return chooseActor({ kind: 'plugin', id, file, options }, options?.signal)
+}
+function chooseSaved(key: string, signal: AbortSignal, progress: (s: string) => void) {
+  return chooseActor({ kind: 'saved', key, progress }, signal)
+}
+function importCompanions(files: File[], signal: AbortSignal, high?: boolean) {
+  return chooseActor({ kind: 'batch', files, high }, signal)
+}
+
+async function removeSaved(key: string) {
+  choosing?.abort()
+  await library.remove(key)
+  const selected = library.key(activeFile()) === key
+  for (const tab of worlds) {
+    const files = actorFiles.get(tab.session)
+    if (files) for (const [id, source] of files) if (library.key(source) === key) files.delete(id)
+  }
+  if (selected) {
+    refresh()
+    feedback('已从本机伴侣库移除，已恢复内置形象。')
+  }
+}
+
 const companion = companionPanel(
   current,
   () => stage,
   refresh,
   useActor,
   () => choosing?.abort(),
+  { library, choose: chooseSaved, remove: removeSaved, importFiles: importCompanions },
 )
 const inventory = pluginPanel(
   refresh,
@@ -934,7 +968,15 @@ async function estimateExport() {
     if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
       return
     playerBytes = { delta, bytes, splat, separate }
-    const size = estimateHabitatBytes(bytes, saveHabitat(s, skinInView(), { worldIR: currentSource() }))
+    const stock =
+      asset?.id === 'vrm' && !asset.remote
+        ? stockVrmBytes((await readWorldResource(asset.resource)).length)
+        : 0
+    if (ticket !== estimateRevision || asset !== activeFile() || !inspector.open()) return
+    const size = estimateHabitatBytes(
+      bytes + stock,
+      saveHabitat(s, skinInView(), { worldIR: currentSource() }),
+    )
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
     output.title = size.toLocaleString('en-US') + ' B'
@@ -1053,6 +1095,10 @@ async function exportApp(
       publicImports && !asset?.remote
         ? (await import('./remote-companion')).enablePublicImports(template)
         : template
+    const player =
+      asset?.id === 'vrm' && !asset.remote
+        ? withStockVrm(runtime, await readWorldResource(asset.resource))
+        : runtime
     const html = asset?.remote
       ? await packageHabitatWithResources(
           snapshot,
@@ -1063,7 +1109,7 @@ async function exportApp(
             snapshot,
             await (await import('./splat-package')).embedSplat(runtime, asset),
           )
-        : await packageHabitatWithResources(snapshot, runtime, asset)
+        : await packageHabitatWithResources(snapshot, player, asset)
     if (
       current() !== s ||
       s.revision !== rev ||
@@ -1328,6 +1374,37 @@ function bind() {
     }
   })
 }
+// Opening a document must not create a synthetic undo step. Remote files
+// restore their reference immediately, using the same validator on reconnect.
+async function openLibrary() {
+  await library.open(async () => {
+    const initialAsset = embedded
+      ? actorFiles.get(current())?.get(readHabitat(current().current).spec.character.actor ?? 'lin')
+      : undefined
+    const name = await libraryDatabase(embedded?.textContent ?? undefined, initialAsset)
+    const { CompanionStore } = await import('./companion-store')
+    return new CompanionStore(name)
+  })
+  const key = library.selected
+  if (!key) return
+  try {
+    const entry = await library.read(key)
+    const { actor, remote } = entry.info
+    if (!plugins.actors.get(actor)) throw Error('此播放器未包含对应的伴侣插件。')
+    const source = remote
+      ? (await import('./remote-companion')).openRemote(
+          JSON.stringify({ format: 'forma.remote-companion.v1', ...remote }),
+          actor,
+        )
+      : await prepareSaved(entry, new AbortController().signal, () => {})
+    if (setActor(current(), actor)) world().session = current().fork()
+    library.bind(source, key)
+    rememberFile(current(), source)
+    if (remote && !embedded && navigator.onLine) return key
+  } catch (error) {
+    library.warning = '未能恢复上次的伴侣。' + message(error)
+  }
+}
 async function start() {
   // Resolve the linked world before mounting the room. A file always wins over its URL.
   const shared = parseViewpoint(location.hash)
@@ -1355,7 +1432,16 @@ async function start() {
   }
   const payload = document.getElementById('forma-splat-companion')?.textContent
   const remote = document.getElementById('forma-remote-companion')?.textContent
-  if (embedded && remote && remote !== 'null') {
+  if (portableVrm) {
+    if (
+      (remote && remote !== 'null') ||
+      (payload && payload !== 'null') ||
+      readHabitat(current().current).spec.character.actor !== 'vrm'
+    )
+      throw Error('离线伴侣与 VRM 资源不符。')
+    rememberFile(current(), await prepareActor('vrm', portableVrm, new AbortController().signal))
+    portableVrm = undefined
+  } else if (embedded && remote && remote !== 'null') {
     const { openRemote } = await import('./remote-companion')
     const id = readHabitat(current().current).spec.character.actor ?? 'lin'
     if (payload && payload !== 'null') throw Error('伴侣包不能同时声明内嵌数据和远程引用。')
@@ -1382,9 +1468,17 @@ async function start() {
       else report('3DGS 伴侣未载入，当前为自检体。' + message(error))
     }
   }
+  const reconnect = await openLibrary()
   bind()
   refresh()
   stage = await mountHabitat(canvas, {
+    actorReady(source, grip) {
+      if (source !== activeFile()) return
+      library.update(source, { grip })
+      const visible = library.get(source)?.pedestal
+      if (visible !== undefined) stage?.setPedestal(visible)
+      companion.showPedestal()
+    },
     frame: () => {
       byId('room').toggleAttribute('data-operating', !!stage?.manipulating())
       if (serving && !stage?.interactionBusy(serving.pane)) {
@@ -1428,7 +1522,15 @@ async function start() {
     },
   })
   refresh()
-  if (activeFile()?.remote) feedback('此文件仅保存伴侣的公开链接。打开「伴侣」可查看来源并联网加载。')
+  if (reconnect) {
+    void chooseSaved(reconnect, new AbortController().signal, () => {}).catch((error) => {
+      if (library.key(activeFile()) !== reconnect) return
+      library.warning = '上次的远程伴侣未载入。' + message(error)
+      library.changed()
+      feedback(library.warning, true)
+    })
+  } else if (library.warning) feedback(library.warning, true)
+  else if (activeFile()?.remote) feedback('当前伴侣仅保存了公开链接，打开「伴侣」可联网加载。')
   const solo =
     view.spec.widgets?.length === 1 && !view.spec.ledger.length && !view.spec.tasks.length
       ? view.spec.widgets[0]

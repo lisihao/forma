@@ -86,7 +86,13 @@ async function openRoom(t: TestContext, watchShadow = false) {
         });
         window.watchSplatShadow = () => {
           const mesh = scenes.map(s => s.deref()?.getObjectByName('splat-shadow-proxy')).find(Boolean);
-          const counts = window.__companionProbe.shadow = { passes: 0, geometry: 0, material: 0 };
+          const base = mesh.parent.getObjectByName('splat-pedestal');
+          const counts = window.__companionProbe.shadow = {
+            passes: 0, geometry: 0, material: 0, basePasses: 0, baseGeometry: 0, baseMaterial: 0
+          };
+          base.onBeforeShadow = () => counts.basePasses++;
+          base.geometry.addEventListener('dispose', () => counts.baseGeometry++);
+          base.material.addEventListener('dispose', () => counts.baseMaterial++);
           mesh.onBeforeShadow = () => counts.passes++;
           mesh.geometry.addEventListener('dispose', () => counts.geometry++);
           mesh.material.addEventListener('dispose', () => counts.material++);
@@ -231,6 +237,10 @@ test(
     await settled()
     assert.ok(await page.evaluate('window.__companionProbe.shadow.passes > 0'), 'caster missed sun map')
     assert.ok(
+      await page.evaluate('window.__companionProbe.shadow.basePasses > 0'),
+      'pedestal missed sun map',
+    )
+    assert.ok(
       await page.evaluate(`(() => {
           const { lighting } = window.__habitat.stage.guide;
           const [r,g,b] = lighting.recolor;
@@ -243,10 +253,10 @@ test(
     await returnToPreview()
     assert.deepEqual(
       await page.evaluate(`(() => {
-        const {geometry, material} = window.__companionProbe.shadow;
-        return {geometry, material};
+        const {passes, basePasses, ...released} = window.__companionProbe.shadow;
+        return released;
       })()`),
-      { geometry: 1, material: 1 },
+      { geometry: 1, material: 1, baseGeometry: 1, baseMaterial: 1 },
     )
     const released = await capture()
     assert.equal(Object.keys(released.live).length, 10)

@@ -9,6 +9,7 @@ import { plugins } from '../plugins/catalog'
 import { btn, button, byId, el, icon, message } from '../studio/controls'
 import type { Framing } from './portrait'
 import type { HabitatStage } from './stage'
+import { companionShelf, type LibraryActions } from './companion-shelf'
 
 const actorLabels: Record<string, string> = {
   'anime-code': '赛璐璐 3D',
@@ -35,7 +36,32 @@ export function companionPanel(
   refresh: () => void,
   useActor: SelectActor,
   cancelFile: () => void,
+  actions: LibraryActions,
 ) {
+  const shelf = companionShelf(actions)
+  const support = el('div', undefined, 'splat-support')
+  const stand = el('input')
+  stand.type = 'checkbox'
+  stand.id = 'splat-pedestal'
+  const control = el('label')
+  control.append(stand, el('strong', '落地底座'))
+  const standText = el('p', undefined, 'companion-note')
+  standText.id = 'splat-pedestal-note'
+  stand.setAttribute('aria-describedby', standText.id)
+  support.append(control, standText)
+  let ownSplat = false
+  function showPedestal() {
+    const state = stage()?.pedestal()
+    support.hidden = !state
+    if (!state) return
+    stand.checked = state.visible
+    standText.textContent =
+      (ownSplat ? '检测到半身模型（底部离地 ' : '自检占位体（底部离地 ') +
+      state.height.toFixed(2) +
+      ' m），' +
+      (state.visible ? '已自动配落地底座。' : '已隐藏落地底座。') +
+      '导入完整全身 .spz 可直接踩地漫游。'
+  }
   const panel = byId('companion-panel')
   const launch = btn('companion')
   const status = el('p', undefined, 'companion-note')
@@ -223,6 +249,17 @@ export function companionPanel(
         panel.append(status)
       }
     }
+    panel.append(shelf(asset, begin))
+    if (id === 'splat-gnm') {
+      ownSplat = !!asset?.file
+      stand.onchange = () => {
+        stage()?.setPedestal(stand.checked)
+        actions.library.update(asset, { pedestal: stand.checked })
+        showPedestal()
+      }
+      showPedestal()
+      panel.append(support)
+    }
     const pinned =
       !!document.getElementById('portable') &&
       !document.querySelector('meta[name="forma-public-imports"][content="1"]')
@@ -247,7 +284,8 @@ export function companionPanel(
     if (id === 'splat-gnm') {
       void import('./splat-panel')
         .then(({ splatPanel }) => {
-          if (!owner.signal.aborted) splatPanel(panel, asset, useActor, owner.signal, begin)
+          if (!owner.signal.aborted)
+            splatPanel(panel, asset, useActor, owner.signal, begin, actions.importFiles)
         })
         .catch(failed)
       if (focus) document.getElementById(focus)?.focus({ preventScroll: true })
@@ -280,6 +318,7 @@ export function companionPanel(
       const file = el('input')
       file.type = 'file'
       file.hidden = true
+      file.multiple = id === 'vrm'
       file.accept = source.accept
       file.dataset.importActor = id
       const load = button(
@@ -289,13 +328,15 @@ export function companionPanel(
         'primary',
       )
       file.onchange = async () => {
-        const next = file.files?.[0]
+        const files = Array.from(file.files ?? [])
+        const next = files[0]
         if (!next || !file.isConnected) return
         file.value = ''
         load.disabled = true
         status.textContent = '正在校验本地文件…'
         try {
-          await useActor(id, next, { signal: begin().signal })
+          if (files.length > 1) await actions.importFiles(files, begin().signal)
+          else await useActor(id, next, { signal: begin().signal })
         } catch (error) {
           if (file.isConnected) status.textContent = message(error)
         } finally {
@@ -317,5 +358,5 @@ export function companionPanel(
     panel.append(status)
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true })
   }
-  return { render, close }
+  return { render, close, showPedestal }
 }

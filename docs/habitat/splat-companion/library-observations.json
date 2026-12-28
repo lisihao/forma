@@ -1,0 +1,167 @@
+{
+  "chrome": "159.0.8154.113",
+  "fixtures": {
+    "splats": 3600,
+    "raisedByMeters": 0.60009765625
+  },
+  "quiet": {
+    "vrm-reload": {
+      "ms": 1114.1000001430511,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "offline-reload": {
+      "ms": 1113.5999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "switch-splat": {
+      "ms": 1114.2999999523163,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "reload": {
+      "ms": 1113.7999999523163,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "memory-fallback": {
+      "ms": 1113.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "pedestal-off": {
+      "ms": 1113.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "pedestal-on": {
+      "ms": 1112.0999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "pedestal-world": {
+      "ms": 1112.6000001430511,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "pedestal-walk": {
+      "ms": 1113.2999999523163,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "mobile-batch": {
+      "ms": 1114,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "remote-reload": {
+      "ms": 1113.5999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    }
+  },
+  "errors": [],
+  "graphics": {
+    "before": {
+      "Texture": 51,
+      "Buffer": 382,
+      "Framebuffer": 43,
+      "Renderbuffer": 2,
+      "VertexArray": 209,
+      "Program": 39,
+      "Shader": 0,
+      "Sampler": 0,
+      "Query": 0,
+      "TransformFeedback": 0
+    },
+    "after": {
+      "Texture": 51,
+      "Buffer": 382,
+      "Framebuffer": 43,
+      "Renderbuffer": 2,
+      "VertexArray": 209,
+      "Program": 39,
+      "Shader": 0,
+      "Sampler": 0,
+      "Query": 0,
+      "TransformFeedback": 0
+    }
+  },
+  "recipient": {
+    "samePathReplacementIsolated": true,
+    "offline": true,
+    "restoredStock": true,
+    "oldVrmAbsent": true,
+    "fileReload": true,
+    "librariesIsolated": true
+  },
+  "catalog": {
+    "imported": 3,
+    "restored": "环结 · 右臂自检.spz",
+    "deleted": 2,
+    "remaining": "工坊形象.vrm",
+    "splatExportBytes": 15292886,
+    "vrmExportBytes": 15144634,
+    "onlyActiveExported": true,
+    "pedestalSettingRestored": true
+  },
+  "memory": {
+    "status": "浏览器禁止访问本地存储。新导入的伴侣仅本次会话可用。",
+    "imported": 2,
+    "switched": true
+  },
+  "pedestal": {
+    "center": [
+      0,
+      0.5068359375,
+      0
+    ],
+    "height": 1.013671875,
+    "cast": true,
+    "receive": true,
+    "shadowPasses": 1,
+    "released": {
+      "geometry": 1,
+      "material": 1
+    }
+  },
+  "walk": {
+    "pose": "#at=0.42,1.65,-0.02,-2.3490003697020527,-0.226646897219906,1.02&sun=1172&by=walk",
+    "pedestal": {
+      "height": 1.013671875,
+      "visible": true
+    }
+  },
+  "batch": {
+    "viewport": [
+      390,
+      844
+    ],
+    "imported": 3,
+    "ambiguousRejected": true
+  },
+  "remote": {
+    "requests": [
+      "/companion.spz",
+      "/companion.splat-rig.json",
+      "/companion.spz",
+      "/companion.splat-rig.json"
+    ],
+    "selected": true,
+    "metadataEntries": 1,
+    "binaryEntries": 0,
+    "referenceOnlyExport": true
+  }
+}

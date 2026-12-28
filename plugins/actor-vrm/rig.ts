@@ -119,6 +119,11 @@ function windowLight(material: THREE.MeshStandardMaterial, window: FigureDayligh
   }
 }
 
+export function hasGrip(vrm: VRM) {
+  return (['rightUpperArm', 'rightLowerArm', 'rightHand'] as const).every(
+    (name) => !!vrm.humanoid.getNormalizedBoneNode(name),
+  )
+}
 export function animateRig(vrm: VRM, window: FigureDaylight) {
   const { scene, humanoid, expressionManager: face } = vrm
   const materials = new Set<THREE.Material>()
@@ -332,7 +337,7 @@ export function animateRig(vrm: VRM, window: FigureDaylight) {
       speech = -Infinity
     },
     tick: pose,
-    canManipulate: !!(pointingArm && pointingForearm && rightHand),
+    canManipulate: hasGrip(vrm),
     shoulder: () => pointingArm?.getWorldPosition(new THREE.Vector3()),
     head: () => humanoid.getRawBoneNode('head')!.getWorldPosition(new THREE.Vector3()),
     portraitBounds: () => localBounds.clone().applyMatrix4(scene.matrixWorld),

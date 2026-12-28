@@ -115,6 +115,21 @@ test('fits arbitrary offset and size bounds at front and back across phone aspec
   }
 })
 
+test('a supported bust fits down to the floor without moving its face target', () => {
+  const { camera, portrait, ref } = setup()
+  ref.pedestal = true
+  ref.bounds = new THREE.Box3(new THREE.Vector3(2.7, 1.3, -4.2), new THREE.Vector3(3.3, 2, -3.8))
+  for (const angle of [0, Math.PI]) {
+    portrait.frame('full', angle, 0, ref, true)
+    portrait.step(0, ref)
+    for (const y of [ref.origin.y, ref.bounds.max.y])
+      assert.ok(Math.abs(new THREE.Vector3(3, y, -4).project(camera).y) < 1)
+  }
+  portrait.frame('face', 0, 0, ref, true)
+  portrait.step(0, ref)
+  near(ref.head!.clone().project(camera).y, 0)
+  near(ref.bounds.min.y, 1.3)
+})
 test('uses a real head when present, and reframes after asynchronous bounds arrive', () => {
   const { camera, portrait, ref } = setup()
   ref.head = undefined
