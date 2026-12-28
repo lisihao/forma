@@ -4,7 +4,13 @@ import { glowColors } from '../composer/behavior'
 import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { plugins } from '../plugins/catalog'
 import type { Mount } from '../plugins/registry'
-import type { ActorInstance, WorldInstance, OutdoorSettings } from '../plugins/types'
+import type {
+  ActorInstance,
+  ActorLighting,
+  WorldInstance,
+  OutdoorSettings,
+  WorldContext,
+} from '../plugins/types'
 import { presence, riskCue } from './presence'
 import { portraitCamera, type Framing } from './portrait'
 import { widgetSurface } from './widget-surface'
@@ -220,6 +226,31 @@ async function finishes() {
   }
 }
 const clamp = THREE.MathUtils.clamp
+// Incident RGB at chest height. A baked image has no surface normals, so use
+// diffuse sky/ground and broad averages of the two directional lights.
+function incidentLight(
+  lights: WorldContext['lighting'],
+  origin: THREE.Vector3,
+): ActorLighting['irradiance'] {
+  const { sun, hemi, fill, lamp } = lights
+  const rgb = new THREE.Color(0, 0, 0)
+  if (hemi.visible) rgb.copy(hemi.color).lerp(hemi.groundColor, 0.22).multiplyScalar(hemi.intensity)
+  const add = (light: THREE.Light, factor: number) => {
+    if (!light.visible || light.intensity <= 0) return
+    const weight = light.intensity * factor
+    rgb.r += light.color.r * weight
+    rgb.g += light.color.g * weight
+    rgb.b += light.color.b * weight
+  }
+  add(sun, 0.55)
+  add(fill, 0.72)
+  if (lamp.visible && lamp.intensity > 0) {
+    const d = lamp.position.distanceTo(origin.clone().setY(origin.y + 1.16))
+    const fade = lamp.distance > 0 ? Math.max(0, 1 - (d / lamp.distance) ** 4) ** 2 : 1
+    add(lamp, fade / Math.max(0.01, d ** lamp.decay))
+  }
+  return [rgb.r, rgb.g, rgb.b]
+}
 export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   const loader = createWorldAssetLoader(async (path) => {
     switch (path) {
@@ -239,7 +270,10 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     let view: ReturnType<typeof demandView> | undefined
     try {
       const [assets, person] = await Promise.all([textures, loader.character('/guide/lin.fgm')])
-      view = demandView(canvas, paint, () => {
+      view = demandView(canvas, paint, (settled) => {
+        // Auto-exposure finishes on a cached beauty pass, without paint().
+        // Refresh that image once at lock, only if the actor actually changed.
+        if (settled && !portrait.active() && syncLighting()) stage.request()
         if (began !== undefined && !settling()) {
           settledMs = performance.now() - began
           began = undefined
@@ -358,6 +392,25 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   // next animation frame. Spark will wake the host on its final sort.
   const settling = () => moving() || !!actor?.call('pendingFrame', (a) => a.pendingFrame?.())
   const selected = () => (split ? split.rooms[split.active] : single)
+  // Both comparison panes share one actor and one sorted buffer. Sample only
+  // the selected room so the two panes cannot invalidate each other forever.
+  let paneLight: ActorLighting['irradiance'] | undefined
+  function lighting(): ActorLighting {
+    const { weather, rain } = selected().frame
+    const studio = portrait.active()
+    return {
+      irradiance: studio
+        ? [1, 1, 1]
+        : (split && paneLight) || incidentLight(exterior.lighting, actorRoot!.position),
+      weather,
+      rain,
+      portrait: studio,
+      ...(stage.lightLevels(split?.active ?? 0) ?? { optical: false, exposureFactor: 1, gain: 1 }),
+    }
+  }
+  function syncLighting() {
+    return actor?.call('syncLighting', (a) => a.syncLighting?.())
+  }
   const navigation = createNavigation(camera, canvas, stage.request, reduced, hooks.mode, orbitPose)
   function portraitReference() {
     const guide = single.view.guide.pose
@@ -575,6 +628,10 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     split.rail.place(camera, yaw, elevation, 1 - Math.abs(split.position))
     widgets.forEach((layer, i) => layer.visible(layerIndex(index) === i))
     applyRoom(split.rooms[index])
+    if (index === split.active && actorRoot) {
+      paneLight = incidentLight(exterior.lighting, actorRoot.position)
+      syncLighting()
+    }
   }
   function finishSplit() {
     if (!split) return
@@ -583,6 +640,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     exterior.sun.shadow = originalShadow
     split.otherShadow.dispose()
     split = undefined
+    paneLight = undefined
     widgets[0].visible(true)
     widgets[1].clear()
     placed = undefined
@@ -661,6 +719,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (actorUntil && now >= actorUntil) actorUntil = 0
     }
     if (portrait.active()) portrait.step(now, portraitReference())
+    if (!split) syncLighting()
     return moving()
   }
   function canManipulate() {
@@ -801,6 +860,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
                   stage.request()
                 },
                 renderer,
+                lighting,
                 assets: person,
                 camera,
                 daylight,

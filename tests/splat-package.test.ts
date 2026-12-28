@@ -16,6 +16,15 @@ const meta = {
   attribution: { author: 'S8 </script><script>notCode()</script>', license: 'MITNC-1.0' },
 }
 const empty = '<script type="application/json" id="forma-splat-companion">null</script>'
+test('local rig names accept the convention and named sidecars without accepting other suffixes', async () => {
+  for (const name of ['SPLAT-RIG.JSON', 'hero.splat-rig.json', 'Hero.SPLAT-RIG.JSON'])
+    assert.deepEqual((await readSplatFiles([spz, new File([JSON.stringify(meta)], name)])).rig, meta)
+  await assert.rejects(
+    readSplatFiles([spz, new File(['{}'], 'hero.splat-rig.json'), new File(['{}'], 'splat-rig.json')]),
+  )
+  for (const name of ['.splat-rig.json', 'hero.splat-rig.json.zip', 'hero-rig.json'])
+    await assert.rejects(readSplatFiles([spz, new File(['{}'], name)]))
+})
 test('local SPZ and optional rig round-trip without the file name, credentials, or stale metadata', async () => {
   const { file, rig } = await readSplatFiles([new File([JSON.stringify(meta)], 'splat-rig.json'), spz])
   assert.deepEqual(rig, meta)

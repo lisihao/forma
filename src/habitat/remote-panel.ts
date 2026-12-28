@@ -4,8 +4,8 @@ import { discoverRemoteAssets, type RemoteEntry } from './remote-assets'
 import { companionLinks, downloadCompanion, type RemoteReference } from './remote-companion'
 import type { ActorSource, SelectActor } from './splat-package'
 
-/** This field is never copied into a workspace. An offline player only allows
- * reconnecting the exact reference that travelled with this actor. */
+/** A shared reference is pinned. Public browsing requires the online app
+ * or a full player whose author explicitly enabled it during export. */
 export function remotePanel(
   host: HTMLElement,
   asset: ActorSource | undefined,
@@ -13,14 +13,14 @@ export function remotePanel(
   signal: AbortSignal,
   begin: () => AbortController,
   expand: boolean,
+  pinned: boolean,
 ) {
-  const offline = !!document.getElementById('portable')
   const remote = asset?.remote
-  if (offline && !remote) return
+  if (pinned && !remote) return
   const area = el('details')
   area.id = 'remote-companion'
   area.open = expand || !!remote
-  const title = el('summary', offline ? '伴侣远程引用' : '远程链接 / 仓库 URL')
+  const title = el('summary', pinned ? '伴侣远程引用' : '远程链接 / 仓库 URL')
   const url = el('input'),
     rig = el('input')
   url.id = 'remote-url'
@@ -31,7 +31,7 @@ export function remotePanel(
     input.autocapitalize = 'none'
     input.spellcheck = false
     input.maxLength = 4096
-    input.readOnly = offline
+    input.readOnly = pinned
   }
   url.value = remote?.url ?? ''
   rig.value = remote?.rigUrl ?? ''
@@ -40,7 +40,7 @@ export function remotePanel(
   rig.placeholder = 'splat-rig.json 直链（可选）'
   rig.setAttribute('aria-label', '配套 splat-rig.json 地址')
   const load = button(
-    offline ? (asset?.file ? '重新加载' : '联网加载') : '加载',
+    pinned ? (asset?.file ? '重新加载' : '联网加载') : '加载',
     () => run(),
     undefined,
     'primary',
@@ -81,7 +81,7 @@ export function remotePanel(
   const list = el('div')
   list.id = 'remote-results'
   const updateRig = () => {
-    rig.hidden = !/\.spz(?:[?#].*)?$/i.test(url.value.trim()) || (offline && !remote?.rigUrl)
+    rig.hidden = !/\.spz(?:[?#].*)?$/i.test(url.value.trim()) || (pinned && !remote?.rigUrl)
   }
   url.oninput = () => {
     list.replaceChildren()
@@ -127,6 +127,7 @@ export function remotePanel(
   }
   async function run(choice?: RemoteEntry, files?: RemoteEntry[]) {
     if (signal.aborted || load.disabled) return
+    if (!navigator.onLine) return progress('当前离线，请联网后加载，或直接从本机导入模型。')
     if (!choice && !url.value.trim()) return progress('请粘贴公开的 HTTP 或 HTTPS 地址。')
     const job = begin()
     const active = AbortSignal.any([signal, job.signal, AbortSignal.timeout(120000)])
@@ -136,7 +137,7 @@ export function remotePanel(
     cancel.onclick = () => job.abort()
     try {
       let links: RemoteReference
-      if (offline && remote) links = remote
+      if (pinned && remote) links = remote
       else {
         if (!choice) {
           list.replaceChildren()

@@ -63,7 +63,7 @@ export type FrameMetrics = {
 export function demandView(
   canvas: HTMLCanvasElement,
   paint: (now: number) => boolean,
-  onRender: () => void,
+  onRender: (settled: boolean) => void,
 ) {
   const renderer = createAssetRenderer(canvas)
   const gl = renderer.getContext()
@@ -206,7 +206,7 @@ export function demandView(
     countLastSecond(recent.at(-1)!)
     if (more) request()
     else if (adapting) resolve()
-    onRender()
+    onRender(!more && !adapting)
   }
   function request() {
     dirty = true
@@ -299,6 +299,10 @@ export function demandView(
       request()
     },
     exposure: (index: number) => (index ? secondary : lens)?.meter.status(),
+    lightLevels(index: number) {
+      if (inspection || (!comparison && renderMode !== 'final')) return undefined
+      return (index ? secondary : lens)?.levels()
+    },
     optical: () => renderMode === 'final' && !!lens && lens.meter.optics.mode !== 0,
     lensBarrel: () => activeLens?.meter.optics.barrel ?? 0,
     atmosphere: lens ? (sun: number, mist: number) => activeLens?.atmosphere(sun, mist) : undefined,

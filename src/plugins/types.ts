@@ -156,12 +156,24 @@ export type WorldExtension = Extension &
     audio?: { air: number; rain: number; birds: number; wind: number }
     mount(ctx: WorldContext): WorldInstance
   }
+/** A snapshot at the actor, never mutable scene lights or renderer state.
+ * gain × exposureFactor is the global linear multiplier of the active resolve. */
+export type ActorLighting = Readonly<{
+  irradiance: readonly [number, number, number]
+  weather: number
+  rain: number
+  portrait: boolean
+  optical: boolean
+  gain: number
+  exposureFactor: number
+}>
 export type ActorContext = Omit<MountContext, 'request'> & {
   /** A finite tick window for a newly loaded pose. No independent frame loop. */
   request(options?: { animate?: number; shadow?: boolean }): void
   file?: File
   /** Reuse the host context. An actor never owns the animation loop or canvas. */
   renderer?: THREE.WebGLRenderer
+  readonly lighting?: () => ActorLighting
   splatRig?: unknown
   splatLimit?: number
   camera: THREE.PerspectiveCamera
@@ -204,6 +216,8 @@ export type ActorPerformance = ActorCue & {
   grip?: () => ActorGrip | undefined
 }
 export type ActorInstance = Instance<HabitatView> & {
+  /** Apply the current lighting sample. True means a cached image is stale. */
+  syncLighting?(): boolean
   /** Replace the current performance, or synchronously return to rest on null. */
   perform?(cue: ActorPerformance | null): void
   canManipulate?(): boolean

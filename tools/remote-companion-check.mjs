@@ -39,6 +39,7 @@ glb.writeUInt32LE(boundary - 16, 12)
 const files = {
   'companion.spz': spz,
   'splat-rig.json': Buffer.from(JSON.stringify(rig)),
+  'companion.SpLaT-RiG.JsOn': Buffer.from(JSON.stringify(rig)),
   'test.vrm': glb,
   'test.glb': glb,
   'blocked.spz': spz,
@@ -72,10 +73,7 @@ const server = createServer((req, res) => {
       .end()
   if (!Object.hasOwn(files, name)) return res.writeHead(404).end()
   if (name !== 'blocked.spz') res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader(
-    'Content-Type',
-    name.endsWith('.json') ? 'application/json' : 'application/octet-stream',
-  )
+  res.setHeader('Content-Type', /\.json$/i.test(name) ? 'application/json' : 'application/octet-stream')
   res.setHeader('Content-Length', files[name].length)
   res.setHeader('Cache-Control', 'no-store')
   if (name === 'slow.spz') return setTimeout(() => res.end(files[name]), 1500)
@@ -360,9 +358,11 @@ async function mobile() {
   await click(p, '#companion')
   await click(p, '#select-splat-gnm')
   await p.locator('#remote-url').waitFor()
-  await enter(p, base + 'splat-rig.json')
+  await enter(p, base + 'companion.SpLaT-RiG.JsOn')
   const actor = await loaded(p, base + 'companion.spz')
   assert.equal(actor.rig.attribution.author, rig.attribution.author)
+  assert.equal(actor.canManipulate, false)
+  assert.match(await p.locator('#splat-source').textContent(), /右臂或掌心数据不完整/)
   await click(p, '#companion-view-full')
   await quiet(p, 'narrow')
   await capture(p, 'remote-mobile')

@@ -6,6 +6,7 @@ import {
   companionLinks,
   downloadCompanion,
   embedRemote,
+  enablePublicImports,
   openRemote,
   prepareRemote,
 } from '../src/habitat/remote-companion'
@@ -29,6 +30,20 @@ const rig = {
 const template =
   '<meta http-equiv="Content-Security-Policy" content="connect-src blob: data:; worker-src blob:"><script type="application/json" id="forma-remote-companion">null</script>'
 
+test('manual public browsing is opt-in for full players and cannot extend a pinned reference', () => {
+  const full =
+    '<head>' +
+    template +
+    '</head><script type="application/json" id="forma-splat-companion">null</script>'
+  const manual = enablePublicImports(full)
+  assert.match(manual, /<meta name="forma-public-imports" content="1">/)
+  assert.match(manual, /connect-src blob: data: https: http:;/)
+  assert.doesNotMatch(full, /https: http:|forma-public-imports/)
+  assert.throws(() => enablePublicImports(template))
+  assert.throws(() => enablePublicImports(embedRemote(full, { url })))
+  assert.throws(() => embedRemote(manual, { url }))
+})
+
 test('pairs the workshop convention and unambiguous repository siblings without guessing on a bare SPZ', () => {
   const single = remoteFile(url),
     side = remoteFile(rigUrl)
@@ -49,6 +64,47 @@ test('pairs the workshop convention and unambiguous repository siblings without 
   assert.throws(() => companionLinks(side, [side]), /先选择/)
   assert.throws(() => companionLinks(remoteFile('https://example.org/a.ply'), [], rigUrl), /配套/)
   assert.throws(() => companionLinks(single, [], url), /配套/)
+})
+
+test('named rigs pair by stem, reject ambiguity, and resolve direct sidecar links', () => {
+  const hero = remoteFile('https://example.org/dir/Hero.spz')
+  const named = remoteFile('https://example.org/dir/hero.SPLAT-RIG.JSON')
+  const other = remoteFile('https://example.org/dir/other.spz')
+  const generic = remoteFile('https://example.org/dir/splat-rig.json')
+  const siblings = [hero, named, other, generic]
+  assert.deepEqual(companionLinks(hero, siblings), { url: hero.url, rigUrl: named.url })
+  assert.deepEqual(companionLinks(named, siblings), { url: hero.url, rigUrl: named.url })
+  assert.deepEqual(companionLinks(named), {
+    url: 'https://example.org/dir/hero.spz',
+    rigUrl: named.url,
+  })
+  assert.throws(() => companionLinks(named, [named, other]), /先选择/)
+  const duplicate = remoteFile('https://example.org/dir/HERO.SPZ')
+  assert.throws(() => companionLinks(named, [named, hero, duplicate]), /先选择/)
+  assert.deepEqual(companionLinks(hero, [named, hero, duplicate]), { url: hero.url })
+  const duplicateRig = remoteFile('https://example.org/dir/HERO.splat-rig.json')
+  assert.deepEqual(companionLinks(hero, [hero, named, duplicateRig, generic]), { url: hero.url })
+  assert.deepEqual(companionLinks(other, [other, named]), { url: other.url })
+  assert.deepEqual(companionLinks(other, [other, generic]), { url: other.url, rigUrl: generic.url })
+  const escaped = remoteFile('https://example.org/dir/My%20Hero.splat-rig.json')
+  assert.equal(companionLinks(escaped).url, 'https://example.org/dir/My%20Hero.spz')
+})
+
+test('a named rig direct link downloads and exports its matching model reference', async () => {
+  const side = remoteFile('https://example.org/dir/hero.splat-rig.json')
+  const links = companionLinks(side)
+  const calls: string[] = []
+  globalThis.fetch = async (input) => {
+    calls.push(String(input))
+    return String(input) === links.url ? new Response(spz) : Response.json(rig)
+  }
+  const loaded = await downloadCompanion(links, signal, () => {})
+  const actor = await prepareRemote(loaded.remote, loaded.file, loaded.rig, async () => 3600)
+  const html = embedRemote(template, actor.remote)
+  assert.deepEqual(calls, ['https://example.org/dir/hero.spz', side.url])
+  assert.doesNotMatch(html, /DO-NOT-EMBED/)
+  const payload = html.split('id="forma-remote-companion">')[1].split('</script>')[0]
+  assert.deepEqual(openRemote(payload, 'splat-gnm').remote, links)
 })
 
 test('anonymous streaming download, checked rig, reference-only round trip and exact size estimate', async () => {

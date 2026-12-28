@@ -50,6 +50,7 @@ function mount(ctx: ActorContext): ActorInstance {
       current?.perform?.(next)
     },
     canManipulate: () => current?.canManipulate?.() ?? false,
+    syncLighting: () => current?.syncLighting?.() ?? false,
     pendingFrame: () => !gone() && !failure && (current?.pendingFrame?.() ?? true),
     tick: (seconds) => current?.tick?.(seconds),
     speak: (seconds) => current?.speak?.(seconds),

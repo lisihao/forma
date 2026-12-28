@@ -1,4 +1,5 @@
 import { Upload } from 'lucide'
+import { supportsSplatGrip } from '../../plugins/actor-splat-gnm/protocol'
 import { button, el, message } from '../studio/controls'
 import { readSplatFiles, splatId, type ActorSource, type SelectActor } from './splat-package'
 
@@ -17,17 +18,33 @@ export function splatPanel(
   const current = asset?.splat
   const note = el('p', undefined, 'companion-note')
   note.id = 'splat-source'
-  note.textContent =
-    current && asset?.file
-      ? [
-          asset.file.name,
-          current.count.toLocaleString('zh-CN') + ' 点',
-          current.rig?.bones.length ? current.rig.bones.length + ' 个骨骼分区' : '整体姿态',
-          ...(asset.remote ? [] : ['离线文件约增加 ' + (asset.sizeDelta / 1e6).toFixed(2) + ' MB。']),
-        ].join('，')
-      : asset?.remote
-        ? ''
-        : '当前为 3DGS 渲染自检占位体，请通过 Colab / 本地 NVIDIA GPU 工坊生成您的真人 .spz 伴侣导入。'
+  note.setAttribute('role', 'status')
+  if (!asset?.remote || asset.file) {
+    const capable = supportsSplatGrip(current?.rig)
+    const label = capable
+      ? '支持亲手操作'
+      : current?.rig?.bones.length
+        ? '右臂或掌心数据不完整'
+        : '仅整体姿态'
+    note.append(el('strong', label))
+    if (!capable)
+      note.append(
+        current?.rig?.bones.length
+          ? '，请换用包含抓握数据的配套骨骼文件'
+          : '，需同时导入 splat-rig.json 才可亲手操作',
+      )
+    note.append('。')
+    if (current && asset?.file) {
+      const details = [asset.file.name, current.count.toLocaleString('zh-CN') + ' 点']
+      if (current.rig?.bones.length) details.push(current.rig.bones.length + ' 个骨骼分区')
+      if (!asset.remote) details.push('离线文件约增加 ' + (asset.sizeDelta / 1e6).toFixed(2) + ' MB')
+      note.append(details.join('，') + '。')
+    } else {
+      note.append(
+        '当前为 3DGS 渲染自检占位体，请通过 Colab / 本地 NVIDIA GPU 工坊生成您的真人 .spz 伴侣导入。',
+      )
+    }
+  }
   const entry = el('input')
   entry.type = 'file'
   entry.hidden = true
@@ -36,7 +53,11 @@ export function splatPanel(
   entry.dataset.importActor = splatId
   const drop = button('选择或拖入 .spz', () => entry.click(), Upload, 'primary')
   drop.id = 'splat-import'
-  const guide = el('p', '可附带 splat-rig.json。仅导入有权分享的模型。', 'companion-note')
+  const guide = el(
+    'p',
+    '骨骼文件也可命名为「模型名.splat-rig.json」。仅导入有权分享的模型。',
+    'companion-note',
+  )
   const status = el('p', undefined, 'companion-note')
   status.id = 'splat-status'
   status.setAttribute('role', 'status')

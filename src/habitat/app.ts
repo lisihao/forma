@@ -106,6 +106,7 @@ function embeddedTemplate() {
     if (node) node.textContent = 'null'
   }
   // An old reference must not leave its network permission in a later export.
+  root.querySelector('meta[name="forma-public-imports"]')?.remove()
   const policy = root.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')
   if (policy)
     policy.content = policy.content.replace(/connect-src blob: data:[^;]*/, 'connect-src blob: data:')
@@ -977,9 +978,18 @@ function shareSettings() {
           '收件人可断网导入 .spz。含渲染自检体，文件约增加 1.38 MB。',
         )
       : undefined
+  const publicImports =
+    !activeFile()?.remote && plugins.actors.get('splat-gnm')
+      ? option(
+          'share-public-imports',
+          '允许手动加载公开伴侣链接',
+          '允许播放文件连接 HTTP(S) 网址。只有点击加载时才会请求外部模型，默认不联网。',
+        )
+      : undefined
   const summary = el('p')
   summary.setAttribute('role', 'status')
   const update = () => {
+    if (publicImports) publicImports.row.hidden = !!include && !include.box.checked
     const { ledger, tasks } = view.spec
     summary.textContent = strip.box.checked
       ? '文件中不含账目或待办明细。标题、角色台词和规则文字仍会保留。'
@@ -995,12 +1005,18 @@ function shareSettings() {
         ' MB。照片和服务令牌不会打包。'
   }
   strip.box.onchange = update
+  if (include) include.box.onchange = update
   update()
   const save = button(
     '下载离线 HTML',
     async () => {
       close()
-      await exportApp(embed.box.checked, strip.box.checked, include?.box.checked)
+      await exportApp(
+        embed.box.checked,
+        strip.box.checked,
+        include?.box.checked,
+        !!publicImports && !publicImports.row.hidden && publicImports.box.checked,
+      )
     },
     Download,
     'primary',
@@ -1011,11 +1027,17 @@ function shareSettings() {
     embed.row,
     strip.row,
     ...(include ? [include.row] : []),
+    ...(publicImports ? [publicImports.row] : []),
     summary,
     save,
   )
 }
-async function exportApp(embed = true, stripBusiness = false, includeSplat = false) {
+async function exportApp(
+  embed = true,
+  stripBusiness = false,
+  includeSplat = false,
+  publicImports = false,
+) {
   const s = current(),
     rev = s.revision,
     skin = skinInView(),
@@ -1026,7 +1048,11 @@ async function exportApp(embed = true, stripBusiness = false, includeSplat = fal
   target.setAttribute('aria-busy', 'true')
   try {
     const asset = activeFile()
-    const runtime = await templateHtml(includeSplat)
+    const template = await templateHtml(includeSplat)
+    const runtime =
+      publicImports && !asset?.remote
+        ? (await import('./remote-companion')).enablePublicImports(template)
+        : template
     const html = asset?.remote
       ? await packageHabitatWithResources(
           snapshot,

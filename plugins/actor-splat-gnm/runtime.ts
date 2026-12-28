@@ -1,15 +1,64 @@
 import * as THREE from 'three'
-import type { ActorContext, ActorInstance, ActorPerformance } from '../../src/plugins/types'
+import type {
+  ActorContext,
+  ActorInstance,
+  ActorLighting,
+  ActorPerformance,
+} from '../../src/plugins/types'
 import { readWorldResource } from '../../src/composer/world-resources'
 import { activePerformance, targetAngles } from '../../src/plugins/actor-pose'
 import { expressionAt } from '../../src/plugins/actor-expression'
 import { gripStep, solveGrip, validGrip } from '../../src/plugins/arm-ik'
-import { inspectSpz, parseSplatRig, type BoneName, type SplatRig } from './protocol'
+import { inspectSpz, parseSplatRig, supportsSplatGrip, type BoneName, type SplatRig } from './protocol'
 import { inspectSplatFile, splatKind, sparkFileType } from './formats'
 type Spark = typeof import('@sparkjsdev/spark')
 type Skin = InstanceType<Spark['SplatSkinning']>
 type Mesh = InstanceType<Spark['SplatMesh']>
 type Renderer = InstanceType<Spark['SparkRenderer']>
+
+/** Spark 2.5 multiplies the encoded RGB by recolor *before* its pow(2.2)
+ * linearization. Apply the inverse transfer once, never to the previous tint. */
+export function splatRecolor(light: ActorLighting, out = new THREE.Color()) {
+  if (light.portrait) return out.setRGB(1, 1, 1)
+  const [r, g, b] = light.irradiance
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const clear = THREE.MathUtils.clamp(light.weather * (1 - light.rain), 0, 1)
+  const level = 0.525 + 0.315 * THREE.MathUtils.smoothstep(luminance, 0.2, 3.55) + 0.065 * clear
+  const tint = THREE.MathUtils.clamp(
+    (0.4 * (r - b)) / Math.max(0.01, r + b) - 0.055 * (1 - clear),
+    -0.095,
+    0.11,
+  )
+  // Undo only a lift. Boosting an already dark resolve clips the packed RGB.
+  const k = level / Math.max(1, light.gain * light.exposureFactor)
+  return out.setRGB((k * (1 + tint)) ** (1 / 2.2), k ** (1 / 2.2), (k * (1 - tint)) ** (1 / 2.2))
+}
+
+/** A coarse volume for the existing sun shadow map. Hiding the mesh or the
+ * material would also remove it from Three's shadow pass. */
+export function splatShadowProxy(bounds: THREE.Box3) {
+  const size = bounds.getSize(new THREE.Vector3())
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 12, 8),
+    new THREE.MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  )
+  mesh.name = 'splat-shadow-proxy'
+  mesh.castShadow = true
+  mesh.receiveShadow = false
+  bounds.getCenter(mesh.position)
+  const floor = Math.max(size.x, size.y, size.z) * 0.025
+  mesh.scale.set(
+    Math.max(floor, size.x * 0.39),
+    Math.max(floor, size.y * 0.49),
+    Math.max(floor, size.z * 0.4),
+  )
+  return mesh
+}
 // Pass.js gives every FullScreenQuad one shared geometry, including the
 // Habitat exposure pass. Only release a private Spark copy on the last lease.
 let quadLease: { users: number; original: THREE.BufferGeometry } | undefined
@@ -46,9 +95,23 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
     touched: Uint8Array | undefined
   let palmLocal: THREE.Vector3 | undefined
   let portraitLocal: THREE.Box3 | undefined
+  let proxy: ReturnType<typeof splatShadowProxy> | undefined
+  let light: ActorLighting | undefined
+  let gripReady = false
+  const tint = new THREE.Color()
+  function syncLighting() {
+    if (!mesh || !ctx.lighting || gone()) return false
+    light = ctx.lighting()
+    splatRecolor(light, tint)
+    if (mesh.recolor.equals(tint)) return false
+    mesh.recolor.copy(tint)
+    return true
+  }
   const gone = () => disposed || ctx.signal.aborted
   const pivot = new THREE.Group(),
     bones = new Map<BoneName, THREE.Object3D>()
+  const shadowPosition = new THREE.Vector3()
+  const shadowRotation = new THREE.Quaternion()
   ctx.root.add(pivot)
   const local = (name: BoneName) => rig?.bones.find((b) => b.name === name)
   function setupRig(spark: Spark, target: Mesh, data: SplatRig) {
@@ -126,6 +189,14 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
     s.updateBones()
   }
   function release() {
+    if (proxy) {
+      proxy.removeFromParent()
+      proxy.geometry.dispose()
+      proxy.material.dispose()
+      proxy = undefined
+    }
+    gripReady = false
+    light = undefined
     // Spark 2.5's dispose() omits the generator material, quad geometry,
     // and its accumulator's edit texture. Dispose those GPU objects explicitly.
     if (sparkLib && mesh) {
@@ -204,6 +275,8 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       releaseQuad = acquireQuad(spark)
       nextRenderer = new spark.SparkRenderer({
         renderer: ctx.renderer,
+        preBlurAmount: 0.3,
+        minAlpha: 1 / 255,
         // Our bounded, non-paged SPZ never requires another LoD worker.
         enableLod: false,
         onDirty: () => {
@@ -213,8 +286,14 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       mesh = nextMesh
       renderer = nextRenderer
       if (rig) setupRig(spark, mesh, rig)
+      gripReady = supportsSplatGrip(rig)
       pivot.add(mesh)
+      if (portraitLocal) {
+        proxy = splatShadowProxy(portraitLocal)
+        pivot.add(proxy)
+      }
       ctx.root.add(renderer)
+      syncLighting()
       state = 'ready'
       ctx.request({ animate: 1.6, shadow: true })
     } catch (e) {
@@ -281,6 +360,13 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
       )
       solveGrip(upper, fore, hand, palmLocal, grip, pole)
     }
+    // A reaching step and its return change the caster, including a cancelled
+    // grip. Sub-centimetre breathing alone does not dirty the sun map.
+    if (proxy && (!shadowPosition.equals(pivot.position) || !shadowRotation.equals(pivot.quaternion))) {
+      shadowPosition.copy(pivot.position)
+      shadowRotation.copy(pivot.quaternion)
+      if (!light?.portrait) ctx.request({ shadow: true })
+    }
     if (head && target) {
       const direction = targetAngles(
         head.parent!,
@@ -335,9 +421,16 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
   return {
     update(view) {
       const { x, z, yaw } = view.guide.pose
+      const shadow =
+        !!proxy &&
+        (ctx.root.position.x !== x ||
+          ctx.root.position.z !== z ||
+          ctx.root.rotation.y !== Math.PI - yaw)
       ctx.root.position.set(x, 0, z)
       ctx.root.rotation.y = Math.PI - yaw
+      if (syncLighting() || shadow) ctx.request({ shadow })
     },
+    syncLighting,
     // In particular SwiftShader can complete the final readback/sort well
     // after the last pose tick. onDirty owns the subsequent render request.
     pendingFrame: () =>
@@ -349,15 +442,7 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
             renderer.sortTimeoutId !== undefined ||
             renderer.updateTimeoutId !== undefined ||
             renderer.dirty))),
-    canManipulate: () =>
-      !!palmLocal &&
-      (['rightUpperArm', 'rightForearm', 'rightHand'] as const).every((name) => {
-        const bone = local(name)
-        return (
-          bone?.weights.some(([, , w]) => w > 0) &&
-          (name === 'rightUpperArm' || bones.get(name)!.position.lengthSq() > 1e-8)
-        )
-      }),
+    canManipulate: () => gripReady,
     head: () => worldPos('head'),
     portraitBounds: () => {
       if (!mesh || !portraitLocal) return undefined
@@ -386,6 +471,9 @@ export function mount(ctx: ActorContext, resource: string, load: () => Promise<S
         ...(error ? { error } : {}),
         count,
         selfcheck: !ctx.file,
+        canManipulate: gripReady,
+        lighting: light && mesh ? { ...light, recolor: mesh.recolor.toArray() } : undefined,
+        shadowProxy: proxy && { center: proxy.position.toArray(), radii: proxy.scale.toArray() },
         rig: rig
           ? {
               bones: rig.bones.map((b) => b.name),

@@ -65,6 +65,20 @@ export type SplatRig = {
   expressions?: Partial<Record<'jawOpen' | 'eyeBlink' | 'mouthSmile' | 'browInnerUp', Expression>>
 }
 const names = new Set(['torso', 'head', 'rightUpperArm', 'rightForearm', 'rightHand'])
+/** Both the UI and IK require a weighted, non-degenerate arm and a palm. */
+export function supportsSplatGrip(rig?: SplatRig): boolean {
+  if (!rig?.palm) return false
+  let parent: [number, number, number] | undefined
+  for (const name of ['rightUpperArm', 'rightForearm', 'rightHand']) {
+    const bone = rig.bones.find((b) => b.name === name)
+    if (!bone?.weights.some(([, , w]) => w > 0)) return false
+    const [x, y, z] = bone.pivot
+    if (parent && (x - parent[0]) ** 2 + (y - parent[1]) ** 2 + (z - parent[2]) ** 2 <= 1e-8)
+      return false
+    parent = bone.pivot
+  }
+  return true
+}
 const expressionNames = new Set(['jawOpen', 'eyeBlink', 'mouthSmile', 'browInnerUp'])
 const object = (x: unknown): x is Record<string, unknown> =>
   !!x && typeof x === 'object' && !Array.isArray(x)

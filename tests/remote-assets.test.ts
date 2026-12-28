@@ -123,6 +123,8 @@ test('network failures mention CORS and abort is preserved', async () => {
 })
 
 test('public download links normalize without saving credentials or unknown query strings', () => {
+  for (const name of ['SPLAT-RIG.JSON', 'hero.splat-rig.json', 'Hero.SPLAT-RIG.JSON'])
+    assert.equal(remoteFile('https://example.org/' + name).kind, 'rig')
   assert.equal(
     remoteFile('https://huggingface.co/a/b/avatars/A%20B.spz?download=true#view').url,
     'https://huggingface.co/a/b/resolve/main/avatars/A%20B.spz',
@@ -138,7 +140,12 @@ test('public download links normalize without saving credentials or unknown quer
   for (const suffix of ['sog', 'ply', 'splat', 'rad', 'spz', 'glb', 'vrm']) {
     assert.equal(remoteFile('http://127.0.0.1:9000/a.' + suffix.toUpperCase()).kind, suffix)
   }
-  for (const input of ['https://example.org/asset.rig', 'https://example.org/splat-rig.json.zip'])
+  for (const input of [
+    'https://example.org/asset.rig',
+    'https://example.org/splat-rig.json.zip',
+    'https://example.org/.splat-rig.json',
+    'https://example.org/hero.splat-rig.json.zip',
+  ])
     assert.throws(() => remoteFile(input), /未发现受支持的公开 3DGS\/3D 格式/)
   for (const input of [
     'blob:https://example.org/a.spz',
@@ -164,6 +171,7 @@ test('GitHub directory scanning filters private containers, paths outside the pr
         { type: 'blob', path: 'models/secret.rig' },
         { type: 'blob', path: 'models-alt/hero.spz' },
         { type: 'blob', path: 'models/splat-rig.json' },
+        { type: 'blob', path: 'models/Hero.SPLAT-RIG.JSON' },
         { type: 'blob', path: 'models/id.vrm' },
         { type: 'blob', path: 'models/hero.spz' },
         { type: 'blob', path: 'models/one.glb' },
@@ -174,7 +182,7 @@ test('GitHub directory scanning filters private containers, paths outside the pr
   const { files } = await discoverRemoteAssets('https://github.com/owner/repo/tree/main/models', signal)
   assert.deepEqual(
     files.map(({ kind }) => kind),
-    ['rig', 'vrm', 'spz', 'glb'],
+    ['rig', 'rig', 'vrm', 'spz', 'glb'],
   )
   assert.ok(files.every((f) => f.url.includes('/' + sha + '/models/')))
 })

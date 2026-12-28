@@ -76,6 +76,8 @@ async function download(p, name, withSplat = false) {
   if (withSplat) {
     assert.equal(await p.locator('#share-splat').isChecked(), false)
     await p.locator('#share-splat').check()
+    assert.equal(await p.locator('#share-public-imports').isChecked(), false)
+    await p.locator('#share-public-imports').check()
   }
   const [item] = await Promise.all([p.waitForEvent('download'), click(p, '#share-download')])
   await item.saveAs(join(work, name))
@@ -201,6 +203,15 @@ async function offlineFitting(p, key) {
     () => window.__habitat.stage.guide?.ready && window.__habitat.stage.guide.selfcheck,
   )
   assert.equal(await p.locator('#splat-token,#splat-url,#splat-photo').count(), 0)
+  assert.match(
+    await p.locator('#splat-source').textContent(),
+    /仅整体姿态，需同时导入 splat-rig.json 才可亲手操作/,
+  )
+  for (const angle of ['full', 'face', 'back'])
+    assert.ok(await p.locator('#companion-view-' + angle).isVisible())
+  await p.locator('#remote-url').fill('https://example.invalid/demo.spz')
+  await click(p, '#remote-load')
+  assert.match(await p.locator('#remote-status').textContent(), /当前离线/)
   const { model, rig } = await splatFixture()
   await p.locator('[data-import-actor="splat-gnm"]').setInputFiles([
     { name: 'selfcheck.spz', mimeType: 'application/octet-stream', buffer: model },
@@ -210,6 +221,8 @@ async function offlineFitting(p, key) {
     () => window.__habitat.stage.guide?.ready && window.__habitat.stage.guide.rig?.bones[0] === 'torso',
   )
   await quiet(p, key + 'FileImport')
+  assert.match(await p.locator('#splat-source').textContent(), /右臂或掌心数据不完整/)
+  assert.equal(await p.evaluate(() => window.__habitat.stage.guide.canManipulate), false)
   await click(p, '#splat-reset')
   await p.waitForFunction(
     () => window.__habitat.stage.guide?.selfcheck && window.__habitat.stage.guide.ready,
@@ -520,7 +533,7 @@ async function splatMechanics() {
   await p.locator('[data-import-actor="splat-gnm"]').setInputFiles([
     { name: 'selfcheck.spz', mimeType: 'application/octet-stream', buffer: model },
     {
-      name: 'splat-rig.json',
+      name: 'selfcheck.SpLaT-RiG.JsOn',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(articulated)),
     },
@@ -528,6 +541,8 @@ async function splatMechanics() {
   await p.waitForFunction(
     () => window.__habitat.stage.guide?.ready && window.__habitat.stage.guide.rig?.bones.length === 5,
   )
+  assert.match(await p.locator('#splat-source').textContent(), /支持亲手操作/)
+  assert.equal(await p.evaluate(() => window.__habitat.stage.guide.canManipulate), true)
   await click(p, '#companion-close')
   await waitForHabitat(p)
   for (const [key, button] of [

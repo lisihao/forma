@@ -3,17 +3,17 @@
   "hand": {
     "island": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0.00921157876688548,
-        "meanMm": 0.0008374162515350437
+        "samples": 10,
+        "maxMm": 0,
+        "meanMm": 0
       },
       "grasp": {
-        "samples": 166,
+        "samples": 172,
         "maxMm": 7.108895957933346e-13,
-        "meanMm": 1.6315866555557148e-13
+        "meanMm": 1.6280511630577032e-13
       },
       "stance": {
-        "pairs": 72,
+        "pairs": 75,
         "maxMm": 0
       }
     },
@@ -26,7 +26,7 @@
       "grasp": {
         "samples": 72,
         "maxMm": 8.881784197001252e-13,
-        "meanMm": 3.800175136004786e-13
+        "meanMm": 3.831014664466596e-13
       },
       "stance": {
         "pairs": 41,
@@ -36,13 +36,13 @@
     "place": {
       "touch": {
         "samples": 11,
-        "maxMm": 4.577566798522238e-13,
-        "meanMm": 4.577566798522238e-13
+        "maxMm": 0.0008305365426040164,
+        "meanMm": 0.000075503322471053
       },
       "grasp": {
         "samples": 96,
         "maxMm": 9.485749680535094e-13,
-        "meanMm": 2.9275351885038335e-13
+        "meanMm": 2.3961191873285354e-13
       },
       "stance": {
         "pairs": 14,
@@ -52,8 +52,8 @@
     "pull": {
       "touch": {
         "samples": 11,
-        "maxMm": 0.010037810347384542,
-        "meanMm": 0.0009125282138147376
+        "maxMm": 0.008297835640568038,
+        "meanMm": 0.0007543486950132371
       },
       "grasp": {
         "samples": 69,
@@ -68,8 +68,8 @@
     "push": {
       "touch": {
         "samples": 11,
-        "maxMm": 0.0011852955079029507,
-        "meanMm": 0.00010775413718301579
+        "maxMm": 0.000008970576926050318,
+        "meanMm": 8.155070942066674e-7
       },
       "grasp": {
         "samples": 69,
@@ -84,13 +84,13 @@
     "take": {
       "touch": {
         "samples": 11,
-        "maxMm": 0,
-        "meanMm": 0
+        "maxMm": 0.00021556948025776068,
+        "meanMm": 0.000019597225477978244
       },
       "grasp": {
         "samples": 96,
         "maxMm": 9.155133597044475e-13,
-        "meanMm": 3.043991311855473e-13
+        "meanMm": 2.9467429880273604e-13
       },
       "stance": {
         "pairs": 14,
@@ -106,7 +106,7 @@
       "grasp": {
         "samples": 79,
         "maxMm": 9.930136612989092e-13,
-        "meanMm": 3.107170793594865e-13
+        "meanMm": 3.044321827689871e-13
       },
       "stance": {
         "pairs": 20,
@@ -116,13 +116,13 @@
     "direct-oven": {
       "touch": {
         "samples": 11,
-        "maxMm": 4.440892098500626e-13,
-        "meanMm": 4.440892098500626e-13
+        "maxMm": 0.011048787296113582,
+        "meanMm": 0.001004435209141316
       },
       "grasp": {
         "samples": 72,
         "maxMm": 8.881784197001252e-13,
-        "meanMm": 3.800175136004786e-13
+        "meanMm": 3.838294889577623e-13
       },
       "stance": {
         "pairs": 41,
@@ -132,13 +132,13 @@
     "direct-cup": {
       "touch": {
         "samples": 11,
-        "maxMm": 0.000028586468827094124,
-        "meanMm": 0.000002598770309514629
+        "maxMm": 0.007487653973436956,
+        "meanMm": 0.0006806958161831388
       },
       "grasp": {
         "samples": 97,
-        "maxMm": 9.155133597044475e-13,
-        "meanMm": 2.6869218648056466e-13
+        "maxMm": 9.485749680535094e-13,
+        "meanMm": 2.377304265946256e-13
       },
       "stance": {
         "pairs": 14,
@@ -147,7 +147,7 @@
     },
     "warm-close": {
       "touch": {
-        "samples": 10,
+        "samples": 11,
         "maxMm": 4.440892098500626e-13,
         "meanMm": 4.440892098500626e-13
       },
@@ -179,14 +179,14 @@
     },
     "direct-ink": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0.010577946678866896,
-        "meanMm": 0.0009616315163615563
+        "samples": 10,
+        "maxMm": 1.1102230246251565e-13,
+        "meanMm": 1.1102230246251565e-13
       },
       "grasp": {
-        "samples": 96,
+        "samples": 97,
         "maxMm": 9.155133597044475e-13,
-        "meanMm": 3.1663153962658186e-13
+        "meanMm": 2.9604766139892345e-13
       },
       "stance": {
         "pairs": 14,
@@ -195,14 +195,14 @@
     },
     "meadow": {
       "touch": {
-        "samples": 11,
+        "samples": 10,
         "maxMm": 0,
         "meanMm": 0
       },
       "grasp": {
         "samples": 172,
         "maxMm": 8.881784197001252e-13,
-        "meanMm": 1.524766611260434e-13
+        "meanMm": 1.4912598430772018e-13
       },
       "stance": {
         "pairs": 75,
@@ -211,14 +211,14 @@
     },
     "anime-code-engine": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0.00004294508134139031,
-        "meanMm": 0.000003904098303762756
+        "samples": 10,
+        "maxMm": 0,
+        "meanMm": 0
       },
       "grasp": {
         "samples": 172,
-        "maxMm": 7.108895957933346e-13,
-        "meanMm": 1.6250036269647155e-13
+        "maxMm": 7.691850745534255e-13,
+        "meanMm": 1.6935723071925712e-13
       },
       "stance": {
         "pairs": 75,
@@ -227,14 +227,14 @@
     },
     "anime-code-market": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0.007239543853418677,
-        "meanMm": 0.0006581403503107888
+        "samples": 10,
+        "maxMm": 0,
+        "meanMm": 0
       },
       "grasp": {
         "samples": 172,
         "maxMm": 9.930136612989092e-13,
-        "meanMm": 1.5126981993614826e-13
+        "meanMm": 1.5385817235833017e-13
       },
       "stance": {
         "pairs": 75,
@@ -244,13 +244,13 @@
     "anime-code-visual": {
       "touch": {
         "samples": 11,
-        "maxMm": 0,
-        "meanMm": 0
+        "maxMm": 0.014381862756315075,
+        "meanMm": 0.001307442068755916
       },
       "grasp": {
-        "samples": 171,
+        "samples": 172,
         "maxMm": 9.930136612989092e-13,
-        "meanMm": 1.6618513336617167e-13
+        "meanMm": 1.8180653511425395e-13
       },
       "stance": {
         "pairs": 75,
@@ -259,14 +259,14 @@
     },
     "anime-code-mobile": {
       "touch": {
-        "samples": 10,
+        "samples": 11,
         "maxMm": 0,
         "meanMm": 0
       },
       "grasp": {
-        "samples": 171,
+        "samples": 172,
         "maxMm": 8.881784197001252e-13,
-        "meanMm": 1.7179004545149653e-13
+        "meanMm": 1.5669375248925887e-13
       },
       "stance": {
         "pairs": 75,
@@ -276,13 +276,13 @@
     "anime-code-film": {
       "touch": {
         "samples": 11,
-        "maxMm": 0.006516983605437687,
-        "meanMm": 0.0005924530550397897
+        "maxMm": 0.00004294512213387137,
+        "meanMm": 0.0000039041020121701246
       },
       "grasp": {
         "samples": 172,
-        "maxMm": 6.661338147750939e-13,
-        "meanMm": 1.3568290222025418e-13
+        "maxMm": 9.155133597044475e-13,
+        "meanMm": 1.76919046755602e-13
       },
       "stance": {
         "pairs": 75,
@@ -292,37 +292,37 @@
     "vrm-engine": {
       "touch": {
         "samples": 11,
-        "maxMm": 2.220446049250313e-13,
-        "meanMm": 2.220446049250313e-13
+        "maxMm": 0.0000026369932942895476,
+        "meanMm": 2.397268899270748e-7
       },
       "grasp": {
         "samples": 172,
-        "maxMm": 6.661338147750939e-13,
-        "meanMm": 2.679223454131409e-13
+        "maxMm": 1.0175362097255203e-12,
+        "meanMm": 2.67493023922274e-13
       }
     },
     "vrm-market": {
       "touch": {
         "samples": 11,
-        "maxMm": 4.577566798522238e-13,
-        "meanMm": 2.434729753729579e-13
+        "maxMm": 0.0036008850958275693,
+        "meanMm": 0.0003273531907694314
       },
       "grasp": {
         "samples": 172,
         "maxMm": 1.0175362097255203e-12,
-        "meanMm": 2.572611347101931e-13
+        "meanMm": 2.5799092844625736e-13
       }
     },
     "vrm-visual": {
       "touch": {
         "samples": 10,
-        "maxMm": 8.950904182623619e-13,
-        "meanMm": 2.893491862587644e-13
+        "maxMm": 4.577566798522238e-13,
+        "meanMm": 2.4561581241775053e-13
       },
       "grasp": {
         "samples": 172,
-        "maxMm": 7.691850745534255e-13,
-        "meanMm": 3.5734452271811525e-13
+        "maxMm": 9.930136612989092e-13,
+        "meanMm": 3.523678898145878e-13
       }
     },
     "vrm-mobile": {
@@ -333,25 +333,25 @@
       },
       "grasp": {
         "samples": 172,
-        "maxMm": 9.930136612989092e-13,
-        "meanMm": 3.6135901849154764e-13
+        "maxMm": 8.881784197001252e-13,
+        "meanMm": 3.379464622156148e-13
       }
     },
     "vrm-film": {
       "touch": {
         "samples": 10,
-        "maxMm": 4.577566798522238e-13,
-        "meanMm": 2.4561581241775053e-13
+        "maxMm": 2.220446049250313e-13,
+        "meanMm": 2.1094237467877974e-13
       },
       "grasp": {
-        "samples": 171,
-        "maxMm": 8.881784197001252e-13,
-        "meanMm": 3.7638167723502537e-13
+        "samples": 172,
+        "maxMm": 6.2803698347351e-13,
+        "meanMm": 3.5599140847353e-13
       }
     },
     "vrm-door": {
       "touch": {
-        "samples": 10,
+        "samples": 11,
         "maxMm": 4.965068306494546e-13,
         "meanMm": 4.965068306494547e-13
       },
@@ -364,133 +364,133 @@
     "vrm-cup": {
       "touch": {
         "samples": 11,
-        "maxMm": 0.018099498896149445,
-        "meanMm": 0.001645408990962758
+        "maxMm": 0.000003732880948415081,
+        "meanMm": 3.3935323739561676e-7
       },
       "grasp": {
-        "samples": 96,
+        "samples": 97,
         "maxMm": 1.0175362097255203e-12,
-        "meanMm": 3.994100061729698e-13
+        "meanMm": 4.220583071697645e-13
       }
     },
     "vrm-drawer": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0.007641268213402824,
-        "meanMm": 0.0006946607470767014
+        "samples": 10,
+        "maxMm": 4.440892098500626e-13,
+        "meanMm": 4.440892098500626e-13
       },
       "grasp": {
         "samples": 72,
         "maxMm": 6.377745716588144e-13,
-        "meanMm": 3.296139737738617e-13
+        "meanMm": 3.3578187946622367e-13
       }
     },
     "lin-engine": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0.00005967273172812392,
-        "meanMm": 0.000005424794020480406
+        "samples": 10,
+        "maxMm": 4.577566798522238e-13,
+        "meanMm": 2.5945153666443434e-13
       },
       "grasp": {
         "samples": 172,
-        "maxMm": 6.661338147750939e-13,
-        "meanMm": 1.980195415342935e-13
+        "maxMm": 6.2803698347351e-13,
+        "meanMm": 2.395533490672058e-13
       }
     },
     "lin-market": {
       "touch": {
-        "samples": 11,
+        "samples": 10,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 172,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 1.8445713732155907e-13
+      }
+    },
+    "lin-visual": {
+      "touch": {
+        "samples": 10,
         "maxMm": 0,
         "meanMm": 0
       },
       "grasp": {
         "samples": 172,
         "maxMm": 6.2803698347351e-13,
-        "meanMm": 1.0280512220238547e-13
-      }
-    },
-    "lin-visual": {
-      "touch": {
-        "samples": 11,
-        "maxMm": 0,
-        "meanMm": 0
-      },
-      "grasp": {
-        "samples": 172,
-        "maxMm": 4.965068306494546e-13,
-        "meanMm": 7.556447556542303e-14
+        "meanMm": 7.910042005732778e-14
       }
     },
     "lin-mobile": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0,
-        "meanMm": 0
-      },
-      "grasp": {
-        "samples": 172,
-        "maxMm": 4.965068306494546e-13,
-        "meanMm": 8.707517476155147e-14
-      }
-    },
-    "lin-film": {
-      "touch": {
-        "samples": 11,
+        "samples": 10,
         "maxMm": 0,
         "meanMm": 0
       },
       "grasp": {
         "samples": 172,
         "maxMm": 6.661338147750939e-13,
-        "meanMm": 1.0771865361790715e-13
+        "meanMm": 1.0964792124263174e-13
+      }
+    },
+    "lin-film": {
+      "touch": {
+        "samples": 10,
+        "maxMm": 0,
+        "meanMm": 0
+      },
+      "grasp": {
+        "samples": 170,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 1.0301678843932156e-13
       }
     },
     "lin-door": {
       "touch": {
         "samples": 11,
-        "maxMm": 0.0032025156546717074,
-        "meanMm": 0.000291137786949824
+        "maxMm": 0.015853666971976026,
+        "meanMm": 0.0014412424521640726
       },
       "grasp": {
         "samples": 72,
-        "maxMm": 6.2803698347351e-13,
-        "meanMm": 1.9958408674125733e-13
+        "maxMm": 4.965068306494546e-13,
+        "meanMm": 1.8396542265621613e-13
       }
     },
     "lin-cup": {
       "touch": {
         "samples": 11,
         "maxMm": 4.577566798522238e-13,
-        "meanMm": 4.1614243622929433e-14
+        "meanMm": 8.198598997293513e-14
       },
       "grasp": {
         "samples": 96,
-        "maxMm": 4.965068306494546e-13,
-        "meanMm": 1.7391292841310969e-13
+        "maxMm": 7.691850745534255e-13,
+        "meanMm": 2.0797370127689038e-13
       }
     },
     "lin-drawer": {
       "touch": {
         "samples": 11,
-        "maxMm": 1.1102230246251565e-13,
-        "meanMm": 1.1102230246251565e-13
+        "maxMm": 0.0022328589166667697,
+        "meanMm": 0.00020298717434336297
       },
       "grasp": {
         "samples": 72,
         "maxMm": 4.577566798522238e-13,
-        "meanMm": 2.516517029730376e-13
+        "meanMm": 1.1004980395618186e-13
       }
     },
     "warm-pour": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0.0003863459979308022,
-        "meanMm": 0.00003512236344825474
+        "samples": 10,
+        "maxMm": 0,
+        "meanMm": 0
       },
       "grasp": {
         "samples": 172,
-        "maxMm": 8.005932084973443e-13,
-        "meanMm": 1.601379712482592e-13
+        "maxMm": 7.691850745534255e-13,
+        "meanMm": 1.614554433637803e-13
       },
       "stance": {
         "pairs": 75,
@@ -500,61 +500,61 @@
     "splat-test-rig": {
       "touch": {
         "samples": 10,
-        "maxMm": 4.965068306494546e-13,
-        "meanMm": 1.2736629478870643e-13
+        "maxMm": 7.691850745534255e-13,
+        "meanMm": 3.013689501486851e-13
       },
       "grasp": {
-        "samples": 172,
-        "maxMm": 9.155133597044475e-13,
-        "meanMm": 2.9376459497413535e-13
+        "samples": 171,
+        "maxMm": 1.25607396694702e-12,
+        "meanMm": 3.348597774974984e-13
       }
     },
     "splat-fixture-door": {
       "touch": {
         "samples": 11,
-        "maxMm": 6.2803698347351e-13,
-        "meanMm": 3.779067836791123e-13
+        "maxMm": 0.0015247605074266888,
+        "meanMm": 0.0001386145919178886
       },
       "grasp": {
         "samples": 72,
-        "maxMm": 6.661338147750939e-13,
-        "meanMm": 2.630899513429889e-13
+        "maxMm": 7.691850745534255e-13,
+        "meanMm": 3.070631501331495e-13
       }
     },
     "splat-fixture-cup": {
       "touch": {
         "samples": 11,
-        "maxMm": 0.0004165819965830145,
-        "meanMm": 0.00003787109070947816
+        "maxMm": 4.965068306494546e-13,
+        "meanMm": 1.5615928706701152e-13
       },
       "grasp": {
         "samples": 97,
         "maxMm": 9.930136612989092e-13,
-        "meanMm": 3.6824538111595053e-13
+        "meanMm": 3.2530779695971926e-13
       }
     },
     "splat-fixture-drawer": {
       "touch": {
-        "samples": 11,
-        "maxMm": 0.0006627757718518863,
-        "meanMm": 0.000060252342997797894
+        "samples": 10,
+        "maxMm": 6.661338147750939e-13,
+        "meanMm": 3.091022197293798e-13
       },
       "grasp": {
         "samples": 72,
-        "maxMm": 6.661338147750939e-13,
-        "meanMm": 2.3258855841684303e-13
+        "maxMm": 8.950904182623619e-13,
+        "meanMm": 2.292903232982115e-13
       }
     },
     "phone": {
       "touch": {
-        "samples": 10,
-        "maxMm": 0,
-        "meanMm": 0
+        "samples": 11,
+        "maxMm": 0.012369542868609605,
+        "meanMm": 0.0011245038971463277
       },
       "grasp": {
         "samples": 172,
-        "maxMm": 1.0877919644084146e-12,
-        "meanMm": 1.753796242450605e-13
+        "maxMm": 7.108895957933346e-13,
+        "meanMm": 1.6460331901265274e-13
       },
       "stance": {
         "pairs": 75,
@@ -564,61 +564,61 @@
   },
   "quiet": {
     "interrupt": {
-      "ms": 1116.9000000953674,
+      "ms": 1112.5,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "island": {
-      "ms": 1116.1999998092651,
+      "ms": 1114.1000001430511,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "islandFileImport": {
-      "ms": 1113,
+      "ms": 1116.2999999523163,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "islandRestored": {
-      "ms": 1114.2000000476837,
+      "ms": 1114.1999998092651,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "turntableFallback": {
-      "ms": 1113.7999999523163,
+      "ms": 1114.2999999523163,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "workshop": {
-      "ms": 1107.4000000953674,
+      "ms": 1108,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "workshopFileImport": {
-      "ms": 1106.6000001430511,
+      "ms": 1107.5999999046326,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "workshopRestored": {
-      "ms": 1107.9000000953674,
+      "ms": 1107,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "warm": {
-      "ms": 1106.0999999046326,
+      "ms": 1107.5999999046326,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "interruptDrawer": {
-      "ms": 1104.9000000953674,
+      "ms": 1105.1999998092651,
       "requests": 0,
       "draws": 0,
       "frames": 0
@@ -630,91 +630,91 @@
       "frames": 0
     },
     "meadow": {
-      "ms": 1113.4000000953674,
+      "ms": 1114.2000000476837,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "anime-code-project-island": {
-      "ms": 1114,
+      "ms": 1114.0999999046326,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "vrm-project-island": {
-      "ms": 1112.9000000953674,
+      "ms": 1113.0999999046326,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "vrm-living-mechanics": {
-      "ms": 1106.0999999046326,
+      "ms": 1107.2000000476837,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "lin-project-island": {
-      "ms": 1114.5,
+      "ms": 1114.0999999046326,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "lin-living-mechanics": {
-      "ms": 1106.9000000953674,
+      "ms": 1107.0999999046326,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "spark": {
-      "ms": 1113.9000000953674,
+      "ms": 1112.7999999523163,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "warmAfterPour": {
-      "ms": 1113.5,
+      "ms": 1114.5,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "generatedFixture": {
-      "ms": 1114,
+      "ms": 1113.7000000476837,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "splatAfterPour": {
-      "ms": 1115.3999998569489,
+      "ms": 1112.7000000476837,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "imported": {
-      "ms": 1113.5999999046326,
+      "ms": 1113.4000000953674,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "offlineSpark": {
-      "ms": 1112.5,
+      "ms": 1113.7999999523163,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "splatMechanics": {
-      "ms": 1106.2999999523163,
+      "ms": 1106.5999999046326,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "phoneSpark": {
-      "ms": 1115.1000001430511,
+      "ms": 1113.7000000476837,
       "requests": 0,
       "draws": 0,
       "frames": 0
     },
     "phonePour": {
-      "ms": 1116.1000001430511,
+      "ms": 1116.5,
       "requests": 0,
       "draws": 0,
       "frames": 0
@@ -736,14 +736,14 @@
     "phone-splat",
     "phone-pour"
   ],
-  "offlinePlayerDelta": 1378700,
+  "offlinePlayerDelta": 1386871,
   "offlineBill": {
     "input": 0,
     "output": 0,
     "unknown": 0,
     "calls": 0
   },
-  "paths": 96,
+  "paths": 99,
   "sparkRequests": {
     "beforeSelection": 0,
     "firstSelection": 1

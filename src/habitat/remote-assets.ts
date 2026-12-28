@@ -1,3 +1,5 @@
+import { splatRigStem } from './splat-rig-name'
+
 export type RemoteKind = 'spz' | 'sog' | 'ply' | 'splat' | 'rad' | 'vrm' | 'glb' | 'rig'
 export type RemoteEntry = { url: string; path: string; kind: RemoteKind }
 
@@ -45,14 +47,15 @@ function validPath(path: string): boolean {
       .every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\\'))
   )
 }
-function kindOf(path: string): RemoteKind | undefined {
+export function classifyRemotePath(path: string): RemoteKind | undefined {
+  if (!validPath(path)) return undefined
   const name = path.split('/').pop()?.toLowerCase() ?? ''
-  if (name === 'splat-rig.json') return 'rig'
+  if (splatRigStem(name) !== undefined) return 'rig'
   const ext = name.match(/\.(spz|sog|ply|splat|rad|vrm|glb)$/)?.[1]
   return ext as RemoteKind | undefined
 }
 function entry(url: string, path: string): RemoteEntry | undefined {
-  const kind = validPath(path) ? kindOf(path) : undefined
+  const kind = classifyRemotePath(path)
   return kind ? { url, path, kind } : undefined
 }
 

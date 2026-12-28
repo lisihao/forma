@@ -1,5 +1,6 @@
 import { inspectSpz, parseSplatRig, type SplatRig } from '../../plugins/actor-splat-gnm/protocol'
 import type { RemoteReference } from './remote-companion'
+import { splatRigStem } from './splat-rig-name'
 
 export const splatId = 'splat-gnm'
 export type SplatOptions = {
@@ -61,9 +62,9 @@ export async function splatAsset(
 }
 export async function readSplatFiles(files: File[]) {
   const model = files.filter((f) => /\.spz$/i.test(f.name))
-  const rigs = files.filter((f) => f.name.toLowerCase() === 'splat-rig.json')
+  const rigs = files.filter((f) => splatRigStem(f.name) !== undefined)
   if (model.length !== 1 || rigs.length > 1 || model.length + rigs.length !== files.length)
-    throw Error('请选择一份 .spz，可同时选择配套的 splat-rig.json。')
+    throw Error('请选择一份 .spz，可同时选择一个 splat-rig.json 或 模型名.splat-rig.json。')
   if (rigs[0]?.size > maxRig) throw Error('骨骼文件不能超过 32 MiB。')
   let rig: unknown
   if (rigs[0]) {

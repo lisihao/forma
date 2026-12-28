@@ -223,13 +223,24 @@ export function companionPanel(
         panel.append(status)
       }
     }
-    if (asset?.remote || !document.getElementById('portable')) {
+    const pinned =
+      !!document.getElementById('portable') &&
+      !document.querySelector('meta[name="forma-public-imports"][content="1"]')
+    if (asset?.remote || !pinned) {
       const host = el('div', undefined, 'remote-tools')
       panel.append(host)
       void import('./remote-panel')
         .then(({ remotePanel }) => {
           if (!owner.signal.aborted)
-            remotePanel(host, asset, useActor, owner.signal, begin, id === 'splat-gnm' || id === 'vrm')
+            remotePanel(
+              host,
+              asset,
+              useActor,
+              owner.signal,
+              begin,
+              id === 'splat-gnm' || id === 'vrm',
+              pinned,
+            )
         })
         .catch(failed)
     }
