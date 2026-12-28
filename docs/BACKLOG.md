@@ -63,16 +63,24 @@
 - **核心架构与交互已打穿**：统一 `Actor.perform()` 空间指点/眼神跟随协议（指向误差 ~0.60°）、ARKit 情绪/口型双层解耦、四角色（赛璐璐 3D / 360° 1-DrawCall 转盘 / VRM / 经典 GNM）无损热切试衣间、`World IR` 外观持久化、静止 0 rAF、848/848 测试全绿；
 - **重要审美复盘（直面短板）**：纯 TypeScript 手工几何捏出来的赛璐璐 3D 人物仍偏复古漫画感，距离真正照片级惊艳美女差距明显——**已确立铁律：不再靠纯代码手搓“写实美女”，真正 10 分照片级绝美数字伴侣由 Q4C 的 `actor-splat-gnm`（Spark 3DGS + Google GNM）与高清外部实拍/精绘原画角色包承担！**
 
-#### 🔥 Q4B（进行中）· 室外 VeriStreet 黄金草坡 × 踏草压弯 × 无天空盒体积云/风暴闪电（S4 / S5）
-- **自然草海与微肌理**：程序化 GPU 单叶草海 + 枯茎 + 少量高精度 WebP 野花实例化底座（< 1.5 MB），远景平滑融入 [`IanCadle/synth-6k`](https://github.com/IanCadle/synth-6k) 整理的 CC0 4K 扫描地皮（KTX2 + 4×4 `antiRepeat` 去重复）与实例种子差异化，并引入 ECS 距离分级表现（`LOD → Data-Only`）；
-- **无天空盒程序化昼夜体积云与风暴闪电（吸收 [`georgevibing/raysynapse`](https://github.com/georgevibing/raysynapse) MIT 天空思路）**：0 MB 天空盒贴图，直连 Forma `weather` 业务法则——预算超支/项目告警时海湾乌云翻滚、电闪雷鸣；风险清零后拨云见日、15° 黄金落日洒满草海；
-- **游戏级漫游手感与开发者透视**：动态踏草压弯（Trample）、1.65 m 人眼高度临界阻尼弹簧漫游、`Walk / Drone` 一键丝滑切换、实时太阳历法滑杆、URL 机位分享、S0 `LensExtension`（`Cinema / Film / Natural` 胶片光学滤镜）与透视台法线/AO/深度/线框检查模式。
+#### ✅ Q4B（已完成并合入 `main` · [实测报告](habitat/golden-meadow.md)）· 室外黄金草坡 × 踏草压弯 × 无天空盒体积云/风暴闪电（S4 / S5）
+- 450,294 片单叶弯曲草 + 8,487 根枯穗 + 2,425 朵野花 + 3 组 CC0 扫描地皮（4×4 `antiRepeat`），黄金主图饱和度中位 17.1%，1080p 微风 16.7 ms 满帧（GPU 7.53 ms），离线包增量仅 893 KB；
+- 动态踏草压弯（1.02 m 半径、5.8 s 回弹）、1.65 m 弹簧漫游与 `Walk / Drone` 切换、URL 机位分享、0 B 天空盒程序化体积云 + 项目延期/超支真实触发雷暴闪电、胶片 Lens 与透视台五种渲染检查模式，五种静止场景均 0 rAF / 0 GL 绘制，865/865 测试全绿。
 
-#### 🟢 Q4C（再下一棒）· 照片级多通道书房 × CC0 4K & 4 行物理做旧 × Spark 3DGS 实景与 8 MB 真人美女管家（S4 / S5 / S8 / R11 提权合体）
-- **室内照片级标杆（Green Chair × [`garycaogan/gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) 合体）**：升级 Cycles 烘焙为 **2–4 通道可混合光照图集**（日光 + 室内灯 + 业务告警/氛围灯，学 Green Chair Apartment，0 实时光追实现实时开关灯与业务变光）+ **Floor Plan 平面图导航 / Views 画廊 / Lighting 面板** + 10–15 套 CC0 4K KTX2 材质 + 4 行物理成因做旧着色器（墙脚返潮 + 檐口水渍，0 KB 贴图增量）+ 轻量真实环境声景；按「真照片五条尺子」校准写实光影与低饱和度；
-- **Spark 3DGS 一鱼两吃（一次性引入 MIT `@sparkjsdev/spark`，原生兼容 `three 0.187` + WebGL 2）**：
-  - **`world-splat` + `importer-splat`**：支持单文件 `.spz/.sog/.rad` 及**混合场景包协议（背景 3DGS + 前景独立可移动 `.glb` 物件 + 位姿清单，上游无关通吃 HY-World 3 / Marble / 开源拆解器）**，搭配超轻 `< 300 KB` `world-depth-parallax`（15 KB 单目深度图 + 20 步 Ray Marching）窗外/实景纵深舞台；
-  - **`actor-splat-gnm`（7–9 MB 照片级 3DGS 真人美女管家）**：严格独立干净实现（绝不碰 AGPL 代码与无授权模型），基于 Spark `dyno` GPU 变形（MIT）+ Google GNM Head v4（Apache-2.0）+ `open-annie` 手势（CC0）+ 手机预算红线 **≤ 25 万高斯点**，打造照片级东方美女数字伴侣；
+#### 🔥 Q4C-1（进行中 · 宁少勿糙，专攻两件事）· 照片级 3DGS 真人伴侣（Spark + Colab/N 卡工坊）× 伴侣亲手倒茶/开门拉抽屉（S0 / S1 / S4 / S5 / S8）
+> 审美唯一验收标准：对齐 `OpenPersonGS`（1 Photo → 1.63M Splats）与 `splat-model.deepmint.studio` 照片级真人质感，彻底告别手搓漫画脸与幽灵浮空茶壶。
+
+- **① 人物 × 物品 × 环境统一可编程耦合互动（告别幽灵浮空茶壶与只动手指！）**：
+  - 扩展 S8 `AssetArticulation` 增加标准交互锚点 `anchors: { grasp?, handle?, spout? }`（茶壶把手、烤箱门把手、抽屉铜拉手、瓷杯）；
+  - 扩展 S0 `Actor.perform()` 新增 `intent: 'manipulate'`（`reach → grasp → follow → release`）及真实双骨/全身臂部 IK（2.5D 转盘伴侣自动优雅降级）；
+  - 两大必验亲手互动镜头：① 项目之岛/草坡中**伴侣亲手握住茶壶把手提起、移至目标杯口、压腕斟茶并轻放回位**；② 活体工坊中**伴侣亲手握住烤箱门把手顺 105° 铰链拉开门、端杯放进烤盘并关门亮灯、握铜拉手拉开抽屉收纳**（全链路可中断、一步撤销）。
+- **② Spark 3DGS 照片级真人伴侣运行时（`plugins/actor-splat-gnm/`）+ 本地 NVIDIA GPU × Google Colab 双通道工坊**：
+  - 引入 MIT `@sparkjsdev/spark`（兼容 `three 0.187` + WebGL 2），独立干净实现 `actor-splat-gnm`（零 AGPL 代码、零无授权第三方模型），加载 `.spz` + `splat-rig.json`（手机档红线 ≤ 25 万点 ~7–9 MB，静止 0 rAF），支持在试衣间拖入/导入用户生成的 `.spz` 真人伴侣即刻热替换；
+  - 交付开箱即用的 **Google Colab Notebook（`colab-lhm-companion.ipynb`，基于开源 `aigc3d/LHM` 单图直出可动全身 3DGS + `justianbuilds/OpenPersonGS` MIT 说明）**、**本地 RTX 3090/4090 CUDA 脚本** 与 **云端 GPU HTTP API 适配器**，让无 N 卡用户用 Colab、有 N 卡用户用本地 GPU 一键产出逼真真人伴侣并一次入库永久复用。
+
+#### 🟢 Q4C-2（下一棒）· 照片级多通道书房 × CC0 4K & 4 行物理做旧 × Spark 3DGS 混合实景与超轻视差舞台（S4 / S5 / S8）
+- **室内照片级标杆（Green Chair × [`garycaogan/gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) 合体）**：升级 Cycles 烘焙为 **2–4 通道可混合光照图集**（日光 + 室内灯 + 业务告警/氛围灯，0 实时光追实现实时开关灯与业务变光）+ **Floor Plan 平面图导航 / Views 画廊 / Lighting 面板** + 10–15 套 CC0 4K KTX2 材质 + 4 行物理成因做旧着色器（墙脚返潮 + 檐口水渍，0 KB 贴图增量）+ 轻量真实环境声景；按「真照片五条尺子」校准写实光影与低饱和度；
+- **Spark 3DGS 混合世界与超轻视差**：落地 `world-splat` + `importer-splat` 支持单文件 `.spz/.sog/.rad` 及**混合场景包协议（背景 3DGS + 前景独立可移动 `.glb` 物件 + 位姿清单，上游无关通吃 HY-World 3 / Marble / 开源拆解器）**，搭配超轻 `< 300 KB` `world-depth-parallax`（15 KB 单目深度图 + 20 步 Ray Marching）窗外/实景纵深舞台；
 - 同步补齐 Hyper3D 余下 3 项交互（空间包围盒占位、极速草稿↔精雕双档、点部件绑 ECS/关节动作）。
 
 ---
@@ -96,6 +104,6 @@
 | **R6** | [`PixRenderer`](https://github.com/Enderfga/PixRenderer)（Apache-2.0）云端 Colab / 本地 GPU 神经渲染出口（Seedance / Gemini 文生图首帧 → 4K 成片 & `Neural Lens`） | S4 / S7 / S9 | 有确定性交互世界与云端/本地 24GB+ CUDA GPU 时接入 |
 | **R7** | [`ftlc`](https://github.com/rysana-os/ftlc)（MIT）AI 现场编 C23/C++23 → 毫秒级 `.wasm` 高性能算子 | S0 / S3 | 现有 TS / Rust WASM 行为系统遇到高性能自定义算子瓶颈时接入 |
 | **R8** | 真实图片、视频与现实空间 3D 重建适配器（含 [`gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) MIT `video-to-scene/`、可选外部 `MeshGeneratorProvider`：Hyper3D / fal.ai / 开源 Hunyuan3D / TRELLIS） | S2 / S4 / S8 | 通用 World IR 与资产绑定接口稳定后扩展，一次入库永久复用，核心不绑死闭源 |
-| **R9** | 独立专业资产商城（CDN / 鉴权 / 创作者分成） | S7 / S8 | 通过 Q1 `AssetStoreProvider` 协议无缝切换，待社区持续产资产后启动 |
+| **R9** | 独立专业资产商城（CDN / 鉴权 / 创作者分成 / `distribution: "licensed-stream"` 付费场景与伴侣防离线随包外泄边界） | S7 / S8 | 通过 Q1 `AssetStoreProvider` 协议无缝切换；免费资产可打包离线传播，付费世界/伴侣在线鉴权流式分发以保护创作者收益 |
 | **R10** | 高级空间关系求解（距离/优先级/遮挡/可达性/有限资源转移） | S1 / S2 / S5 | 从具体业务场景提炼通用空间约束与决策原语 |
 | **R11** | [`@sparkjsdev/spark`](https://github.com/sparkjsdev/spark)（MIT）3DGS 混合世界插件（`world-splat` + `importer-splat` 混合场景包协议 + `actor-splat-gnm` 8 MB 真人管家 + `world-depth-parallax` 超轻视差） | S4 / S5 / S8 | **已提权并入 Q4C 合体落地**：原生兼容 `three 0.187.0` + WebGL 2；通吃手机实扫、HY-World 3 / Marble 混合场景包（背景 3DGS + 前景独立 `.glb` 活体物件）与 7–9 MB 照片级 3DGS 东方美女管家 |

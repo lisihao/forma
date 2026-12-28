@@ -146,7 +146,7 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 | Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | [已合入主线](docs/habitat/q2-remix.md) |
 | Q3 我的项目之岛 | 用五只杯子跟踪项目，拆件改材质，体验真实模型创作的蓝染台 | [已合入主线](docs/habitat/project-island.md) |
 | Q3.5 可插拔物理与活体关节 | 开门暖杯、拉抽屉收纳，切换动力学并导出 URDF | [已合入主线](docs/habitat/physics-articulation.md) |
-| Q4 绝美数字伴侣与照片级世界 | Q4A 伴侣空间指点与四角色热切（[已合入](docs/habitat/companion-q4a.md)）→ **[Q4B 黄金草坡与体积云风暴](docs/habitat/golden-meadow.md)（分支验收通过）** → Q4C 多通道照片级书房与 3DGS 真人伴侣 | 进行中（Q4B） |
+| Q4 绝美数字伴侣与照片级世界 | Q4A 伴侣表演底座（[已合入](docs/habitat/companion-q4a.md)）→ Q4B 黄金草坡与体积云风暴（[已合入](docs/habitat/golden-meadow.md)）→ **Q4C-1 3DGS 真人伴侣与亲手倒水开门（进行中）** → Q4C-2 多通道照片级书房与 3DGS 实景 | 进行中（Q4C-1） |
 | Q5 实录与真人体验 | 在真实手机上操作，邀请外部创作者独立完成第一件作品 | 计划中 |
 
 [完整 Backlog 与 R1–R10 社区课题](docs/BACKLOG.md) · [S0–S9 技术进展](docs/architecture.md#技术进展) · [讨论与提案](https://github.com/lisihao/forma/issues)
