@@ -56,6 +56,7 @@ assert.deepEqual(info.commands, [
   'serve',
   'create-plugin',
   'check-plugin',
+  'assets',
 ])
 assert.deepEqual(info.skins, info.schema.skins)
 assert.deepEqual(info.cameras, info.schema.cameras)

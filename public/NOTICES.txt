@@ -1,6 +1,16 @@
 Forma · third-party notices
 
-The resources served by the demo are local. See docs/assets.md and docs/places for artist credits and model provenance.
+See docs/assets.md and docs/places for bundled artist credits and model provenance.
+
+NVIDIA SimReady Assets (CC BY 4.0)
+Source: https://huggingface.co/datasets/nvidia/simready-assets
+License: https://creativecommons.org/licenses/by/4.0/
+
+Forma includes only a compact directory index with derived categories and bilingual
+search labels. No NVIDIA SimReady USD models, textures or converted geometry are
+bundled in the repository or player. Online previews load metadata and a thumbnail
+on request. The CLI downloads one selected package into the user's local cache.
+Documentation screenshots show the attributed previews in the Forma interface.
 
 @fontsource-variable/geist 5.3.1 · OFL-1.1
 

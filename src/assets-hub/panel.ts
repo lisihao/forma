@@ -1,4 +1,4 @@
-import { Check, Download, Plus, Search } from 'lucide'
+import { Check, ChevronLeft, ChevronRight, Download, Plus, Search } from 'lucide'
 import { schema as forgeWidget } from '../../plugins/forge-sculta/artifact'
 import { createPreview } from '../../plugins/forge-sculta/preview'
 import {
@@ -13,6 +13,8 @@ import { editHabitat } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
 import { button, byId, close, download, el, feedback, icon, message, sheet } from '../studio/controls'
+import { offlinePlayer, simready } from './simready'
+import { simreadyDetail } from './simready-panel'
 import { assetLoader, assetWidget, localEntry, placeAsset, type LoadedAsset } from './objects'
 import { assetPackage, assets, embeddedAsset, previewImage, type AssetEntry } from './store'
 
@@ -135,8 +137,8 @@ export function openAssetHub(current: () => StudioSession, installed: (entry: As
     revision = owner.revision
   if (dialog.open || owner.status !== 'idle') return
   const view = readHabitat(owner.current)
-  const offline = !!document.getElementById('portable') || location.protocol === 'file:'
-  const stores = assets.stores.filter((s) => !offline || s.id === 'local')
+  const offline = offlinePlayer()
+  const stores = assets.stores.filter((s) => !offline || s.id === 'local' || s === simready)
   const local = stores.find((s) => s.id === 'local')
   const load = assetLoader(assets)
   const root = el('div', undefined, 'asset-hub'),
@@ -145,18 +147,34 @@ export function openAssetHub(current: () => StudioSession, installed: (entry: As
     source = el('select')
   input.type = 'search'
   input.id = 'asset-search'
+  input.maxLength = 280
   input.placeholder = '搜索资产'
   input.setAttribute('aria-label', '搜索资产')
   source.id = 'asset-source'
   source.setAttribute('aria-label', '资产来源')
-  source.add(new Option('全部来源', ''))
+  source.add(new Option('全部', ''))
   for (const store of stores) source.add(new Option(store.title, store.id))
   const search = el('label', undefined, 'hub-search')
   search.append(icon(Search), input)
   bar.append(search, source)
   const heading = el('div', undefined, 'hub-filters'),
     filters = el('div', undefined, 'hub-types')
-  const connections = el('span', undefined, 'hub-connections')
+  const category = el('select')
+  category.id = 'asset-category'
+  category.setAttribute('aria-label', 'SimReady 分类')
+  category.add(new Option('全部分类', ''))
+  for (const group of simready.categories().sort((a, b) => b.count - a.count))
+    category.add(new Option(group.categoryZh + ' (' + group.count + ')', group.category))
+  const pageSize = 24
+  const range = el('span', undefined, 'hub-connections')
+  range.setAttribute('role', 'status')
+  const paging = el('div', undefined, 'hub-paging')
+  const previousPage = button('', () => browse(undefined, offset - pageSize), ChevronLeft)
+  const nextPage = button('', () => browse(undefined, offset + pageSize), ChevronRight)
+  previousPage.setAttribute('aria-label', '上一页')
+  nextPage.setAttribute('aria-label', '下一页')
+  paging.append(range, previousPage, nextPage)
+  let offset = 0
   const body = el('div', undefined, 'hub-body'),
     list = el('div', undefined, 'hub-list'),
     detail = el('section', undefined, 'hub-detail')
@@ -265,6 +283,14 @@ export function openAssetHub(current: () => StudioSession, installed: (entry: As
     list.querySelector('.hub-media')?.remove()
     for (const item of list.querySelectorAll('button'))
       item.setAttribute('aria-pressed', String(item === card))
+    if (entry.simready) {
+      const { media, details } = simreadyDetail(entry, signal)
+      const one = list.childElementCount === 1
+      body.classList.toggle('single', one)
+      if (one) card.before(media)
+      detail.replaceChildren(...(one ? [] : [media]), ...details)
+      return
+    }
     detail.replaceChildren(el('p', '正在核对资产…'))
     try {
       const loaded = await load(entry.uri)
@@ -273,54 +299,79 @@ export function openAssetHub(current: () => StudioSession, installed: (entry: As
       if (!signal.aborted && active()) detail.replaceChildren(el('p', message(e), 'hot'))
     }
   }
-  async function browse(prefer?: string) {
+  async function browse(prefer?: string, start = 0) {
     const signal = begin()
+    const indexed = source.value === simready.id
+    filters.hidden = indexed
+    category.hidden = !indexed
     const selected = stores.filter((s) => !source.value || s.id === source.value)
+    const ordinary = selected.filter((s) => s !== simready)
     const query = input.value.trim()
     list.replaceChildren(el('p', '读取目录…'))
     detail.replaceChildren()
     body.classList.remove('single')
     for (const b of filters.querySelectorAll('button'))
       b.setAttribute('aria-pressed', String(b.dataset.type === type))
-    const results = await Promise.allSettled(selected.map((store) => assets.search(query, store)))
+    const results = await Promise.allSettled(ordinary.map((store) => assets.search(query, store)))
     if (signal.aborted || !active()) return
-    const rows = results
+    const regularRows = results
       .flatMap((r, i) => {
         if (r.status === 'fulfilled') return r.value
-        note.textContent = selected[i].title + '：' + message(r.reason)
+        note.textContent = ordinary[i].title + '：' + message(r.reason)
         return []
       })
       .filter((e) => type === 'all' || e.type === type)
-    connections.textContent = selected
-      .map((s, i) => s.title + (results[i].status === 'fulfilled' ? ' 已接入' : ' 不可用'))
-      .join(' / ')
+    // Ready-to-place assets stay first. Materialize only the visible slice of the external index.
+    const preferred = regularRows.findIndex((entry) => entry.uri === prefer)
+    offset = preferred >= 0 ? Math.floor(preferred / pageSize) * pageSize : Math.max(0, start)
+    const rows = regularRows.slice(offset, offset + pageSize)
+    let total = regularRows.length
+    if (selected.includes(simready) && (type === 'all' || type === 'object')) {
+      const page = simready.page(query, {
+        category: category.value,
+        offset: Math.max(0, offset - regularRows.length),
+        limit: pageSize - rows.length,
+      })
+      total += page.total
+      rows.push(...page.entries)
+    }
+    const count = total.toLocaleString('zh-CN') + ' 项'
+    range.textContent =
+      total > pageSize ? offset + 1 + '–' + (offset + rows.length) + ' / ' + count : count
+    previousPage.hidden = nextPage.hidden = total <= pageSize
+    previousPage.disabled = offset === 0
+    nextPage.disabled = offset + rows.length >= total
     list.replaceChildren()
     if (!rows.length) {
-      list.append(
-        el(
-          'p',
-          query ? '没有匹配的资产，换个关键词试试。' : '这个分类还没有资产。可从下方注册当前物件。',
-        ),
-      )
+      list.append(el('p', query ? '没有匹配的资产，换个关键词试试。' : '这个分类还没有资产。'))
       return
     }
     const cards = rows.map((entry) => {
       const card = button('', () => select(entry, card), undefined, 'hub-card')
       card.dataset.uri = entry.uri
       const copy = el('span')
-      const verb =
-        entry.ecs?.transfer?.mode ?? entry.capabilities.rule?.actions[0] ?? entry.capabilities.click
-      copy.append(
-        el('strong', entry.title.zh),
-        el(
-          'small',
-          types[entry.type] +
-            (verb !== 'none' ? ' / ' + (actions[verb] ?? verb) : '') +
-            ' / ' +
-            assets.provider(entry.uri).title,
-        ),
-      )
-      card.append(thumbnail(entry), copy)
+      if (entry.simready) {
+        card.classList.add('hub-external')
+        copy.append(
+          el('strong', entry.title.en),
+          el('small', entry.simready.categoryZh + ' / NVIDIA SimReady'),
+        )
+        card.append(copy)
+      } else {
+        const verb =
+          entry.ecs?.transfer?.mode ?? entry.capabilities.rule?.actions[0] ?? entry.capabilities.click
+        copy.append(
+          el('strong', entry.title.zh),
+          el(
+            'small',
+            types[entry.type] +
+              (verb !== 'none' ? ' / ' + (actions[verb] ?? verb) : '') +
+              ' / ' +
+              assets.provider(entry.uri).title,
+          ),
+        )
+        card.append(thumbnail(entry), copy)
+      }
       list.append(card)
       return card
     })
@@ -339,8 +390,13 @@ export function openAssetHub(current: () => StudioSession, installed: (entry: As
     b.dataset.type = id
     filters.append(b)
   }
-  input.oninput = source.onchange = () => browse()
-  heading.append(filters, connections)
+  input.oninput = category.onchange = () => browse()
+  source.onchange = () => {
+    type = 'all'
+    category.value = ''
+    return browse()
+  }
+  heading.append(filters, category, paging)
   body.append(list, detail)
   root.append(bar, heading, body)
   const objects = view.spec.widgets ?? []
@@ -374,6 +430,7 @@ export function openAssetHub(current: () => StudioSession, installed: (entry: As
           if (!active() || previous !== job) return
           type = 'all'
           source.value = local.id
+          category.value = ''
           input.value = ''
           await browse(entry.uri)
           if (active()) note.textContent = '已注册到此浏览器，可以跨世界复用。'

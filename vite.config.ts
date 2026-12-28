@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineConfig, type ViteDevServer, type PreviewServer } from 'vite'
 import { planner } from './tools/planner.mjs'
 import { local } from './tools/local.mjs'
@@ -49,6 +50,21 @@ export default defineConfig({
   },
   preview: { headers },
   plugins: [
+    {
+      name: 'forma-simready-index',
+      enforce: 'pre',
+      // Keep one public index as the source for Vite, esbuild's single-file
+      // player and Node. Vite normally treats public/ files as URL-only.
+      resolveId(id) {
+        if (id === '../../public/assets/hub/simready-index.json') return '\0forma:simready-index'
+      },
+      load(id) {
+        if (id !== '\0forma:simready-index') return
+        const file = resolve('public/assets/hub/simready-index.json')
+        this.addWatchFile(file)
+        return 'export default ' + JSON.stringify(JSON.parse(readFileSync(file, 'utf8')))
+      },
+    },
     {
       name: 'forma-local',
       configureServer: connect,
