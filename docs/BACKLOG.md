@@ -80,26 +80,31 @@
 - **③ 光照融合、多伴侣持久库与底座**：新增 `ActorLighting` 环境光匹配与隐形投射阴影代理、`实拍镜头` 曝光反向补偿、`*.splat-rig.json` 命名兼容、浏览器 IndexedDB 多伴侣持久切换库（`forma-companions-v1`）及半身裁切 3DGS 的可切换落地底座（`minY > 0.18 m`）；
 - **实测与诚实边界**：源分支 `6a5b981` CI 19/19 通过；合入 `main` 本地 `npm run check`、`npm run build`、7 项插件检查、`sculta-examples --check`、`npm test`（966 通过、0 失败、7 项需 CI 环境变量跳过）、`pages-check`（1440/390 与断网回放）及 Rust `46/46` 全通过，静止 0 rAF / 0 GL 绘制、10 类 WebGL 句柄回基线。遗留边界：工坊烤箱门手腕约 `117.5°` 本次未改；M4 未实跑 CUDA 真人重建；内置 `.spz` 仍为原创抽象自检体。
 
-#### 🔥 Q4C-Anime（进行中 · 隔离工作树 `feat/q4c-anime-pilot-actor`）· 集成 MIT `anime-pilot` 现代二次元伴侣
-- 引入 MIT [`andrewtdiz/anime-pilot`](https://github.com/andrewtdiz/anime-pilot)（严格排除 `prompt/` 参考原画，完整保留作者署名）替换旧 19k 程序化漫画模型，承接 `plugins/actor-anime-code/`、五指握持与生理腕角限制、表情口型与实时配色；
-- **串行集成规则**：`Q4C-1` 已先合入 `main`；待 `Q4C-Anime` 完成后基于新 `main` 变基整合，保留 `Q4C-1` 全部 `src/habitat/` 光照、伴侣库、远程链接、底座与 `arm-ik` 能力，移除仅服务旧模型的废弃文件；**合入前必须在整合后最终角色上用真实 Chrome 复验 `伸手 → 握把 → 斟茶 → 松手 / 中途撤销`、0 rAF 及 0 WebGL 泄漏**。
+#### ✅ Q4C-Anime（已完成并合入 `main` `73ea70a` · [集成说明](habitat/anime-pilot-actor.md)）· MIT `anime-pilot` 现代二次元伴侣与三方串行整合
+- 引入 MIT [`andrewtdiz/anime-pilot`](https://github.com/andrewtdiz/anime-pilot)（严格排除 `prompt/` 的 11 个原画对象，保留 Andrew DiZenzo MIT 署名）完整替换旧 19k 程序化漫画模型及旧 `kettle.ts` / `kettle-contact.ts`；4 个懒加载文件共 `4,135,269 B`（`pilot.glb` 3.67 MB + 3 张 PNG，未选角色 0 请求），Meshopt 压缩且 Node 22/24 烘焙逐字节一致，手枪配件默认隐藏可切换；
+- 新小壶 `mist-teapot@2`（总宽 `239.7 mm`）使平提腕部重力矩估算 `5.25 → 1.17 N·m`（`-77.6%`），五条路线握持腕角峰值 `23.49°`、倾角 `42°`、掌面与五指最近间隙 `0.076–0.959 mm`、15 根指骨参与握持，中途撤销后腕及指骨偏差 `< 0.001°`；
+- **串行整合与远端 CI 验收**：`feat/q4c-anime-pilot-main-integration@73ea70a`（[CI #52345553468](https://github.com/lisihao/forma/actions/runs/52345553468) 19/19 通过，耗时 14 分 39 秒）与 Q4C-1 IndexedDB 多伴侣库、3DGS 底座、远程加载、`ActorLighting` / 阴影代理及 S8 SimReady 共存通过；本地与远端 `npm test` **980 通过、0 失败、0 跳过**；59 个静止窗口（≥ 1.1 s）均为 0 rAF / 0 GL 绘制 / 0 新渲染帧，10 类 WebGL 句柄全部回基线；
+- **诚实边界**：3DGS 仍为原创抽象自检体（雨景默认机位裁到上沿）；仓库选择器验收使用模拟响应、SimReady 验收未下载外部模型；390×844 为 Chrome 触控模拟；构建含大分包警告，`npm ci` 含 3 项高危依赖告警（本轮未动依赖版本）。
 
-#### 🟢 Q4C-2（下一棒 · 刷新后薄闭环）· 共建家房间 × 双身份契约 × 纪念物规则 × 三轨风格与混合实景（S0 / S4 / S5 / S8）
+#### 🔥 Q4C-2（进行中 · `feat/q4c2-co-built-home-thin-loop`）· 共建家房间薄闭环 × 双身份契约 × 纪念物规则 × 三轨风格（S0 / S4 / S5 / S8）
 > **更新北极星愿景**：「用户和 AI 共建家，自己的化身生活、上网、穿越游戏，数字伴侣就是 AI 本尊，二人共同成长。」
 
-- **① 薄闭环优先（不铺大而全的 OS）**：
-  - 一间可住可玩的房间（电视 / 游戏机即应用与世界入口），复用多通道可混合光照贴图（日光 + 室内灯 + 告警/氛围灯）与 Floor Plan / Views / Lighting 面板，按真实光影尺子校准；
-  - 全局 **三轨风格预设**：`cinema`（电影写实 / 3DGS + PBR）、`glamour`（魅力写真 / 轻熟高级时尚，非色情低俗）、`anime`（现代二次元 / MIT `anime-pilot` & VRM，作第一条稳定可运行路径）；
-  - **最小双身份契约**：分开稳定 `userAvatar`（用户化身）与 `aiCompanion`（AI 本尊），明确当前控制权归属与交还、按世界映射外形与技能，严格区分 **私有存档** 与 **可分享世界**；
-  - **小游戏 → 纪念物 → 共建家规则闭环**：同一用户化身携伴侣通过电视/游戏机进入 1 个原创可玩小游戏，带回 1 件真实纪念物并续存；串联示例（复用现有灯具与规则引擎，不新建编译器）：用户说「把刚才捡到的星星挂到窗边，以后天黑就亮」，伴侣引用真实物件与位置、提案预览、用户采纳后保存为可撤销规则，重开后离线触发生效，且外部作者可替换该奖励物件（模型负责理解与提案，世界运行时负责执行与续存）；
-- **② 视觉与资产收敛（按范围裁剪）**：按需保留 `world-splat` + `importer-splat` 混合场景包（背景 3DGS + 前景 `.glb` 物件）、`< 300 KB` `world-depth-parallax` 窗外/远景视差舞台、S8 SimReady GLB 运行时装配及 Hyper3D 余下 3 项交互（包围盒占位、草稿↔精雕双档、点部件绑 ECS/关节）。
+- **① 确定性交互契约准则（吸收 Day 4 / Day 5 审计结论）**：
+  - 「能否拿起物件、是否开电视、是否获得游戏纪念物」仅由可复现的世界状态、动作意图、稳定交互锚点与显式能力定义（如臂长/技能差异）决定，并由运行时提交一次；
+  - 角色外观、渲染点数/LOD 与帧率（rAF）仅负责表现结果，不得作为业务状态判据；同一角色换外观或设备行为保持一致；不固化 `lin.fgm` 骨骼号、单一手型或 `8 mm` 阈值。
+- **② 薄闭环交付（不铺大而全的 OS）**：
+  - 一间可住可玩的房间（`#co-built-home`），带多通道光影切换（白天/夜晚/室内暖灯/窗边纪念物柔光）、窗边挂点 `window_hook`、电视与游戏机入口 `home_console`；
+  - 全局 **三轨风格预设**：`cinema`（电影写实 / PBR）、`glamour`（魅力写真 / 轻熟高级时尚，非色情低俗）、`anime`（现代二次元 / MIT `anime-pilot` & VRM 作第一条稳定可运行路径）；
+  - **最小双身份契约**：分开稳定 `userAvatar`（用户化身）与 `aiCompanion`（AI 本尊），明确控制权归属与交还、按世界映射外形与技能，严格区分 **私有存档** 与 **可分享世界**；
+  - **小游戏 → 纪念物 → 共建家规则闭环**：经 `home_console` 进入 1 个原创可玩确定性小游戏（《星灯渡口》），带回真实 S8 纪念物 `star-lantern@1`；复用现有灯具与 World IR 规则引擎实现「把刚才捡到的星星挂到窗边，以后天黑就亮」（提案预览、采纳即成可撤销规则、区分真 AI 与本地离线提案器、切换夜晚自动亮灯、刷新与离线 `file://` 0 HTTP / 0 Token 生效），并附独立第二件 S8 纪念物（`moon-chime@1`）验证陌生作者无需改核心即可替换奖励；
+- **③ 按范围裁剪的后续视觉项**：`world-splat` + `importer-splat` 混合场景包、`< 300 KB` `world-depth-parallax` 窗外视差舞台、S8 SimReady GLB 运行时自动装配及 Hyper3D 余下 3 项交互按需推进，不拖慢薄闭环交付。
 
 ---
 
 ### 🟢 Q5 · 陌生作者首轮实测、发布成片与实体真机验证（S6 / S7）
 - **提前首轮陌生作者验证**：保留并提前验证「陌生作者用公开接口替换一个物件/玩法，另一人可玩可改」（不只测捏脸），严格区分真实 AI、脚本与离线回放；
 - 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**）+ AI 自动挑出片机位 + 实拍↔线框滑块制作 1080p60 发布会成片，并补齐实体 iOS Safari / Android Chrome 真机核验；
-- **4DGS 路线边界**：仅作高颜值可选视觉路线在仓外限时 5 天隔离预研（WebGPU 后置），主线不等待 4DGS，不把 Q5 排在 4DGS 之后，也不承诺全端 60 FPS / 10 MB；静态 SPZ v4 遵循官方标准，暂不锁版（现有 `inspectSpz` 仍为 gzip v1–3）。
+- **4DGS 5 天隔离预研收官裁定（不自动续期、主线独立推进）**：已知拓扑驱动 + 官方 5 流 ZSTD SPZ v4（Spark 2.5 原生 WASM 解码）+ `F4R1` 裁定 **GO**（主仓既有 `inspectSpz` 仍仅接受 gzip v1–3）；桌面离线运行/画质与确定性代理道具交互裁定 **CONDITIONAL GO**（近景仍有彩噪/白边，手机真机/独立 GPU 计时/随机背景去白边与 `deepmint` 级照片画质未证）；单图未知拓扑真人重建裁定 **UNPROVEN / NO-GO**。当前不用这版高斯人物作 Q5 首发主角，Q4C-2 / Q5 保持独立推进。
 
 ---
 
@@ -117,4 +122,4 @@
 | **R8** | 真实图片、视频与现实空间 3D 重建适配器（含 [`gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) MIT `video-to-scene/`、可选外部 `MeshGeneratorProvider`：Hyper3D / fal.ai / 开源 Hunyuan3D / TRELLIS） | S2 / S4 / S8 | 通用 World IR 与资产绑定接口稳定后扩展，一次入库永久复用，核心不绑死闭源 |
 | **R9** | 独立专业资产商城（CDN / 鉴权 / 创作者分成 / `distribution: "licensed-stream"` 付费场景与伴侣防离线随包外泄边界） | S7 / S8 | 通过 Q1 `AssetStoreProvider` 协议无缝切换；免费资产可打包离线传播，付费世界/伴侣在线鉴权流式分发以保护创作者收益 |
 | **R10** | 高级空间关系求解（距离/优先级/遮挡/可达性/有限资源转移） | S1 / S2 / S5 | 从具体业务场景提炼通用空间约束与决策原语 |
-| **R11** | [`@sparkjsdev/spark`](https://github.com/sparkjsdev/spark)（MIT）3DGS 混合世界插件（`actor-splat-gnm` 已合入 Q4C-1；`world-splat` + `importer-splat` + `world-depth-parallax` 留在 Q4C-2） | S4 / S5 / S8 | 伴侣运行时已于 `b0bcfde` 落地（兼容 `three 0.187.0` + WebGL 2、懒加载、远程链接只存引用）；4DGS 动态高斯仅作仓外限时 5 天隔离预研，独立于主线且暂不锁版 |
+| **R11** | [`@sparkjsdev/spark`](https://github.com/sparkjsdev/spark)（MIT）3DGS 混合世界插件（`actor-splat-gnm` 已合入 Q4C-1；`world-splat` + `importer-splat` + `world-depth-parallax` 按需后置） | S4 / S5 / S8 | 伴侣运行时已于 `b0bcfde` 落地（兼容 `three 0.187.0` + WebGL 2、懒加载、远程链接只存引用）；4DGS 5 天隔离预研已收官（已知拓扑 SPZ v4 + `F4R1` GO，桌面离线/代理交互 CONDITIONAL GO，单图重建 UNPROVEN/NO-GO），主线不锁版 |
