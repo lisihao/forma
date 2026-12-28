@@ -10,6 +10,7 @@ export function createRenderInspection(renderer: THREE.WebGLRenderer) {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       depthMap: { value: target.depthTexture },
+      lines: { value: target.texture },
       inverseProjection: { value: new THREE.Matrix4() },
       cameraWorld: { value: new THREE.Matrix4() },
       resolution: { value: new THREE.Vector2(1, 1) },
@@ -22,7 +23,7 @@ export function createRenderInspection(renderer: THREE.WebGLRenderer) {
     vertexShader: `varying vec2 vUv;
       void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `
-      uniform sampler2D depthMap;
+      uniform sampler2D depthMap, lines;
       uniform mat4 inverseProjection, cameraWorld;
       uniform vec2 resolution;
       uniform float near, far;
@@ -33,6 +34,11 @@ export function createRenderInspection(renderer: THREE.WebGLRenderer) {
         return p.xyz / p.w;
       }
       void main() {
+        if (mode == 3) {
+          vec3 rgb=texture2D(lines,vUv).rgb;
+          gl_FragColor=vec4(pow(rgb,vec3(.45)),1.);
+          return;
+        }
         float d = texture2D(depthMap, vUv).x;
         if (d >= 0.999999) { gl_FragColor = vec4(vec3(mode == 0 ? 0.12 : 1.0), 1.0); return; }
         vec3 p = viewPosition(vUv, d);
@@ -61,7 +67,7 @@ export function createRenderInspection(renderer: THREE.WebGLRenderer) {
             if (sampleDepth < 0.999999) {
               vec3 delta = viewPosition(uv, sampleDepth) - p;
               float dist = length(delta);
-              occlusion += max(0.0, dot(n, delta / max(dist, 0.0001)) - 0.08) * (1.0 - smoothstep  (0.0, 1.5, dist));
+              occlusion += max(0.0, dot(n, delta / max(dist, 0.0001)) - 0.08) * (1.0 - smoothstep(0.0, 1.5, dist));
             }
           }
           gl_FragColor = vec4(vec3(1.0 - clamp(occlusion * 0.35, 0.0, 0.85)), 1.0);
@@ -110,6 +116,12 @@ export function createRenderInspection(renderer: THREE.WebGLRenderer) {
           temporary = geometry.clone()
           geometries.set(geometry, temporary)
         }
+        if (
+          temporary instanceof THREE.InstancedBufferGeometry &&
+          geometry instanceof THREE.InstancedBufferGeometry
+        )
+          temporary.instanceCount = geometry.instanceCount
+        temporary.setDrawRange(geometry.drawRange.start, geometry.drawRange.count)
         meshes.push({ mesh, geometry })
         mesh.geometry = temporary
         for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
@@ -122,22 +134,22 @@ export function createRenderInspection(renderer: THREE.WebGLRenderer) {
       scene.background = null
       renderer.shadowMap.enabled = false
       renderer.autoClear = true
-      if (mode === 'wireframe') {
-        renderer.render(scene, camera)
-      } else {
-        renderer.getDrawingBufferSize(size)
-        target.setSize(Math.max(1, size.x), Math.max(1, size.y))
-        material.uniforms.resolution.value.copy(size)
-        material.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse)
-        material.uniforms.near.value = camera.near
-        material.uniforms.far.value = camera.far
-        material.uniforms.mode.value = mode === 'normal' ? 0 : mode === 'depth' ? 1 : 2
-        renderer.setRenderTarget(target)
-        renderer.render(scene, camera)
-        material.uniforms.cameraWorld.value.copy(camera.matrixWorld)
-        renderer.setRenderTarget(originalTarget)
-        renderer.render(screen, screenCamera)
-      }
+      // Keep the same linear target for all passes. Submitting the original
+      // materials directly to the display would pin an extra output program
+      // for each material variant in Three's per-material cache.
+      renderer.getDrawingBufferSize(size)
+      target.setSize(Math.max(1, size.x), Math.max(1, size.y))
+      material.uniforms.resolution.value.copy(size)
+      material.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse)
+      material.uniforms.near.value = camera.near
+      material.uniforms.far.value = camera.far
+      material.uniforms.mode.value =
+        mode === 'normal' ? 0 : mode === 'depth' ? 1 : mode === 'ao' ? 2 : 3
+      renderer.setRenderTarget(target)
+      renderer.render(scene, camera)
+      material.uniforms.cameraWorld.value.copy(camera.matrixWorld)
+      renderer.setRenderTarget(originalTarget)
+      renderer.render(screen, screenCamera)
     } finally {
       for (const { mesh, geometry } of meshes) mesh.geometry = geometry
       for (const [m, value] of originals) m.wireframe = value

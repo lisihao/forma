@@ -1,0 +1,229 @@
+/* Hallmark · component · Forma Habitat · signature: the solar clock on a live coastline · v2.0.0 */
+/* The horizon stays clear. On a phone, flight and the timeline occupy separate rows. */
+#room[data-roaming] > :not(#scene, .room-tools, #outdoor, #stick, #lift, #field-aux, #project-panel),
+#room[data-roaming] ~ footer,
+#room[data-roaming]:not([data-field-projects]) #project-panel,
+#room[data-field-projects] :is(#lift, #stick),
+#room[data-roaming] .room-tools > :not(#viewpoint) {
+  display: none;
+}
+#room[data-roaming] .room-tools {
+  inset: 18px var(--pad) auto auto;
+}
+#room[data-roaming] #viewpoint {
+  position: static;
+}
+#room #field-aux {
+  position: absolute;
+  inset: 18px auto auto var(--pad);
+  display: flex;
+  gap: 6px;
+}
+#room #field-aux button {
+  background: var(--flag);
+}
+#room #field-aux button[aria-expanded='true'] {
+  color: var(--on-dark);
+  background: var(--dark);
+}
+#room[data-roaming] #project-panel {
+  bottom: auto;
+  top: 76px;
+  max-height: calc(100% - 172px);
+  z-index: 1;
+}
+#room #outdoor {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 8px 6px 16px;
+  background: var(--door);
+  border-radius: var(--round);
+  color: var(--light);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  max-width: calc(100% - 28px);
+}
+#solar-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brass);
+  font-weight: 570;
+}
+#solar-minute {
+  accent-color: var(--brass);
+  width: clamp(86px, 17cqw, 260px);
+  height: 40px;
+  cursor: pointer;
+  margin-inline: 8px;
+}
+#room #outdoor :is(button, select) {
+  padding: 0 10px;
+  min-height: 40px;
+  font-size: 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  border-radius: 5px;
+}
+#room #outdoor select {
+  background: var(--dark);
+  color-scheme: dark;
+}
+#room #outdoor :is(button, select):hover,
+#room #lift button:hover {
+  background: var(--muted);
+}
+#room #outdoor button[aria-pressed='true'] {
+  background: var(--brass);
+  color: var(--brass-ink);
+}
+#room :is(#outdoor, #lift) :focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 1px;
+}
+#stick,
+#lift {
+  display: none;
+  position: absolute;
+  bottom: 100px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#stick {
+  left: var(--pad);
+  width: 88px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--veil);
+  border: 1px solid var(--flag);
+  place-items: center;
+}
+#stick::after {
+  content: '';
+  width: 34px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--flag);
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+}
+#lift {
+  right: var(--pad);
+  background: var(--door);
+  border-radius: var(--round);
+  color: var(--light);
+}
+#room #lift button {
+  min-height: 44px;
+  width: 44px;
+  touch-action: none;
+}
+#inspector #render-modes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--round);
+  background: var(--pale);
+  margin-bottom: 10px;
+}
+#inspector #render-modes button {
+  font-size: 13px;
+  min-height: 36px;
+  padding: 0;
+  transition: transform var(--trans);
+}
+#inspector #render-modes button[aria-pressed='true'] {
+  background: var(--dark);
+  color: var(--light);
+}
+body[data-viewfinder] {
+  grid-template-rows: minmax(0, 1fr);
+}
+body[data-viewfinder] > header,
+body[data-viewfinder] #work #room[data-roaming] > :not(#scene),
+body[data-viewfinder] #inspector {
+  display: none;
+}
+body[data-viewfinder] #scene:focus-visible {
+  outline: none;
+}
+@media (pointer: coarse) {
+  #stick,
+  #lift {
+    display: grid;
+  }
+  #room[data-roaming] #viewpoint button,
+  #room #field-aux button,
+  #inspector #render-modes button {
+    min-height: 44px;
+  }
+}
+@container scene (max-width: 730px) {
+  #room #outdoor {
+    display: grid;
+    grid-template-columns: auto auto minmax(74px, 1fr) 44px 44px;
+    width: min(400px, calc(100% - 24px));
+    gap: 2px;
+    padding: 4px 6px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #solar-label {
+    grid-column: 1/3;
+    padding-inline: 10px;
+  }
+  #room #solar-minute {
+    width: calc(100% - 18px);
+    grid-column: 3/-1;
+    margin: 0 8px;
+    height: 44px;
+  }
+  #room #outdoor :is(button, select) {
+    min-height: 44px;
+    padding: 0 6px;
+    font-size: 13px;
+    width: 100%;
+  }
+  #room #outdoor button#lightning svg {
+    display: none;
+  }
+  #room[data-roaming] .room-tools {
+    right: 12px;
+  }
+  #room #field-aux {
+    left: 12px;
+    font-size: 13px;
+  }
+  #room #framing span {
+    display: none;
+  }
+  #room #framing {
+    width: 44px;
+    padding: 0;
+  }
+  #room[data-roaming] #project-panel {
+    max-height: calc(100% - 206px);
+  }
+  #room #stick,
+  #room #lift {
+    bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+}
+@container scene (max-width: 360px) {
+  #room #field-projects svg,
+  #room #breeze svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #room #outdoor button,
+  #room #viewpoint button {
+    transition: none;
+  }
+}

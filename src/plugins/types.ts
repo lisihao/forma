@@ -93,6 +93,7 @@ export type WidgetExtension<T = unknown> = Extension &
   }
 export type WorldContext = MountContext & {
   view: HabitatView
+  error?(message: string): void
   atmosphere?(sun: number, mist: number): void
   furnish(options: { modern: boolean; lightmap?: string }): {
     group: THREE.Group
@@ -116,7 +117,16 @@ export type WorldFrame = {
   camera: THREE.PerspectiveCamera
   now: number
 }
+export type OutdoorSettings = {
+  minutes: number
+  breeze: boolean
+  lightning: boolean
+}
 export type WorldInstance = Disposable & {
+  /** A finite effect or explicit user motion may request the next host paint. */
+  advance?(now: number, camera: THREE.PerspectiveCamera, walking: boolean): boolean
+  outdoor?(settings?: Partial<OutdoorSettings>): OutdoorSettings
+  diagnostics?(): unknown
   update(
     frame: EnvironmentFrame,
     bound?: readonly (keyof EnvironmentFrame)[],

@@ -28,7 +28,8 @@
     ]
   },
   "laws": [
-    {"id": "sun", "title": "晴天开工", "metric": "pending", "op": "<", "threshold": 12, "when": "pending < 12", "target": "weather", "value": "1"},
+    {"id": "sun", "title": "风险清零放晴", "metric": "project_risks", "op": "==", "threshold": 0, "when": "project_risks == 0", "target": "weather", "value": "1"},
+    {"id": "overrun", "title": "预算超支转阴", "metric": "over", "op": ">", "threshold": 0, "when": "over > 0", "target": "weather", "value": "0"},
     {"id": "coast", "title": "风险亮塔", "metric": "project_risks", "op": ">", "threshold": 0, "when": "project_risks > 0", "target": "lampGlow", "value": "1"}
   ],
   "objects": [

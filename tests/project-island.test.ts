@@ -5,7 +5,7 @@ import { publicHub } from '../tools/world-compiler'
 import { assembleAssets, recompileWorld } from '../src/world-ir/compiler'
 import { parseWorldIR } from '../src/world-ir/ir'
 import { liveWorldIR } from '../src/world-ir/source'
-import { readHabitat, widgetRule } from '../src/composer/habitat'
+import { habitatSource, readHabitat, widgetRule } from '../src/composer/habitat'
 import { ruleActive } from '../src/composer/behavior'
 import {
   changeTask,
@@ -110,4 +110,26 @@ test('resource plan, selective synthesis, adoption and undo keep all readings on
   assert.deepEqual(session.save(), original)
   session.redo()
   check(session, 6, 1)
+})
+
+test('the live island law restores sunlight only when both risks and overspending clear', () => {
+  const session = open()
+  const weather = () => readHabitat(session.current).environment.weather
+  assert.equal(weather(), 0)
+  changeTask(session, 'visual_2', true)
+  assert.equal(weather(), 0)
+  changeTask(session, 'mobile_2', true)
+  assert.equal(weather(), 1)
+  editHabitat(session, (s) => {
+    s.ledger.push({ id: 'extra', name: '临时排期', amount: 13, included: true, category: '研发' })
+  })
+  assert.equal(readHabitat(session.current).facts.over, 1)
+  assert.equal(weather(), 0)
+  session.undo()
+  assert.equal(weather(), 1)
+  session.undo()
+  assert.equal(weather(), 0)
+  session.redo()
+  assert.equal(weather(), 1)
+  assert.doesNotThrow(() => JSON.parse(habitatSource(result.spec, true)))
 })

@@ -3,7 +3,7 @@ import { glowColors } from '../composer/behavior'
 import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { plugins } from '../plugins/catalog'
 import type { Mount } from '../plugins/registry'
-import type { ActorInstance, WorldInstance } from '../plugins/types'
+import type { ActorInstance, WorldInstance, OutdoorSettings } from '../plugins/types'
 import { presence, riskCue } from './presence'
 import { portraitCamera, type Framing } from './portrait'
 import { widgetSurface } from './widget-surface'
@@ -339,8 +339,10 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
   )
   let shot: Shot | undefined
+  let worldMoving = false
   const moving = () =>
     !!shot ||
+    worldMoving ||
     navigation.moving() ||
     widgets.some((layer) => layer.moving()) ||
     (!!split && split.motion.kind !== 'open') ||
@@ -584,6 +586,13 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       single.advance(now, kit?.balance, drag)
       applyRoom(single)
     }
+    worldMoving =
+      !split &&
+      !portrait.active() &&
+      canvas.clientWidth > 0 &&
+      !!world?.call('advance', (w) =>
+        w.advance?.(now, camera, navigation.mode() === 'walk' && !navigation.transitioning()),
+      )
     performanceState.step(now / 1000, widgets[0].moving())
     if (actorUntil || performanceState.active()) {
       actor?.call('tick', (a) => a.tick?.(now / 1000))
@@ -637,6 +646,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
               if (!signal.aborted) stage.request()
             },
             lighting: exterior.lighting,
+            error: hooks.error,
             atmosphere:
               stage.atmosphere &&
               ((sun, mist) => {
@@ -1070,6 +1080,15 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       pose()
       widgets.forEach((layer) => layer.clear())
     },
+    drive: navigation.drive,
+    snapshot: navigation.snapshot,
+    restore: navigation.restore,
+    outdoor(settings?: Partial<OutdoorSettings>) {
+      if (settings?.minutes !== undefined) stage.shadow()
+      return world?.call('outdoor', (w) => w.outdoor?.(settings))
+    },
+    setRenderMode: stage.setRenderMode,
+    renderMode: stage.renderMode,
     setMode(value: NavigationMode) {
       if (split) return
       shot = undefined
@@ -1153,6 +1172,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
           direction: camera.getWorldDirection(new V()).toArray(),
           moving: navigation.moving(),
         },
+        viewpoint: navigation.snapshot(),
+        outdoor: world?.call('diagnostics', (w) => w.diagnostics?.()),
+        renderMode: stage.renderMode(),
         graphics: { ...renderer.info.memory },
         lens: !!stage.atmosphere,
         frame: selected().frame,

@@ -169,7 +169,7 @@ export function createNavigation(
     request()
   }
   function setMode(next: NavigationMode) {
-    if (next === mode) return
+    if (next === mode && !(config?.groundHeight && next === 'bird')) return
     stop()
     const from = capture()
     let to: Pose

@@ -72,7 +72,8 @@ test('wireframe reuses temporary geometry and restores state on errors and relea
   const f = fixture()
   let temporary: THREE.BufferGeometry | undefined
   let releases = 0
-  f.setRender(() => {
+  f.setRender((scene) => {
+    if (scene !== f.scene) return
     assert.equal(f.material.wireframe, true)
     assert.notEqual(f.mesh.geometry, f.geometry)
     if (temporary) assert.equal(f.mesh.geometry, temporary)

@@ -114,6 +114,30 @@
             <button type="button" id="skin" title="一键换世"><span></span></button>
             <button type="button" id="home" title="回到全景" aria-label="回到全景"></button>
           </div>
+          <section id="outdoor" aria-label="天时与镜头" hidden>
+            <label id="solar-label" for="solar-minute"><output id="solar-time">19:32</output></label>
+            <input id="solar-minute" type="range" aria-label="太阳时刻" min="0" max="1439" step="1" value="1172" />
+            <button type="button" id="breeze" aria-pressed="false" title="开关微风">微风</button>
+            <button type="button" id="lightning" aria-pressed="false" title="风暴闪电演示，含间歇闪光">风暴闪电</button>
+            <select id="outdoor-lens" aria-label="胶片镜头">
+              <option value="cinema">Cinema</option>
+              <option value="film">Film</option>
+              <option value="natural">Natural</option>
+              <option value="handheld-real">实拍</option>
+              <option value="clean">关闭滤镜</option>
+            </select>
+            <button type="button" id="share-view" title="复制机位链接" aria-label="复制机位链接"></button>
+            <button type="button" id="hide-tools" title="清屏取景 (H)" aria-label="清屏取景"></button>
+          </section>
+          <div id="stick" role="group" aria-label="触屏移动，拖动摇杆控制方向" hidden></div>
+          <div id="lift" hidden>
+            <button type="button" id="ascend" title="上升 (E)" aria-label="上升"></button>
+            <button type="button" id="descend" title="下降 (Q)" aria-label="下降"></button>
+          </div>
+          <div id="field-aux" hidden>
+            <button type="button" id="framing" title="返回草尖机位" aria-label="草尖机位"><span>草尖机位</span></button>
+            <button type="button" id="field-projects" aria-controls="project-panel" aria-expanded="false" title="项目进度和风险">项目</button>
+          </div>
           <button type="button" id="tour" disabled>90 秒全景演示</button>
           <div id="tour-meter" hidden></div>
           <div id="portal-ui" hidden>
@@ -193,6 +217,13 @@
           <div class="row section-title">
             <h3>实时渲染</h3>
             <span id="renderer"></span>
+          </div>
+          <div id="render-modes" role="group" aria-label="渲染检查模式">
+            <button type="button" data-render="final" title="Final">成片</button>
+            <button type="button" data-render="normal" title="世界法线 Normal">法线</button>
+            <button type="button" data-render="depth" title="Depth">深度</button>
+            <button type="button" data-render="ao" title="近似环境遮蔽 AO">AO</button>
+            <button type="button" data-render="wireframe" title="Wireframe">线框</button>
           </div>
           <div class="row optics">
             <button type="button" id="isp" title="切换标准 3D 与实拍镜头"></button>

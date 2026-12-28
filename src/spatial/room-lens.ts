@@ -137,7 +137,19 @@ export function createRoomLens(
           light=mix(light,vec3(.42,.47,.46),air.y*cloud*smoothstep(1.65,2.8,depth)*.66);
         }
         if(finish>.5){
-          // The world remains sharp. Scatter is gathered in scene-linear light,
+          // Keep the landscape in focus. A blade crossing the front element
+          // softens only within arm's reach, proportionally to the sensor size.
+          if(deepFocus && depth<1.6 && finish<2.5){
+            float radius=(1.-smoothstep(.25,1.6,depth))*clamp(size.x*.0031,1.25,5.4);
+            vec2 turn=vec2(radius,0.);
+            vec3 gather=light;
+            for(int i=0;i<12;i++){
+              gather+=texture2D(beauty,uv+turn/size*sqrt((float(i)+.5)/12.)).rgb;
+              turn=mat2(-.73737,.67549,-.67549,-.73737)*turn;
+            }
+            light=gather/13.;
+          }
+          // Scatter is gathered in scene-linear light,
           // before the renderer's existing AgX and output color-space resolve.
           float level=clamp(log2(min(size.x,size.y)/720.),-.55,1.5);
           vec3 halo=textureLod(scattered,uv,level+1.2).rgb;
@@ -148,8 +160,23 @@ export function createRoomLens(
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           float y=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
-          float saturation=finish<1.5 ? .76 : (finish<2.5 ? .70 : .86);
-          gl_FragColor.rgb=mix(vec3(y),gl_FragColor.rgb,saturation);
+
+          vec3 code=gl_FragColor.rgb;
+          vec3 contrast=code+(code-.43)*(.94-abs(code-.5)*1.62);
+          gl_FragColor.rgb=mix(code,contrast,finish<1.5 ? .47 : (finish<2.5 ? .32 : .13));
+          float cool=1.-smoothstep(.03,.38,y);
+          gl_FragColor.rgb+=vec3(-.003,.009,.015)*cool;
+          y=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+          // A soft chroma shoulder keeps sunlit straw and cyan fill distinct
+          // without pushing the most saturated pigments out of gamut.
+          vec3 rgb=max(gl_FragColor.rgb,vec3(0.));
+          float peak=max(rgb.r,max(rgb.g,rgb.b));
+          float range=peak-min(rgb.r,min(rgb.g,rgb.b));
+          float chroma=range/max(peak,.001);
+          float response=finish<1.5 ? (.249+.048*smoothstep(2.,9.,depth))*(1.-exp(-8.1*chroma)) :
+            (finish<2.5 ? .267*(1.-exp(-7.5*chroma)) : .91*chroma);
+          float scale=response*y/max(.0005,range-response*(peak-y));
+          gl_FragColor.rgb=mix(vec3(y),rgb,scale);
           float vignette=finish<1.5 ? .055 : (finish<2.5 ? .04 : .018);
           gl_FragColor.rgb*=1.-vignette*smoothstep(.15,1.,r2);
           float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
@@ -218,7 +245,7 @@ export function createRoomLens(
             : optics.finish === 'natural'
               ? 3
               : 0
-      exposureFactor.value = 2 ** exposure.ev
+      exposureFactor.value = 2 ** (exposure.ev * 0.54)
       gain.value = renderer.toneMappingExposure * 2 ** exposure.ev
       quad.render(renderer)
       return { measured, scattered, moving: exposure.moving }

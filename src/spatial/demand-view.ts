@@ -3,6 +3,7 @@ import type { Mount } from '../plugins/registry'
 import type { LensExtension, WorldFrame, WorldInstance } from '../plugins/types'
 import type { CameraPreset } from './camera-profile'
 import type { MeterState } from './light-meter'
+import { createRenderInspection, type RenderMode } from './render-inspection'
 import { createRoomLens } from './room-lens'
 import { createAssetRenderer } from './asset-view'
 import { daylightProbe } from './daylight'
@@ -74,6 +75,17 @@ export function demandView(
   let world: Mount<WorldInstance> | undefined
   let comparison: Comparison | undefined
   let inspection: THREE.Scene | undefined
+  let renderMode: RenderMode = 'final'
+  let inspector: ReturnType<typeof createRenderInspection> | undefined
+  function setRenderMode(value: RenderMode) {
+    if (value === renderMode) return
+    if (value === 'final') {
+      inspector?.dispose()
+      inspector = undefined
+    } else inspector ??= createRenderInspection(renderer)
+    renderMode = value
+    request()
+  }
   let deepFocus = false
   let secondary: typeof lens,
     activeLens = lens
@@ -165,6 +177,7 @@ export function demandView(
         renderer.setScissor(0, 0, w, h)
       }
     } else if (inspection) renderer.render(inspection, camera)
+    else if (renderMode !== 'final' && inspector) inspector.render(scene, camera, renderMode)
     else render(lens)
     calls = renderer.info.render.calls
     triangles = renderer.info.render.triangles
@@ -237,7 +250,10 @@ export function demandView(
     scene,
     camera,
     setupEnvironment,
+    setRenderMode,
+    renderMode: () => renderMode,
     setWorld(next: Mount<WorldInstance> | undefined, landscape = false) {
+      setRenderMode('final')
       world = next
       deepFocus = landscape
       lens?.deepFocus(deepFocus)
@@ -265,7 +281,7 @@ export function demandView(
       request()
     },
     exposure: (index: number) => (index ? secondary : lens)?.meter.status(),
-    optical: () => !!lens && lens.meter.optics.mode !== 0,
+    optical: () => renderMode === 'final' && !!lens && lens.meter.optics.mode !== 0,
     lensBarrel: () => activeLens?.meter.optics.barrel ?? 0,
     atmosphere: lens ? (sun: number, mist: number) => activeLens?.atmosphere(sun, mist) : undefined,
     watchCasters,
@@ -276,6 +292,7 @@ export function demandView(
     dispose() {
       disposed = true
       cancelAnimationFrame(raf)
+      inspector?.dispose()
       probe?.dispose()
       secondary?.dispose()
       lens?.dispose()
