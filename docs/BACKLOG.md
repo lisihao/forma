@@ -59,15 +59,11 @@
 
 > **核心产品共识**：用户将在 Forma 创造的世界里使用、交互、生活、工作、娱乐，并与自己的数字伴侣朝夕相处。**「10 分绝美容颜」是第一生命线与核心愿景，绝不妥协**；在此之上叠加「懂空间、会指点、能协同解决问题」的活体灵魂，颜值与交互双拉满。
 
-#### 🔥 Q4A（进行中）· 绝美数字伴侣 × 空间陪伴交互（S0 / S4 / S8）
-- **彻底替换偏僵硬默认小人，落地两套轻量高颜值 S0 伴侣插件（手机 60fps、10 MB 离线 HTML 装得下）**：
-  - **`actor-anime-code`（绝美赛璐璐真 3D 伴侣，≤ 3 万面 / < 2.5 MB，吸收 [`andrewtdiz/anime-pilot`](https://github.com/andrewtdiz/anime-pilot) MIT 方法论）**：纯代码生成高颜值主角，内置 **GLSL 数学曲线动漫大眼（角膜高光滑移、自然眨眼、改十六进制色号秒换美瞳！）**、有色双色赛璐璐阴影与等宽描边、长发/衣摆轻弹簧物理与优雅步态、多套可切换伴侣外观预设（`World IR` 改几行参数秒换瞳色/发色/穿搭）；
-  - **`actor-turntable`（2.5D/360° 极速高颜值伴侣，1 Draw Call）**：兼容 [`sleepy-zone/sleepy-character-lab`](https://github.com/sleepy-zone/sleepy-character-lab) 角色卡/360° 序列与 [`pbvcity/figurecue-open-library`](https://github.com/pbvcity/figurecue-open-library)（CC BY 4.0）姿势语义标签，支持 10 秒快换精绘立绘伴侣与自定义图集；
-- **统一 S0 伴侣交互与表演接口（吸收 Lina 34 项实战经验，全角色通用）**：
-  - 对齐 **ARKit 52 核心表情标准**，实现 **情绪层（眉眼：开心/担忧/专注/惊讶）× 口型层（音频时钟/节奏驱动，未来可直挂 CPU 20ms 实时口型与 Kokoro/Whisper 语音）双层解耦**，动作平滑分层（躯干头部沉稳、手势利落），动作结束严格静止 `0 rAF`；
-  - 新增极窄可选表演指令（`targetId` + `look / point / speak`）：在《我的项目之岛》点红灯时伴侣自然低头看向对应项目杯、转头抬手指向并忧虑提醒，在《活体工坊》关门被拦时优雅指向门把手提醒；换任意伴侣外观（赛璐璐 3D / 360° / VRM / GNM）业务与表演零丢失。
+#### ✅ Q4A（已完成并合入 `main` · [实测报告](habitat/companion-q4a.md)）· 数字伴侣空间表演协议、360° 转盘与四角色热切底座（S0 / S4 / S8）
+- **核心架构与交互已打穿**：统一 `Actor.perform()` 空间指点/眼神跟随协议（指向误差 ~0.60°）、ARKit 情绪/口型双层解耦、四角色（赛璐璐 3D / 360° 1-DrawCall 转盘 / VRM / 经典 GNM）无损热切试衣间、`World IR` 外观持久化、静止 0 rAF、848/848 测试全绿；
+- **重要审美复盘（直面短板）**：纯 TypeScript 手工几何捏出来的赛璐璐 3D 人物仍偏复古漫画感，距离真正照片级惊艳美女差距明显——**已确立铁律：不再靠纯代码手搓“写实美女”，真正 10 分照片级绝美数字伴侣由 Q4C 的 `actor-splat-gnm`（Spark 3DGS + Google GNM）与高清外部实拍/精绘原画角色包承担！**
 
-#### 🟢 Q4B（下一棒）· 室外 VeriStreet 黄金草坡 × 踏草压弯 × 无天空盒体积云/风暴闪电（S4 / S5）
+#### 🔥 Q4B（进行中）· 室外 VeriStreet 黄金草坡 × 踏草压弯 × 无天空盒体积云/风暴闪电（S4 / S5）
 - **自然草海与微肌理**：程序化 GPU 单叶草海 + 枯茎 + 少量高精度 WebP 野花实例化底座（< 1.5 MB），远景平滑融入 [`IanCadle/synth-6k`](https://github.com/IanCadle/synth-6k) 整理的 CC0 4K 扫描地皮（KTX2 + 4×4 `antiRepeat` 去重复）与实例种子差异化，并引入 ECS 距离分级表现（`LOD → Data-Only`）；
 - **无天空盒程序化昼夜体积云与风暴闪电（吸收 [`georgevibing/raysynapse`](https://github.com/georgevibing/raysynapse) MIT 天空思路）**：0 MB 天空盒贴图，直连 Forma `weather` 业务法则——预算超支/项目告警时海湾乌云翻滚、电闪雷鸣；风险清零后拨云见日、15° 黄金落日洒满草海；
 - **游戏级漫游手感与开发者透视**：动态踏草压弯（Trample）、1.65 m 人眼高度临界阻尼弹簧漫游、`Walk / Drone` 一键丝滑切换、实时太阳历法滑杆、URL 机位分享、S0 `LensExtension`（`Cinema / Film / Natural` 胶片光学滤镜）与透视台法线/AO/深度/线框检查模式。
