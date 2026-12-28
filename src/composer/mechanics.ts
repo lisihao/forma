@@ -36,15 +36,21 @@ export function* mechanicalReadings(
   }
 }
 
+/** Grasp-only metadata does not turn a cup into a jointed mechanism. */
+export function hasMechanism({ articulation }: { articulation?: AssetArticulation }) {
+  return !!(articulation?.joints.length || articulation?.slots.length)
+}
+
 export function assertArticulationParts(a: AssetArticulation | undefined, names: readonly string[]) {
   if (!a) return
   const parts = [
     ...a.joints.flatMap((j) => [j.part, ...(j.parts ?? [])]),
     ...a.colliders.map((c) => c.part),
     ...a.slots.map((s) => s.part),
+    ...(a.anchors ?? []).map((anchor) => anchor.part),
   ]
   for (const part of parts)
-    if (part && !names.includes(part)) throw Error('关节、槽位或碰撞体引用未知部件 ' + part)
+    if (part && !names.includes(part)) throw Error('关节、槽位、碰撞体或锚点引用未知部件 ' + part)
 }
 
 /** An engine only receives metre-space descriptions. No model bytes, credentials

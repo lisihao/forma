@@ -47,14 +47,29 @@ const slot = z.strictObject({
   requiresJoint: z.strictObject({ id, min: n }).optional(),
 })
 const coefficient = z.number().min(0).max(1)
+const direction = vector.refine((v) => Math.hypot(...v) > 1e-8, '锚点方向不能为零')
 export const assetArticulation = z
   .strictObject({
+    operator: z.enum(['actor', 'auto']).optional(),
     joints: z.array(joint).max(64).default([]),
     colliders: z
       .array(z.strictObject({ part, center: vector, size: boxSize, rotation: vector.optional() }))
       .max(256)
       .default([]),
     slots: z.array(slot).max(32).default([]),
+    anchors: z
+      .array(
+        z.strictObject({
+          id,
+          kind: z.enum(['grasp', 'handle', 'spout', 'carry']),
+          part,
+          position: vector,
+          normal: direction.optional(),
+          approach: direction.optional(),
+        }),
+      )
+      .max(64)
+      .optional(),
     dynamics: z
       .strictObject({
         mass: z.number().positive().max(1e6),
@@ -64,7 +79,9 @@ export const assetArticulation = z
       })
       .optional(),
   })
-  .superRefine(({ joints, slots }, ctx) => {
+  .superRefine(({ joints, slots, anchors }, ctx) => {
+    if (anchors && new Set(anchors.map((a) => a.id)).size !== anchors.length)
+      ctx.addIssue({ code: 'custom', message: '锚点标识重复' })
     const names = [...joints, ...slots].map((j) => j.id)
     if (new Set(names).size !== names.length)
       ctx.addIssue({ code: 'custom', message: '关节或槽位标识重复' })

@@ -7,7 +7,7 @@ import {
   projectLine,
 } from './project-board'
 import { assetArticulation, boxSize, physicsOptions, physicsState } from '../physics/schema'
-import { mechanicalReadings, checkMechanicalState } from './mechanics'
+import { hasMechanism, mechanicalReadings, checkMechanicalState } from './mechanics'
 import { desk } from '../spatial/desk'
 import { assetUri, separateModels } from '../assets-hub/uri'
 import { interactionSnapshot, type SceneEntities } from './interaction'
@@ -431,7 +431,7 @@ export function compileHabitat(input: unknown): SceneScript {
           // every actor so switching a costume cannot move the guide or the cups.
           pose: spec.board
             ? { x: desk.x - 0.88, z: desk.z - 1.04, yaw: 3.045 }
-            : spec.widgets?.some((w) => w.articulation)
+            : spec.widgets?.some(hasMechanism)
               ? { x: desk.x - 1.23, z: desk.z - 1.04, yaw: 3.025 }
               : { x: 1.37, z: 1.45, yaw: 2.73 },
           canWalk: false,

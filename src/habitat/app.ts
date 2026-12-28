@@ -1,3 +1,4 @@
+import { hasMechanism } from '../composer/mechanics'
 import {
   ArrowLeftRight,
   Library,
@@ -288,7 +289,7 @@ function buildWorld() {
     byId('integrity').textContent = ''
     stage?.home()
     refresh()
-    if (result.spec.widgets?.some((w) => w.articulation)) focusMechanics()
+    if (result.spec.widgets?.some(hasMechanism)) focusMechanics()
     else if (result.spec.board) board.focus()
     else if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
   })
@@ -674,7 +675,7 @@ function refresh(adopted?: number) {
       el('span', '已完成任务 ' + facts.completed + ' / ' + facts.totalTasks),
       el('span', '风险项目 ' + facts.project_risks, facts.project_risks ? 'negative' : ''),
     )
-  } else if (spec.meta.id === workshop.world.id && spec.widgets?.some((w) => w.articulation)) {
+  } else if (spec.meta.id === workshop.world.id && spec.widgets?.some(hasMechanism)) {
     summary.length = 0
     summary.push(
       el('span', facts.oven_slot_closed ? '暖杯中' : facts.oven_slot ? '等待关门' : '烤箱待机'),
@@ -834,7 +835,7 @@ function switchDomain(index: number) {
   integrity = undefined
   byId('integrity').textContent = ''
   refresh()
-  if (view.spec.widgets?.some((w) => w.articulation)) focusMechanics()
+  if (view.spec.widgets?.some(hasMechanism)) focusMechanics()
 }
 function changeSkin(target = nextWorld().id) {
   const session = current()
@@ -1017,7 +1018,7 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
   const text =
     widget && stage?.physics(pane) && key?.includes(':part/')
       ? (widget.title ?? widget.id) +
-        (widget.articulation ? '，点击活动部件开合或转动' : '，点击放入或取出')
+        (hasMechanism(widget) ? '，点击活动部件开合或转动' : '，点击放入或取出')
       : widget && widget.id === shown.spec.board?.source
         ? '推进下一项任务'
         : project

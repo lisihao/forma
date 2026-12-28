@@ -369,6 +369,12 @@
         ]
       }
     },
+    "articulation": {
+      "anchors": [
+        {"id": "handle", "kind": "handle", "part": "handle", "position": [-0.23925, 0.07637, 0], "normal": [-1, 0, 0], "approach": [0, 0, 1]},
+        {"id": "spout", "kind": "spout", "part": "spout", "position": [0.245289, 0.17117, 0], "normal": [0.8944, 0.4472, 0], "approach": [0, 1, 0]}
+      ]
+    },
     "model": {
       "file": "tea-models",
       "index": 0
@@ -458,6 +464,11 @@
         "base": 0.013878,
         "rim": 0.064184
       }
+    },
+    "articulation": {
+      "anchors": [
+        {"id": "rim", "kind": "carry", "part": "rim", "position": [0.0824, 0.07286, 0], "normal": [1, 0, 0], "approach": [0, 1, 0]}
+      ]
     },
     "model": {
       "file": "tea-models",
@@ -992,6 +1003,7 @@
       "index": 0
     },
     "articulation": {
+      "anchors": [{"id": "door", "kind": "handle", "part": "door_handle", "position": [0.172, 0.23, 0.205], "normal": [0, 0, 1], "approach": [0, 0, 1]}],
       "joints": [
         {
           "id": "door",
@@ -1310,6 +1322,7 @@
       "index": 1
     },
     "articulation": {
+      "anchors": [{"id": "pull", "kind": "handle", "part": "handle", "position": [0, 0.109, 0.193], "normal": [0, 0, 1], "approach": [0, 0, 1]}],
       "joints": [
         {
           "id": "slide",

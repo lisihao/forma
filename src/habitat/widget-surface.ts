@@ -1,3 +1,4 @@
+import { hasMechanism } from '../composer/mechanics'
 import * as THREE from 'three'
 import { compileExpression } from '../engine/expression'
 import { physicsLayer } from './physics-layer'
@@ -87,7 +88,7 @@ export function widgetSurface(
   function sync(view: HabitatView, current: object) {
     readings.clear()
     const declarations = view.spec.widgets ?? []
-    const physical = declarations.some((w) => !!w.articulation)
+    const physical = declarations.some(hasMechanism)
     let changed = false
     if (owner !== current) {
       changed = !!mounted.size

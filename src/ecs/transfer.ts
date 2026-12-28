@@ -12,6 +12,8 @@ export type Container = {
 }
 export type Transfer = {
   mode: 'pour' | 'deliver'
+  /** Omitted means actor; auto animates the object without a companion. */
+  operator?: 'actor' | 'auto'
   targetTag: string
   amount: number
   tiltAngle?: number
@@ -151,6 +153,7 @@ export function createInteraction(snapshot: Snapshot = []) {
       (v) =>
         object(v) &&
         (v.mode === 'pour' || v.mode === 'deliver') &&
+        (v.operator === undefined || v.operator === 'actor' || v.operator === 'auto') &&
         typeof v.targetTag === 'string' &&
         !!v.targetTag &&
         positive(v.amount) &&

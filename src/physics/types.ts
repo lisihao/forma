@@ -21,11 +21,23 @@ export type ArticulationSlot = {
   size: Vec3
   requiresJoint?: { id: string; min: number }
 }
+/** Model-local metres, relative to the bottom centre. Directions are local vectors. */
+export type ArticulationAnchor = {
+  id: string
+  kind: 'grasp' | 'handle' | 'spout' | 'carry'
+  part: string
+  position: Vec3
+  normal?: Vec3
+  approach?: Vec3
+}
 export type Dynamics = { mass: number; friction: number; restitution: number; damping: number }
 export type AssetArticulation = {
+  /** Omitted means actor; auto operates the mechanism without a companion. */
+  operator?: 'actor' | 'auto'
   joints: ArticulationJoint[]
   colliders: Collider[]
   slots: ArticulationSlot[]
+  anchors?: ArticulationAnchor[]
   dynamics?: Dynamics
 }
 export type PhysicsObject = {
