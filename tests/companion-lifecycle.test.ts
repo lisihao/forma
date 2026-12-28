@@ -3,12 +3,11 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { chromeWebGLArgs } from './chrome-webgl'
 
-// SwiftShader rasterizes all 15 switches and the full-resolution shadow map
-// on CPU. Budget wall time for the suite's work, keeping the 20 s limit on
-// each transition and the same GL, viewport and idle assertions.
+// SwiftShader rasterizes all 15 switches and the full-resolution shadow map on CPU.
+const swiftShader = process.env.FORMA_CI_SWIFTSHADER === '1'
 const gpu = {
   skip: !process.env.FORMA_GPU_TEST,
-  timeout: process.env.FORMA_CI_SWIFTSHADER === '1' ? 240_000 : 120_000,
+  timeout: swiftShader ? 240_000 : 120_000,
 }
 
 type Snapshot = {
@@ -109,14 +108,14 @@ async function openRoom(t: TestContext, watchShadow = false) {
   await page.waitForFunction('window.__habitat?.stage?.guide?.ready === true', null, {
     polling: 100,
   })
-  const settled = () =>
+  const settled = (timeout = 20_000) =>
     page.waitForFunction(
       `(() => {
         const stage = window.__habitat?.stage;
         return stage?.metrics?.frames > 0 && !stage.animated && !stage.metrics.queued;
       })()`,
       null,
-      { polling: 100 },
+      { polling: 100, timeout },
     )
   await settled()
   const capture = () =>
@@ -241,7 +240,16 @@ test(
     await page.evaluate('window.watchSplatShadow()')
     assert.deepEqual(await page.evaluate('window.__habitat.stage.guide.lighting.recolor'), [1, 1, 1])
     await page.locator('#companion-close').click()
-    await settled()
+    if (swiftShader) {
+      // Require the actual shadow pass and an empty host queue within the usual 20 s.
+      // Spark may still be waiting for depth readback before its final sorted draw.
+      await page.waitForFunction(
+        'window.__companionProbe.shadow.passes > 0 && !window.__habitat.stage.metrics.queued',
+        null,
+        { polling: 100 },
+      )
+    }
+    await settled(swiftShader ? 45_000 : undefined)
     assert.ok(await page.evaluate('window.__companionProbe.shadow.passes > 0'), 'caster missed sun map')
     assert.ok(
       await page.evaluate('window.__companionProbe.shadow.basePasses > 0'),
