@@ -142,6 +142,28 @@ test('rain, low sun and portrait drive isolated scene-linear air and reflected l
   assert.deepEqual(a.diagnostics().lighting, { portrait: true, air: [1, 1, 1], aura: [0, 0, 0] })
 })
 
+test('a still mount needs no animation frames, and slow frames advance the whole spring tail', async (t) => {
+  const { requests, diagnostics, perform, body, ctx, dispose } = await mountedPilot()
+  t.after(dispose)
+  assert.equal(
+    requests.some((r) => r?.animate),
+    false,
+  )
+  assert.ok(diagnostics().maxSpeed < 0.006 && diagnostics().maxDisplacement < 0.00015)
+  const cue = {
+    id: 'reach',
+    intent: 'point' as const,
+    startedAt: 1,
+    durationMs: 2300,
+    target: () => new THREE.Vector3(0.73, 0.86, 1.4),
+  }
+  perform(cue)
+  for (let i = 0; i < 35; i++) body.pose(1 + i / 60, cue, ctx)
+  assert.ok(body.pose(1.6, null, ctx), 'motion should coast after release')
+  assert.equal(body.pose(3.1, null, ctx), false)
+  assert.ok(diagnostics().maxSpeed < 0.006 && diagnostics().maxDisplacement < 0.00015)
+})
+
 test('eyes lead the arm, a live point follows the target, then the spring tail actually settles', async (t) => {
   const { pose, perform, body, ctx, dispose, diagnostics, requests } = await mountedPilot()
   t.after(dispose)

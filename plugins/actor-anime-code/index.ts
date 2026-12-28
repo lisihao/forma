@@ -27,6 +27,7 @@ export function mountPilot(
   let appearance: ActorAppearance | undefined
   const base = new THREE.Vector3()
   let yaw = 0
+  let sampledAt = 0
   const body = () => (state.phase === 'ready' ? state.body : undefined)
   const setBase = () => {
     ctx.root.position.copy(base)
@@ -35,6 +36,7 @@ export function mountPilot(
   const frame = (seconds: number) => {
     const actor = body()
     if (!actor) return
+    sampledAt = seconds
     setBase()
     if (actor.pose(seconds, cue, ctx) && !cue?.grip) ctx.request({ animate: 0.035 })
   }
@@ -87,8 +89,9 @@ export function mountPilot(
       if (state.phase === 'disposed') return
       cue = next
       // Clear the interaction synchronously even when the host ends the cue
-      // without another animation tick. Only secondary motion may coast.
-      if (!next) frame(performance.now() / 1000)
+      // without another animation tick. Keep the host's clock so a replay or
+      // pause cannot be mistaken for time spent damping the released pose.
+      if (!next) frame(sampledAt)
     },
     speak(seconds) {
       if (state.phase === 'disposed') return
