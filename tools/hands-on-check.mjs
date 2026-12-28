@@ -141,6 +141,7 @@ async function begin(p, action) {
       const error = palm && 1000 * Math.hypot(...palm.map((v, i) => v - h.position[i]))
       log.push({
         phase: h.phase,
+        anchor: h.anchorId,
         wristAngleDeg: stage.guide.grip?.wristAngleDeg,
         weight: h.weight,
         closure: h.closure,
@@ -170,16 +171,6 @@ async function finish(p, key, max = 5) {
     meanMm: rows.reduce((s, r) => s + r.error, 0) / rows.length,
   })
   const result = { touch: metric(touch), grasp: metric(hold) }
-  if (samples.some((s) => s.wristAngleDeg !== undefined)) {
-    assert.ok(
-      samples.every((s) => Number.isFinite(s.wristAngleDeg) && s.wristAngleDeg <= 48.01),
-      key + ' wrist bend',
-    )
-    result.wrist = {
-      max: Math.max(...samples.map((s) => s.wristAngleDeg)),
-      held: Math.max(...hold.map((s) => s.wristAngleDeg)),
-    }
-  }
   // A perfect palm constraint can mask a rapidly oscillating torso. Check
   // the default rig's independent world origin while the anchor is still.
   if (Array.isArray(hold[0]?.root)) {
@@ -192,6 +183,19 @@ async function finish(p, key, max = 5) {
     }
     assert.ok(still.length > 1 && Math.max(...still) < 0.01, key + ' unstable stance')
     result.stance = { pairs: still.length, maxMm: Math.max(...still) }
+  }
+  if (samples.some((s) => s.wristAngleDeg !== undefined)) {
+    assert.ok(
+      samples.every((s) => Number.isFinite(s.wristAngleDeg) && s.wristAngleDeg <= 48.01),
+      key + ' wrist bend',
+    )
+    result.pilotWrist = {
+      max: Math.max(...samples.map((s) => s.wristAngleDeg)),
+      held: Math.max(...hold.map((s) => s.wristAngleDeg)),
+    }
+    if (samples.some((s) => s.anchor === 'loop')) {
+      assert.ok(result.pilotWrist.max <= 32 && result.pilotWrist.held <= 24, key + ' small pot wrist')
+    }
   }
   report.hand[key] = result
   await writeFile(join(work, key + '.json'), JSON.stringify(samples))

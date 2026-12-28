@@ -107,6 +107,9 @@ test('five pours stay on the handle, obey the wrist limit, hit the cup and clear
   const nearEdge = desk.x + lamp.position[0] - signal.size![0] / 2
   const [width, height, depth] = widgets!.find((w) => w.id === board!.source)!.size!
   const rotation = new THREE.Matrix4()
+  // Straight segment of the compact handle, relative to its 51 mm anchor.
+  const rail = [new THREE.Line3(new THREE.Vector3(0, -0.026, 0), new THREE.Vector3(0, 0.03, 0))]
+  const { checkTube } = glove(rig.mesh)
   for (const project of board!.cups) {
     const action = triggerTransfer(session, board!.source, project)!
     sync()
@@ -126,9 +129,17 @@ test('five pours stay on the handle, obey the wrist limit, hit the cup and clear
       if (!grip) break
       rig.pose(t / 1000)
       const angle = checkWrist(rig.root, rig.actor, grip)
+      assert.equal(grip.anchorId, 'loop')
+      assert.ok(
+        angle <= (grip.phase === 'grasp' ? 24 : 32),
+        project + ' ' + grip.phase + ' wrist ' + angle,
+      )
+      if (grip.phase !== 'grasp' && grip.weight > 0.7) {
+        rig.root.updateMatrixWorld(true)
+        checkTube(rail, 0.008, grip.position, grip.rotation.clone().invert(), false)
+      }
       const active = surface.interaction()!
       if (active.stream) {
-        assert.ok(angle < 33, 'pour bend ' + angle)
         if (!flowing) checkWrap(rig.mesh, grip)
         const source = active.entities.find((e) => e.id === board!.source)!
         const cup = active.entities.find((e) => e.id === project)!

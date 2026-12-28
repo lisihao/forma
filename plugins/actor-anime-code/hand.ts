@@ -200,6 +200,12 @@ export function createHand(model: THREE.Object3D) {
             ? arc(21, 38, t, -7.77)
             : arc(8.43, 12, t, -7.77)) * rad
     const palm = new V(-Math.cos(roll), Math.sin(roll), 0)
+    // On the small pot the elbow has room to swivel. Reserve more flexion
+    // for the approach, then straighten as the fingers take the load.
+    const control =
+      kind === 'loop' && grip.stance === 'rear'
+        ? { forward, limit: rad * mix(32, 27, t) }
+        : wristControl
     reachable = solveGrip(
       upper,
       lower,
@@ -210,7 +216,7 @@ export function createHand(model: THREE.Object3D) {
       kind === 'rim' ? rimPalm : palm,
       new V(0, 0, 1),
       kind === 'rim' ? rimTangent : forward,
-      wristControl,
+      control,
     )
     curl(kind, t, weight)
   }
@@ -288,13 +294,14 @@ export function createHand(model: THREE.Object3D) {
       .reduce((sum, i) => sum.add(fingers[i][0].getWorldPosition(new V())), new V())
       .multiplyScalar(1 / 3)
     const forearmDirection = wrist.clone().sub(elbow)
-    const handDirection = knuckleWorld.sub(wrist)
+    const handDirection = knuckleWorld.clone().sub(wrist)
     const wristAngleDeg = THREE.MathUtils.radToDeg(forearmDirection.angleTo(handDirection))
     return {
       wristAngleDeg,
+      palmRoot: knuckleWorld.toArray(),
       palm: hand.localToWorld(contact.clone()).toArray(),
-      wrist: hand.getWorldPosition(new V()).toArray(),
-      elbow: lower.getWorldPosition(new V()).toArray(),
+      wrist: wrist.toArray(),
+      elbow: elbow.toArray(),
       finger: tips[0].getWorldPosition(new V()).toArray(),
       reachable,
     }
