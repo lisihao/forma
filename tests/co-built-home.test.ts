@@ -13,8 +13,10 @@ import {
   nightLaw,
   party,
   previewWindow,
+  publicHomeCharacter,
   requestText,
   resolveReward,
+  retainHomeLook,
   shareHome,
 } from '../src/habitat/home-runtime'
 import { loadMemories, reopenHome, saveWorld, storeMemories } from '../src/habitat/home-save'
@@ -305,6 +307,34 @@ test('the private key separates both roles, world and file even for hyphenated I
   assert.notEqual(key, memoryKey('co-built-home', other))
   assert.notEqual(key, memoryKey('elsewhere', first))
   assert.notEqual(key, memoryKey('offline-copy/co-built-home', first))
+})
+
+test('an editable public role hides the local wardrobe without replacing the same pair on recompile', async () => {
+  const { session } = await setup()
+  const next = view(session).spec
+  const initial = structuredClone(next)
+  initial.character.actor = 'vrm'
+  initial.character.appearance = { outfit: 'maple', iris: '#123456' }
+  const publicRole = publicHomeCharacter(initial.character)
+  assert.equal(publicRole.actor, 'anime-code')
+  assert.equal(publicRole.appearance, undefined)
+  assert.equal(initial.character.appearance.outfit, 'maple')
+  next.meta.title = '另一种摆设'
+  const live = retainHomeLook(initial, next)
+  assert.equal(live.meta.title, next.meta.title)
+  assert.equal(live.character.actor, 'vrm')
+  assert.deepEqual(live.character.appearance, initial.character.appearance)
+  assert.notEqual(live.character.appearance, initial.character.appearance)
+  assert.equal(next.character.appearance, undefined)
+  for (const role of ['userAvatar', 'aiCompanion'] as const) {
+    const other = structuredClone(next)
+    const config = homeConfig(other)!
+    config[role].id = 'friend'
+    other.widgets!.find((w) => w.id === 'home_console')!.config = config
+    assert.equal(retainHomeLook(initial, other), other)
+  }
+  next.character.actor = 'turntable'
+  assert.equal(retainHomeLook(initial, next), next)
 })
 
 test('default sharing drops personal appearance and business data while retaining the world keepsake', async () => {

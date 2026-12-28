@@ -570,6 +570,13 @@ async function main() {
   assert.deepEqual(live.home.earned, [star])
   assert.equal(live.glow, 1)
   await shot(p, 'vrm', '换用本机 VRM 后规则和收藏不变')
+  await click(p, '#world-open')
+  const editable = JSON.parse(await p.inputValue('#world-ir'))
+  assert.equal(editable.world.character.actor, 'anime-code')
+  assert.equal(editable.world.character.appearance, undefined)
+  assert.equal(editable.objects.find((o) => o.id === 'window_hook').asset, star)
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#sheet', { state: 'hidden' })
   const file = await download(p, 'CoBuilt-Home', star)
   assert.equal((await home(p)).aiCompanion.appearance, 'vrm')
   await p.close()
@@ -587,8 +594,22 @@ async function main() {
   // A second author works only through the public World IR editor. The
   // recipient gets the blank installation, never the author's personal save.
   const author = await page('author', url)
+  await click(author, '#companion')
+  await click(author, '#companion-outfit-maple')
+  await click(author, '#companion-close')
+  await settled(author)
+  const wardrobe = () => author.evaluate(() => window.__habitat.spec.character.appearance?.outfit)
+  assert.equal(await wardrobe(), 'maple')
   await click(author, '#world-open')
   const ir = JSON.parse(await author.inputValue('#world-ir'))
+  assert.equal(ir.world.character.appearance, undefined)
+  const [blueprint] = await Promise.all([
+    author.waitForEvent('download'),
+    click(author, '#world-download'),
+  ])
+  const downloaded = JSON.parse(await readFile(await blueprint.path(), 'utf8'))
+  assert.equal(downloaded.world.character.appearance, undefined)
+  assert.equal(downloaded.world.character.actor, 'anime-code')
   const card = ir.objects[0].config.cartridges[0]
   const original = structuredClone(card)
   card.reward = moon
@@ -598,6 +619,12 @@ async function main() {
   await click(author, '#world-compile')
   await author.waitForSelector('#sheet', { state: 'hidden' })
   assert.equal((await settled(author)).config.cartridges[0].reward, moon)
+  assert.equal(await wardrobe(), 'maple')
+  report.blueprint = {
+    actor: downloaded.world.character.actor,
+    personalAppearance: false,
+    localWardrobeRetained: true,
+  }
   const newWorld = await download(author, 'Moon-Cartridge')
   // Changing the list also works through the same public declaration. Picking
   // a second card and exiting early must not award either object.

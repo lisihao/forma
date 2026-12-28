@@ -34,7 +34,7 @@ import homeWorld from '../../examples/habitat/co-built-home.world.json'
 import { homeConfig } from '../../plugins/world-co-built-home/config'
 import { homePanel } from './home-panel'
 import { reopenHome } from './home-save'
-import { memoryKey, shareHome } from './home-runtime'
+import { memoryKey, publicHomeCharacter, retainHomeLook, shareHome } from './home-runtime'
 import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
 import { partPanel } from './part-panel'
@@ -299,7 +299,10 @@ function sourceForView() {
 }
 function currentSource() {
   const source = sourceForView()
-  return source && liveWorldIR(source, view.spec, skinInView())
+  if (!source) return
+  const ir = liveWorldIR(source, view.spec, skinInView())
+  if (isHome()) ir.world.character = publicHomeCharacter(ir.world.character)
+  return ir
 }
 const home = homePanel({
   current,
@@ -316,9 +319,10 @@ function buildWorld() {
     const session = replace ? owner : owner.fork()
     const before = session.clockIdentity
     const previous = { worldIR: ir, skin: skinInView(), actor: activeFile() }
-    applyWorld(session, result.spec)
-    const { skin } = result.spec.meta
-    const actor = previous.actor?.id === result.spec.character.actor ? previous.actor : undefined
+    const next = replace && isHome() ? retainHomeLook(view.spec, result.spec) : result.spec
+    applyWorld(session, next)
+    const { skin } = next.meta
+    const actor = previous.actor?.id === next.character.actor ? previous.actor : undefined
     creations.set(before, previous)
     creations.set(session.clockIdentity, { worldIR: result.ir, skin, actor })
     if (actor) rememberFile(session, actor)
