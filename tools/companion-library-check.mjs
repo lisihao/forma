@@ -84,6 +84,11 @@ const slot = (html, id) => {
   assert.ok(html.includes(marker), 'missing player slot ' + id)
   return JSON.parse(html.split(marker)[1].split('</script>')[0])
 }
+const pilotFiles = (html) =>
+  Object.keys(slot(html, 'forma-world-resources'))
+    .filter((path) => path.startsWith('/plugins/actor-anime-code/'))
+    .map((path) => path.split('/').at(-1))
+    .sort()
 async function createPage({ blocked = false, observe = false, mobile = false, start = url } = {}) {
   const context = await browser.newContext({
     locale: 'zh-CN',
@@ -239,6 +244,7 @@ async function catalog() {
     assert.equal(await p.evaluate(() => window.__habitat.spec.character.actor), 'vrm')
     await settled(p, 'vrm-reload')
     const vrmHtml = await exportPlayer(p, 'selected-vrm')
+    assert.deepEqual(pilotFiles(vrmHtml), [])
     assert.equal(
       slot(vrmHtml, 'forma-world-resources')['/plugins/actor-vrm/atelier.vrm'],
       vrm.toString('base64'),
@@ -256,10 +262,27 @@ async function catalog() {
     await useEntry(p, files.bare.name)
     assert.equal((await guide(p)).canManipulate, false)
     await settled(p, 'switch-splat')
+    // The library stays on this device. A Pilot export carries neither the
+    // previously selected SPZ nor the imported VRM or rig attribution.
+    await chooseActor(p, 'anime-code')
+    await stateReady(p)
+    assert.equal(await p.locator('#companion-library [data-companion-key]').count(), 3)
+    await screenshot(p, 'library-pilot')
+    const pilot = await exportPlayer(p, 'selected-pilot')
+    const included = pilotFiles(pilot)
+    assert.deepEqual(included, ['clear.png', 'coat.png', 'legs.png', 'pilot.glb'])
+    for (const file of [files.rigged, files.bare, files.vrm]) {
+      assert.ok(!pilot.includes(file.buffer.toString('base64')))
+      assert.ok(!pilot.includes(file.name))
+    }
+    assert.ok(!pilot.includes(rig.attribution.author))
+    report.pilot = { included, importedEntries: 3, privateFilesAbsent: true }
+    await openPanel(p)
     await useEntry(p, files.rigged.name)
     await p.locator('#splat-pedestal').uncheck()
     await stateReady(p)
     const splatHtml = await exportPlayer(p, 'selected-splat')
+    assert.deepEqual(pilotFiles(splatHtml), [])
     const packet = slot(splatHtml, 'forma-splat-companion')
     assert.equal(packet.spz, rigged.toString('base64'))
     assert.equal(packet.rig.attribution.author, rig.attribution.author)
@@ -517,8 +540,12 @@ async function recipient() {
     await openPanel(p)
     assert.equal(await p.evaluate(() => window.__habitat.spec.character.actor), 'vrm')
     assert.equal(await p.locator('[data-companion-key]').count(), 0)
-    await chooseActor(p, 'anime-code')
+    // The downloaded VRM file excludes the optional Pilot model. Switch to
+    // the bundled turntable to exercise stock VRM restoration while offline.
+    assert.equal(await p.locator('#select-anime-code').isDisabled(), true)
+    await chooseActor(p, 'turntable')
     const html = await exportPlayer(p, 'switched')
+    assert.deepEqual(pilotFiles(html), [])
     assert.ok(!html.includes(vrm.toString('base64')))
     assert.equal(
       slot(html, 'forma-world-resources')['/plugins/actor-vrm/atelier.vrm'],

@@ -167,7 +167,7 @@ async function begin(p, action) {
       log.push({
         phase: h.phase,
         anchor: h.anchorId,
-        wristAngleDeg: stage.guide.grip?.wristAngleDeg,
+        wristAngleDeg: hand?.wristAngleDeg,
         weight: h.weight,
         closure: h.closure,
         error,
@@ -208,8 +208,12 @@ async function finish(p, key, max = 5) {
     /^(?:island|meadow|phone|warm-pour|anime-code-(?:engine|market|visual|mobile|film))$/.test(key)
   if (teaRig) {
     assert.ok(
-      samples.every((s) => [s.wristDeg, s.forearmMm, s.palmMm].every(Number.isFinite)),
+      samples.every((s) => [s.wristDeg, s.wristAngleDeg, s.forearmMm, s.palmMm].every(Number.isFinite)),
       key + ' missing or invalid wrist telemetry',
+    )
+    assert.ok(
+      samples.every((s) => s.anchor === 'loop' && Math.abs(s.wristDeg - s.wristAngleDeg) < 1e-4),
+      key + ' expected the compact loop and matching measured and reported wrist angles',
     )
     const wristMetric = (rows) => {
       assert.ok(rows.length, key + ' missing wrist phase')
