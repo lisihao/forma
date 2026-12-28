@@ -10,7 +10,11 @@ import screenshot from './importer-screenshot'
 import vrm from './actor-vrm'
 import anime from './actor-anime-code'
 import turntable from './actor-turntable'
+import splat from './actor-splat-gnm'
 import physicsDynamics from './physics-dynamics'
+
+// A plain offline player can omit the Spark runtime altogether.
+declare const __FORMA_SPLAT_PLAYER__: boolean
 
 export default [
   matsynth,
@@ -23,5 +27,6 @@ export default [
   vrm,
   anime,
   turntable,
+  ...(typeof __FORMA_SPLAT_PLAYER__ === 'undefined' || __FORMA_SPLAT_PLAYER__ ? [splat] : []),
   physicsDynamics,
 ]

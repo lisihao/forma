@@ -7,6 +7,7 @@ import type { CharacterSpec, CharacterState } from './space-contract'
 import type { ActorPerformance } from '../plugins/types'
 import { activePerformance } from '../plugins/actor-pose'
 import { expressionAt } from '../plugins/actor-expression'
+import { gripStep, validGrip } from '../plugins/arm-ik'
 
 export type WorldCast = {
   /** Stable application identity, distinct even when character IDs are reused. */
@@ -298,7 +299,41 @@ diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)
       if (cue) {
         const expression = expressionAt(cue, time)
         const pose = frame.pose
-        if (cue.intent === 'look' || cue.intent === 'point') {
+        const sample = cue.intent === 'manipulate' ? cue.grip?.() : undefined
+        const standingGrip = validGrip(sample) ? sample : undefined
+        if (standingGrip) {
+          if (standingGrip.stance) {
+            const target = this.root.worldToLocal(standingGrip.position.clone())
+            // At the back of the counter the feet follow along its edge.
+            // Aim from the arrival side, keeping the right shoulder in front
+            // even when the destination is several cups down the row.
+            const lateral = target.x - pose.origin.x
+            const approach =
+              standingGrip.stance === 'rear' ? THREE.MathUtils.clamp(lateral, -0.18, 0.18) : lateral
+            const turn = Math.atan2(approach, -(target.z - pose.origin.z)) - pose.yaw
+            pose.yaw +=
+              Math.atan2(Math.sin(turn), Math.cos(turn)) *
+              THREE.MathUtils.clamp(standingGrip.weight, 0, 1)
+          }
+          const base = this.root.localToWorld(
+            new THREE.Vector3(pose.origin.x, pose.origin.y, pose.origin.z),
+          )
+          const shoulderLocal = new THREE.Vector3(
+            pose.origin.x - 0.18 * Math.cos(pose.yaw),
+            1.36,
+            pose.origin.z - 0.18 * Math.sin(pose.yaw),
+          )
+          const shoulder = this.root.localToWorld(shoulderLocal)
+          const shifted = this.root.worldToLocal(
+            base
+              .clone()
+              .add(
+                gripStep(base, shoulder, standingGrip, standingGrip.stance === 'rear' ? 0.32 : 0.43),
+              ),
+          )
+          pose.origin = { ...pose.origin, x: shifted.x, z: shifted.z }
+        }
+        if (cue.intent === 'look' || cue.intent === 'point' || cue.intent === 'manipulate') {
           const target = cue.target?.()
           if (target && [target.x, target.y, target.z].every(Number.isFinite)) {
             this.root.updateWorldMatrix(true, false)
@@ -317,6 +352,39 @@ diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)
               ) * expression.weight
             pose.gaze = { yaw: pose.look * 0.18, pitch: pose.nod * 0.33 }
             if (cue.intent === 'point') pose.point = expression.weight
+          }
+        }
+        const grip = standingGrip
+        if (
+          grip &&
+          [
+            grip.position.x,
+            grip.position.y,
+            grip.position.z,
+            grip.normal.x,
+            grip.normal.y,
+            grip.normal.z,
+            grip.weight,
+            grip.closure,
+          ].every(Number.isFinite)
+        ) {
+          const local = this.root.worldToLocal(grip.position.clone())
+          const dx = local.x - pose.origin.x,
+            dz = local.z - pose.origin.z
+          const cs = Math.cos(pose.yaw),
+            sn = Math.sin(pose.yaw)
+          const normalEnd = this.root.worldToLocal(grip.position.clone().add(grip.normal)).sub(local)
+          pose.grip = {
+            position: new THREE.Vector3(cs * dx + sn * dz, local.y, sn * dx - cs * dz),
+            normal: new THREE.Vector3(
+              cs * normalEnd.x + sn * normalEnd.z,
+              normalEnd.y,
+              sn * normalEnd.x - cs * normalEnd.z,
+            ),
+            weight: grip.weight,
+            closure: grip.closure,
+            forward: grip.stance === 'front',
+            rear: grip.stance === 'rear',
           }
         }
         pose.face = {
@@ -357,6 +425,13 @@ diffuseColor.rgb = mix(inkSrgb / 12.92, pow((inkSrgb + 0.055) / 1.055, vec3(2.4)
       head: { ...p.contact.head },
       live: p.frame.live,
     }))
+  }
+  grip() {
+    const grip = this.figures.values().next().value?.contact.grip
+    if (!grip) return undefined
+    const point = (p: { x: number; y: number; z: number }) =>
+      this.root.localToWorld(new THREE.Vector3(p.x, p.y, p.z)).toArray()
+    return { palm: point(grip.palm), wrist: point(grip.wrist), elbow: point(grip.elbow) }
   }
   meshes() {
     return [...this.figures.values()].map((p) => p.mesh)

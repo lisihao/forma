@@ -1,0 +1,559 @@
+{
+  "browser": "Google Chrome 159.0.8154.113",
+  "platform": "Apple M4, ANGLE Metal",
+  "viewport": [
+    1440,
+    960
+  ],
+  "source": "Forma 3,600-point abstract selfcheck. Exposure stress input only: each encoded DC colour c becomes 0.52 + 0.46 * clamp(c, 0, 1). The shadow test uses the original colours.",
+  "method": "Raw full-page browser PNG before WebP conversion. Rectangles [left,top,right,bottom), origin at top left. Luma = .2126 R + .7152 G + .0722 B on 8-bit display codes. nearClipPixels counts pixels with any channel >= 254. Effective linear multipliers are derived as recolor^2.2 multiplied by camera gain and exposureFactor, before local tonemapping.",
+  "rain": {
+    "region": [
+      500,
+      346,
+      654,
+      422
+    ],
+    "realBefore": {
+      "camera": "handheld-real",
+      "mode": "final",
+      "ev": 0.51404,
+      "mean": 211.63,
+      "p95": 230.41,
+      "nearClipPixels": 0,
+      "pngSha256": "caff7ccf6f7c2f729d2fd9c07448a60b507ef2b3f939bdbda219855aaa3f1693"
+    },
+    "real": {
+      "camera": "handheld-real",
+      "mode": "final",
+      "ev": 0.63061,
+      "optical": true,
+      "irradiance": [
+        0.62084,
+        0.67084,
+        0.72708
+      ],
+      "gain": 1.67208,
+      "exposureFactor": 1,
+      "recolor": [
+        0.57485,
+        0.59899,
+        0.62201
+      ],
+      "effective": [
+        0.49462,
+        0.54147,
+        0.58833
+      ],
+      "mean": 144.43,
+      "p95": 170.47,
+      "nearClipPixels": 0,
+      "pngSha256": "d340b0e1f7433ce4869d94189b3386a460119142084e4026409873ef3e753eaf"
+    },
+    "standard": {
+      "camera": "clean",
+      "mode": "final",
+      "ev": 0,
+      "optical": false,
+      "irradiance": [
+        0.62084,
+        0.67084,
+        0.72708
+      ],
+      "gain": 1.08,
+      "exposureFactor": 1,
+      "recolor": [
+        0.7012,
+        0.73064,
+        0.75873
+      ],
+      "effective": [
+        0.49462,
+        0.54147,
+        0.58833
+      ],
+      "mean": 140.64,
+      "p95": 157.48,
+      "nearClipPixels": 0,
+      "pngSha256": "4dae9334882002c911d1c3fdda57673dc7fba7fb53b35e58c3c7efb99f165326"
+    }
+  },
+  "shadow": {
+    "table": {
+      "region": [
+        655,
+        403,
+        713,
+        430
+      ],
+      "on": {
+        "mean": 41.4,
+        "p95": 52.27,
+        "nearClipPixels": 0
+      },
+      "off": {
+        "mean": 130.39,
+        "p95": 147.28,
+        "nearClipPixels": 0
+      }
+    },
+    "deck": {
+      "region": [
+        635,
+        648,
+        730,
+        730
+      ],
+      "on": {
+        "mean": 22.88,
+        "p95": 30.22,
+        "nearClipPixels": 0
+      },
+      "off": {
+        "mean": 65.67,
+        "p95": 74.56,
+        "nearClipPixels": 0
+      }
+    },
+    "castOnly": {
+      "urlHash": "#at=5.7,2.27,6.2,0.63,-0.475,1&sun=1172&by=drone",
+      "minutes": 1172,
+      "restoredIdentical": true
+    },
+    "project-island": {
+      "region": [
+        0,
+        120,
+        1440,
+        820
+      ],
+      "threshold": 3,
+      "darker": 63997,
+      "brighter": 0,
+      "differentAfterRestore": 0
+    },
+    "living-mechanics": {
+      "region": [
+        0,
+        120,
+        1440,
+        820
+      ],
+      "threshold": 3,
+      "darker": 0,
+      "brighter": 0,
+      "differentAfterRestore": 0
+    }
+  },
+  "quiet": {
+    "description": "Window lengths in milliseconds. All entries have 0 requestAnimationFrame calls, 0 new frames, 0 WebGL draws.",
+    "ms": {
+      "real": 1113.8,
+      "standard": 1114.5,
+      "studio-original": 1113.7,
+      "island-original": 1118.2,
+      "studio-bright": 1114.5,
+      "rain-real": 1117.8,
+      "golden-meadow": 1114.2,
+      "living-mechanics": 1107.3,
+      "deck": 1115.7,
+      "switch-portrait": 1115.6,
+      "switch-sunny": 1114.4,
+      "switch-wet": 1113.6,
+      "switch-cleared": 1113.1,
+      "switch-depth": 1113.6,
+      "switch-wireframe": 1114.1,
+      "switch-final": 1114.3
+    }
+  },
+  "transitions": {
+    "portrait": {
+      "weather": 1,
+      "rain": 0,
+      "portrait": true,
+      "camera": "cinema",
+      "mode": "final",
+      "ev": 0.59585,
+      "optical": false,
+      "irradiance": [
+        1,
+        1,
+        1
+      ],
+      "gain": 1,
+      "exposureFactor": 1,
+      "recolor": [
+        1,
+        1,
+        1
+      ],
+      "effective": [
+        1,
+        1,
+        1
+      ]
+    },
+    "sunny": {
+      "weather": 1,
+      "rain": 0,
+      "portrait": false,
+      "camera": "cinema",
+      "mode": "final",
+      "ev": 0.59585,
+      "optical": true,
+      "irradiance": [
+        3.78179,
+        2.96623,
+        2.13358
+      ],
+      "gain": 1.08,
+      "exposureFactor": 1.24986,
+      "recolor": [
+        0.86687,
+        0.82671,
+        0.78406
+      ],
+      "effective": [
+        0.9858,
+        0.8881,
+        0.79041
+      ]
+    },
+    "wet": {
+      "weather": 0,
+      "rain": 1,
+      "portrait": false,
+      "camera": "cinema",
+      "mode": "final",
+      "ev": 0.67641,
+      "optical": true,
+      "irradiance": [
+        0.62084,
+        0.67084,
+        0.72708
+      ],
+      "gain": 1.08,
+      "exposureFactor": 1.28812,
+      "recolor": [
+        0.62497,
+        0.65122,
+        0.67625
+      ],
+      "effective": [
+        0.49462,
+        0.54147,
+        0.58833
+      ]
+    },
+    "cleared": {
+      "weather": 1,
+      "rain": 0,
+      "portrait": false,
+      "camera": "cinema",
+      "mode": "final",
+      "ev": 0.43011,
+      "optical": true,
+      "irradiance": [
+        3.78179,
+        2.96623,
+        2.13358
+      ],
+      "gain": 1.08,
+      "exposureFactor": 1.17467,
+      "recolor": [
+        0.89167,
+        0.85036,
+        0.80649
+      ],
+      "effective": [
+        0.9858,
+        0.8881,
+        0.79041
+      ]
+    },
+    "depth": {
+      "weather": 1,
+      "rain": 0,
+      "portrait": false,
+      "camera": "cinema",
+      "mode": "depth",
+      "ev": 0.24985,
+      "optical": false,
+      "irradiance": [
+        3.78179,
+        2.96623,
+        2.13358
+      ],
+      "gain": 1,
+      "exposureFactor": 1,
+      "recolor": [
+        0.99352,
+        0.94749,
+        0.89861
+      ],
+      "effective": [
+        0.9858,
+        0.8881,
+        0.79041
+      ]
+    },
+    "wireframe": {
+      "weather": 1,
+      "rain": 0,
+      "portrait": false,
+      "camera": "cinema",
+      "mode": "wireframe",
+      "ev": 0.24985,
+      "optical": false,
+      "irradiance": [
+        3.78179,
+        2.96623,
+        2.13358
+      ],
+      "gain": 1,
+      "exposureFactor": 1,
+      "recolor": [
+        0.99352,
+        0.94749,
+        0.89861
+      ],
+      "effective": [
+        0.9858,
+        0.8881,
+        0.79041
+      ]
+    },
+    "final": {
+      "weather": 1,
+      "rain": 0,
+      "portrait": false,
+      "camera": "cinema",
+      "mode": "final",
+      "ev": 0.24985,
+      "optical": true,
+      "irradiance": [
+        3.78179,
+        2.96623,
+        2.13358
+      ],
+      "gain": 1.08,
+      "exposureFactor": 1.09803,
+      "recolor": [
+        0.91944,
+        0.87684,
+        0.8316
+      ],
+      "effective": [
+        0.9858,
+        0.8881,
+        0.79041
+      ]
+    }
+  },
+  "baseline": "7ffc35bd43eda9b681025df9fc0b5b58b4d0e89f",
+  "build": {
+    "comparison": "same Vite settings, gzip level 9 per file",
+    "before": "assets/habitat-D6Zq2rf0.js",
+    "after": "assets/habitat-DiloIw37.js",
+    "entry": {
+      "raw": 271768,
+      "gzip": 103444
+    },
+    "increase": {
+      "main": {
+        "raw": 1612,
+        "gzip": 578
+      },
+      "aggregate": {
+        "raw": 1855,
+        "gzip": 669
+      },
+      "player": {
+        "raw": 1704,
+        "gzip": 1266
+      }
+    },
+    "staticImportsOfSpark": [],
+    "spark": {
+      "raw": 2837722,
+      "gzip": 995521
+    },
+    "requests": {
+      "beforeSelection": 0,
+      "firstSelection": 1
+    }
+  },
+  "localPlayers": {
+    "HandsOn-Island": {
+      "bytes": 15241442,
+      "sha256": "d08e63f11b7784984493cc70df536efc26905f42970e317a3146e0c0f57da4c5",
+      "quietMs": {
+        "full": 1113.6,
+        "face": 1115.3,
+        "back": 1114.5,
+        "world": 1114.3,
+        "reopened": 1113.6
+      },
+      "explicitDownloads": [
+        "/Hero.spz",
+        "/Hero.SPLaT-RiG.JsOn"
+      ],
+      "referenceOnlyOnReExport": true,
+      "proxy": {
+        "center": [
+          0,
+          0.890625,
+          0
+        ],
+        "radii": [
+          0.44865234375,
+          0.46798828124999997,
+          0.22714843750000002
+        ]
+      },
+      "worldGain": 1.08
+    },
+    "HandsOn-Workshop": {
+      "bytes": 14683729,
+      "sha256": "01f27c682e4d348245f77d0b3a3bae82f8670224a9837246acda5f1cfaeaef7f",
+      "quietMs": {
+        "full": 1116.3,
+        "face": 1107.5,
+        "back": 1107.8,
+        "world": 1107.3,
+        "reopened": 1106.1
+      },
+      "explicitDownloads": [
+        "/Hero.spz",
+        "/Hero.SPLaT-RiG.JsOn"
+      ],
+      "referenceOnlyOnReExport": true,
+      "proxy": {
+        "center": [
+          0,
+          0.890625,
+          0
+        ],
+        "radii": [
+          0.44865234375,
+          0.46798828124999997,
+          0.22714843750000002
+        ]
+      },
+      "worldGain": 1.02
+    }
+  },
+  "remote": {
+    "formats": [
+      "spz+rig",
+      "ply",
+      "splat",
+      "sog",
+      "rad",
+      "vrm",
+      "glb"
+    ],
+    "quietMs": {
+      "portrait-full": 1112.1,
+      "portrait-face": 1113.5,
+      "portrait-back": 1113.2,
+      "remote-full": 1114,
+      "remote-face": 1113,
+      "remote-back": 1113.7,
+      "pending": 1113.8,
+      "reconnected": 1112.9,
+      "ply": 1114.7,
+      "splat": 1113.9,
+      "sog": 1114.5,
+      "rad": 1114.4,
+      "vrm": 1114,
+      "glb": 1114,
+      "narrow": 1112.8
+    },
+    "liveHandles": {
+      "before": {
+        "Texture": 39,
+        "Buffer": 382,
+        "Framebuffer": 43,
+        "Renderbuffer": 2,
+        "VertexArray": 160,
+        "Program": 37,
+        "Shader": 0,
+        "Sampler": 0,
+        "Query": 0,
+        "TransformFeedback": 0
+      },
+      "after": {
+        "Texture": 39,
+        "Buffer": 382,
+        "Framebuffer": 43,
+        "Renderbuffer": 2,
+        "VertexArray": 160,
+        "Program": 37,
+        "Shader": 0,
+        "Sampler": 0,
+        "Query": 0,
+        "TransformFeedback": 0
+      }
+    },
+    "unexpectedErrors": [],
+    "offlineRequests": [],
+    "expectedCorsErrors": 2,
+    "authenticatedRequests": 0
+  },
+  "pages": {
+    "distinctAssets": 192,
+    "static": [
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "isMobile": false,
+        "http": 1081,
+        "model": 5,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "isMobile": true,
+        "http": 1081,
+        "model": 5,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      }
+    ],
+    "disconnected": [
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "isMobile": false,
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "isMobile": true,
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      }
+    ]
+  }
+}

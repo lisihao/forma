@@ -1,3 +1,4 @@
+import type { Manipulation } from './hands-on'
 import type { ActorCue, ActorPerformance } from '../plugins/types'
 import type * as THREE from 'three'
 import { riskLabel, type ProjectRow } from '../composer/project-board'
@@ -25,12 +26,15 @@ export function presence(
   let active: ActorPerformance | undefined
   // undefined means run to the deadline, null means finish with the object.
   let next: ActorCue | null | undefined
-  function start(cue: ActorCue, time: number) {
+  function start(cue: ActorCue, time: number, hand?: Manipulation) {
     const duration = Number.isFinite(cue.durationMs)
       ? Math.max(1, Math.min(15000, cue.durationMs!))
       : 3000
     const performance: ActorPerformance = { ...cue, durationMs: duration, startedAt: time }
-    if (cue.targetId)
+    if (hand) {
+      performance.grip = () => (active === performance ? hand.grip() : undefined)
+      performance.target = () => (active === performance ? hand.target() : undefined)
+    } else if (cue.targetId)
       performance.target = () =>
         active === performance ? target(cue.targetId!, cue.partName) : undefined
     active = performance
@@ -43,10 +47,33 @@ export function presence(
     if (had) perform(null)
   }
   return {
+    manipulate(hand: Manipulation) {
+      next = null
+      start(
+        {
+          id: 'grip:' + hand.targetId,
+          intent: 'manipulate',
+          targetId: hand.targetId,
+          partName: hand.part,
+          mood: 'focused',
+        },
+        now(),
+        hand,
+      )
+      request()
+    },
+    manipulating: () => !!active?.grip,
+    grip: () => active?.grip?.(),
     cue(cue: ActorCue | null, afterMotion?: ActorCue | null) {
       if (!cue) {
         clear()
         request()
+        return
+      }
+      if (active?.grip) {
+        // A warning after a pour or the warm-oven acknowledgement waits
+        // until the hand is back. It cannot steal the arm in mid-action.
+        next = afterMotion === undefined ? cue : afterMotion
         return
       }
       if (active?.id === cue.id) return
@@ -56,7 +83,7 @@ export function presence(
     },
     step(time: number, moving: boolean) {
       if (!active) return
-      if (time >= active.startedAt + active.durationMs! / 1000) {
+      if (!active.grip && time >= active.startedAt + active.durationMs! / 1000) {
         clear()
       } else if (next !== undefined && !moving) {
         const follow = next
@@ -73,6 +100,7 @@ export function presence(
     line: () => active?.line,
     diagnostics() {
       const p = active?.target?.()
+      const grip = active?.grip?.()
       return active
         ? {
             id: active.id,
@@ -85,6 +113,19 @@ export function presence(
             durationMs: active.durationMs,
             target: p?.toArray() ?? null,
             waiting: next !== undefined,
+            ...(grip
+              ? {
+                  grip: {
+                    phase: grip.phase,
+                    weight: grip.weight,
+                    closure: grip.closure,
+                    anchorId: grip.anchorId,
+                    position: grip.position.toArray(),
+                    rotation: grip.rotation.toArray(),
+                    objectCenter: grip.objectCenter.toArray(),
+                  },
+                }
+              : {}),
           }
         : null
     },

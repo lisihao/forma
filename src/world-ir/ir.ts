@@ -17,7 +17,8 @@ const widget = habitatSchema.shape.widgets.unwrap().element
 const objectId = widget.shape.id.max(22)
 export const worldObjectLimit = 8
 const ecs = interactionDeclaration.optional()
-const physical = { articulation: assetArticulation.optional(), size: boxSize.optional() }
+const operator = z.enum(['actor', 'auto']).optional()
+const physical = { articulation: assetArticulation.optional(), size: boxSize.optional(), operator }
 export const scultaObject = forgeProposal.extend({
   kind: z.literal('sculta'),
   ...physical,
@@ -28,6 +29,7 @@ export const scultaObject = forgeProposal.extend({
 })
 const widgetObject = widget.omit({ shared: true, asset: true }).extend({
   kind: z.literal('widget'),
+  operator,
   id: objectId,
   ecs,
   type: extensionId.refine(
@@ -82,6 +84,15 @@ export function habitatFor(
 ) {
   const complete = widgets.length === objects.length
   const ecs = complete ? entitiesFor(objects) : undefined
+  // One instance override works for catalog references too. Resolve only
+  // after the catalog supplied the rest of the transfer and joint metadata.
+  for (const o of objects) {
+    if (!o.operator) continue
+    const row = ecs?.find((e) => e.id === o.id)
+    if (row?.transfer) row.transfer = { ...row.transfer, operator: o.operator }
+    const widget = widgets.find((w) => w.id === o.id)
+    if (widget?.articulation) widget.articulation = { ...widget.articulation, operator: o.operator }
+  }
   const { actor = 'linlan', lines = [], ...host } = world.character
   const { measure, monthlyIncome, budget, ledger, tasks } = domain
   const hostLines = lines.map((line) => ({
@@ -116,6 +127,7 @@ export function habitatFor(
 }
 export function widgetSpec({
   kind: _kind,
+  operator: _operator,
   ecs: _ecs,
   ...spec
 }: z.infer<typeof widgetObject>): WidgetSpec {

@@ -156,10 +156,28 @@ export type WorldExtension = Extension &
     audio?: { air: number; rain: number; birds: number; wind: number }
     mount(ctx: WorldContext): WorldInstance
   }
+/** A snapshot at the actor, never mutable scene lights or renderer state.
+ * gain × exposureFactor is the global linear multiplier of the active resolve. */
+export type ActorLighting = Readonly<{
+  irradiance: readonly [number, number, number]
+  weather: number
+  rain: number
+  portrait: boolean
+  optical: boolean
+  gain: number
+  exposureFactor: number
+}>
 export type ActorContext = Omit<MountContext, 'request'> & {
   /** A finite tick window for a newly loaded pose. No independent frame loop. */
   request(options?: { animate?: number; shadow?: boolean }): void
+  /** Report the final capabilities of an asynchronously decoded model. */
+  ready?(): void
   file?: File
+  /** Reuse the host context. An actor never owns the animation loop or canvas. */
+  renderer?: THREE.WebGLRenderer
+  readonly lighting?: () => ActorLighting
+  splatRig?: unknown
+  splatLimit?: number
   camera: THREE.PerspectiveCamera
   assets: WorldCast['assets']
   daylight: FigureDaylight
@@ -171,20 +189,50 @@ export type ActorCue = {
   id: string
   targetId?: string
   partName?: string
-  intent: 'look' | 'point' | 'speak' | 'react'
+  intent: 'look' | 'point' | 'speak' | 'react' | 'manipulate'
   mood?: ActorMood
   line?: string
   durationMs?: number
+}
+/** A sample of the live object in world metres. A hand follows this transform,
+ * including joint rebound. Neither the hand nor its callbacks write history. */
+export type ActorGrip = {
+  phase: 'reach' | 'grasp' | 'release'
+  weight: number
+  closure: number
+  position: THREE.Vector3
+  normal: THREE.Vector3
+  approach: THREE.Vector3
+  rotation: THREE.Quaternion
+  kind: 'handle' | 'grasp' | 'carry'
+  anchorId: string
+  stance?: 'front' | 'rear'
+  objectCenter: THREE.Vector3
+  obstacle?: { center: THREE.Vector3; size: THREE.Vector3 }
+  door?: { from: THREE.Vector3; to: THREE.Vector3; thickness: number }
 }
 export type ActorPerformance = ActorCue & {
   /** Same monotonic seconds as tick. Re-resolve on every tick, e.g. for a moving teapot. */
   startedAt: number
   target?: () => THREE.Vector3 | undefined
+  grip?: () => ActorGrip | undefined
 }
 export type ActorInstance = Instance<HabitatView> & {
+  /** A support for a truncated model, measured in actor-local metres. */
+  pedestal?(): Readonly<{ height: number; visible: boolean }> | undefined
+  /** Change the existing support without starting an animation loop. */
+  setPedestal?(visible: boolean): void
+  /** Apply the current lighting sample. True means a cached image is stale. */
+  syncLighting?(): boolean
   /** Replace the current performance, or synchronously return to rest on null. */
   perform?(cue: ActorPerformance | null): void
+  canManipulate?(): boolean
+  /** Async work that can request another paint. The host must wait for its
+   * callback before declaring rest, without polling it in an rAF loop. */
+  pendingFrame?(): boolean
   head?(): THREE.Vector3 | undefined
+  /** World bounds for framing actors without a standard humanoid scale. */
+  portraitBounds?(): THREE.Box3 | undefined
   pick?(ray: THREE.Raycaster): boolean
   speak?(seconds: number): void
   tick?(seconds: number): void
@@ -196,7 +244,8 @@ export type ActorExtension = Extension &
     file?: {
       accept: string
       resource: string
-      validate(file: File, signal: AbortSignal): Promise<void>
+      /** Point-based actors return the checked count for the import budget. */
+      validate(file: File, signal: AbortSignal, pointLimit?: number): Promise<void | number>
     }
     mount(ctx: ActorContext): ActorInstance
   }

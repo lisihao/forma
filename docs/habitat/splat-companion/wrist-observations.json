@@ -1,0 +1,436 @@
+{
+  "baseline": "98812057733e5834cf708f4d8b8ba49c822e0f03",
+  "chrome": "159.0.8154.113",
+  "viewport": [
+    1440,
+    960
+  ],
+  "scene": "project-island",
+  "angle": "degrees between RightElbow -> RightWrist and RightWrist -> RightHand, world-space Three.js bone origins. Zero means aligned.",
+  "grasp": "all phase=grasp frames, including set-down",
+  "stream": "phase=grasp while water is visible",
+  "projects": {
+    "engine": {
+      "before": {
+        "reach": {
+          "n": 70,
+          "minDeg": 2.708,
+          "medianDeg": 50.385,
+          "peakDeg": 63.534
+        },
+        "grasp": {
+          "n": 172,
+          "minDeg": 57.889,
+          "medianDeg": 81.289,
+          "peakDeg": 84.79
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 82.063,
+          "medianDeg": 82.063,
+          "peakDeg": 82.063
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 2.788,
+          "medianDeg": 54.614,
+          "peakDeg": 63.534
+        },
+        "peakGripErrorMm": 1.0877919644084146e-12
+      },
+      "after": {
+        "reach": {
+          "n": 70,
+          "minDeg": 10.219,
+          "medianDeg": 20.553,
+          "peakDeg": 27.827
+        },
+        "grasp": {
+          "n": 171,
+          "minDeg": 0.009,
+          "medianDeg": 18.094,
+          "peakDeg": 20.553
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 18.094,
+          "medianDeg": 18.094,
+          "peakDeg": 18.094
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 10.218,
+          "medianDeg": 20.553,
+          "peakDeg": 27.848
+        },
+        "peakGripErrorMm": 8.881784197001252e-13
+      }
+    },
+    "market": {
+      "before": {
+        "reach": {
+          "n": 70,
+          "minDeg": 2.828,
+          "medianDeg": 51.074,
+          "peakDeg": 63.534
+        },
+        "grasp": {
+          "n": 172,
+          "minDeg": 59.434,
+          "medianDeg": 99.132,
+          "peakDeg": 114.982
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 99.132,
+          "medianDeg": 99.132,
+          "peakDeg": 99.132
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 2.786,
+          "medianDeg": 54.606,
+          "peakDeg": 63.534
+        },
+        "peakGripErrorMm": 6.661338147750939e-13
+      },
+      "after": {
+        "reach": {
+          "n": 70,
+          "minDeg": 10.217,
+          "medianDeg": 20.553,
+          "peakDeg": 27.824
+        },
+        "grasp": {
+          "n": 172,
+          "minDeg": 0.009,
+          "medianDeg": 18.094,
+          "peakDeg": 20.553
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 18.094,
+          "medianDeg": 18.094,
+          "peakDeg": 18.094
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 10.218,
+          "medianDeg": 20.553,
+          "peakDeg": 27.848
+        },
+        "peakGripErrorMm": 9.930136612989092e-13
+      }
+    },
+    "visual": {
+      "before": {
+        "reach": {
+          "n": 70,
+          "minDeg": 2.749,
+          "medianDeg": 50.02,
+          "peakDeg": 63.534
+        },
+        "grasp": {
+          "n": 172,
+          "minDeg": 61.323,
+          "medianDeg": 105.912,
+          "peakDeg": 124.835
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 105.912,
+          "medianDeg": 105.912,
+          "peakDeg": 105.912
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 2.788,
+          "medianDeg": 54.606,
+          "peakDeg": 63.534
+        },
+        "peakGripErrorMm": 8.881784197001252e-13
+      },
+      "after": {
+        "reach": {
+          "n": 70,
+          "minDeg": 10.216,
+          "medianDeg": 20.553,
+          "peakDeg": 27.817
+        },
+        "grasp": {
+          "n": 172,
+          "minDeg": 0.009,
+          "medianDeg": 18.094,
+          "peakDeg": 20.553
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 18.094,
+          "medianDeg": 18.094,
+          "peakDeg": 18.094
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 10.218,
+          "medianDeg": 20.553,
+          "peakDeg": 27.848
+        },
+        "peakGripErrorMm": 1.0175362097255203e-12
+      }
+    },
+    "mobile": {
+      "before": {
+        "reach": {
+          "n": 70,
+          "minDeg": 2.771,
+          "medianDeg": 49.918,
+          "peakDeg": 63.534
+        },
+        "grasp": {
+          "n": 172,
+          "minDeg": 62.884,
+          "medianDeg": 115.058,
+          "peakDeg": 135.878
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 115.058,
+          "medianDeg": 115.058,
+          "peakDeg": 115.058
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 2.788,
+          "medianDeg": 54.606,
+          "peakDeg": 63.534
+        },
+        "peakGripErrorMm": 6.661338147750939e-13
+      },
+      "after": {
+        "reach": {
+          "n": 70,
+          "minDeg": 10.223,
+          "medianDeg": 20.553,
+          "peakDeg": 27.786
+        },
+        "grasp": {
+          "n": 172,
+          "minDeg": 0.009,
+          "medianDeg": 18.094,
+          "peakDeg": 20.553
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 18.094,
+          "medianDeg": 18.094,
+          "peakDeg": 18.094
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 10.218,
+          "medianDeg": 20.553,
+          "peakDeg": 27.848
+        },
+        "peakGripErrorMm": 9.155133597044475e-13
+      }
+    },
+    "film": {
+      "before": {
+        "reach": {
+          "n": 70,
+          "minDeg": 2.841,
+          "medianDeg": 51.117,
+          "peakDeg": 63.534
+        },
+        "grasp": {
+          "n": 171,
+          "minDeg": 63.483,
+          "medianDeg": 126.796,
+          "peakDeg": 149.28
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 126.796,
+          "medianDeg": 126.796,
+          "peakDeg": 126.796
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 2.786,
+          "medianDeg": 54.606,
+          "peakDeg": 63.534
+        },
+        "peakGripErrorMm": 6.661338147750939e-13
+      },
+      "after": {
+        "reach": {
+          "n": 69,
+          "minDeg": 10.226,
+          "medianDeg": 20.553,
+          "peakDeg": 27.799
+        },
+        "grasp": {
+          "n": 171,
+          "minDeg": 0.009,
+          "medianDeg": 18.094,
+          "peakDeg": 20.553
+        },
+        "stream": {
+          "n": 62,
+          "minDeg": 18.094,
+          "medianDeg": 18.094,
+          "peakDeg": 18.094
+        },
+        "release": {
+          "n": 60,
+          "minDeg": 10.218,
+          "medianDeg": 20.553,
+          "peakDeg": 27.847
+        },
+        "peakGripErrorMm": 6.661338147750939e-13
+      }
+    }
+  },
+  "afterGripFrames": 858,
+  "boneLengthMm": {
+    "forearm": 249.589,
+    "wristToPalmRoot": 36.543,
+    "upperArm": 278.581,
+    "largestSpan": 7.105427357601002e-13
+  },
+  "largestSlippageDeg": 0.0000029575586669421963,
+  "quiet": {
+    "before": {
+      "ms": 1113.2000000476837,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "after": {
+      "ms": 1113.1999998092651,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    }
+  },
+  "contactProbe": {
+    "source": "Node, skinned Linlan and original mist-teapot, 2 ms simulation steps on engine. Faces measured against the swept tube during near approach, one fully held pose and near release. A separate check tests constant kettle-relative orientation while held on each route.",
+    "measuredPoses": 501,
+    "minimumSampledClearanceMm": 0.2111,
+    "heldNearestVertexMm": {
+      "palm": 0.8617,
+      "thumb": 1.4072,
+      "index": 0.8288,
+      "middle": 0.5535,
+      "ring": 1.2606,
+      "little": 0.663
+    },
+    "heldNearestFaceMm": {
+      "palm": 0.2343,
+      "thumb": 0.2111,
+      "index": 0.5246,
+      "middle": 0.4813,
+      "ring": 0.2506,
+      "little": 0.2798
+    }
+  },
+  "offlineVideoSamples": {
+    "source": "Chrome offline at 1440 x 960, diagnostic elbow, wrist and palm-root world positions at specific moments in each recording. Times relative to the start of the interaction script. These are spot checks, not peaks.",
+    "Island": [
+      {
+        "action": "lift",
+        "ms": 2387,
+        "anchor": "handle",
+        "angleDeg": 3.938,
+        "stream": false,
+        "gripErrorMm": 2.220446049250313e-13
+      },
+      {
+        "action": "pour-1",
+        "ms": 3424,
+        "anchor": "handle",
+        "angleDeg": 18.094,
+        "stream": true,
+        "gripErrorMm": 4.440892098500626e-13
+      },
+      {
+        "action": "lift-2",
+        "ms": 10225,
+        "anchor": "handle",
+        "angleDeg": 3.938,
+        "stream": false,
+        "gripErrorMm": 2.220446049250313e-13
+      },
+      {
+        "action": "pour-2",
+        "ms": 11006,
+        "anchor": "handle",
+        "angleDeg": 18.094,
+        "stream": true,
+        "gripErrorMm": 0
+      }
+    ],
+    "Workshop": [
+      {
+        "action": "hinge",
+        "ms": 2270,
+        "anchor": "door",
+        "angleDeg": 117.501,
+        "stream": false,
+        "doorDeg": 47.257777777777775,
+        "drawerM": 0,
+        "gripErrorMm": 0
+      },
+      {
+        "action": "open",
+        "ms": 2747,
+        "anchor": "door",
+        "angleDeg": 117.501,
+        "stream": false,
+        "doorDeg": 105,
+        "drawerM": 0,
+        "gripErrorMm": 4.440892098500626e-13
+      },
+      {
+        "action": "carry",
+        "ms": 6509,
+        "anchor": "rim",
+        "angleDeg": 52.942,
+        "stream": false,
+        "doorDeg": 105,
+        "drawerM": 0,
+        "gripErrorMm": 0
+      },
+      {
+        "action": "tray",
+        "ms": 7296,
+        "anchor": "rim",
+        "angleDeg": 66.892,
+        "stream": false,
+        "doorDeg": 105,
+        "drawerM": 0,
+        "gripErrorMm": 0
+      },
+      {
+        "action": "pull",
+        "ms": 11265,
+        "anchor": "pull",
+        "angleDeg": 73.304,
+        "stream": false,
+        "doorDeg": 105,
+        "drawerM": 0.25746533698005525,
+        "gripErrorMm": 1.1102230246251565e-13
+      },
+      {
+        "action": "extended",
+        "ms": 11611,
+        "anchor": "pull",
+        "angleDeg": 73.289,
+        "stream": false,
+        "doorDeg": 105,
+        "drawerM": 0.26,
+        "gripErrorMm": 1.1102230246251565e-13
+      }
+    ]
+  }
+}

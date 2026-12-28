@@ -1,4 +1,11 @@
-import type { ArticulationSlot, PhysicsObject, PhysicsObservation, PhysicsScene, Vec3 } from './types'
+import type {
+  ArticulationAnchor,
+  ArticulationSlot,
+  PhysicsObject,
+  PhysicsObservation,
+  PhysicsScene,
+  Vec3,
+} from './types'
 
 // Boxes use centre and orthonormal axes; face contact is permitted.
 export interface Box {
@@ -91,6 +98,28 @@ export function slotPosition(
 ): Vec3 {
   if (!finiteVec(object.position) || !finiteVec(slot.position)) throw new Error('槽位位置无效')
   return add(object.position, pose(object, slot.part, observation, slot.position, identity()).point)
+}
+
+/** The output is relative to the table centre, in metres, with Y up.
+ * Missing directions default to up and forward; directions rotate with the part. */
+export function anchorPose(
+  object: PhysicsObject,
+  anchor: ArticulationAnchor,
+  observation: PhysicsObservation,
+) {
+  if (!finiteVec(object.position) || !finiteVec(anchor.position)) throw new Error('锚点位置无效')
+  const normal = unit(anchor.normal ?? [0, 1, 0])
+  const approach = unit(anchor.approach ?? [0, 0, 1])
+  const transformed = pose(object, anchor.part, observation, anchor.position, [
+    normal,
+    approach,
+    [0, 0, 1],
+  ])
+  return {
+    position: add(object.position, transformed.point),
+    normal: transformed.axes[0],
+    approach: transformed.axes[1],
+  }
 }
 
 function objectBoxes(

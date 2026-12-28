@@ -1,0 +1,304 @@
+{
+  "command": "node tools/remote-companion-check.mjs --formats",
+  "chrome": "159.0.8154.113",
+  "viewport": [
+    1440,
+    960
+  ],
+  "touchEmulation": [
+    390,
+    844
+  ],
+  "fixture": "Recompressed Forma selfcheck SPZ, torso-only rig, generated points and a rewrapped Forma VRM. Repository routing uses intercepted API responses in this test.",
+  "formats": [
+    "spz+rig",
+    "ply",
+    "splat",
+    "sog",
+    "rad",
+    "vrm",
+    "glb"
+  ],
+  "quiet": {
+    "portrait-full": {
+      "ms": 1111.7000000476837,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "portrait-face": {
+      "ms": 1113.0999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "portrait-back": {
+      "ms": 1113.5999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "remote-full": {
+      "ms": 1111.7000000476837,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "remote-face": {
+      "ms": 1113.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "remote-back": {
+      "ms": 1112.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "pending": {
+      "ms": 1113.4000000953674,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "reconnected": {
+      "ms": 1111,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "ply": {
+      "ms": 1114.3000001907349,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "splat": {
+      "ms": 1112.2999999523163,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "sog": {
+      "ms": 1114,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "rad": {
+      "ms": 1113.7999999523163,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "vrm": {
+      "ms": 1113.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "glb": {
+      "ms": 1117.0999999046326,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "narrow": {
+      "ms": 1113.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    }
+  },
+  "gl": {
+    "before": {
+      "Texture": 39,
+      "Buffer": 382,
+      "Framebuffer": 43,
+      "Renderbuffer": 2,
+      "VertexArray": 160,
+      "Program": 37,
+      "Shader": 0,
+      "Sampler": 0,
+      "Query": 0,
+      "TransformFeedback": 0
+    },
+    "after": {
+      "Texture": 39,
+      "Buffer": 382,
+      "Framebuffer": 43,
+      "Renderbuffer": 2,
+      "VertexArray": 160,
+      "Program": 37,
+      "Shader": 0,
+      "Sampler": 0,
+      "Query": 0,
+      "TransformFeedback": 0
+    }
+  },
+  "errors": [],
+  "offlineRequests": [],
+  "exportBytes": 15239268,
+  "cdn": "reconnected",
+  "mockedRepositoryRequests": 8,
+  "expectedCorsErrors": [
+    "Access to fetch at 'http://127.0.0.1:<port>/blocked.spz' from origin 'http://127.0.0.1:<port>' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED"
+  ],
+  "authenticatedFixtureRequests": 0,
+  "build": {
+    "node": "v24.13.0",
+    "compression": "gzip -9 per JS file",
+    "base": "c0b84a0",
+    "current": {
+      "entry": "assets/habitat-D6Zq2rf0.js",
+      "jsFiles": 38,
+      "main": {
+        "raw": 270156,
+        "gzip": 102866
+      },
+      "aggregate": {
+        "raw": 1835178,
+        "gzip": 658284
+      },
+      "player": {
+        "raw": 1298516,
+        "gzip": 874618
+      },
+      "spark": {
+        "raw": 2837722,
+        "gzip": 995521
+      },
+      "preloadedSpark": [],
+      "splatPlayer": {
+        "raw": 2646216,
+        "gzip": 1887835
+      }
+    },
+    "delta": {
+      "main": {
+        "raw": 5822,
+        "gzip": 2248
+      },
+      "aggregate": {
+        "raw": 6993,
+        "gzip": 2550
+      },
+      "player": {
+        "raw": 14120,
+        "gzip": 9542
+      }
+    }
+  },
+  "regression": {
+    "actions": 40,
+    "touch": {
+      "samples": 422,
+      "maxMm": 0.005234904722499284
+    },
+    "grasp": {
+      "samples": 5050,
+      "maxMm": 1.4087150935148693e-12
+    },
+    "stationaryGrip": {
+      "samples": 953,
+      "maxMm": 0
+    },
+    "quietWindows": 26,
+    "offlineRequests": [],
+    "offlineBill": {
+      "input": 0,
+      "output": 0,
+      "unknown": 0,
+      "calls": 0
+    },
+    "sparkRequests": {
+      "beforeSelection": 0,
+      "firstSelection": 1
+    },
+    "graphics": {
+      "cold": {
+        "Texture": 51,
+        "Buffer": 382,
+        "Framebuffer": 43,
+        "Renderbuffer": 2,
+        "VertexArray": 200,
+        "Program": 39,
+        "Shader": 0,
+        "Sampler": 0,
+        "Query": 0,
+        "TransformFeedback": 0
+      },
+      "returned": {
+        "Texture": 51,
+        "Buffer": 382,
+        "Framebuffer": 43,
+        "Renderbuffer": 2,
+        "VertexArray": 200,
+        "Program": 39,
+        "Shader": 0,
+        "Sampler": 0,
+        "Query": 0,
+        "TransformFeedback": 0
+      },
+      "baseline": {
+        "Texture": 51,
+        "Buffer": 483,
+        "Framebuffer": 43,
+        "Renderbuffer": 2,
+        "VertexArray": 280,
+        "Program": 45,
+        "Shader": 0,
+        "Sampler": 0,
+        "Query": 0,
+        "TransformFeedback": 0
+      },
+      "released": {
+        "Texture": 51,
+        "Buffer": 483,
+        "Framebuffer": 43,
+        "Renderbuffer": 2,
+        "VertexArray": 280,
+        "Program": 45,
+        "Shader": 0,
+        "Sampler": 0,
+        "Query": 0,
+        "TransformFeedback": 0
+      }
+    },
+    "staticAssets": 192,
+    "static": [
+      {
+        "http": 1081,
+        "model": 5,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      },
+      {
+        "http": 1081,
+        "model": 5,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      }
+    ],
+    "disconnected": [
+      {
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      },
+      {
+        "http": 0,
+        "model": 0,
+        "notFound": 0,
+        "consoleErrors": 0,
+        "scriptErrors": 0
+      }
+    ]
+  }
+}

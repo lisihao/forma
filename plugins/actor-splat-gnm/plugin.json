@@ -1,0 +1,7 @@
+{
+  "id": "actor-splat-gnm",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "title": "Splat 3DGS 伙伴",
+  "description": "基于 Spark 的 SPZ 伙伴，支持可选骨骼与空间互动。"
+}

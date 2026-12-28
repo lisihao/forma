@@ -96,8 +96,27 @@ export function tailor(cut: Cut) {
     const hand = joint('Hand', 22.96, 79.1, 6.48, wrist)
     const fingers = joint('Fingers', 22.75, 75, 6.7, hand)
     const tips = joint('Knuckles', 22.35, 72.6, 6.6, fingers)
-    const arm = ([, y]: Point) =>
-      y > 128 ? blend(chest, shoulder, (139 - y) / 11) : blend(shoulder, elbow, (113 - y) / 13)
+    // The short little finger wraps the lower bend of the kettle separately.
+    // Identical bind pivots preserve the existing poses when digits move together.
+    const outer =
+      side < 0
+        ? ['Ring', 'Little'].map((name) => {
+            const base = joint(name, 22.75, 75, 6.7, hand)
+            return { base, end: joint(name + 'Tip', 22.35, 72.6, 6.6, base) }
+          })
+        : []
+    const thumb = joint('Thumb', 22.38, 79.25, 8.14, hand)
+    const thumbTip = side < 0 ? joint('ThumbTip', 20.2, 75.04, 10.23, thumb) : undefined
+    const index = joint('Index', 22.75, 75, 6.7, hand)
+    const indexTip = joint('IndexTip', 22.35, 72.6, 6.6, index)
+    const indexDistal = side < 0 ? joint('IndexDistal', 22.13, 70.6, 9.4, indexTip) : undefined
+    // Give the working sleeve a little play above the wrist. Keep the band
+    // rigid; the fabric just above it takes up the slack.
+    const sleeveEnd = side < 0 && !breeze ? g.bone(prefix + 'Cuff', elbow.at, elbow) : undefined
+    const arm = ([, y]: Point) => {
+      if (sleeveEnd && y < 96) return blend(sleeveEnd, elbow, (y - 88) / 8)
+      return y > 128 ? blend(chest, shoulder, (139 - y) / 11) : blend(shoulder, elbow, (113 - y) / 13)
+    }
     const sleeve: Section[] = [
       [82.79, 2.89, 3.4, 5.68, 23 * side],
       [86, 3.21, 3.86, 4.73, 22.82 * side],
@@ -153,12 +172,44 @@ export function tailor(cut: Cut) {
         }),
         14,
       )
-    return { side, shoulder, elbow, wrist, hand, fingers, tips }
+    return {
+      side,
+      shoulder,
+      elbow,
+      wrist,
+      hand,
+      fingers,
+      tips,
+      index,
+      indexTip,
+      indexDistal,
+      thumb,
+      thumbTip,
+      outer,
+      sleeveEnd,
+    }
   })
   g.outline()
-  for (const { side, hand, wrist, fingers, tips } of arms) {
+  for (const {
+    side,
+    hand,
+    wrist,
+    fingers,
+    tips,
+    index,
+    indexTip,
+    indexDistal,
+    thumb,
+    thumbTip,
+    outer,
+    elbow,
+    sleeveEnd,
+  } of arms) {
     // Sculpt the palm in cross-section, with a separate thumb and four tapered digits.
-    const palm = ([, y]: Point) => blend(hand, wrist, (y - 77) / 5)
+    // Continue the skin up inside the cuff. Blend the last rings back to
+    // the forearm so a bent wrist cannot pull the cuff opening apart.
+    const palm = ([, y]: Point) =>
+      sleeveEnd && y > 81 ? blend(wrist, elbow, (y - 81) / 4) : blend(hand, wrist, (y - 77) / 5)
     g.loft(
       dye.skin,
       palm,
@@ -168,7 +219,7 @@ export function tailor(cut: Cut) {
         [74.7, 1.54, 3.25, 6.72, 22.69 * side],
         [77.3, 1.68, 3.29, 6.91, 22.84 * side],
         [80.6, 1.64, 2.42, 6.2, 22.91 * side],
-        [84.2, 2.1, 2.44, 5.23, 23 * side],
+        sleeveEnd ? [86.1, 2.08, 2.48, 4.63, 22.78 * side] : [84.2, 2.1, 2.44, 5.23, 23 * side],
       ],
       12,
       9,
@@ -189,10 +240,12 @@ export function tailor(cut: Cut) {
       ]
       g.loft(
         dye.skin,
-        i
-          ? ([, y]) =>
-              y > 73.5 ? blend(fingers, hand, (y - 74) / 1.37) : blend(tips, fingers, (y - 71.6) / 1.87)
-          : hand,
+        ([, y]) => {
+          if (!i && indexDistal && y < 71.5) return blend(indexDistal, indexTip, (y - 69.85) / 1.65)
+          const base = i ? (outer[i - 2]?.base ?? fingers) : index,
+            end = i ? (outer[i - 2]?.end ?? tips) : indexTip
+          return y > 73.5 ? blend(base, hand, (y - 74) / 1.37) : blend(end, base, (y - 71.6) / 1.87)
+        },
         finger,
         9,
         9,
@@ -200,7 +253,12 @@ export function tailor(cut: Cut) {
     }
     g.cord(
       dye.skin,
-      hand,
+      thumbTip
+        ? (_, __, v) => {
+            const t = clamp((v - 0.42) / 0.22)
+            return blend(thumb, thumbTip, t * t * (3 - 2 * t))
+          }
+        : thumb,
       [
         [side * 22.38, 79.25, 8.14],
         [side * 21.44, 77.2, 9.06],

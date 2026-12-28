@@ -1,17 +1,38 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: Forma · signature: live portrait and iris swatches · v2.0.0 */
 /* Critique: Keep the figure unobstructed at portrait distance. Fit the palette below it on a phone. */
+/* Hallmark · waive 24b · three optical offsets around the add control, row text and note · Keep the companion shelf compact enough to see the second grip label above the 390 by 844 phone fold. */
 #room[data-fitting] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 344px;
   grid-template-rows: minmax(0, 1fr);
 }
-#room[data-fitting] > :not(#scene, #companion-panel),
+#room[data-fitting] > :not(#scene, #companion-panel, #remote-waiting),
 #room[data-fitting] ~ footer {
   display: none;
 }
 #room[data-fitting] #scene {
+  grid-area: 1 / 1;
   min-width: 0;
   min-height: 0;
+}
+#remote-waiting {
+  grid-area: 1 / 1;
+  place-self: center;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: min(90%, 420px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#remote-waiting p {
+  color: var(--muted);
+  font-size: 14px;
+}
+#remote-waiting button {
+  min-height: 44px;
+  padding-inline: 24px;
 }
 #companion-panel {
   display: flex;
@@ -166,4 +187,296 @@
   #companion-panel :is(.companion-colors button) {
     width: 34px;
   }
+}
+
+#companion-panel #select-splat-gnm {
+  grid-column: 1 / -1;
+}
+#companion-panel:has(.splat-tools) {
+  gap: 8px;
+}
+#companion-panel .splat-tools {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+#splat-import[data-over] {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+#splat-gpu summary,
+.splat-budget {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.splat-budget {
+  gap: 8px;
+  font-size: 13px;
+}
+.splat-budget input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+#splat-gpu {
+  border-block: 1px solid var(--rule);
+}
+#splat-gpu summary {
+  justify-content: space-between;
+  font-weight: 610;
+}
+#splat-gpu summary::after {
+  content: '+';
+  font-size: 18px;
+}
+#splat-gpu[open] summary::after {
+  content: '−';
+}
+#splat-gpu summary:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: -2px;
+}
+#splat-gpu label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 14px;
+}
+#companion-panel #splat-gpu input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px;
+  background: var(--paper);
+  border: 1px solid var(--muted);
+  border-radius: var(--round);
+}
+#splat-gpu input::placeholder {
+  color: var(--muted);
+}
+#splat-gpu .splat-tools {
+  padding-bottom: 12px;
+}
+#splat-status:empty {
+  display: none;
+}
+@container room (max-width: 825px) {
+  #companion-panel:has(.splat-tools) {
+    gap: 4px;
+  }
+  #companion-panel .splat-tools {
+    gap: 4px;
+  }
+  #companion-panel #splat-gpu input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+.remote-tools {
+  min-width: 0;
+}
+.remote-tools + .companion-presets {
+  border-top: 0;
+  padding-top: 0;
+}
+.remote-tools:empty,
+#remote-status:empty,
+#remote-results:empty {
+  display: none;
+}
+#remote-companion {
+  border-block: 1px solid var(--rule);
+}
+#remote-companion summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 610;
+}
+#remote-companion summary:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: -2px;
+}
+#remote-companion summary::after {
+  content: '+';
+  font-size: 18px;
+}
+#remote-companion[open] summary::after {
+  content: '−';
+}
+#remote-companion[open] {
+  padding-bottom: 8px;
+}
+.remote-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#companion-panel .remote-line button {
+  padding-inline: 12px;
+}
+#companion-panel #remote-companion input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  background: var(--paper);
+  border: 1px solid var(--muted);
+  border-radius: var(--round);
+  font-size: 14px;
+}
+#remote-companion input::placeholder {
+  color: var(--muted);
+}
+#remote-rig-url,
+#remote-companion p,
+#remote-results {
+  margin-top: 8px;
+}
+#remote-status {
+  color: var(--ink);
+}
+#remote-results {
+  max-height: 220px;
+  overflow: auto;
+}
+#companion-panel #remote-results button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+}
+#remote-results svg {
+  flex: none;
+  color: var(--muted);
+}
+@container room (max-width: 825px) {
+  #companion-panel #remote-companion input {
+    font-size: 16px;
+  }
+}
+
+/* Keep the portrait and the current selection visible while browsing a library. */
+.companion-shelf,
+.splat-support {
+  min-width: 0;
+  flex: none;
+}
+#companion-library summary,
+.splat-support label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+#companion-library summary {
+  padding-right: 74px;
+  border-top: 1px solid var(--rule);
+}
+#companion-library summary:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: -2px;
+}
+#companion-library[open] summary svg {
+  transform: rotate(180deg);
+}
+#companion-library ul {
+  padding: 0;
+  margin: 0;
+  max-height: 250px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#companion-library li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+}
+#companion-library li + li {
+  border-top: 1px solid var(--rule);
+}
+#companion-panel [data-companion-use] {
+  padding: 7px 10px;
+  text-align: left;
+  justify-content: space-between;
+  min-width: 0;
+  height: auto;
+}
+#companion-panel [data-companion-use][aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--positive);
+}
+[data-companion-use] > span {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+[data-companion-use] span span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 460;
+  line-height: 1.45;
+}
+[data-companion-use] strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 610;
+  line-height: 1.45;
+}
+[data-companion-use] svg {
+  flex: none;
+}
+[data-companion-delete] {
+  color: var(--muted);
+}
+#companion-panel [data-companion-delete]:hover {
+  color: var(--error);
+}
+.companion-shelf .companion-note:empty {
+  display: none;
+}
+#companion-library:not([hidden]) ~ .companion-note {
+  margin-top: 6px;
+}
+#companion-library-status[data-state='memory'] {
+  color: var(--error);
+}
+.splat-support {
+  border-top: 1px solid var(--rule);
+}
+#splat-pedestal {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+@container room (max-width: 825px) {
+  #companion-library ul {
+    max-height: 202px;
+  }
+}
+.companion-shelf {
+  position: relative;
+}
+#companion-library:has(ul:empty) summary svg {
+  display: none;
+}
+#companion-panel #companion-add {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding-inline: 8px;
+  color: var(--accent);
 }

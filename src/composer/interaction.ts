@@ -31,6 +31,7 @@ const container = z
   )
 const transfer = z.strictObject({
   mode: z.enum(['pour', 'deliver']),
+  operator: z.enum(['actor', 'auto']).optional(),
   targetTag: tag,
   amount: z.number().positive().max(1e6),
   tiltAngle: z.number().min(-105).max(105).optional(),

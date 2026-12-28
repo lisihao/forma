@@ -4,6 +4,18 @@ import { lensScatter } from './lens-scatter'
 import { lightMeter } from './light-meter'
 import { realCameraShader } from './real-camera'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import type { LensExtension } from '../plugins/types'
+
+/** Phone resolve applies the full gain itself. Film finishes apply partial
+ * EV before AgX, which already accounts for the renderer's base exposure. */
+export function lensLevels(optics: Pick<LensExtension, 'mode' | 'finish'>, ev: number, base: number) {
+  const optical = optics.mode !== 0
+  return {
+    optical,
+    gain: optical && !optics.finish ? base * 2 ** ev : base,
+    exposureFactor: optical && optics.finish ? 2 ** (ev * 0.54) : 1,
+  }
+}
 
 /** A single optical resolve. Keep the working surface and type in focus, and
  * gather defocused light only behind it. Depth gates defocus. Highlight
@@ -197,12 +209,14 @@ export function createRoomLens(
     `,
   })
   const quad = new FullScreenQuad(material)
+  const levels = () => lensLevels(meter.optics, meter.exposure.ev, renderer.toneMappingExposure)
   let compact = false
   return {
     atmosphere(sun: number, mist: number) {
       air.set(sun, mist)
     },
     meter,
+    levels,
     deepFocus(value: boolean, software = false) {
       compact = value && software
       material.uniforms.deepFocus.value = value
@@ -253,8 +267,9 @@ export function createRoomLens(
             : optics.finish === 'natural'
               ? 3
               : 0
-      exposureFactor.value = 2 ** (exposure.ev * 0.54)
-      gain.value = renderer.toneMappingExposure * 2 ** exposure.ev
+      const applied = levels()
+      exposureFactor.value = applied.exposureFactor
+      gain.value = applied.gain
       quad.render(renderer)
       return { measured, scattered, moving: exposure.moving }
     },

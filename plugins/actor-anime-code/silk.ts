@@ -82,6 +82,17 @@ vec3 fabric(vec3 n, float k, float rim, float light) {
   vec3 c=cream;
   if(k==2.||k==13.) {
     c=mix(vec3(.953,.677,.607),vec3(1.,.88,.796),shade);
+    if(k==2. && rest.y<86. && abs(rest.x)>16.) {
+      // Small curved surfaces otherwise collapse into a single flat tone.
+      // Vary the light across the phalanges and soften the webs at their roots.
+      float volume=smoothstep(-.58,.83,light);
+      float web=pow(abs(sin((rest.z-4.62)*2.123)),8.)*
+        smoothstep(73.,74.5,rest.y)*(1.-smoothstep(75.,76.6,rest.y));
+      float crease=glow(vec2(rest.y-74.45,0.),vec2(1.75,1.));
+      vec3 warm=mix(vec3(.86,.51,.46),vec3(1.,.888,.806),volume);
+      c=mix(c,warm,.55);
+      c=mix(c,vec3(.74,.365,.32),.27*rim*rim+.16*web+.05*crease);
+    }
     if (k==13.) c=mix(c,vec3(.93,.54,.52),.38);
     if (rest.y>137.) c=mix(c,vec3(.94,.65,.614),smoothstep(139.,145.,rest.y)*.85);
   } else if(k==4.) c=navy;

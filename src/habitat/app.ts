@@ -1,3 +1,8 @@
+import type { ActorSource, SplatOptions } from './splat-package'
+import { CompanionLibrary, libraryDatabase } from './companion-library'
+import { prepareActor, prepareSaved, prepareBatch } from './companion-source'
+import { recoverPortableVrm, withStockVrm, stockVrmBytes } from './portable-vrm'
+import { hasMechanism } from '../composer/mechanics'
 import {
   ArrowLeftRight,
   Library,
@@ -94,10 +99,33 @@ const embedded = document.getElementById('portable')
 function embeddedTemplate() {
   // Capture the trusted player before it acquires any user text or transient controls.
   const root = document.documentElement.cloneNode(true) as HTMLElement
-  for (const id of ['portable', 'forma-world-resources'])
-    root.querySelector('#' + id)!.textContent = 'null'
+  for (const id of [
+    'portable',
+    'forma-world-resources',
+    'forma-splat-companion',
+    'forma-remote-companion',
+  ]) {
+    const node = root.querySelector('#' + id)
+    if (node) node.textContent = 'null'
+  }
+  // An old reference must not leave its network permission in a later export.
+  root.querySelector('meta[name="forma-public-imports"]')?.remove()
+  const policy = root.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')
+  if (policy)
+    policy.content = policy.content.replace(/connect-src blob: data:[^;]*/, 'connect-src blob: data:')
   root.querySelector('#close')!.replaceChildren()
   return '<!doctype html>\n' + root.outerHTML
+}
+// Restore the stock VRM before reading resources or caching a recipient's
+// next export template. Never capture the fitting panel or the local library.
+let portableVrm: File | undefined
+if (embedded) {
+  try {
+    portableVrm = recoverPortableVrm(document, '/plugins/actor-vrm/atelier.vrm')
+  } catch (error) {
+    byId('loading').textContent = '无法恢复离线伴侣。' + message(error)
+    throw error
+  }
 }
 const offline = embedded ? embeddedTemplate() : undefined
 const examples = [
@@ -244,18 +272,19 @@ function widgetAction(id: string, action: string, pane?: number) {
   }
 }
 const widgetPanel = widgetSurface({ panel: byId('widget-panel') }, widgetAction)
-// The declaration holds the actor id. File bytes stay outside the transaction
-// log and only replace that actor's allowlisted resource on explicit export.
-type LocalActor = { id: string; resource: string; file: File; sizeDelta: number }
-const actorFiles = new WeakMap<StudioSession, Map<string, LocalActor>>()
-function rememberFile(session: StudioSession, asset: LocalActor) {
-  const files = actorFiles.get(session) ?? new Map<string, LocalActor>()
+// One validated live source per actor type and world. The browser library
+// keeps a separate metadata list and never enters a Studio snapshot.
+const library = new CompanionLibrary()
+const actorFiles = new WeakMap<StudioSession, Map<string, ActorSource>>()
+function rememberFile(session: StudioSession, asset: ActorSource) {
+  if (library.key(asset) && !library.get(asset)) return
+  const files = actorFiles.get(session) ?? new Map<string, ActorSource>()
   files.set(asset.id, asset)
   actorFiles.set(session, files)
 }
 // Only a compilation changes the source. Bookmark both ends with the
 // Studio timeline identities restored by undo/redo, even if world ids match.
-type Creation = { worldIR?: WorldIR; skin: string; actor?: LocalActor }
+type Creation = { worldIR?: WorldIR; skin: string; actor?: ActorSource }
 const creations = new WeakMap<object, Creation>()
 function sourceForView() {
   const { worldIR } = world()
@@ -288,7 +317,7 @@ function buildWorld() {
     byId('integrity').textContent = ''
     stage?.home()
     refresh()
-    if (result.spec.widgets?.some((w) => w.articulation)) focusMechanics()
+    if (result.spec.widgets?.some(hasMechanism)) focusMechanics()
     else if (result.spec.board) board.focus()
     else if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
   })
@@ -296,8 +325,10 @@ function buildWorld() {
 function stepHistory(step: 'undo' | 'redo') {
   const session = current()
   if (!session[step]()) return
-  stage?.cue(null)
+  const interrupted = stage?.manipulating()
+  stage?.interrupt()
   const tasks = view.spec.tasks
+  const priorActor = activeFile()
   const checkpoint = creations.get(session.clockIdentity)
   if (checkpoint) {
     if (checkpoint.actor) rememberFile(session, checkpoint.actor)
@@ -307,42 +338,56 @@ function stepHistory(step: 'undo' | 'redo') {
     world().defaultSkin = readHabitat(session.current).spec.meta.skin
   }
   refresh()
-  if (view.projects && JSON.stringify(tasks) !== JSON.stringify(view.spec.tasks))
+  if (!future && priorActor !== activeFile()) library.select(activeFile())
+  if (!interrupted && view.projects && JSON.stringify(tasks) !== JSON.stringify(view.spec.tasks))
     stage?.syncPresence(view)
 }
 let choosing: AbortController | undefined
 function activeFile() {
   return actorFiles.get(world().session)?.get(view.spec.character.actor ?? 'lin')
 }
-async function useActor(id: string, file?: File | null) {
+function setActor(session: StudioSession, id: string) {
+  if (id === (readHabitat(session.current).spec.character.actor ?? 'lin')) return false
+  editHabitat(session, (s) => {
+    if (id === 'lin') delete s.character.actor
+    else s.character.actor = id
+  })
+  return true
+}
+
+type Choice =
+  | { kind: 'plugin'; id: string; file?: File | null; options?: SplatOptions }
+  | { kind: 'saved'; key: string; progress: (text: string) => void }
+  | { kind: 'batch'; files: File[]; high?: boolean }
+
+async function chooseActor(choice: Choice, parent?: AbortSignal) {
   choosing?.abort()
-  const request = new AbortController()
-  choosing = request
+  const request = (choosing = new AbortController())
   const session = current(),
     rev = session.revision
-  let next: LocalActor | undefined
-  if (file) {
-    const asset = plugins.actors.get(id)?.file
-    if (!asset) throw Error('此角色不支持本地文件')
-    // Snapshot the chosen file once. A later edit on disk cannot silently
-    // change a validated model during a switch or an offline export.
-    const local = new File([await file.arrayBuffer()], file.name, { type: file.type })
-    if (request.signal.aborted) return
-    const [, original] = await Promise.all([
-      plugins.actors.run(id, (actor, signal) =>
-        actor.file!.validate(local, AbortSignal.any([signal, request.signal])),
-      ),
-      readWorldResource(asset.resource),
-    ])
-    next = {
-      id,
-      file: local,
-      resource: asset.resource,
-      sizeDelta: 4 * (Math.ceil(local.size / 3) - Math.ceil(original.length / 3)),
+  const active = parent ? AbortSignal.any([request.signal, parent]) : request.signal
+  let entries: { source: ActorSource; grip?: boolean }[] = []
+  try {
+    active.throwIfAborted()
+    if (choice.kind === 'saved') {
+      const record = await library.read(choice.key)
+      const source = await prepareSaved(record, active, choice.progress)
+      if (!library.items.has(choice.key)) return
+      entries = [{ source }]
+    } else if (choice.kind === 'batch') {
+      entries = await prepareBatch(choice.files, active, choice.high)
+    } else if (choice.file) {
+      entries = [{ source: await prepareActor(choice.id, choice.file, active, choice.options) }]
     }
+  } catch (error) {
+    if (active.aborted) return
+    throw error
   }
+  const next = entries.at(-1)?.source
+  const id = choice.kind === 'plugin' ? choice.id : next?.id
   if (
-    request.signal.aborted ||
+    !id ||
+    active.aborted ||
     current() !== session ||
     rev !== session.revision ||
     session.status !== 'idle' ||
@@ -350,23 +395,48 @@ async function useActor(id: string, file?: File | null) {
     !plugins.actors.get(id)
   )
     return
-  if (id !== (view.spec.character.actor ?? 'lin')) {
-    editHabitat(session, (s) => {
-      if (id === 'lin') delete s.character.actor
-      else s.character.actor = id
-    })
-  }
-  if (next) rememberFile(session, next)
-  if (file === null) actorFiles.get(session)?.delete(id)
+  setActor(session, id)
+  if (next) {
+    if (choice.kind === 'saved' && !next.remote) library.bind(next, choice.key)
+    else for (const entry of entries) library.add(entry.source, entry.grip)
+    rememberFile(session, next)
+  } else if (choice.kind === 'plugin' && choice.file === null) actorFiles.get(session)?.delete(id)
+  library.select(actorFiles.get(session)?.get(id))
   mode = 'space'
   refresh()
 }
+
+function useActor(id: string, file?: File | null, options?: SplatOptions) {
+  return chooseActor({ kind: 'plugin', id, file, options }, options?.signal)
+}
+function chooseSaved(key: string, signal: AbortSignal, progress: (s: string) => void) {
+  return chooseActor({ kind: 'saved', key, progress }, signal)
+}
+function importCompanions(files: File[], signal: AbortSignal, high?: boolean) {
+  return chooseActor({ kind: 'batch', files, high }, signal)
+}
+
+async function removeSaved(key: string) {
+  choosing?.abort()
+  await library.remove(key)
+  const selected = library.key(activeFile()) === key
+  for (const tab of worlds) {
+    const files = actorFiles.get(tab.session)
+    if (files) for (const [id, source] of files) if (library.key(source) === key) files.delete(id)
+  }
+  if (selected) {
+    refresh()
+    feedback('已从本机伴侣库移除，已恢复内置形象。')
+  }
+}
+
 const companion = companionPanel(
   current,
   () => stage,
   refresh,
   useActor,
   () => choosing?.abort(),
+  { library, choose: chooseSaved, remove: removeSaved, importFiles: importCompanions },
 )
 const inventory = pluginPanel(
   refresh,
@@ -564,7 +634,7 @@ function renderView(adopted?: number) {
       skinInView(),
       future && { views: future.views, active: future.index },
       adopted,
-      activeFile()?.file,
+      activeFile(),
     )
   } else {
     stage?.suspendWidgets()
@@ -590,7 +660,7 @@ function refresh(adopted?: number) {
   const previous = shownSession === session ? view : undefined
   if (!previous || future) {
     companion.close()
-    stage?.cue(null)
+    stage?.interrupt()
   }
   shownSession = session
   view = readHabitat(session.shown)
@@ -674,7 +744,7 @@ function refresh(adopted?: number) {
       el('span', '已完成任务 ' + facts.completed + ' / ' + facts.totalTasks),
       el('span', '风险项目 ' + facts.project_risks, facts.project_risks ? 'negative' : ''),
     )
-  } else if (spec.meta.id === workshop.world.id && spec.widgets?.some((w) => w.articulation)) {
+  } else if (spec.meta.id === workshop.world.id && spec.widgets?.some(hasMechanism)) {
     summary.length = 0
     summary.push(
       el('span', facts.oven_slot_closed ? '暖杯中' : facts.oven_slot ? '等待关门' : '烤箱待机'),
@@ -726,14 +796,10 @@ function refresh(adopted?: number) {
   audioScene()
   renderFutures()
   renderView(adopted)
-  companion.render(
-    view,
-    ready && !future && mode === 'space' && !inspector.open(),
-    activeFile()?.file.name,
-  )
+  companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
   inspector.render(view)
   if (inspector.open()) {
-    inventory.render(view, skin, ready && !future, activeFile()?.file.name)
+    inventory.render(view, skin, ready && !future, activeFile())
     estimateExport()
   } else inventory.clear()
   if (
@@ -750,13 +816,13 @@ function showMode(next: typeof mode) {
   companion.close()
   if (parts.active()) parts.exit()
   mode = next
-  companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile()?.file.name)
+  companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
   renderView()
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
 function focusMechanics() {
-  stage?.orbit(-0.2, 0.168, canvas.clientWidth < 950 ? 1.275 : 1.435)
+  stage?.orbit(0.54, 0.24, canvas.clientWidth < 950 ? 1.17 : 1.34)
 }
 let loadingWorkshop: Promise<number> | undefined
 async function enterWorkshop() {
@@ -834,7 +900,7 @@ function switchDomain(index: number) {
   integrity = undefined
   byId('integrity').textContent = ''
   refresh()
-  if (view.spec.widgets?.some((w) => w.articulation)) focusMechanics()
+  if (view.spec.widgets?.some(hasMechanism)) focusMechanics()
 }
 function changeSkin(target = nextWorld().id) {
   const session = current()
@@ -855,21 +921,28 @@ function changeSkin(target = nextWorld().id) {
   byId('integrity').textContent =
     '上次换世核对 ' + integrity.toLocaleString() + ' 字节的工作区快照，差异 0 字节。'
 }
-let player: Promise<string> | undefined
-async function templateHtml() {
+const players = new Map<string, Promise<string>>()
+async function templateHtml(includeSplat = false) {
   if (offline !== undefined) return offline
-  player ??= fetch('./forma-habitat-runtime.html', { redirect: 'error' })
+  const name =
+    includeSplat || view.spec.character.actor === 'splat-gnm'
+      ? './forma-habitat-splat-runtime.html'
+      : './forma-habitat-runtime.html'
+  const cached = players.get(name)
+  if (cached) return cached
+  const player = fetch(name, { redirect: 'error' })
     .then((r) => {
       if (!r.ok) throw Error('无法读取离线播放器')
       return r.text()
     })
     .catch((error) => {
-      player = undefined
+      players.delete(name)
       throw error
     })
+  players.set(name, player)
   return player
 }
-let playerBytes: { delta: number; bytes: number } | undefined,
+let playerBytes: { delta: number; bytes: number; splat: boolean; separate: boolean } | undefined,
   estimateRevision = 0
 async function estimateExport() {
   const ticket = ++estimateRevision
@@ -882,15 +955,28 @@ async function estimateExport() {
     return
   }
   try {
-    const delta = activeFile()?.sizeDelta ?? 0
+    const asset = activeFile()
+    const delta = asset?.sizeDelta ?? 0
+    const splat = view.spec.character.actor === 'splat-gnm'
+    const separate = splat || !!asset?.remote
     const bytes =
-      playerBytes?.delta === delta
+      playerBytes?.splat === splat && playerBytes.delta === delta && playerBytes.separate === separate
         ? playerBytes.bytes
-        : habitatRuntimeBytes(await templateHtml(), delta)
+        : separate
+          ? habitatRuntimeBytes(await templateHtml()) + delta
+          : habitatRuntimeBytes(await templateHtml(), delta)
     if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
       return
-    playerBytes = { delta, bytes }
-    const size = estimateHabitatBytes(bytes, saveHabitat(s, skinInView(), { worldIR: currentSource() }))
+    playerBytes = { delta, bytes, splat, separate }
+    const stock =
+      asset?.id === 'vrm' && !asset.remote
+        ? stockVrmBytes((await readWorldResource(asset.resource)).length)
+        : 0
+    if (ticket !== estimateRevision || asset !== activeFile() || !inspector.open()) return
+    const size = estimateHabitatBytes(
+      bytes + stock,
+      saveHabitat(s, skinInView(), { worldIR: currentSource() }),
+    )
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
     output.title = size.toLocaleString('en-US') + ' B'
@@ -924,29 +1010,76 @@ function shareSettings() {
     '分享前剥离个人业务数据',
     '清空账目与待办明细，保留造型、物件和规则。不会更改你的原作。',
   )
+  // Optional for other actors. An exported player can switch and import
+  // models offline only if the matching decoder is already in the file.
+  const include =
+    !embedded && view.spec.character.actor !== 'splat-gnm' && plugins.actors.get('splat-gnm')
+      ? option(
+          'share-splat',
+          '包含离线 3DGS 播放器',
+          '收件人可断网导入 .spz。含渲染自检体，文件约增加 1.38 MB。',
+        )
+      : undefined
+  const publicImports =
+    !activeFile()?.remote && plugins.actors.get('splat-gnm')
+      ? option(
+          'share-public-imports',
+          '允许手动加载公开伴侣链接',
+          '允许播放文件连接 HTTP(S) 网址。只有点击加载时才会请求外部模型，默认不联网。',
+        )
+      : undefined
   const summary = el('p')
   summary.setAttribute('role', 'status')
   const update = () => {
+    if (publicImports) publicImports.row.hidden = !!include && !include.box.checked
     const { ledger, tasks } = view.spec
     summary.textContent = strip.box.checked
       ? '文件中不含账目或待办明细。标题、角色台词和规则文字仍会保留。'
       : '文件将包含 ' + ledger.length + ' 条账目、' + tasks.length + ' 项待办。'
+    const asset = activeFile()
+    if (asset?.remote)
+      summary.textContent +=
+        ' 伴侣为远程引用。只保存公开链接，接收者需联网加载，不包含下载的模型或骨骼。'
+    else if (asset?.splat)
+      summary.textContent +=
+        ' 将嵌入当前伴侣，约增加 ' +
+        (asset.sizeDelta / 1e6).toFixed(2) +
+        ' MB。照片和服务令牌不会打包。'
   }
   strip.box.onchange = update
+  if (include) include.box.onchange = update
   update()
   const save = button(
     '下载离线 HTML',
     async () => {
       close()
-      await exportApp(embed.box.checked, strip.box.checked)
+      await exportApp(
+        embed.box.checked,
+        strip.box.checked,
+        include?.box.checked,
+        !!publicImports && !publicImports.row.hidden && publicImports.box.checked,
+      )
     },
     Download,
     'primary',
   )
   save.id = 'share-download'
-  sheet('分享「' + view.spec.meta.title + '」', embed.row, strip.row, summary, save)
+  sheet(
+    '分享「' + view.spec.meta.title + '」',
+    embed.row,
+    strip.row,
+    ...(include ? [include.row] : []),
+    ...(publicImports ? [publicImports.row] : []),
+    summary,
+    save,
+  )
 }
-async function exportApp(embed = true, stripBusiness = false) {
+async function exportApp(
+  embed = true,
+  stripBusiness = false,
+  includeSplat = false,
+  publicImports = false,
+) {
   const s = current(),
     rev = s.revision,
     skin = skinInView(),
@@ -957,7 +1090,26 @@ async function exportApp(embed = true, stripBusiness = false) {
   target.setAttribute('aria-busy', 'true')
   try {
     const asset = activeFile()
-    const html = await packageHabitatWithResources(snapshot, await templateHtml(), asset)
+    const template = await templateHtml(includeSplat)
+    const runtime =
+      publicImports && !asset?.remote
+        ? (await import('./remote-companion')).enablePublicImports(template)
+        : template
+    const player =
+      asset?.id === 'vrm' && !asset.remote
+        ? withStockVrm(runtime, await readWorldResource(asset.resource))
+        : runtime
+    const html = asset?.remote
+      ? await packageHabitatWithResources(
+          snapshot,
+          (await import('./remote-companion')).embedRemote(runtime, asset.remote),
+        )
+      : asset?.splat
+        ? await packageHabitatWithResources(
+            snapshot,
+            await (await import('./splat-package')).embedSplat(runtime, asset),
+          )
+        : await packageHabitatWithResources(snapshot, player, asset)
     if (
       current() !== s ||
       s.revision !== rev ||
@@ -972,7 +1124,12 @@ async function exportApp(embed = true, stripBusiness = false) {
     a.download = name + '.html'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1500)
-    feedback('已打包离线 HTML，共 ' + blob.size.toLocaleString() + ' 字节')
+    feedback(
+      '已打包离线 HTML，共 ' +
+        blob.size.toLocaleString() +
+        ' 字节' +
+        (asset?.remote ? '。远程伴侣仅保留链接。' : ''),
+    )
   } finally {
     target.removeAttribute('aria-busy')
   }
@@ -1017,7 +1174,7 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
   const text =
     widget && stage?.physics(pane) && key?.includes(':part/')
       ? (widget.title ?? widget.id) +
-        (widget.articulation ? '，点击活动部件开合或转动' : '，点击放入或取出')
+        (hasMechanism(widget) ? '，点击活动部件开合或转动' : '，点击放入或取出')
       : widget && widget.id === shown.spec.board?.source
         ? '推进下一项任务'
         : project
@@ -1217,6 +1374,37 @@ function bind() {
     }
   })
 }
+// Opening a document must not create a synthetic undo step. Remote files
+// restore their reference immediately, using the same validator on reconnect.
+async function openLibrary() {
+  await library.open(async () => {
+    const initialAsset = embedded
+      ? actorFiles.get(current())?.get(readHabitat(current().current).spec.character.actor ?? 'lin')
+      : undefined
+    const name = await libraryDatabase(embedded?.textContent ?? undefined, initialAsset)
+    const { CompanionStore } = await import('./companion-store')
+    return new CompanionStore(name)
+  })
+  const key = library.selected
+  if (!key) return
+  try {
+    const entry = await library.read(key)
+    const { actor, remote } = entry.info
+    if (!plugins.actors.get(actor)) throw Error('此播放器未包含对应的伴侣插件。')
+    const source = remote
+      ? (await import('./remote-companion')).openRemote(
+          JSON.stringify({ format: 'forma.remote-companion.v1', ...remote }),
+          actor,
+        )
+      : await prepareSaved(entry, new AbortController().signal, () => {})
+    if (setActor(current(), actor)) world().session = current().fork()
+    library.bind(source, key)
+    rememberFile(current(), source)
+    if (remote && !embedded && navigator.onLine) return key
+  } catch (error) {
+    library.warning = '未能恢复上次的伴侣。' + message(error)
+  }
+}
 async function start() {
   // Resolve the linked world before mounting the room. A file always wins over its URL.
   const shared = parseViewpoint(location.hash)
@@ -1242,10 +1430,57 @@ async function start() {
     domain = worlds.length
     worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin })
   }
+  const payload = document.getElementById('forma-splat-companion')?.textContent
+  const remote = document.getElementById('forma-remote-companion')?.textContent
+  if (portableVrm) {
+    if (
+      (remote && remote !== 'null') ||
+      (payload && payload !== 'null') ||
+      readHabitat(current().current).spec.character.actor !== 'vrm'
+    )
+      throw Error('离线伴侣与 VRM 资源不符。')
+    rememberFile(current(), await prepareActor('vrm', portableVrm, new AbortController().signal))
+    portableVrm = undefined
+  } else if (embedded && remote && remote !== 'null') {
+    const { openRemote } = await import('./remote-companion')
+    const id = readHabitat(current().current).spec.character.actor ?? 'lin'
+    if (payload && payload !== 'null') throw Error('伴侣包不能同时声明内嵌数据和远程引用。')
+    const policy = document.querySelector<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy"]')
+    rememberFile(current(), openRemote(remote, id, policy?.content))
+  } else if (
+    embedded &&
+    payload &&
+    payload !== 'null' &&
+    readHabitat(current().current).spec.character.actor === 'splat-gnm'
+  ) {
+    const { openSplat } = await import('./splat-package')
+    const source = plugins.actors.get('splat-gnm')!.file!.resource
+    try {
+      rememberFile(current(), await openSplat(payload, source))
+    } catch (error) {
+      const { desktopBudget } = await import('./splat-panel')
+      if (
+        error instanceof RangeError &&
+        desktopBudget() &&
+        window.confirm('这个离线伴侣超过 25 万点。是否允许最多 100 万点？会增加显存占用和加载时间。')
+      )
+        rememberFile(current(), await openSplat(payload, source, true))
+      else report('3DGS 伴侣未载入，当前为自检体。' + message(error))
+    }
+  }
+  const reconnect = await openLibrary()
   bind()
   refresh()
   stage = await mountHabitat(canvas, {
+    actorReady(source, grip) {
+      if (source !== activeFile()) return
+      library.update(source, { grip })
+      const visible = library.get(source)?.pedestal
+      if (visible !== undefined) stage?.setPedestal(visible)
+      companion.showPedestal()
+    },
     frame: () => {
+      byId('room').toggleAttribute('data-operating', !!stage?.manipulating())
       if (serving && !stage?.interactionBusy(serving.pane)) {
         serving.label.textContent = serving.settled
         serving = undefined
@@ -1287,6 +1522,15 @@ async function start() {
     },
   })
   refresh()
+  if (reconnect) {
+    void chooseSaved(reconnect, new AbortController().signal, () => {}).catch((error) => {
+      if (library.key(activeFile()) !== reconnect) return
+      library.warning = '上次的远程伴侣未载入。' + message(error)
+      library.changed()
+      feedback(library.warning, true)
+    })
+  } else if (library.warning) feedback(library.warning, true)
+  else if (activeFile()?.remote) feedback('当前伴侣仅保存了公开链接，打开「伴侣」可联网加载。')
   const solo =
     view.spec.widgets?.length === 1 && !view.spec.ledger.length && !view.spec.tasks.length
       ? view.spec.widgets[0]

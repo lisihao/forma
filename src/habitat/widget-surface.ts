@@ -1,8 +1,23 @@
+import { hasMechanism } from '../composer/mechanics'
 import * as THREE from 'three'
 import { compileExpression } from '../engine/expression'
 import { physicsLayer } from './physics-layer'
 import { slotPosition } from '../physics/geometry'
-import type { PhysicsObservation, PhysicsScene, PhysicsState, Vec3 } from '../physics/types'
+import {
+  carriedGrip,
+  carryPath,
+  gateEdge,
+  jointGrip,
+  manipulation,
+  type Manipulation,
+} from './hands-on'
+import type {
+  PhysicsCommand,
+  PhysicsObservation,
+  PhysicsScene,
+  PhysicsState,
+  Vec3,
+} from '../physics/types'
 import { interactionLayer } from './interaction-layer'
 import type { Snapshot } from '../ecs/transfer'
 import { desk, widgetConfig, type HabitatView } from '../composer/habitat'
@@ -37,6 +52,9 @@ export function widgetSurface(
   let owner: object | undefined
   let projection: ReturnType<typeof interactionLayer> | undefined
   let mechanics: ReturnType<typeof physicsLayer> | undefined
+  let currentView: HabitatView | undefined
+  let hands: Manipulation | undefined
+  let carried: { id: string; position: Vec3 } | undefined
   function projectPhysics(scene: PhysicsScene, view: PhysicsObservation) {
     const stored = new Map<string, Vec3>()
     for (const object of scene.objects) {
@@ -63,6 +81,7 @@ export function widgetSurface(
       }
     }
     // The existing transfer projection owns ECS models, including their liquid.
+    if (carried) stored.set(carried.id, carried.position)
     projection?.slots(stored)
     for (const item of scene.objects) {
       const m = mounted.get(item.id)
@@ -74,7 +93,17 @@ export function widgetSurface(
         .sub(m.anchor.clone().multiply(m.group.scale))
     }
   }
+  function interrupt() {
+    hands?.cancel()
+    hands = carried = undefined
+    // Re-project the committed revision even when the interrupted replay and
+    // the next view happen to have identical serialized inputs.
+    if (currentView?.spec.ecs) projection?.sync(currentView.spec.ecs, true)
+    if (currentView) mechanics?.sync(currentView.spec, true)
+  }
   function clear() {
+    hands?.cancel()
+    hands = carried = currentView = undefined
     for (const m of [...mounted.values()].reverse()) m.instance.dispose()
     projection?.dispose()
     projection = undefined
@@ -87,13 +116,14 @@ export function widgetSurface(
   function sync(view: HabitatView, current: object) {
     readings.clear()
     const declarations = view.spec.widgets ?? []
-    const physical = declarations.some((w) => !!w.articulation)
+    const physical = declarations.some(hasMechanism)
     let changed = false
     if (owner !== current) {
       changed = !!mounted.size
       clear()
       owner = current
     }
+    currentView = view
     for (const [id, m] of mounted) {
       const match = declarations.find((w) => w.id === id)
       if (!m.instance.active || !match || match.type !== m.type || match.title !== m.title) {
@@ -223,6 +253,118 @@ export function widgetSurface(
     }
     return changed
   }
+  function play(snapshot: Snapshot, byHand = false) {
+    const layer = projection
+    if (!layer) return
+    const source = snapshot.find((row) => row.motion)
+    const rear = !!currentView?.spec.board
+    // Keep the handle on the server's side of the counter. Both the stream
+    // and the hand use the same live yaw, including the return to the table.
+    if (byHand && rear && source?.motion && source.transfer?.operator !== 'auto')
+      layer.play(
+        snapshot.map((row) =>
+          row === source ? { ...row, motion: { ...source.motion!, servingYaw: -1.04 } } : row,
+        ),
+      )
+    else layer.play(snapshot)
+    if (!byHand) return
+    if (!source?.motion || !source.transfer || source.transfer.operator === 'auto') return
+    const asset = currentView?.spec.widgets?.find((w) => w.id === source.id)?.articulation
+    const anchor = asset?.anchors?.find((a) => a.kind === 'handle' || a.kind === 'grasp')
+    const spout = asset?.anchors?.find((a) => a.kind === 'spout')
+    const { group, anchor: foot } = mounted.get(source.id) ?? {}
+    if (!anchor || !group || !foot) return
+    const cup = snapshot.find((row) => row.id === source.motion!.target)
+    const rim =
+      cup?.transform &&
+      new THREE.Vector3(
+        desk.x + cup.transform.x,
+        desk.top + cup.transform.y + (cup.container?.rim ?? 0.12),
+        desk.z + cup.transform.z,
+      )
+    return (hands = manipulation(
+      source.id,
+      anchor.part,
+      () => {
+        const grip = carriedGrip(group, foot, anchor)
+        if (rear) grip.stance = 'rear'
+        const gaze = spout
+          ? new THREE.Vector3(...spout.position).applyQuaternion(grip.rotation).add(grip.objectCenter)
+          : grip.position.clone()
+        if (rim)
+          gaze.lerp(rim, THREE.MathUtils.smoothstep(Math.abs(group.rotation.z), 0.08, 0.55) * 0.48)
+        return { grip, gaze }
+      },
+      (dt) => {
+        layer.advance(dt)
+        return layer.moving()
+      },
+    ))
+  }
+  function playPhysics(state: PhysicsState, command?: PhysicsCommand, before?: PhysicsObservation) {
+    const driver = mechanics
+    if (!driver) return
+    driver.play(state)
+    if (!command || !before) return
+    const { scene, observation } = driver.read()
+    const owner = scene.objects.find((o) => o.id === command.id)
+    const a = owner?.articulation
+    if (!owner || !a || a.operator === 'auto') return
+    if (command.type === 'joint') {
+      const joint = a.joints.find((j) => j.id === command.joint)
+      const anchor = a.anchors?.find(
+        (h) => h.kind !== 'spout' && (joint?.part === h.part || joint?.parts?.includes(h.part)),
+      )
+      if (!anchor || !joint) return
+      // Slow the view clock only. Limits, rebound and the final pose still
+      // come from the selected driver and survive an in-flight L1/L2 switch.
+      const speed = driver.read().tier === 'kinematic' ? 0.32 : 0.55
+      return (hands = manipulation(
+        owner.id,
+        anchor.part,
+        () => ({ grip: { ...jointGrip(owner, anchor, driver.read().observation), stance: 'front' } }),
+        (dt) => {
+          driver.advance(dt * speed)
+          return driver.moving()
+        },
+      ))
+    }
+    const slot = a.slots.find((s) => s.id === command.slot)
+    const key = owner.id + '_' + command.slot
+    const id = command.type === 'place' ? command.item : before.slots[key]
+    const item = scene.objects.find((o) => o.id === id)
+    const anchor = item?.articulation?.anchors?.find((h) => h.kind === 'carry' || h.kind === 'grasp')
+    const { group, anchor: foot } = (id && mounted.get(id)) || {}
+    if (!id || !slot || !group || !foot || !item || !anchor || item.articulation?.operator === 'auto')
+      return
+    const landing = slotPosition(owner, slot, observation)
+    landing[1] += observation.heights[key] ?? 0
+    const door = gateEdge(owner, slot.requiresJoint?.id, observation)
+    const drawer = a.joints.some((j) => j.id === slot.requiresJoint?.id && j.type === 'prismatic')
+    const carry = (progress: number) => {
+      const p = command.type === 'place' ? progress : 1 - progress
+      carried = { id, position: carryPath(item.position, landing, p, drawer) }
+      projectPhysics(scene, driver.read().observation)
+    }
+    carry(0)
+    return (hands = manipulation(
+      id,
+      anchor.part,
+      () => ({ grip: { ...carriedGrip(group, foot, anchor, owner), stance: 'front', door } }),
+      (dt, elapsed) => {
+        if (elapsed < 1350) {
+          carry(elapsed / 1350)
+          return true
+        }
+        if (carried) {
+          carried = undefined
+          projectPhysics(scene, driver.read().observation)
+        }
+        driver.advance(dt)
+        return driver.moving()
+      },
+    ))
+  }
   function pickPart(ray: THREE.Raycaster) {
     let nearest: { name: string; id: string; distance: number } | undefined
     for (const [id, { instance }] of mounted) {
@@ -235,15 +377,23 @@ export function widgetSurface(
     sync,
     clear,
     focus: (id?: string) => projection?.focus(id),
-    play: (snapshot: Snapshot) => projection?.play(snapshot),
-    moving: () => !!projection?.moving() || !!mechanics?.moving(),
+    play,
+    interrupt,
+    moving: () => !!hands || !!projection?.moving() || !!mechanics?.moving(),
     step(now: number) {
+      if (hands) {
+        if (!hands.step(now)) hands = undefined
+        return true
+      }
       const moved = projection?.moving() && projection.step(now)
       return mechanics?.step(now) || moved
     },
-    physics: () => mechanics?.read(),
+    physics() {
+      const live = mechanics?.read()
+      return live && hands ? { ...live, observation: { ...live.observation, sleeping: false } } : live
+    },
     switchPhysics: (id: string) => mechanics?.switch(id),
-    playPhysics: (motion: PhysicsState) => mechanics?.play(motion),
+    playPhysics,
     interaction: () => projection?.diagnostics(),
     visible(value: boolean) {
       if (projection) projection.root.visible = value

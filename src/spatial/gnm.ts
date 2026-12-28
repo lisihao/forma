@@ -17,6 +17,14 @@ export type Articulation = {
   look: number
   nod: number
   point: number
+  grip?: {
+    position: Vector3
+    normal?: Vector3
+    weight: number
+    closure: number
+    forward?: boolean
+    rear?: boolean
+  }
   gaze?: { yaw: number; pitch: number }
   listening?: number
   speak?: number
@@ -34,6 +42,7 @@ export type BodyContact = {
   seatedMin: number
   top: number
   pick: Point3
+  grip?: { palm: Point3; wrist: Point3; elbow: Point3; shoulder: Point3 }
 }
 type Metadata = {
   variant: string
@@ -136,6 +145,10 @@ const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 const xyz = (a: Vector3): Point3 => ({ x: a.x, y: a.y, z: a.z })
 const rot = (x = 0, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
+// Finger rotations below are absolute relative to the wrist. Accumulate
+// flexion along the phalanges so the fingertips curl back around the bar.
+const thumbFlexion = [0.45, 0.86, 1.04, 1.04]
+const fingerFlexion = [1.18, 2.38, 3.04, 3.04]
 function normals(p: Float32Array, indices: Uint16Array) {
   const n = new Float32Array(p.length)
   for (let i = 0; i < indices.length; i += 3) {
@@ -235,6 +248,16 @@ export class GnmActor {
         look,
         nod,
         point,
+        ...(a.grip
+          ? [
+              a.grip.position.x,
+              a.grip.position.y,
+              a.grip.position.z,
+              a.grip.weight,
+              a.grip.closure,
+              ...(a.grip.normal ? a.grip.normal.toArray() : []),
+            ]
+          : []),
         a.gaze?.yaw ?? 0,
         a.gaze?.pitch ?? 0,
         ...Object.values(a.face),
@@ -270,8 +293,20 @@ export class GnmActor {
     const gesture = (a.speak ?? 0) * (1 - walking)
     const cycleUp = walking * (0.008 + 0.021 * step * step)
     const breath = Math.sin(time * 2.08)
-    const lean = 0.39 * bend + 0.057 * walking + (0.026 + 0.062 * gesture) * sit + 0.012 * breath
+    const lean =
+      0.39 * bend +
+      0.057 * walking +
+      (0.026 + 0.062 * gesture) * sit +
+      0.012 * breath +
+      (a.grip?.forward ? 0.3 : a.grip?.rear ? 0.32 : 0.07) *
+        Math.max(0, Math.min(1, a.grip?.weight ?? 0))
     let easedY = mix(r[0].y - 0.011 - cycleUp, origin.y + 0.111, sit)
+    if (a.grip?.rear) {
+      // Keep the low part of the pour in reach. The existing leg solver
+      // counterbalances this bend against its fixed ankle targets.
+      easedY -=
+        Math.max(0, Math.min(0.115, 1.13 - a.grip.position.y)) * Math.max(0, Math.min(1, a.grip.weight))
+    }
     // origin is the centre between standing feet or the moving seat-contact
     // point during a sit. Local positive z maps to forward in the room.
     p[0].set(
@@ -399,12 +434,17 @@ export class GnmActor {
       hand.lerp(v(side * 0.098 - 0.024, easedY + 0.068 + 0.016 * side, 0.219 - 0.019 * side), sit)
       if (side === 1) hand.lerp(v(0.192, easedY + 0.265 + 0.022 * breath, 0.259), gesture)
       if (side === -1) hand.lerp(v(-0.47, easedY + 0.27, 0.302), point)
-      limb(s, hand, v(side * (0.55 + 0.18 * listen + 0.16 * sit), -0.27, -0.96))
+      if (side === -1 && a.grip) hand.lerp(a.grip.position, Math.max(0, Math.min(1, a.grip.weight)))
       const handDir = v(side * 0.018, -1, 0.025 - 0.21 * motion)
         .lerp(v(-side * 0.92, -0.47, 0.12), listen)
         .lerp(v(-side * 0.86, -0.28, 0.66), sit)
       if (side === 1) handDir.lerp(v(-0.39, 0.28, 1), gesture)
       if (side === -1) handDir.lerp(v(-0.83, -0.24, 0.45), point)
+      if (side === -1 && a.grip?.normal && a.grip.normal.lengthSq() > 1e-8)
+        handDir.lerp(
+          a.grip.normal.clone().negate().normalize(),
+          Math.max(0, Math.min(1, a.grip.weight)),
+        )
       q[s + 2].setFromUnitVectors(
         r[s + 11]
           .clone()
@@ -418,16 +458,28 @@ export class GnmActor {
           side * (0.18 + sit * 0.83 + 0.25 * listen - (side === 1 ? 1.82 * gesture : 0)),
         ),
       )
+      if (side === -1 && a.grip) {
+        const palmOffset = r[s + 7]
+          .clone()
+          .sub(r[s + 2])
+          .multiplyScalar(0.5)
+          .applyQuaternion(q[s + 2])
+        hand.addScaledVector(palmOffset, -Math.max(0, Math.min(1, a.grip.weight)))
+      }
+      limb(s, hand, v(side * (0.55 + 0.18 * listen + 0.16 * sit), -0.27, -0.96))
       for (let i = s + 3; i < s + 23; i++) {
         const finger = Math.floor((i - s - 3) / 4),
           knuckle = (i - s - 3) % 4
         place(i)
-        const curl =
+        const naturalCurl =
           finger === 0
             ? 0.12
             : (0.32 + 0.135 * knuckle + 0.032 * finger) *
               (1 - 0.55 * sit - 0.25 * listen) *
               (1 - (finger === 1 ? point : 0))
+        const closure =
+          side === -1 && a.grip ? Math.max(0, Math.min(1, a.grip.closure * a.grip.weight)) : 0
+        const curl = mix(naturalCurl, (finger === 0 ? thumbFlexion : fingerFlexion)[knuckle], closure)
         q[i]
           .copy(q[s + 2])
           .multiply(rot(0, side * (finger === 0 ? 0.19 : (2 - finger) * 0.062), -side * curl))
@@ -460,6 +512,12 @@ export class GnmActor {
       seatedMin,
       top,
       pick: xyz(world(p[3])),
+      grip: {
+        palm: xyz(world(p[11].clone().lerp(p[16], 0.5))),
+        shoulder: xyz(world(p[9])),
+        wrist: xyz(world(p[11])),
+        elbow: xyz(world(p[10])),
+      },
     }
   }
   private skin({ face, origin, yaw, sit }: Articulation) {

@@ -25,22 +25,22 @@
   "objects": [
     {
       "kind": "asset", "id": "oven", "asset": "asset://forma/smart-oven@1",
-      "position": [-0.25, -0.15],
+      "position": [-0.36, -0.0295],
       "rule": {"metric": "oven_slot_closed", "op": "==", "threshold": 1, "when": "oven_slot_closed == 1", "actions": ["glow"], "color": "amber", "message": "白瓷杯已就位，箱门合拢，暖杯灯已亮。开门即可停止。"}
     },
     {
       "kind": "asset", "id": "drawer", "asset": "asset://forma/archive-drawer@1",
-      "position": [0.46, -0.13],
+      "position": [0.63, -0.121],
       "rule": {"metric": "drawer_slot", "op": "==", "threshold": 1, "when": "drawer_slot == 1", "actions": ["glow"], "color": "warm", "message": "墨瓷杯已入藏。推回抽屉，杯子就随柜收好。"}
     },
     {
       "kind": "asset", "id": "cup", "asset": "asset://forma/porcelain-cup@1",
-      "title": "白瓷杯", "position": [-0.06, 0.38],
+      "title": "白瓷杯", "position": [0.08, 0.094],
       "rule": {"metric": "oven_slot", "op": "==", "threshold": 1, "when": "oven_slot == 1", "actions": ["glow"], "color": "warm", "message": "杯子放好了，关上箱门开始暖杯。"}
     },
     {
       "kind": "asset", "id": "ink", "asset": "asset://forma/porcelain-cup@1",
-      "title": "墨瓷杯", "position": [0.14, 0.35],
+      "title": "墨瓷杯", "position": [0.275, 0.094],
       "partEdits": [{"part":"body","matter":"porcelain","tint":"ebony"}]
     }
   ]

@@ -22,6 +22,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Verify CPU-only companion packaging and loopback worker
+        run: |
+          python -m pip install numpy==1.26.4
+          python -m unittest discover -s tools/splat-companion/tests
+          python tools/splat-companion/test_worker.py
+
       - name: Typecheck
         run: npm run check
 
@@ -35,6 +45,7 @@ jobs:
           node tools/habitat.mjs check-plugin plugins/actor-vrm
           node tools/habitat.mjs check-plugin plugins/actor-anime-code
           node tools/habitat.mjs check-plugin plugins/actor-turntable
+          node tools/habitat.mjs check-plugin plugins/actor-splat-gnm
           node tools/habitat.mjs check-plugin plugins/material-matsynth
           node tools/habitat.mjs check-plugin plugins/forge-sculta
           node tools/sculta-examples.mjs --check

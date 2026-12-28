@@ -7,7 +7,7 @@ import {
   projectLine,
 } from './project-board'
 import { assetArticulation, boxSize, physicsOptions, physicsState } from '../physics/schema'
-import { mechanicalReadings, checkMechanicalState } from './mechanics'
+import { hasMechanism, mechanicalReadings, checkMechanicalState } from './mechanics'
 import { desk } from '../spatial/desk'
 import { assetUri, separateModels } from '../assets-hub/uri'
 import { interactionSnapshot, type SceneEntities } from './interaction'
@@ -427,12 +427,12 @@ export function compileHabitat(input: unknown): SceneScript {
           lines: character.lines,
           id: 'host',
           modelKey: '/guide/lin.fgm',
-          // Stand behind the rear edge of the desk. The same mark applies to
-          // every actor so switching a costume cannot move the guide or the cups.
+          // Keep the same floor mark across costume changes. Front-opening
+          // machinery is served from the aisle; tea from behind the counter.
           pose: spec.board
-            ? { x: desk.x - 0.88, z: desk.z - 1.04, yaw: 3.045 }
-            : spec.widgets?.some((w) => w.articulation)
-              ? { x: desk.x - 1.23, z: desk.z - 1.04, yaw: 3.025 }
+            ? { x: desk.x - 0.68, z: desk.z - 0.57, yaw: 2.93 }
+            : spec.widgets?.some(hasMechanism)
+              ? { x: desk.x - 1.15, z: desk.z + 0.42, yaw: 2.07 }
               : { x: 1.37, z: 1.45, yaw: 2.73 },
           canWalk: false,
         },

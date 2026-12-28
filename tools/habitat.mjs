@@ -52,12 +52,17 @@ const usage =
   'node tools/habitat.mjs assets fetch <uri>'
 async function pack(sdk, { session, skin, worldIR }) {
   const load = (p, encoding) => readFile(new URL('../dist/' + p, import.meta.url), encoding)
+  const splat = sdk.readHabitat(session.current).spec.character.actor === 'splat-gnm'
+  const player = await load(
+    splat ? 'forma-habitat-splat-runtime.html' : 'forma-habitat-runtime.html',
+    'utf8',
+  )
   const assets = await Promise.all(
-    sdk.habitatResourcePaths().map(async (path) => [path, await load(path.slice(1))]),
+    sdk.habitatPlayerPaths(player).map(async (path) => [path, await load(path.slice(1))]),
   )
   return sdk.packageHabitat(
     sdk.saveHabitat(session, skin, { worldIR }),
-    await load('forma-habitat-runtime.html', 'utf8'),
+    player,
     Object.fromEntries(assets),
   )
 }

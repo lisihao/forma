@@ -26,7 +26,7 @@ export function projectPanel(
     render(view, true)
   }
   function focus(id?: string) {
-    if (selected !== id) stage()?.cue(null)
+    if (selected !== id && !stage()?.interactionBusy()) stage()?.cue(null)
     selected = id
     listOpen = false
     stage()?.focusProject(id)
@@ -101,7 +101,7 @@ export function projectPanel(
         risk.classList.toggle('hot', !!task.risk)
         risk.onchange = () => {
           try {
-            stage()?.cue(null)
+            if (!stage()?.interactionBusy()) stage()?.cue(null)
             editHabitat(current(), (draft) => {
               const t = draft.tasks.find((t) => t.id === task.id)!
               if (risk.value === 'late' || risk.value === 'blocked') t.risk = risk.value
