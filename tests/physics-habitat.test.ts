@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { physicsLayer } from '../src/habitat/physics-layer'
-import { DOMParser } from 'linkedom'
+import { parseDocument } from 'htmlparser2'
+import { selectAll, selectOne } from 'css-select'
+import type { AnyNode, Element } from 'domhandler'
 import workshop from '../examples/habitat/living-mechanics.world.json'
 import { publicHub } from '../tools/world-compiler'
 import { assembleAssets, recompileWorld } from '../src/world-ir/compiler'
@@ -29,16 +31,14 @@ test('S8 assets are reusable, referenced by part and exported in metres', async 
   assert.deepEqual(ruleDomains(spec).drawer_slide, { min: 0, max: 0.26 })
   const oven = await publicHub.fetch('asset://forma/smart-oven@1')
   assert.deepEqual(localEntry(spec, 'oven', oven).articulation, oven.articulation)
-  const parse = (xml: string) => new DOMParser().parseFromString(xml, 'text/xml')
-  const asset = parse(exportAssetToURDF(oven))
-  assert.equal(asset.querySelectorAll('joint[type="revolute"]').length, 2)
-  const world = parse(exportWorldToURDF(scene))
-  assert.equal(world.querySelector('joint[type="prismatic"] limit')?.getAttribute('upper'), '0.26')
-  assert.equal(
-    Number(world.querySelector('joint[type="revolute"] limit')?.getAttribute('upper')),
-    105 * (Math.PI / 180),
-  )
-  assert.deepEqual(world.querySelector('joint[type="revolute"] axis')?.getAttribute('xyz'), '0 -1 0')
+  const xml = { xmlMode: true }
+  const asset = parseDocument(exportAssetToURDF(oven), xml)
+  assert.equal(selectAll('joint[type="revolute"]', asset, xml).length, 2)
+  const world = parseDocument(exportWorldToURDF(scene), xml)
+  const joint = (selector: string) => selectOne<AnyNode, Element>(selector, world, xml)
+  assert.equal(joint('joint[type="prismatic"] limit')?.attribs.upper, '0.26')
+  assert.equal(Number(joint('joint[type="revolute"] limit')?.attribs.upper), 105 * (Math.PI / 180))
+  assert.deepEqual(joint('joint[type="revolute"] axis')?.attribs.xyz, '0 -1 0')
   const unknown = structuredClone(ir)
   unknown.objects[0].articulation = structuredClone(oven.articulation!)
   unknown.objects[0].articulation.joints[0].part = 'gone'

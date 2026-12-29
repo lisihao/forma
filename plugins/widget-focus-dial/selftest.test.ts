@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { parseHTML } from 'linkedom'
+import { domFixture } from '../../tests/dom-fixture'
 import plugin, { type Config } from './index'
 import { PluginRegistry } from '../../src/plugins/registry'
 import type { WidgetExtension } from '../../src/plugins/types'
@@ -88,40 +88,34 @@ test('dial mounts physical meshes, picks center and releases geometry and timer'
   assert.ok(disposed >= 10)
 })
 
-test('2D controls dispatch actions and show synchronized state', () => {
-  const previousDocument = globalThis.document
-  const { document } = parseHTML('<html><body><main></main></body></html>')
-  Object.assign(globalThis, { document })
-  try {
-    const dial = extension(),
-      actions: string[] = [],
-      controller = new AbortController()
-    const root = document.querySelector('main')! as unknown as HTMLElement
-    const panel = dial.render2d!({
-      id: 'focus',
-      title: '专注',
-      root,
-      desk: { x: 0, z: 0, top: 0 },
-      signal: controller.signal,
-      dispatch: (action) => {
-        actions.push(action)
-      },
-      request() {},
-    })
-    let config = dial.schema.parse({})
-    panel.update({ config, view: {} as never })
-    assert.equal(root.querySelector('output')!.textContent, '25:00')
-    ;(root.querySelector('[data-action=cycle]') as HTMLElement).click()
-    config = dial.actions!.cycle(config, 0)
-    panel.update({ config, view: {} as never })
-    assert.equal(root.querySelector('output')!.textContent, '45:00')
-    ;(root.querySelector('[data-action=toggle]') as HTMLElement).click()
-    assert.deepEqual(actions, ['cycle', 'toggle'])
-    controller.abort()
-    assert.equal(root.children.length, 0)
-  } finally {
-    Object.assign(globalThis, { document: previousDocument })
-  }
+test('2D controls dispatch actions and show synchronized state', (t) => {
+  const document = domFixture(t, '<main></main>', ['document'])
+  const dial = extension(),
+    actions: string[] = [],
+    controller = new AbortController()
+  const root = document.querySelector('main')!
+  const panel = dial.render2d!({
+    id: 'focus',
+    title: '专注',
+    root,
+    desk: { x: 0, z: 0, top: 0 },
+    signal: controller.signal,
+    dispatch: (action) => {
+      actions.push(action)
+    },
+    request() {},
+  })
+  let config = dial.schema.parse({})
+  panel.update({ config, view: {} as never })
+  assert.equal(root.querySelector('output')!.textContent, '25:00')
+  ;(root.querySelector('[data-action=cycle]') as HTMLElement).click()
+  config = dial.actions!.cycle(config, 0)
+  panel.update({ config, view: {} as never })
+  assert.equal(root.querySelector('output')!.textContent, '45:00')
+  ;(root.querySelector('[data-action=toggle]') as HTMLElement).click()
+  assert.deepEqual(actions, ['cycle', 'toggle'])
+  controller.abort()
+  assert.equal(root.children.length, 0)
 })
 
 test('idle schedules no timer, active countdown completes once and abort cancels work', () => {

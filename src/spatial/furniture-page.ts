@@ -1,4 +1,7 @@
-import { parseHTML } from 'linkedom/worker'
+import { compile } from 'css-select'
+import type { Element, ParentNode } from 'domhandler'
+import { find, findOne, nextElementSibling, textContent } from 'domutils'
+import { ElementType, parseDocument } from 'htmlparser2'
 
 export type FurnitureItem = {
   id: string
@@ -102,22 +105,32 @@ const seatsFromName = (name: string): number | undefined => {
   return /\d/.test(m[1]) ? Number(m[1]) : '一二三四五六七八九'.indexOf(m[1]) + 1
 }
 
+// Compile only our own selectors. Let domutils walk deep trees iteratively and
+// stop at each extraction limit instead of collecting every match first.
+const inTemplate = compile('template *')
+function select(root: ParentNode, selector: string, limit: number) {
+  const matches = compile(selector)
+  return find((node): node is Element => matches(node) && !inTemplate(node), root.children, true, limit)
+}
+function first(root: ParentNode, selector: string, accept?: (element: Element) => boolean) {
+  const matches = compile(selector)
+  return findOne(
+    (node) => matches(node) && (!accept || accept(node)) && !inTemplate(node),
+    root.children,
+  )
+}
+const content = (root: ParentNode, selector: string) => textContent(first(root, selector) ?? [])
+
 export function readFurniture(
   html: string,
   base: string,
 ): { title: string; items: FurnitureItem[]; links: string[]; total?: number } {
   if (typeof html !== 'string' || html.length > 4_000_000 || !safeUrl(base, base))
     return { title: '', items: [], links: [] }
-  const { document } = parseHTML(html)
-  const title = clean(
-    document.querySelector('title')?.textContent || document.querySelector('h1')?.textContent,
-    240,
-  )
+  const document = parseDocument(html)
+  const title = clean(content(document, 'title') || content(document, 'h1'), 240)
   const meta = (name: string) =>
-    clean(
-      document.querySelector(`meta[name="${name}"],meta[property="${name}"]`)?.getAttribute('content'),
-      1200,
-    )
+    clean(first(document, `meta[name="${name}"],meta[property="${name}"]`)?.attribs.content, 1200)
   const items: FurnitureItem[] = []
   const links: string[] = []
   const seenItems = new Map<string, FurnitureItem>()
@@ -237,10 +250,8 @@ export function readFurniture(
     for (const key of ['@graph', 'itemListElement', 'item', 'mainEntity', 'hasPart', 'hasVariant'])
       if (o[key]) walk(o[key], depth + 1)
   }
-  for (const script of Array.from(
-    document.querySelectorAll('script[type="application/ld+json"]'),
-  ).slice(0, 30)) {
-    const raw = script.textContent || ''
+  for (const script of select(document, 'script[type="application/ld+json"]', 30)) {
+    const raw = textContent(script)
     if (raw.length > 1_000_000) continue
     try {
       walk(JSON.parse(raw))
@@ -249,21 +260,15 @@ export function readFurniture(
     }
   }
   // IKEA China renders product cards and the product-size section on the server.
-  for (const card of Array.from(document.querySelectorAll('a.i-product-card-main[href]')).slice(
-    0,
-    200,
-  )) {
-    const href = safeUrl(card.getAttribute('href'), base)
+  for (const card of select(document, 'a.i-product-card-main[href]', 200)) {
+    const href = safeUrl(card.attribs.href, base)
     const name = clean(
-      [
-        card.querySelector('.i-product-card-main__name')?.textContent,
-        card.querySelector('.i-product-card-main__spec')?.textContent,
-      ]
+      [content(card, '.i-product-card-main__name'), content(card, '.i-product-card-main__spec')]
         .filter(Boolean)
         .join(' '),
     )
     if (!href || !productPath.test(new URL(href).pathname)) continue
-    const priceText = clean(card.querySelector('.i-product-price--main .i-price__sr-text')?.textContent)
+    const priceText = clean(content(card, '.i-product-price--main .i-price__sr-text'))
     const price = money(priceText)
     add({
       id: href,
@@ -290,12 +295,9 @@ export function readFurniture(
       href: baseHref,
     }
     item.image = safeUrl(meta('og:image'), base, true)
-    item.sku =
-      clean(document.querySelector('.i-product-identifier__value')?.textContent, 40) || undefined
+    item.sku = clean(content(document, '.i-product-identifier__value'), 40) || undefined
     item.seats = seatsFromName(name)
-    const priceText = clean(
-      document.querySelector('.i-product-price--main .i-price__sr-text')?.textContent,
-    )
+    const priceText = clean(content(document, '.i-product-price--main .i-price__sr-text'))
     const p = money(priceText)
     if (p !== undefined) {
       item.price = p
@@ -303,11 +305,11 @@ export function readFurniture(
     }
     const color = name.match(/(?:^|[\s,，])([^\s,，/]{1,8}色)$/)?.[1]
     if (color) item.color = color
-    const material = Array.from(document.querySelectorAll('.environment-section__material'))
-      .slice(0, 12)
+    const material = select(document, '.environment-section__material', 12)
       .map((row) =>
-        Array.from(row.children)
-          .map((e) => clean(e.textContent, 200))
+        row.children
+          .filter(ElementType.isTag)
+          .map((e) => clean(textContent(e), 200))
           .filter(Boolean)
           .join(' '),
       )
@@ -315,23 +317,26 @@ export function readFurniture(
       .join('；')
       .slice(0, 1200)
     if (material) item.material = material
-    const direction = Array.from(document.querySelectorAll('p,li,div')).find(
+    const direction = first(
+      document,
+      'p,li,div',
       (e) =>
-        e.children.length === 0 &&
-        /贵妃椅.{0,30}(左右侧|左侧.{0,8}右侧|右侧.{0,8}左侧)/.test(e.textContent || ''),
+        !e.children.some(ElementType.isTag) &&
+        /贵妃椅.{0,30}(左右侧|左侧.{0,8}右侧|右侧.{0,8}左侧)/.test(textContent(e)),
     )
     if (direction)
-      item.description = [item.description, clean(direction.textContent, 300)].filter(Boolean).join(' ')
-    const subtitle = Array.from(document.querySelectorAll('.section-subtitle')).find(
-      (e) => clean(e.textContent) === '商品尺寸',
-    )
+      item.description = [item.description, clean(textContent(direction), 300)]
+        .filter(Boolean)
+        .join(' ')
+    const subtitle = first(document, '.section-subtitle', (e) => clean(textContent(e)) === '商品尺寸')
     const measurements: Record<string, number> = {}
-    for (const row of Array.from(
-      subtitle?.parentElement?.querySelectorAll('.section__detail-item') || [],
-    ).slice(0, 40)) {
-      const [key, value] = Array.from(row.children)
-      const label = clean(key?.textContent),
-        amount = clean(value?.textContent)
+    const section = subtitle?.parent
+    const rows =
+      section && ElementType.isTag(section) ? select(section, '.section__detail-item', 40) : []
+    for (const row of rows) {
+      const [key, value] = row.children.filter(ElementType.isTag)
+      const label = clean(key && textContent(key)),
+        amount = clean(value && textContent(value))
       const distance = metres(amount)
       if (label && distance !== undefined) measurements[label] = distance
       applyProperty(item, label, amount)
@@ -347,13 +352,20 @@ export function readFurniture(
     }
     add(item)
   }
-  for (const a of Array.from(document.querySelectorAll('a[href]')).slice(0, 3000)) {
-    const href = safeUrl(a.getAttribute('href'), base)
-    if (href && productPath.test(new URL(href).pathname) && !noSofa.test(clean(a.textContent, 300)))
+  for (const a of select(document, 'a[href]', 3000)) {
+    const href = safeUrl(a.attribs.href, base)
+    if (href && productPath.test(new URL(href).pathname) && !noSofa.test(clean(textContent(a), 300)))
       addLink(href)
   }
   if (total === undefined && /(?:^|\.)ikea\.cn$/i.test(new URL(baseHref).hostname)) {
-    const match = clean(document.body?.textContent, 10000).match(/(?:^|\s)(\d{1,6})\s*件商品/)
+    // As with document.body, count only the first element after the optional
+    // head of the document element. A detached body fragment is not a page.
+    const root = findOne(() => true, document.children, false)
+    if (!root) throw new TypeError('宜家商品页面缺少 HTML 根元素')
+    const start = findOne(() => true, root.children, false)
+    const body = start?.name === 'head' ? nextElementSibling(start) : start
+    const match =
+      body?.name === 'body' && clean(textContent(body), 10000).match(/(?:^|\s)(\d{1,6})\s*件商品/)
     if (match) total = Number(match[1])
   }
   return { title, items, links, ...(total !== undefined ? { total } : {}) }

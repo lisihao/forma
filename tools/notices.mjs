@@ -1,6 +1,18 @@
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 const parts = [
-  'Forma · third-party notices\n\nThe resources served by the demo are local. See docs/assets.md and docs/places for artist credits and model provenance.',
+  `Forma · third-party notices
+
+See docs/assets.md and docs/places for bundled artist credits and model provenance.
+
+NVIDIA SimReady Assets (CC BY 4.0)
+Source: https://huggingface.co/datasets/nvidia/simready-assets
+License: https://creativecommons.org/licenses/by/4.0/
+
+Forma includes only a compact directory index with derived categories and bilingual
+search labels. No NVIDIA SimReady USD models, textures or converted geometry are
+bundled in the repository or player. Online previews load metadata and a thumbnail
+on request. The CLI downloads one selected package into the user's local cache.
+Documentation screenshots show the attributed previews in the Forma interface.`,
 ]
 for (const key of ['@fontsource-variable/geist', 'lucide', 'three', 'zod', 'meshoptimizer']) {
   const root = 'node_modules/' + key
@@ -10,7 +22,7 @@ for (const key of ['@fontsource-variable/geist', 'lucide', 'three', 'zod', 'mesh
     await readFile(root + (key === 'meshoptimizer' ? '/LICENSE.md' : '/LICENSE'), 'utf8'),
   )
 }
-// linkedom/worker ships its parser and selector dependencies as one module.
+// Follow the furniture parser's runtime dependencies, including nested versions.
 const packages = JSON.parse(await readFile('package-lock.json', 'utf8')).packages
 const seen = new Set()
 async function notices(path) {
@@ -30,7 +42,7 @@ async function notices(path) {
     await notices((scope ? scope + '/' : '') + 'node_modules/' + key)
   }
 }
-await notices('node_modules/linkedom')
+for (const name of ['css-select', 'domutils', 'htmlparser2']) await notices('node_modules/' + name)
 parts.push(
   'GNM Body 4.0 · Copyright 2026 Google LLC · Apache-2.0\n' +
     'https://github.com/google/GNM · https://huggingface.co/google/gnm-v4\n' +
@@ -39,7 +51,17 @@ parts.push(
 )
 // The hand-curated asset provenance and bundled Basis notices follow the
 // generated dependency list. Updating package licences must preserve them.
-parts.push(await readFile('tools/asset-notices.txt', 'utf8'))
+let assets = await readFile('tools/asset-notices.txt', 'utf8')
+for (const [marker, path] of [
+  ['{{pixivLicense}}', 'node_modules/@pixiv/three-vrm/LICENSE'],
+  ['{{matsynthLicense}}', 'third_party/matsynth/LICENSE-MPL-2.0'],
+  ['{{sparkLicense}}', 'node_modules/@sparkjsdev/spark/LICENSE'],
+]) {
+  if (!assets.includes(marker)) throw Error('Missing asset notice for ' + path)
+  const license = await readFile(path, 'utf8')
+  assets = assets.replace(marker, () => license.trimEnd())
+}
+parts.push(assets)
 await writeFile(
   'public/NOTICES.txt',
   parts

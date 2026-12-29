@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseHTML } from 'linkedom'
+import { domFixture } from './dom-fixture'
 import { setupEntry } from '../src/entry/setup'
 import { entrySetup } from '../plugins/entry'
 import { copySetup } from '../plugins/forge-sculta/setup'
 import { forgeModels, validSettings } from '../plugins/forge-sculta/proposal'
 
-test('the homepage uses only its assembled setup contribution and can omit it', () => {
-  const { document } = parseHTML(
+test('the homepage uses only its assembled setup contribution and can omit it', (t) => {
+  const root = domFixture(
+    t,
     '<button id="agent-setup"></button><textarea id="setup-prompt"></textarea>',
   )
-  const root = document as unknown as Document
   const button = root.querySelector('button')!
   assert.equal(entrySetup, copySetup)
   setupEntry(root, null)
