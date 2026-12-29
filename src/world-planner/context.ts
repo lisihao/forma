@@ -4,6 +4,7 @@ import type { WorldIR } from '../world-ir/ir'
 import { queryWorld, type AffordanceRegistry } from '../world-query'
 import { analyze } from './language'
 import { findAssets, type AssetCandidate } from './inventory'
+import { computeDefinition } from '../world-capabilities/registry'
 
 export const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength
 export type PlanningContext = Awaited<ReturnType<typeof buildContext>>
@@ -77,11 +78,18 @@ export async function buildContext(
   })
   const capabilities = definitions.map((d) => {
     const { $schema: _dialect, ...params } = z.toJSONSchema(d.params, { io: 'input' })
+    const compute = computeDefinition(d)
     return {
       id: d.id,
       title: d.title,
       reach: d.reach,
       params,
+      ...(compute && {
+        verbs: compute.verbs,
+        applicability: compute.applicability,
+        io: compute.io,
+        allowedEffects: compute.allowedEffects,
+      }),
       ...(d.attachTo && { attachTo: d.attachTo.filter((id) => ids.has(id)) }),
       ...(d.controls && { controls: d.controls }),
     }

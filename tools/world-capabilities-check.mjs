@@ -7,10 +7,23 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
+import { tsImport } from 'tsx/esm/api'
 import { instrumentGL, instrumentLifetime, measureQuiet, waitForHabitat } from './habitat-gpu-check.mjs'
 import { servePages } from './pages-static.mjs'
 
-const ci = process.argv.includes('--ci')
+const ci = process.argv.includes('--ci') || process.env.FORMA_CI_SWIFTSHADER === '1'
+const { buildThirdPackage } = await tsImport(
+  '../tests/world-capabilities-fixture.test.ts',
+  import.meta.url,
+)
+const frozen = await readFile('dist/forma-habitat-runtime.html')
+const thirdPackage = buildThirdPackage()
+const thirdId = thirdPackage.definition.id
+assert.ok(!frozen.includes(thirdId) && !frozen.includes(thirdPackage.artifact.wasmBase64))
+thirdPackage.source = {
+  language: 'ts-encoder',
+  files: [{ path: 'notes.ts', content: 'private-source-sentinel' }],
+}
 const htmlOutput = resolve(
   ci ? 'test-results/world-capabilities-html' : 'deliverables/Habitat-P1-CapabilityCompute',
 )
@@ -27,7 +40,7 @@ const report = {
   started: new Date().toISOString(),
   headAtRun: git('rev-parse', 'HEAD'),
   changes: git('status', '--porcelain', '--', 'src', 'plugins', 'tools', 'tests'),
-  runtime: sha(await readFile('dist/forma-habitat-runtime.html')),
+  runtime: sha(frozen),
   node: process.version,
   platform: process.platform + '-' + process.arch,
   chrome: browser.version(),
@@ -42,8 +55,9 @@ const logs = new WeakMap()
 const zero = { calls: 0, input: 0, output: 0, unknown: 0 }
 const privateInput = [2, 4, 1, 0, 2, 1, 137, 0, 2, 1, 211]
 const privateSerialized = JSON.stringify(privateInput)
+const privateQuantity = 794635123
 const forbidden =
-  /private-room-sentinel|private-credential-sentinel|private-model-sentinel|"apiKey"|"sharedMemory"|"earned"/
+  /private-source-sentinel|794635123|1589270246|private-room-sentinel|private-credential-sentinel|private-model-sentinel|"apiKey"|"sharedMemory"|"earned"|"wardrobe"|"capabilityState"/
 
 async function open(name, url, mobile = false) {
   const offline = url.startsWith('file:')
@@ -193,6 +207,7 @@ async function state(p) {
     const gl = document.querySelector('#scene').getContext('webgl2')
     return {
       home,
+      widgetIds: spec.widgets.map((w) => w.id),
       room: spec.widgets.find((w) => w.id === 'home_console').config.entities,
       config: spec.widgets.find((w) => w.id === 'home_console').config,
       privateState: spec.capabilityState,
@@ -245,6 +260,107 @@ const row = (id) => '#capabilities-panel [data-capability="' + id + '"]'
 async function install(p, id) {
   await press(p, row(id) + ' [data-op=install]')
   await p.locator(row(id) + ' [data-op=remove]').waitFor({ state: 'visible' })
+}
+async function plan(p, prompt, expected, id = 'scheduler-wasm', cost = 274) {
+  await press(p, '#intent-open')
+  const before = await state(p)
+  const workers = logs.get(p).workers.length
+  await p.fill('#intent-prompt', prompt)
+  await press(p, '#intent-plan')
+  await p.waitForFunction(
+    () => ['preview', 'failed'].includes(window.__habitat?.home?.intent?.phase),
+    null,
+    { polling: 100 },
+  )
+  const intent = (await state(p)).home.intent
+  assert.equal(intent.status, expected, JSON.stringify(intent))
+  assert.deepEqual((await state(p)).config.capabilities, before.config.capabilities)
+  let summary
+  if (expected === 'ok') {
+    const entry = before.config.capabilities.items.find((item) => item.definition.id === id)
+    assert.deepEqual(
+      intent.steps.map((step) => [step.op, step.action, step.target]),
+      [['act', id, entry.binding.targetId]],
+    )
+    const result = p.locator('#intent-result [data-compute-status=ok]')
+    summary = await result.innerText()
+    assert.ok(summary.includes(entry.definition.io.metricLabel.zh + ' ' + cost), summary)
+    await press(p, '#intent-accept')
+    await p.waitForFunction(() => window.__habitat?.home?.intent?.phase === 'applied', null, {
+      polling: 100,
+    })
+    assert.equal(await result.innerText(), summary)
+  }
+  const after = await state(p)
+  const executions = logs.get(p).workers.length - workers
+  assert.equal(executions, expected === 'ok' ? 1 : 0)
+  assert.deepEqual(after.config.capabilities, before.config.capabilities)
+  assert.deepEqual(after.room, before.room)
+  assert.deepEqual(after.widgetIds, before.widgetIds)
+  assert.deepEqual(after.privateState, before.privateState)
+  assert.equal(after.revision, before.revision)
+  await press(p, '#intent-close')
+  return { prompt, status: expected, steps: intent.steps, summary, executions }
+}
+
+async function upload(p, pkg) {
+  await p.locator('#capability-file').setInputFiles({
+    name: 'capability.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(pkg)),
+  })
+  await p.waitForFunction(
+    () => {
+      const status = document.querySelector('#capability-verification')
+      return status && /失败|宿主复验通过/.test(status.textContent)
+    },
+    null,
+    { polling: 100 },
+  )
+  return p.innerText('#capability-verification')
+}
+
+async function importThird(p) {
+  const bad = structuredClone(thirdPackage)
+  bad.definition.digest = '0'.repeat(64)
+  bad.verification.digest = bad.definition.digest
+  assert.match(await upload(p, bad), /失败.*SHA-256/)
+  const forged = structuredClone(thirdPackage)
+  Object.assign(forged.verification.cases[1], {
+    expectedStatus: 'infeasible',
+    actualStatus: 'infeasible',
+  })
+  assert.match(await upload(p, forged), /失败.*算例/)
+  assert.ok(!(await state(p)).config.capabilities.items.some((item) => item.definition.id === thirdId))
+  const prior = logs.get(p).workers.length
+  assert.match(await upload(p, thirdPackage), /宿主复验通过/)
+  assert.deepEqual(
+    await p.locator('#capability-target option').evaluateAll((opts) => opts.map((o) => o.value)),
+    ['desk_cup'],
+  )
+  await p.locator('#capability-target').selectOption('desk_cup')
+  await p.locator('#capability-install').scrollIntoViewIfNeeded()
+  await shot(p, 'verified-package')
+  await press(p, '#capability-install')
+  await p.locator(row(thirdId) + ' [data-op=remove]').waitFor({ state: 'visible' })
+  const installed = (await state(p)).config.capabilities.items.find(
+    (item) => item.definition.id === thirdId,
+  )
+  const verifiedWorkers = logs.get(p).workers.length - prior
+  assert.equal(verifiedWorkers, 2, 'one successful case and one counterexample run before adoption')
+  assert.equal(installed.definition.digest, thirdPackage.definition.digest)
+  assert.equal(installed.binding.targetId, 'desk_cup')
+  assert.equal(installed.artifact.wasmBase64, thirdPackage.artifact.wasmBase64)
+  assert.equal(installed.source, undefined)
+  assert.ok(installed.verification.measuredLimits.maxElapsedMs > 0)
+  return {
+    badDigestRejected: true,
+    forgedCounterexampleRejected: true,
+    verifiedWorkers,
+    measuredLimits: installed.verification.measuredLimits,
+    id: thirdId,
+    target: installed.binding.targetId,
+  }
 }
 async function run(p, id, sample, expected, cost, data) {
   const target = p.locator(row(id))
@@ -299,19 +415,24 @@ async function shot(p, name) {
 async function targets(p, name) {
   const root = p.locator('#capabilities-panel')
   const controls = p.locator(
-    '#capabilities-open, #world-query-close, #capabilities-panel :is(button, select, textarea)',
+    '#capabilities-open, #world-query-close, #capabilities-panel :is(button, select, textarea, input)',
   )
   const rows = []
   for (const control of await controls.all()) {
     if (!(await control.isVisible())) continue
-    await control.scrollIntoViewIfNeeded()
     const item = await control.evaluate((el) => {
+      // A partially clipped control can still have an intersection ratio close
+      // to one. Scroll to its centre before checking the full rect and hit point.
+      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
       const r = el.getBoundingClientRect()
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
       return {
         name: el.id || el.getAttribute('aria-label') || el.textContent.slice(0, 40),
         width: r.width,
         height: r.height,
+        top: r.top,
+        bottom: r.bottom,
+        hit: hit?.tagName,
         visible:
           el.contains(hit) &&
           r.left >= 0 &&
@@ -333,7 +454,7 @@ async function targets(p, name) {
   assert.ok(await root.evaluate((el) => el.scrollWidth <= el.clientWidth))
   report.checks[name] = { ...frame, rows }
 }
-function publicConfig(snapshot) {
+function publicConfig(snapshot, expectedIds) {
   const spec = snapshot.app.project.plan.habitat
   const archive = spec.widgets.find((w) => w.id === 'home_console').config
   const source = snapshot.worldIR.objects.find((o) => o.id === 'home_console').config
@@ -343,9 +464,13 @@ function publicConfig(snapshot) {
   assert.ok(!text.includes(privateSerialized), 'private input leaked into the public archive')
   assert.ok(!Object.hasOwn(spec, 'capabilityState'))
   assert.doesNotMatch(text, /"instanceState"|"inputVersion"|"lastResult"/)
+  if (!expectedIds.length) {
+    assert.equal(archive.capabilities, undefined)
+    return archive
+  }
   assert.equal(archive.capabilities.version, 1)
   const ids = archive.capabilities.items.map((item) => item.definition.id).sort()
-  assert.deepEqual(ids, ['scheduler-wasm', 'shelf-fit-wasm'])
+  assert.deepEqual(ids, [...expectedIds].sort())
   return archive
 }
 async function blueprint(p) {
@@ -362,7 +487,7 @@ async function blueprint(p) {
   report.checks.blueprint = { editor: true, clipboard: true, download: true }
   await press(p, '#close')
 }
-async function download(p, name) {
+async function download(p, name, expectedIds) {
   await press(p, '#export')
   const [file] = await Promise.all([p.waitForEvent('download'), press(p, '#share-download')])
   const path = join(dir, name + '.html')
@@ -372,8 +497,11 @@ async function download(p, name) {
   const match = html.match(/id="portable">([^<]+)</)
   assert.ok(match, 'portable snapshot exists')
   const snapshot = JSON.parse(match[1])
-  const config = publicConfig(snapshot)
-  assert.doesNotMatch(html, /private-room-sentinel|private-credential-sentinel|private-model-sentinel/)
+  const config = publicConfig(snapshot, expectedIds)
+  assert.doesNotMatch(
+    html,
+    /private-source-sentinel|private-room-sentinel|private-credential-sentinel|private-model-sentinel/,
+  )
   assert.ok(!html.includes(privateSerialized))
   // Apply the same tracked-file and portable binary inventory as the existing
   // AI Forge CI check. Keep the original audit findings visible on failure.
@@ -381,11 +509,29 @@ async function download(p, name) {
   if (audit.error) throw audit.error
   if (!audit.stdout) throw Error(audit.stderr || 'Missing binary inventory')
   const inventory = JSON.parse(audit.stdout)
-  assert.equal(audit.status, 0, JSON.stringify(inventory.findings))
-  assert.equal(inventory.ok, true)
+  if (expectedIds.includes(thirdId)) {
+    const known = inventory.compressed.filter(
+      (entry) => entry.kind === 'wasm' && entry.sha256 === thirdPackage.definition.digest,
+    )
+    assert.ok(known.length, 'audit must identify the imported binary')
+    const allowed = new Set(known.map((entry) => entry.where))
+    assert.ok(inventory.findings.length, 'unregistered external Wasm remains an audit finding')
+    assert.ok(
+      inventory.findings.every(
+        (finding) => allowed.has(finding.where) && finding.reason === 'Unrecognized wasm payload',
+      ),
+      JSON.stringify(inventory.findings),
+    )
+    assert.notEqual(audit.status, 0)
+  } else {
+    assert.equal(audit.status, 0, JSON.stringify(inventory.findings))
+    assert.equal(inventory.ok, true)
+  }
   assert.equal(inventory.html.sha256, sha(bytes))
   report.files[name] = {
-    audited: true,
+    auditPassed: inventory.ok,
+    auditFindings: inventory.findings,
+    externalPackageDigest: expectedIds.includes(thirdId) ? thirdPackage.definition.digest : null,
     bytes: bytes.length,
     sha256: sha(bytes),
     worldIRBytes: Buffer.byteLength(JSON.stringify(snapshot.worldIR)),
@@ -398,6 +544,7 @@ async function main() {
   const baseline = await switchTo(p, 'personal-study')
   await switchTo(p, 'co-built-home')
   assert.equal(Object.keys(baseline).length, 10)
+  await download(p, 'Capability-Default', [])
   let s = await query(p, 'desk_book', 'open_book')
   assert.equal(s.room.open, true)
   s = await query(p, 'desk_book', 'attach')
@@ -417,6 +564,7 @@ async function main() {
   assert.equal((await state(p)).home.proposal, undefined)
   logs.get(p).actions = true
   await p.context().setOffline(true)
+  report.checks.uninstalledIntent = await plan(p, '用这本书帮我排程', 'missing_capability')
   await panel(p)
   await install(p, 'scheduler-wasm')
   await install(p, 'shelf-fit-wasm')
@@ -451,10 +599,50 @@ async function main() {
   assert.ok(!JSON.stringify(queryResults).includes(privateSerialized))
   report.checks.publicQuery = { count: queryResults.length, privateInputPresent: false }
   await press(p, '#world-query-close')
+  report.checks.installedIntent = []
+  for (const prompt of ['用这本书帮我排程', '用这本书调度', 'schedule with this book'])
+    report.checks.installedIntent.push(await plan(p, prompt, 'ok'))
   logs.get(p).actions = false
   await p.context().setOffline(false)
   await blueprint(p)
-  const first = await download(p, 'Capability-Home')
+  await download(p, 'Capability-Builtin', ['scheduler-wasm', 'shelf-fit-wasm'])
+  logs.get(p).actions = true
+  await p.context().setOffline(true)
+  await panel(p)
+  report.checks.thirdImport = await importThird(p)
+  assert.deepEqual((await state(p)).room, living)
+  report.checks.thirdSample = await run(p, thirdId, 'three', 'ok', 6)
+  report.checks.thirdReject = await run(p, thirdId, 'local', 'invalid_input', undefined, [-1])
+  report.checks.thirdNewInput = await run(p, thirdId, 'local', 'ok', 14, [7])
+  report.checks.coexistingScheduler = await run(p, 'scheduler-wasm', 'local', 'ok', 274, privateInput)
+  report.checks.coexistingShelf = await run(p, 'shelf-fit-wasm', 'open', 'ok', 10)
+  await press(p, '#world-query-close')
+  report.checks.thirdIntent = await plan(p, '把茶杯的数量加倍', 'ok', thirdId, 14)
+  await panel(p)
+  await press(p, row(thirdId) + ' [data-op=remove]')
+  assert.deepEqual(
+    (await state(p)).config.capabilities.items.map((item) => item.definition.id).sort(),
+    ['scheduler-wasm', 'shelf-fit-wasm'],
+  )
+  report.checks.survivingScheduler = await run(p, 'scheduler-wasm', 'local', 'ok', 274, privateInput)
+  report.checks.survivingShelf = await run(p, 'shelf-fit-wasm', 'open', 'ok', 10)
+  await press(p, '#capabilities-undo')
+  await p.locator(row(thirdId) + ' [data-op=remove]').waitFor({ state: 'visible' })
+  await press(p, '#capabilities-redo')
+  assert.ok(!(await state(p)).config.capabilities.items.some((item) => item.definition.id === thirdId))
+  await press(p, '#capabilities-undo')
+  await p.locator(row(thirdId) + ' [data-op=remove]').waitFor({ state: 'visible' })
+  report.checks.thirdRemoveHistory = { otherCapabilitiesSurvived: true, undo: true, redo: true }
+  report.checks.privateThird = await run(p, thirdId, 'local', 'ok', privateQuantity * 2, [
+    privateQuantity,
+  ])
+  await shot(p, 'three-installed')
+  report.quiet.three = await quiet(p)
+  await press(p, '#world-query-close')
+  await blueprint(p)
+  logs.get(p).actions = false
+  await p.context().setOffline(false)
+  const first = await download(p, 'Capability-Home', ['scheduler-wasm', 'shelf-fit-wasm', thirdId])
   const released = await switchTo(p, 'personal-study')
   assert.deepEqual(released, baseline, 'all ten WebGL handle categories return to baseline')
   report.checks.lifetime = { baseline, released, categories: Object.keys(baseline).length }
@@ -474,7 +662,20 @@ async function main() {
   await panel(recipient)
   await targets(recipient, 'mobileTouch')
   report.checks.recipient6 = await run(recipient, 'scheduler-wasm', '6', 'ok', 7)
+  const beforeThird = logs.get(recipient).workers.length
+  report.checks.recipientThird = await run(recipient, thirdId, 'local', 'ok', 22, [11])
+  assert.equal(
+    logs.get(recipient).workers.length - beforeThird,
+    3,
+    'cold recipient re-verifies two cases',
+  )
+  await recipient.locator(row(thirdId) + ' output').scrollIntoViewIfNeeded()
   await shot(recipient, 'capabilities-mobile')
+  await run(recipient, thirdId, 'local', 'ok', privateQuantity * 2, [privateQuantity])
+  assert.equal(logs.get(recipient).workers.length - beforeThird, 4, 'next input runs just once')
+  assert.match(await upload(recipient, thirdPackage), /宿主复验通过/)
+  await targets(recipient, 'mobileImportTouch')
+  await press(recipient, '#capability-import-cancel')
   report.checks.recipientLocal = await run(
     recipient,
     'scheduler-wasm',
@@ -521,7 +722,11 @@ async function main() {
   await press(recipient, '[data-time="dusk"]')
   assert.equal((await state(recipient)).config.time, 'dusk')
   logs.get(recipient).actions = false
-  const second = await download(recipient, 'Capability-Remix')
+  const second = await download(recipient, 'Capability-Remix', [
+    'scheduler-wasm',
+    'shelf-fit-wasm',
+    thirdId,
+  ])
   assert.notEqual(report.files['Capability-Home'].sha256, report.files['Capability-Remix'].sha256)
   await recipient.context().close()
 
@@ -535,7 +740,10 @@ async function main() {
   await panel(reopened)
   report.checks.reopenedScheduler = await run(reopened, 'scheduler-wasm', '8', 'ok', 5)
   report.checks.reopenedShelf = await run(reopened, 'shelf-fit-wasm', 'open', 'ok', 10)
+  report.checks.reopenedThird = await run(reopened, thirdId, 'local', 'ok', 26, [13])
+  report.quiet.remix = await quiet(reopened)
   await reopened.context().close()
+  assert.equal(sha(await readFile('dist/forma-habitat-runtime.html')), report.runtime)
   assert.deepEqual(report.errors, [])
   assert.deepEqual(site.errors, [])
   for (const log of Object.values(report.pages)) {
@@ -550,7 +758,7 @@ try {
   report.finished = new Date().toISOString()
   await writeFile(join(dir, 'verified.json'), JSON.stringify(report, null, 2) + '\n')
   await mkdir(htmlOutput, { recursive: true })
-  for (const name of ['Capability-Home.html', 'Capability-Remix.html'])
+  for (const name of ['Capability-Builtin.html', 'Capability-Home.html', 'Capability-Remix.html'])
     await cp(join(dir, name), join(htmlOutput, name))
   console.log('Verified', dir, htmlOutput, report.files, report.quiet, report.pages)
 } catch (error) {

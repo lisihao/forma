@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import test from 'node:test'
 import { z } from 'zod'
 import world from '../examples/habitat/co-built-home.world.json'
+import { homeConfig } from '../plugins/world-co-built-home/config'
 import { simready } from '../src/assets-hub/simready'
 import { AssetHub } from '../src/assets-hub/store'
 import { readHabitat } from '../src/composer/habitat'
@@ -15,10 +16,99 @@ import { parseWorldIR } from '../src/world-ir/ir'
 import { buildContext, jsonBytes } from '../src/world-planner/context'
 import { planIntent, type PlannerOptions } from '../src/world-planner/planner'
 import { parsePlan } from '../src/world-planner/schema'
+import { analyze } from '../src/world-planner/language'
+import { installCapability, runCapability } from '../src/world-capabilities/runtime'
+import { projectCapabilities } from '../src/world-capabilities/registry'
+import { bindingFor, definition } from '../src/world-capabilities/schema'
 import { publicHub } from '../tools/world-compiler'
 import { syntheticGlb } from './simready-fixture'
 
 const source = parseWorldIR(world)
+
+test('longer registered phrases suppress native verbs contained inside them', async () => {
+  const { view } = await room()
+  const registry = roomRegistry(view())
+  registry.register({
+    id: 'calculate_special',
+    title: '特别计算',
+    verbs: ['打开特别计算'],
+    params: z.strictObject({}),
+    reach: false,
+    effect: () => ({ changes: [] }),
+  })
+  const [focus] = analyze('用书打开特别计算', registry)
+  assert.ok(focus.verbs.includes('calculate_special'))
+  assert.ok(!focus.verbs.includes('open_book'))
+})
+
+test('package discovery preserves long declared verbs outside the synchronous registry limit', async () => {
+  const { view } = await room()
+  const registry = roomRegistry(view())
+  const phrase = '打开' + '任务'.repeat(25)
+  const def = { ...definition('scheduler-wasm'), id: 'test-long-verb', verbs: [phrase] }
+  const binding = bindingFor(def, 'desk_book', 1)
+  projectCapabilities(registry, {
+    version: 1,
+    targets: [{ id: 'desk_book', generation: 1, present: true }],
+    items: [{ definition: def, binding }],
+  })
+  assert.deepEqual(registry.get(def.id)?.verbs, [def.title.en])
+  const [focus] = analyze('用书' + phrase, registry)
+  assert.ok(focus.verbs.includes(def.id))
+  assert.ok(!focus.verbs.includes('open_book'))
+  assert.ok(analyze('use book with Job scheduler', registry)[0].verbs.includes(def.id))
+})
+
+test('installed compute is discovered in place and previewed locally without exposing its input', async () => {
+  const { session, view, snapshot, plan, preview } = await room()
+  const missing = await plan('用这本书帮我排程')
+  assert.equal(missing.status, 'missing_capability')
+  installCapability(session, 'scheduler-wasm')
+  const secret = [2, 4, 1, 0, 2, 1, 137, 0, 2, 1, 211]
+  assert.equal(
+    (await runCapability(session, 'scheduler-wasm', { dataset: 'local', rows: secret })).status,
+    'ok',
+  )
+  const before = session.save()
+  const entities = snapshot().entities.length
+  const context = await buildContext(roomRegistry(view()), '用这本书帮我排程', source, publicHub)
+  assert.doesNotMatch(
+    JSON.stringify(context.slice),
+    /137|211|capabilityState|wasmBase64|sharedMemory|apiKey/,
+  )
+  for (const request of ['用这本书帮我排程', 'schedule with this book', '用这本书调度']) {
+    const review = await preview(request)
+    assert.deepEqual(
+      review.steps.map((s) => s.op),
+      ['act'],
+    )
+    assert.equal(review.steps[0].target, 'desk_book')
+    assert.deepEqual(
+      review.computations.map(({ status, cost }) => ({ status, cost })),
+      [{ status: 'ok', cost: 274 }],
+    )
+    assert.doesNotMatch(JSON.stringify(review.plan), /137|211/)
+    assert.deepEqual(session.save(), before)
+    const accepted = review.accept()
+    assert.equal(accepted.inverse, undefined)
+    assert.equal(review.telemetry.calls, 0)
+    assert.deepEqual(session.save(), before)
+    assert.equal(snapshot().entities.length, entities)
+    assert.equal(homeConfig(view().spec)?.capabilities?.items.length, 1)
+  }
+  const cancelled = await preview('用这本书帮我排程')
+  assert.equal(cancelled.cancel(), true)
+  assert.throws(() => cancelled.accept(), /过期/)
+  assert.deepEqual(session.save(), before)
+  const stale = await preview('用这本书帮我排程')
+  assert.ok(plugins.disable('compute-wasm-local'))
+  try {
+    assert.throws(() => stale.accept(), /场景或能力已变化/)
+    assert.deepEqual(session.save(), before)
+  } finally {
+    assert.ok(plugins.enable('compute-wasm-local'))
+  }
+})
 async function room(hub = publicHub) {
   const { session } = openHabitat((await assembleAssets(source, hub)).spec)
   const view = () => readHabitat(session.current)

@@ -11,8 +11,22 @@ export function writeArchive(spec: HabitatSpec, archive: CapabilityArchive) {
   console.config = homeSchema.parse(config)
 }
 
+const fixedTargets = new Set([
+  'desk_book',
+  'desk_cup',
+  'desk_lamp',
+  'reading_chair',
+  'study_desk',
+  'window_shelf',
+  'home_console',
+  'window_hook',
+  'corner_plant',
+  'turntable_player',
+])
 function identity(spec: HabitatSpec, id: string) {
-  if (id === 'desk_book' || id === 'window_shelf') return id
+  // The hook is permanent. Its changeable occupant is a separate query entity.
+  if (id === 'window_keepsake') return spec.widgets?.find((w) => w.id === 'window_hook')?.asset
+  if (fixedTargets.has(id)) return id
   return spec.widgets?.find((w) => w.id === id)?.asset
 }
 
@@ -65,8 +79,10 @@ export function trackTargetInstances(spec: HabitatSpec) {
     const next = homeConfig(spec)?.capabilities
     if (!next) return
     for (const row of next.targets) {
-      const prior = tracked.get(row.id)
-      const replacement = spec.widgets?.find((w) => w.id === row.id)
+      if (fixedTargets.has(row.id)) continue
+      const widgetId = row.id === 'window_keepsake' ? 'window_hook' : row.id
+      const prior = tracked.get(widgetId)
+      const replacement = spec.widgets?.find((w) => w.id === widgetId)
       if (prior && replacement && prior !== replacement) row.generation++
     }
     writeArchive(spec, next)

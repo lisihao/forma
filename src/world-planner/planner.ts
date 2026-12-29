@@ -102,6 +102,7 @@ export async function planIntent(
       plan: structuredClone(plan),
       trigger: structuredClone(event?.trigger),
       steps: structuredClone(draft.steps),
+      computations: structuredClone(draft.computations),
       telemetry,
       before: readback(draft.before, draft.affected),
       readback: readback(draft.after, draft.affected),
@@ -110,7 +111,12 @@ export async function planIntent(
       accept() {
         unlisten()
         const result = commitExecution(session, turn, draft)
-        return { ...result, telemetry, steps: structuredClone(draft.steps) }
+        return {
+          ...result,
+          telemetry,
+          steps: structuredClone(draft.steps),
+          computations: structuredClone(draft.computations),
+        }
       },
       cancel() {
         unlisten()
