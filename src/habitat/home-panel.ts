@@ -35,6 +35,7 @@ import { queryWorld } from '../world-query'
 import { roomRegistry } from './home-room'
 import { skillActivity } from '../world-skills'
 import { intentPanel } from './intent-panel'
+import { hideSeekPanel } from './hide-seek-panel'
 import { mountFerry } from './ferry'
 import { loadMemories, saveWorld, storeMemories } from './home-save'
 import {
@@ -176,6 +177,15 @@ export function homePanel(ctx: Context) {
     configure,
     takeOver,
     () => !!visit.routine?.running,
+  )
+  const hideSeek = hideSeekPanel(
+    ctx,
+    () => look('全景'),
+    () => {
+      takeOver()
+      query.close(false)
+      intent.close(false)
+    },
   )
   // Drawer actions that obscure the pause button also yield to the user.
   const lifetime = new AbortController()
@@ -582,6 +592,7 @@ export function homePanel(ctx: Context) {
       routineButton.hidden = true
       query.render(undefined, false)
       intent.render(undefined, false)
+      hideSeek.render(undefined, false)
       if (active) {
         visit.routine?.dispose()
         if (cue) ctx.stage()?.cue(null)
@@ -645,6 +656,7 @@ export function homePanel(ctx: Context) {
     play.disabled = !ready || visit.current.place !== 'home'
     query.render(view, !play.disabled)
     intent.render(view, !play.disabled && !!ctx.source())
+    hideSeek.render(view, !play.disabled)
     play.replaceChildren(
       icon(Gamepad2),
       el('span', config.cartridges.length === 1 ? chosen.title : '选择卡带'),
@@ -700,7 +712,8 @@ export function homePanel(ctx: Context) {
   return {
     render,
     launch,
-    player: () => intent.opened() || query.player(),
+    pickKeepsake: () => hideSeek.pickKeepsake(),
+    player: () => hideSeek.opened() || intent.opened() || query.player(),
     get composing() {
       return !!draft && active === ctx.current()
     },
@@ -742,6 +755,7 @@ export function homePanel(ctx: Context) {
         query: selection,
         intent: intent.diagnostics(),
         intentBill: intent.bill(),
+        hideSeek: hideSeek.diagnostics(),
         skills: { items: scene.config.skills?.items ?? [], ...skillActivity(ctx.current()) },
         receipt: lastReceipt,
         proposal: draft?.phase,
@@ -753,6 +767,7 @@ export function homePanel(ctx: Context) {
       routineButton.remove()
       query.dispose()
       intent.dispose()
+      hideSeek.dispose()
       release()
       if (draft && draft.phase !== 'editing') active?.cancel()
       settings = undefined

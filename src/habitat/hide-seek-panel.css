@@ -1,0 +1,127 @@
+/* Hide-and-seek panel for the single installed window_keepsake. Kept compact and >= 44px on touch. */
+#hide-seek-panel {
+  position: absolute;
+  top: 76px;
+  left: var(--pad);
+  width: min(352px, calc(100% - var(--pad) * 2));
+  max-height: calc(100% - 96px);
+  overflow: auto;
+  z-index: 6;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 12px 32px rgba(24, 30, 32, 0.14);
+}
+#hide-seek-panel[hidden] {
+  display: none;
+}
+#hide-seek-panel .hs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#hide-seek-panel h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+#hide-seek-panel textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: var(--small);
+  resize: vertical;
+}
+#hide-seek-panel .hs-chips,
+#hide-seek-panel .hs-moves,
+#hide-seek-panel .hs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#hide-seek-panel button,
+#hide-seek-panel select {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 10px;
+  font-size: var(--small);
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+}
+#hide-seek-close {
+  border-color: transparent;
+  background: transparent;
+}
+#hide-seek-panel button:disabled,
+#hide-seek-panel select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#hide-seek-panel button.primary,
+#hide-seek-panel button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--light);
+  border-color: var(--ink);
+}
+#hide-seek-panel .hs-note {
+  margin: 0;
+  font-size: var(--small);
+  line-height: 1.45;
+  color: var(--muted);
+}
+#hide-seek-panel .hs-status {
+  margin: 0;
+  font-size: var(--small);
+  line-height: 1.5;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+}
+#hide-seek-panel .hs-status[data-tone='infeasible'] {
+  border-color: #b45309;
+  color: #7c2d12;
+}
+#hide-seek-panel .hs-status[data-tone='found'] {
+  border-color: #15803d;
+  color: #14532d;
+}
+#hide-seek-panel .hs-relax {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#hide-seek-panel .hs-relax button {
+  border-color: #b45309;
+  background: #fffbeb;
+  color: #7c2d12;
+  font-weight: 600;
+}
+@container room (max-width: 720px) {
+  #hide-seek-panel {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 64%;
+    padding: 12px;
+  }
+  #home-hide {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

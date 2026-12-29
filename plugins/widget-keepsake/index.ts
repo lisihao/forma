@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { objectRule } from '../../src/composer/behavior'
 import type { FormaPlugin } from '../../src/plugins/types'
 import { homeConfig } from '../world-co-built-home/config'
+import { keepsakeSlots } from '../../src/world-query/home-registry'
 import manifest from './plugin.json'
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
@@ -252,14 +253,16 @@ const plugin: FormaPlugin = {
               signature = next
               ctx.geometryChanged?.()
             }
-            const anchor =
-              ctx.id === 'window_hook' && config.anchor === 'loop'
-                ? homeConfig(view.spec)?.anchors.window_hook
-                : undefined
+            const home = ctx.id === 'window_hook' ? homeConfig(view.spec) : undefined
+            const spot = home?.entities?.keepsakeSpot
+            const slot = spot ? keepsakeSlots[spot] : undefined
+            const anchor = !slot && config.anchor === 'loop' ? home?.anchors.window_hook : undefined
             const [x, z] = config.position ?? [0, 0]
-            const position = anchor
-              ? new THREE.Vector3(anchor[0], anchor[1] - 0.665, anchor[2])
-              : new THREE.Vector3(ctx.desk.x + x, ctx.desk.top, ctx.desk.z + z)
+            const position = slot
+              ? new THREE.Vector3(slot.anchor[0], slot.anchor[1] - 0.025, slot.anchor[2])
+              : anchor
+                ? new THREE.Vector3(anchor[0], anchor[1] - 0.665, anchor[2])
+                : new THREE.Vector3(ctx.desk.x + x, ctx.desk.top, ctx.desk.z + z)
             if (!drawing.group.position.equals(position)) {
               drawing.group.position.copy(position)
               ctx.geometryChanged?.()
@@ -270,6 +273,11 @@ const plugin: FormaPlugin = {
             drawing.light.intensity = glow * 0.3
             drawing.haloMaterial.uniforms.strength.value = glow * 0.38
           },
+          pick(ray) {
+            if (disposed || !drawing) return
+            const hits = ray.intersectObject(drawing.group, true)
+            if (hits.some((h) => h.object.name !== 'keepsake-halo')) return 'find'
+          },
           diagnostics() {
             const loop = drawing?.group.getObjectByName('keepsake-loop')
             loop?.updateWorldMatrix(true, false)
@@ -279,6 +287,7 @@ const plugin: FormaPlugin = {
               glow: currentGlow,
               lightIntensity: drawing?.light.intensity ?? 0,
               topAttach: loop?.getWorldPosition(new THREE.Vector3()).toArray(),
+              position: drawing?.group.position.toArray(),
             }
           },
           dispose,

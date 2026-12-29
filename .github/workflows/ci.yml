@@ -118,6 +118,9 @@ jobs:
       - name: Verify reusable R10 spatial queries
         run: node tools/world-spatial-check.mjs
 
+      - name: Play hide-and-seek with the window lantern and verify offline replay
+        run: node tools/star-lantern-hide-check.mjs --ci
+
       - name: Verify local capability dev service, bounded repairs and privacy boundary
         run: node tools/capability-dev-check.mjs
 

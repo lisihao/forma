@@ -8,6 +8,16 @@ import { entityId, type Point, type SceneEntity, type WorldSnapshot } from './sc
 
 const surfaces = z.enum(['study_desk', 'window_shelf'])
 const portable = z.enum(['desk_book', 'desk_cup'])
+export const keepsakeSpotIds = [
+  'desk_book_slot',
+  'desk_cup_slot',
+  'desk_middle',
+  'desk_front',
+  'desk_right',
+  'shelf_right',
+] as const
+export type KeepsakeSpotId = (typeof keepsakeSpotIds)[number]
+const keepsakeSpotSchema = z.enum(keepsakeSpotIds)
 const binding = z.strictObject({
   target: entityId,
   capability: entityId.refine((id) => id !== 'lamp_remote'),
@@ -43,6 +53,8 @@ export const homeEntityStateSchema = z
       .max(32)
       .refine((rows) => new Set(rows.map((r) => r.target + '/' + r.capability)).size === rows.length)
       .optional(),
+    keepsakeSpot: keepsakeSpotSchema.optional(),
+    lastKeepsakeSpot: keepsakeSpotSchema.optional(),
   })
   .refine((s) => s.bookOn === 'study_desk' || s.cupOn === 'study_desk', '窗边矮柜只有一个空位')
 export type HomeEntityState = z.infer<typeof homeEntityStateSchema>
@@ -72,6 +84,14 @@ const deskSlots: Record<string, Point> = {
   desk_cup: [desk.x + 0.46, desk.top, desk.z + 0.01],
 }
 const shelfSlot: Point = [5.93, 0.89, 0.55]
+export const keepsakeSlots: Record<KeepsakeSpotId, { supportId: 'study_desk' | 'window_shelf'; anchor: Point }> = {
+  desk_book_slot: { supportId: 'study_desk', anchor: deskSlots.desk_book },
+  desk_cup_slot: { supportId: 'study_desk', anchor: deskSlots.desk_cup },
+  desk_middle: { supportId: 'study_desk', anchor: [desk.x - 0.1, desk.top, desk.z - 0.07] },
+  desk_front: { supportId: 'study_desk', anchor: [desk.x + 0.38, desk.top, desk.z + 0.43] },
+  desk_right: { supportId: 'study_desk', anchor: [desk.x + 1, desk.top, desk.z + 0.48] },
+  shelf_right: { supportId: 'window_shelf', anchor: shelfSlot },
+}
 export function homeSlot(id: string, on: string): Point {
   return [...(on === 'window_shelf' ? shelfSlot : deskSlots[id])]
 }
@@ -250,7 +270,7 @@ export function createHomeRegistry(
       ['窗边', 'anchor'],
       config.anchors.window_hook,
       [0.1, 0.1, 0.1],
-      { occupied: !!keepsake },
+      { occupied: !!keepsake && !s.keepsakeSpot },
     ),
     entity(
       'corner_plant',
@@ -283,6 +303,7 @@ export function createHomeRegistry(
   ]
   if (keepsake) {
     const [x, y, z] = config.anchors.window_hook
+    const hidden = s.keepsakeSpot ? keepsakeSlots[s.keepsakeSpot] : undefined
     entities.push({
       ...entity(
         'window_keepsake',
@@ -291,10 +312,10 @@ export function createHomeRegistry(
         'Window keepsake',
         [['纪念物', '挂灯'], ['pendant']],
         ['窗边', 'light'],
-        [x, y - 0.25, z],
+        hidden ? [hidden.anchor[0], hidden.anchor[1] + 0.25, hidden.anchor[2]] : [x, y - 0.25, z],
         [0.3, 0.5, 0.3],
-        { glowing: keepsake.glowing },
-        [{ kind: 'hangingAt', targetId: 'window_hook' }],
+        hidden ? { glowing: keepsake.glowing, hidden: true } : { glowing: keepsake.glowing },
+        [hidden ? on(hidden.supportId) : { kind: 'hangingAt', targetId: 'window_hook' }],
       ),
       instanceOf: keepsake.asset,
     })
@@ -356,6 +377,7 @@ export function homeEntityState(
   { actor, entities }: WorldSnapshot,
   revision: number,
   bindings?: HomeEntityState['bindings'],
+  previous?: Pick<HomeEntityState, 'keepsakeSpot' | 'lastKeepsakeSpot'>,
 ): HomeEntityState {
   const get = (id: string) => entities.find((e) => e.id === id)!
   return homeEntityStateSchema.parse({
@@ -368,6 +390,8 @@ export function homeEntityState(
     at: actor.at,
     remotes: entities.filter((e) => e.capabilities.includes('lamp_remote')).map((e) => e.id),
     ...(bindings?.length && { bindings }),
+    ...(previous?.keepsakeSpot && { keepsakeSpot: previous.keepsakeSpot }),
+    ...(previous?.lastKeepsakeSpot && { lastKeepsakeSpot: previous.lastKeepsakeSpot }),
   })
 }
 

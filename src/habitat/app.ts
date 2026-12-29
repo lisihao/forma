@@ -246,6 +246,7 @@ function widgetAction(id: string, action: string, pane?: number) {
       }
     }
     if (pane === undefined && id === 'home_console' && action === 'play') return home.launch()
+    if (pane === undefined && id === 'window_hook' && action === 'find') return home.pickKeepsake()
     if (pane === undefined) parts.remember(id)
     if (action.startsWith('part/')) {
       if (pane !== undefined) return false
