@@ -1,6 +1,5 @@
 import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import {
@@ -215,20 +214,16 @@ test('shelf placement matches an independent enumeration including blocked and i
   assert.equal(run(instance, [1, 2, 0, 0]).status, -2)
 })
 
-test('embedded binaries match the checked-in one-page modules and SHA-256', () => {
-  for (const [name, binary, digest] of [
-    ['scheduler', schedulerBinary, schedulerDigest],
-    ['shelf-fit', shelfBinary, shelfDigest],
+test('deterministic generated modules match pinned SHA-256 and have isolated one-page memory', async () => {
+  for (const [binary, digest] of [
+    [schedulerBinary, schedulerDigest],
+    [shelfBinary, shelfDigest],
   ] as const) {
-    assert.deepEqual(
-      binary,
-      new Uint8Array(
-        readFileSync(
-          new URL('../plugins/compute-wasm-local/solvers/' + name + '.wasm', import.meta.url),
-        ),
-      ),
-    )
     assert.equal(createHash('sha256').update(binary).digest('hex'), digest)
+    const instance = await solver(binary)
+    assert.equal(instance.memory.buffer.byteLength, 65536)
+    assert.ok(!(instance.memory.buffer instanceof SharedArrayBuffer))
+    assert.throws(() => instance.memory.grow(1), RangeError)
   }
   execFileSync(process.execPath, ['plugins/compute-wasm-local/solvers/build.mjs'])
 })

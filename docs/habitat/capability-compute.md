@@ -27,7 +27,7 @@
 
 | 部分 | 保存内容 | 公开分享 |
 | --- | --- | --- |
-| `definition` | 固定 ID、版本、SHA-256、输入输出、运行方式、适用条件、预算和样例 | 仅允许与受审查版本完全匹配的定义。播放器内嵌对应程序 |
+| `definition` | 固定 ID、版本、SHA-256、输入输出、运行方式、适用条件、预算和样例 | 仅允许与受审查版本完全匹配的定义。播放器内嵌对应的确定性编码器和算法源码 |
 | `binding` | 绑定 ID、能力、目标 ID 和世代、数据源、触发条件、允许效果、展示锚点 | 保留绑定和目标的当前世代。目标不存在或已换代时暂停 |
 | `instanceState` | 已确认的样例或本地整数行、输入版本、最近确认的状态和成本摘要 | 剥离。接收者从自己的初始参数开始 |
 | `evidence` | 测试版本、制品摘要、无解反例、宿主版本、内存和输出记录 | 剥离。接收者计算时按本机受审查的制品核对 |
@@ -48,10 +48,10 @@
 
 | 制品 | 字节 | SHA-256 |
 | --- | ---: | --- |
-| [scheduler.wasm](../../plugins/compute-wasm-local/solvers/scheduler.wasm) | 764 | `d2abbcbb587c031f878e343dcd7882cca9b177a3cd2b6a5aaa291fe4388dcdf4` |
-| [shelf-fit.wasm](../../plugins/compute-wasm-local/solvers/shelf-fit.wasm) | 732 | `1b651b15cada7ac7cf8252fa3c26f93ca5fa7215d94ea0c0025193ef54487b17` |
+| `scheduler.wasm` | 980 | `08351f3292044c35a66c00470f5946522d08a70e650b2473ccdaee86aaeb44d4` |
+| `shelf-fit.wasm` | 921 | `29f2af313ccc2056c1fa151114669c311d8f103739a34add9768d8eee6932c5b` |
 
-[构建校验](../../plugins/compute-wasm-local/solvers/build.mjs)默认比较入库二进制、内嵌字节、导出和内存限制，CI 无需 Rust wasm32 target。要复核源码重建，令环境变量 `ASC` 指向 AssemblyScript 0.28.21 的 `bin/asc.js`，再加 `--rebuild`。两个制品均已重建并逐字节比对。
+[构建校验](../../plugins/compute-wasm-local/solvers/build.mjs)从[结构化指令](../../plugins/compute-wasm-local/solvers/programs.ts)组装两个独立的 wasm32 文件，校验固定摘要、导入导出和内存上限。构建输出在 `test-results/world-capabilities-solvers/`。Node 和离线播放器使用相同的[无依赖编码器](../../plugins/compute-wasm-local/solvers/encoder.ts)。仓库和播放器均以可审阅源码分发，CI 不需要 Rust wasm32 target 或外部编译器。浏览器检查另对每次编译的真实字节取 SHA-256，与存档核对，并用原有 AI Forge 审计检查两次导出。
 
 ## 验收记录
 
@@ -64,9 +64,9 @@
 | 求解对照 | 固定种子 41017，256 个不同排程向量与独立穷举一致，55 个可行、201 个无解。书架覆盖 1–7 格的全部预留掩码与多种书本数 |
 | 超时与扩展 | Node 运行真实死循环 Wasm，350 ms 预算触发终止，期间原生翻书仍成功。冻结公开计算端口后，用测试内第三个 Wasm 将 21 加倍为 42 |
 | 浏览器 | 观察到 Worker 内真实编译和实例化。断网计算、两次 `file://` 重开均为 0 HTTP、0 模型调用、0 token。站点首载和取导出模板单列 |
-| 静止与释放 | 站点 1,115.8 ms、离线 1,119.1 ms，均为 0 rAF、0 GL 绘制、0 新帧。切回个人书房后 10/10 类 WebGL 句柄回到基线 |
+| 静止与释放 | 站点 1,103 ms、离线 1,104 ms，均为 0 rAF、0 GL 绘制、0 新帧。切回个人书房后 10/10 类 WebGL 句柄回到基线 |
 | 触控 | 390×844 样例态 10 个、本地输入态 11 个可见控件，最小 44×44 CSS px，中心点命中、横向溢出 0 |
-| 两代下载 | 白天的 `Capability-Home.html` 为 14,943,322 B，暮色的 `Capability-Remix.html` 为 14,942,924 B。World IR 分别为 3,373 B、3,374 B，其中公开能力字段均为 1,770 B |
+| 两代下载 | 白天的 `Capability-Home.html` 为 14,945,010 B，暮色的 `Capability-Remix.html` 为 14,944,612 B。World IR 分别为 3,373 B、3,374 B，其中公开能力字段均为 1,770 B |
 
 接收者先算 6 卡，再换本地数据，撤销、重做、卸载书架后重算排程，再恢复书架。合书再翻开触发一次本地重算，切到暮色后二次导出。新的断网浏览器保留暮色和两个绑定，可以分别重算。第三个程序是仓库内独立测试夹具，未做外部人员盲题、真实手机、付费推理或现场代码生成。重新打开只恢复已提交状态，撤销栈限当前会话。
 
@@ -74,8 +74,10 @@
 npm run check
 npm run build
 for manifest in plugins/*/plugin.json; do node tools/habitat.mjs check-plugin "${manifest%/*}"; done
+node plugins/compute-wasm-local/solvers/build.mjs
 node --import tsx --test tests/world-capabilities*.test.ts
 node tools/world-capabilities-check.mjs
+npm run test:habitat:ai-forge -- --ci
 node tools/world-companion-check.mjs
 node tools/world-skills-check.mjs
 node tools/mobile-probe-check.mjs

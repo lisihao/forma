@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { schedulerDigest, shelfDigest } from '../../plugins/compute-wasm-local/solvers'
+import {
+  schedulerBinary,
+  schedulerDigest,
+  shelfBinary,
+  shelfDigest,
+} from '../../plugins/compute-wasm-local/solvers'
 import type { ComputeBudget } from './contract'
 
 export const capabilityIds = ['scheduler-wasm', 'shelf-fit-wasm'] as const
@@ -54,7 +59,11 @@ export function evidence(id: CapabilityId) {
     digest: definition(id).digest,
     counterexample: schedule ? '1 GPU: infeasible' : '9 blocked slots: infeasible',
     hostVersion: 'forma.habitat/1 + compute/1',
-    measuredLimits: { wasmBytes: schedule ? 764 : 732, memoryBytes: 65536, sampleOutputBytes: 56 },
+    measuredLimits: {
+      wasmBytes: (schedule ? schedulerBinary : shelfBinary).byteLength,
+      memoryBytes: 65536,
+      sampleOutputBytes: 56,
+    },
   }
 }
 

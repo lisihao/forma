@@ -1,7 +1,7 @@
 /** Exercise the shipped compute adapter and portable home in real Chrome.
  * No model endpoint is used. The disconnected profiles are touch emulation. */
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -133,7 +133,9 @@ async function open(name, url, mobile = false) {
           const originalInstantiate = WebAssembly.instantiate;
           WebAssembly.compile = async function(bytes) {
             const module = await originalCompile.call(WebAssembly, bytes);
-            probe.postMessage({phase:'compiled', exports:WebAssembly.Module.exports(module), imports:WebAssembly.Module.imports(module)});
+            const sha = await crypto.subtle.digest('SHA-256', bytes);
+            const digest = Array.from(new Uint8Array(sha), b => b.toString(16).padStart(2,'0')).join('');
+            probe.postMessage({phase:'compiled', bytes:bytes.byteLength, digest});
             return module;
           };
           WebAssembly.instantiate = async function(module, imports) {
@@ -271,13 +273,18 @@ async function run(p, id, sample, expected, cost, data) {
     { polling: 100 },
   )
   const evidence = await p.evaluate((count) => window.capabilityWasmObservations.slice(count), previous)
-  assert.ok(evidence.some((x) => x.phase === 'compiled'))
+  const compiled = evidence.find((x) => x.phase === 'compiled')
+  assert.ok(compiled)
   const instance = evidence.find((x) => x.phase === 'instantiated')
   assert.deepEqual(instance.imports, [])
   assert.ok(instance.exports.some((item) => item.name === 'run' && item.kind === 'function'))
   assert.ok(instance.exports.some((item) => item.name === 'memory' && item.kind === 'memory'))
-  await state(p)
-  return { status: expected, cost: cost ?? null, worker: instance }
+  const { config, privateState } = await state(p)
+  const entry = config.capabilities.items.find((item) => item.definition.id === id)
+  const local = privateState.items.find((item) => item.bindingId === entry.binding.id)
+  assert.equal(compiled.digest, entry.definition.digest)
+  assert.equal(compiled.bytes, local.evidence.measuredLimits.wasmBytes)
+  return { status: expected, cost: cost ?? null, compiled, worker: instance }
 }
 async function quiet(p) {
   const result = await measureQuiet(p)
@@ -368,7 +375,17 @@ async function download(p, name) {
   const config = publicConfig(snapshot)
   assert.doesNotMatch(html, /private-room-sentinel|private-credential-sentinel|private-model-sentinel/)
   assert.ok(!html.includes(privateSerialized))
+  // Apply the same tracked-file and portable binary inventory as the existing
+  // AI Forge CI check. Keep the original audit findings visible on failure.
+  const audit = spawnSync(process.execPath, ['tools/ai-forge-audit.mjs', path], { encoding: 'utf8' })
+  if (audit.error) throw audit.error
+  if (!audit.stdout) throw Error(audit.stderr || 'Missing binary inventory')
+  const inventory = JSON.parse(audit.stdout)
+  assert.equal(audit.status, 0, JSON.stringify(inventory.findings))
+  assert.equal(inventory.ok, true)
+  assert.equal(inventory.html.sha256, sha(bytes))
   report.files[name] = {
+    audited: true,
     bytes: bytes.length,
     sha256: sha(bytes),
     worldIRBytes: Buffer.byteLength(JSON.stringify(snapshot.worldIR)),
@@ -517,7 +534,7 @@ async function main() {
   logs.get(reopened).actions = true
   await panel(reopened)
   report.checks.reopenedScheduler = await run(reopened, 'scheduler-wasm', '8', 'ok', 5)
-  report.checks.reopenedShelf = await run(reopened, 'shelf-fit-wasm', 'open', 'ok')
+  report.checks.reopenedShelf = await run(reopened, 'shelf-fit-wasm', 'open', 'ok', 10)
   await reopened.context().close()
   assert.deepEqual(report.errors, [])
   assert.deepEqual(site.errors, [])
