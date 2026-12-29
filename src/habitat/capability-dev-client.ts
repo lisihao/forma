@@ -1,0 +1,131 @@
+import {
+  candidateSchema,
+  jobSnapshotSchema,
+  worldProjectionSchema,
+  type Candidate,
+  type JobSnapshot,
+  type WorldProjection,
+} from '../../tools/capability-dev/contract'
+
+export type CandidateAdoption =
+  'eligible' | 'stale_target' | 'already_installed' | 'cancelled' | 'expired' | 'unverified'
+
+/** Freshness and receipt checks only. The host must independently reverify the package in a Worker. */
+export function evaluateCandidateAdoption(
+  candidate: Candidate,
+  latestProjection: WorldProjection,
+): CandidateAdoption {
+  if (candidate.status === 'cancelled') return 'cancelled'
+  if (
+    candidate.status === 'expired' ||
+    Date.parse(latestProjection.capturedAt) >= Date.parse(candidate.expiresAt)
+  )
+    return 'expired'
+  const target = latestProjection.target
+  if (
+    candidate.worldId !== latestProjection.worldId ||
+    !target ||
+    target.id !== candidate.target.id ||
+    target.kind !== candidate.target.kind ||
+    target.generation !== candidate.target.generation ||
+    target.instanceOf !== candidate.target.instanceOf
+  )
+    return 'stale_target'
+  if (
+    latestProjection.installedCapabilities.some(
+      (item) =>
+        item.id === candidate.package.definition.id &&
+        item.digest === candidate.package.definition.digest,
+    )
+  )
+    return 'already_installed'
+  if (!candidate.package.verification.passed) return 'unverified'
+  return 'eligible'
+}
+
+const root = '/api/capability-dev/jobs'
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function path(id: string): string {
+  if (!uuid.test(id)) throw Error('invalid_job_id')
+  return `${root}/${id}`
+}
+
+/** The client owns local cancellation state, including in-flight candidate reads. */
+export function createCapabilityDevClient(fetcher: typeof fetch = fetch) {
+  const terminal = new Map<string, 'cancelled' | 'expired'>()
+  const expires = new Map<string, number>()
+  function state(id: string): 'cancelled' | 'expired' | undefined {
+    const existing = terminal.get(id)
+    if (existing) return existing
+    const expiry = expires.get(id)
+    if (expiry !== undefined && Date.now() >= expiry) {
+      terminal.set(id, 'expired')
+      return 'expired'
+    }
+    return undefined
+  }
+  function remember(snapshot: JobSnapshot): JobSnapshot {
+    expires.set(
+      snapshot.jobId,
+      Math.min(expires.get(snapshot.jobId) ?? Infinity, Date.parse(snapshot.expiresAt)),
+    )
+    if (snapshot.status === 'cancelled' || snapshot.status === 'expired')
+      terminal.set(snapshot.jobId, terminal.get(snapshot.jobId) ?? snapshot.status)
+    const current = state(snapshot.jobId)
+    return current ? { ...snapshot, status: current } : snapshot
+  }
+  async function request(url: string, options?: RequestInit): Promise<unknown> {
+    const response = await fetcher(url, { credentials: 'same-origin', ...options })
+    if (!response.ok) throw Error(`capability_dev_http_${response.status}`)
+    return response.json()
+  }
+  const json = (value: unknown): RequestInit => ({
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(value),
+  })
+  function assertLive(id: string) {
+    const current = state(id)
+    if (current) throw Error(`job_${current}`)
+  }
+  return {
+    async submit(projection: WorldProjection): Promise<JobSnapshot> {
+      const safe = worldProjectionSchema.parse(projection)
+      return remember(jobSnapshotSchema.parse(await request(root, json(safe))))
+    },
+    async get(id: string): Promise<JobSnapshot> {
+      const job = jobSnapshotSchema.parse(await request(path(id)))
+      if (job.jobId !== id) throw Error('job_id_mismatch')
+      return remember(job)
+    },
+    async cancel(id: string): Promise<JobSnapshot> {
+      const url = path(id)
+      terminal.set(id, state(id) ?? 'cancelled')
+      const job = jobSnapshotSchema.parse(await request(`${url}/cancel`, { method: 'POST' }))
+      if (job.jobId !== id) throw Error('job_id_mismatch')
+      return remember(job)
+    },
+    async candidate(id: string): Promise<Candidate> {
+      const url = path(id)
+      assertLive(id)
+      const raw = await request(`${url}/candidate`)
+      assertLive(id)
+      const value = await candidateSchema.parseAsync(raw)
+      if (value.jobId !== id) throw Error('job_id_mismatch')
+      expires.set(id, Math.min(expires.get(id) ?? Infinity, Date.parse(value.expiresAt)))
+      if (value.status === 'cancelled' || value.status === 'expired') terminal.set(id, value.status)
+      assertLive(id)
+      return value
+    },
+    /** Use this entry point for a previously fetched candidate after a local cancellation. */
+    evaluate(candidate: Candidate, projection: WorldProjection): CandidateAdoption {
+      const current = state(candidate.jobId)
+      if (current) return current
+      if (Date.now() >= Date.parse(candidate.expiresAt)) {
+        terminal.set(candidate.jobId, 'expired')
+        return 'expired'
+      }
+      return evaluateCandidateAdoption(candidate, projection)
+    },
+  }
+}
