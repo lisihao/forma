@@ -109,6 +109,12 @@ jobs:
       - name: Interrupt companion chores, return from the ferry and verify night reading offline
         run: node tools/world-companion-check.mjs --ci
 
+      - name: Assemble and verify bounded Wasm capability solvers from source
+        run: node plugins/compute-wasm-local/solvers/build.mjs
+
+      - name: Verify archived capabilities and offline browser Wasm compute
+        run: node tools/world-capabilities-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

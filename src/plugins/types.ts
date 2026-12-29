@@ -1,3 +1,4 @@
+import type { ComputeRequest, ComputeResult } from '../world-capabilities/contract'
 import type * as THREE from 'three'
 import type { ActorAppearance, ActorLook } from '../composer/appearance'
 import type { AffordanceRegistry } from '../world-query/executor'
@@ -337,6 +338,10 @@ export type AffordanceExtension = Extension & {
   install(registry: AffordanceRegistry): void
 }
 
+export type ComputeExtension = Extension & {
+  run(request: ComputeRequest, signal: AbortSignal): Promise<ComputeResult>
+}
+
 export type Extensions = {
   affordances: AffordanceExtension
   widgets: WidgetExtension
@@ -353,6 +358,8 @@ export type PluginHost = {
     register(extension: Extensions[P]): Disposable
   }
 } & {
+  /** Present in the runtime. computeRegistration also adapts standalone API v1 hosts. */
+  readonly compute?: { register(extension: ComputeExtension): Disposable }
   readonly widgets: { register<T>(extension: WidgetExtension<T>): Disposable }
   readonly importers: { register<T>(extension: ImporterExtension<T>): Disposable }
 }

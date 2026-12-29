@@ -10,6 +10,8 @@ import { plugins } from './runtime'
 import { builtinPhysics } from './builtin-physics'
 
 export { plugins }
+export { computeRegistration, PluginRuntime } from './runtime'
+export type { ComputeExtension } from './types'
 for (const plugin of [
   ...builtinWorlds,
   ...builtinLenses,

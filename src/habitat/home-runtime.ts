@@ -18,6 +18,7 @@ import {
   type InversePatch,
 } from '../world-query'
 import { adoptRoom } from '../world-skills/execution'
+import { markRoomAction } from '../world-capabilities/edges'
 import type { CompanionRoutine } from '../world-companion'
 import { projectRoom, roomRegistry } from './home-room'
 import { FERRY_GOAL, FERRY_ROUNDS } from './ferry-logic'
@@ -183,6 +184,7 @@ export function changeHome(session: StudioSession, change: { style: HomeStyle } 
   const console = spec.widgets!.find((w) => w.id === 'home_console')!
   console.config = homeSchema.parse({ ...config, ...change })
   const clockGroup = spec.widgets?.some((w) => w.id === 'window_hook') ? group : 'home/time'
+  if ('time' in change) markRoomAction(spec)
   const approval = previewHabitat(session, session.begin(), spec)
   if ('time' in change) adoptRoom(session, approval, clockGroup, undefined, 'environment')
   else session.adopt(approval)
@@ -354,13 +356,16 @@ export function retainHomeLook(previous: HabitatSpec, next: HabitatSpec): Habita
 export function shareHome(session: StudioSession, skin: string, source?: WorldIR) {
   if (session.status !== 'idle') throw Error('请先结束当前预览')
   const { spec } = readHabitat(session.current)
+  delete spec.capabilityState
   spec.character = publicHomeCharacter(spec.character)
   const ir = source && liveWorldIR(source, spec, skin)
   return saveHabitat(openHabitat(spec).session, skin, { worldIR: ir, stripBusiness: true })
 }
 
 function publishRoom(session: StudioSession, registry: AffordanceRegistry) {
-  editHabitat(session, (spec) => projectRoom({ ...readHabitat(session.current), spec }, registry))
+  editHabitat(session, (spec) =>
+    projectRoom({ ...readHabitat(session.current), spec }, registry, undefined, 'restore'),
+  )
   return roomRegistry(readHabitat(session.current)).snapshot()
 }
 
