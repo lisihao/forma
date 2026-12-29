@@ -233,17 +233,44 @@ async function frontDoor(p, mobile) {
 }
 async function play(p) {
   await p.goto(site.url)
+  // SwiftShader can block the first locator until after a short cue has
+  // finished. Observe the actual DOM publications from navigation onward.
+  await p.addInitScript(() => {
+    const events = (window.tourEvents = [])
+    new MutationObserver(() => {
+      const body = document.body
+      const { tour, cue } = body.dataset
+      if (!cue) return
+      const { width, height } = body.getBoundingClientRect()
+      events.push({
+        tour,
+        cue,
+        at: performance.now(),
+        visible: width > 0 && height > 0 && getComputedStyle(body).visibility === 'visible',
+      })
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-cue'] })
+  })
   await p.click('.more-links a[href$="#tour"]')
   await p.waitForSelector('body[data-tour=playing]')
-  const start = Date.now()
-  for (const cue of ['enter', 'proof', 'doors', 'mix', 'sprint', 'end'])
-    await p.waitForSelector('body[data-cue="' + cue + '"]', { timeout: 35000 })
-  await p.waitForSelector('body[data-tour=finished]')
-  const elapsedMs = Date.now() - start
-  assert.ok(elapsedMs >= 80000 && elapsedMs < 100000)
+  await p.waitForSelector('body[data-tour=finished], body[data-tour=interrupted]', { timeout: 100000 })
+  const events = await p.evaluate(() => window.tourEvents)
+  const required = ['table', 'enter', 'proof', 'doors', 'mix', 'sprint', 'end']
+  const cues = events.filter((event) => required.includes(event.cue))
+  assert.deepEqual(
+    cues.map((event) => event.cue),
+    required,
+    JSON.stringify(events),
+  )
+  assert.equal(events.at(-1).tour, 'finished')
+  for (const [i, event] of cues.entries()) {
+    assert.ok(event.visible, event.cue)
+    if (i) assert.ok(event.at - cues[i - 1].at < 35000, JSON.stringify(cues))
+  }
+  const elapsedMs = Math.round(cues.at(-1).at - cues[0].at)
+  assert.ok(elapsedMs >= 80000 && elapsedMs < 100000, JSON.stringify(cues))
   await p.click('#tour-exit')
   await p.waitForSelector('body[data-tour=idle]')
-  return { elapsedMs, complete: true }
+  return { elapsedMs, complete: true, cues }
 }
 async function save(p, path) {
   await p.waitForSelector('#estimate[data-bytes]', { state: 'attached' })
