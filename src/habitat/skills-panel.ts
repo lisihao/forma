@@ -7,6 +7,7 @@ import { button, el } from '../studio/controls'
 import type { BoundStep } from '../world-planner/executor'
 import type { AffordanceRegistry } from '../world-query'
 import {
+  actorNames,
   deleteSkill,
   invokeSkill,
   saveSkill,
@@ -33,7 +34,8 @@ export function triggerText(t: SkillTrigger, label: Label, timeGuard?: CompiledS
   if (t.type === 'skill_invoke') return guard + '手动运行'
   if (t.type === 'time_changed')
     return guard + (t.from ? '从' + timeNames[t.from] : '') + '进入' + timeNames[t.to] + '时'
-  return guard + condition(label(t.target), t.field, t.to) + '时'
+  const who = t.actor ? '由' + actorNames[t.actor] + '触发，' : ''
+  return guard + who + condition(label(t.target), t.field, t.to) + '时'
 }
 export function actionText(
   name: string,

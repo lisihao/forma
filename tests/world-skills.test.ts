@@ -177,6 +177,7 @@ test('strict public v1 grammar rejects coordinates, authority, duplicate IDs and
     { ...valid, trigger: { ...night, from: 'night' } },
     { ...valid, trigger: { ...book, field: 'lod' } },
     { ...valid, trigger: { ...book, field: 'appearance' } },
+    { ...valid, trigger: { ...book, actor: 'stranger' } },
     { ...valid, trigger: { ...book, to: { script: 'bad' } } },
     ...[
       { ...remote(false), params: { apiKey: 'private' } },
@@ -256,11 +257,16 @@ test('night reading requires the book opening edge, preserves the original cup a
   )
   const initial = snapshot()
   const draft = await preview('以后晚上我翻开书，就用这只杯子把灯点亮')
-  assert.deepEqual(draft.trigger, { ...book, timeGuard: 'night', executor: 'aiCompanion' })
+  assert.deepEqual(draft.trigger, {
+    ...book,
+    actor: 'userAvatar',
+    timeGuard: 'night',
+    executor: 'aiCompanion',
+  })
   assert.deepEqual(snapshot(), initial)
   draft.accept()
   const rule = config().skills!.items[0]
-  assert.deepEqual(rule.trigger, book)
+  assert.deepEqual(rule.trigger, { ...book, actor: 'userAvatar' })
   assert.equal(rule.timeGuard, 'night')
   assert.deepEqual(rule.steps, [action('desk_cup', 'approach'), remote(true)])
   assert.deepEqual(snapshot().entities.find((e) => e.id === 'desk_lamp')?.state.on, true)
@@ -561,21 +567,34 @@ test('rule authoring validates the contract now and checks changing precondition
 
 test('qualified clauses tolerate punctuation but an incomplete personal edge is never a clock action', async () => {
   const { preview, plan, session } = await setup()
-  for (const [text, timeGuard] of [
-    ['以后晚上，我翻开书，就用杯子把桌灯打开', 'night'],
-    ['以后傍晚我翻开书本时，就用茶杯把灯点亮。', 'dusk'],
-    ['白天当书本翻开时用茶杯打开桌灯', 'day'],
-    ['夜晚我翻开书就用这只杯子把灯点亮', 'night'],
-  ]) {
+  for (const [text, timeGuard, actor] of [
+    ['以后晚上，我翻开书，就用杯子把桌灯打开', 'night', 'userAvatar'],
+    ['以后傍晚我翻开书本时，就用茶杯把灯点亮。', 'dusk', 'userAvatar'],
+    ['白天当书本翻开时用茶杯打开桌灯', 'day', undefined],
+    ['以后晚上翻开书，就用这只杯子把灯点亮', 'night', undefined],
+    ['以后晚上伴侣翻开书，就用这只杯子把灯点亮', 'night', 'aiCompanion'],
+    ['夜晚我翻开书就用这只杯子把灯点亮', 'night', 'userAvatar'],
+  ] as const) {
     const draft = await preview(text)
-    assert.deepEqual(draft.trigger, { ...book, timeGuard, executor: 'aiCompanion' })
+    assert.deepEqual(draft.trigger, {
+      ...book,
+      ...(actor && { actor }),
+      timeGuard,
+      executor: 'aiCompanion',
+    })
+    assert.equal('actor' in draft.trigger!, actor !== undefined)
     assert.deepEqual(
       draft.steps.filter((s) => s.op === 'act').map((s) => s.action),
       ['approach', 'lamp_remote'],
     )
     draft.cancel()
   }
-  for (const text of ['以后晚上我翻开书', '晚上我翻开书，', '晚上我翻开矮柜，就开灯']) {
+  for (const text of [
+    '以后晚上我翻开书',
+    '以后晚上伴侣翻开书',
+    '晚上我翻开书，',
+    '晚上我翻开矮柜，就开灯',
+  ]) {
     const result = await plan(text)
     assert.notEqual(result.status, 'ok')
     assert.equal(session.status, 'idle')
@@ -614,4 +633,176 @@ test('manual time and entity guards are conjunctive, and neither refusal creates
   changeHome(session, { time: 'dusk' })
   assert.equal(invokeSkill(session, rule.id).status, 'ok')
   assert.equal(config().entities?.lampOn, false)
+})
+
+test('trigger actor is separate from executor; companion opening the book never fires user-authored "I open"', async () => {
+  // 1. User-specific night reading rule ("我翻开书"): companion opening book must NOT fire it.
+  {
+    const { session, config, activity, preview } = await setup()
+    changeHome(session, { time: 'night' })
+    runHomeAction(session, { target: 'desk_lamp', action: 'approach' })
+    runHomeAction(session, { target: 'desk_lamp', action: 'toggle_light', params: { on: false } })
+    const draft = await preview('以后晚上我翻开书，就用这只杯子把灯点亮')
+    assert.deepEqual(draft.trigger, {
+      ...book,
+      actor: 'userAvatar',
+      timeGuard: 'night',
+      executor: 'aiCompanion',
+    })
+    draft.accept()
+    saveSkill(
+      session,
+      {
+        steps: [
+          action('desk_book', 'approach'),
+          action('desk_book', 'open_book'),
+        ],
+      },
+      {
+        executor: 'aiCompanion',
+        trigger: { type: 'entity_state_changed', target: 'turntable_player', field: 'playing', to: true },
+      },
+    )
+    assert.equal(runHomeAction(session, { target: 'turntable_player', action: 'approach' }).status, 'ok')
+    assert.equal(
+      runHomeAction(session, {
+        target: 'turntable_player',
+        action: 'toggle_turntable',
+        params: { playing: true },
+      }).status,
+      'ok',
+    )
+    assert.equal(config().entities?.open, true)
+    assert.equal(config().entities?.lampOn, false)
+    assert.equal(activity().count, 1)
+    assert.equal(activity().traces[0].executor, 'aiCompanion')
+    assert.equal(activity().traces[0].status, 'ok')
+
+    // User closing and reopening the book at night DOES fire the rule once.
+    assert.equal(runHomeAction(session, { target: 'desk_book', action: 'approach' }).status, 'ok')
+    assert.equal(runHomeAction(session, { target: 'desk_book', action: 'close_book' }).status, 'ok')
+    assert.equal(activity().count, 1)
+    assert.equal(runHomeAction(session, { target: 'desk_book', action: 'open_book' }).status, 'ok')
+    assert.equal(config().entities?.lampOn, true)
+    assert.equal(activity().count, 2)
+    const fired = activity().traces.at(-1)!
+    assert.deepEqual(fired.trigger, { ...book, actor: 'userAvatar' })
+    assert.equal(fired.executor, 'aiCompanion')
+    assert.equal(fired.status, 'ok')
+  }
+
+  // 2. Subjectless rule (omitting "我") stays wildcard and matches companion-opened book.
+  {
+    const { session, config, activity, preview } = await setup()
+    changeHome(session, { time: 'night' })
+    runHomeAction(session, { target: 'desk_lamp', action: 'approach' })
+    runHomeAction(session, { target: 'desk_lamp', action: 'toggle_light', params: { on: false } })
+    const draft = await preview('以后晚上翻开书，就用这只杯子把灯点亮')
+    assert.equal('actor' in draft.trigger!, false)
+    draft.accept()
+    assert.equal('actor' in config().skills!.items[0].trigger, false)
+    saveSkill(
+      session,
+      {
+        steps: [
+          action('desk_book', 'approach'),
+          action('desk_book', 'open_book'),
+        ],
+      },
+      {
+        executor: 'aiCompanion',
+        trigger: { type: 'entity_state_changed', target: 'turntable_player', field: 'playing', to: true },
+      },
+    )
+    runHomeAction(session, { target: 'turntable_player', action: 'approach' })
+    runHomeAction(session, {
+      target: 'turntable_player',
+      action: 'toggle_turntable',
+      params: { playing: true },
+    })
+    assert.equal(config().entities?.open, true)
+    assert.equal(config().entities?.lampOn, true)
+    assert.equal(activity().count, 2)
+    assert.ok(activity().traces.every((t) => t.executor === 'aiCompanion' && t.status === 'ok'))
+  }
+
+  // 3. Explicit aiCompanion trigger (timed and untimed) ignores user edges and matches companion edges.
+  {
+    const { session, config, activity, preview } = await setup()
+    changeHome(session, { time: 'night' })
+    runHomeAction(session, { target: 'desk_lamp', action: 'approach' })
+    runHomeAction(session, { target: 'desk_lamp', action: 'toggle_light', params: { on: false } })
+    const timed = await preview('以后晚上伴侣翻开书，就用这只杯子把灯点亮')
+    assert.deepEqual(timed.trigger, {
+      ...book,
+      actor: 'aiCompanion',
+      timeGuard: 'night',
+      executor: 'aiCompanion',
+    })
+    timed.accept()
+    const untimedUser = await preview('当我翻开书时关掉桌灯')
+    assert.deepEqual(untimedUser.trigger, { ...book, actor: 'userAvatar' })
+    untimedUser.cancel()
+    const untimedCompanion = await preview('当伴侣翻开书时关掉桌灯')
+    assert.deepEqual(untimedCompanion.trigger, { ...book, actor: 'aiCompanion' })
+    untimedCompanion.accept()
+
+    // User opens book: neither aiCompanion rule fires.
+    runHomeAction(session, { target: 'desk_book', action: 'approach' })
+    runHomeAction(session, { target: 'desk_book', action: 'open_book' })
+    assert.equal(activity().count, 0)
+    assert.equal(config().entities?.lampOn, false)
+    runHomeAction(session, { target: 'desk_book', action: 'close_book' })
+
+    // Move user to the lamp so the user-executed untimedCompanion rule is in reach when it cascades.
+    runHomeAction(session, { target: 'desk_lamp', action: 'approach' })
+
+    // Companion manually invokes a skill opening the book: both aiCompanion rules fire in order.
+    const companionOpen = saveSkill(
+      session,
+      { steps: [action('desk_book', 'approach'), action('desk_book', 'open_book')] },
+      { executor: 'aiCompanion' },
+    )
+    assert.equal(invokeSkill(session, companionOpen.id).status, 'ok')
+    assert.equal(activity().count, 3)
+    assert.ok(activity().traces.every((t) => t.status === 'ok'))
+    assert.deepEqual(
+      activity().traces.slice(1).map((t) => t.trigger),
+      [
+        { ...book, actor: 'aiCompanion' },
+        { ...book, actor: 'aiCompanion' },
+      ],
+    )
+    assert.equal(config().entities?.lampOn, false)
+  }
+
+  // 4. Environment-driven state change (night law lighting window keepsake) ignores userAvatar trigger.
+  {
+    const ir = structuredClone(source)
+    ir.objects.push({
+      kind: 'asset',
+      id: 'window_hook',
+      asset: 'asset://forma/star-lantern@1',
+      position: [0, 0],
+    })
+    ir.laws.push({ ...nightLaw })
+    const { session, view, snapshot, activity } = await setup(ir)
+    saveSkill(
+      session,
+      { steps: [action('desk_book', 'open_book')] },
+      {
+        trigger: {
+          type: 'entity_state_changed',
+          target: 'window_keepsake',
+          field: 'glowing',
+          to: true,
+          actor: 'userAvatar',
+        },
+      },
+    )
+    changeHome(session, { time: 'night' })
+    assert.equal(view().environment.lampGlow, 1)
+    assert.equal(activity().count, 0)
+    assert.equal(snapshot().entities.find((e) => e.id === 'desk_book')?.state.open, false)
+  }
 })

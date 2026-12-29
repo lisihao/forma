@@ -184,7 +184,7 @@ export function changeHome(session: StudioSession, change: { style: HomeStyle } 
   console.config = homeSchema.parse({ ...config, ...change })
   const clockGroup = spec.widgets?.some((w) => w.id === 'window_hook') ? group : 'home/time'
   const approval = previewHabitat(session, session.begin(), spec)
-  if ('time' in change) adoptRoom(session, approval, clockGroup)
+  if ('time' in change) adoptRoom(session, approval, clockGroup, undefined, 'environment')
   else session.adopt(approval)
 }
 

@@ -10,7 +10,9 @@ import {
   type Stance,
 } from '../habitat/home-room'
 import { executeAction, queryWorld, type Refusal, type WorldSnapshot } from '../world-query'
-import type { CompiledSkill, SkillTrigger } from './schema'
+import type { CompiledSkill, EventActor, SkillTrigger } from './schema'
+
+type EventOrigin = EventActor | 'environment'
 
 type Binding = { target: string; action: string; on?: string }
 export type SkillTrace = {
@@ -68,10 +70,12 @@ function matches(
   t: SkillTrigger,
   before: WorldSnapshot,
   after: WorldSnapshot,
+  causedBy: EventOrigin,
   from?: string,
   to?: string,
 ) {
   if (t.type === 'skill_invoke') return false
+  if (t.type === 'entity_state_changed' && t.actor && t.actor !== causedBy) return false
   const a = t.type === 'time_changed' ? from : stateOf(before, t.target, t.field)
   const b = t.type === 'time_changed' ? to : stateOf(after, t.target, t.field)
   return a !== undefined && a !== b && b === t.to && (t.from === undefined || t.from === a)
@@ -149,16 +153,23 @@ function settle(
   initial: HabitatView,
   host: { stance: Stance },
   manual?: CompiledSkill,
+  origin: EventOrigin = 'userAvatar',
 ) {
   const config = homeConfig(initial.spec)!
   const items = config.skills!.items
   const pending = new Map<string, CompiledSkill>()
-  const enqueue = (before: WorldSnapshot, after: WorldSnapshot, from?: string, to?: string) => {
+  const enqueue = (
+    before: WorldSnapshot,
+    after: WorldSnapshot,
+    causedBy: EventOrigin,
+    from?: string,
+    to?: string,
+  ) => {
     for (const skill of items)
       if (
         skill.enabled &&
         (!skill.timeGuard || skill.timeGuard === config.time) &&
-        matches(skill.trigger, before, after, from, to)
+        matches(skill.trigger, before, after, causedBy, from, to)
       )
         pending.set(skill.id, skill)
   }
@@ -167,6 +178,7 @@ function settle(
     enqueue(
       roomRegistry(previous).snapshot(),
       roomRegistry(initial).snapshot(),
+      origin,
       homeConfig(previous.spec)!.time,
       config.time,
     )
@@ -178,7 +190,7 @@ function settle(
     const result = run(view, skill, receipt, host)
     if (result) {
       view = result.draft
-      enqueue(result.before, result.after)
+      enqueue(result.before, result.after, skill.executor ?? 'userAvatar')
     }
   }
   return { traces, spec: view !== initial ? view.spec : undefined }
@@ -186,7 +198,13 @@ function settle(
 
 /** One approval covers the originating edit and all derived effects. Undo, redo,
  * import, preview cancellation and edits to the rule library never dispatch. */
-export function adoptRoom(session: StudioSession, approval: Approval, group?: string, host?: Stance) {
+export function adoptRoom(
+  session: StudioSession,
+  approval: Approval,
+  group?: string,
+  host?: Stance,
+  origin: EventOrigin = 'userAvatar',
+) {
   let review = approval
   try {
     const current = readHabitat(session.current)
@@ -199,7 +217,7 @@ export function adoptRoom(session: StudioSession, approval: Approval, group?: st
       return []
     }
     if (session.approval !== review) throw Error('房间预览已过期')
-    const { traces, spec } = settle(current, readHabitat(session.shown), draft)
+    const { traces, spec } = settle(current, readHabitat(session.shown), draft, undefined, origin)
     if (spec) review = session.amend(review, habitatProject(spec))
     session.adopt(review, false, traces.length ? undefined : group)
     frame.stance = draft.stance

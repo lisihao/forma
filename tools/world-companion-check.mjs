@@ -39,7 +39,13 @@ const browser = await chromium.launch({
 report.chrome = browser.version()
 const logs = new WeakMap()
 const zero = { calls: 0, input: 0, output: 0, unknown: 0 }
-const bookEdge = { type: 'entity_state_changed', target: 'desk_book', field: 'open', to: true }
+const bookEdge = {
+  type: 'entity_state_changed',
+  target: 'desk_book',
+  field: 'open',
+  to: true,
+  actor: 'userAvatar',
+}
 const privateFields =
   /private-room-sentinel|private-credential-sentinel|private-model-sentinel|sharedMemory|pausedGoal|routineMemory|"earned"|"apiKey"|"wardrobe"|"outfit"/
 async function open(name, url, mobile = false) {
@@ -500,11 +506,11 @@ async function teach(p) {
   const preview = await settled(p)
   assert.equal(preview.revision, dark.revision)
   assert.deepEqual(preview.room, dark.room)
-  assert.match(await p.innerText('#intent-result'), /夜晚.*书本翻开时/)
+  assert.match(await p.innerText('#intent-result'), /夜晚.*由我触发.*书本翻开时/)
   await shot(p, 'night-plan')
   await press(p, '#intent-accept')
   await p.locator('#skills-panel').waitFor({ state: 'visible' })
-  assert.match(await p.innerText('#skills-panel'), /夜晚.*书本翻开时/)
+  assert.match(await p.innerText('#skills-panel'), /夜晚.*由我触发.*书本翻开时/)
   await press(p, '#intent-close')
   const saved = await settled(p)
   assert.equal(saved.revision, preview.revision + 1)
@@ -679,7 +685,7 @@ async function recipient(file, expected) {
   await targets(p, 'intentTouch', '#intent-panel')
   await press(p, '#skills-open')
   await p.locator('#skills-panel').waitFor({ state: 'visible' })
-  assert.match(await p.innerText('#skill-trace'), /夜晚.*书本翻开时.*窗边矮柜.*茶杯/s)
+  assert.match(await p.innerText('#skill-trace'), /夜晚.*由我触发.*书本翻开时.*窗边矮柜.*茶杯/s)
   await targets(p, 'skillsTouch', '#intent-panel')
   await shot(p, 'mobile-trace')
   await press(p, '#intent-close')

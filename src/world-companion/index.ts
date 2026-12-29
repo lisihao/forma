@@ -215,7 +215,7 @@ export class CompanionRoutine {
       }
       projectRoom(view, registry, undefined, 'aiCompanion')
       const approval = previewHabitat(this.session, this.session.begin(), view.spec)
-      adoptRoom(this.session, approval, undefined, stance)
+      adoptRoom(this.session, approval, undefined, stance, 'aiCompanion')
       const after = inspect(
         companionRegistry(readHabitat(this.session.current), this.host.stance).snapshot(),
         state,

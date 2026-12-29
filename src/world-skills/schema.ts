@@ -26,12 +26,15 @@ const step = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('act'), target, action: entityId, params: values.optional() }),
 ])
 export const roomTime = z.enum(['day', 'dusk', 'night'])
+export const eventActor = z.enum(['userAvatar', 'aiCompanion'])
+export type EventActor = z.infer<typeof eventActor>
 const entityEdge = z.strictObject({
   type: z.literal('entity_state_changed'),
   target: entityId,
   field,
   from: scalar.optional(),
   to: scalar,
+  actor: eventActor.optional(),
 })
 export const triggerSchema = z
   .discriminatedUnion('type', [

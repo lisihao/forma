@@ -299,3 +299,50 @@ test('explicit companion rules use the last live stance, with no leaked movement
   assert.equal(facts().open, false)
   assert.deepEqual(user(), stance)
 })
+
+test('autonomous companion actions match aiCompanion triggers and never fire userAvatar triggers', async () => {
+  const { session, act, routine, jobs } = await setup()
+  act('desk_book', 'open_book')
+  const userRule = saveSkill(
+    session,
+    { steps: [{ op: 'act', target: 'desk_lamp', action: 'toggle_light', params: { on: false } }] },
+    {
+      trigger: {
+        type: 'entity_state_changed',
+        target: 'desk_book',
+        field: 'open',
+        to: false,
+        actor: 'userAvatar',
+      },
+    },
+  )
+  const companionRule = saveSkill(
+    session,
+    { steps: [{ op: 'act', target: 'desk_lamp', action: 'toggle_light', params: { on: false } }] },
+    {
+      trigger: {
+        type: 'entity_state_changed',
+        target: 'desk_book',
+        field: 'open',
+        to: false,
+        actor: 'aiCompanion',
+      },
+    },
+  )
+  routine.start()
+  jobs[0].run()
+  jobs[1].run()
+  assert.equal(skillActivity(session).count, 1)
+  assert.equal(skillActivity(session).traces[0].id, companionRule.id)
+  assert.notEqual(skillActivity(session).traces[0].id, userRule.id)
+
+  // Reset lamp and book, then let the user close the book: only userRule fires.
+  act('desk_lamp', 'approach')
+  act('desk_lamp', 'toggle_light', { on: true })
+  act('desk_book', 'approach')
+  act('desk_book', 'open_book')
+  const beforeUserClose = skillActivity(session).count
+  act('desk_book', 'close_book')
+  assert.equal(skillActivity(session).count, beforeUserClose + 1)
+  assert.equal(skillActivity(session).traces[0].id, userRule.id)
+})
