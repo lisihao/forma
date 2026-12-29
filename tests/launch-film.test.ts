@@ -12,23 +12,24 @@ const { plan, ease, sample, sha, viewport } = await import(asset('record.mjs').h
 const { timeline, summarize } = await import(asset('assemble.mjs').href)
 const { validateTracks, readTake } = await import(asset('wireframe-split.mjs').href)
 
-test('launch film covers four interactive worlds with one additional Inspector pass', () => {
+test('launch film covers five acts in 90 seconds with one additional Inspector pass', () => {
   const p = plan(source())
   assert.deepEqual(
     p.acts.map((a: { world: string }) => a.world),
-    ['golden-meadow', 'project-island', 'living-mechanics', 'co-built-home'],
+    ['golden-meadow', 'project-island', 'living-mechanics', 'co-built-home', 'co-built-home'],
   )
   assert.deepEqual([p.seconds, p.fps, p.frames, p.captures], [90, 60, 5400, 5760])
   assert.deepEqual(
     timeline(p).map(({ start, end }: { start: number; end: number }) => [start, end]),
     [
-      [0, 17],
-      [17, 36],
-      [36, 52],
-      [52, 90],
+      [0, 12],
+      [12, 26],
+      [26, 37],
+      [37, 66],
+      [66, 90],
     ],
   )
-  assert.deepEqual(p.reserved, ['act-q4e'])
+  assert.deepEqual(p.reserved, [])
   assert.equal(p.acts[3].shots[0].split, 'wireframe')
 })
 
@@ -70,6 +71,11 @@ test('shotlist rejects ambiguous ids, unsafe paths, invalid lenses and unreachab
       ],
     },
     { cues: [{ at: 1, click: '#x', press: 'Escape' }] },
+    { cues: [{ at: 1, visible: '#x', value: '' }] },
+    { cues: [{ at: 1, visible: '', value: 'text' }] },
+    { cues: [{ at: 1, visible: '#x', value: 'text', click: '#x' }] },
+    { cues: [{ at: 1, sameObject: 'desk_cup' }] },
+    { cues: [{ at: 1, sameObject: 'desk_cup', position: '../cup' }] },
     { cues: [{ at: 0, eval: 'throw()' }] },
     { split: 'clay' },
     { split: 'wireframe' },
@@ -117,9 +123,11 @@ test('easing clamps, is monotonic and joins scalar and camera keys without overs
   )
 })
 
-test('reserved Q4E cannot be filmed until supplied with a real shot and enabled', () => {
+test('reserved Q4E cannot be filmed until supplied with a shot and enabled', () => {
   const spec = source(),
     slot = spec.acts.at(-1)
+  Object.assign(slot, { status: 'reserved', enabled: false, shots: [] })
+  delete slot.world
   assert.equal(slot.status, 'reserved')
   assert.equal(slot.enabled, false)
   assert.throws(() => plan(spec, 'act-q4e'), /reserved/)
@@ -142,7 +150,70 @@ test('reserved Q4E cannot be filmed until supplied with a real shot and enabled'
   ]
   const added = plan(spec, 'act-q4e', 30)
   assert.equal(added.frames, 90)
-  assert.equal(timeline(plan(spec)).at(-1).end, 93)
+  assert.equal(timeline(plan(spec)).at(-1).end, 69)
+})
+
+test('Q4E schedule uses the real controls and checks the night-reading result', () => {
+  const act = plan(source(), 'act-q4e').acts[0]
+  assert.equal(act.world, 'co-built-home')
+  type Cue = Record<string, unknown>
+  type Shot = { id: string; proof: Record<string, unknown>; cues: Cue[] }
+  const shots: Shot[] = act.shots
+  const shot = (id: string) => {
+    const found = shots.find((s) => s.id === id)
+    assert.ok(found, 'missing shot ' + id)
+    return found
+  }
+  assert.ok(shots.every((s) => Object.keys(s.proof).length > 0))
+  const cues = shots.flatMap((s) => s.cues)
+  const index = (kind: string, target: string) => cues.findIndex((cue) => cue[kind] === target)
+  const ordered = [
+    index('fill', '#morph-eyeShape'),
+    index('click', '#garment-cropped-jacket'),
+    index('click', '#routine-control'),
+    index('click', '#routine-control[data-command="pause"]'),
+    index('sameObject', 'desk_cup'),
+    index('click', '#wq-move_to_surface'),
+    index('click', '#wq-toggle_light'),
+    index('fill', '#intent-prompt'),
+    index('click', '#intent-plan'),
+    index('click', '#intent-accept'),
+    index('click', '[data-time=night]'),
+    index('click', '#wq-open_book'),
+    index('visible', '#skill-trace p'),
+  ]
+  assert.ok(ordered.every((n, i) => n >= 0 && (i === 0 || n > ordered[i - 1])))
+  assert.equal(
+    cues.find((cue) => cue.fill === '#intent-prompt')?.value,
+    '以后晚上我翻开书，就用这只杯子把灯点亮',
+  )
+  assert.equal(shot('coat').proof['stage.guide.garments.outerwear'], 'long-coat')
+  assert.equal(shot('jacket').proof['spec.character.appearance.garments.outerwear'], 'cropped-jacket')
+  assert.equal(shot('routine').proof['home.control'], 'autonomous')
+  assert.equal(shot('takeover').proof['home.routine.phase'], 'paused')
+  assert.equal(shot('takeover').proof['home.routine.pausedGoal'], 'store_cup')
+  assert.equal(shot('cup').proof['spec.widgets.0.config.entities.cupOn'], 'window_shelf')
+  assert.equal(shot('cup').proof['stage.outdoor.practical'], 0)
+  assert.equal(shot('teach').proof['home.intent.telemetry.source'], 'offline_rule')
+  assert.equal(shot('teach').proof['home.intent.telemetry.calls'], 0)
+  assert.equal(shot('teach').proof['home.skills.items.0.trigger.actor'], 'userAvatar')
+  assert.equal(shot('teach').proof['home.skills.items.0.executor'], 'aiCompanion')
+  assert.ok(
+    shot('teach').cues.some(
+      (cue) => cue.visible === '#intent-result h3' && cue.value === '夜晚，由我触发，书本翻开时',
+    ),
+  )
+  assert.equal(shot('night').proof['home.skills.count'], 0)
+  assert.equal(shot('night').proof['stage.outdoor.practical'], 0)
+  assert.equal(shot('reading').proof['home.skills.count'], 1)
+  assert.equal(shot('reading').proof['home.skills.traces.0.trigger.actor'], 'userAvatar')
+  assert.equal(shot('reading').proof['home.skills.traces.0.executor'], 'aiCompanion')
+  assert.deepEqual(shot('reading').proof['stage.outdoor.practical'], { gt: 0 })
+  assert.equal(shot('trace').proof['home.skills.traces.0.steps.0.target'], 'desk_cup')
+  assert.equal(shot('trace').proof['home.skills.traces.0.steps.0.action'], 'approach')
+  assert.equal(shot('trace').proof['home.skills.traces.0.steps.1.action'], 'lamp_remote')
+  assert.equal(shot('trace').proof['home.skills.traces.0.steps.1.on'], 'window_shelf')
+  assert.ok(shot('trace').cues.some((cue) => cue.sameObject === 'desk_cup'))
 })
 
 test('assembly fails closed on a missing, mismatched or duplicated Inspector pass', () => {
@@ -247,9 +318,9 @@ test('dry runs use the same validated schedule, without Chrome, ffmpeg or record
   for (const file of ['record.mjs', 'assemble.mjs']) {
     const ok = run(file, '--act', 'act-3', '--fps', '30')
     assert.equal(ok.status, 0, ok.stderr)
-    assert.equal(JSON.parse(ok.stdout).frames, 480)
+    assert.equal(JSON.parse(ok.stdout).frames, 330)
   }
-  for (const args of [['--act', 'act-q4e'], ['--act', 'missing'], ['--fps', '0'], ['--bogus']]) {
+  for (const args of [['--act', 'missing'], ['--fps', '0'], ['--bogus']]) {
     const failed = run('record.mjs', ...args)
     assert.notEqual(failed.status, 0)
     assert.match(failed.stderr, /reserved|fps|Unknown option/)

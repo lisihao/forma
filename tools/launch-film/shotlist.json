@@ -12,14 +12,14 @@
         {
           "id": "overlook",
           "title": "掠过金色草尖",
-          "seconds": 4,
-          "poster": 2.6,
+          "seconds": 3,
+          "poster": 2.2,
           "hud": "clean",
           "camera": {
             "mode": "drone",
             "keys": [
               [0, [21.6, 3.38, 7.35, 0.576, -0.033, 1.22]],
-              [4, [21.3, 2.73, 3.35, 0.675, 0.038, 1.24]]
+              [3, [21.3, 2.73, 3.35, 0.675, 0.038, 1.24]]
             ]
           },
           "proof": { "stage.outdoor.mapped": true, "stage.outdoor.minutes": 1172 }
@@ -27,8 +27,8 @@
         {
           "id": "footsteps",
           "title": "草叶随脚步压弯",
-          "seconds": 5,
-          "poster": 3.6,
+          "seconds": 4,
+          "poster": 3.4,
           "hud": "clean",
           "camera": { "mode": "walk", "keys": [[0, [16, 3, 3.6, 0.12, -0.62, 1]]] },
           "cues": [
@@ -40,38 +40,38 @@
         {
           "id": "daylight",
           "title": "从正午到入夜",
-          "seconds": 5,
-          "poster": 3.8,
+          "seconds": 3,
+          "poster": 2.3,
           "hud": "outdoor",
           "camera": {
             "mode": "drone",
             "keys": [
               [0, [19, 17.4, 29, 0.411, -0.362, 1]],
-              [5, [17, 14, 26, 0.392, -0.311, 1.13]]
+              [3, [17, 14, 26, 0.392, -0.311, 1.13]]
             ]
           },
           "sun": [
             [0, 720],
-            [2.6, 1172],
-            [4.8, 1255]
+            [1.5, 1172],
+            [2.85, 1255]
           ],
           "proof": { "stage.outdoor.minutes": 1255 }
         },
         {
           "id": "squall",
           "title": "湾口的风暴闪电",
-          "seconds": 3,
-          "poster": 1.2,
+          "seconds": 2,
+          "poster": 0.85,
           "hud": "outdoor",
           "camera": {
             "mode": "drone",
             "keys": [
               [0, [21.3, 2.73, 3.35, 0.675, 0.038, 1.24]],
-              [3, [21.5, 2.95, 4, 0.61, 0.063, 1.18]]
+              [2, [21.5, 2.95, 4, 0.61, 0.063, 1.18]]
             ]
           },
           "sun": [[0, 1172]],
-          "cues": [{ "at": 1, "click": "#lightning" }],
+          "cues": [{ "at": 0.65, "click": "#lightning" }],
           "proof": {
             "stage.outdoor.flash": { "gt": 0.35 },
             "stage.outdoor.storm": 1,
@@ -90,28 +90,28 @@
         {
           "id": "island",
           "title": "五只杯子，五个项目",
-          "seconds": 3,
+          "seconds": 2,
           "poster": 1.3,
           "hud": "project-panel",
           "camera": {
             "mode": "orbit",
             "keys": [
               [0, [0.24, 0.06, 1.05]],
-              [2.3, [0.205, 0.067, 1.24]]
+              [1.45, [0.205, 0.067, 1.24]]
             ]
           },
-          "cues": [{ "at": 2.4, "click": "[data-project=engine]" }],
+          "cues": [{ "at": 1.55, "click": "[data-project=engine]" }],
           "proof": { "spec.character.actor": "anime-code", "facts.completed": 5 }
         },
         {
           "id": "pour",
           "title": "林岚提壶，推进一项",
-          "seconds": 7,
-          "poster": 3.1,
+          "seconds": 5,
+          "poster": 2.9,
           "hud": "project-panel",
           "cues": [
-            { "at": 0.5, "click": "#project-advance" },
-            { "at": 0.9, "hud": "clean" }
+            { "at": 0.3, "click": "#project-advance" },
+            { "at": 0.65, "hud": "clean" }
           ],
           "proof": {
             "stage.metrics.presence.grip.phase": "grasp",
@@ -139,7 +139,7 @@
         {
           "id": "explode",
           "title": "拆开风险航标灯",
-          "seconds": 6,
+          "seconds": 4,
           "poster": 3.1,
           "hud": "part-panel",
           "cues": [
@@ -152,7 +152,7 @@
             "keys": [
               [0, [4.06, 1.05, 2.78, 0.32, 0.16, 2.85]],
               [1.45, [4.06, 1.31, 2.78, 0.26, 0.18, 1.52]],
-              [6, [4.06, 1.31, 2.78, -0.4, 0.27, 1.62]]
+              [4, [4.06, 1.31, 2.78, -0.4, 0.27, 1.62]]
             ]
           },
           "proof": { "stage.widgets.beacon.explosion": 1 }
@@ -169,10 +169,10 @@
         {
           "id": "door",
           "title": "烤箱门打开 105°",
-          "seconds": 5,
-          "poster": 2.8,
+          "seconds": 4,
+          "poster": 2.75,
           "hud": "physics-panel",
-          "cues": [{ "at": 0.7, "click": "#joint-oven_door" }],
+          "cues": [{ "at": 0.25, "click": "#joint-oven_door" }],
           "proof": {
             "stage.physics.id": "kinematic-ecs",
             "stage.physics.observation.joints.oven_door": 105
@@ -181,52 +181,54 @@
         {
           "id": "drawer",
           "title": "抽屉滑出 0.26 米",
-          "seconds": 4,
-          "poster": 2.6,
+          "seconds": 3,
+          "poster": 1.8,
           "hud": "physics-panel",
-          "cues": [{ "at": 0.4, "click": "#joint-drawer_slide" }],
-          "proof": { "stage.physics.observation.joints.drawer_slide": 0.26 }
+          "cues": [{ "at": 0.32, "click": "#joint-drawer_slide" }],
+          "proof": { "stage.physics.observation.joints.drawer_slide": 0.26 },
+          "rate": 2
         },
         {
           "id": "dynamics",
           "title": "切入 L2，转动旋钮",
-          "seconds": 4,
-          "poster": 2.6,
+          "seconds": 2,
+          "poster": 1.65,
           "hud": "physics-panel",
           "cues": [
-            { "at": 0.5, "click": "#provider-physics-dynamics" },
-            { "at": 1.4, "click": "#joint-oven_dial" }
+            { "at": 0.15, "click": "#provider-physics-dynamics" },
+            { "at": 0.4, "click": "#joint-oven_dial" }
           ],
           "camera": {
             "mode": "frame",
             "keys": [
               [0, [2.88, 1.155, 2.8, 0.54, 0.24, 1.34]],
-              [4, [3.02, 1.07, 2.67, 0.12, 0.24, 2.05]]
+              [2, [3.02, 1.07, 2.67, 0.12, 0.24, 2.05]]
             ]
           },
           "proof": {
             "stage.physics.id": "physics-dynamics",
             "stage.physics.observation.joints.oven_dial": 105
-          }
+          },
+          "rate": 2
         },
         {
           "id": "kinematics",
           "title": "回到 L1，保留关节位置",
-          "seconds": 3,
-          "poster": 2.2,
+          "seconds": 2,
+          "poster": 1.55,
           "hud": "physics-panel",
           "cues": [
-            { "at": 0.7, "click": "#provider-kinematic-ecs" },
-            { "at": 1.1, "expect": "stage.physics.id", "value": "kinematic-ecs" },
-            { "at": 1.1, "expect": "stage.physics.observation.joints.oven_door", "value": 105 },
-            { "at": 1.1, "expect": "stage.physics.observation.joints.drawer_slide", "value": 0.26 },
-            { "at": 1.1, "expect": "stage.physics.observation.joints.oven_dial", "value": 105 }
+            { "at": 0.4, "click": "#provider-kinematic-ecs" },
+            { "at": 0.85, "expect": "stage.physics.id", "value": "kinematic-ecs" },
+            { "at": 0.85, "expect": "stage.physics.observation.joints.oven_door", "value": 105 },
+            { "at": 0.85, "expect": "stage.physics.observation.joints.drawer_slide", "value": 0.26 },
+            { "at": 0.85, "expect": "stage.physics.observation.joints.oven_dial", "value": 105 }
           ],
           "camera": {
             "mode": "frame",
             "keys": [
               [0, [3.02, 1.07, 2.67, 0.12, 0.24, 2.05]],
-              [3, [3.19, 1.07, 2.67, -0.3, 0.3, 1.55]]
+              [2, [3.19, 1.07, 2.67, -0.3, 0.3, 1.55]]
             ]
           },
           "proof": { "stage.physics.id": "kinematic-ecs" }
@@ -258,17 +260,17 @@
         {
           "id": "looks",
           "title": "赛璐璐、电影与写真",
-          "seconds": 6,
-          "poster": 5.4,
+          "seconds": 4,
+          "poster": 3.6,
           "hud": "home-styles",
           "camera": { "mode": "frame", "keys": [[0, [3.1, 1.3, 1.67, 0.075, 0.153, 0.86]]] },
           "cues": [
             { "at": 0, "click": "[data-style=anime]" },
-            { "at": 0.5, "expect": "home.style", "value": "anime" },
-            { "at": 2, "click": "[data-style=cinema]" },
-            { "at": 2.6, "expect": "home.style", "value": "cinema" },
-            { "at": 4, "click": "[data-style=glamour]" },
-            { "at": 4.6, "expect": "home.style", "value": "glamour" }
+            { "at": 0.4, "expect": "home.style", "value": "anime" },
+            { "at": 1.35, "click": "[data-style=cinema]" },
+            { "at": 1.8, "expect": "home.style", "value": "cinema" },
+            { "at": 2.65, "click": "[data-style=glamour]" },
+            { "at": 3.1, "expect": "home.style", "value": "glamour" }
           ]
         },
         {
@@ -311,35 +313,35 @@
         {
           "id": "reward",
           "title": "带拾星灯回家",
-          "seconds": 2,
-          "poster": 0.6,
+          "seconds": 1,
+          "poster": 0.4,
           "hud": "app",
-          "cues": [{ "at": 1.2, "click": "[data-ferry=action]" }],
+          "cues": [{ "at": 0.72, "click": "[data-ferry=action]" }],
           "proof": { "home.earned.0": "asset://forma/star-lantern@1" }
         },
         {
           "id": "proposal",
           "title": "预览并采纳窗灯规则",
-          "seconds": 5,
-          "poster": 3.2,
+          "seconds": 3,
+          "poster": 2.1,
           "hud": "app",
           "cues": [
             { "at": 0.2, "click": "#home-build" },
-            { "at": 1.7, "click": "#home-preview" },
-            { "at": 3.7, "expect": "status", "value": "preview" },
-            { "at": 4, "click": "#home-adopt" }
+            { "at": 0.9, "click": "#home-preview" },
+            { "at": 2.3, "expect": "status", "value": "preview" },
+            { "at": 2.45, "click": "#home-adopt" }
           ],
           "proof": { "home.receipt.source": "本地离线提案器", "stage.widgets.window_hook.lit": false }
         },
         {
           "id": "lantern",
           "title": "天黑，窗边亮灯",
-          "seconds": 5,
-          "poster": 3.5,
+          "seconds": 3,
+          "poster": 2.45,
           "hud": "app",
           "cues": [
-            { "at": 1.2, "click": "[data-time=night]" },
-            { "at": 1.8, "hud": "clean" }
+            { "at": 0.55, "click": "[data-time=night]" },
+            { "at": 1.15, "hud": "clean" }
           ],
           "proof": {
             "facts.home_console_night": 1,
@@ -351,14 +353,14 @@
         {
           "id": "home",
           "title": "窗畔书房的夜晚",
-          "seconds": 4,
-          "poster": 2.4,
+          "seconds": 2,
+          "poster": 1.4,
           "hud": "clean",
           "camera": {
             "mode": "frame",
             "keys": [
               [0, [3.33, 1.35, 1.61, -0.08, 0.09, 1.06]],
-              [4, [3.1, 1.3, 1.67, 0.075, 0.153, 0.86]]
+              [2, [3.1, 1.3, 1.67, 0.075, 0.153, 0.86]]
             ]
           },
           "proof": { "stage.widgets.window_hook.lit": true }
@@ -367,10 +369,300 @@
     },
     {
       "id": "act-q4e",
-      "title": "开放式 AI 世界交互",
-      "status": "reserved",
-      "enabled": false,
-      "shots": []
+      "title": "教林岚夜读时点灯",
+      "world": "co-built-home",
+      "enabled": true,
+      "status": "ready",
+      "shots": [
+        {
+          "id": "sculpt",
+          "title": "调整眼形和下颌",
+          "seconds": 2,
+          "poster": 1.6,
+          "hud": "app",
+          "cues": [
+            { "at": 0, "click": "#companion" },
+            { "at": 0, "click": "#look-nav-sculpt" },
+            { "at": 0, "hud": "companion-panel" },
+            { "at": 0.45, "fill": "#morph-eyeShape", "value": "0.8" },
+            { "at": 0.95, "fill": "#morph-jawContour", "value": "-0.67" }
+          ],
+          "proof": {
+            "stage.guide.lighting.portrait": true,
+            "stage.guide.morphs.eyeShape": 0.8,
+            "stage.guide.morphs.jawContour": -0.67
+          }
+        },
+        {
+          "id": "coat",
+          "title": "全身看长风衣",
+          "seconds": 1,
+          "poster": 0.7,
+          "hud": "companion-panel",
+          "cues": [{ "at": 0, "click": "#companion-view-full" }],
+          "proof": {
+            "stage.guide.garments.outerwear": "long-coat",
+            "stage.guide.morphs.eyeShape": 0.8,
+            "stage.guide.outfit": "tide"
+          }
+        },
+        {
+          "id": "jacket",
+          "title": "同色换成短外套",
+          "seconds": 2,
+          "poster": 1,
+          "hud": "companion-panel",
+          "cues": [
+            { "at": 0.2, "click": "#garment-cropped-jacket" },
+            { "at": 1.55, "click": "#look-apply" }
+          ],
+          "proof": {
+            "stage.guide.garments.outerwear": "cropped-jacket",
+            "stage.guide.outfit": "tide",
+            "spec.character.appearance.garments.outerwear": "cropped-jacket",
+            "spec.character.appearance.morphs.jawContour": -0.67
+          }
+        },
+        {
+          "id": "routine",
+          "title": "林岚自主收杯",
+          "seconds": 3,
+          "poster": 2.9,
+          "hud": "companion-panel",
+          "cues": [
+            { "at": 0, "click": "#companion-close" },
+            { "at": 0, "hud": "routine" },
+            { "at": 0.2, "click": "#routine-control" }
+          ],
+          "proof": {
+            "home.control": "autonomous",
+            "home.aiCompanion.goal": "store_cup",
+            "home.aiCompanion.target": "desk_cup",
+            "home.routine.phase": "approaching",
+            "home.aiCompanion.held": "desk_cup",
+            "stage.metrics.presence.intent": "point"
+          },
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [3.22, 1.22, 1.82, 0.055, 0.153, 0.83]],
+              [3, [3.24, 1.15, 1.96, 0.075, 0.18, 1.02]]
+            ]
+          }
+        },
+        {
+          "id": "takeover",
+          "title": "伸手时暂停接管",
+          "seconds": 2,
+          "poster": 1.5,
+          "hud": "routine",
+          "cues": [
+            { "at": 0.55, "expect": "home.routine.phase", "value": "acting" },
+            { "at": 0.55, "expect": "home.aiCompanion.held", "value": "desk_cup" },
+            { "at": 0.55, "visible": "#routine-control", "value": "暂停 / 接管" },
+            { "at": 0.7, "click": "#routine-control[data-command=\"pause\"]" },
+            { "at": 1.1, "visible": "#routine-status", "value": "收杯已暂停" }
+          ],
+          "proof": {
+            "stage.guide.point": { "gt": 0.1 },
+            "home.control": "user",
+            "home.routine.phase": "paused",
+            "home.routine.pausedGoal": "store_cup",
+            "home.routine.on": "study_desk"
+          },
+          "camera": { "mode": "frame", "keys": [[0, [3.24, 1.15, 1.96, 0.075, 0.18, 1.02]]] }
+        },
+        {
+          "id": "cup",
+          "title": "原杯挪到窗边，关掉桌灯",
+          "seconds": 3,
+          "poster": 1.55,
+          "hud": "app",
+          "cues": [
+            { "at": 0, "click": "#world-query-open" },
+            { "at": 0, "fill": "#world-query-search", "value": "desk_cup" },
+            { "at": 0, "hud": "world-query-panel" },
+            { "at": 0.35, "sameObject": "desk_cup", "position": "stage.outdoor.entities.cup" },
+            { "at": 0.35, "expect": "stage.outdoor.entities.cup.0", "value": 3.66 },
+            { "at": 0.7, "click": "#wq-move_to_surface" },
+            { "at": 1.3, "visible": ".wq-status", "value": "茶杯已移到窗边矮柜" },
+            { "at": 1.4, "sameObject": "desk_cup", "position": "stage.outdoor.entities.cup" },
+            { "at": 1.85, "fill": "#world-query-search", "value": "desk_lamp" },
+            { "at": 2.1, "click": "#wq-approach" },
+            { "at": 2.35, "click": "#wq-toggle_light" }
+          ],
+          "proof": {
+            "home.query.selected": "desk_cup",
+            "spec.widgets.0.config.entities.cupOn": "window_shelf",
+            "stage.outdoor.entities.cup.0": 5.93,
+            "spec.widgets.0.config.entities.lampOn": false,
+            "stage.outdoor.practical": 0,
+            "stage.outdoor.entities.cup.1": 0.89,
+            "stage.outdoor.entities.cup.2": 0.55
+          }
+        },
+        {
+          "id": "teach",
+          "title": "教林岚夜间翻书时点灯",
+          "seconds": 4,
+          "poster": 2.5,
+          "hud": "world-query-panel",
+          "cues": [
+            { "at": 0, "click": "#world-query-close" },
+            { "at": 0, "hud": "app" },
+            { "at": 0, "click": "#intent-open" },
+            { "at": 0, "hud": "intent-panel" },
+            { "at": 0.15, "fill": "#intent-prompt", "value": "以后晚上我翻开书，就用这只杯子把灯点亮" },
+            { "at": 0.65, "click": "#intent-plan" },
+            {
+              "at": 1.2,
+              "visible": "#intent-panel .intent-field + .intent-row span",
+              "value": "本地离线解析器 · 0 token"
+            },
+            { "at": 1.2, "visible": "#intent-result h3", "value": "夜晚，由我触发，书本翻开时" },
+            { "at": 3.15, "click": "#intent-accept" },
+            { "at": 3.55, "expect": "home.skills.count", "value": 0 },
+            { "at": 3.55, "expect": "stage.outdoor.practical", "value": 0 }
+          ],
+          "proof": {
+            "home.intent.phase": "preview",
+            "home.intent.telemetry.source": "offline_rule",
+            "home.intent.telemetry.calls": 0,
+            "home.intent.telemetry.requests": 0,
+            "home.intent.telemetry.inputTokens": 0,
+            "home.intent.telemetry.outputTokens": 0,
+            "home.skills.items.0.trigger.actor": "userAvatar",
+            "home.skills.items.0.trigger.target": "desk_book",
+            "home.skills.items.0.timeGuard": "night",
+            "home.skills.items.0.executor": "aiCompanion",
+            "spec.widgets.0.config.entities.remotes.0": "desk_cup"
+          }
+        },
+        {
+          "id": "night",
+          "title": "入夜，书合着，灯仍灭着",
+          "seconds": 1,
+          "poster": 0.8,
+          "hud": "intent-panel",
+          "cues": [
+            { "at": 0, "click": "#intent-close" },
+            { "at": 0, "hud": "app" },
+            { "at": 0.2, "click": "[data-time=night]" }
+          ],
+          "proof": {
+            "home.time": "night",
+            "home.skills.count": 0,
+            "spec.widgets.0.config.entities.open": false,
+            "stage.outdoor.practical": 0
+          }
+        },
+        {
+          "id": "reading",
+          "title": "我翻开书，桌灯点亮",
+          "seconds": 2,
+          "poster": 1.65,
+          "hud": "app",
+          "cues": [
+            { "at": 0, "click": "#world-query-open" },
+            { "at": 0, "fill": "#world-query-search", "value": "desk_book" },
+            { "at": 0, "hud": "world-query-panel" },
+            { "at": 0.2, "click": "#wq-approach" },
+            { "at": 0.7, "expect": "home.time", "value": "night" },
+            { "at": 0.7, "expect": "home.skills.count", "value": 0 },
+            { "at": 0.7, "expect": "spec.widgets.0.config.entities.open", "value": false },
+            { "at": 0.7, "expect": "stage.outdoor.practical", "value": 0 },
+            { "at": 0.8, "click": "#wq-open_book" }
+          ],
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [3.34, 1.16, 2.63, 0.16, 0.39, 1.55]],
+              [2, [3.43, 1.16, 2.61, 0.05, 0.35, 1.4]]
+            ]
+          },
+          "proof": {
+            "home.query.selected": "desk_book",
+            "spec.widgets.0.config.entities.open": true,
+            "stage.outdoor.entities.cover": { "gt": 1 },
+            "home.skills.count": 1,
+            "home.skills.traces.0.status": "ok",
+            "home.skills.traces.0.trigger.actor": "userAvatar",
+            "home.skills.traces.0.trigger.target": "desk_book",
+            "home.skills.traces.0.trigger.field": "open",
+            "home.skills.traces.0.trigger.to": true,
+            "home.skills.traces.0.timeGuard": "night",
+            "home.skills.traces.0.executor": "aiCompanion",
+            "home.skills.traces.0.changed.0": "desk_lamp",
+            "stage.outdoor.practical": { "gt": 0 },
+            "spec.widgets.0.config.entities.lampOn": true
+          }
+        },
+        {
+          "id": "trace",
+          "title": "回执指向窗边原杯",
+          "seconds": 2,
+          "poster": 1.3,
+          "hud": "world-query-panel",
+          "cues": [
+            { "at": 0, "click": "#world-query-close" },
+            { "at": 0, "hud": "app" },
+            { "at": 0, "click": "#intent-open" },
+            { "at": 0, "click": "#skills-open" },
+            { "at": 0, "hud": "intent-panel" },
+            { "at": 0.35, "visible": "#skill-trace p", "value": "找到窗边矮柜上的茶杯。已更新桌灯。" },
+            { "at": 0.4, "sameObject": "desk_cup", "position": "stage.outdoor.entities.cup" }
+          ],
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [4.96, 1.15, 1.5, -0.35, 0.19, 1.2]],
+              [2, [4.9, 1.14, 1.46, -0.27, 0.18, 1.27]]
+            ]
+          },
+          "proof": {
+            "home.skills.traces.0.steps.0.target": "desk_cup",
+            "home.skills.traces.0.steps.0.action": "approach",
+            "home.skills.traces.0.steps.0.on": "window_shelf",
+            "home.skills.traces.0.steps.1.target": "desk_cup",
+            "home.skills.traces.0.steps.1.action": "lamp_remote",
+            "home.skills.traces.0.steps.1.on": "window_shelf",
+            "home.skills.traces.0.calls": 0,
+            "home.skills.traces.0.requests": 0,
+            "home.skills.traces.0.inputTokens": 0,
+            "home.skills.traces.0.outputTokens": 0,
+            "home.aiCompanion.stance.at": "shelf",
+            "home.userAvatar.stance.at": "desk",
+            "stage.outdoor.entities.cup.0": 5.93
+          }
+        },
+        {
+          "id": "night-reading",
+          "title": "窗边一杯茶，灯下一本书",
+          "seconds": 2,
+          "poster": 1.65,
+          "hud": "intent-panel",
+          "cues": [
+            { "at": 0, "click": "#intent-close" },
+            { "at": 0, "hud": "clean" }
+          ],
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [3.32, 1.17, 1.74, -0.025, 0.16, 0.82]],
+              [2, [3.19, 1.17, 1.67, 0.07, 0.143, 0.77]]
+            ]
+          },
+          "proof": {
+            "home.time": "night",
+            "home.skills.count": 1,
+            "spec.widgets.0.config.entities.lampOn": true,
+            "spec.widgets.0.config.entities.cupOn": "window_shelf",
+            "stage.outdoor.practical": { "gt": 0 },
+            "home.intentBill.calls": 0,
+            "bill.calls": 0
+          }
+        }
+      ]
     }
   ]
 }
