@@ -193,6 +193,7 @@ body[data-viewfinder] #scene:focus-visible {
     height: 44px;
   }
   #room #outdoor :is(button, select) {
+    min-width: 44px;
     min-height: 44px;
     padding: 0 4px;
     font-size: 13px;

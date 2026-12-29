@@ -1,3 +1,4 @@
+import { decodeBase64, decodeResource, resourceLimit } from './resource-encoding'
 import { siteResource } from '../site-url'
 import { plugins } from '../plugins/runtime'
 /** Only these developer-registered meshes can be loaded into a portable app.
@@ -113,33 +114,13 @@ export function readEmbeddedModel(key: string, bytes: number) {
     bytes > 256 * 1024 * 1024
   )
     throw Error('无效的内嵌模型标识或大小')
-  return readEmbeddedBytes(key, 4 * Math.ceil(bytes / 3))
+  return decodeBase64(embeddedValue(key), key, bytes)
 }
-function readEmbeddedBytes(path: string, limit: number): Uint8Array {
+function embeddedValue(path: string) {
   const data = embeddedFiles()
   if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.hasOwn(data, path))
     throw Error('离线应用缺少资源：' + path)
-  const encoded = (data as Record<string, unknown>)[path]
-  if (
-    typeof encoded !== 'string' ||
-    encoded.length > limit ||
-    encoded.length % 4 !== 0 ||
-    /[^A-Za-z0-9+/=]/.test(encoded) ||
-    encoded.slice(0, -2).includes('=')
-  )
-    throw Error('内嵌资源数据无效：' + path)
-  if (!encoded.length) throw Error('内嵌资源为空：' + path)
-  try {
-    // Avoid recursing through a regexp for multi-megabyte panoramas.
-    const native = Uint8Array as typeof Uint8Array & { fromBase64?: (s: string) => Uint8Array }
-    if (native.fromBase64) return native.fromBase64(encoded)
-    const binary = atob(encoded)
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-    return bytes
-  } catch {
-    throw Error('内嵌资源数据无效：' + path)
-  }
+  return (data as Record<string, unknown>)[path]
 }
 
 /** Development uses only same-origin paths; a file player reads only its embedded data. */
@@ -148,7 +129,7 @@ export async function readWorldResource(path: string): Promise<Uint8Array> {
   if (typeof location === 'undefined') throw Error('当前环境无法读取本机资源：' + path)
   if (usesEmbeddedFiles()) {
     const localActor = plugins.actors.list().some((a) => a.file?.resource === path)
-    return readEmbeddedBytes(path, localActor ? Infinity : 24_000_000)
+    return decodeResource(embeddedValue(path), path, localActor ? Infinity : resourceLimit)
   }
   if (location.protocol !== 'http:' && location.protocol !== 'https:')
     throw Error('当前环境无法读取本机资源：' + path)

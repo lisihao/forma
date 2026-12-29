@@ -1,5 +1,6 @@
 /** Production Chrome, local /forma/ only. --deliver keeps PNGs, downloads and measurements. */
 import assert from 'node:assert/strict'
+import { decodeResource } from './bundle-report.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -114,7 +115,7 @@ async function save(p, name, expected = true) {
   const included = Object.keys(files).filter((k) => k.startsWith(pilot))
   assert.equal(included.length, expected ? 4 : 0)
   for (const key of included)
-    assert.deepEqual(Buffer.from(files[key], 'base64'), await readFile('public' + key))
+    assert.deepEqual(decodeResource(files[key], key), await readFile('public' + key))
   const snapshot = JSON.parse(data.match(/id="portable">([^<]+)</)[1])
   assert.equal(Buffer.byteLength(data), estimate, name + ' export estimate')
   report.files[name] = {

@@ -198,6 +198,8 @@
 }
 @container room (max-width: 520px) {
   body[data-home] .actions:has(#world-query-open) button {
+    min-width: 44px;
+    min-height: 44px;
     padding-inline: 4px;
     font-size: var(--small);
   }

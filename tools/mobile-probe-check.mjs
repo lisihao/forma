@@ -63,7 +63,15 @@ async function lan() {
   }
 }
 
-const scenes = ['co-built-home', 'project-island', 'golden-meadow', 'living-mechanics']
+// Keep at least the original set of reachable controls. Hiding a small
+// button or covering it with another one must not turn this check green.
+const minTouchTargets = {
+  'co-built-home': 19,
+  'project-island': 23,
+  'golden-meadow': 19,
+  'living-mechanics': 30,
+}
+const scenes = Object.keys(minTouchTargets)
 const software = process.env.FORMA_CI_SWIFTSHADER === '1'
 const path = resolve(
   option === '--deliver' ? 'deliverables/Habitat-Q5-Prep' : 'test-results/mobile-probe',
@@ -244,6 +252,11 @@ async function check(browser, site, mobile) {
       )
       assert.ok(targets.total > 0 && targets.small.length <= targets.total)
       assert.ok(targets.small.every((s) => s.width < 44 || s.height < 44))
+      if (mobile) {
+        assert.ok(targets.total >= minTouchTargets[m.scene], m.scene + ': fewer reachable controls')
+        assert.deepEqual(targets.small, [], m.scene + ': target smaller than 44 CSS px')
+        assert.deepEqual(targets.obscured, [], m.scene + ': target center is covered')
+      }
       console.log(
         source,
         m.scene,

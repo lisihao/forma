@@ -110,17 +110,6 @@
     display: none;
   }
 }
-@media (min-width: 371px) and (max-width: 495px) {
-  header:has(+ #work #project-panel:not([hidden])) {
-    padding-inline: 4px;
-  }
-  header:has(+ #work #project-panel:not([hidden])) .tools button {
-    width: 38px;
-  }
-  header:has(+ #work #project-panel:not([hidden])) #choose-domain {
-    padding-inline: 2px;
-  }
-}
 @container scene (max-width: 900px) {
   .project-head strong,
   .project-list[data-open='false'] {

@@ -136,11 +136,3 @@
     display: none;
   }
 }
-@media (min-width: 371px) and (max-width: 440px) {
-  header:has(+ #work #physics-panel:not([hidden])) {
-    padding-inline: 4px;
-  }
-  header:has(+ #work #physics-panel:not([hidden])) .tools button {
-    width: 40px;
-  }
-}

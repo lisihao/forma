@@ -143,8 +143,8 @@
   #part-panel[data-editing='true'] {
     max-height: calc(100% - 128px);
   }
-  #part-panel button {
-    min-height: 42px;
+  #part-panel :is(button, select) {
+    min-height: 44px;
   }
   #part-object {
     font-size: 14px;

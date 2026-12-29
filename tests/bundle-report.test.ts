@@ -4,7 +4,9 @@ import { gzipSync } from 'node:zlib'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-const { report } = await import(new URL('../tools/bundle-report.mjs', import.meta.url).href)
+const { report, decodeResource } = await import(
+  new URL('../tools/bundle-report.mjs', import.meta.url).href
+)
 
 function glb() {
   const doc = Buffer.from(
@@ -118,4 +120,70 @@ test('CLI emits structured JSON and fails on bad arguments', () => {
       stdio: 'pipe',
     }),
   )
+})
+
+test('decodes gzip resources and accounts marker separately from stored payload', () => {
+  const raw = glb()
+  const payload = gzipSync(raw, { level: 9 }).toString('base64')
+  const marker = `gzip:${raw.length}:`
+  const input = fixture({ '/pilot.glb': marker + payload })
+  const result = report(input, { gzipTrial: true })
+  const item = result.resources[0]
+  assert.deepEqual(decodeResource(marker + payload, '/pilot.glb'), raw)
+  assert.deepEqual(decodeResource(raw.toString('base64'), '/pilot.glb'), raw)
+  assert.equal(item.encoding, 'gzip/base64')
+  assert.equal(item.markerBytes, marker.length)
+  assert.equal(item.storedBytes, payload.length)
+  assert.equal(item.decodedBytes, raw.length)
+  assert.equal(item.embeddedImages[0].decodedBytes, 3)
+  assert.equal(result.categories.models, payload.length)
+  assert.equal(result.accountedBytes, input.length)
+  assert.equal(item.gzipTrial.baselineBytes, raw.toString('base64').length)
+  assert.equal(
+    item.gzipTrial.totalDeltaBytes,
+    payload.length + marker.length - item.gzipTrial.baselineBytes,
+  )
+  const baseline = report(fixture({ '/pilot.glb': raw.toString('base64') }))
+  assert.equal(
+    result.categories['resource-dictionary-overhead'],
+    baseline.categories['resource-dictionary-overhead'] + marker.length,
+  )
+})
+
+test('rejects invalid gzip markers, lengths, payloads and inflated data', () => {
+  const raw = Buffer.alloc(20, 65)
+  const payload = gzipSync(raw).toString('base64')
+  for (const invalid of [
+    `gzip:0:${payload}`,
+    `gzip:020:${payload}`,
+    `gzip:18000001:${payload}`,
+    `gzip:99999999999999999999999:${payload}`,
+    `gzip:-1:${payload}`,
+    'gzip:20:bad!',
+    'gzip:20:YR==',
+    `gzip:20:${Buffer.from('bad').toString('base64')}`,
+    `gzip:19:${payload}`,
+    `gzip:21:${payload}`,
+  ])
+    assert.throws(() => decodeResource(invalid, '/bad.bin'), /\/bad\.bin/)
+  assert.throws(() => decodeResource(null, '/bad.bin'), /Invalid resource value.*bad/)
+})
+
+test('CLI displays compression, reconciliation and trial baseline', () => {
+  mkdirSync('.local/q5-bundle', { recursive: true })
+  const dir = mkdtempSync('.local/q5-bundle/test-')
+  try {
+    const raw = Buffer.alloc(100, 65)
+    const file = join(dir, 'fixture.html')
+    writeFileSync(file, fixture({ '/x.fgp': `gzip:${raw.length}:${gzipSync(raw).toString('base64')}` }))
+    const output = execFileSync(process.execPath, ['tools/bundle-report.mjs', '--gzip-trial', file], {
+      encoding: 'utf8',
+    })
+    assert.match(output, /difference: 0 bytes/)
+    assert.match(output, /gzip\/base64, stored .*marker/)
+    assert.match(output, /uncompressed Base64 baseline/)
+    assert.match(output, /total delta with marker/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
