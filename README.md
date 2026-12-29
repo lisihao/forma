@@ -1,6 +1,4 @@
-[![Forma 赋形，3D Game is App。点击进入临海山谷的山海茶会](docs/visuals/forma-valley.webp)](https://lisihao.github.io/forma/habitat.html#island-beacon)
-
-# 造一个能运行的世界
+# Forma · 赋形
 
 > **让意图成形，让世界可用。**<br>
 > *Give intent form. Make the world interactive.*
@@ -8,85 +6,96 @@
 > **Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.**<br>
 > *Built by AI once. Verifiable forever. Zero tokens to live in.*
 
-**[Forma · 赋形](#forma-五大核心要素)** 是一个 3D 空间应用开发框架原型。你可以让 AI 起草蓝图，自己改规则，再把整个世界装进一个 HTML 文件。朋友收到后，断网也能接着玩。
+Forma 是一个 3D 空间应用开发框架原型。和林岚去渡口接星，把赢来的灯挂在家里。你还可以教她一条新规则，再把能运行、能修改的世界装进一个 HTML 文件，交给朋友断网接着玩。
 
-**[试玩茶席](https://lisihao.github.io/forma/habitat.html#world)**　[愿景](#为什么需要-forma)　[创作](#改一个世界)　[架构](#一把茶壶怎样成为应用的一部分)　[共建](#加入共建)　[路线图](#研发路线图)
+**[进入共建家](https://lisihao.github.io/forma/habitat.html#co-built-home)**　[五幕实录](docs/habitat/launch-film.md)　[动手改作](docs/stranger-author-kit.md)　[架构](docs/architecture.md)　[共建](#加入共建)
 
-## 从山谷飞到茶席
+[![共建家实录画面。桌上放着书与茶杯，电视通往星灯渡口，林岚身旁挂着赢来的拾星灯](docs/habitat/launch-film/home.webp)](https://lisihao.github.io/forma/habitat.html#co-built-home)
 
-[打开山海茶会](https://lisihao.github.io/forma/habitat.html#island-beacon)。切到「鸟瞰」，点露台回到桌前。**点一下壶，看看它会给哪只杯子倒茶。**
+## 把昨晚赢的星灯挂到窗边
 
-[![茶席运行实拍。第三杯正在接茶，前两杯已满，后两杯还空着](docs/habitat/ecs-world/pour.webp)](https://lisihao.github.io/forma/habitat.html#island-beacon)
+点电视进入[《星灯渡口》](docs/habitat/co-built-home.md)。林岚可以举灯指路，你负责操舟。16 秒里接住八颗星中的六颗，点「带回家」。在「共建窗灯」里预览摆放和规则，点「采纳」，再把房间切到夜晚。
 
-前两杯满了，壶会跳过它们。第五杯满时，航标灯亮起。撤销一次，第五杯变空，灯熄灭。也可以只倒一杯就导出 HTML，断网打开后从第二杯接着倒。
+| 渡口，沿着光束接星 | 回家，拾星灯在入夜时亮起 |
+| --- | --- |
+| [![一束光指向左航道，玩家选择航向](docs/habitat/launch-film/ferry.webp)](docs/habitat/co-built-home.md#从电视到窗边) | [![林岚身旁的窗灯亮起](docs/habitat/launch-film/lantern.webp)](docs/habitat/co-built-home.md#谁在行动谁在写入) |
 
-**换个世界，试试另一种选择。** 在[平行未来互动剧场](https://lisihao.github.io/forma/habitat.html#tour)里，一边买下相机，一边退掉相机。随时接管，把左边的相机拖到右边。预算和天气跟着变，右边刚完成的待办依然保留。
+**试试撤销。** 刚挂好的灯和它的规则会一起从房间撤下，赢来的收藏还在。重做后再导出，朋友能带走这间有灯的家，私人收藏留在你的浏览器。
 
-[![江南书房的两个未来，左侧超支下雨，右侧结余放晴](docs/habitat/phase4/portals.webp)](https://lisihao.github.io/forma/habitat.html#tour)
+## 改变同一个家
 
-## 为什么需要 Forma
+### D1 · 给林岚捏脸，试穿两种版型
 
-**为什么到了今天，人类每天还要活在 1973 年施乐帕克研究中心（Xerox PARC）发明的“二维纸片隐喻”里？**
+点「伴侣」，调眼形、脸颊、下颌、肩宽和腰身。保持颜色不变，把长风衣换成短外套，再抬臂试穿。两件衣服的衣摆和袖口都有不同的几何轮廓。
 
-窗口、文件夹、列表、勾选框、下拉菜单——这套范式诞生于硬件连一个三维球体都画不出来的年代。人类大脑进化了一亿年，天生擅长**空间记忆宫殿、物理重量、光影情绪、声音氛围与面对面交谈**，但现代软件把我们的人生切碎关进了 47 个彼此孤立的扁平矩形框里。
+| 长风衣 | 短外套 |
+| --- | --- |
+| [![长风衣，衣摆垂到小腿](docs/habitat/actor-customize/same-palette-long.webp)](docs/habitat/actor-customize/same-palette-long.webp) | [![同一机位和配色，短外套露出腰带与腿部](docs/habitat/actor-customize/same-palette-cropped.webp)](docs/habitat/actor-customize/same-palette-cropped.webp) |
 
-**Forma 的信念很简单：3D Game is App.**<br>
-但我们拒绝两种死胡同：
-- **不做“只有画面、不能算账”的纯视频世界模型**——画素流无法承载精准的物件身份、预算拦截、撤销重做与离线严肃业务；
-- **不做“越改越崩、疯狂烧 Token”的一次性 Vibe Coding**——每次改规则都要云端大模型重写几千行面条代码，高成本且充满幻觉。
+[试衣间的正面、侧面、背面与动作实拍](docs/habitat/actor-customize.md)记录了两套造型的保存、撤销、倒茶和渡口往返。造型保存在本机，公开分享的共建家从默认形象开始。
 
-**Forma 的解法是「AI 原生能力装配 + 确定性空间事务内核 + 极简开放插件生态」**：
-- **创作态怎么强怎么来**：仓库不囤积、不打包重型外部工具，而是用 `forma.capabilities.json` 声明能力，让开发者和用户的 AI 自动按需安装本机原生满血工具（如 Sculta、Blender、Ollama/MLX）；
-- **运行态怎么快怎么来**：一旦生成并经宿主校验采纳，所有点击、拖拽、算账、换世、撤销与离线分享全部在本地 **0 Token、极低 GPU 开销、静止 0 重绘、断网可运行**。
+### Q4E · 教她夜里翻书才开灯
 
----
+> 以后晚上我翻开书，就用这只杯子把灯点亮。
+
+这次控制的是书桌上的灯。先关灯，在「房间指令」里选本地离线解析器，输入上面这句话。核对预览后点「存为事件规则」。切到夜晚，灯仍然关着。**亲自翻开书**，林岚才会用茶杯开灯。撤销一次，书和灯一起复原。
+
+[![保存前的夜读提案，区分给杯子添加的能力和以后开书时才执行的动作](docs/habitat/companion-living/night-plan.webp)](docs/habitat/companion-living.md#教她夜间开书才点灯)
+
+这条开放式 AI 世界交互路径可以逐步核对。
+
+- [World Query](docs/habitat/world-query.md) 找到原杯 `desk_cup`。移到窗边矮柜，再按位置查，还是同一个实例。
+- [World Planner](docs/habitat/world-planner.md) 组合已登记的动作，先在草稿上试，再由你采纳。目标有歧义、够不到或能力缺失时会给出原因。
+- [World Skills](docs/habitat/world-skills.md) 保存规则。开书是事件，夜晚是条件，重开存档不会再次点灯。
+- [Companion](docs/habitat/companion-living.md) 区分触发者和执行者。你可以暂停林岚的整理，去玩一局，回家再让她按物品的新位置继续。
+
+### P1-A · 让书本做排程，让矮柜选书位
+
+打开「本地计算」，给书安装排程能力。把公开样例从 8 卡改成 6 卡，加权等待由 5 变为 7。改成 1 卡，结果为「无解」。书仍然能翻开，也能保留原来的遥控动作。
+
+| [排程本，按输入重算](docs/habitat/capability-compute.md#换数据再翻书) | [书架，跳过预留格选位](docs/habitat/capability-compute.md) |
+| --- | --- |
+| [![书本旁的排程面板，8 卡样例的加权等待为 5](docs/habitat/capability-compute/schedule-eight.webp)](docs/habitat/capability-compute/schedule-eight.webp) | [![矮柜旁的选位结果，保留第三格和第七格](docs/habitat/capability-compute/shelf-result.webp)](docs/habitat/capability-compute/shelf-result.webp) |
+
+[Capabilities 四段式存档](docs/habitat/capability-compute.md#哪些信息会带到另一个家)分开保存定义、绑定、实例状态和验证证据。受信任的 S0 插件在 Worker 内运行两个已审查的 Wasm 算法。接收者可以断网换输入重算，公开文件剥离私有数据和本机证据。结果只提供建议，不会提交集群作业或搬动实物。
+
+## 五幕发布会实录
+
+[![第一幕，掠过黄金草坡，远处是海湾和灯塔。点击查看五幕实拍、分镜和本地录制命令](docs/habitat/launch-film/overlook.webp)](docs/habitat/launch-film.md)
+
+[看 21 张成片截图、分镜和本地复现步骤](docs/habitat/launch-film.md)。从黄金草坡飞到项目之岛，走进活体工坊，回到共建家接星，最后用 24 秒演示换装、打断整理、移杯和夜读。
+
+**5 幕，31 个镜头，90 秒，1080p60。** 仓内预览取自解码后的成片，完整 MP4 留在本地。Chrome 使用虚拟时钟逐帧采集，部分镜头加速，成片无音轨。60 fps 是播放规格，不能据此推断手机实时帧率。全片用本地规则完成，没有调用模型。
+
+## 世界运行与现场开发
+
+一个人翻书，另一个人用杯子点灯。用户化身 `userAvatar` 与伴侣 `aiCompanion` 各有站位、可用动作和控制权，读写同一份世界。图中实线是当前运行流程，虚线是待验证的现场开发流程。
+
+[![统一架构。World Query 提供现场事实，Planner 组合动作，用户预览后采纳。Skills、Capabilities 与 S0 插件共用工作区，公开世界可导出为离线 HTML。现场开发仍在规划中](docs/visuals/unified-architecture.svg)](docs/architecture.md)
+
+[放大架构图](docs/visuals/unified-architecture.svg) · [沿着一次操作读源码](docs/architecture.md#一句话怎样改变同一个世界) · [S0 插件](docs/plugins.md) · [World IR 蓝图](docs/habitat/world-ir.md)
+
+已有动作可以直接组合。遇到缺少的算法，规划器会说明缺口。让 Coding Agent 在后台编写新算法、独立验证并交回原房间试用，仍需现场验证。
+
+“Zero tokens” 指已打包的交互、规则和本地计算。创作时选用模型可能产生费用。[本地规则、脚本回环与真实推理分别记账](docs/habitat/world-planner.md#调用与字节)。要看真实模型做对了什么、漏掉了什么，可读 [Apple 本机模型的六次造物记录](docs/habitat/ai-forge.md)。
 
 ## FORMA 五大核心要素
 
-| 字母 | 含义 | 在 Forma 中承担的职责 |
-| :-: | :--- | :--- |
-| **F** | **Fields · 场** | 用有符号距离场（SDF）与空间场表达几何边界、通道净空、遮挡与物理环境响应。 |
-| **O** | **Objects · 物件** | 物件即应用本体：铜秤筹码承载金额，线装书承载待办与关联，表盘承载专注计时，Sculta 锻造的多部件 `.glb` 保留独立部件身份与材质绑定。 |
-| **R** | **Rules · 规则** | 统一有界表达式编译器 + 独立算例防幻觉验算，将预算、负载、通道、物理约束与天气/环境反馈变成可证伪的可执行法则。 |
-| **M** | **Motion · 动作** | 拖拽、放上秤盘、归架、转动造物、跨屏迁入等自然动作直接驱动原子事务，步步可预览、可撤销、可重放。 |
-| **A** | **Agents · 智能体** | 强 Coding Agent 按声明装配工具、编写插件与生成 3D 世界；本地小模型（~500–1,200 token）负责使用中现场立规矩与局部演进。 |
+**Fields · Objects · Rules · Motion · Agents**
 
-## 一把茶壶怎样成为应用的一部分
-
-在[茶席蓝图](examples/habitat/tea-ceremony.world.json)里，茶壶声明一次倒多少、倒给谁。五只杯子共用一份几何，各自记住水位。下面这张架构示意图沿着一份蓝图，追到最终可以带走的应用。
-
-<picture>
-  <source media="(max-width: 900px)" srcset="docs/visuals/architecture-mobile.webp">
-  <img src="docs/visuals/architecture.webp" width="100%" alt="Forma 茶席架构示意。World IR 定义物件与规则，编译器装配 Sculta 几何和 Matsynth 材质，Micro-ECS 处理斟茶，Workspace 保存水位与撤销历史，WebGL 2 绘制场景，可导出离线 HTML。">
-</picture>
-
-[放大架构图](docs/visuals/architecture.webp) · [两条创作路径](docs/architecture.md#两条创作路径) · [从蓝图读到源码](docs/architecture.md#沿着一次点击读源码) · [茶席运行记录](docs/habitat/ecs-world.md)
-
-**模型负责起草，用户决定采纳。** 编译器检查几何、材质绑定和规则。采纳后，斟茶、算账、切换场景和撤销都不需要再次请求模型。想改世界时，可以回到蓝图继续创作。
+| 字母 | 含义 | 在这间家里 |
+| :---: | --- | --- |
+| **F** | **Fields · 场** | 站在哪里，决定能否够到书桌上的灯。 |
+| **O** | **Objects · 物件** | 茶杯移到窗边，身份和已绑定的用途随它一起走。 |
+| **R** | **Rules · 规则** | 只有我在夜里翻开书，才触发这条点灯规则。 |
+| **M** | **Motion · 动作** | 走近、翻书、挂灯改变世界，画面把过程呈现出来。 |
+| **A** | **Agents · 智能体** | 伴侣可以协助或暂停，创作工具可以提案，用户决定采纳。 |
 
 ## 改一个世界
 
-### 直接在浏览器里改
+**只用浏览器。** 打开[山海茶会](https://lisihao.github.io/forma/habitat.html#island-beacon)，进入「改造世界」。在 `beacon` 的 `rule` 里把 `metric` 改成 `cup2_level`，`when` 改成 `cup2_level >= 1`，`color` 改成 `mint`。重编译并应用，保留源蓝图导出单文件 HTML。朋友断网打开，点壶倒满第二杯就能看到薄荷绿的航标灯。[改作与二次导出](docs/habitat/q2-remix.md)
 
-[在窗边挂一盏赢来的灯](docs/habitat/co-built-home.md)。从本地首页进入「共建家与星灯渡口」，和林岚一起接星。也可以在「改造世界」里把卡带的奖励改成月光风铃，导出给另一个人从头玩。
-
-[让第二杯点亮一盏薄荷绿灯](docs/habitat/q2-remix.md)。从山海茶会导出带 World IR 的单文件，在浏览器里打开「改造世界」，把 `cup5_level >= 1` 改成 `cup2_level >= 1`，把灯色改成 `mint`。点「重编译并应用」，再导出发给朋友。
-
-打开[表格赋形](https://lisihao.github.io/forma/habitat.html#shape)，粘贴下面三行，确认「度量列」为 `amount`，把阈值设为 50，再进入空间。拿走「画框」这块木牌，总量从 90 降到 30，天平翻转，窗外放晴。
-
-```csv
-name,amount,category
-咖啡,30,日常
-画框,60,学习
-```
-
-还可以打开[个人月账](https://lisihao.github.io/forma/habitat.html)，点「立规矩」，试试这句话。
-
-> 月结余超过 3000 时，窗外雨停天晴，院里柿子树多结一颗果子。
-
-### 从 24 行声明开始
-
-本机需要 Node.js 22.14 或更新版本。下面的命令会复制[咖啡预算示例](examples/habitat/hello-world.json)，启动预览并打印访问地址。
+**从源码开始。** 使用 Node.js 22.14 或更新版本。以下命令启动一个[咖啡预算示例](examples/habitat/hello-world.json)。
 
 ```sh
 git clone https://github.com/lisihao/forma.git
@@ -97,83 +106,26 @@ node tools/habitat.mjs init my-space.json
 node tools/habitat.mjs serve my-space.json
 ```
 
-把 `my-space.json` 中的 `"amount": 30` 改成 `"amount": 60`，保存后刷新。预算只有 50 元，秤盘会沉下去。按 Ctrl+C 停止预览后，运行 `node tools/habitat.mjs pack my-space.json > my-space.html` 就能分享。
+把 `my-space.json` 中的 `"amount": 30` 改成 `"amount": 60`，保存后刷新。预算只有 50 元，秤盘会沉下去。按 Ctrl+C 停止预览，运行 `node tools/habitat.mjs pack my-space.json > my-space.html` 打包。离线改作可复用内嵌资源，生成新几何需要相应创作工具。
 
-[第一个空间](docs/developer-quickstart.md) · [40 行 Sprint 看板](examples/habitat/sprint-board.json) · [空间 SDK](docs/spatial-sdk.md) · [平行未来与撤销](docs/habitat/phase4.md)
-
-### 让 AI 参与创作
-
-> 建一间深夜海边咖啡馆。原料支出达到 800 元时点亮航标灯，灵感卡积到两张时让手冲壶升起倾斜。
-
-[![潮汐咖啡馆实拍。桌上有手冲壶、预算航标灯和专注表盘](docs/habitat/world-ir/night.webp)](docs/habitat/world-ir.md)
-
-按[本机装配指南](docs/agent-setup.md)准备 Sculta 0.5.1，运行 `npm run dev`，打开终端所示地址下的 `/habitat.html#world`。选[模型提供方](docs/ai-providers.md)生成蓝图，或点「直接编译示例」跳过模型。进入咖啡馆，拿走烟熏海盐，支出从 860 元降至 700 元，灯罩随之熄灭。
-
-在线茶席使用预编译模型。上图的[咖啡馆验收](docs/habitat/world-ir.md)采用脚本模拟模型响应，几何编译和浏览器交互均为实测。想看模型真正做对了什么、漏掉了什么，可以读 [Apple 本机模型的六次造物记录](docs/habitat/ai-forge.md)。
-
-<details>
-<summary>复制给 Coding Agent 的装配指令</summary>
-
-请读取仓库里的 `forma.capabilities.json` 和 `docs/agent-setup.md`。检查依赖后，用 `node tools/habitat.mjs capabilities --json` 查看本机能力。按手册安装并核验缺少的 Sculta 0.5.1，启动 `npm run dev`，进入 `/habitat.html#forge`。修改摩卡壶的 `knob_r`，编译四视图，等我确认后再放上桌。
-
-[能力清单](forma.capabilities.json) · [原生几何与四视图](docs/habitat/sculta-forge.md) · [持续雕琢与意图核对](docs/habitat/ai-refine.md) · [Matsynth 材质](docs/habitat/matsynth.md)
-
-</details>
+[第一个空间](docs/developer-quickstart.md) · [共建家蓝图](examples/habitat/co-built-home.world.json) · [表格赋形](https://lisihao.github.io/forma/habitat.html#shape) · [平行未来互动剧场](https://lisihao.github.io/forma/habitat.html#tour) · [本机工具装配](docs/agent-setup.md) · [模型配置](docs/ai-providers.md)
 
 ## 加入共建
 
-**拿走别人做的物件，改出一个原作者没想到的应用。** [咖啡馆的预算航标灯](docs/habitat/asset-hub.md)在山谷里能读懂茶杯水位。你会让它响应什么？从[十分钟贡献指南](docs/contribute.md)挑一件小事，或把 [llms.txt](public/llms.txt) 交给你的 Coding Agent。
+从[陌生作者上手包](docs/stranger-author-kit.md)选一件小事。给星灯渡口做一件新奖励，写一个能亮的控件，给卡带改名，或让林岚在你合书时关灯。把第二代作品交给第三人，看看对方能否断网重开并验证改动。
 
 | 你想做什么 | 从这里开始 |
 | --- | --- |
-| 提一个应用想法 | [写下一个具体场景](https://github.com/lisihao/forma/issues/new)，说清想操作哪件东西、希望什么随之改变 |
-| 造一件可以带走的物品 | 从[摩卡壶和小亭的 Sculta 配方](examples/sculta/)开始，为它选材质、设动作 |
-| 做一个新控件 | 跟着[插件指南](docs/plugins.md)做可点击的控件，或拆开[专注表盘](plugins/widget-focus-dial/) |
-| 做一个新世界 | 参考[临海山谷插件](plugins/world-coastal-valley/)设置鸟瞰机位、可行走区域和地标 |
-| 接入模型、数据或角色 | 阅读[模型配置](docs/ai-providers.md)、[截图导入与 VRM](docs/habitat/ab.md)，试用[插件面板](https://lisihao.github.io/forma/habitat.html#plugins) |
-
-```sh
-node tools/habitat.mjs create-plugin widget signal-block
-node tools/habitat.mjs check-plugin plugins/signal-block
-```
-
-自检通过后，按[装配步骤](docs/plugins.md)把插件加入 `plugins/index.ts` 并重新构建。提交作品时，附一张实际画面和一句别人可以照着做的操作说明。
+| 给别人一个能复现的想法 | [提出具体场景](https://github.com/lisihao/forma/issues/new)，写清操作对象和预期变化 |
+| 做一个新控件或世界 | [十分钟贡献指南](docs/contribute.md)、[专注表盘](plugins/widget-focus-dial/)、[临海山谷](plugins/world-coastal-valley/) |
+| 让 Coding Agent 参与 | [llms.txt](public/llms.txt)、[能力清单](forma.capabilities.json)、[插件装配入口](plugins/index.ts) |
+| 贡献一件能复用的物品 | [资产库](docs/habitat/asset-hub.md)、[Sculta 配方](examples/sculta/)、[关节和槽位](docs/habitat/physics-articulation.md) |
 
 ## 研发路线图
 
-| 阶段 | 想让你亲手做到的事 | 进展 |
-| --- | --- | --- |
-| Q0 山海茶会 | 从鸟瞰落到茶席，斟茶、撤销、离线续倒 | [已上线](https://lisihao.github.io/forma/habitat.html#world) |
-| Q1 活体资产库 | 把咖啡馆的灯带进茶席，重新指定亮灯条件 | [已合入主线](docs/habitat/asset-hub.md) |
-| Q2 分享与再创作 | 收到一个世界，打开蓝图，改成自己的版本 | [已合入主线](docs/habitat/q2-remix.md) |
-| Q3 我的项目之岛 | 用五只杯子跟踪项目，拆件改材质，体验真实模型创作的蓝染台 | [已合入主线](docs/habitat/project-island.md) |
-| Q3.5 可插拔物理与活体关节 | 开门暖杯、拉抽屉收纳，切换动力学并导出 URDF | [已合入主线](docs/habitat/physics-articulation.md) |
-| Q4 绝美数字伴侣与照片级世界 | [Q4A 伴侣表演](docs/habitat/companion-q4a.md) → [Q4B 黄金草坡](docs/habitat/golden-meadow.md) → [Q4C-1 3DGS 与亲手交互](docs/habitat/splat-companion.md) → [赛璐璐伴侣](docs/habitat/anime-pilot-actor.md) → [Q4C-2 共建家与星灯渡口](docs/habitat/co-built-home.md) | 已合入主线 |
-| Q5 实录与真人体验 | 在真实手机上操作，邀请外部创作者独立完成第一件作品 | 计划中 |
+从[山海茶会](docs/habitat/ecs-world.md)到[项目之岛](docs/habitat/project-island.md)，再到[黄金草坡](docs/habitat/golden-meadow.md)和共建家，当前主线已经合入 Q4E、D1、P1-A 及五幕实录工具。详见[完整路线图与社区课题](docs/BACKLOG.md)和[技术进展](docs/architecture.md#技术进展)。
 
-[完整 Backlog 与 R1–R10 社区课题](docs/BACKLOG.md) · [S0–S9 技术进展](docs/architecture.md#技术进展) · [讨论与提案](https://github.com/lisihao/forma/issues)
-
-<details>
-<summary>展开 S0–S9 技术看板</summary>
-
-| 方向 | 现在可以做什么 | 下一步 |
-| --- | --- | --- |
-| S0 插件 | [六类模板和七个扩展口](docs/plugins.md)，含物理驱动 | 接入外部行为和资产源 |
-| S1 内核 | [物件传递](src/ecs/transfer.ts)、分支、撤销、保存 | 让不同物件共享状态 |
-| S2 世界编译 | [World IR](docs/habitat/world-ir.md) 装配多件造物 | 用水位等物件状态写规则 |
-| S3 持续创作 | [修改部件并保留规则](docs/habitat/ai-refine.md)、[真实模型创作实录](docs/habitat/project-island.md#真实模型创作实录) | 陌生创作者实测 |
-| S4 画质 | [烘焙光照](docs/habitat/phase2.md)、镜头和材质 | 共享角色与材质包 |
-| S5 交互 | [鸟瞰、漫游、斟茶](docs/habitat/ecs-world.md) | 让距离和遮挡影响更多决策 |
-| S6 分发 | [单文件离线运行和二次导出](docs/habitat/q2-remix.md) | 实体手机持续体验 |
-| S7 共建 | [试玩站](https://lisihao.github.io/forma/)和[首次贡献指南](docs/contribute.md) | 陌生创作者实测 |
-| S8 资产库 | [公共目录与本地注册](docs/habitat/asset-hub.md)、[关节与槽位](docs/habitat/physics-articulation.md) | 由社区贡献更多可复用物件 |
-| S9 原生应用 | 目前交付 Web 播放器 | 原生构建与硬件光追列入远期探索 |
-
-</details>
-
-## 运行记录
-
-临海山谷在 Apple M4、Chrome 159、WebGL 2 上鸟瞰整场为 **61 次绘制**。停下后采样 1.11 秒，新增 **0 帧、0 次绘制**。带第一杯水位的离线文件为 **10,724,244 字节**，断网重开后没有 HTTP 请求。390 × 844 是浏览器触控模拟，实体手机实测列在 Q5。[查看测试条件与实拍](docs/habitat/ecs-world.md)
+**Q5 现场验收仍在等待证据。** [手机探针](docs/habitat/q5-readiness.md)的桌面触控模拟和作者自动化只覆盖可复现操作。实体 iOS Safari、Android Chrome 各需合格原件与操作人见证，外部首次作者还需完成真人改作和第三人接力。[现场记录表与核验命令](docs/q5-field-trials.md)列出具体步骤。请勿提交私人回执。
 
 <details>
 <summary>更多演示、实测和开发资料</summary>
@@ -190,16 +142,19 @@ node tools/habitat.mjs check-plugin plugins/signal-block
 
 </details>
 
-### 运行测试
+## 运行测试
 
 ```sh
 npm run check
+npm run build
 npm test
 npm run test:render
 ```
 
 <details>
 <summary>更多 CLI 命令与专项检查</summary>
+
+完整浏览器单测需要启动 Vite、安装 Chrome 并启用相应测试开关，见 [CI 配置](.github/workflows/ci.yml)。
 
 ```sh
 node tools/habitat.mjs describe

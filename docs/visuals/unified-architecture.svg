@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1370" viewBox="0 0 640 1096" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">Forma 统一架构 · 运行世界与现场开发</title>
+  <desc id="desc">用户翻书，伴侣用原杯点亮桌灯。World Query 查询实例和已注册动作。实线为现有规划、用户采纳、技能执行与离线交付路径。虚线表示待验证的 Coding Agent 现场开发路径，也须独立验证、交给用户采纳。两条路径共用世界蓝图、工作区和插件。</desc>
+  <style>
+    :root {
+      --ink: #112f2c;
+      --sea: #116153;
+      --deep: #123e39;
+      --fog: #f5f8f6;
+      --mint: #d4eee3;
+      --ice: #edf9f4;
+      --gold: #7a4711;
+      --sand: #fff1d8;
+      --face: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    }
+    text { font: 500 24px var(--face); fill: var(--ink); text-anchor: middle }
+    .lead { font-size: 31px; font-weight: 750 }
+    .name { font-size: 27px; font-weight: 700 }
+    .key { fill: var(--sea); font-weight: 700 }
+    .future { fill: var(--gold) }
+    .inverted { fill: var(--ice) }
+    .flow, .planned, .symbol { fill: none; stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round }
+    .flow, .symbol { stroke: var(--sea) }
+    .planned { stroke: var(--gold); stroke-dasharray: 8 8 }
+    .layer text { text-anchor: start }
+    .surface { fill: var(--mint) }
+    .core { fill: var(--deep) }
+  </style>
+  <rect width="640" height="1096" fill="var(--fog)"/>
+  <text class="lead" x="320" y="49">夜里我翻书，林岚用茶杯点亮桌灯</text>
+
+  <!-- The two actors keep distinct positions and permissions. -->
+  <g class="symbol" transform="translate(64 81)">
+    <path d="M0 2q12-4 24 3 12-7 24-3v33q-12-4-24 3-12-7-24-3Z M24 5v33"/>
+    <path d="M7 12q5-1 10 1m-10 8q5-1 10 1m14-9q5-2 10-1m-10 10q5-2 10-1"/>
+  </g>
+  <text class="name" x="198" y="94">用户 User</text>
+  <text x="198" y="127">触发动作</text>
+  <g class="symbol" transform="translate(331 82)">
+    <path d="M3 5h37v16a14 14 0 0 1-14 14h-9A14 14 0 0 1 3 21ZM40 9h5a8 8 0 0 1 0 16h-5M0 41h44"/>
+    <path d="M10 14h23"/>
+  </g>
+  <text class="name" x="501" y="94">伴侣 Companion</text>
+  <text x="501" y="127">执行技能</text>
+  <path class="flow" d="M166 146v8q0 10 10 10h288q10 0 10-10v-8M320 164v20m-8-8 8 8 8-8"/>
+
+  <rect class="core" x="24" y="193" width="592" height="89" rx="14"/>
+  <text class="name inverted" x="320" y="229">World Query　查询现场</text>
+  <text class="inverted" x="320" y="263">谁在行动、杯子在哪、能做什么</text>
+
+  <!-- Both routes can only propose a change. Dashed elements are future work. -->
+  <path class="flow" d="M166 282v32m-8-8 8 8 8-8"/>
+  <path class="planned" d="M474 282v32"/>
+  <path class="symbol" style="stroke:var(--gold)" d="m466 306 8 8 8-8"/>
+  <rect class="surface" x="24" y="323" width="284" height="157" rx="14"/>
+  <text class="name" x="166" y="361">World Planner</text>
+  <text class="key" x="166" y="395">组合已有动作</text>
+  <text x="166" y="431">给原杯绑定遥控</text>
+  <text x="166" y="462">逐步预演计划</text>
+  <rect class="planned" style="fill:var(--sand)" x="332" y="323" width="284" height="157" rx="14"/>
+  <text class="name future" x="474" y="361">Coding Agent</text>
+  <text class="future" x="474" y="395" font-weight="700">现场开发（规划中）</text>
+  <text class="future" x="474" y="431">缺少算法时编写</text>
+  <text class="future" x="474" y="462">独立验证后提案</text>
+  <path class="flow" d="M166 480v33m-8-8 8 8 8-8"/>
+  <path class="planned" d="M474 480v33"/>
+  <path class="symbol" style="stroke:var(--gold)" d="m466 505 8 8 8-8"/>
+
+  <rect x="24" y="522" width="592" height="63" rx="12" fill="var(--sea)"/>
+  <text class="name inverted" x="320" y="562">用户预览与采纳　一次提交，可撤销</text>
+  <path class="flow" d="M320 585v28m-8-8 8 8 8-8"/>
+
+  <!-- Shared state, execution and presentation stay inside the same runtime. -->
+  <rect class="surface" x="24" y="622" width="592" height="331" rx="14"/>
+  <text class="name" x="320" y="661">World Runtime　同一个世界</text>
+  <g class="layer">
+    <text class="key" x="67" y="704">World IR</text>
+    <text x="291" y="704">蓝图描述物件与规则</text>
+    <text class="key" x="67" y="741">Workspace</text>
+    <text x="291" y="741">保存状态与撤销历史</text>
+    <text class="key" x="67" y="778">World Skills</text>
+    <text x="291" y="778">核对时段、事件与权限</text>
+    <text class="key" x="67" y="815">Capabilities</text>
+    <text x="291" y="815">四段存档与 Wasm 计算</text>
+    <text class="key" x="67" y="852">Micro-ECS</text>
+    <text x="291" y="852">计算物件之间的传递</text>
+    <text class="key" x="67" y="889">S0 插件</text>
+    <text x="291" y="889">接入场景、角色与物理</text>
+    <text class="key" x="67" y="926">WebGL 2</text>
+    <text x="291" y="926">按需绘制房间与动作</text>
+  </g>
+  <path class="flow" d="M320 953v29m-8-8 8 8 8-8"/>
+  <rect class="core" x="24" y="991" width="592" height="85" rx="14"/>
+  <text class="name inverted" x="320" y="1026">单文件 HTML　Offline</text>
+  <text class="inverted" x="320" y="1059">带走公开世界，断网重开、改作、再导出</text>
+</svg>
