@@ -86,7 +86,8 @@ export function projectRoom(
   const proposed = registry.snapshot()
   // entities.at is the travelling user's legacy field. The host's approach is private.
   if (actor === 'aiCompanion') proposed.actor = roomRegistry(view).snapshot().actor
-  const entities: HomeEntityState = homeEntityState(proposed, registry.revision, bindings)
+  const previous = homeConfig(view.spec)?.entities
+  const entities: HomeEntityState = homeEntityState(proposed, registry.revision, bindings, previous)
   const widget = view.spec.widgets?.find((w) => w.id === 'home_console' && w.type === 'home-console')
   if (!widget) throw Error('找不到书房配置')
   widget.config = homeSchema.parse({ ...homeConfig(view.spec), entities })

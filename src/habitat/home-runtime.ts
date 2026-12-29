@@ -12,10 +12,12 @@ import { parseWorldIR, type WorldIR } from '../world-ir/ir'
 import { liveWorldIR } from '../world-ir/source'
 import {
   executeAction,
+  initialHomeEntities,
   type ActionRequest,
   type ActionResult,
   type AffordanceRegistry,
   type InversePatch,
+  type KeepsakeSpotId,
 } from '../world-query'
 import { adoptRoom } from '../world-skills/execution'
 import { markRoomAction } from '../world-capabilities/edges'
@@ -415,4 +417,41 @@ export function applyHomePatch(session: StudioSession, patch: InversePatch) {
   const inverse = registry.applyPatch(patch)
   if (inverse.changes.length || inverse.stance) publishRoom(session, registry)
   return inverse
+}
+
+/** Temporarily place the single installed window_keepsake at a validated hiding spot
+ * without creating a second lantern or disturbing the window night-light rule. */
+export function hideKeepsake(session: StudioSession, spotId: KeepsakeSpotId) {
+  if (session.status !== 'idle') throw Error('请先结束当前预览')
+  editHabitat(session, (spec) => {
+    const widget = spec.widgets?.find((w) => w.id === 'home_console' && w.type === 'home-console')
+    const config = homeConfig(spec)
+    if (!widget || !config || !spec.widgets?.some((w) => w.id === 'window_hook' && w.asset))
+      throw Error('请先将纪念物挂在窗边')
+    const entities = config.entities ?? initialHomeEntities()
+    widget.config = homeSchema.parse({
+      ...config,
+      entities: { ...entities, revision: entities.revision + 1, keepsakeSpot: spotId, at: 'seated' },
+    })
+  })
+}
+
+/** Return the single window_keepsake to its original window_hook. When found or
+ * cancelled, keep the night-light rule intact and remember the previous spot. */
+export function revealKeepsake(session: StudioSession, rememberSpot: boolean) {
+  if (session.status !== 'idle') throw Error('请先结束当前预览')
+  editHabitat(session, (spec) => {
+    const widget = spec.widgets?.find((w) => w.id === 'home_console' && w.type === 'home-console')
+    const config = homeConfig(spec)
+    if (!widget || !config?.entities?.keepsakeSpot) return
+    const { keepsakeSpot, ...rest } = config.entities
+    widget.config = homeSchema.parse({
+      ...config,
+      entities: {
+        ...rest,
+        revision: rest.revision + 1,
+        ...(rememberSpot && { lastKeepsakeSpot: keepsakeSpot }),
+      },
+    })
+  })
 }

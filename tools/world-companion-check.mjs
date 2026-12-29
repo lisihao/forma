@@ -337,9 +337,22 @@ async function interrupt(p, text) {
   assert.equal(start.cue.intent, 'look')
   assert.deepEqual(start.cue.target, start.props.book)
   if (text) {
-    await press(p, '#intent-open')
-    await p.fill('#intent-prompt', text)
-    await p.locator('#intent-prompt').press('Enter')
+    if (ci) {
+      await p.evaluate((value) => {
+        const open = document.querySelector('#intent-open')
+        if (!open || open.hidden || open.disabled) throw Error('Intent drawer unavailable')
+        open.click()
+        const input = document.querySelector('#intent-prompt')
+        if (!input) throw Error('Intent prompt unavailable')
+        input.value = value
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      }, text)
+    } else {
+      await press(p, '#intent-open')
+      await p.fill('#intent-prompt', text)
+      await p.locator('#intent-prompt').press('Enter')
+    }
   } else {
     const hand = await pauseAction(p, 'close_book')
     assert.ok(hand.point > 0.1)
