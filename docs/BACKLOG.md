@@ -152,6 +152,19 @@
 
 ---
 
+### ✅ P1-B · 通用能力发现、动态 Wasm 装载、绑定与存档（源 `abce11c` · [实施文档与实拍](habitat/capability-compute.md)）
+- **交付与验收**：源分支 `feat/p1b-general-capability-discovery-install@abce11c` [CI #52546165412](https://github.com/lisihao/forma/actions/runs/52546165412) `verify` + `field` 全绿；已合入 `main`（`7bebe34`）；
+  - **版本化共享契约与只读投影**（`src/world-capabilities/{package-contract,package-schema,registry,verification}.ts`）：导出 `forma.capability-package/1`、`forma.capability-verification/1`（`world-capabilities/2`）与 `forma.world-projection/1` 及纯函数 `buildWorldProjection()`（剥离所有私有字段与私有输入行）；
+  - **突破 2 项硬编码**：支持内置 + 最多 16 项经宿主独立 Worker 复验的动态 `wasm-base64` 能力包（`run(i32, i32, i32) -> i32` 二进制类型校验、SHA-256、零导入、1 页不可增长内存、正向与反例必过）；向后兼容旧 `habitat/1`、`skills v1` 和 `P1-A` 存档；
+  - **修复自然语言发现 bug**：已装能力按声明的 `verbs` / `applicability` 投影进 `roomRegistry()`；未装时「用这本书帮我排程」如实报 `missing_capability`，装好后直接命中原绑定运行，零重复安装；
+  - **冻结宿主第 3 程序实证**：测试内第 3 程序（ID 不出现在 `src/`/`plugins/`）经正式 UI 安装、三项共存、换输入、独立卸载、撤销/重做、两代离线 HTML（`14,960,380 B` / `14,959,982 B`，0 HTTP / 0 Token）、静止 0 rAF / 0 GL 与 390×844 `>= 44 px` 通过。诚实边界：第 3 程序来源为 `local_rule` 夹具，待外部盲题复核。
+
+### ✅ P1-C · 本地 Coding Agent 能力开发服务与独立验算（源 `356aaef` · [实施文档](habitat/capability-dev.md)）
+- **交付与验收**：源分支 `feat/p1c-local-capability-dev-service@356aaef` [CI #52545273444](https://github.com/lisihao/forma/actions/runs/52545273444) `verify` + `field` 全绿；已合入 `main`（`484de11`）并接入 `vite.config.ts` 仅开发期回环中间件与 `.github/workflows/ci.yml`；
+  - **零外置二进制编译器与隔离验算**（`tools/capability-dev/`）：纯 TS 编译可读文本 → ABI-1 `wasm32`，经真实 `plugins/compute-wasm-local/worker.ts` 独立验算正向与反例，`maxRepairs <= 2`，严格区分 `real_model` / `human_supplied` / `fixed_replay` / `local_rule`；
+  - **后台异步不锁房间与过期防护**：`service.ts` + HTTP `/api/capability-dev/jobs` + CLI + `src/habitat/capability-dev-client.ts`（`evaluateCandidateAdoption`）；实测 `capped-total`（166 B）初稿失败经 1/2 次修复通过，不可修候选在 2 次后干净停止报缺口，移无关物件 `desk_cup` 可采纳，取消零迟到写入，目标删除/换代拒绝为 `stale_target`，8 类隐私投影拒入/0 泄漏；
+  - **主线联验**：新增 `tests/capability-pipeline-integration.test.ts`（`P1-B` + `P1-C` + `R10` 共 **96/96** 单测通过、`46/46` Rust、`pages-check` 通过），打通 `buildWorldProjection → L2 fixed_replay → L1 installCapabilityPackage → runCapability → NL「用这本书帮我合计」→ removeCapability`。诚实边界：本轮 `real_model` 未付费调用，在线模型质量待证；下一步合流 `P1-B`/`P1-C` 重复契约 schema 为单一真源。
+
 ### ✅ P1-A · 能力四段式存档与受信任 S0 局部 Wasm 计算适配器（源 `4e856d1` · [实施文档与实拍](habitat/capability-compute.md)）
 - **交付与验收**：源分支 `feat/p1-capability-archive-wasm-compute@4e856d1` [CI #52513885287](https://github.com/lisihao/forma/actions/runs/52513885287) `verify` + `field` 全绿（`npm test` **1,138/1,138，0 失败、0 跳过**，**15/15** 插件自检）；合入后在 `.github/workflows/ci.yml` 补接 `solvers/build.mjs` 与 `world-capabilities-check.mjs --ci`；
   - **四段式存档与隐私隔离**（`src/world-capabilities/`）：拆清 `definition`（固定 `id` / `version` / SHA-256 / 预算 / 公开样例）、`binding`（含 `targetGeneration` 防同名重建静默重绑）、`instanceState`（原子提交/撤销，公开分享剥离或复位）、`evidence`（测试版本 / 反例 / 实测限制）；兼容不含能力字段的旧 `habitat/1` 与 `skills.version = 1`；私有行与原始向量不进实体状态、默认规划切片或公开 World IR / HTML；
@@ -186,5 +199,5 @@
 | **R7** | [`ftlc`](https://github.com/rysana-os/ftlc)（MIT）AI 现场编 C23/C++23 → 毫秒级 `.wasm` 高性能算子 | S0 / S3 | 现有 TS / Rust WASM 行为系统遇到高性能自定义算子瓶颈时接入 |
 | **R8** | 真实图片、视频与现实空间 3D 重建适配器（含 [`gary-hometown-3d`](https://github.com/garycaogan/gary-hometown-3d) MIT `video-to-scene/`、可选外部 `MeshGeneratorProvider`：Hyper3D / fal.ai / 开源 Hunyuan3D / TRELLIS） | S2 / S4 / S8 | 通用 World IR 与资产绑定接口稳定后扩展，一次入库永久复用，核心不绑死闭源 |
 | **R9** | 独立专业资产商城（CDN / 鉴权 / 创作者分成 / `distribution: "licensed-stream"` 付费场景与伴侣防离线随包外泄边界） | S7 / S8 | 通过 Q1 `AssetStoreProvider` 协议无缝切换；免费资产可打包离线传播，付费世界/伴侣在线鉴权流式分发以保护创作者收益 |
-| **R10** | 高级空间关系求解（距离/优先级/遮挡/可达性/有限资源转移） | S1 / S2 / S5 | 从具体业务场景提炼通用空间约束与决策原语 |
+| **R10** | 高级空间关系求解（遮挡/可达/占用/候选放置） | S1 / S2 / S5 | 🟢 首版内核已合入 `main`（`b1420bc`，源 `23792b9` [CI #52546127765](https://github.com/lisihao/forma/actions/runs/52546127765) 全绿 · [spatial-query.md](habitat/spatial-query.md)）：真实 3D 射线×旋转盒 9 点遮挡、`graph-hops` 三步口径+米数、实时占用与最小放宽建议；待接入《把昨晚赢的星灯藏起来》 |
 | **R11** | [`@sparkjsdev/spark`](https://github.com/sparkjsdev/spark)（MIT）3DGS 混合世界插件（`actor-splat-gnm` 已合入 Q4C-1；`world-splat` + `importer-splat` + `world-depth-parallax` 按需后置） | S4 / S5 / S8 | 伴侣运行时已于 `b0bcfde` 落地（兼容 `three 0.187.0` + WebGL 2、懒加载、远程链接只存引用）；4DGS 5 天隔离预研已收官（已知拓扑 SPZ v4 + `F4R1` GO，桌面离线/代理交互 CONDITIONAL GO，单图重建 UNPROVEN/NO-GO），主线不锁版 |

@@ -8,6 +8,7 @@ import { roomSource } from './tools/room-source.mjs'
 import { scultaMiddleware } from './tools/sculta-forge.mjs'
 import { aiForgeMiddleware } from './tools/sculta-ai.mjs'
 import { worldMiddleware } from './tools/world.mjs'
+import { capabilityDevMiddleware } from './tools/capability-dev/middleware'
 import { playerTemplate } from './tools/player.ts'
 import { protectSimreadyCache, simreadyLocal } from './tools/simready-local.mjs'
 function connect(server: ViteDevServer | PreviewServer) {
@@ -16,6 +17,7 @@ function connect(server: ViteDevServer | PreviewServer) {
     server.middlewares.use(
       protectSimreadyCache({ root: server.config.root, publicDir: server.config.publicDir }),
     )
+    server.middlewares.use(capabilityDevMiddleware())
   }
   if ('transformRequest' in server)
     server.middlewares.use((req, res, next) => {
