@@ -1,6 +1,7 @@
 /** Run against the production /forma/ build. Fixtures are transformations of
  * Forma's own selfcheck and VRM. Never write test assets into the repository. */
 import assert from 'node:assert/strict'
+import { decodeResource } from './bundle-report.mjs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
@@ -84,6 +85,8 @@ const slot = (html, id) => {
   assert.ok(html.includes(marker), 'missing player slot ' + id)
   return JSON.parse(html.split(marker)[1].split('</script>')[0])
 }
+const vrmKey = '/plugins/actor-vrm/atelier.vrm'
+const vrmSlot = (html) => slot(html, 'forma-world-resources')[vrmKey]
 const pilotFiles = (html) =>
   Object.keys(slot(html, 'forma-world-resources'))
     .filter((path) => path.startsWith('/plugins/actor-anime-code/'))
@@ -245,10 +248,7 @@ async function catalog() {
     await settled(p, 'vrm-reload')
     const vrmHtml = await exportPlayer(p, 'selected-vrm')
     assert.deepEqual(pilotFiles(vrmHtml), [])
-    assert.equal(
-      slot(vrmHtml, 'forma-world-resources')['/plugins/actor-vrm/atelier.vrm'],
-      vrm.toString('base64'),
-    )
+    assert.deepEqual(decodeResource(vrmSlot(vrmHtml), vrmKey), vrm)
     assert.ok(
       !vrmHtml.includes(rigged.toString('base64')) && !vrmHtml.includes(bare.toString('base64')),
     )
@@ -269,6 +269,8 @@ async function catalog() {
     assert.equal(await p.locator('#companion-library [data-companion-key]').count(), 3)
     await screenshot(p, 'library-pilot')
     const pilot = await exportPlayer(p, 'selected-pilot')
+    assert.deepEqual(decodeResource(vrmSlot(pilot), vrmKey), originalVrm)
+    assert.ok(!pilot.includes('id="forma-stock-vrm">'))
     const included = pilotFiles(pilot)
     assert.deepEqual(included, ['clear.png', 'coat.png', 'legs.png', 'pilot.glb'])
     for (const file of [files.rigged, files.bare, files.vrm]) {
@@ -547,10 +549,7 @@ async function recipient() {
     const html = await exportPlayer(p, 'switched')
     assert.deepEqual(pilotFiles(html), [])
     assert.ok(!html.includes(vrm.toString('base64')))
-    assert.equal(
-      slot(html, 'forma-world-resources')['/plugins/actor-vrm/atelier.vrm'],
-      originalVrm.toString('base64'),
-    )
+    assert.deepEqual(decodeResource(vrmSlot(html), vrmKey), originalVrm)
     assert.ok(!html.includes('id="forma-stock-vrm">"'))
     await openPanel(p)
     // A compact VRM player has no 3DGS plugin. Its shelf must still be usable.
@@ -576,7 +575,7 @@ async function recipient() {
     const archive = await readFile(path, 'utf8')
     const other = Buffer.from(vrm)
     other[boundary] = 9 // alternate JSON whitespace in the GLB chunk
-    const replaced = archive.replace(vrm.toString('base64'), other.toString('base64'))
+    const replaced = archive.replace(vrmSlot(archive), other.toString('base64'))
     assert.ok(archive !== replaced)
     assert.deepEqual(slot(archive, 'portable'), slot(replaced, 'portable'))
     await writeFile(path, replaced)
@@ -589,8 +588,9 @@ async function recipient() {
       'replaced file inherited previous library',
     )
     const again = await exportPlayer(p, 'new-vrm-again')
-    assert.ok(
-      again.includes(other.toString('base64')),
+    assert.deepEqual(
+      decodeResource(vrmSlot(again), vrmKey),
+      other,
       'replacement was overridden by the prior choice',
     )
     report.recipient = {

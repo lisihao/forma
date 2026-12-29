@@ -1,8 +1,13 @@
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { tsImport } from 'tsx/esm/api'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
+import {
+  inlineJson,
+  resourceEncodingTag,
+  resourceStorageBytes,
+} from '../src/composer/resource-encoding.ts'
 
 /** The code is a build-time literal, independent of the user's resource or
  * workspace JSON. Remove the transient module before the app saves its own
@@ -68,8 +73,8 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
   const notice = JSON.stringify(
     readFileSync('LICENSE', 'utf-8') + '\n\n' + readFileSync('public/NOTICES.txt', 'utf-8'),
   ).replaceAll('<', '\\u003c')
-  // Count the exact JSON envelope and the padded Base64 size of each
-  // allowlisted binary. The inspector need not read or encode any assets.
+  // Measure each stock entry with the same encoder used on export. The
+  // inspector can then show an exact size without loading the dictionary.
   // Resolve the exact same reviewed plugin set as the CLI. Keep application
   // imports out of Vite's config graph and do no work for the Studio player.
   const omitted = surface === 'habitat' && !splat ? 'splat-gnm' : undefined
@@ -83,24 +88,20 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
           .habitatResourcePaths(omitted, 'anime-code')
           .filter((path: string) => !habitatPaths.includes(path))
       : []
-  const resourceSize =
-    surface === 'habitat'
-      ? Buffer.byteLength(JSON.stringify(Object.fromEntries(habitatPaths.map((key) => [key, ''])))) +
-        habitatPaths.reduce((n, key) => n + 4 * Math.ceil(statSync('public' + key).size / 3), 0)
-      : 0
-  const sizeTag = resourceSize
-    ? '<meta name="forma-resource-bytes" content="' +
-      resourceSize +
+  const entryBytes = (n: number, key: string) =>
+    n +
+    Buffer.byteLength(inlineJson(key)) +
+    4 +
+    resourceStorageBytes(readFileSync('public' + key), true)
+  // Two braces, with no comma before the first entry. Pilot is an optional
+  // continuation, so it always pays one separator per resource.
+  const sizeTag = habitatPaths.length
+    ? resourceEncodingTag +
+      '<meta name="forma-resource-bytes" content="' +
+      habitatPaths.reduce(entryBytes, 1) +
       '">' +
       '<meta name="forma-pilot-resource-bytes" content="' +
-      pilotPaths.reduce(
-        (n, key) =>
-          n +
-          Buffer.byteLength(JSON.stringify(key)) +
-          4 +
-          4 * Math.ceil(statSync('public' + key).size / 3),
-        0,
-      ) +
+      pilotPaths.reduce(entryBytes, 0) +
       '">'
     : ''
   // Only the small public descriptors travel with the player. Geometry stays

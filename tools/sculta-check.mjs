@@ -1,6 +1,7 @@
 /** Production acceptance, no dev imports in the browser. --native also tests
  * the installed modeler. --deliver records that browser export and its replays. */
 import assert from 'node:assert/strict'
+import { decodeResource } from './bundle-report.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
@@ -602,8 +603,8 @@ try {
     '/plugins/material-matsynth/source.zip',
   ])
   for (const key of [...subset, ...executableAssets])
-    assert.equal(sha(Buffer.from(files[key], 'base64')), sha(await readFile('public' + key)))
-  const wasm = Buffer.from(files['/plugins/material-matsynth/matsynth.wasm'], 'base64')
+    assert.equal(sha(decodeResource(files[key], key)), sha(await readFile('public' + key)))
+  const wasm = decodeResource(files['/plugins/material-matsynth/matsynth.wasm'], 'matsynth.wasm')
   assert.equal(wasm.length, 88577)
   const module = gunzipSync(Buffer.from(encoded.match(/from\(atob\('([^']+)'\)/)[1], 'base64'))
   for (const marker of [

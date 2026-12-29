@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
+import { decodeResource } from './bundle-report.mjs'
 
 const allowed = new Map(
   Object.entries({
@@ -155,14 +156,13 @@ try {
   if (!resources || Array.isArray(resources) || typeof resources !== 'object')
     throw Error('Invalid resource map')
   for (const [name, value] of Object.entries(resources)) {
-    if (
-      typeof value !== 'string' ||
-      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)
-    ) {
-      fail(name, 'Invalid resource base64')
+    let b
+    try {
+      b = decodeResource(value, name)
+    } catch (error) {
+      fail(name, error.message)
       continue
     }
-    const b = Buffer.from(value, 'base64')
     report.resources.push({ path: name, bytes: b.length, sha256: sha(b) })
     if (
       /(?:^|\/)(?:third[_-]?party|vendor|external|deps)\/sculta(?:\/|$)|(?:^|\/)sculta\.(?:wasm|exe|dll|so|dylib)$/i.test(

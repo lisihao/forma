@@ -154,7 +154,7 @@ body[data-home]:has(#room[data-fitting]) #home-time {
     background: var(--flag);
   }
   #home-time button {
-    min-height: 42px;
+    min-height: 44px;
     padding-inline: 8px;
     gap: 4px;
   }
@@ -194,7 +194,8 @@ body[data-home]:has(#room[data-fitting]) #home-time {
   #home-styles button,
   #home-shots button {
     padding-inline: 12px;
-    min-height: 42px;
+    min-width: 44px;
+    min-height: 44px;
   }
   body[data-home] #normal {
     gap: 8px;

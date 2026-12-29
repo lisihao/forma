@@ -13,6 +13,25 @@ function decode64(value, label) {
   if (result.toString('base64') !== value) throw Error(`Non-canonical base64: ${label}`)
   return result
 }
+const MAX_RESOURCE_BYTES = 18_000_000
+export function decodeResource(value, name) {
+  if (typeof value !== 'string') throw Error(`Invalid resource value: ${name}`)
+  if (!value.startsWith('gzip:')) return decode64(value, name)
+  const match = /^gzip:([1-9][0-9]{0,7}):/.exec(value)
+  if (!match) throw Error(`Invalid gzip resource marker: ${name}`)
+  const declared = Number(match[1])
+  if (declared > MAX_RESOURCE_BYTES || value.length - match[0].length > 4 * Math.ceil(declared / 3))
+    throw Error(`Invalid gzip resource length: ${name}`)
+  const compressed = decode64(value.slice(match[0].length), name)
+  let decoded
+  try {
+    decoded = gunzipSync(compressed, { maxOutputLength: declared })
+  } catch (cause) {
+    throw Error(`Invalid or oversized gzip resource: ${name}`, { cause })
+  }
+  if (decoded.length !== declared) throw Error(`Gzip resource length mismatch: ${name}`)
+  return decoded
+}
 function kind(name) {
   const n = name.toLowerCase().replace(/\.gzip$/, '')
   if (/\.(glb|vrm|fgp)$/.test(n)) return 'models'
@@ -195,17 +214,31 @@ export function report(buffer, { gzipTrial = false } = {}) {
         if (seen.has(name) || parsed[name] !== encoded)
           throw Error('Duplicate or invalid resource entry')
         seen.add(name)
-        const bytes = decode64(encoded, name),
-          category = kind(name)
-        const item = { name, category, storedBytes: encoded.length, decodedBytes: bytes.length }
+        const bytes = decodeResource(encoded, name),
+          category = kind(name),
+          markerBytes = encoded.startsWith('gzip:') ? encoded.indexOf(':', 5) + 1 : 0,
+          storedBytes = encoded.length - markerBytes
+        const item = {
+          name,
+          category,
+          encoding: markerBytes ? 'gzip/base64' : 'base64',
+          storedBytes,
+          markerBytes,
+          decodedBytes: bytes.length,
+        }
         if (gzipTrial) {
           const compressed = gzipSync(bytes, { level: 9 })
           if (!gunzipSync(compressed).equals(bytes)) throw Error('Gzip round trip failed: ' + name)
           const storedBytes = 4 * Math.ceil(compressed.length / 3)
+          const trialMarkerBytes = `gzip:${bytes.length}:`.length
+          const baselineBytes = 4 * Math.ceil(bytes.length / 3)
           item.gzipTrial = {
             gzipBytes: compressed.length,
             storedBytes,
-            deltaBytes: storedBytes - encoded.length,
+            markerBytes: trialMarkerBytes,
+            baselineBytes,
+            deltaBytes: storedBytes - baselineBytes,
+            totalDeltaBytes: storedBytes + trialMarkerBytes - baselineBytes,
           }
         }
         if (name.endsWith('.gzip')) {
@@ -218,7 +251,7 @@ export function report(buffer, { gzipTrial = false } = {}) {
         if (/\.(glb|vrm)$/i.test(name)) item.embeddedImages = glbImages(bytes, name)
         if (/\.json$/i.test(name)) item.nested = nestedJson(bytes, name)
         resources.push(item)
-        add(start + valueStart, start + end, category, name)
+        add(start + valueStart + markerBytes, start + end, category, name)
       }
       if (seen.size !== Object.keys(parsed).length)
         throw Error('Unsupported resource dictionary encoding')
@@ -309,7 +342,8 @@ export function report(buffer, { gzipTrial = false } = {}) {
     jsonBlocks,
     inline,
     notes: [
-      'Stored bytes count Base64 characters; JSON syntax and data URI prefixes belong to their containing categories.',
+      'Stored bytes count Base64 characters; gzip resource markers and JSON syntax belong to resource dictionary overhead.',
+      'Gzip trial deltas compare against the uncompressed canonical Base64 baseline; total delta includes the marker.',
       'GLB images and nested JSON payloads are decoded subdivisions of their parent, not additional stored bytes.',
       'Gzip module decoded size covers the bundled JavaScript as a whole; original source chunks cannot be recovered from this format.',
     ],
@@ -317,7 +351,7 @@ export function report(buffer, { gzipTrial = false } = {}) {
 }
 function summary(r) {
   return [
-    `Total: ${r.totalBytes} bytes (accounted: ${r.accountedBytes})`,
+    `Total: ${r.totalBytes} bytes (accounted: ${r.accountedBytes}; difference: ${r.totalBytes - r.accountedBytes} bytes)`,
     'SHA-256: ' + r.sha256,
     ...Object.entries(r.categories)
       .sort((a, b) => b[1] - a[1])
@@ -328,7 +362,7 @@ function summary(r) {
       .sort((a, b) => b.storedBytes - a.storedBytes)
       .map(
         (x) =>
-          `  ${x.name}: stored ${x.storedBytes}, decoded ${x.decodedBytes}${x.inflatedBytes === undefined ? '' : `, inflated ${x.inflatedBytes}`}${x.embeddedImages ? `, embedded images ${x.embeddedImages.length} (${x.embeddedImages.reduce((n, i) => n + (i.decodedBytes ?? 0), 0)} decoded bytes)` : ''}`,
+          `  ${x.name}: ${x.encoding}, stored ${x.storedBytes}, marker ${x.markerBytes}, decoded ${x.decodedBytes}${x.inflatedBytes === undefined ? '' : `, inflated ${x.inflatedBytes}`}${x.embeddedImages ? `, embedded images ${x.embeddedImages.length} (${x.embeddedImages.reduce((n, i) => n + (i.decodedBytes ?? 0), 0)} decoded bytes)` : ''}`,
       ),
     ...r.resources.flatMap((x) =>
       (x.nested ?? []).map(
@@ -341,12 +375,13 @@ function summary(r) {
     ),
     ...(r.resources.some((x) => x.gzipTrial)
       ? [
-          'Gzip level 9 trial, Base64 payload delta only (negative = smaller), no player changes:',
+          'Gzip level 9 trial against uncompressed Base64 baseline (negative = smaller):',
           ...r.resources
             .slice()
             .sort((a, b) => a.gzipTrial.deltaBytes - b.gzipTrial.deltaBytes)
             .map(
-              (x) => `  ${x.name}: ${x.gzipTrial.storedBytes} bytes, delta ${x.gzipTrial.deltaBytes}`,
+              (x) =>
+                `  ${x.name}: ${x.gzipTrial.storedBytes} Base64 bytes, payload delta ${x.gzipTrial.deltaBytes}, total delta with marker ${x.gzipTrial.totalDeltaBytes}`,
             ),
         ]
       : []),

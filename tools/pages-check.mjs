@@ -1,6 +1,7 @@
 /** Run after npm run build. No Vite, no service routes, no cloud credentials.
  * --deliver preserves the exact browser download and the four documentation images. */
 import assert from 'node:assert/strict'
+import { decodeResource } from './bundle-report.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -374,7 +375,7 @@ async function offlineRun(p, mobile) {
     const e = document.querySelector('#forma-world-resources')
     return JSON.parse(e.textContent)['/plugins/actor-vrm/atelier.vrm']
   })
-  assert.equal(sha(Buffer.from(local, 'base64')), report.demoSha256)
+  assert.equal(sha(decodeResource(local, 'atelier.vrm')), report.demoSha256)
   const actor = await checkRig(p, mobile, 2)
   await p.click('#shape-open')
   await p.click('[data-importer=screenshot]')

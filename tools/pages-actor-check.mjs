@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { decodeResource } from './bundle-report.mjs'
 import { readFile } from 'node:fs/promises'
 import { waitForHabitat as ready, measureQuiet } from './habitat-gpu-check.mjs'
 
@@ -263,7 +264,7 @@ export async function localFileCheck(p, save) {
   await waitForRig(p, 'Local fabric')
   const packed = await save(p)
   const entries = JSON.parse(packed.toString('utf8').match(/id="forma-world-resources">([^<]+)</)[1])
-  assert.deepEqual(Buffer.from(entries['/plugins/actor-vrm/atelier.vrm'], 'base64'), file)
+  assert.deepEqual(decodeResource(entries['/plugins/actor-vrm/atelier.vrm'], 'atelier.vrm'), file)
   await p.click('[data-reset-actor=vrm]')
   await waitForRig(p)
   return {

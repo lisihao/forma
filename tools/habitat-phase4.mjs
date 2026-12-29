@@ -2,6 +2,7 @@
  * recording. Independent offline replays run against the files being signed
  * off, including their embedded runtime, never against a development server. */
 import assert from 'node:assert/strict'
+import { decodeResource } from './bundle-report.mjs'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -94,7 +95,7 @@ for (const name of apps) {
   const resources = JSON.parse(bytes.toString('utf8').match(/id="forma-world-resources">([^<]+)</)[1])
   assert.deepEqual(Object.keys(resources).sort(), [...habitatPaths].sort())
   for (const path of habitatPaths) {
-    const asset = Buffer.from(resources[path], 'base64')
+    const asset = decodeResource(resources[path], path)
     assert.equal(digest(asset), await sha(join('dist', path)), 'Embedded asset changed: ' + path)
   }
   if (flags[0] !== '--seal') await copyFile(join(tables, file), join(folder, file))

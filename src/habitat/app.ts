@@ -1,7 +1,7 @@
 import type { ActorSource, SplatOptions } from './splat-package'
 import { CompanionLibrary, libraryDatabase } from './companion-library'
 import { prepareActor, prepareSaved, prepareBatch } from './companion-source'
-import { recoverPortableVrm, withStockVrm, stockVrmBytes } from './portable-vrm'
+import { recoverPortableVrm, withStockVrm, vrmExportSizes } from './portable-vrm'
 import { hasMechanism } from '../composer/mechanics'
 import {
   ArrowLeftRight,
@@ -129,7 +129,7 @@ function embeddedTemplate() {
 let portableVrm: File | undefined
 if (embedded) {
   try {
-    portableVrm = recoverPortableVrm(document, '/plugins/actor-vrm/atelier.vrm')
+    portableVrm = await recoverPortableVrm(document, '/plugins/actor-vrm/atelier.vrm')
   } catch (error) {
     byId('loading').textContent = '无法恢复离线伴侣。' + message(error)
     throw error
@@ -985,6 +985,9 @@ function archive(embed = true, stripBusiness = false) {
     ? shareHome(current(), skinInView(), source)
     : saveHabitat(current(), skinInView(), { worldIR: source, stripBusiness })
 }
+// A selected file is an immutable snapshot. Do not recompress it on every
+// edit in the inspector or keep it alive after the companion is removed.
+const vrmSizes = new WeakMap<File, ReturnType<typeof vrmExportSizes>>()
 let playerBytes: { delta: number; bytes: number; splat: boolean; separate: boolean } | undefined,
   estimateRevision = 0
 async function estimateExport() {
@@ -1001,24 +1004,35 @@ async function estimateExport() {
     const asset = isHome() ? undefined : activeFile()
     const pilot = isHome() || view.spec.character.actor === 'anime-code'
     const splat = !isHome() && view.spec.character.actor === 'splat-gnm'
+    const template = await templateHtml()
     // Optional sheets and geometry add bytes without replacing a stock file.
-    const delta = pilot ? pilotResourceBytes(await templateHtml()) : (asset?.sizeDelta ?? 0)
+    let vrm
+    if (asset?.id === 'vrm' && !asset.remote) {
+      vrm = vrmSizes.get(asset.file)
+      if (!vrm) {
+        const original = await readWorldResource(asset.resource)
+        vrm = vrmExportSizes(template, original, new Uint8Array(await asset.file.arrayBuffer()))
+        vrmSizes.set(asset.file, vrm)
+      }
+    }
+    if (
+      ticket !== estimateRevision ||
+      s !== current() ||
+      s.status !== 'idle' ||
+      (!isHome() && asset !== activeFile()) ||
+      !inspector.open()
+    )
+      return
+    const delta = pilot ? pilotResourceBytes(template) : (vrm?.delta ?? asset?.sizeDelta ?? 0)
     const separate = pilot || splat || !!asset?.remote
     const bytes =
       playerBytes?.splat === splat && playerBytes.delta === delta && playerBytes.separate === separate
         ? playerBytes.bytes
         : separate
-          ? habitatRuntimeBytes(await templateHtml()) + delta
-          : habitatRuntimeBytes(await templateHtml(), delta)
-    if (ticket !== estimateRevision || s !== current() || s.status !== 'idle' || !inspector.open())
-      return
+          ? habitatRuntimeBytes(template) + delta
+          : habitatRuntimeBytes(template, delta)
     playerBytes = { delta, bytes, splat, separate }
-    const stock =
-      asset?.id === 'vrm' && !asset.remote
-        ? stockVrmBytes((await readWorldResource(asset.resource)).length)
-        : 0
-    if (ticket !== estimateRevision || (!isHome() && asset !== activeFile()) || !inspector.open())
-      return
+    const stock = vrm?.stock ?? 0
     const size = estimateHabitatBytes(bytes + stock, archive())
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'

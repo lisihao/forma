@@ -1,6 +1,7 @@
 /** Exercise the production /forma/ build. All downloadable bytes come from
  * loopback fixtures or intercepted public API responses. No live model registry. */
 import assert from 'node:assert/strict'
+import { decodeResource } from './bundle-report.mjs'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -225,10 +226,9 @@ async function save(p, name, kind, withRig = false) {
     assert.equal(fileslot(html, 'forma-splat-companion'), null)
   assert.ok(!html.includes(spz.toString('base64')) && !html.includes(glb.toString('base64')))
   assert.ok(!html.includes(rig.attribution.author))
-  assert.equal(
-    fileslot(html, 'forma-world-resources')['/plugins/actor-vrm/atelier.vrm'],
-    originalVRM.toString('base64'),
-  )
+  const key = '/plugins/actor-vrm/atelier.vrm'
+  assert.deepEqual(decodeResource(fileslot(html, 'forma-world-resources')[key], key), originalVRM)
+  assert.ok(!html.includes('id="forma-stock-vrm">'))
   return Buffer.byteLength(html)
 }
 async function primary() {

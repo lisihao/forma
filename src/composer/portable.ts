@@ -1,5 +1,6 @@
 import { readSimreadyModel, simreadyResources } from '../assets-hub/simready-glb'
 export { simreadyResources } from '../assets-hub/simready-glb'
+import { encodeResource, supportsResourceGzip, inlineJson as json } from './resource-encoding'
 import { SpatialApplication } from './application'
 import {
   assertWorldResource,
@@ -37,15 +38,6 @@ export function requiredWorldResources(value: unknown): readonly string[] {
     paths.add('/guide/wardrobe.png')
   }
   return [...paths].sort()
-}
-
-const json = (value: unknown) =>
-  JSON.stringify(value).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
-function base64(bytes: Uint8Array) {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
 }
 
 /** The app supplies only validated JSON and allowlisted bytes, never executable source. */
@@ -148,6 +140,17 @@ export async function packageHabitatWithResources(
   }
   return embed(archive, runtimeHtml, paths, resources)
 }
+/** Pilot and pinned models are counted separately from the stock dictionary. */
+export function baseResourceBytes(files: Record<string, unknown>) {
+  let size = 2,
+    count = 0
+  for (const [key, value] of Object.entries(files)) {
+    if (isPilotResource(key) || key.startsWith('asset://nvidia-simready/')) continue
+    if (typeof value !== 'string') throw Error('内嵌资源数据无效：' + key)
+    size += bytes(json(key)) + 3 + value.length + (count++ ? 1 : 0)
+  }
+  return size
+}
 function embed(
   archive: unknown,
   runtimeHtml: string,
@@ -163,18 +166,14 @@ function embed(
   const payload = json(archive)
   if (payload.length > 2_000_000) throw Error('应用记录过长，无法打包')
   const files: Record<string, string> = Object.create(null)
-  let baseSize = 2
-  let baseCount = 0
+  const gzip = supportsResourceGzip(runtimeHtml)
   for (const path of required) {
     const bytes = Object.hasOwn(resources, path) ? resources[path] : undefined
     if (!(bytes instanceof Uint8Array) || !bytes.length) throw Error('离线应用缺少资源：' + path)
-    files[path] = base64(bytes)
-    if (!isPilotResource(path) && !path.startsWith('asset://nvidia-simready/')) {
-      // Keys use the same escaped JSON representation as the resource payload;
-      // Base64 values contain no characters requiring JSON escaping.
-      baseSize += json(path).length + 3 + files[path].length + (baseCount++ ? 1 : 0)
-    }
+    // Pinned SimReady entries have a synchronous reader and an exact raw size contract.
+    files[path] = encodeResource(bytes, gzip && !path.startsWith('asset://nvidia-simready/'))
   }
+  const baseSize = baseResourceBytes(files)
   if (required.length && runtimeHtml.split(resourceMarker).length !== 2)
     throw Error('离线播放器不支持内嵌资源，请重新构建开发包')
   const html = runtimeHtml.replace(

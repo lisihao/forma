@@ -1,6 +1,7 @@
 /** Run on a production build. --deliver keeps the browser download, its
  * independent offline replays, four WebPs and three matched comparisons. */
 import assert from 'node:assert/strict'
+import { decodeResource } from './bundle-report.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -227,7 +228,7 @@ async function verifyPacked(p) {
   const text = packed.toString('utf8')
   const files = JSON.parse(text.match(/id="forma-world-resources">([^<]+)</)[1])
   for (const [key, info] of Object.entries(assets))
-    assert.equal(sha(Buffer.from(files[key], 'base64')), info.sha256)
+    assert.equal(sha(decodeResource(files[key], key)), info.sha256)
   const credits = JSON.parse(text.match(/id="credits">([^<]+)</)[1])
   assert.ok(credits.includes('Andreas Xirtus') && credits.includes(source))
   assert.ok(credits.includes(await readFile('third_party/matsynth/LICENSE-MPL-2.0', 'utf8')))
