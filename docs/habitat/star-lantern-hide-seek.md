@@ -16,23 +16,25 @@ Thin playable loop connecting reusable R10 spatial queries (`src/world-spatial/`
 - **Single identity (`window_keepsake`)**: `home_console.config.entities.keepsakeSpot` and `lastKeepsakeSpot` (in [home-registry.ts](../../src/world-query/home-registry.ts)) move the exact same Three.js group inside [plugins/widget-keepsake/index.ts](../../plugins/widget-keepsake/index.ts) and project `window_keepsake` to the active slot surface while clearing `window_hook.state.occupied`. No second lantern is spawned.
 - **Pure R10 coordinator**: [src/world-spatial/hide-seek.ts](../../src/world-spatial/hide-seek.ts) exposes `parseHideConstraint`, `planHideKeepsake`, `observeKeepsakeFromStation`, and `occlusionSummary`.
 - **Atomic reversible transitions**: [src/habitat/home-runtime.ts](../../src/habitat/home-runtime.ts) adds `hideKeepsake` and `revealKeepsake`, keeping `window-night` intact and preserving `keepsakeSpot`/`lastKeepsakeSpot` across unrelated entity moves in [home-room.ts](../../src/habitat/home-room.ts).
-- **Compact drawer**: [src/habitat/hide-seek-panel.ts](../../src/habitat/hide-seek-panel.ts) and [hide-seek-panel.css](../../src/habitat/hide-seek-panel.css) provide `>= 44px` controls, opaque drawer background, and explicit discrete-hop wording.
+- **Compact drawer**: [src/habitat/hide-seek-panel.ts](../../src/habitat/hide-seek-panel.ts) and [hide-seek-panel.css](../../src/habitat/hide-seek-panel.css) provide `>= 44px` controls, opaque drawer background, explicit discrete-hop wording, and last-edit-wins syncing between `#hide-seek-prompt`, the two toggle chips, and `#hide-seek-steps` (changing controls without editing the default prompt never gets overwritten on submit; typing text immediately updates the controls).
+- **Non-occluded mode**: When `hiddenFromSeated` is disabled, `planHideKeepsake` in [src/world-spatial/hide-seek.ts](../../src/world-spatial/hide-seek.ts) skips `visible-from-origin` rejection while preserving occupancy, support, exclusion, discrete hop limits, and minimal `maxSteps` relaxations.
 
 ## Measured Verification (Desktop Chrome 159.0.8154.113)
 
-Command: `node tools/star-lantern-hide-check.mjs` (built from `feat/star-lantern-hide-and-seek` after final CSS polish, `errors: []`).
+Command: `node tools/star-lantern-hide-check.mjs` and `node tools/star-lantern-hide-check.mjs --ci` (both `errors: []`, `22/22` `world-spatial*.test.ts` passed).
 
 | Check | Result |
 |---|---|
-| Exported playable HTML | `14,968,552 B` (SHA-256 `53cb26c2d238458e1dbb148ac4b6929297b4868e4bae108105fb7e4dde3d85c2`) |
-| Round 1 hide (`坐着看不见、三步内能找到、不重复上次位置`) | `desk_right`, `0/9` blocked by `home_console`, discoverable at `desk_corner` (2 hops / `2.27 m`), single keepsake |
+| Exported playable HTML | `14,969,292 B` (SHA-256 `464b71cafc53ad399eb00f255f0b44d3e0b721895ef1d8b281dbc513ab1d743d`) |
+| Last-edit-wins controls (default prompt untouched) | Dropdown `1` stays `1` → `infeasible` → relax `2` (`desk_right`); `#hide-seek-exclude-toggle` OFF allows `desk_right` again; `#hide-seek-hidden-toggle` OFF at `1` step removes `visible-from-origin` rejection and relaxes to `2` (`desk_right`); manual text edit overrides prior controls (`'1步'` → `infeasible`, `'三步'` → `desk_front`) |
+| Round 1 hide (default untouched offline / dropdown `3` online) | `desk_right`, `0/9` blocked by `home_console`, discoverable at `desk_corner` (2 hops / `2.27 m`), single keepsake |
 | Round 2 hide (no repeat) + direct 3D pick | `desk_front` (3 hops), picked directly at `(719.68, 354.77)`, restored with `window-night` intact |
-| Infeasible `≤ 1 步` | `infeasible` (`occupied: 2`, `max-steps: 6`, `visible-from-origin: 2`, `excluded: 2`), minimal relaxation `maxSteps: 2` |
+| Infeasible `≤ 1 步` (fresh room, `lastSpot` unset) | `infeasible` (with `visible-from-origin > 0`), minimal relaxation `maxSteps: 2` |
 | Undo after relaxation | Restored cleanly to `window_hook` |
 | Move `desk_book` → `window_shelf` + live re-query | Candidates updated to `['desk_book_slot', 'desk_middle', 'desk_right']` |
-| Desktop idle window | `1104 ms`, `0` rAF, `0` GL draws, `0` new frames |
+| Desktop idle window | `1105.5 ms`, `0` rAF, `0` GL draws, `0` new frames |
 | WebGL handle delta after hide/find/undo/move | 9 of 10 types `0`; `VertexArray: +1` (cached after room edits) |
-| Offline `file://` replay + 2nd-gen remix | `0` HTTP requests, `0` errors, idle `1104.8 ms` (`0`/`0`/`0`), remix `14,968,492 B` (SHA-256 `09da38ab3a168962b6c2728f6968eec0682962e9cb2e5292c045813472935e7a`) |
+| Offline `file://` replay + 2nd-gen remix | `0` HTTP requests, `0` errors, idle `1103.8 ms` (`0`/`0`/`0`), remix `14,969,232 B` (SHA-256 `9c59e86d22db9bd1bbfda1735b30cb10940ca6910aa0e2ae82d02c9ccf55f228`) |
 | Mobile `390×844` touch emulation | `overflow: false`, `6` visible targets, `0` small (`< 44px`), `0` obscured |
 
 CI gate: `node tools/star-lantern-hide-check.mjs --ci` is wired into `.github/workflows/ci.yml` (`verify` job).

@@ -1,6 +1,14 @@
 import type { WorldSnapshot } from '../world-query/schema'
+import { compareIds } from './geometry'
 import { createHomeScene } from './home-layout'
-import { queryPlacement, type PlacementResult } from './placement'
+import { queryOccupancy } from './occupancy'
+import {
+  queryPlacement,
+  type Candidate,
+  type PlacementResult,
+  type Rejection,
+  type RejectionReason,
+} from './placement'
 import { queryReach } from './reach'
 import { visibility } from './visibility'
 import type { Point, SpatialScene, Station, VisibilityResult } from './schema'
@@ -69,43 +77,122 @@ export function planHideKeepsake(snapshot: WorldSnapshot, options: HideConstrain
   const scene = createHomeScene(snapshot)
   const excludeIds = ['hook_slot']
   if (options.excludeLastSpot && options.lastSpotId) excludeIds.push(options.lastSpotId)
-  const result = queryPlacement(scene, {
-    itemId: snapshot.entities.some((e) => e.id === 'window_keepsake') ? 'window_keepsake' : undefined,
-    itemBounds: keepsakeBounds,
-    hiddenFrom: options.hiddenFromSeated ? 'seated' : [0, 0, 0],
-    discoverableWithin: { fromStation: 'seated', maxSteps: options.maxSteps },
-    excludeIds,
-    requireUnoccupied: options.requireUnoccupied ?? true,
-  })
-  if (!options.hiddenFromSeated && result.status === 'infeasible') {
-    const fallback = queryPlacement(scene, {
-      itemId: snapshot.entities.some((e) => e.id === 'window_keepsake')
-        ? 'window_keepsake'
-        : undefined,
+  const itemId = snapshot.entities.some((e) => e.id === 'window_keepsake')
+    ? 'window_keepsake'
+    : undefined
+  const requireUnoccupied = options.requireUnoccupied ?? true
+  const constraints = {
+    hiddenFromSeated: options.hiddenFromSeated,
+    maxSteps: options.maxSteps,
+    excludeLastSpot: options.excludeLastSpot,
+  }
+  if (options.hiddenFromSeated) {
+    const result = queryPlacement(scene, {
+      itemId,
       itemBounds: keepsakeBounds,
-      hiddenFrom: [999, 999, 999],
+      hiddenFrom: 'seated',
       discoverableWithin: { fromStation: 'seated', maxSteps: options.maxSteps },
       excludeIds,
-      requireUnoccupied: options.requireUnoccupied ?? true,
+      requireUnoccupied,
     })
-    return {
-      ...fallback,
-      scene,
-      constraints: {
-        hiddenFromSeated: options.hiddenFromSeated,
-        maxSteps: options.maxSteps,
-        excludeLastSpot: options.excludeLastSpot,
-      },
+    return { ...result, scene, constraints }
+  }
+  // When seated occlusion is disabled, skip the visible-from-origin rejection while keeping
+  // occupancy, support, exclusion, and discrete hop budgets identical to R10 queryPlacement.
+  const obstacles = scene.obstacles.filter((o) => o.id !== itemId)
+  const eye = scene.stations.find((s) => s.id === 'seated')?.eye
+  const candidates: Candidate[] = []
+  const rejected: Rejection[] = []
+  const reasonCounts: PlacementResult['reasonCounts'] = {}
+  const budget = {
+    stepRule: 'graph-hops' as const,
+    fromStation: 'seated',
+    maxSteps: options.maxSteps,
+  }
+  for (const slot of [...scene.slots].sort((a, b) => compareIds(a.id, b.id))) {
+    const reasons: RejectionReason[] = []
+    if (excludeIds.includes(slot.id)) reasons.push('excluded')
+    if (!eye) reasons.push('unknown-eye')
+    const occupancy = queryOccupancy(obstacles, slot, keepsakeBounds)
+    if (occupancy.support === 'missing') reasons.push('missing-support')
+    if (occupancy.support === 'outside') reasons.push('outside-support')
+    if (!occupancy.fits) reasons.push('insufficient-clearance')
+    if (occupancy.fixedBlockers.length) reasons.push('fixed-obstacle')
+    if (requireUnoccupied && occupancy.occupiedBy.length) reasons.push('occupied')
+    const cleared = obstacles.filter((o) => !occupancy.occupiedBy.includes(o.id))
+    const hidden = eye ? visibility(cleared, eye, occupancy.target) : undefined
+    const reach = queryReach(
+      { ...scene, obstacles: cleared },
+      { fromStation: 'seated', maxSteps: options.maxSteps },
+      occupancy.target,
+    )
+    if (reach.reason === 'over-budget') reasons.push('max-steps')
+    else if (reach.reason) reasons.push(reach.reason)
+    if (!reasons.length && hidden && reach.discoverableFrom) {
+      candidates.push({
+        id: slot.id,
+        supportId: slot.supportId,
+        anchor: [...slot.anchor],
+        occupancy,
+        hidden,
+        discoverableFrom: reach.discoverableFrom,
+        score: [
+          occupancy.occupiedBy.length,
+          reach.discoverableFrom.hops,
+          reach.discoverableFrom.pathLengthMeters,
+        ],
+      })
+    } else {
+      rejected.push({
+        id: slot.id,
+        reasons,
+        occupancy,
+        hidden,
+        routes: reach.discoveryFrontier.map(({ stationId, path, hops, pathLengthMeters }) => ({
+          stationId,
+          path,
+          hops,
+          pathLengthMeters,
+        })),
+      })
     }
   }
+  candidates.sort(
+    (a, b) =>
+      a.score[0] - b.score[0] ||
+      a.score[1] - b.score[1] ||
+      a.score[2] - b.score[2] ||
+      compareIds(a.id, b.id),
+  )
+  for (const { reasons } of rejected)
+    for (const reason of reasons) reasonCounts[reason] = (reasonCounts[reason] ?? 0) + 1
+  if (!scene.slots.length) reasonCounts['no-slots'] = 1
+  const relaxations = candidates.length
+    ? []
+    : (() => {
+        const opts = rejected
+          .filter((r) => r.reasons.length === 1 && r.reasons[0] === 'max-steps' && r.routes.length > 0)
+          .map((r) => ({
+            id: r.id,
+            maxSteps: Math.min(...r.routes.map((route) => route.hops)),
+          }))
+          .filter((r) => r.maxSteps > options.maxSteps)
+        if (!opts.length) return []
+        const best = Math.min(...opts.map((r) => r.maxSteps))
+        return opts
+          .filter((r) => r.maxSteps === best)
+          .sort((a, b) => compareIds(a.id, b.id))
+          .map((r) => ({ id: r.id, changes: { maxSteps: r.maxSteps } }))
+      })()
   return {
-    ...result,
+    status: candidates.length ? 'ok' : 'infeasible',
+    candidates,
+    rejected,
+    reasonCounts,
+    relaxations,
+    budget,
     scene,
-    constraints: {
-      hiddenFromSeated: options.hiddenFromSeated,
-      maxSteps: options.maxSteps,
-      excludeLastSpot: options.excludeLastSpot,
-    },
+    constraints,
   }
 }
 

@@ -148,4 +148,61 @@ test('single window_keepsake hide-and-seek preserves night rule, avoids repeats,
       ?.relations[0].targetId,
     'window_hook',
   )
+
+  // Unchecked hiddenFromSeated skips sight occlusion filtering while keeping hop/occupancy limits;
+  // unchecked excludeLastSpot allows reusing lastSpotId.
+  const openSightTight = planHideKeepsake(restoredSnap, {
+    hiddenFromSeated: false,
+    maxSteps: 1,
+    excludeLastSpot: false,
+    lastSpotId: spot1,
+    requireUnoccupied: true,
+  })
+  assert.equal(openSightTight.status, 'infeasible')
+  assert.equal(openSightTight.reasonCounts['visible-from-origin'], undefined)
+  assert.ok((openSightTight.reasonCounts['max-steps'] ?? 0) > 0)
+  assert.equal(openSightTight.relaxations[0]?.changes.maxSteps, 2)
+
+  // On a fresh session (window_shelf free), moving desk_cup exposes desk_cup_slot (partially
+  // visible from seated at 0.222), so hiddenFromSeated: true rejects it while false accepts it.
+  const cupSession = await homeWithStarLantern()
+  runHomeAction(cupSession, { target: 'reading_chair', action: 'stand' })
+  runHomeAction(cupSession, { target: 'desk_cup', action: 'approach' })
+  const movedCup = runHomeAction(cupSession, {
+    target: 'desk_cup',
+    action: 'move_to_surface',
+    params: { surfaceId: 'window_shelf' },
+  })
+  assert.equal(movedCup.status, 'ok')
+  const cupMovedSnap = roomRegistry(readHabitat(cupSession.current)).snapshot()
+  const strictCup = planHideKeepsake(cupMovedSnap, {
+    hiddenFromSeated: true,
+    maxSteps: 3,
+    excludeLastSpot: false,
+    requireUnoccupied: true,
+  })
+  assert.ok(
+    strictCup.rejected.some(
+      (r) => r.id === 'desk_cup_slot' && r.reasons.includes('visible-from-origin'),
+    ),
+  )
+  const openSightCup = planHideKeepsake(cupMovedSnap, {
+    hiddenFromSeated: false,
+    maxSteps: 3,
+    excludeLastSpot: false,
+    requireUnoccupied: true,
+  })
+  assert.equal(openSightCup.status, 'ok')
+  assert.ok(openSightCup.candidates.some((c) => c.id === 'desk_cup_slot'))
+
+  const allowRepeat = planHideKeepsake(restoredSnap, {
+    hiddenFromSeated: true,
+    maxSteps: 3,
+    excludeLastSpot: false,
+    lastSpotId: spot1,
+    requireUnoccupied: true,
+  })
+  assert.equal(allowRepeat.status, 'ok')
+  if (allowRepeat.status !== 'ok') return
+  assert.equal(allowRepeat.candidates[0].id, spot1)
 })

@@ -223,15 +223,38 @@ try {
     sha256: sha(playable.bytes),
   }
 
-  // Round 1: full constraint text.
+  // Fresh panel with default prompt untouched: dropdown 1 -> stays 1, infeasible -> relax to 2 -> undo.
   await p.click('#home-hide')
   await p.waitForSelector('#hide-seek-start')
-  await p.fill('#hide-seek-prompt', '坐着看不见、三步内能找到、不重复上次位置')
+  await p.selectOption('#hide-seek-steps', '1')
+  await p.click('#hide-seek-start')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.status === 'infeasible')
+  assert.equal(await p.locator('#hide-seek-steps').inputValue(), '1')
+  const tight = await readState(p)
+  assert.equal(tight.hideSeek.constraints.maxSteps, 1)
+  assert.ok((tight.hideSeek.reasonCounts['visible-from-origin'] ?? 0) > 0)
+  assert.equal(tight.hideSeek.relaxations[0]?.changes.maxSteps, 2)
+  await shot(p, '04-infeasible-relax')
+  await p.click('#hide-seek-relax button')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === true)
+  const relaxed = await readState(p)
+  assert.equal(relaxed.hideSeek.constraints.maxSteps, 2)
+  assert.equal(relaxed.hideSeek.spot, 'desk_right')
+  assert.equal(await p.locator('#hide-seek-steps').inputValue(), '2')
+
+  // Undo restores the lantern cleanly (lastSpot stays null).
+  await p.click('#undo')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === false)
+  report.checks.undoRestored = true
+
+  // Round 1: restore dropdown to 3 (still without editing default prompt) -> hides at desk_right.
+  await p.selectOption('#hide-seek-steps', '3')
   await p.click('#hide-seek-start')
   await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === true)
   const r1Hidden = await readState(p)
   assert.equal(r1Hidden.keepsakeCount, 1, 'must stay a single lantern')
   assert.equal(r1Hidden.hideSeek.spot, 'desk_right')
+  assert.equal(r1Hidden.hideSeek.constraints.maxSteps, 3)
   assert.equal(r1Hidden.hideSeek.observation.state, 'hidden')
   assert.equal(r1Hidden.hideSeek.observation.ratio, 0)
   assert.equal(r1Hidden.hideSeek.observation.blockedBy[0], 'home_console')
@@ -258,12 +281,61 @@ try {
   assert.equal(r1Found.keepsakeCount, 1)
   await shot(p, '03-restored-glow')
 
+  // Toggle chips WITHOUT editing default prompt (last-edit-wins).
+  await p.click('#hide-seek-exclude-toggle')
+  assert.equal(await p.getAttribute('#hide-seek-exclude-toggle', 'aria-pressed'), 'false')
+  await p.click('#hide-seek-start')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === true)
+  const repeatAllowed = await readState(p)
+  assert.equal(repeatAllowed.hideSeek.constraints.excludeLastSpot, false)
+  assert.equal(repeatAllowed.hideSeek.spot, 'desk_right')
+  await p.click('#hide-seek-cancel')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === false)
+
+  await p.selectOption('#hide-seek-steps', '1')
+  await p.click('#hide-seek-hidden-toggle')
+  assert.equal(await p.getAttribute('#hide-seek-hidden-toggle', 'aria-pressed'), 'false')
+  await p.click('#hide-seek-start')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.status === 'infeasible')
+  const openSightTight = await readState(p)
+  assert.equal(openSightTight.hideSeek.constraints.hiddenFromSeated, false)
+  assert.equal(openSightTight.hideSeek.constraints.maxSteps, 1)
+  assert.equal(openSightTight.hideSeek.reasonCounts['visible-from-origin'], undefined)
+  assert.equal(openSightTight.hideSeek.relaxations[0]?.changes.maxSteps, 2)
+  await p.click('#hide-seek-relax button')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === true)
+  const openSightRelaxed = await readState(p)
+  assert.equal(openSightRelaxed.hideSeek.constraints.hiddenFromSeated, false)
+  assert.equal(openSightRelaxed.hideSeek.constraints.maxSteps, 2)
+  await p.click('#hide-seek-cancel')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === false)
+  await p.click('#hide-seek-hidden-toggle')
+  await p.click('#hide-seek-exclude-toggle')
+
+  // Manual text edit still overrides prior chip/select edits.
+  await p.fill('#hide-seek-prompt', '坐着看不见、1步内找到')
+  assert.equal(await p.locator('#hide-seek-steps').inputValue(), '1')
+  await p.click('#hide-seek-start')
+  await p.waitForFunction(() => window.__habitat.home.hideSeek.status === 'infeasible')
+  assert.equal((await readState(p)).hideSeek.constraints.maxSteps, 1)
+
+  await p.fill('#hide-seek-prompt', '坐着看不见、三步内能找到、不重复上次位置')
+  assert.equal(await p.locator('#hide-seek-steps').inputValue(), '3')
   // Round 2 excludes desk_right and selects desk_front (3 hops). Verify direct 3D lantern pick.
   await p.click('#hide-seek-start')
   await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === true)
   const r2Hidden = await readState(p)
   assert.equal(r2Hidden.hideSeek.spot, 'desk_front')
   assert.notEqual(r2Hidden.hideSeek.spot, r1Hidden.hideSeek.spot)
+  report.checks.lastEditWins = {
+    defaultSpot: r1Hidden.hideSeek.spot,
+    selectOneStatus: tight.hideSeek.status,
+    relaxedMaxSteps: relaxed.hideSeek.constraints.maxSteps,
+    repeatAllowedSpot: repeatAllowed.hideSeek.spot,
+    openSightOneStepNoOcclusionReject: openSightTight.hideSeek.reasonCounts['visible-from-origin'] === undefined,
+    openSightRelaxedSpot: openSightRelaxed.hideSeek.spot,
+    textOverrideSpot: r2Hidden.hideSeek.spot,
+  }
   await p.click('#hide-seek-moves [data-station="chair"]')
   await waitForHabitat(p)
   await p.click('#hide-seek-moves [data-station="desk_corner"]')
@@ -290,21 +362,6 @@ try {
   const afterCancel = await readState(p)
   assert.equal(afterCancel.hasNightLaw, true)
   assert.equal(afterCancel.keepsakeCount, 1)
-
-  // Over-constrained 1-step query returns honest infeasible + minimal relaxation button.
-  await p.fill('#hide-seek-prompt', '坐着看不见、1步内找到')
-  await p.click('#hide-seek-start')
-  await p.waitForFunction(() => window.__habitat.home.hideSeek.status === 'infeasible')
-  const tight = await readState(p)
-  assert.equal(tight.hideSeek.relaxations[0]?.changes.maxSteps, 2)
-  await shot(p, '04-infeasible-relax')
-  await p.click('#hide-seek-relax button')
-  await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === true)
-
-  // Undo restores the lantern cleanly.
-  await p.click('#undo')
-  await p.waitForFunction(() => window.__habitat.home.hideSeek.hidden === false)
-  report.checks.undoRestored = true
 
   // Dynamic re-query after moving desk_book via real room action.
   await p.click('#hide-seek-close')
@@ -351,12 +408,15 @@ try {
   }
   await context.close()
 
-  // Offline file:// reopen -> full play round -> remix time -> 2nd-gen export.
+  // Offline file:// reopen -> default untouched round -> remix time -> 2nd-gen export.
   const off = await open('offline-file', pathToFileURL(playable.path).href + '?diagnostics')
   const offHttpBefore = off.http.length
   await off.page.click('#home-hide')
   await off.page.click('#hide-seek-start')
   await off.page.waitForFunction(() => window.__habitat.home.hideSeek.hidden === true)
+  const offHidden = await readState(off.page)
+  assert.equal(offHidden.hideSeek.spot, 'desk_right')
+  assert.equal(offHidden.hideSeek.constraints.maxSteps, 3)
   await off.page.click('#hide-seek-moves [data-station="chair"]')
   await waitForHabitat(off.page)
   await off.page.click('#hide-seek-moves [data-station="desk_corner"]')

@@ -111,14 +111,26 @@ export function hideSeekPanel(ctx: Context, reframe: () => void, beforeHide: () 
   let hiddenFromSeated = true
   let maxSteps = 3
   let excludeLastSpot = true
+  let syncedText = prompt.value
+
+  function applyConstraintsFromText() {
+    const parsed = parseHideConstraint(prompt.value, { hiddenFromSeated, maxSteps, excludeLastSpot })
+    hiddenFromSeated = parsed.hiddenFromSeated
+    maxSteps = parsed.maxSteps
+    excludeLastSpot = parsed.excludeLastSpot
+    stepSelect.value = String(Math.max(1, Math.min(4, maxSteps)))
+    syncedText = prompt.value
+  }
 
   const hideChip = button('坐着看不见', () => {
     hiddenFromSeated = !hiddenFromSeated
+    syncedText = prompt.value
     render()
   })
   hideChip.id = 'hide-seek-hidden-toggle'
   const excludeChip = button('不重复上次', () => {
     excludeLastSpot = !excludeLastSpot
+    syncedText = prompt.value
     render()
   })
   excludeChip.id = 'hide-seek-exclude-toggle'
@@ -129,7 +141,13 @@ export function hideSeekPanel(ctx: Context, reframe: () => void, beforeHide: () 
   stepSelect.value = '3'
   stepSelect.onchange = () => {
     maxSteps = Number(stepSelect.value)
+    syncedText = prompt.value
     render()
+  }
+  prompt.oninput = () => {
+    applyConstraintsFromText()
+    hideChip.setAttribute('aria-pressed', String(hiddenFromSeated))
+    excludeChip.setAttribute('aria-pressed', String(excludeLastSpot))
   }
   chips.append(hideChip, excludeChip, stepSelect)
 
@@ -177,14 +195,6 @@ export function hideSeekPanel(ctx: Context, reframe: () => void, beforeHide: () 
     else close(true)
   }
 
-  function applyConstraintsFromText() {
-    const parsed = parseHideConstraint(prompt.value, { hiddenFromSeated, maxSteps, excludeLastSpot })
-    hiddenFromSeated = parsed.hiddenFromSeated
-    maxSteps = parsed.maxSteps
-    excludeLastSpot = parsed.excludeLastSpot
-    stepSelect.value = String(Math.max(1, Math.min(4, maxSteps)))
-  }
-
   function runHide(override?: Partial<{ hiddenFromSeated: boolean; maxSteps: number; excludeLastSpot: boolean }>) {
     if (!shown) return
     try {
@@ -194,10 +204,11 @@ export function hideSeekPanel(ctx: Context, reframe: () => void, beforeHide: () 
         if (override.hiddenFromSeated !== undefined) hiddenFromSeated = override.hiddenFromSeated
         if (override.maxSteps !== undefined) {
           maxSteps = override.maxSteps
-          stepSelect.value = String(maxSteps)
+          stepSelect.value = String(Math.max(1, Math.min(4, maxSteps)))
         }
         if (override.excludeLastSpot !== undefined) excludeLastSpot = override.excludeLastSpot
-      } else {
+        syncedText = prompt.value
+      } else if (prompt.value !== syncedText) {
         applyConstraintsFromText()
       }
       const config = homeConfig(shown.spec)
@@ -224,7 +235,7 @@ export function hideSeekPanel(ctx: Context, reframe: () => void, beforeHide: () 
       hideKeepsake(session, chosen.id as KeepsakeSpotId)
       activeStation = 'seated'
       lastTone = 'hidden'
-      lastMessage = `${shown.spec.character.name}藏好了！坐在阅读椅上看不见，沿房间站点走动找回同一盏灯（≤ ${maxSteps} 步）。`
+      lastMessage = `${shown.spec.character.name}藏好了！${hiddenFromSeated ? '坐在阅读椅上看不见' : '未限坐姿遮挡'}，沿房间站点走动找回同一盏灯（≤ ${maxSteps} 步）。`
       ctx.refresh()
       const stage = ctx.stage()
       if (stage) {
@@ -412,6 +423,7 @@ export function hideSeekPanel(ctx: Context, reframe: () => void, beforeHide: () 
         spot: spot ?? null,
         lastSpot: config?.entities?.lastKeepsakeSpot ?? null,
         station: activeStation,
+        constraints: { hiddenFromSeated, maxSteps, excludeLastSpot },
         observation: lastObs && {
           station: lastObs.station.id,
           hopsFromSeated: lastObs.hopsFromSeated,
