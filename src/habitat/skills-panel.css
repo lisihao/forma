@@ -114,3 +114,13 @@
     }
   }
 }
+
+.skill-editor label:has(#rule-trigger) {
+  grid-column: 1 / -1;
+}
+.skill-editor label {
+  min-width: 0;
+}
+.skill-editor select {
+  width: 100%;
+}

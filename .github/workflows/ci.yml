@@ -106,6 +106,9 @@ jobs:
       - name: Sculpt, fit, serve tea and reopen private and public looks with Chrome
         run: node tools/actor-customize-check.mjs --ci
 
+      - name: Interrupt companion chores, return from the ferry and verify night reading offline
+        run: node tools/world-companion-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

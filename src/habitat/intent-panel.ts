@@ -3,6 +3,7 @@ import { readHabitat, type HabitatView } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
 import { btn, button, byId, el, message } from '../studio/controls'
 import type { WorldIR } from '../world-ir/ir'
+import { isTakeover } from '../world-companion'
 import { planIntent, type IntentPreview, type IntentResult } from '../world-planner/planner'
 import { readback, type BoundStep, type Readback } from '../world-planner/executor'
 import { PlannerMeter, type PlannerMode, type PlannerTelemetry } from '../world-planner/telemetry'
@@ -74,7 +75,13 @@ function details(e: Readback[number], label: (id: string) => string) {
   return values.join('，') || '位于 ' + e.position.join(' / ') + ' 米'
 }
 
-export function intentPanel(ctx: Context, reframe: () => void, configure: Configure) {
+export function intentPanel(
+  ctx: Context,
+  reframe: () => void,
+  configure: Configure,
+  takeOver: () => boolean,
+  running: () => boolean,
+) {
   const room = byId('room')
   const panel = el('section')
   panel.id = 'intent-panel'
@@ -213,6 +220,12 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
   async function submit(choice?: string) {
     const source = ctx.source()
     if (!owner || !source || owner !== ctx.current() || busy()) return
+    // Takeover is local even if a model is selected. No plan, grant or history entry.
+    if (isTakeover(prompt.value)) {
+      takeOver()
+      close(true)
+      return
+    }
     const controller = new AbortController()
     state = { phase: 'planning', controller }
     const pending = planIntent(owner, source, prompt.value, {
@@ -328,7 +341,7 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
     undo.disabled = busy() || !owner.canUndo
     redo.disabled = busy() || !owner.canRedo
     plan.hidden = reviewing
-    plan.textContent = waiting ? '正在规划…' : '预览计划'
+    plan.textContent = waiting ? '正在规划…' : isTakeover(prompt.value) ? '暂停整理' : '预览计划'
     plan.disabled = waiting
     accept.hidden = !reviewing
     accept.lastChild!.textContent =
@@ -341,7 +354,15 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
     if (state.phase === 'skills') return library.draw(registry, label)
     if (state.phase === 'idle') {
       output.append(el('h3', '试着说'))
+      if (running())
+        output.append(
+          button('等一下，先别收', () => {
+            takeOver()
+            close(true)
+          }),
+        )
       for (const text of [
+        '以后晚上我翻开书，就用这只杯子把灯点亮',
         '看看桌上的杯子',
         '走近休闲椅，然后坐下',
         '让书本当桌灯遥控器',
@@ -350,6 +371,7 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
         output.append(
           button(text, () => {
             prompt.value = text
+            plan.textContent = '预览计划'
             prompt.focus()
           }),
         )
@@ -388,6 +410,10 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
         const { before, readback, trigger } = state.result
         if (trigger) {
           output.querySelector('h3')!.textContent = triggerText(trigger, label) + '执行'
+          if ('executor' in trigger && trigger.executor === 'aiCompanion')
+            output.append(
+              el('p', '伴侣会重新找原物件。物件不在、够不到或能力已撤销时，停下并说明原因。'),
+            )
           const installs = result.steps.some((s) => s.op === 'attach_capability')
           output.append(
             el(
@@ -396,7 +422,14 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
             ),
           )
         }
-        for (const step of result.steps) {
+        // A deferred grant happens at installation, even if the planner encountered
+        // the capability between two future actions. Show the actual execution order.
+        const steps = trigger
+          ? result.steps.toSorted(
+              (a, b) => Number(b.op === 'attach_capability') - Number(a.op === 'attach_capability'),
+            )
+          : result.steps
+        for (const step of steps) {
           const row = el('div', undefined, 'intent-change')
           const prior = before.find((e) => e.id === step.target)
           const after = readback.find((e) => e.id === step.target)!
@@ -419,7 +452,8 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
                 : step.op === 'attach_capability'
                   ? step.capability
                   : 'query'
-          row.append(el('strong', effect), el('span', step.target + ' / ' + code))
+          const when = trigger ? (step.op === 'attach_capability' ? '保存时　' : '触发时　') : ''
+          row.append(el('strong', when + effect), el('span', step.target + ' / ' + code))
           output.append(row)
         }
       }
@@ -475,6 +509,7 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
     }
   }
   prompt.oninput = () => {
+    if (!busy()) plan.textContent = isTakeover(prompt.value) ? '暂停整理' : '预览计划'
     if (!busy() && state.phase !== 'idle') {
       state = { phase: 'idle' }
       draw()
