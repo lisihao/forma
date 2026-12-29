@@ -31,7 +31,7 @@ export const homeSchema = z
       ferry: z.strictObject({ appearance: z.literal('boat'), origin: point }),
     }),
     aiCompanion: identity.extend({
-      home: z.strictObject({ appearance: z.literal('host') }),
+      home: z.strictObject({ appearance: z.literal('host'), origin: point.optional() }),
       ferry: z.strictObject({ appearance: z.literal('beacon') }),
     }),
     cartridges: z

@@ -24,11 +24,16 @@ function condition(name: string, key: string, value: string | number | boolean) 
   const words = stateNames.get(key)
   return name + (words && typeof value === 'boolean' ? words[Number(value)] : ' ' + key + ' = ' + value)
 }
-export function triggerText(t: SkillTrigger, label: Label) {
-  if (t.type === 'skill_invoke') return '手动运行'
+export function triggerText(t: SkillTrigger, label: Label, timeGuard?: CompiledSkill['timeGuard']) {
+  const embedded = 'timeGuard' in t ? t.timeGuard : undefined
+  const time =
+    timeGuard ??
+    (embedded === 'day' || embedded === 'dusk' || embedded === 'night' ? embedded : undefined)
+  const guard = time ? timeNames[time] + '，' : ''
+  if (t.type === 'skill_invoke') return guard + '手动运行'
   if (t.type === 'time_changed')
-    return (t.from ? '从' + timeNames[t.from] : '') + '进入' + timeNames[t.to] + '时'
-  return condition(label(t.target), t.field, t.to) + '时'
+    return guard + (t.from ? '从' + timeNames[t.from] : '') + '进入' + timeNames[t.to] + '时'
+  return guard + condition(label(t.target), t.field, t.to) + '时'
 }
 export function actionText(
   name: string,
@@ -92,7 +97,7 @@ export function skillsPanel(ctx: Context, show: () => void) {
       const names = [
         ...new Set(r.steps.map((s) => (s.on ? label(s.on) + '上的' : '') + label(s.target))),
       ]
-      const title = triggerText(r.trigger, label)
+      const title = triggerText(r.trigger, label, r.timeGuard)
       const detail = names.length ? '，找到' + names.join('、') : ''
       if (r.status !== 'ok') {
         line.className = 'skill-refused'
@@ -112,11 +117,12 @@ export function skillsPanel(ctx: Context, show: () => void) {
     for (const skill of items) {
       const row = el('article', undefined, 'skill-row')
       row.dataset.skillId = skill.id
-      const when = triggerText(skill.trigger, label)
+      const when = triggerText(skill.trigger, label, skill.timeGuard)
       const title = description(skill, registry, label)
       const status = el('div', undefined, 'intent-row')
       status.append(el('span', when), el('span', skill.enabled ? '已启用' : '已停用'))
       row.append(status, el('h3', title))
+      if (skill.executor) row.append(el('p', '由伴侣执行，找不到原物件或够不到时停下。'))
       for (const guard of skill.guards) {
         const field = Object.entries(guard.state ?? {})
         const text =
@@ -178,6 +184,11 @@ export function skillsPanel(ctx: Context, show: () => void) {
     trigger.id = 'rule-trigger'
     const guard = el('select')
     guard.id = 'skill-guard'
+    const timeGuard = el('select')
+    timeGuard.id = 'skill-time-guard'
+    timeGuard.add(new Option('不限制', ''))
+    for (const time of ['day', 'dusk', 'night'] as const)
+      timeGuard.add(new Option(timeNames[time], time))
     guard.add(new Option('不限制', ''))
     for (const to of ['night', 'day', 'dusk'] as const) {
       events.set(to, { type: 'time_changed', to })
@@ -201,7 +212,16 @@ export function skillsPanel(ctx: Context, show: () => void) {
         check?.type === 'entity_state_changed'
           ? [{ id: check.target, state: { [check.field]: check.to } }]
           : []
-      saveSkill(ctx.current(), { steps }, { trigger: event, guards })
+      const time = timeGuard.value
+      saveSkill(
+        ctx.current(),
+        { steps },
+        {
+          trigger: event,
+          guards,
+          ...(time === 'day' || time === 'dusk' || time === 'night' ? { timeGuard: time } : {}),
+        },
+      )
       show()
     }
     const manual = button('存为技能', () => save())
@@ -210,9 +230,11 @@ export function skillsPanel(ctx: Context, show: () => void) {
     rule.id = 'rule-save'
     const requirement = el('label', '执行条件')
     const event = el('label', '规则触发时机')
+    const timing = el('label', '执行时间')
     requirement.append(guard)
     event.append(trigger)
-    area.append(requirement, event, manual, rule)
+    timing.append(timeGuard)
+    area.append(requirement, timing, event, manual, rule)
     return area
   }
   return { panel, draw, editor }

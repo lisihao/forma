@@ -2,7 +2,13 @@ import { homeConfig } from '../../plugins/world-co-built-home/config'
 import { habitatProject, readHabitat, type HabitatView } from '../composer/habitat'
 import { previewHabitat } from '../composer/habitat-session'
 import type { Approval, StudioSession } from '../composer/studio'
-import { projectRoom, roomRegistry } from '../habitat/home-room'
+import {
+  companionFrame,
+  companionRegistry,
+  projectRoom,
+  roomRegistry,
+  type Stance,
+} from '../habitat/home-room'
 import { executeAction, queryWorld, type Refusal, type WorldSnapshot } from '../world-query'
 import type { CompiledSkill, SkillTrigger } from './schema'
 
@@ -10,6 +16,8 @@ type Binding = { target: string; action: string; on?: string }
 export type SkillTrace = {
   id: string
   trigger: SkillTrigger
+  timeGuard?: CompiledSkill['timeGuard']
+  executor?: 'aiCompanion'
   status: 'ok' | Refusal['status']
   reason?: string
   steps: Binding[]
@@ -70,11 +78,16 @@ function matches(
 }
 
 /** A rule owns a disposable draft. A later refusal also discards earlier steps and stance. */
-function run(view: HabitatView, skill: CompiledSkill, receipt: SkillTrace) {
+function run(view: HabitatView, skill: CompiledSkill, receipt: SkillTrace, host: { stance: Stance }) {
   const draft = { ...view, spec: structuredClone(view.spec) }
   const start = performance.now()
   try {
-    let registry = roomRegistry(draft)
+    if (skill.timeGuard) receipt.timeGuard = skill.timeGuard
+    // Legacy v1 actions always use the traveller, even on an edge caused by the host.
+    if (skill.executor) receipt.executor = skill.executor
+    if (skill.timeGuard && homeConfig(view.spec)?.time !== skill.timeGuard)
+      return refuse(receipt, { status: 'precondition_failed', reason: '当前时间不满足执行条件' })
+    let registry = skill.executor ? companionRegistry(draft, host.stance) : roomRegistry(draft)
     const before = registry.snapshot()
     for (const guard of skill.guards) {
       if (queryWorld(before, { ...guard, limit: 2 }).length !== 1)
@@ -100,10 +113,21 @@ function run(view: HabitatView, skill: CompiledSkill, receipt: SkillTrace) {
         params: step.params,
       })
       if (result.status !== 'ok') return refuse(receipt, result)
-      if (result.changed.length || result.inverse.stance) registry = projectRoom(draft, registry)
+      if (skill.executor) {
+        // Approach is private. Persist only entity effects; never publish the
+        // companion's stance as the user or let a later step borrow user reach.
+        if (result.changed.length) {
+          const stance = registry.snapshot().actor
+          projectRoom(draft, registry, undefined, 'aiCompanion')
+          registry = companionRegistry(draft, stance)
+        }
+      } else if (result.changed.length || result.inverse.stance) registry = projectRoom(draft, registry)
     }
     const after = registry.snapshot()
-    if (JSON.stringify(before) === JSON.stringify(after)) return
+    if (skill.executor) {
+      host.stance = after.actor
+      if (JSON.stringify(before.entities) === JSON.stringify(after.entities)) return
+    } else if (JSON.stringify(before) === JSON.stringify(after)) return
     receipt.changed = after.entities
       .filter((e, i) => JSON.stringify(e) !== JSON.stringify(before.entities[i]))
       .map((e) => e.id)
@@ -120,13 +144,23 @@ function run(view: HabitatView, skill: CompiledSkill, receipt: SkillTrace) {
 
 /** Compare settled edges only. FIFO in declaration order, at most one attempt per ID
  * per user operation, even for mutually triggering rules. Rendering never calls this. */
-function settle(previous: HabitatView, initial: HabitatView, manual?: CompiledSkill) {
+function settle(
+  previous: HabitatView,
+  initial: HabitatView,
+  host: { stance: Stance },
+  manual?: CompiledSkill,
+) {
   const config = homeConfig(initial.spec)!
   const items = config.skills!.items
   const pending = new Map<string, CompiledSkill>()
   const enqueue = (before: WorldSnapshot, after: WorldSnapshot, from?: string, to?: string) => {
     for (const skill of items)
-      if (skill.enabled && matches(skill.trigger, before, after, from, to)) pending.set(skill.id, skill)
+      if (
+        skill.enabled &&
+        (!skill.timeGuard || skill.timeGuard === config.time) &&
+        matches(skill.trigger, before, after, from, to)
+      )
+        pending.set(skill.id, skill)
   }
   if (manual) pending.set(manual.id, manual)
   else
@@ -141,7 +175,7 @@ function settle(previous: HabitatView, initial: HabitatView, manual?: CompiledSk
   for (const skill of pending.values()) {
     const receipt = trace(skill.id, skill.trigger)
     traces.push(receipt)
-    const result = run(view, skill, receipt)
+    const result = run(view, skill, receipt, host)
     if (result) {
       view = result.draft
       enqueue(result.before, result.after)
@@ -152,19 +186,23 @@ function settle(previous: HabitatView, initial: HabitatView, manual?: CompiledSk
 
 /** One approval covers the originating edit and all derived effects. Undo, redo,
  * import, preview cancellation and edits to the rule library never dispatch. */
-export function adoptRoom(session: StudioSession, approval: Approval, group?: string) {
+export function adoptRoom(session: StudioSession, approval: Approval, group?: string, host?: Stance) {
   let review = approval
   try {
     const current = readHabitat(session.current)
-    const rules = homeConfig(current.spec)?.skills?.items
-    if (!rules?.some((s) => s.enabled && s.trigger.type !== 'skill_invoke')) {
+    const config = homeConfig(current.spec)!
+    const frame = companionFrame(session, config)
+    const draft = { stance: host ?? frame.stance }
+    if (!config.skills?.items.some((s) => s.enabled && s.trigger.type !== 'skill_invoke')) {
       session.adopt(review, false, group)
+      frame.stance = draft.stance
       return []
     }
     if (session.approval !== review) throw Error('房间预览已过期')
-    const { traces, spec } = settle(current, readHabitat(session.shown))
+    const { traces, spec } = settle(current, readHabitat(session.shown), draft)
     if (spec) review = session.amend(review, habitatProject(spec))
     session.adopt(review, false, traces.length ? undefined : group)
+    frame.stance = draft.stance
     record(session, traces)
     return traces
   } catch (error) {
@@ -183,9 +221,12 @@ export function invokeSkill(session: StudioSession, id: string): SkillTrace {
   else {
     const turn = session.begin()
     try {
-      const { traces, spec } = settle(view, view, skill)
+      const frame = companionFrame(session, homeConfig(view.spec)!)
+      const draft = { stance: frame.stance }
+      const { traces, spec } = settle(view, view, draft, skill)
       if (spec) session.adopt(previewHabitat(session, turn, spec))
       else session.cancel(turn)
+      frame.stance = draft.stance
       record(session, traces)
       return traces[0]
     } catch (error) {

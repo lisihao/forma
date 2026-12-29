@@ -1,4 +1,17 @@
-import { Check, Gamepad2, Moon, Settings2, Sparkles, Sun, Sunset, X } from 'lucide'
+import {
+  BookOpen,
+  Check,
+  Gamepad2,
+  Moon,
+  Pause,
+  Play,
+  Settings2,
+  Sparkles,
+  Sun,
+  Sunset,
+  X,
+} from 'lucide'
+import { Vector3 } from 'three'
 import { homeConfig, type HomeConfig } from '../../plugins/world-co-built-home/config'
 import type { StudioSession } from '../composer/studio'
 import type { HabitatView } from '../composer/habitat'
@@ -17,6 +30,9 @@ import {
 } from '../studio/controls'
 import type { WorldIR } from '../world-ir/ir'
 import { worldQueryPanel } from './world-query-panel'
+import { CompanionRoutine } from '../world-companion'
+import { queryWorld } from '../world-query'
+import { roomRegistry } from './home-room'
 import { skillActivity } from '../world-skills'
 import { intentPanel } from './intent-panel'
 import { mountFerry } from './ferry'
@@ -107,7 +123,28 @@ export function homePanel(ctx: Context) {
   const values = byId('home-voice'),
     canvas = byId('scene')
   const initialLabel = canvas.getAttribute('aria-label')!
-  const visit = new HomeVisit()
+  let visit = new HomeVisit()
+  let cue: string | undefined
+  const routineButton = button('自主整理', () => {
+    const routine = visit.routine
+    if (!active || active !== ctx.current() || !routine || visit.current.place !== 'home') return
+    if (routine.running) return takeOver()
+    if (active.status !== 'idle' || draft) return
+    if (routine.snapshot().phase === 'paused') routine.resume()
+    else routine.start()
+    if (routine.running) look('全景')
+    ctx.refresh()
+  })
+  routineButton.id = 'routine-control'
+  routineButton.hidden = true
+  values.after(routineButton)
+  const badge = el('span')
+  badge.id = 'routine-status'
+  function takeOver() {
+    if (!visit.routine?.pause()) return false
+    ctx.refresh()
+    return true
+  }
   let active: StudioSession | undefined,
     savedRevision = 0,
     shot: Shot = '全景'
@@ -117,6 +154,7 @@ export function homePanel(ctx: Context) {
   let scene: { view: HabitatView; config: HomeConfig } | undefined
   let draft: Draft | undefined, settings: ModelSettings | undefined
   let ferry: ReturnType<typeof mountFerry> | undefined
+  let guideStart: AbortController | undefined
   let lastReceipt: ProposalReceipt | undefined
   let storageWarning = ''
   const storageIssue = (e: unknown) => {
@@ -132,7 +170,28 @@ export function homePanel(ctx: Context) {
       b.setAttribute('aria-pressed', String(b.textContent === shot))
   }
   const query = worldQueryPanel(ctx, () => look(shot))
-  const intent = intentPanel(ctx, () => look(shot), configure)
+  const intent = intentPanel(
+    ctx,
+    () => look(shot),
+    configure,
+    takeOver,
+    () => !!visit.routine?.running,
+  )
+  // Drawer actions that obscure the pause button also yield to the user.
+  const lifetime = new AbortController()
+  for (const id of [
+    'world-query-open',
+    'companion',
+    'world-open',
+    'export',
+    'inspect',
+    'home-build',
+    'assets-open',
+    'choose-domain',
+  ]) {
+    btn(id).addEventListener('click', takeOver, { capture: true, signal: lifetime.signal })
+  }
+
   for (const name of shots) {
     const b = button(name, () => look(name))
     b.dataset.shot = name
@@ -296,15 +355,13 @@ export function homePanel(ctx: Context) {
       draft = { phase: 'review', proposal }
       visit.reset(turn)
       ctx.refresh()
-      ctx
-        .stage()
-        ?.cue({
-          id: 'home-preview',
-          targetId: 'window_hook',
-          intent: 'look',
-          mood: 'happy',
-          durationMs: 1100,
-        })
+      ctx.stage()?.cue({
+        id: 'home-preview',
+        targetId: 'window_hook',
+        intent: 'look',
+        mood: 'happy',
+        durationMs: 1100,
+      })
       accept.focus({ preventScroll: true })
     } catch (error) {
       if (visit.current !== turn || owner !== ctx.current()) return
@@ -342,6 +399,8 @@ export function homePanel(ctx: Context) {
     make.focus()
   }
   function release() {
+    guideStart?.abort()
+    guideStart = undefined
     ferry?.dispose()
     ferry = undefined
     if (game.open) game.close()
@@ -353,6 +412,9 @@ export function homePanel(ctx: Context) {
     const owner = active,
       revision = owner.revision
     const trip = visit.enter(config, cardId)
+    if (cue) ctx.stage()?.cue(null)
+    cue = undefined
+    routineButton.disabled = true
     play.disabled = true
     try {
       const reward = await resolveReward(trip.cartridge.reward)
@@ -401,13 +463,36 @@ export function homePanel(ctx: Context) {
           }
         },
       })
+      // The cartridge owns its mode. When leaving a paused chore, offer a guided
+      // start using its real guide control, only after the player accepts Start.
+      if (
+        visit.routine?.snapshot().pausedGoal &&
+        config.aiCompanion.capabilities.skills.includes('guide')
+      ) {
+        const start = game.querySelector<HTMLButtonElement>('[data-ferry="action"]')!
+        start.textContent = '请' + cast.aiCompanion.name + '指路出发'
+        guideStart = new AbortController()
+        game.addEventListener(
+          'click',
+          (e) => {
+            if (e.target !== start || visit.current !== trip) return
+            guideStart?.abort()
+            game
+              .querySelector<HTMLButtonElement>(
+                '[data-ferry="guide"][aria-pressed="false"]:not([hidden])',
+              )
+              ?.click()
+          },
+          { signal: guideStart.signal },
+        )
+      }
     } catch (e) {
       if (visit.current === trip) {
         release()
         report(e)
       }
     } finally {
-      if (active === owner && visit.current.place === 'home') play.disabled = false
+      if (active === owner && visit.current.place === 'home') ctx.refresh()
     }
   }
   function launch() {
@@ -429,13 +514,78 @@ export function homePanel(ctx: Context) {
     return true
   }
   play.onclick = launch
+  function renderRoutine(view: HabitatView, ready: boolean) {
+    const routine = visit.routine!
+    routine.sync()
+    const state = routine.snapshot()
+    const paused = state.phase === 'paused'
+    const running = routine.running
+    routineButton.hidden = false
+    routineButton.disabled = !ready || visit.current.place !== 'home'
+    routineButton.dataset.command = running ? 'pause' : paused ? 'resume' : 'start'
+    routineButton.title = running
+      ? '等一下，交给我'
+      : paused
+        ? '再看看房间，按现状继续'
+        : '合上摊开的书，或把茶杯收到窗边'
+    routineButton.replaceChildren(
+      icon(running ? Pause : paused ? Play : BookOpen, 16),
+      document.createTextNode(running ? '暂停 / 接管' : paused ? '继续整理' : '自主整理'),
+    )
+    const key = state.target && state.phase + '/' + state.target
+    if (state.target && key && cue !== key) {
+      const [item] = queryWorld(roomRegistry(view).snapshot(), { id: state.target })
+      if (item) {
+        // Book and cup are existing world props, not widget IDs. Supply the live
+        // action anchor as a transient ActorPerformance target for gaze and pointing.
+        const acting = state.phase === 'acting'
+        const performance = {
+          id: 'living/' + key,
+          intent: acting ? ('point' as const) : ('look' as const),
+          mood: 'focused' as const,
+          durationMs: acting ? 2700 : 2300,
+          target: () => new Vector3(...item.position),
+        }
+        ctx.stage()?.cue(performance)
+        cue = key
+      }
+    } else if (!running && cue) {
+      ctx.stage()?.cue(null)
+      cue = undefined
+    }
+    if (state.phase === 'idle' || state.phase === 'disposed') return
+    badge.dataset.phase = state.phase
+    badge.textContent =
+      state.phase === 'approaching'
+        ? state.on === 'window_shelf'
+          ? '走向窗边'
+          : '走向书桌'
+        : state.phase === 'acting'
+          ? state.goal === 'close_book'
+            ? '准备收书'
+            : '准备收杯'
+          : paused
+            ? state.pausedGoal === 'close_book'
+              ? '收书已暂停'
+              : '收杯已暂停'
+            : state.outcome === 'blocked'
+              ? '已停下'
+              : state.outcome === 'skipped'
+                ? '无需整理'
+                : '整理完成'
+    values.replaceChildren(el('strong', view.spec.character.name), badge, el('span', state.reason))
+  }
   function render(view: HabitatView, visible: boolean) {
     const config = visible && homeConfig(view.spec)
     document.body.toggleAttribute('data-home', !!config)
     if (!config) {
+      routineButton.hidden = true
       query.render(undefined, false)
       intent.render(undefined, false)
       if (active) {
+        visit.routine?.dispose()
+        if (cue) ctx.stage()?.cue(null)
+        cue = undefined
         release()
         if (draft && draft.phase !== 'editing') active.cancel()
         draft = undefined
@@ -445,10 +595,21 @@ export function homePanel(ctx: Context) {
       return
     }
     const session = ctx.current()
-    const opening = active !== session || !scene
+    const key = memoryKey(fileScope + view.spec.meta.id, config)
+    const opening = active !== session || !scene || (session.status === 'idle' && privateKey !== key)
     if (opening) {
+      visit.routine?.dispose()
+      if (cue) ctx.stage()?.cue(null)
+      cue = undefined
       release()
       active = session
+      visit = new HomeVisit(
+        new CompanionRoutine(session, {
+          changed: () => {
+            if (active === session && ctx.current() === session) ctx.refresh()
+          },
+        }),
+      )
       savedRevision = session.revision
       draft = undefined
       canvas.setAttribute(
@@ -456,7 +617,6 @@ export function homePanel(ctx: Context) {
         '窗畔书房。点电视或手柄进入游戏，拖动空白处环视。也可用下方按钮开始。',
       )
     }
-    const key = memoryKey(fileScope + view.spec.meta.id, config)
     if (privateKey !== key) {
       privateKey = key
       try {
@@ -499,10 +659,17 @@ export function homePanel(ctx: Context) {
         : view.spec.character.greeting
     const last = skillActivity(session)
     const event = last.revision === session.revision && last.traces.at(-1)
-    if (event && event.trigger.type !== 'skill_invoke') {
+    values.replaceChildren(el('strong', view.spec.character.name), el('span', text))
+    renderRoutine(view, ready)
+    if (
+      event &&
+      event.trigger.type !== 'skill_invoke' &&
+      !visit.routine?.running &&
+      !visit.routine?.snapshot().pausedGoal
+    ) {
       const note = event.status === 'ok' ? '已执行事件规则' : '规则未执行。' + event.reason
       values.replaceChildren(el('strong', '0 token'), el('span', note))
-    } else values.replaceChildren(el('strong', view.spec.character.name), el('span', text))
+    }
     const summary = byId('numbers')
     summary.replaceChildren(
       el('span', config.userAvatar.name + '的化身（第一人称）'),
@@ -544,24 +711,46 @@ export function homePanel(ctx: Context) {
       fileScope = value + '/'
     },
     diagnostics() {
-      return (
-        scene && {
-          ...party(scene.config, scene.view.spec, visit.current),
-          style: scene.config.style,
-          time: scene.config.time,
-          earned: profile.earned.map((i) => i.asset),
-          shot,
-          game: ferry?.diagnostics(),
-          query: query.diagnostics(),
-          intent: intent.diagnostics(),
-          intentBill: intent.bill(),
-          skills: { items: scene.config.skills?.items ?? [], ...skillActivity(ctx.current()) },
-          receipt: lastReceipt,
-          proposal: draft?.phase,
-        }
-      )
+      if (!scene) return
+      const cast = party(scene.config, scene.view.spec, visit.current)
+      const routine = visit.routine!.snapshot()
+      const selection = query.diagnostics()
+      const game = cast.place === 'ferry'
+      return {
+        ...cast,
+        userAvatar: {
+          ...cast.userAvatar,
+          stance: game
+            ? { at: 'boat', origin: scene.config.userAvatar.ferry.origin }
+            : roomRegistry(scene.view).snapshot().actor,
+          held: null,
+          target: game ? null : (selection?.selected ?? null),
+        },
+        aiCompanion: {
+          ...cast.aiCompanion,
+          stance: game ? { at: 'beacon', origin: scene.config.anchors.ferry_pickup } : routine.stance,
+          held: routine.held,
+          target: routine.target,
+          goal: cast.control === 'companion-guided' ? 'guide' : routine.goal,
+        },
+        routine,
+        style: scene.config.style,
+        time: scene.config.time,
+        earned: profile.earned.map((i) => i.asset),
+        shot,
+        game: ferry?.diagnostics(),
+        query: selection,
+        intent: intent.diagnostics(),
+        intentBill: intent.bill(),
+        skills: { items: scene.config.skills?.items ?? [], ...skillActivity(ctx.current()) },
+        receipt: lastReceipt,
+        proposal: draft?.phase,
+      }
     },
     dispose() {
+      lifetime.abort()
+      visit.routine?.dispose()
+      routineButton.remove()
       query.dispose()
       intent.dispose()
       release()

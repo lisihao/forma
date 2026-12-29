@@ -103,6 +103,9 @@ jobs:
       - name: Trigger saved room skills, verify guarded undo and replay two offline generations
         run: node tools/world-skills-check.mjs --ci
 
+      - name: Interrupt companion chores, return from the ferry and verify night reading offline
+        run: node tools/world-companion-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

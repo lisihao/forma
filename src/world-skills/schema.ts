@@ -26,20 +26,26 @@ const step = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('act'), target, action: entityId, params: values.optional() }),
 ])
 export const roomTime = z.enum(['day', 'dusk', 'night'])
+const entityEdge = z.strictObject({
+  type: z.literal('entity_state_changed'),
+  target: entityId,
+  field,
+  from: scalar.optional(),
+  to: scalar,
+})
 export const triggerSchema = z
   .discriminatedUnion('type', [
     z.strictObject({ type: z.literal('skill_invoke') }),
     z.strictObject({ type: z.literal('time_changed'), from: roomTime.optional(), to: roomTime }),
-    z.strictObject({
-      type: z.literal('entity_state_changed'),
-      target: entityId,
-      field,
-      from: scalar.optional(),
-      to: scalar,
-    }),
+    entityEdge,
   ])
   .refine((t) => t.type === 'skill_invoke' || t.from !== t.to, '触发前后的值必须不同')
-const optionsSchema = z.strictObject({ trigger: triggerSchema, guards: z.array(liveSelector).max(4) })
+const optionsSchema = z.strictObject({
+  trigger: triggerSchema,
+  guards: z.array(liveSelector).max(4),
+  timeGuard: roomTime.optional(),
+  executor: z.literal('aiCompanion').optional(),
+})
 export const skillSchema = optionsSchema
   .extend({
     id: entityId,
@@ -56,7 +62,13 @@ export const skillBookSchema = z.strictObject({
 })
 export type SkillTrigger = z.infer<typeof triggerSchema>
 export type CompiledSkill = z.infer<typeof skillSchema>
-export type SkillOptions = Partial<Pick<CompiledSkill, 'guards' | 'trigger'>>
+// The existing planner forwards only its reviewed event. Accept a qualified entity
+// event at this boundary, then store the edge and its conditions separately in v1.
+const qualified = entityEdge.extend({ timeGuard: roomTime, executor: optionsSchema.shape.executor })
+const inputOptions = optionsSchema.partial().extend({
+  trigger: z.union([triggerSchema, qualified]).optional(),
+})
+export type SkillOptions = z.infer<typeof inputOptions>
 
 /** First-use grants belong to the reviewed edit. Replay must never restore a revoked grant. */
 export function compileSkill(id: string, input: unknown, options: SkillOptions = {}): CompiledSkill {
@@ -65,12 +77,22 @@ export function compileSkill(id: string, input: unknown, options: SkillOptions =
   const reusable = steps.filter((s) => s.op !== 'attach_capability')
   if (!reusable.length || reusable.some((s) => s.op !== 'act' && s.op !== 'query'))
     throw Error('只能保存查询和现有物件的动作，请先完成装配或能力挂载')
-  const settings = optionsSchema.partial().parse(options)
+  const { trigger: event, ...settings } = inputOptions.parse(options)
+  let trigger: SkillTrigger = event ?? { type: 'skill_invoke' }
+  if (event && 'timeGuard' in event) {
+    const { timeGuard, executor, ...edge } = event
+    if (settings.timeGuard && settings.timeGuard !== timeGuard) throw Error('时间条件冲突')
+    settings.timeGuard = timeGuard
+    if (executor) settings.executor = executor
+    trigger = edge
+  }
   return skillSchema.parse({
     id,
     enabled: true,
-    trigger: settings.trigger ?? { type: 'skill_invoke' },
+    trigger,
     guards: settings.guards ?? [],
+    ...(settings.timeGuard && { timeGuard: settings.timeGuard }),
+    ...(settings.executor && { executor: settings.executor }),
     steps: reusable,
   })
 }

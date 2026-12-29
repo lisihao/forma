@@ -18,6 +18,7 @@ import {
   type InversePatch,
 } from '../world-query'
 import { adoptRoom } from '../world-skills/execution'
+import type { CompanionRoutine } from '../world-companion'
 import { projectRoom, roomRegistry } from './home-room'
 import { FERRY_GOAL, FERRY_ROUNDS } from './ferry-logic'
 
@@ -28,7 +29,10 @@ export type Cartridge = HomeConfig['cartridges'][number]
 export type HomeTime = HomeConfig['time']
 export type HomeStyle = HomeConfig['style']
 type Trip = { place: 'ferry'; control: Exclude<Control, 'autonomous'>; cartridge: Cartridge }
-type Visit = { place: 'home'; control: 'user' } | Trip | { place: 'proposal'; control: 'autonomous' }
+type Visit =
+  | { place: 'home'; control: 'user' | 'autonomous' }
+  | Trip
+  | { place: 'proposal'; control: 'autonomous' }
 const home = (): Visit => ({ place: 'home', control: 'user' })
 
 const award = z.strictObject({
@@ -93,7 +97,13 @@ export async function resolveReward(uri: string, hub: AssetHub = assets): Promis
 /** Exactly one active trip or companion request. A detached game cannot settle a newer visit. */
 export class HomeVisit {
   private state: Visit = home()
-  get current() {
+  readonly routine?: CompanionRoutine
+  constructor(routine?: CompanionRoutine) {
+    this.routine = routine
+  }
+  get current(): Visit {
+    if (this.state.place === 'home' && this.routine?.running)
+      return { place: 'home', control: 'autonomous' }
     return this.state
   }
   enter(config: HomeConfig, cartridgeId: string) {
@@ -102,6 +112,7 @@ export class HomeVisit {
     if (!cartridge) throw Error('找不到这张卡带')
     if (!canUse(config, 'activate', 'home_console')) throw Error('化身够不到游戏机，或没有启动能力')
     if (!config.userAvatar.capabilities.skills.includes('catch')) throw Error('化身没有接星能力')
+    this.routine?.depart()
     const trip: Trip = { place: 'ferry', control: 'user', cartridge }
     this.state = trip
     return trip
@@ -125,6 +136,7 @@ export class HomeVisit {
   ): Memories {
     if (this.state !== trip) return profile
     this.state = home()
+    this.routine?.returned()
     if (result.outcome !== 'won') return profile
     if (
       !Number.isSafeInteger(result.score) ||
@@ -144,11 +156,14 @@ export class HomeVisit {
   }
   propose() {
     if (this.state.place !== 'home') throw Error('请先回到房间')
+    this.routine?.pause()
     this.state = { place: 'proposal', control: 'autonomous' }
     return this.state
   }
   reset(visit: Visit) {
-    if (this.state === visit) this.state = home()
+    if (this.state !== visit) return
+    this.state = home()
+    if (visit.place === 'ferry') this.routine?.returned()
   }
 }
 

@@ -171,6 +171,7 @@ test('strict public v1 grammar rejects coordinates, authority, duplicate IDs and
   const valid = compileSkill('switch', { steps: [remote(false)] }, { trigger: night })
   const invalid = [
     { ...valid, extra: true },
+    { ...valid, timeGuard: 'morning' },
     { ...valid, guards: [{ id: 'desk_cup', near: { position: [0, 0, 0], radius: 2 } }] },
     { ...valid, trigger: { ...night, to: 'morning' } },
     { ...valid, trigger: { ...night, from: 'night' } },
@@ -223,6 +224,92 @@ test('strict public v1 grammar rejects coordinates, authority, duplicate IDs and
   )
   assert.deepEqual(session.save(), archive)
   assert.equal(session.revision, 0)
+})
+
+test('night reading requires the book opening edge, preserves the original cup and accepts legacy archives', async () => {
+  const { session, config, snapshot, activity, preview } = await setup()
+  const old = compileSkill('legacy', { steps: [lamp(false)] }, { trigger: night })
+  assert.deepEqual(skillBookSchema.parse({ version: 1, items: [old] }).items[0], old)
+  assert.throws(() =>
+    compileSkill('bad', { steps: [lamp(false)] }, { timeGuard: 'morning' as 'night' }),
+  )
+  assert.throws(() =>
+    compileSkill(
+      'bad',
+      { steps: [lamp(false)] },
+      {
+        trigger: { ...book, timeGuard: 'morning' } as typeof book,
+      },
+    ),
+  )
+  assert.throws(
+    () =>
+      compileSkill(
+        'bad',
+        { steps: [lamp(false)] },
+        {
+          trigger: { ...book, timeGuard: 'day' } as typeof book,
+          timeGuard: 'night',
+        },
+      ),
+    /时间条件冲突/,
+  )
+  const initial = snapshot()
+  const draft = await preview('以后晚上我翻开书，就用这只杯子把灯点亮')
+  assert.deepEqual(draft.trigger, { ...book, timeGuard: 'night', executor: 'aiCompanion' })
+  assert.deepEqual(snapshot(), initial)
+  draft.accept()
+  const rule = config().skills!.items[0]
+  assert.deepEqual(rule.trigger, book)
+  assert.equal(rule.timeGuard, 'night')
+  assert.deepEqual(rule.steps, [action('desk_cup', 'approach'), remote(true)])
+  assert.deepEqual(snapshot().entities.find((e) => e.id === 'desk_lamp')?.state.on, true)
+  assert.equal(activity().count, 0)
+  runHomeAction(session, { target: 'desk_lamp', action: 'toggle_light', params: { on: false } })
+  for (const time of ['day', 'dusk'] as const) {
+    changeHome(session, { time })
+    const revision = session.revision
+    assert.equal(runHomeAction(session, { target: 'desk_book', action: 'open_book' }).status, 'ok')
+    assert.equal(session.revision, revision + 1)
+    assert.equal(activity().count, 0)
+    assert.equal(config().entities?.lampOn, false)
+    if (time === 'day') runHomeAction(session, { target: 'desk_book', action: 'close_book' })
+  }
+  changeHome(session, { time: 'night' })
+  assert.equal(activity().count, 0)
+  assert.equal(config().entities?.lampOn, false)
+  editHabitat(session, (spec) => {
+    spec.character.actor = 'vrm'
+  })
+  assert.equal(
+    runHomeAction(session, {
+      target: 'desk_cup',
+      action: 'move_to_surface',
+      params: { surfaceId: 'window_shelf' },
+    }).status,
+    'ok',
+  )
+  const archive = shareHome(session, 'co-built-home', source)
+  const reopened = openHabitat(archive).session
+  const restored = () => homeConfig(readHabitat(reopened.current).spec)!
+  assert.equal(restored().entities?.lampOn, false)
+  assert.equal(skillActivity(reopened).count, 0)
+  assert.equal(runHomeAction(reopened, { target: 'desk_book', action: 'approach' }).status, 'ok')
+  assert.equal(runHomeAction(reopened, { target: 'desk_book', action: 'close_book' }).status, 'ok')
+  assert.equal(runHomeAction(reopened, { target: 'desk_book', action: 'open_book' }).status, 'ok')
+  assert.equal(skillActivity(reopened).count, 1)
+  assert.equal(skillActivity(reopened).traces[0].status, 'ok')
+  assert.equal(skillActivity(reopened).traces[0].steps[1].on, 'window_shelf')
+  assert.deepEqual(
+    skillActivity(reopened).traces[0].steps.map((step) => [step.target, step.action]),
+    [
+      ['desk_cup', 'approach'],
+      ['desk_cup', 'lamp_remote'],
+    ],
+  )
+  assert.equal(restored().entities?.lampOn, true)
+  runHomeAction(reopened, { target: 'desk_book', action: 'open_book' })
+  assert.equal(skillActivity(reopened).count, 1)
 })
 
 test('only enabled, present rules match an exact edge; lifecycle edits have independent history', async () => {
@@ -470,4 +557,61 @@ test('rule authoring validates the contract now and checks changing precondition
   changeHome(session, { time: 'night' })
   assert.equal(activity().traces[0].status, 'unreachable')
   assert.deepEqual(snapshot(), before)
+})
+
+test('qualified clauses tolerate punctuation but an incomplete personal edge is never a clock action', async () => {
+  const { preview, plan, session } = await setup()
+  for (const [text, timeGuard] of [
+    ['以后晚上，我翻开书，就用杯子把桌灯打开', 'night'],
+    ['以后傍晚我翻开书本时，就用茶杯把灯点亮。', 'dusk'],
+    ['白天当书本翻开时用茶杯打开桌灯', 'day'],
+    ['夜晚我翻开书就用这只杯子把灯点亮', 'night'],
+  ]) {
+    const draft = await preview(text)
+    assert.deepEqual(draft.trigger, { ...book, timeGuard, executor: 'aiCompanion' })
+    assert.deepEqual(
+      draft.steps.filter((s) => s.op === 'act').map((s) => s.action),
+      ['approach', 'lamp_remote'],
+    )
+    draft.cancel()
+  }
+  for (const text of ['以后晚上我翻开书', '晚上我翻开书，', '晚上我翻开矮柜，就开灯']) {
+    const result = await plan(text)
+    assert.notEqual(result.status, 'ok')
+    assert.equal(session.status, 'idle')
+  }
+  const clock = await preview('天黑时翻开书本，然后关灯')
+  assert.deepEqual(clock.trigger, night)
+  clock.cancel()
+  assert.equal(session.revision, 0)
+})
+
+test('manual time and entity guards are conjunctive, and neither refusal creates history', async () => {
+  const { session, config } = await setup()
+  const rule = saveSkill(
+    session,
+    { steps: [lamp(false)] },
+    {
+      timeGuard: 'dusk',
+      guards: [{ id: 'desk_book', state: { open: true } }],
+    },
+  )
+  const refused = () => {
+    const before = session.save(),
+      revision = session.revision
+    const trace = invokeSkill(session, rule.id)
+    assert.equal(trace.status, 'precondition_failed')
+    assert.deepEqual(trace.changed, [])
+    assert.deepEqual(session.save(), before)
+    assert.equal(session.revision, revision)
+  }
+  refused()
+  changeHome(session, { time: 'dusk' })
+  refused()
+  runHomeAction(session, { target: 'desk_book', action: 'open_book' })
+  changeHome(session, { time: 'day' })
+  refused()
+  changeHome(session, { time: 'dusk' })
+  assert.equal(invokeSkill(session, rule.id).status, 'ok')
+  assert.equal(config().entities?.lampOn, false)
 })
