@@ -47,7 +47,7 @@ function description(e: Row, world: WorldSnapshot) {
 }
 
 // Presentation follows an instance, including after undo. The camera never supplies a reach origin.
-function frame(stage: HabitatStage, row: Row) {
+export function frameEntity(stage: HabitatStage, row: Row) {
   const [x, y, z] = row.position
   const atShelf = row.relations.some((r) => r.kind === 'on' && r.targetId === 'window_shelf')
   if (row.kind === 'seat' && row.state.occupied)
@@ -157,7 +157,7 @@ export function worldQueryPanel(ctx: Context, reframe: () => void) {
       selected = result.entity.id
       if (name === 'inspect') {
         tell('已定位' + result.entity.labels.zh)
-        return frame(ctx.stage()!, result.entity)
+        return frameEntity(ctx.stage()!, result.entity)
       }
       const lamp = result.changed.find((e) => e.kind === 'light')
       ctx.refresh()
@@ -251,7 +251,7 @@ export function worldQueryPanel(ctx: Context, reframe: () => void) {
     const key = JSON.stringify([e.id, e.position, e.kind === 'seat' && e.state.occupied])
     if (key !== focused && ctx.stage()) {
       focused = key
-      frame(ctx.stage()!, e)
+      frameEntity(ctx.stage()!, e)
     }
     const d = distance(world.actor.origin, e.position)
     const heading = el('div', undefined, 'wq-heading')

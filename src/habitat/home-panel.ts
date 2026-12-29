@@ -17,6 +17,7 @@ import {
 } from '../studio/controls'
 import type { WorldIR } from '../world-ir/ir'
 import { worldQueryPanel } from './world-query-panel'
+import { intentPanel } from './intent-panel'
 import { mountFerry } from './ferry'
 import { loadMemories, saveWorld, storeMemories } from './home-save'
 import {
@@ -130,6 +131,7 @@ export function homePanel(ctx: Context) {
       b.setAttribute('aria-pressed', String(b.textContent === shot))
   }
   const query = worldQueryPanel(ctx, () => look(shot))
+  const intent = intentPanel(ctx, () => look(shot), configure)
   for (const name of shots) {
     const b = button(name, () => look(name))
     b.dataset.shot = name
@@ -168,7 +170,12 @@ export function homePanel(ctx: Context) {
   make.prepend(icon(Sparkles))
   accept.prepend(icon(Check))
   cancel.prepend(icon(X, 16))
-  function configure() {
+  function configure(
+    existing: ModelSettings | undefined,
+    update: (next?: ModelSettings) => void,
+    disclosure: string,
+    replay?: (next: ModelSettings) => void,
+  ) {
     const model = plugins.models.get('openai-compat')
     if (ctx.portable || !model) return
     const fields = new Map<string, HTMLInputElement>()
@@ -180,36 +187,37 @@ export function homePanel(ctx: Context) {
       input.type = option.secret ? 'password' : 'text'
       input.autocomplete = 'off'
       if (option.placeholder) input.placeholder = option.placeholder
-      input.value = settings?.[option.key] ?? ''
+      input.value = existing?.[option.key] ?? ''
       fields.set(option.key, input)
       label.append(input)
       section.append(label)
     }
     const finish = (next?: ModelSettings) => {
-      settings = next
       close()
-      renderDraft()
+      update(next)
+    }
+    const read = () => {
+      const next = Object.fromEntries([...fields].map(([key, input]) => [key, input.value.trim()]))
+      if (!next.model || !next.baseUrl) throw Error('请填写模型名称和 API 地址')
+      return next
     }
     const actions = el('div', undefined, 'row')
     actions.append(
-      button('使用本地离线提案器', () => finish()),
-      button(
-        '使用模型',
-        () => {
-          const next = Object.fromEntries([...fields].map(([key, input]) => [key, input.value.trim()]))
-          if (!next.model || !next.baseUrl) throw Error('请填写模型名称和 API 地址')
-          finish(next)
-        },
-        undefined,
-        'primary',
-      ),
+      button(replay ? '本地离线解析器' : '使用本地离线提案器', () => finish()),
+      button('使用模型', () => finish(read()), undefined, 'primary'),
     )
-    sheet(
-      '选择提案方式',
-      el('p', '设置只在本次会话使用。点击预览才会把这句话和纪念物名称、标识发给模型服务。'),
-      section,
-      actions,
-    )
+    if (replay) {
+      actions.id = 'intent-providers'
+      actions.append(
+        button('本机回放', () => {
+          const next = read()
+          delete next.apiKey
+          close()
+          replay(next)
+        }),
+      )
+    }
+    sheet('选择提案方式', el('p', '设置只在本次会话使用。' + disclosure), section, actions)
     byId('sheet').addEventListener(
       'close',
       () => {
@@ -219,7 +227,15 @@ export function homePanel(ctx: Context) {
       { once: true },
     )
   }
-  provider.onclick = configure
+  provider.onclick = () =>
+    configure(
+      settings,
+      (next) => {
+        settings = next
+        renderDraft()
+      },
+      '点击预览才会把这句话和纪念物名称、标识发给模型服务。',
+    )
   function renderDraft() {
     const review = draft?.phase === 'review' ? draft.proposal : undefined
     const waiting = draft?.phase === 'waiting'
@@ -396,6 +412,7 @@ export function homePanel(ctx: Context) {
   function launch() {
     if (!scene || draft || visit.current.place !== 'home' || active?.status !== 'idle') return false
     query.close(true)
+    intent.close(true)
     const cards = scene.config.cartridges
     if (cards.length === 1) void startGame(cards[0].id).catch(report)
     else
@@ -416,6 +433,7 @@ export function homePanel(ctx: Context) {
     document.body.toggleAttribute('data-home', !!config)
     if (!config) {
       query.render(undefined, false)
+      intent.render(undefined, false)
       if (active) {
         release()
         if (draft && draft.phase !== 'editing') active.cancel()
@@ -465,6 +483,7 @@ export function homePanel(ctx: Context) {
     }
     play.disabled = !ready || visit.current.place !== 'home'
     query.render(view, !play.disabled)
+    intent.render(view, !play.disabled && !!ctx.source())
     play.replaceChildren(
       icon(Gamepad2),
       el('span', config.cartridges.length === 1 ? chosen.title : '选择卡带'),
@@ -508,7 +527,7 @@ export function homePanel(ctx: Context) {
   return {
     render,
     launch,
-    player: query.player,
+    player: () => intent.opened() || query.player(),
     get composing() {
       return !!draft && active === ctx.current()
     },
@@ -528,6 +547,8 @@ export function homePanel(ctx: Context) {
           shot,
           game: ferry?.diagnostics(),
           query: query.diagnostics(),
+          intent: intent.diagnostics(),
+          intentBill: intent.bill(),
           receipt: lastReceipt,
           proposal: draft?.phase,
         }
@@ -535,6 +556,7 @@ export function homePanel(ctx: Context) {
     },
     dispose() {
       query.dispose()
+      intent.dispose()
       release()
       if (draft && draft.phase !== 'editing') active?.cancel()
       settings = undefined

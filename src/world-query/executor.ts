@@ -32,6 +32,10 @@ export type Affordance<P extends z.ZodObject = z.ZodObject> = {
   title: string
   params: P
   reach: boolean
+  /** Local vocabulary and explicit opt-in for user-composed bindings. */
+  verbs?: string[]
+  attachTo?: string[]
+  controls?: string
   precondition?(context: Context, params: z.output<P>): Refusal | undefined
   effect(context: Context, params: z.output<P>): ActionEffect
 }
@@ -41,6 +45,9 @@ const definitionSchema = z.strictObject({
   title: z.string().trim().min(1).max(80),
   params: z.instanceof(z.ZodObject),
   reach: z.boolean(),
+  verbs: z.array(z.string().trim().min(1).max(48)).max(40).optional(),
+  attachTo: z.array(entityId).max(64).optional(),
+  controls: entityId.optional(),
   precondition: callable.optional(),
   effect: callable,
 })
@@ -71,6 +78,9 @@ export class AffordanceRegistry {
   }
   get(id: string) {
     return this.definitions.get(id)
+  }
+  list() {
+    return [...this.definitions.values()]
   }
   register<P extends z.ZodObject>(definition: Affordance<P>) {
     definitionSchema.parse(definition)

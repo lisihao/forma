@@ -1,5 +1,6 @@
 /* Hallmark · component: world query drawer · genre: modern-minimal · theme: Forma · v2.0.0 */
 /* Critique: keep the original object in view with its position and actions, even on a phone. */
+@import './intent-panel.css';
 #room[data-querying] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;

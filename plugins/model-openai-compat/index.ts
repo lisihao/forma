@@ -47,6 +47,8 @@ const plugin: FormaPlugin = {
         if (!base.pathname.endsWith('/chat/completions'))
           base.pathname = base.pathname.replace(/\/+$/, '') + '/chat/completions'
         const signal = AbortSignal.any([context.signal, AbortSignal.timeout(timeout)])
+        signal.throwIfAborted()
+        context.requestStarted?.()
         const response = await fetch(base, {
           method: 'POST',
           redirect: 'error',

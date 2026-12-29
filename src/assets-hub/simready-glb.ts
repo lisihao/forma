@@ -10,6 +10,7 @@ import { offlinePlayer, simreadyEntry } from './simready'
 // Only this small, content-pinned receipt crosses the Workspace/World IR boundary.
 // Binary data belongs to the disk cache, IndexedDB, or the portable resource table.
 export const SIMREADY_WIDGET = 'simready-glb'
+export class MissingSimreadyModel extends Error {}
 const maxBytes = 256 * 1024 * 1024
 const digest = z.string().regex(/^[0-9a-f]{64}$/)
 export const glbReceipt = z.strictObject({
@@ -111,7 +112,7 @@ export async function readSimreadyModel(uri: string, pin?: GlbReceipt, read?: Re
       save = !!file
     }
   }
-  if (!file) throw Error('未找到已转换的本机 GLB。' + missing)
+  if (!file) throw new MissingSimreadyModel('未找到已转换的本机 GLB。' + missing)
   if (!(file.bytes instanceof Uint8Array) || file.bytes.length > maxBytes)
     throw Error('SimReady GLB 数据无效或过大')
   const bytes =

@@ -229,7 +229,12 @@ function deskPosition(spec: HabitatSpec): [number, number] {
 }
 
 /** Apply only to a detached Habitat draft. The caller owns the Workspace approval. */
-export function placeAsset(spec: HabitatSpec, loaded: LoadedAsset, rule?: AssetObject['rule']) {
+export function placeAsset(
+  spec: HabitatSpec,
+  loaded: LoadedAsset,
+  rule?: AssetObject['rule'],
+  instanceId?: string,
+) {
   const { entry } = loaded
   if (entry.type === 'world' || entry.type === 'actor') {
     const id = entry.extension!
@@ -241,7 +246,12 @@ export function placeAsset(spec: HabitatSpec, loaded: LoadedAsset, rule?: AssetO
   const widgets = spec.widgets ?? []
   const slug = entry.uri.split('/')[3].split('@')[0].replaceAll('-', '_').slice(0, 17)
   const stem = /^[a-z]/.test(slug) ? slug : 'item_' + slug.slice(0, 12)
-  let id = stem
+  if (
+    instanceId !== undefined &&
+    (!/^[a-z][a-z0-9_]{0,21}$/.test(instanceId) || widgets.some((w) => w.id === instanceId))
+  )
+    throw Error('无效或重复的物件标识')
+  let id = instanceId ?? stem
   for (let i = 2; widgets.some((w) => w.id === id); i++) id = stem + i
   const position = deskPosition(spec)
   const ref: AssetObject = { kind: 'asset', id, asset: entry.uri, position, rule }

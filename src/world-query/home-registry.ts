@@ -8,6 +8,10 @@ import { entityId, type Point, type SceneEntity, type WorldSnapshot } from './sc
 
 const surfaces = z.enum(['study_desk', 'window_shelf'])
 const portable = z.enum(['desk_book', 'desk_cup'])
+const binding = z.strictObject({
+  target: entityId,
+  capability: entityId.refine((id) => id !== 'lamp_remote'),
+})
 const stops = {
   desk: [3.5, 1.42, 3.76],
   chair: [0.93, 1.48, 2.25],
@@ -34,6 +38,11 @@ export const homeEntityStateSchema = z
       .array(portable)
       .max(2)
       .refine((a) => new Set(a).size === a.length),
+    bindings: z
+      .array(binding)
+      .max(32)
+      .refine((rows) => new Set(rows.map((r) => r.target + '/' + r.capability)).size === rows.length)
+      .optional(),
   })
   .refine((s) => s.bookOn === 'study_desk' || s.cupOn === 'study_desk', '窗边矮柜只有一个空位')
 export type HomeEntityState = z.infer<typeof homeEntityStateSchema>
@@ -48,6 +57,13 @@ export const initialHomeEntities = (): HomeEntityState => ({
   remotes: [],
 })
 export type Keepsake = { asset: string; title: string; glowing: boolean }
+export type DeskAsset = {
+  id: string
+  asset: string
+  title: string
+  offset: [number, number]
+  size?: Point
+}
 
 // Metre anchors shared by the logical projection and the room's existing prop groups.
 // The built-in desk is 3.28 × 1.55. The bay's right shelf ends at x=6.20, with a vase on the left.
@@ -117,6 +133,7 @@ export function createHomeRegistry(
   config: HomeConfig,
   keepsake?: Keepsake,
   extensions: readonly AffordanceExtension[] = [homeAffordances],
+  items: DeskAsset[] = [],
 ) {
   const s = config.entities ? homeEntityStateSchema.parse(config.entities) : initialHomeEntities()
   const entities = [
@@ -185,7 +202,7 @@ export function createHomeRegistry(
       '书桌',
       'Study desk',
       [
-        ['桌子', '桌面'],
+        ['桌子', '桌面', '桌上'],
         ['desk', 'table'],
       ],
       ['桌面', 'surface'],
@@ -198,7 +215,7 @@ export function createHomeRegistry(
       '窗边矮柜',
       'Window shelf',
       [
-        ['窗边柜', '书架', '矮柜'],
+        ['窗边柜', '书架', '矮柜', '窗台', '窗边架', '柜子'],
         ['shelf', 'cabinet'],
       ],
       ['窗边', 'surface'],
@@ -253,7 +270,7 @@ export function createHomeRegistry(
       '唱片机',
       'Record player',
       [
-        ['留声机', '黑胶唱机'],
+        ['留声机', '黑胶唱机', '唱机'],
         ['phonograph', 'vinyl'],
       ],
       ['娱乐', 'audio'],
@@ -281,6 +298,30 @@ export function createHomeRegistry(
       instanceOf: keepsake.asset,
     })
   }
+  for (const {
+    id,
+    asset,
+    title,
+    offset: [x, z],
+    size,
+  } of items) {
+    const slug = asset.split('/').at(-1)!.split('@')[0]
+    entities.push({
+      ...entity(
+        id,
+        'asset',
+        title,
+        slug.replace(/[-_]/g, ' '),
+        [[], [slug]],
+        ['桌面物件'],
+        [desk.x + x, desk.top, desk.z + z],
+        size ?? [0.3, 0.3, 0.3],
+        {},
+        [on('study_desk')],
+      ),
+      instanceOf: asset,
+    })
+  }
   for (const e of entities) e.relations = links(e, entities)
   const origin = s.at === 'entry' ? config.userAvatar.home.origin : stops[s.at]
   const actor = { at: s.at, origin, reach: config.userAvatar.capabilities.reach }
@@ -292,12 +333,28 @@ export function createHomeRegistry(
         for (const extension of extensions)
           if (extension.world === 'co-built-home') extension.install(registry)
         for (const id of s.remotes) registry.attachAffordance(id, 'lamp_remote')
+        for (const { target, capability } of s.bindings ?? []) {
+          // A disabled plugin leaves a dormant public declaration, never executable code.
+          if (
+            registry.get(capability)?.attachTo?.includes(target) &&
+            entities.some((e) => e.id === target) &&
+            !registry
+              .snapshot()
+              .entities.find((e) => e.id === target)
+              ?.capabilities.includes(capability)
+          )
+            registry.attachAffordance(target, capability)
+        }
       },
     },
   )
 }
 
-export function homeEntityState({ actor, entities }: WorldSnapshot, revision: number): HomeEntityState {
+export function homeEntityState(
+  { actor, entities }: WorldSnapshot,
+  revision: number,
+  bindings?: HomeEntityState['bindings'],
+): HomeEntityState {
   const get = (id: string) => entities.find((e) => e.id === id)!
   return homeEntityStateSchema.parse({
     revision,
@@ -308,13 +365,18 @@ export function homeEntityState({ actor, entities }: WorldSnapshot, revision: nu
     playing: get('turntable_player').state.playing,
     at: actor.at,
     remotes: entities.filter((e) => e.capabilities.includes('lamp_remote')).map((e) => e.id),
+    ...(bindings?.length && { bindings }),
   })
 }
 
-function toggleLamp(world: WorldSnapshot) {
+function toggleLamp(world: WorldSnapshot, on?: boolean) {
   const lamp = world.entities.find((e) => e.id === 'desk_lamp')!
-  return { changes: [{ id: lamp.id, state: { ...lamp.state, on: !lamp.state.on } }] }
+  return {
+    changes:
+      on === lamp.state.on ? [] : [{ id: lamp.id, state: { ...lamp.state, on: on ?? !lamp.state.on } }],
+  }
 }
+const lampParams = z.strictObject({ on: z.boolean().optional() })
 
 /** S0 installs code per world. An archive may opt into a reviewed binding, never introduce code. */
 export const homeAffordances: AffordanceExtension = {
@@ -325,6 +387,22 @@ export const homeAffordances: AffordanceExtension = {
     registry.register({
       id: 'inspect',
       title: '查看',
+      verbs: [
+        '看',
+        '查',
+        '寻找',
+        '找',
+        '定位',
+        '哪里',
+        '哪儿',
+        '什么',
+        'look',
+        'show',
+        'find',
+        'where',
+        'locate',
+        'inspect',
+      ],
       params: empty,
       reach: false,
       effect: () => ({ changes: [] }),
@@ -332,6 +410,7 @@ export const homeAffordances: AffordanceExtension = {
     registry.register({
       id: 'approach',
       title: '走近',
+      verbs: ['靠近', '走到', '移步', '到达', '去往', 'approach', 'walk to', 'go to', 'move closer'],
       params: empty,
       reach: false,
       precondition: ({ world }) =>
@@ -348,24 +427,45 @@ export const homeAffordances: AffordanceExtension = {
     registry.attachAffordance('desk_lamp', {
       id: 'toggle_light',
       title: '开关桌灯',
-      params: empty,
+      verbs: ['切换', '开关', '点亮', '熄灭', 'turn on', 'turn off', 'toggle', 'switch'],
+      params: lampParams,
       reach: true,
-      effect: ({ world }) => toggleLamp(world),
+      effect: ({ world }, { on }) => toggleLamp(world, on),
     })
     registry.register({
       id: 'lamp_remote',
       title: '遥控桌灯',
-      params: empty,
+      verbs: ['遥控', '遥控器', '控制', '控灯', '操控', '远控', 'remote', 'control'],
+      attachTo: [...portable.options],
+      controls: 'desk_lamp',
+      params: lampParams,
       reach: true,
-      effect: ({ world }) => toggleLamp(world),
+      effect: ({ world }, { on }) => toggleLamp(world, on),
     })
     registry.attachAffordance('turntable_player', {
       id: 'toggle_turntable',
       title: '开关唱机',
-      params: empty,
+      verbs: [
+        '启动',
+        '停止',
+        '播放',
+        '暂停',
+        '切换',
+        '开关',
+        'play',
+        'start',
+        'stop',
+        'pause',
+        'toggle',
+        'switch',
+      ],
+      params: z.strictObject({ playing: z.boolean().optional() }),
       reach: true,
-      effect: ({ target }) => ({
-        changes: [{ id: target.id, state: { playing: !target.state.playing } }],
+      effect: ({ target }, { playing }) => ({
+        changes:
+          playing === target.state.playing
+            ? []
+            : [{ id: target.id, state: { playing: playing ?? !target.state.playing } }],
       }),
     })
     for (const [id, title, open] of [
@@ -375,6 +475,9 @@ export const homeAffordances: AffordanceExtension = {
       registry.attachAffordance('desk_book', {
         id,
         title,
+        verbs: open
+          ? ['翻开', '展开', '打开', 'open', 'read']
+          : ['合上', '合起', '合拢', '关上', '关闭', 'close', 'shut'],
         params: empty,
         reach: true,
         precondition: ({ target }) =>
@@ -389,6 +492,7 @@ export const homeAffordances: AffordanceExtension = {
       registry.attachAffordance('reading_chair', {
         id,
         title,
+        verbs: seated ? ['坐', '入座', 'sit', 'take a seat'] : ['起立', '站起', 'stand', 'get up'],
         params: empty,
         reach: seated,
         precondition: ({ target }) =>
@@ -402,6 +506,26 @@ export const homeAffordances: AffordanceExtension = {
     registry.register({
       id: 'move_to_surface',
       title: '移动',
+      verbs: [
+        '移',
+        '搬',
+        '挪',
+        '放',
+        '摆',
+        '送到',
+        '带到',
+        '拿到',
+        '拿回',
+        '搁',
+        'move',
+        'carry',
+        'put',
+        'place',
+        'bring',
+        'relocate',
+        'shift',
+        'transfer',
+      ],
       params: z.strictObject({ surfaceId: entityId }),
       reach: true,
       precondition({ target, world }, { surfaceId }) {
