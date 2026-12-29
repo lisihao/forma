@@ -1,0 +1,376 @@
+{
+  "version": 1,
+  "fps": 60,
+  "acts": [
+    {
+      "id": "act-1",
+      "title": "黄金草坡",
+      "world": "golden-meadow",
+      "enabled": true,
+      "status": "ready",
+      "shots": [
+        {
+          "id": "overlook",
+          "title": "掠过金色草尖",
+          "seconds": 4,
+          "poster": 2.6,
+          "hud": "clean",
+          "camera": {
+            "mode": "drone",
+            "keys": [
+              [0, [21.6, 3.38, 7.35, 0.576, -0.033, 1.22]],
+              [4, [21.3, 2.73, 3.35, 0.675, 0.038, 1.24]]
+            ]
+          },
+          "proof": { "stage.outdoor.mapped": true, "stage.outdoor.minutes": 1172 }
+        },
+        {
+          "id": "footsteps",
+          "title": "草叶随脚步压弯",
+          "seconds": 5,
+          "poster": 3.6,
+          "hud": "clean",
+          "camera": { "mode": "walk", "keys": [[0, [16, 3, 3.6, 0.12, -0.62, 1]]] },
+          "cues": [
+            { "at": 0.2, "down": "s" },
+            { "at": 3.1, "up": "s" }
+          ],
+          "proof": { "stage.outdoor.tracks": { "gt": 10 }, "stage.navigation.position.2": { "gt": 7 } }
+        },
+        {
+          "id": "daylight",
+          "title": "从正午到入夜",
+          "seconds": 5,
+          "poster": 3.8,
+          "hud": "outdoor",
+          "camera": {
+            "mode": "drone",
+            "keys": [
+              [0, [19, 17.4, 29, 0.411, -0.362, 1]],
+              [5, [17, 14, 26, 0.392, -0.311, 1.13]]
+            ]
+          },
+          "sun": [
+            [0, 720],
+            [2.6, 1172],
+            [4.8, 1255]
+          ],
+          "proof": { "stage.outdoor.minutes": 1255 }
+        },
+        {
+          "id": "squall",
+          "title": "湾口的风暴闪电",
+          "seconds": 3,
+          "poster": 1.2,
+          "hud": "outdoor",
+          "camera": {
+            "mode": "drone",
+            "keys": [
+              [0, [21.3, 2.73, 3.35, 0.675, 0.038, 1.24]],
+              [3, [21.5, 2.95, 4, 0.61, 0.063, 1.18]]
+            ]
+          },
+          "sun": [[0, 1172]],
+          "cues": [{ "at": 1, "click": "#lightning" }],
+          "proof": {
+            "stage.outdoor.flash": { "gt": 0.35 },
+            "stage.outdoor.storm": 1,
+            "stage.outdoor.lightning": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "act-2",
+      "title": "我的项目之岛",
+      "world": "project-island",
+      "enabled": true,
+      "status": "ready",
+      "shots": [
+        {
+          "id": "island",
+          "title": "五只杯子，五个项目",
+          "seconds": 3,
+          "poster": 1.3,
+          "hud": "project-panel",
+          "camera": {
+            "mode": "orbit",
+            "keys": [
+              [0, [0.24, 0.06, 1.05]],
+              [2.3, [0.205, 0.067, 1.24]]
+            ]
+          },
+          "cues": [{ "at": 2.4, "click": "[data-project=engine]" }],
+          "proof": { "spec.character.actor": "anime-code", "facts.completed": 5 }
+        },
+        {
+          "id": "pour",
+          "title": "林岚提壶，推进一项",
+          "seconds": 7,
+          "poster": 3.1,
+          "hud": "project-panel",
+          "cues": [
+            { "at": 0.5, "click": "#project-advance" },
+            { "at": 0.9, "hud": "clean" }
+          ],
+          "proof": {
+            "stage.metrics.presence.grip.phase": "grasp",
+            "stage.interaction.stream.length": { "gt": 0.05 },
+            "facts.engine_level": 1,
+            "facts.completed": 6
+          }
+        },
+        {
+          "id": "signal",
+          "title": "航标与灯塔同时告警",
+          "seconds": 3,
+          "poster": 1,
+          "hud": "project-panel",
+          "camera": { "mode": "orbit", "keys": [[0, [0.205, 0.06, 1.14]]] },
+          "cues": [{ "at": 1.4, "pick": "beacon" }],
+          "proof": {
+            "facts.project_risks": 2,
+            "stage.widgets.beacon.glow": "ff182a",
+            "environment.lampGlow": 1,
+            "stage.metrics.presence.intent": "point",
+            "stage.metrics.presence.targetId": "mobile"
+          }
+        },
+        {
+          "id": "explode",
+          "title": "拆开风险航标灯",
+          "seconds": 6,
+          "poster": 3.1,
+          "hud": "part-panel",
+          "cues": [
+            { "at": 0, "select": "#part-object", "value": "beacon" },
+            { "at": 0.9, "click": "#explode" },
+            { "at": 1.7, "hud": "clean" }
+          ],
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [4.06, 1.05, 2.78, 0.32, 0.16, 2.85]],
+              [1.45, [4.06, 1.31, 2.78, 0.26, 0.18, 1.52]],
+              [6, [4.06, 1.31, 2.78, -0.4, 0.27, 1.62]]
+            ]
+          },
+          "proof": { "stage.widgets.beacon.explosion": 1 }
+        }
+      ]
+    },
+    {
+      "id": "act-3",
+      "title": "活体工坊",
+      "world": "living-mechanics",
+      "enabled": true,
+      "status": "ready",
+      "shots": [
+        {
+          "id": "door",
+          "title": "烤箱门打开 105°",
+          "seconds": 5,
+          "poster": 2.8,
+          "hud": "physics-panel",
+          "cues": [{ "at": 0.7, "click": "#joint-oven_door" }],
+          "proof": {
+            "stage.physics.id": "kinematic-ecs",
+            "stage.physics.observation.joints.oven_door": 105
+          }
+        },
+        {
+          "id": "drawer",
+          "title": "抽屉滑出 0.26 米",
+          "seconds": 4,
+          "poster": 2.6,
+          "hud": "physics-panel",
+          "cues": [{ "at": 0.4, "click": "#joint-drawer_slide" }],
+          "proof": { "stage.physics.observation.joints.drawer_slide": 0.26 }
+        },
+        {
+          "id": "dynamics",
+          "title": "切入 L2，转动旋钮",
+          "seconds": 4,
+          "poster": 2.6,
+          "hud": "physics-panel",
+          "cues": [
+            { "at": 0.5, "click": "#provider-physics-dynamics" },
+            { "at": 1.4, "click": "#joint-oven_dial" }
+          ],
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [2.88, 1.155, 2.8, 0.54, 0.24, 1.34]],
+              [4, [3.02, 1.07, 2.67, 0.12, 0.24, 2.05]]
+            ]
+          },
+          "proof": {
+            "stage.physics.id": "physics-dynamics",
+            "stage.physics.observation.joints.oven_dial": 105
+          }
+        },
+        {
+          "id": "kinematics",
+          "title": "回到 L1，保留关节位置",
+          "seconds": 3,
+          "poster": 2.2,
+          "hud": "physics-panel",
+          "cues": [
+            { "at": 0.7, "click": "#provider-kinematic-ecs" },
+            { "at": 1.1, "expect": "stage.physics.id", "value": "kinematic-ecs" },
+            { "at": 1.1, "expect": "stage.physics.observation.joints.oven_door", "value": 105 },
+            { "at": 1.1, "expect": "stage.physics.observation.joints.drawer_slide", "value": 0.26 },
+            { "at": 1.1, "expect": "stage.physics.observation.joints.oven_dial", "value": 105 }
+          ],
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [3.02, 1.07, 2.67, 0.12, 0.24, 2.05]],
+              [3, [3.19, 1.07, 2.67, -0.3, 0.3, 1.55]]
+            ]
+          },
+          "proof": { "stage.physics.id": "kinematic-ecs" }
+        }
+      ]
+    },
+    {
+      "id": "act-4",
+      "title": "共建家",
+      "world": "co-built-home",
+      "enabled": true,
+      "status": "ready",
+      "shots": [
+        {
+          "id": "walnut",
+          "title": "胡桃木椅与线框",
+          "seconds": 6,
+          "poster": 1.68,
+          "hud": "clean",
+          "split": "wireframe",
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [0.82, 0.57, 1.45, -0.22, 0.19, 1.26]],
+              [6, [0.82, 0.57, 1.45, 0.035, 0.27, 1.38]]
+            ]
+          }
+        },
+        {
+          "id": "looks",
+          "title": "赛璐璐、电影与写真",
+          "seconds": 6,
+          "poster": 5.4,
+          "hud": "home-styles",
+          "camera": { "mode": "frame", "keys": [[0, [3.1, 1.3, 1.67, 0.075, 0.153, 0.86]]] },
+          "cues": [
+            { "at": 0, "click": "[data-style=anime]" },
+            { "at": 0.5, "expect": "home.style", "value": "anime" },
+            { "at": 2, "click": "[data-style=cinema]" },
+            { "at": 2.6, "expect": "home.style", "value": "cinema" },
+            { "at": 4, "click": "[data-style=glamour]" },
+            { "at": 4.6, "expect": "home.style", "value": "glamour" }
+          ]
+        },
+        {
+          "id": "console",
+          "title": "从电视登船",
+          "seconds": 2,
+          "poster": 0.9,
+          "hud": "clean",
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [3.1, 1.3, 1.67, 0.075, 0.153, 0.86]],
+              [1.2, [2.22, 1.28, 2.32, 0.1, 0.11, 1.68]]
+            ]
+          },
+          "cues": [{ "at": 1.3, "pick": "home_console" }],
+          "proof": { "home.place": "ferry" }
+        },
+        {
+          "id": "ferry",
+          "title": "星灯渡口夜航",
+          "seconds": 8,
+          "rate": 2,
+          "poster": 1.5,
+          "hud": "clean",
+          "cues": [
+            { "at": 0, "click": "[data-ferry=action]" },
+            { "at": 0.1, "click": "[data-ferry=guide]" },
+            { "at": 0.7, "click": "[data-ferry-lane].is-guided" },
+            { "at": 1.7, "click": "[data-ferry-lane].is-guided" },
+            { "at": 2.7, "click": "[data-ferry-lane].is-guided" },
+            { "at": 3.7, "click": "[data-ferry-lane].is-guided" },
+            { "at": 4.7, "click": "[data-ferry-lane].is-guided" },
+            { "at": 5.7, "click": "[data-ferry-lane].is-guided" },
+            { "at": 6.7, "click": "[data-ferry-lane].is-guided" },
+            { "at": 7.7, "click": "[data-ferry-lane].is-guided" }
+          ],
+          "proof": { "home.game.score": 8, "home.game.phase": "won" }
+        },
+        {
+          "id": "reward",
+          "title": "带拾星灯回家",
+          "seconds": 2,
+          "poster": 0.6,
+          "hud": "app",
+          "cues": [{ "at": 1.2, "click": "[data-ferry=action]" }],
+          "proof": { "home.earned.0": "asset://forma/star-lantern@1" }
+        },
+        {
+          "id": "proposal",
+          "title": "预览并采纳窗灯规则",
+          "seconds": 5,
+          "poster": 3.2,
+          "hud": "app",
+          "cues": [
+            { "at": 0.2, "click": "#home-build" },
+            { "at": 1.7, "click": "#home-preview" },
+            { "at": 3.7, "expect": "status", "value": "preview" },
+            { "at": 4, "click": "#home-adopt" }
+          ],
+          "proof": { "home.receipt.source": "本地离线提案器", "stage.widgets.window_hook.lit": false }
+        },
+        {
+          "id": "lantern",
+          "title": "天黑，窗边亮灯",
+          "seconds": 5,
+          "poster": 3.5,
+          "hud": "app",
+          "cues": [
+            { "at": 1.2, "click": "[data-time=night]" },
+            { "at": 1.8, "hud": "clean" }
+          ],
+          "proof": {
+            "facts.home_console_night": 1,
+            "environment.lampGlow": 1,
+            "stage.widgets.window_hook.lit": true,
+            "stage.widgets.window_hook.lightIntensity": { "gt": 0 }
+          }
+        },
+        {
+          "id": "home",
+          "title": "窗畔书房的夜晚",
+          "seconds": 4,
+          "poster": 2.4,
+          "hud": "clean",
+          "camera": {
+            "mode": "frame",
+            "keys": [
+              [0, [3.33, 1.35, 1.61, -0.08, 0.09, 1.06]],
+              [4, [3.1, 1.3, 1.67, 0.075, 0.153, 0.86]]
+            ]
+          },
+          "proof": { "stage.widgets.window_hook.lit": true }
+        }
+      ]
+    },
+    {
+      "id": "act-q4e",
+      "title": "开放式 AI 世界交互",
+      "status": "reserved",
+      "enabled": false,
+      "shots": []
+    }
+  ]
+}
