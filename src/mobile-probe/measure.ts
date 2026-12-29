@@ -97,6 +97,11 @@ export async function measure(
     hostViewport: viewport(window),
     webgl: { available: null, extensions: null, contextLost: null, lostEvents: 0, restoredEvents: 0 },
   }
+  if (!window.crypto?.subtle)
+    return {
+      ...result,
+      error: '缺少 Web Crypto，场景资源无法校验。请使用受信任的 HTTPS 或 localhost。',
+    }
   const frame = document.createElement('iframe')
   frame.title = scenes[scene]
   frame.src = './habitat.html?diagnostics#' + scene

@@ -9,6 +9,7 @@ import { networkInterfaces } from 'node:os'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { servePages } from './pages-static.mjs'
+import { probeTls, showTestRoot } from './mobile-probe-tls.mjs'
 
 const [option, address, ...extra] = process.argv.slice(2)
 if (
@@ -40,7 +41,15 @@ async function lan() {
   // and accept only clients on its actual local IPv4 subnet.
   const subnet = new BlockList()
   subnet.addSubnet(nic.address, Number(nic.cidr.split('/')[1]))
-  const site = await servePages({ host: nic.address, prefix: '/', allow: (ip) => subnet.check(ip) })
+  const { tls, root } = probeTls(nic.address, process.env.FORMA_PROBE_CERT, process.env.FORMA_PROBE_KEY)
+  if (root) showTestRoot(root)
+  const site = await servePages({
+    host: nic.address,
+    prefix: '/',
+    allow: (ip) => subnet.check(ip),
+    tls,
+  })
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(0))
   const url = site.url + 'mobile-probe.html'
   console.log('在同一可信 Wi-Fi 上用 iOS Safari 或 Android Chrome 打开，按 Ctrl+C 停止服务。\n' + url)
   try {

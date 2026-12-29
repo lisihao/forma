@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { createServer as createSecureServer } from 'node:https'
 import { readFile, realpath } from 'node:fs/promises'
 import { extname, resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,11 +25,11 @@ const mime = {
 }
 
 /** No dev middleware, routing fallback, API, COOP/COEP or root aliases. */
-export async function servePages({ host = '127.0.0.1', prefix = '/forma/', allow } = {}) {
+export async function servePages({ host = '127.0.0.1', prefix = '/forma/', allow, tls } = {}) {
   const root = await realpath(fileURLToPath(new URL('../dist/', import.meta.url)))
   const errors = [],
     requests = new Set()
-  const server = createServer(async (req, res) => {
+  const serve = async (req, res) => {
     try {
       if (allow && !allow(req.socket.remoteAddress)) return res.writeHead(403).end()
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
@@ -47,10 +48,11 @@ export async function servePages({ host = '127.0.0.1', prefix = '/forma/', allow
       errors.push(req.method + ' ' + req.url)
       res.writeHead(404).end('Not found')
     }
-  })
+  }
+  const server = tls ? createSecureServer(tls, serve) : createServer(serve)
   await new Promise((ok, fail) => server.once('error', fail).listen(0, host, ok))
   return {
-    url: 'http://' + host + ':' + server.address().port + prefix,
+    url: (tls ? 'https://' : 'http://') + host + ':' + server.address().port + prefix,
     errors,
     requests,
     close: () => new Promise((done) => server.close(done)),

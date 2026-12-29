@@ -28,6 +28,7 @@ function dimensions() {
 }
 dimensions()
 window.addEventListener('resize', dimensions)
+byId('connection').hidden = !!window.crypto?.subtle
 
 function render(current?: Scene) {
   const rows = byId('scenes')

@@ -259,6 +259,7 @@ code {
 }
 details {
   max-width: 68ch;
+  overflow-wrap: anywhere;
 }
 summary {
   padding-block: 12px;

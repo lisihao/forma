@@ -19,8 +19,7 @@ import { reviewImages, visionServer, mockKey, selectImage } from './pages-import
 import { actorPanel, waitForRig, checkRig, useVRM, localFileCheck } from './pages-actor-check.mjs'
 
 const deliver = process.argv.includes('--deliver') || process.env.FORMA_AB_DELIVER === '1'
-// At native resolution SwiftShader can skip the entire 224 ms VRM blink.
-// Keep both CSS viewports and every assertion; only reduce the CI drawing buffers.
+// Keep both CSS viewports and every assertion with smaller software drawing buffers.
 const software = process.env.FORMA_CI_SWIFTSHADER === '1'
 const scratch = resolve('test-results/habitat-ab/pages')
 // An interrupted browser run must not mix a new download with the

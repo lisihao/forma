@@ -23,6 +23,9 @@
         <div>
           <h1>手机自检</h1>
           <p>桌面 Chrome 触控模拟 ≠ 实体手机实测。请在被测设备上打开本页。</p>
+          <p id="connection" class="caution" role="alert" hidden>
+            此页面无法校验场景资源。请通过手机信任的 HTTPS 地址打开，电脑本机可用 localhost。
+          </p>
         </div>
         <button type="button" id="run" disabled>检测全部场景</button>
       </div>
@@ -65,11 +68,15 @@
       <details>
         <summary>如何在手机上测量</summary>
         <p>
-          电脑和手机连到同一可信 Wi-Fi。在项目根目录执行下方命令，扫码或输入终端给出的网址。完成后按
-          Ctrl+C 关闭服务。
+          电脑和手机连到同一可信 Wi-Fi。在项目根目录执行下方命令，按终端提示核对证书，扫码或输入 HTTPS
+          地址。出现证书警告请停止。完成后按 Ctrl+C 关闭服务。
         </p>
         <pre><code>npm run build
 node tools/mobile-probe-check.mjs --lan</code></pre>
+        <p>
+          普通局域网 HTTP 无法校验模型和光照。推荐用手机已信任的测试证书。临时证书只供获准的测试机使用，
+          详见项目里的 docs/habitat/q5-readiness.md。
+        </p>
         <p>
           用 iOS Safari 或 Android Chrome 打开。选择设备来源和「手动拖动」，在每个场景的空白处连续拖动约
           2 秒后松手。保持前台，不要旋转屏幕。自动缩放使用脚本滚轮事件，不能代替触控体验。

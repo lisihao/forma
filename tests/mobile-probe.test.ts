@@ -1,5 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { X509Certificate } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { get } from 'node:https'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   cadence,
   issues,
@@ -8,6 +13,53 @@ import {
   type Measurement,
   type Report,
 } from '../src/mobile-probe/receipt'
+
+test('probe serves the exact static entry over verified TLS, never the test keys or a dev API', async () => {
+  const { probeTls } = await import(new URL('../tools/mobile-probe-tls.mjs', import.meta.url).href)
+  const { servePages } = await import(new URL('../tools/pages-static.mjs', import.meta.url).href)
+  const host = '127.0.0.1'
+  const { tls, root } = probeTls(host)
+  const leaf = new X509Certificate(tls.cert)
+  assert.equal(leaf.checkIP(host), host)
+  assert.equal(leaf.ca, false)
+  assert.ok(leaf.verify(root.publicKey))
+  assert.ok(Date.parse(leaf.validTo) - Date.parse(leaf.validFrom) <= 86400000)
+  const dir = mkdtempSync(join(tmpdir(), 'forma-test-pair-'))
+  const cert = join(dir, 'cert.pem'),
+    key = join(dir, 'key.pem')
+  try {
+    writeFileSync(cert, tls.cert)
+    writeFileSync(key, tls.key, { mode: 0o600 })
+    assert.throws(() => probeTls(host, cert), /同时指定/)
+    assert.throws(() => probeTls('127.0.0.2', cert, key), /地址/)
+    assert.throws(() => probeTls(host, cert, 'dist/mobile-probe.html'), /dist/)
+    const pair = probeTls(host, cert, key)
+    assert.equal(pair.root, undefined)
+    const site = await servePages({ host, tls: pair.tls, prefix: '/' })
+    try {
+      assert.ok(site.url.startsWith('https://'))
+      const read = (file: string, ca?: string) =>
+        new Promise<{ code?: number; data: Buffer }>((done, fail) => {
+          get(site.url + file, { ca, rejectUnauthorized: true, agent: false }, (r) => {
+            const chunks: Buffer[] = []
+            r.on('data', (chunk) => chunks.push(chunk))
+            r.on('end', () => done({ code: r.statusCode, data: Buffer.concat(chunks) }))
+            r.on('error', fail)
+          }).on('error', fail)
+        })
+      await assert.rejects(read('mobile-probe.html'), /certificate|issuer|verify/i)
+      const page = await read('mobile-probe.html', root.toString())
+      assert.equal(page.code, 200)
+      assert.ok(page.data.equals(readFileSync('dist/mobile-probe.html')))
+      for (const path of ['site.key', 'root.key', 'Forma-Temporary.cer', 'api/forma/world/compile'])
+        assert.equal((await read(path, root.toString())).code, 404)
+    } finally {
+      await site.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test('probe computes nearest-rank FPS and interval percentiles separately and never invents a frame', () => {
   assert.deepEqual(cadence([4, 4]), { samples: 0, fps: null, intervalMs: null })
