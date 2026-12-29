@@ -10,6 +10,7 @@ function bindPlayer(table: THREE.Group) {
   const player = table.children.find((node) => node.userData.tonearm)
   if (!(player instanceof THREE.Mesh)) return
   player.name = 'phonograph'
+  player.userData.entityId = 'turntable_player'
   const { arm, led, pivot, center } = player.userData.tonearm
   const { position, normal, color } = player.geometry.attributes
   const anchor = new THREE.Vector3().fromArray(pivot)

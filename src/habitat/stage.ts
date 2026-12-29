@@ -994,9 +994,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const picked = widgets[layerIndex(index)].pick(ray)
     if (picked) return picked
     if (actor?.call('pick', (a) => a.pick?.(ray))) return 'host'
-    if (!kit || !room.shown.size) return
-    const tile = kit.items?.call('pick', (widget) => widget.pick?.(ray))
-    if (tile) return tile
+    if (!kit) return
+    if (room.shown.size) {
+      const tile = kit.items?.call('pick', (widget) => widget.pick?.(ray))
+      if (tile) return tile
+    } else if (!kit.table.phonograph.userData.entityId) return
+    // An explicitly bound player can be picked even on a desk without any ledger tiles.
     if (ray.intersectObject(kit.table.phonograph, false).length) return 'player'
   }
   function local(x: number, y: number, height: number, index: number) {

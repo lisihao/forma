@@ -145,6 +145,13 @@ const click = async (p, id) => {
   await p.click('#' + id)
   return state(p)
 }
+async function pickPlayer(p) {
+  const { x, y, visible } = await p.evaluate(() => window.__habitat.stage.coords.player)
+  const box = await p.locator('#scene').boundingBox()
+  assert.ok(visible && box)
+  await p.mouse.click(box.x + x, box.y + y)
+  return state(p)
+}
 async function select(p, text, id) {
   await p.fill('#world-query-search', text)
   const { query } = await state(p)
@@ -286,9 +293,16 @@ async function main() {
   assert.equal(seated.query.results[0].state.occupied, true)
   await shot(p, 'seated')
   assert.equal((await click(p, 'wq-stand')).query.results[0].state.occupied, false)
+  const distant = await click(p, 'world-query-close')
+  const picked = await pickPlayer(p)
+  assert.equal(picked.query.selected, 'turntable_player')
+  assert.equal(picked.revision, distant.revision)
+  assert.ok(await p.isDisabled('#wq-toggle_turntable'))
   await select(p, '唱片机', 'turntable_player')
-  await click(p, 'wq-approach')
-  const active = await click(p, 'wq-toggle_turntable')
+  const nearby = await click(p, 'wq-approach')
+  const active = await pickPlayer(p)
+  assert.equal(active.revision, nearby.revision + 1)
+  assert.equal(await p.getAttribute('#audio', 'aria-pressed'), 'false')
   assert.ok(active.query.results[0].state.playing)
   assert.notEqual(active.entities.player.arm, base.entities.player.arm)
   assert.notEqual(active.entities.player.led, base.entities.player.led)
