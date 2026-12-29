@@ -67,6 +67,7 @@ export function readSnapshot(raw: unknown) {
 }
 
 const radius = z.number().nonnegative().max(10000)
+export const relativeNear = z.strictObject({ id: entityId, radius })
 export const selector = z.strictObject({
   id: entityId.optional(),
   text: name.optional(),
@@ -74,9 +75,7 @@ export const selector = z.strictObject({
   tags: z.array(name).max(16).optional(),
   kind: entityId.optional(),
   capability: entityId.optional(),
-  near: z
-    .union([z.strictObject({ id: entityId, radius }), z.strictObject({ position: point, radius })])
-    .optional(),
+  near: z.union([relativeNear, z.strictObject({ position: point, radius })]).optional(),
   relation: relation
     .partial()
     .refine((r) => !!(r.kind || r.targetId))

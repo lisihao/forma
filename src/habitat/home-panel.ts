@@ -17,6 +17,7 @@ import {
 } from '../studio/controls'
 import type { WorldIR } from '../world-ir/ir'
 import { worldQueryPanel } from './world-query-panel'
+import { skillActivity } from '../world-skills'
 import { intentPanel } from './intent-panel'
 import { mountFerry } from './ferry'
 import { loadMemories, saveWorld, storeMemories } from './home-save'
@@ -496,7 +497,12 @@ export function homePanel(ctx: Context) {
       : owned
         ? '我们' + profile.sharedMemory + '把它挂到窗边吧。'
         : view.spec.character.greeting
-    values.replaceChildren(el('strong', view.spec.character.name), el('span', text))
+    const last = skillActivity(session)
+    const event = last.revision === session.revision && last.traces.at(-1)
+    if (event && event.trigger.type !== 'skill_invoke') {
+      const note = event.status === 'ok' ? '已执行事件规则' : '规则未执行。' + event.reason
+      values.replaceChildren(el('strong', '0 token'), el('span', note))
+    } else values.replaceChildren(el('strong', view.spec.character.name), el('span', text))
     const summary = byId('numbers')
     summary.replaceChildren(
       el('span', config.userAvatar.name + '的化身（第一人称）'),
@@ -549,6 +555,7 @@ export function homePanel(ctx: Context) {
           query: query.diagnostics(),
           intent: intent.diagnostics(),
           intentBill: intent.bill(),
+          skills: { items: scene.config.skills?.items ?? [], ...skillActivity(ctx.current()) },
           receipt: lastReceipt,
           proposal: draft?.phase,
         }

@@ -3,9 +3,10 @@ import type { AssetHub } from '../assets-hub/store'
 import { readHabitat, type HabitatView } from '../composer/habitat'
 import { previewHabitat } from '../composer/habitat-session'
 import type { StudioSession, Turn } from '../composer/studio'
-import { projectRoom, roomRegistry } from '../habitat/home-runtime'
+import { projectRoom, roomRegistry } from '../habitat/home-room'
 import type { WorldIR } from '../world-ir/ir'
 import { distance, executeAction, queryWorld, type Refusal, type WorldSnapshot } from '../world-query'
+import { adoptRoom } from '../world-skills/execution'
 import type { PlanningContext } from './context'
 import { assembleCandidate, type AssetCandidate } from './inventory'
 import { PlannerMeter, type PlannerTelemetry } from './telemetry'
@@ -57,6 +58,7 @@ export async function prepareExecution(
   source: WorldIR,
   signal: AbortSignal,
   hub?: AssetHub,
+  deferred = false,
 ) {
   const { steps } = parsePlan(input)
   const scope = new Set(context.slice.entities.map((e) => e.id))
@@ -101,6 +103,7 @@ export async function prepareExecution(
       })
     }
     if (step.op === 'assemble_asset') {
+      if (deferred) throw Error('请先装配物件，再保存事件规则')
       const candidate = context.slice.assets.find((m) => m.uri === step.asset)
       if (!candidate) throw Error('未提供或未核验的本地资产')
       if (world.entities.some((e) => e.instanceOf === step.asset))
@@ -132,6 +135,18 @@ export async function prepareExecution(
         return refused({ status: 'missing_capability', reason: '本次查询没有提供能力 ' + action })
       if (typeof params?.surfaceId === 'string' && !scope.has(params.surfaceId))
         throw Error('目标表面不在本次查询范围内')
+      // At authoring time validate the registered contract, never simulate a future
+      // event against today's reach or state. Only the reviewed grants are installed.
+      if (deferred) {
+        const def = registry.get(action)!
+        const parsed = def.params.safeParse(params ?? {})
+        if (!parsed.success)
+          return refused({ status: 'precondition_failed', reason: parsed.error.issues[0].message })
+        if (def.controls) affected.add(def.controls)
+        bound.push({ ...step, target })
+        if (edited) registry = projectRoom(view, registry, bindings)
+        continue
+      }
       const result = executeAction(registry, { target, action, params })
       if (result.status !== 'ok') {
         if (result.status !== 'unreachable') return refused(result)
@@ -200,13 +215,15 @@ export function commitExecution(session: StudioSession, turn: Turn, draft: Draft
     session.cancel(turn)
     throw Error('场景或能力已变化，请重新规划')
   }
+  const affected = new Set(draft.affected)
   if (!draft.edited) session.cancel(turn)
   else {
     const approval = previewHabitat(session, turn, draft.spec)
     try {
       const projected = roomRegistry(readHabitat(session.shown)).snapshot()
       if (!same(projected, draft.after)) throw Error('预览回读与计划不符，未采纳')
-      session.adopt(approval)
+      const traces = adoptRoom(session, approval)
+      for (const trace of traces) for (const id of trace.changed) affected.add(id)
     } catch (error) {
       if (session.approval === approval) session.cancel()
       throw error
@@ -214,8 +231,8 @@ export function commitExecution(session: StudioSession, turn: Turn, draft: Draft
   }
   const current = roomRegistry(readHabitat(session.current)).snapshot()
   return {
-    readback: readback(current, draft.affected),
+    readback: readback(current, affected),
     stance: current.actor.at,
-    inverse: draft.edited ? historyPatch(session, draft.affected, 'undo') : undefined,
+    inverse: draft.edited ? historyPatch(session, [...affected], 'undo') : undefined,
   }
 }

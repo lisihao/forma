@@ -2,6 +2,8 @@ import type { AssetHub } from '../assets-hub/store'
 import { readHabitat } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
 import { publicHomeCharacter, roomRegistry } from '../habitat/home-runtime'
+import { eventRequest } from '../world-skills/language'
+import { addSkill } from '../world-skills/library'
 import type { WorldIR } from '../world-ir/ir'
 import { liveWorldIR } from '../world-ir/source'
 import { buildContext, jsonBytes } from './context'
@@ -46,6 +48,9 @@ export async function planIntent(
       throw Error('请在 500 字以内说明需要操作的物件和动作')
     const current = readHabitat(session.current)
     const registry = roomRegistry(current)
+    const event = eventRequest(request, registry)
+    if (event) request = event.request
+    if (!request.trim()) throw Error('请补充触发时要执行的动作')
     const reference = liveWorldIR(source, current.spec, current.spec.meta.skin)
     reference.world.character = publicHomeCharacter(reference.world.character)
     meter.measure(0, jsonBytes(reference))
@@ -77,12 +82,25 @@ export async function planIntent(
       mode.source === 'offline_rule'
         ? offlinePlan(context, registry)
         : await modelPlan(mode, request, context.slice, turn.signal, meter)
-    const draft = await prepareExecution(plan, context, current, reference, turn.signal, options.hub)
+    const draft = await prepareExecution(
+      plan,
+      context,
+      current,
+      reference,
+      turn.signal,
+      options.hub,
+      !!event,
+    )
+    if (event) {
+      addSkill(draft.spec, turn.revision, { steps: draft.steps }, { trigger: event.trigger })
+      draft.edited = true
+    }
     if (!session.awaiting(turn)) throw Error('请求已过期')
     const telemetry = meter.finish()
     return {
       status: 'ok' as const,
       plan: structuredClone(plan),
+      trigger: structuredClone(event?.trigger),
       steps: structuredClone(draft.steps),
       telemetry,
       before: readback(draft.before, draft.affected),

@@ -1,5 +1,6 @@
 /* Hallmark · component: room intent preview · genre: modern-minimal · theme: Forma · v2.0.0 */
 /* Critique: show each change beside the real instance and keep confirmation in reach on phones. */
+@import './skills-panel.css';
 #room[data-planning] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(360px, 29%, 420px);
@@ -39,6 +40,7 @@
   padding: 20px 24px max(16px, env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding-block: 8px;
   overflow-wrap: anywhere;
   min-height: 0;
   min-width: 0;
