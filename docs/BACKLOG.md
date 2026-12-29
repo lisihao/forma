@@ -112,7 +112,7 @@
 
 ---
 
-### 🟢 Q4E（下一核心阶段 · 插入 `Q4C-2B` 与 `Q5` 之间，2B 合入 `main` 后自动开工 `Q4E-1`）· 开放式 AI 世界交互（S0 / S1 / S2 / S3 / S5 / S8）
+### 🟢 Q4E（核心阶段 · `Q4E-1` / `Q4E-2` 已合入 · `Q4E-3` 并行中）· 开放式 AI 世界交互（S0 / S1 / S2 / S3 / S5 / S8）
 
 > **核心目标**：自然语言输入 → 模型拆为对现有世界的局部查询 → 在场且有能力即执行；缺物件先查个人/公共资产库（含 SimReady）复用装配，再按需 AI 造物；在场但缺能力则先组合现有组件/行为/插件，仍缺走受验证创作或如实说明。用户、伴侣、物件彼此都能交互，解决 AI 开放性与时延、Token 成本、执行不确定性的矛盾。**严禁按演示词逐句写分支。**
 >
@@ -122,10 +122,12 @@
   - 源分支 `31f9288` [CI #52442048034](https://github.com/lisihao/forma/actions/runs/52442048034) 全绿（`npm test` **1,013/1,013，0 failed，0 skipped**，14 插件、2 Sculta、46/46 Rust）；交付 `src/world-query/` 查询内核、`host.affordances` S0 动态能力注册、`entity-sync.ts` 与「实体与查询」抽屉；
   - 10 件可寻址书房实体（含窗边矮柜与动态 `window_keepsake`），单杯查询切片 **`338 B`** vs 完整公开 World IR **`1,590 B`**，茶杯移动后原位置 0 / 新位置 1 且 UUID 不变，支持无复制动态挂载 `lamp_remote` 遥控桌灯，场景绘制调用 `131 → 131`，`12/12` 外观×风格确定性通过，5 个静止窗口 0 rAF / 0 GL 绘制，10/10 WebGL 句柄回基线，2 次断网回放 0 HTTP / 0 Token / 0 报错；
   - 已核对新胡桃木休闲椅坐姿锚点（`reading_chair` `[0.82, 0.685, 1.45]` / `seated` 眼位 `1.36 m`，座垫顶面 `0.475 m`）；诚实边界：移动用预设站位、坐姿为第一人称机位、唱机仅联动唱臂与指示灯。
-- **② 🔥 Q4E-2 · 局部意图规划与执行（并行进行中 · `feat/q4e2-scoped-intent-planner-executor`）**：
-  - 突破现有 `home-runtime.ts` 仅允许 `window_hook + hang + 夜灯` 及 `world-compiler.ts` 追问携带整份蓝图的局限：模型只看相关局部事实切片与能力描述符，输出紧凑查询 / 目标 / 增量计划；
-  - 运行时绑定现场实例、校验前置条件、原子执行并回读真实状态；明确区分「歧义」「不可达」「未找到（先查库复用装配，再按需造物）」「缺能力（先组合能力，再受验证创作或如实说明）」，避免重复造出已有物件。
-- **③ Q4E-3 · 重复行为编译为持久化技能与事件规则（依赖 Q4E-2）**：
+- **② ✅ Q4E-2 · 局部意图规划与执行（已合入 `main` `baed51c` · [实测报告](habitat/world-planner.md)）**：
+  - 源分支 `44eb146` [CI #52454978608](https://github.com/lisihao/forma/actions/runs/52454978608) 通过（`npm test` **1,059/1,059，0 failed，0 skipped**，14/14 插件、46/46 Rust）；交付 `src/world-planner/`、`src/habitat/intent-panel.*` 与「房间指令」抽屉；
+  - 局部切片 **`342–583 B`** vs 完整公开 World IR **`1,438–1,589 B`**；原杯 `desk_cup` 移至 `window_shelf` 后重查命中同一实例（UUID 不变，场内始终 1 例）；命中本机 SimReady 缓存真实装入 828 B 合成 GLB 夹具（12 三角形）并撤销恢复基线；原杯动态挂载 `lamp_remote` 遥控关灯，两次撤销/重做完整恢复；
+  - 明确区分四类拒绝分支（`ambiguous` / `unreachable` 3.06 m vs 1.60 m / `not_found` / `missing_capability`）；`12/12` 外观×风格一致性通过；合入 `Q5-Hardening` 后实测 `world-planner-check.mjs` 通过（瘦身后 `Intent-Planner` **`14,910,249 B`**、`Intent-Planner-Remix` **`14,909,845 B`**，3 个静止窗口均 0 rAF / 0 GL 绘制 / 0 新帧，10/10 WebGL 句柄回基线，两次 `file://` 断网 0 HTTP / 0 Token / 0 报错）及 `mobile-probe-check.mjs` 窄屏 4 场景 `0/21`、`0/23`、`0/19`、`0/30`；
+  - 本机 OpenAI-compat 回环两次 POST 按 `replay` 单独计量（真实 LLM 0 次、0 付费 Token）；诚实边界：仅覆盖共建家、窄屏为触控模拟、创作缺口仅给建议未自动造物、真实在线模型质量未实测。
+- **③ 🔥 Q4E-3 · 重复行为编译为持久化技能与事件规则（并行进行中 · `feat/q4e3-compiled-skills-event-rules`）**：
   - 把重复/已采纳行为编译为持久化、可撤销、可复用的技能与事件规则；触发时重新查询现场（物件移动后仍能找到）；日常动作与已编译规则保持 **0 Token / 0 HTTP** 离线运行，并覆盖反例不误执行。
 - **④ Q4E-4 · AI 伴侣统一自主生活闭环（依赖 Q4E-3）**：
   - AI 伴侣走同一套查询与动作接口在房内自主生活，支持干净打断、用户接管与恢复，静止窗口保持 0 rAF / 0 GL 绘制。
@@ -137,8 +139,8 @@
 - **`✅ Q5-Film`（已合入 `main` `3a5afd9` · [录制文档](habitat/launch-film.md)）**：[CI #52430330409](https://github.com/lisihao/forma/actions/runs/52430330409) 通过（`npm test` **1,011/1,011，0 failed，0 skipped**）；4 幕 20 镜头真实 Chrome 虚拟时间逐帧采集 5,760 帧（含胡桃木椅实拍↔线框横滑轨），成片 `90.000 s` / `1920×1080` / `60 fps` H.264（`202.10 MiB`，缺失采样点 0），预留 `act-q4e` 插槽（当前禁用）；诚实边界：实际采集速率 `17.78 fps`、连续相同截图 854、夜航 2 倍速、无配音/无 BGM、无真实模型调用，仅覆盖 Acts 1–4。
 - **`✅ Q5-Prep`（已合入 `main` `adfb013` · 源 `b6cd7b5` CI `#52439349918` 两项作业通过）**：`npm test` **1,006/1,006，0 failed，0 skipped**；交付 `/mobile-probe.html` + `--lan` HTTPS/二维码真机探针（[q5-readiness.md](habitat/q5-readiness.md)）、零改内核三任务陌生作者上手包（[stranger-author-kit.md](stranger-author-kit.md) · [q5-field-trials.md](q5-field-trials.md) · `tools/author-kit.mjs`）、`tools/bundle-report.mjs` 0 字节差额拆解（`18,576,623 B` 中 `pilot.glb` + VRM + 转台图集无损 gzip 试压可减 **`3,045,128 B` / `16.39%`**），及 3 项 `npm audit` 高危告警只读定位（生产依赖链 `linkedom@0.18.15 → htmlparser2@10.1.0 → domutils@3.2.2`，未改锁文件）；诚实边界：实体 iOS/Android 与陌生作者真人试做均待开展，窄屏 4 场景仍存在 `< 44 CSS px` 控件（`12/19`、`11/23`、`5/19`、`11/30`）。
 - **`✅ Q5-Hardening`（已合入 `main` `577fe10` · 源 `4f75d22` CI `#52447296573` 2/2 通过）**：`npm test` **1,030/1,030，0 failed，0 skipped**；离线包无损选择性 gzip 瘦身 `18,585,155 B → 14,869,478 B`（**`-3,715,677 B` / `-19.99%`**，`0 B` 核算差额，26/44 资源 gzip 压缩，向后兼容旧包，5 个断网 `file://` 上下文 0 HTTP / 0 Token / 0 报错）；修复 4 场景 390×844 窄屏 `< 44 CSS px` 触控热区（源分支 `0/19`、`0/23`、`0/19`、`0/30`；合入 `Q4E-1` 后补齐 `world-query-panel.css` `min-width: 44px`，实测复核 `0/20`、`0/23`、`0/19`、`0/30` 且无遮挡，`author-kit.mjs verify all` 离线 0 HTTP 通过）；诚实边界：尚未经过实体 iOS/Android 真机验证。
-- **`🔥 Q5-Sec`（并行进行中 · `feat/q5-remediate-domutils-advisories`）**：消除 3 项 `npm audit` 高危依赖告警（`linkedom@0.18.15 → htmlparser2@10.1.0 → domutils@3.2.2`），将 `src/spatial/furniture-page.ts` 迁移至维护中且宽松许可的 `htmlparser2@12` + `css-select@7` + `domutils@4.1.2` 并移除测试对 `linkedom` 的依赖、刷新 `public/NOTICES.txt`，与 `Q4E-2`（`7429edb2`）严格文件隔离并行。
-- **并行与衔接原则**：`Q4E-2`（`7429edb2`）与 `Q5-Sec` 并行进行中；保留全部原 Q5 验收目标，**最终发布会演示验证 `Q4E` 真实开放玩法**。
+- **`🔥 Q5-Sec`（并行进行中 · `feat/q5-remediate-domutils-advisories`）**：消除 3 项 `npm audit` 高危依赖告警（`linkedom@0.18.15 → htmlparser2@10.1.0 → domutils@3.2.2`），将 `src/spatial/furniture-page.ts` 迁移至维护中且宽松许可的 `htmlparser2@12` + `css-select@7` + `domutils@4.1.2` 并移除测试对 `linkedom` 的依赖、刷新 `public/NOTICES.txt`，与 `Q4E-3` 严格文件隔离并行。
+- **并行与衔接原则**：`Q4E-3` 与 `Q5-Sec`（`564e268f`）并行进行中；保留全部原 Q5 验收目标，**最终发布会演示验证 `Q4E` 真实开放玩法**。
 - **提前首轮陌生作者验证**：保留并提前验证「陌生作者用公开接口替换一个物件/玩法，另一人可玩可改」（不只测捏脸），严格区分真实 AI、脚本与离线回放；
 - 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**）+ AI 自动挑出片机位 + 实拍↔线框滑块制作 1080p60 发布会成片，并补齐实体 iOS Safari / Android Chrome 真机核验；
 - **4DGS 5 天隔离预研收官裁定（不自动续期、主线独立推进）**：已知拓扑驱动 + 官方 5 流 ZSTD SPZ v4（Spark 2.5 原生 WASM 解码）+ `F4R1` 裁定 **GO**（主仓既有 `inspectSpz` 仍仅接受 gzip v1–3）；桌面离线运行/画质与确定性代理道具交互裁定 **CONDITIONAL GO**（近景仍有彩噪/白边，手机真机/独立 GPU 计时/随机背景去白边与 `deepmint` 级照片画质未证）；单图未知拓扑真人重建裁定 **UNPROVEN / NO-GO**。当前不用这版高斯人物作 Q5 首发主角，Q4C-2 / Q5 保持独立推进。
