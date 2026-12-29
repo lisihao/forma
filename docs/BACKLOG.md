@@ -138,14 +138,13 @@
 
 ---
 
-### 🔥 P0 并行线 · 数字人子系统（D1：`feat/d1-digital-human-morph-wardrobe`）
-- **目标与首件可玩里程碑**：直接基于已合入 `Anime Pilot`（`plugins/actor-anime-code/`）交付真正可上手的捏人换装首版（不改主线默认角色，不等待高级新模型）：
-  - **真捏人塑形**：脸颊宽度、下颌轮廓、眼形（参数化 `Face` 矢量曲线保持清晰）、肩宽、腰身 5 项连续限幅几何调整（不改变臂长与 IK 握持锚点），保留瞳色/发色/挑染；正脸、3/4 侧、侧面、背面、全身实时对比与复原；
-  - **真换装版型**：至少两种真实可辨识几何版型衣物——长风衣 `long-coat` 与短外套 `cropped-jacket`（真实改变衣长/轮廓与部件，区别于 `look.ts` 原三套仅改 `uCoat` 颜色），外加 1 个独立可替换 3D 配饰；调色保持为独立维度；
-  - **试穿草稿与保存**：拖动仅改草稿，取消零历史回退，确认一次形成单条 `StudioSession` 撤销记录，支持撤销/重做与本机具名造型保存、重开恢复（首版落地 `aiCompanion`，并为 `userAvatar` 预留同一档案结构）；
-  - **S0 契约扩展与降级**：复用 `ActorExtension` / `ActorInstance` / `ActorCue` / `ActorGrip`，新增可选 `customize` 声明与 `previewAppearance` 草稿口，解耦 `companion-panel.ts`；在 VRM / 受限适配器上验证缺能力诚实降级、无无效滑杆且切回恢复完整造型与身份；4DGS 仅预留同接口可替换位，五天隔离预研保持收官不重启训练；
-  - **同档联验**：穿新造型完成握壶/倾倒/松手/中断、进《星灯渡口》与回家、已学技能不变、公开分享剥离私人衣橱、断网 `file://` 回退与静止 0 rAF / 0 GL 绘制。
-- **共享契约与防撞归属**：主线统筹 Neon（`f3753f42`）为唯一 `main` 集成与共享契约写入责任人；`D1` 在隔离 worktree 独占 `plugins/actor-anime-code/*`、`src/plugins/types.ts`（仅可选 Actor 扩展）、`src/composer/appearance.ts`（向后兼容扩展）、`src/habitat/companion-panel.ts`、`src/habitat/companion-looks.ts`、`src/habitat/stage.ts`（仅预览钩子），严格禁改 `Q4E-3`/`Q4E-4` 路径，完成后串行合入主线并同档联验。
+### ✅ P0 并行线 · 数字人子系统（D1 已合入 `main` `9f6bb14` · [试衣间与多角度实测报告](habitat/actor-customize.md)）
+- **交付与验收**：源分支 `feat/d1-digital-human-morph-wardrobe@eafdb28` [CI #52486047853](https://github.com/lisihao/forma/actions/runs/52486047853)（`verify` 24/24、`field` 11/11，`npm test` **1,090/1,090，0 failed，0 skipped**，Rust 46/46，本地 10/10 门禁全通）已解决 `.github/workflows/ci.yml` 单处冲突并 squash-merge 至 `main`（`9f6bb14`）；
+  - **5 项限幅连续真塑形**（`plugins/actor-anime-code/morph.ts` + `face.ts` 矢量曲线）：脸颊宽度 `2.334 mm / 6.01 px`、下颌轮廓 `2.680 mm / 7.15 px`、眼形 `7,366 px` 曲线变化、肩宽 `22.874 mm / 24.13 px`、腰身 `10.183 mm / 11.00 px`（不改臂长与 IK 锚点），保留瞳色/发色/挑染；
+  - **真实多版型衣物与配饰**（`wardrobe.ts`）：`long-coat`（衣摆 `0.3727 m`）vs `cropped-jacket`（衣摆 `1.0545 m`，上移 **`681.84 mm`**，同色轮廓变化 `21,155–21,156 px`；合入 `main` 实测 `21,157 px`），外加独立 3D 星芒发夹（107 顶 / 156 三角），区别于 `uCoat` 独立调色；
+  - **S0 契约、草稿与隐私**：复用 `ActorExtension` / `ActorInstance` / `ActorCue` / `ActorGrip`，新增可选 `customize` / `previewAppearance` / `capabilities`，解耦 `companion-panel.ts` 并提供 `companion-looks.ts` 本机具名造型库（`aiCompanion` 生效、`userAvatar` 预留同构）；草稿预览 0 历史 / 取消还原 / 一次确认单条撤销 / 撤销重做 / 本机重开恢复；内置 VRM 与损坏 GLB 均实测诚实降级（滑杆 `5 → 0 → 5`）并切回恢复；公开导出剥离私人造型，断网 0 HTTP / 0 Token / 0 报错；
+  - **同档联验与主线叠加回归**：穿短外套倒茶（握点 `< 0.001 mm`、持壶腕角峰值 `23.49°`、中断清空水流）与《星灯渡口》8/8 往返恢复造型及控制权；合入 `main`（叠加 `Q4E-3`）实测 `npm run check && npm run build`、49/49 针对性单测、`mobile-probe-check.mjs`（390×844 四场景 `0/21`、`0/23`、`0/19`、`0/30` 无遮挡）、`actor-customize-check.mjs`（试衣间 72 控件 0 小目标/0 遮挡、8 个静止窗口 0 rAF / 0 GL / 0 新帧、10/10 句柄回基线、`Public-Home` `16,122,995 B`、角色素材 `+0 B`、标准播放器较 `4383db3` `+26,436 B`）及 `world-skills-check.mjs`（两代离线 HTML `14,916,720 B` / `14,916,314 B`，5 静止窗口 0 rAF / 0 GL）全通过；
+  - **诚实边界**：倒茶同档补入茶具并调站位（原书房站位直加曾测得 14.02 mm 偏差）；袖口顶点距腕骨 `30.95 mm`，不保证所有连续姿态无穿插；无草稿时直接输入完整 6 位十六进制色号仍立即提交一次；移动端为 Chrome 触控模拟，未测实体手机或 4DGS（五天隔离预研保持收官不重启训练）。
 
 ---
 
@@ -154,7 +153,7 @@
 - **`✅ Q5-Prep`（已合入 `main` `adfb013` · 源 `b6cd7b5` CI `#52439349918` 两项作业通过）**：`npm test` **1,006/1,006，0 failed，0 skipped**；交付 `/mobile-probe.html` + `--lan` HTTPS/二维码真机探针（[q5-readiness.md](habitat/q5-readiness.md)）、零改内核三任务陌生作者上手包（[stranger-author-kit.md](stranger-author-kit.md) · [q5-field-trials.md](q5-field-trials.md) · `tools/author-kit.mjs`）、`tools/bundle-report.mjs` 0 字节差额拆解（`18,576,623 B` 中 `pilot.glb` + VRM + 转台图集无损 gzip 试压可减 **`3,045,128 B` / `16.39%`**），及 3 项 `npm audit` 高危告警只读定位（生产依赖链 `linkedom@0.18.15 → htmlparser2@10.1.0 → domutils@3.2.2`，未改锁文件）；诚实边界：实体 iOS/Android 与陌生作者真人试做均待开展，窄屏 4 场景仍存在 `< 44 CSS px` 控件（`12/19`、`11/23`、`5/19`、`11/30`）。
 - **`✅ Q5-Hardening`（已合入 `main` `577fe10` · 源 `4f75d22` CI `#52447296573` 2/2 通过）**：`npm test` **1,030/1,030，0 failed，0 skipped**；离线包无损选择性 gzip 瘦身 `18,585,155 B → 14,869,478 B`（**`-3,715,677 B` / `-19.99%`**，`0 B` 核算差额，26/44 资源 gzip 压缩，向后兼容旧包，5 个断网 `file://` 上下文 0 HTTP / 0 Token / 0 报错）；修复 4 场景 390×844 窄屏 `< 44 CSS px` 触控热区（源分支 `0/19`、`0/23`、`0/19`、`0/30`；合入 `Q4E-1` 后补齐 `world-query-panel.css` `min-width: 44px`，实测复核 `0/20`、`0/23`、`0/19`、`0/30` 且无遮挡，`author-kit.mjs verify all` 离线 0 HTTP 通过）；诚实边界：尚未经过实体 iOS/Android 真机验证。
 - **`✅ Q5-Sec`（已合入 `main` `19874bc` · 源 `0e99e51` CI `#52455656127` 两项作业全绿 · [审计与包体报告](habitat/q5-readiness.md#q5-sec-家具解析依赖与审计)）**：`npm audit --omit=dev` 与 `npm audit` 均降为 **`0` 漏洞（退出码 0）**；彻底移除 `linkedom`（含全仓第 7 处 `widget-focus-dial` 自测，测试改用仅开发环境 `happy-dom@21.0.4` 保留 207 处断言），生产运行时迁移至 `htmlparser2@^12.0.0` + `css-select@^7.0.0` + `domutils@^4.1.2`；`furniture-source-*.js` 从 `358.21 kB → 127.56 kB`（**`−64.39%`**，gzip `108.44 kB → 56.54 kB` / **`−47.86%`**）；刷新 `public/NOTICES.txt` 与 `tools/asset-notices.txt`；Node / Chrome / Web Worker 7 组提取一致，15,000 层嵌套与 40,000 同级链接限时通过无栈溢出；源分支 `npm test` **1,055/1,055（0 失败、0 跳过）** 及 Rust 46/46 通过；合入后本地 `npm ci` + 双审计 0 漏洞 + 构建 + 74/74 相关测试通过。
-- **并行与衔接原则**：当前 P0 双线并行——世界主线 `Q4E-4`（`feat/q4e4-companion-autonomous-living`）与数字人并行线 `D1`（`38b7551c` / `feat/d1-digital-human-morph-wardrobe`）文件严格隔离、分开验收、同档合流；Q5 前置四项已全部合入，最终衔接 `act-q4e` 发布会成片及真机/真人验收。
+- **并行与衔接原则**：`D1`（`9f6bb14`）与 `Q4E-3`（`57d34fa`）均已合入主线并完成叠加回归；当前等待 `Q4E-4`（`00bc303e` / `feat/q4e4-companion-autonomous-living`）收口合流并执行 D1 + Q4E-4 同档联验，随后衔接最终 Q5 `act-q4e` 发布会成片及实体真机/陌生作者真人验收。
 - **提前首轮陌生作者验证**：保留并提前验证「陌生作者用公开接口替换一个物件/玩法，另一人可玩可改」（不只测捏脸），严格区分真实 AI、脚本与离线回放；
 - 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**）+ AI 自动挑出片机位 + 实拍↔线框滑块制作 1080p60 发布会成片，并补齐实体 iOS Safari / Android Chrome 真机核验；
 - **4DGS 5 天隔离预研收官裁定（不自动续期、主线独立推进）**：已知拓扑驱动 + 官方 5 流 ZSTD SPZ v4（Spark 2.5 原生 WASM 解码）+ `F4R1` 裁定 **GO**（主仓既有 `inspectSpz` 仍仅接受 gzip v1–3）；桌面离线运行/画质与确定性代理道具交互裁定 **CONDITIONAL GO**（近景仍有彩噪/白边，手机真机/独立 GPU 计时/随机背景去白边与 `deepmint` 级照片画质未证）；单图未知拓扑真人重建裁定 **UNPROVEN / NO-GO**。当前不用这版高斯人物作 Q5 首发主角，Q4C-2 / Q5 保持独立推进。
