@@ -342,6 +342,7 @@ async function main() {
 
   const mobile = await open('recipient', file, true)
   await mobile.tap('#world-query-open')
+  await select(mobile, 'Tea\tcup', 'desk_cup')
   const saved = await select(mobile, '茶杯', 'desk_cup')
   assert.deepEqual(saved, savedCup)
   assert.ok(saved.capabilities.includes('lamp_remote'))

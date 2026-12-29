@@ -201,7 +201,9 @@ export function worldQueryPanel(ctx: Context, reframe: () => void) {
     if (filter.selectedIndex === -1) filter.value = ''
     const [scope, value] = filter.value.split('/')
     const query: QueryFilter = { limit: 32 }
-    if (search.value.trim()) query.text = search.value.trim()
+    // Pasted table cells can contain tabs, which are not valid inside a query name.
+    const text = search.value.replace(/[\s\p{Cc}]+/gu, ' ').trim()
+    if (text) query.text = text
     if (scope === 'reach') query.near = { position: world.actor.origin, radius: world.actor.reach }
     if (scope === 'on') query.relation = { kind: 'on', targetId: value }
     if (scope === 'can') query.capability = value
