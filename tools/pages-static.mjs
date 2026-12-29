@@ -24,13 +24,13 @@ const mime = {
 }
 
 /** No dev middleware, routing fallback, API, COOP/COEP or root aliases. */
-export async function servePages() {
+export async function servePages({ host = '127.0.0.1', prefix = '/forma/', allow } = {}) {
   const root = await realpath(fileURLToPath(new URL('../dist/', import.meta.url)))
-  const prefix = '/forma/'
   const errors = [],
     requests = new Set()
   const server = createServer(async (req, res) => {
     try {
+      if (allow && !allow(req.socket.remoteAddress)) return res.writeHead(403).end()
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
       if (!path.startsWith(prefix) || !['GET', 'HEAD'].includes(req.method)) throw Error('not static')
       const file = await realpath(resolve(root, path.slice(prefix.length) || 'index.html'))
@@ -48,9 +48,9 @@ export async function servePages() {
       res.writeHead(404).end('Not found')
     }
   })
-  await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok))
+  await new Promise((ok, fail) => server.once('error', fail).listen(0, host, ok))
   return {
-    url: 'http://127.0.0.1:' + server.address().port + prefix,
+    url: 'http://' + host + ':' + server.address().port + prefix,
     errors,
     requests,
     close: () => new Promise((done) => server.close(done)),

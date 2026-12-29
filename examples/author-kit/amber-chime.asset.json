@@ -1,0 +1,34 @@
+{
+  "version": "forma.asset.v1",
+  "entry": {
+    "uri": "asset://local/amber-chime@1",
+    "title": {
+      "zh": "琥珀风铃",
+      "en": "Amber Chime"
+    },
+    "description": {
+      "zh": "新月与细金属风管组成的窗边纪念物。",
+      "en": "A crescent and metal chimes made for the window."
+    },
+    "tags": ["moon", "chime", "brass", "light", "月亮", "风铃"],
+    "size": [0.35, 0.68, 0.09],
+    "type": "object",
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Author kit example, based on Forma Contributors",
+    "capabilities": {
+      "states": ["lampGlow"],
+      "actions": ["glow"],
+      "click": "none"
+    },
+    "widget": {
+      "type": "keepsake",
+      "config": {
+        "shape": "moon",
+        "metal": "#ad682e",
+        "glow": "#ffd18a",
+        "tubes": 5,
+        "anchor": "loop"
+      }
+    }
+  }
+}
