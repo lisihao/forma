@@ -112,7 +112,7 @@
 
 ---
 
-### 🟢 Q4E（P0 世界主线 · `Q4E-1` / `Q4E-2` / `Q4E-3` 已合入 · `Q4E-4` 运行中）· 开放式 AI 世界交互（S0 / S1 / S2 / S3 / S5 / S8）
+### ✅ Q4E（P0 世界主线已完成 · `Q4E-1` / `Q4E-2` / `Q4E-3` / `Q4E-4` 均已合入 `main`）· 开放式 AI 世界交互（S0 / S1 / S2 / S3 / S5 / S8）
 
 > **核心目标**：自然语言输入 → 模型拆为对现有世界的局部查询 → 在场且有能力即执行；缺物件先查个人/公共资产库（含 SimReady）复用装配，再按需 AI 造物；在场但缺能力则先组合现有组件/行为/插件，仍缺走受验证创作或如实说明。用户、伴侣、物件彼此都能交互，解决 AI 开放性与时延、Token 成本、执行不确定性的矛盾。**严禁按演示词逐句写分支。**
 >
@@ -131,9 +131,12 @@
   - 源分支 `14cbdfc` [CI #52465813683](https://github.com/lisihao/forma/actions/runs/52465813683) 2/2 通过（`npm test` **1,078/1,078，0 failed，0 skipped**，Rust 46/46）；交付 `src/world-skills/`、`src/habitat/skills-panel.*`、`src/habitat/home-room.ts` 及 `home_console.config.skills`（v1 紧凑 JSON 408 B，旧存档兼容）；
   - 实测：移杯至窗边矮柜后触发规则与手动技能均命中同一 `desk_cup`（UUID 不变、0 副本）；错误时段、重复时段、停用、删除、撤销、超距（5.31 m）与能力撤销等反例全部拒绝且房间与历史不变；`12/12` 外观×风格逻辑一致；两代离线 HTML（源分支 `14,920,074 B` / `14,919,668 B`；合入 `Q5-Sec` 后主线实测 **`14,899,273 B` / `14,898,867 B`**，差额 0 B）全程 0 HTTP / 0 模型调用 / 0 Token / 0 报错；5 个约 1.1 s 静止窗口 0 rAF / 0 GL 绘制 / 0 新帧，10/10 WebGL 句柄回基线；390×844 四场景 `0/21`、`0/23`、`0/19`、`0/30` 且无遮挡；
   - **诚实边界与时间守卫缺口单列**：已分别实现 `time_changed`（入夜触发）与 `entity_state_changed`（翻书触发）+ 实体 `guards`，但 `guards` 暂仅支持实体选择器、尚不支持房间时段守卫（`time === 'night'`），因此不把「入夜触发」等价于「夜间开书」；该缺口已显式拆出交由 `Q4E-4` 首项任务补齐验收。窄屏为触控模拟，未测实体手机或真实模型。
-- **④ 🔥 Q4E-4 · 夜间开书时间守卫与 AI 伴侣自主生活闭环（运行中 · `feat/q4e4-companion-autonomous-living`）**：
-  - 首项补齐 `src/world-skills/` 房间时段守卫以完成 Task A「以后晚上我翻开书，就用这只杯子把灯点亮」（含保存不即亮、白天/暮色开书不触发、入夜未开书不误触、手动关灯后换肤/移杯/离线重开保持关闭、夜间真开书用原杯执行一次等全部反例）；
-  - 并在 `#co-built-home` 落地双身份伴侣统一自主生活闭环（收书、听到请求停手释放并让出控制权、协助《星灯渡口》并交还、回家重读现场再决定续做或跳过、0 Token / 0 HTTP / 静止 0 rAF / 0 GL 绘制）。
+- **④ ✅ Q4E-4 · 夜间开书时间守卫与 AI 伴侣自主生活闭环（已合入 `main` `bc1af0f` · [图文操作与实测报告](habitat/companion-living.md)）**：
+  - 源分支 `ec35481` [CI #52488251139](https://github.com/lisihao/forma/actions/runs/52488251139)（`verify` 25/25、`field` 11/11，`npm test` **1,099/1,099，0 failed，0 skipped**，Rust 46/46，本地 11/11 门禁全通）已解决 `.github/workflows/ci.yml` 单处冲突并 squash-merge 至 `main`（`bc1af0f`）；
+  - **Task A 夜读规则补齐房间时段守卫**（`timeGuard: 'night'`、`executor: 'aiCompanion'`，`skills` v1 紧凑 353 B 兼容旧档）：保存不即亮；白天/暮色翻书、单独入夜、手动关灯后换影调/换装/移杯/离线重开均不误触发；夜间真翻书命中窗边原杯（UUID 不变、0 副本）；
+  - **双身份伴侣自主生活闭环**（`src/world-companion/index.ts`）：用户（`1.6 m`）与伴侣（`1.5 m`）独立站位与可达性；单次自主整理（收书/收杯）、点击或口令「等一下/先别收」暂停接管（清空占用保留待办）、渡口指路与交还、回家重查现场自适应续做或跳过，全链路撤销重做与公开隐私剥离；
+  - **主线 `D1 + Q4E-4` 合流实测**：`npm run check && npm run build`、62/62 针对性单测、`mobile-probe-check.mjs`（390×844 四场景 `0/22`、`0/23`、`0/19`、`0/30`，共 94 目标 0 过小/0 遮挡）、`world-companion-check.mjs`（合入 `D1` 后离线成品 `Companion-Living` **`14,924,636 B`**、`Companion-Remix` **`14,924,246 B`**；源分支 `14,907,357 B` / `14,906,967 B`，7 段连续 1.102–1.108 s 空闲均 0 rAF / 0 GL / 0 新帧，10/10 WebGL 句柄回基线，离线 0 HTTP / 0 Token / 0 报错，12/12 角色×风格逻辑一致）及 `actor-customize-check.mjs`（`Public-Home` **`16,131,017 B`**、`Public-Remix` **`16,130,617 B`**，试衣间 72 控件 0 小目标/0 遮挡，同色轮廓变化 `21,155 px`，短外套握点 `< 0.001 mm` / 持壶腕角峰值 `23.49°`，8 静止窗口 0 rAF / 0 GL）全部通过；
+  - **诚实边界**：离散站位与视线指向（未做连续寻路或物理抓书）；自主整理单次启动处理一件事；文字接管无语音识别；移动端为 Chrome 触控模拟（未测实体手机）；早期一次 SimReady 计数偏差未定位原因，后续复验与最终 CI 均通过。
 - **验收与度量铁律**：用可运行场景证明「已有物件不重造且移动后仍能找到、缺失才装配或建造、给已有物件绑定一个意外的新用途、已保存规则断网重开/撤销/反例不误执行」；保留临场未预设指令与外部作者零改内核新组合。严格分开记录 **真实模型 / 离线规则 / 回放**，如实报告调用数、输入/输出 Token、耗时与失败，不把模拟当实测。
 
 ---
@@ -145,6 +148,7 @@
   - **S0 契约、草稿与隐私**：复用 `ActorExtension` / `ActorInstance` / `ActorCue` / `ActorGrip`，新增可选 `customize` / `previewAppearance` / `capabilities`，解耦 `companion-panel.ts` 并提供 `companion-looks.ts` 本机具名造型库（`aiCompanion` 生效、`userAvatar` 预留同构）；草稿预览 0 历史 / 取消还原 / 一次确认单条撤销 / 撤销重做 / 本机重开恢复；内置 VRM 与损坏 GLB 均实测诚实降级（滑杆 `5 → 0 → 5`）并切回恢复；公开导出剥离私人造型，断网 0 HTTP / 0 Token / 0 报错；
   - **同档联验与主线叠加回归**：穿短外套倒茶（握点 `< 0.001 mm`、持壶腕角峰值 `23.49°`、中断清空水流）与《星灯渡口》8/8 往返恢复造型及控制权；合入 `main`（叠加 `Q4E-3`）实测 `npm run check && npm run build`、49/49 针对性单测、`mobile-probe-check.mjs`（390×844 四场景 `0/21`、`0/23`、`0/19`、`0/30` 无遮挡）、`actor-customize-check.mjs`（试衣间 72 控件 0 小目标/0 遮挡、8 个静止窗口 0 rAF / 0 GL / 0 新帧、10/10 句柄回基线、`Public-Home` `16,122,995 B`、角色素材 `+0 B`、标准播放器较 `4383db3` `+26,436 B`）及 `world-skills-check.mjs`（两代离线 HTML `14,916,720 B` / `14,916,314 B`，5 静止窗口 0 rAF / 0 GL）全通过；
   - **诚实边界**：倒茶同档补入茶具并调站位（原书房站位直加曾测得 14.02 mm 偏差）；袖口顶点距腕骨 `30.95 mm`，不保证所有连续姿态无穿插；无草稿时直接输入完整 6 位十六进制色号仍立即提交一次；移动端为 Chrome 触控模拟，未测实体手机或 4DGS（五天隔离预研保持收官不重启训练）。
+  - **阶段收口决策（2026-12-29）**：二次元首版能用好用即收口，外观美观升级留待以后专项开发；保持 S0 `ActorExtension.customize` / `previewAppearance` / `capabilities` / `adapterData` 可插拔架构，随时无缝融入未来新数字人方案。
 
 ---
 
@@ -153,7 +157,7 @@
 - **`✅ Q5-Prep`（已合入 `main` `adfb013` · 源 `b6cd7b5` CI `#52439349918` 两项作业通过）**：`npm test` **1,006/1,006，0 failed，0 skipped**；交付 `/mobile-probe.html` + `--lan` HTTPS/二维码真机探针（[q5-readiness.md](habitat/q5-readiness.md)）、零改内核三任务陌生作者上手包（[stranger-author-kit.md](stranger-author-kit.md) · [q5-field-trials.md](q5-field-trials.md) · `tools/author-kit.mjs`）、`tools/bundle-report.mjs` 0 字节差额拆解（`18,576,623 B` 中 `pilot.glb` + VRM + 转台图集无损 gzip 试压可减 **`3,045,128 B` / `16.39%`**），及 3 项 `npm audit` 高危告警只读定位（生产依赖链 `linkedom@0.18.15 → htmlparser2@10.1.0 → domutils@3.2.2`，未改锁文件）；诚实边界：实体 iOS/Android 与陌生作者真人试做均待开展，窄屏 4 场景仍存在 `< 44 CSS px` 控件（`12/19`、`11/23`、`5/19`、`11/30`）。
 - **`✅ Q5-Hardening`（已合入 `main` `577fe10` · 源 `4f75d22` CI `#52447296573` 2/2 通过）**：`npm test` **1,030/1,030，0 failed，0 skipped**；离线包无损选择性 gzip 瘦身 `18,585,155 B → 14,869,478 B`（**`-3,715,677 B` / `-19.99%`**，`0 B` 核算差额，26/44 资源 gzip 压缩，向后兼容旧包，5 个断网 `file://` 上下文 0 HTTP / 0 Token / 0 报错）；修复 4 场景 390×844 窄屏 `< 44 CSS px` 触控热区（源分支 `0/19`、`0/23`、`0/19`、`0/30`；合入 `Q4E-1` 后补齐 `world-query-panel.css` `min-width: 44px`，实测复核 `0/20`、`0/23`、`0/19`、`0/30` 且无遮挡，`author-kit.mjs verify all` 离线 0 HTTP 通过）；诚实边界：尚未经过实体 iOS/Android 真机验证。
 - **`✅ Q5-Sec`（已合入 `main` `19874bc` · 源 `0e99e51` CI `#52455656127` 两项作业全绿 · [审计与包体报告](habitat/q5-readiness.md#q5-sec-家具解析依赖与审计)）**：`npm audit --omit=dev` 与 `npm audit` 均降为 **`0` 漏洞（退出码 0）**；彻底移除 `linkedom`（含全仓第 7 处 `widget-focus-dial` 自测，测试改用仅开发环境 `happy-dom@21.0.4` 保留 207 处断言），生产运行时迁移至 `htmlparser2@^12.0.0` + `css-select@^7.0.0` + `domutils@^4.1.2`；`furniture-source-*.js` 从 `358.21 kB → 127.56 kB`（**`−64.39%`**，gzip `108.44 kB → 56.54 kB` / **`−47.86%`**）；刷新 `public/NOTICES.txt` 与 `tools/asset-notices.txt`；Node / Chrome / Web Worker 7 组提取一致，15,000 层嵌套与 40,000 同级链接限时通过无栈溢出；源分支 `npm test` **1,055/1,055（0 失败、0 跳过）** 及 Rust 46/46 通过；合入后本地 `npm ci` + 双审计 0 漏洞 + 构建 + 74/74 相关测试通过。
-- **并行与衔接原则**：`D1`（`9f6bb14`）与 `Q4E-3`（`57d34fa`）均已合入主线并完成叠加回归；当前等待 `Q4E-4`（`00bc303e` / `feat/q4e4-companion-autonomous-living`）收口合流并执行 D1 + Q4E-4 同档联验，随后衔接最终 Q5 `act-q4e` 发布会成片及实体真机/陌生作者真人验收。
+- **并行与衔接原则**：**全部 P0 目标（`Q4E-1..4` + `D1` + Q5 前置四项）均已合入 `main` 并完成叠加验证**；等待下一阶段立项决策（P1 能力存档与局部 Wasm 计算 / Q5 `act-q4e` 发布会成片及实体真机与陌生作者真人验收）。
 - **提前首轮陌生作者验证**：保留并提前验证「陌生作者用公开接口替换一个物件/玩法，另一人可玩可改」（不只测捏脸），严格区分真实 AI、脚本与离线回放；
 - 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**）+ AI 自动挑出片机位 + 实拍↔线框滑块制作 1080p60 发布会成片，并补齐实体 iOS Safari / Android Chrome 真机核验；
 - **4DGS 5 天隔离预研收官裁定（不自动续期、主线独立推进）**：已知拓扑驱动 + 官方 5 流 ZSTD SPZ v4（Spark 2.5 原生 WASM 解码）+ `F4R1` 裁定 **GO**（主仓既有 `inspectSpz` 仍仅接受 gzip v1–3）；桌面离线运行/画质与确定性代理道具交互裁定 **CONDITIONAL GO**（近景仍有彩噪/白边，手机真机/独立 GPU 计时/随机背景去白边与 `deepmint` 级照片画质未证）；单图未知拓扑真人重建裁定 **UNPROVEN / NO-GO**。当前不用这版高斯人物作 Q5 首发主角，Q4C-2 / Q5 保持独立推进。
