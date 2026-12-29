@@ -16,6 +16,7 @@ import {
   sheet,
 } from '../studio/controls'
 import type { WorldIR } from '../world-ir/ir'
+import { worldQueryPanel } from './world-query-panel'
 import { mountFerry } from './ferry'
 import { loadMemories, saveWorld, storeMemories } from './home-save'
 import {
@@ -128,6 +129,7 @@ export function homePanel(ctx: Context) {
     for (const b of camera.querySelectorAll('button'))
       b.setAttribute('aria-pressed', String(b.textContent === shot))
   }
+  const query = worldQueryPanel(ctx, () => look(shot))
   for (const name of shots) {
     const b = button(name, () => look(name))
     b.dataset.shot = name
@@ -393,6 +395,7 @@ export function homePanel(ctx: Context) {
   }
   function launch() {
     if (!scene || draft || visit.current.place !== 'home' || active?.status !== 'idle') return false
+    query.close(true)
     const cards = scene.config.cartridges
     if (cards.length === 1) void startGame(cards[0].id).catch(report)
     else
@@ -412,6 +415,7 @@ export function homePanel(ctx: Context) {
     const config = visible && homeConfig(view.spec)
     document.body.toggleAttribute('data-home', !!config)
     if (!config) {
+      query.render(undefined, false)
       if (active) {
         release()
         if (draft && draft.phase !== 'editing') active.cancel()
@@ -460,6 +464,7 @@ export function homePanel(ctx: Context) {
       b.disabled = !ready
     }
     play.disabled = !ready || visit.current.place !== 'home'
+    query.render(view, !play.disabled)
     play.replaceChildren(
       icon(Gamepad2),
       el('span', config.cartridges.length === 1 ? chosen.title : '选择卡带'),
@@ -503,6 +508,7 @@ export function homePanel(ctx: Context) {
   return {
     render,
     launch,
+    player: query.player,
     get composing() {
       return !!draft && active === ctx.current()
     },
@@ -521,12 +527,14 @@ export function homePanel(ctx: Context) {
           earned: profile.earned.map((i) => i.asset),
           shot,
           game: ferry?.diagnostics(),
+          query: query.diagnostics(),
           receipt: lastReceipt,
           proposal: draft?.phase,
         }
       )
     },
     dispose() {
+      query.dispose()
       release()
       if (draft && draft.phase !== 'editing') active?.cancel()
       settings = undefined

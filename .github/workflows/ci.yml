@@ -94,6 +94,9 @@ jobs:
       - name: Account for every byte of the downloaded home
         run: node tools/bundle-report.mjs test-results/co-built-home/CoBuilt-Home.html
 
+      - name: Query and edit the furnished home, then replay the downloaded file offline
+        run: node tools/world-query-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

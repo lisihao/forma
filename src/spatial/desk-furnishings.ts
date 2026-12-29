@@ -229,6 +229,7 @@ export function createWritingDesk(
     28,
   )
   cylinder(player, 0.018, 0.018, 0.003, modern ? 0xb6b3a9 : 0xb68a49, px - 0.025, 0.918, pz)
+  let controls: { arm: number; led: number; pivot: number[]; center: number[] } | undefined
   if (!modern) {
     // Folded brass horn: a continuously flared, hollow profile, facing the viewer.
     cylinder(player, 0.014, 0.019, 0.13, gold, px + 0.08, 0.984, pz - 0.075)
@@ -280,7 +281,16 @@ export function createWritingDesk(
     )
   } else {
     cylinder(player, 0.012, 0.012, 0.035, 0x9c9d97, px + 0.11, 0.922, pz - 0.075)
+    // Preserve the control vertex ranges through the one-mesh merge.
+    const count = () => player.reduce((sum, part) => sum + part.attributes.position.count, 0)
+    const arm = count()
     box(player, 0.012, 0.012, 0.18, 0xaaa9a1, px + 0.09, 0.94, pz + 0.005, new THREE.Euler(0, 0.24, 0))
+    controls = {
+      arm,
+      led: count(),
+      pivot: [px + 0.11, 0.94, pz - 0.075],
+      center: [px + 0.09, 0.94, pz + 0.005],
+    }
     cylinder(player, 0.012, 0.012, 0.005, 0xddd9ca, px + 0.12, 0.905, pz + 0.09)
   }
   const merge = (parts: THREE.BufferGeometry[]) => {
@@ -336,6 +346,7 @@ export function createWritingDesk(
   desk.name = 'desk'
   const fittings = new THREE.Mesh(merge(details), detailMaterial)
   const phonograph = new THREE.Mesh(merge(player), playerMaterial)
+  if (controls) phonograph.userData.tonearm = controls
   desk.receiveShadow = fittings.receiveShadow = phonograph.receiveShadow = true
   desk.castShadow = fittings.castShadow = phonograph.castShadow = true
   group.add(desk, fittings, phonograph)

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { homeEntityStateSchema } from '../../src/world-query/home-registry'
 import { assetUri } from '../../src/assets-hub/uri'
 import type { HabitatSpec } from '../../src/composer/habitat'
 
@@ -18,6 +19,7 @@ const capabilities = z.strictObject({
 const identity = z.strictObject({ id, capabilities })
 export const homeSchema = z
   .strictObject({
+    entities: homeEntityStateSchema.optional(),
     style: z.enum(['anime', 'cinema', 'glamour']),
     time: z.enum(['day', 'dusk', 'night']),
     anchors: z.strictObject({ home_console: point, window_hook: point, ferry_pickup: point }),

@@ -154,18 +154,17 @@ async function sampleSpeech(page, click, software) {
   })
 }
 
-export async function checkRig(page, mobile, rounds) {
+export async function checkRig(page, mobile, rounds, ci = false) {
   await waitForRig(page)
   const { guide, metrics, coords } = (await state(page)).stage
   const box = await page.locator('#scene').boundingBox()
   // Exercise actual 3D ray picking, not a direct call to the plugin.
   const x = box.x + coords.host.x,
     y = box.y + coords.host.y
-  const software = process.env.FORMA_CI_SWIFTSHADER === '1'
+  const software = ci || process.env.FORMA_CI_SWIFTSHADER === '1'
   const click = () => (mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
   const peak = await sampleSpeech(page, click, software)
   assert.ok(peak.blink > 0 && peak.mouth > 0 && peak.breath > 0, JSON.stringify(peak))
-  await ready(page)
   const end = (await state(page)).stage.guide
   assert.equal(end.blink, 0)
   assert.equal(end.mouth, 0)

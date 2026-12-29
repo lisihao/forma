@@ -18,9 +18,10 @@ import { servePages } from './pages-static.mjs'
 import { reviewImages, visionServer, mockKey, selectImage } from './pages-import-check.mjs'
 import { actorPanel, waitForRig, checkRig, useVRM, localFileCheck } from './pages-actor-check.mjs'
 
+const ci = process.argv.includes('--ci')
 const deliver = process.argv.includes('--deliver') || process.env.FORMA_AB_DELIVER === '1'
 // Keep both CSS viewports and every assertion with smaller software drawing buffers.
-const software = process.env.FORMA_CI_SWIFTSHADER === '1'
+const software = process.env.FORMA_CI_SWIFTSHADER === '1' || ci
 const scratch = resolve('test-results/habitat-ab/pages')
 // An interrupted browser run must not mix a new download with the
 // previous verification receipt. Publish only after both offline replays.
@@ -97,7 +98,7 @@ async function run(device, offline, exercise) {
     acceptDownloads: true,
   })
   const p = await context.newPage()
-  p.setDefaultTimeout(software ? 60000 : 20000)
+  p.setDefaultTimeout(software ? 60_000 : 20_000)
   const errors = [],
     counts = { http: 0, model: 0, notFound: 0, consoleErrors: 0, scriptErrors: 0 }
   const network = /^https?:/
@@ -233,28 +234,45 @@ async function frontDoor(p, mobile) {
   return { entries, otherPages: pages.map((url) => new URL(url).pathname), idleRequests }
 }
 async function play(p) {
-  // Shader compilation can hold Playwright past the first short cue on a CPU
-  // renderer. Observe the actual transitions from navigation, in the page clock.
+  await p.goto(site.url)
+  // SwiftShader can block the first locator until after a short cue has
+  // finished. Observe the actual DOM publications from navigation onward.
   await p.addInitScript(() => {
-    if (location.hash !== '#tour') return
-    window.tourCues = []
+    const events = (window.tourEvents = [])
     new MutationObserver(() => {
-      const { cue, tour } = document.body.dataset
-      if (tour === 'playing' || tour === 'finished')
-        window.tourCues.push({ cue, ms: performance.now() })
+      const body = document.body
+      const { tour, cue } = body.dataset
+      if (!cue) return
+      const { width, height } = body.getBoundingClientRect()
+      events.push({
+        tour,
+        cue,
+        at: performance.now(),
+        visible: width > 0 && height > 0 && getComputedStyle(body).visibility === 'visible',
+      })
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-cue'] })
   })
-  await p.goto(site.url)
   await p.click('.more-links a[href$="#tour"]')
-  await p.waitForSelector('body[data-tour=finished]', { timeout: 130000 })
-  const cues = await p.evaluate(() => window.tourCues)
-  const expected = ['table', 'enter', 'proof', 'doors', 'mix', 'sprint', 'end']
-  assert.deepEqual(cues.map((c) => c.cue).filter((c) => expected.includes(c)), expected)
-  const elapsedMs = cues.at(-1).ms - cues[0].ms
-  assert.ok(elapsedMs >= 80000 && elapsedMs < 100000)
+  await p.waitForSelector('body[data-tour=playing]')
+  await p.waitForSelector('body[data-tour=finished], body[data-tour=interrupted]', { timeout: 130000 })
+  const events = await p.evaluate(() => window.tourEvents)
+  const required = ['table', 'enter', 'proof', 'doors', 'mix', 'sprint', 'end']
+  const cues = events.filter((event) => required.includes(event.cue))
+  assert.deepEqual(
+    cues.map((event) => event.cue),
+    required,
+    JSON.stringify(events),
+  )
+  assert.equal(events.at(-1).tour, 'finished')
+  for (const [i, event] of cues.entries()) {
+    assert.ok(event.visible, event.cue)
+    if (i) assert.ok(event.at - cues[i - 1].at < 35000, JSON.stringify(cues))
+  }
+  const elapsedMs = Math.round(cues.at(-1).at - cues[0].at)
+  assert.ok(elapsedMs >= 80000 && elapsedMs < 100000, JSON.stringify(cues))
   await p.click('#tour-exit')
   await p.waitForSelector('body[data-tour=idle]')
-  return { elapsedMs, complete: true }
+  return { elapsedMs, complete: true, cues }
 }
 async function save(p, path) {
   await p.waitForSelector('#estimate[data-bytes]', { state: 'attached' })
@@ -316,7 +334,7 @@ async function staticRun(p, mobile) {
   assert.equal((await state(p)).stage.skin, 'jiangnan-study')
   await useVRM(p)
   await capture(p, mobile ? 'phone-vrm' : 'vrm-actor')
-  const actor = await checkRig(p, mobile, 3)
+  const actor = await checkRig(p, mobile, 3, software)
   await actorPanel(p)
   const record = await state(p)
   assert.equal(record.facts.spent, 1280)
@@ -375,7 +393,7 @@ async function offlineRun(p, mobile) {
     return JSON.parse(e.textContent)['/plugins/actor-vrm/atelier.vrm']
   })
   assert.equal(sha(Buffer.from(local, 'base64')), report.demoSha256)
-  const actor = await checkRig(p, mobile, 2)
+  const actor = await checkRig(p, mobile, 2, software)
   await p.click('#shape-open')
   await p.click('[data-importer=screenshot]')
   const localImage = await selectImage(p, 'image/webp', '#152331', true)

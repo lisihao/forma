@@ -295,7 +295,16 @@ async function run(mode) {
     )
     assert.deepEqual(
       new Set(start.plugins.flatMap((p) => p.extensions.map((e) => e.port))),
-      new Set(['widgets', 'worlds', 'models', 'lenses', 'actors', 'importers', 'physics']),
+      new Set([
+        'widgets',
+        'worlds',
+        'models',
+        'lenses',
+        'actors',
+        'importers',
+        'physics',
+        'affordances',
+      ]),
     )
     if (mode === 'desktop-file') {
       await capture(p, 'night-atelier')
@@ -377,7 +386,13 @@ async function run(mode) {
       assert.equal(JSON.stringify(switched.archive), JSON.stringify(reference.archive))
       skins.push(switched.stage.skin)
     }
-    assert.deepEqual(skins, ['jiangnan-study', 'modern-studio', 'coastal-valley', 'night-atelier'])
+    assert.deepEqual(skins, [
+      'jiangnan-study',
+      'modern-studio',
+      'coastal-valley',
+      'co-built-home',
+      'night-atelier',
+    ])
     await p.click('#inspect')
     await p.click('#plugins')
     await ready(p)

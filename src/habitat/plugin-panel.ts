@@ -9,6 +9,7 @@ import { editWidget } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 
 const names: Record<Port, string> = {
+  affordances: '物件能力',
   worlds: '世界',
   physics: '物理引擎',
   widgets: '空间控件',

@@ -2,14 +2,23 @@ import { z } from 'zod'
 import { homeConfig, homeSchema, type HomeConfig } from '../../plugins/world-co-built-home/config'
 import { assetUri } from '../assets-hub/uri'
 import { assets, embeddedAsset, type AssetEntry, type AssetHub } from '../assets-hub/store'
-import { readHabitat, widgetConfig, type HabitatSpec } from '../composer/habitat'
-import { openHabitat, previewHabitat, saveHabitat } from '../composer/habitat-session'
+import { readHabitat, widgetConfig, type HabitatSpec, type HabitatView } from '../composer/habitat'
+import { editHabitat, openHabitat, previewHabitat, saveHabitat } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
 import { planWithModel } from '../plugins/plan'
 import { recompileWorld } from '../world-ir/compiler'
 import { parseWorldIR, type WorldIR } from '../world-ir/ir'
 import { liveWorldIR } from '../world-ir/source'
+import {
+  createHomeRegistry,
+  executeAction,
+  homeEntityState,
+  type ActionRequest,
+  type ActionResult,
+  type AffordanceRegistry,
+  type InversePatch,
+} from '../world-query'
 import { FERRY_GOAL, FERRY_ROUNDS } from './ferry-logic'
 
 export type Control = 'user' | 'companion-guided' | 'autonomous'
@@ -330,4 +339,59 @@ export function shareHome(session: StudioSession, skin: string, source?: WorldIR
   spec.character = publicHomeCharacter(spec.character)
   const ir = source && liveWorldIR(source, spec, skin)
   return saveHabitat(openHabitat(spec).session, skin, { worldIR: ir, stripBusiness: true })
+}
+
+/** The physical hook and its installed reward have different instance identities. */
+export function roomRegistry(view: HabitatView) {
+  const config = homeConfig(view.spec)
+  if (!config) throw Error('当前世界没有书房')
+  const item = view.spec.widgets?.find((w) => w.id === 'window_hook' && w.asset)
+  const keepsake = item?.asset
+    ? { title: item.title ?? '窗边纪念物', asset: item.asset, glowing: !!view.environment.lampGlow }
+    : undefined
+  return createHomeRegistry(config, keepsake, plugins.affordances.list())
+}
+
+function publishRoom(session: StudioSession, registry: AffordanceRegistry) {
+  const proposed = registry.snapshot()
+  const entities = homeEntityState(proposed, registry.revision)
+  editHabitat(session, (draft) => {
+    const widget = draft.widgets?.find((w) => w.id === 'home_console' && w.type === 'home-console')
+    if (!widget) throw Error('找不到书房配置')
+    widget.config = homeSchema.parse({ ...homeConfig(draft), entities })
+    // Reject effects the portable home codec cannot represent. Never acknowledge a lost S0 edit.
+    const projected = roomRegistry({ ...readHabitat(session.current), spec: draft }).snapshot()
+    if (JSON.stringify(projected) !== JSON.stringify(proposed)) throw Error('这次效果无法保存到书房')
+  })
+  return roomRegistry(readHabitat(session.current)).snapshot()
+}
+
+export function runHomeAction(session: StudioSession, request: ActionRequest): ActionResult {
+  if (session.status !== 'idle') return { status: 'precondition_failed', reason: '请先结束当前预览' }
+  const registry = roomRegistry(readHabitat(session.current))
+  const result = executeAction(registry, request)
+  if (result.status !== 'ok' || (!result.changed.length && !result.inverse.stance)) return result
+  const { entities } = publishRoom(session, registry)
+  return {
+    ...result,
+    entity: entities.find((e) => e.id === result.entity.id)!,
+    changed: entities.filter((e) => result.changed.some((changed) => e.id === changed.id)),
+  }
+}
+
+export function bindLampRemote(session: StudioSession, id: string) {
+  if (session.status !== 'idle') throw Error('请先结束当前预览')
+  const registry = roomRegistry(readHabitat(session.current))
+  registry.attachAffordance(id, 'lamp_remote')
+  return publishRoom(session, registry).entities.find((e) => e.id === id)!
+}
+
+/** Programmatic undo/redo for a published effect. The drawer uses the same Workspace history
+ * as the rest of the room so one undo also works across binding and declaration edits. */
+export function applyHomePatch(session: StudioSession, patch: InversePatch) {
+  if (session.status !== 'idle') throw Error('请先结束当前预览')
+  const registry = roomRegistry(readHabitat(session.current))
+  const inverse = registry.applyPatch(patch)
+  if (inverse.changes.length || inverse.stance) publishRoom(session, registry)
+  return inverse
 }
