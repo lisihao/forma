@@ -135,26 +135,54 @@ async function ready(p) {
   )
   await waitForHabitat(p)
 }
-async function read(p) {
-  const s = await p.evaluate(() => {
-    const { home, spec, revision, stage, bill, pluginErrors, status } = window.__habitat
-    const gl = document.querySelector('#scene').getContext('webgl2')
-    return {
-      home,
-      revision,
-      status,
-      bill,
-      pluginErrors,
-      glError: gl.getError(),
-      room: spec.widgets.find((w) => w.id === 'home_console').config.entities,
-      outfit: spec.character.appearance?.outfit,
-      cups: window.liveCups(),
-      props: stage.outdoor.entities,
-      practical: stage.outdoor.practical,
-      cue: stage.metrics.presence,
-      point: stage.guide.point,
+function sample({ phase, pauseGoal, inline }) {
+  const { home, spec, revision, stage, bill, pluginErrors, status } = window.__habitat
+  if (phase && home.routine.phase !== phase) {
+    if (home.routine.phase === 'finished')
+      throw Error('Already finished while waiting for ' + phase + ': ' + home.routine.reason)
+    return false
+  }
+  if (pauseGoal && home.routine.goal !== pauseGoal) throw Error('Unexpected active goal')
+  if (pauseGoal === 'close_book' && !(stage.guide.point > 0.1)) return false
+  const observation = {
+    home,
+    revision,
+    status,
+    bill,
+    pluginErrors,
+    room: spec.widgets.find((w) => w.id === 'home_console').config.entities,
+    outfit: spec.character.appearance?.outfit,
+    cups: window.liveCups(),
+    props: stage.outdoor.entities,
+    practical: stage.outdoor.practical,
+    cue: stage.metrics.presence,
+    point: stage.guide.point,
+  }
+  if (pauseGoal) {
+    const button = document.querySelector('#routine-control[data-command="pause"]:enabled')
+    if (!button?.checkVisibility()) throw Error('Pause is not available during the action')
+    const r = button.getBoundingClientRect()
+    if (!button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+      throw Error('Pause is obscured')
+    // SwiftShader can spend the whole action window flushing GL and waiting for
+    // two stable frames. Activate the visible pause control in this browser task,
+    // before a delayed click could start a different chore on the same button.
+    if (inline) button.click()
+  }
+  const gl = document.querySelector('#scene').getContext('webgl2')
+  return { ...observation, glError: gl.getError() }
+}
+async function read(p, phase, pauseGoal) {
+  const options = { phase, pauseGoal, inline: ci }
+  let s
+  if (phase) {
+    const handle = await p.waitForFunction(sample, options, { polling: 45 })
+    try {
+      s = await handle.jsonValue()
+    } finally {
+      await handle.dispose()
     }
-  })
+  } else s = await p.evaluate(sample, options)
   assert.equal(s.glError, 0)
   assert.deepEqual(s.pluginErrors, [])
   assert.deepEqual(s.bill, zero)
@@ -186,11 +214,16 @@ async function press(p, selector) {
   if (logs.get(p).mobile) await button.tap()
   else await button.click()
 }
-async function phase(p, phase) {
-  await p.waitForFunction((value) => window.__habitat.home.routine.phase === value, phase, {
-    polling: 60,
-  })
-  return read(p)
+async function pauseAction(p, goal) {
+  const acting = await read(p, 'acting', goal)
+  if (!ci) {
+    if (goal === 'close_book') {
+      await p.waitForTimeout(440)
+      await shot(p, 'book-gesture')
+    }
+    await press(p, '#routine-control[data-command="pause"]')
+  }
+  return acting
 }
 async function targets(p, name, root = 'body') {
   const checks = await p.locator(root).evaluate((parent) => {
@@ -291,7 +324,7 @@ function released(s, goal) {
 async function interrupt(p, text) {
   const before = await read(p)
   await press(p, '#routine-control')
-  const start = await phase(p, 'approaching')
+  const start = await read(p, 'approaching')
   assert.equal(start.home.control, 'autonomous')
   assert.equal(start.home.aiCompanion.target, 'desk_book')
   assert.equal(start.home.aiCompanion.goal, 'close_book')
@@ -302,21 +335,15 @@ async function interrupt(p, text) {
     await p.fill('#intent-prompt', text)
     await p.locator('#intent-prompt').press('Enter')
   } else {
-    await phase(p, 'acting')
-    await p.waitForFunction(() => window.__habitat.stage.guide.point > 0.1, null, { polling: 45 })
-    const hand = await read(p)
+    const hand = await pauseAction(p, 'close_book')
+    assert.ok(hand.point > 0.1)
     assert.equal(hand.cue.intent, 'point')
     assert.deepEqual(hand.cue.target, hand.props.book)
     assert.deepEqual(hand.home.routine.steps, ['approach'])
     assert.deepEqual(hand.home.userAvatar.stance, before.home.userAvatar.stance)
     report.checks.gesture = { cue: hand.cue, point: hand.point, routine: hand.home.routine }
-    if (!ci) {
-      await p.waitForTimeout(440)
-      await shot(p, 'book-gesture')
-    }
-    await press(p, '#routine-control')
   }
-  const paused = await phase(p, 'paused')
+  const paused = await read(p, 'paused')
   released(paused, 'close_book')
   assert.equal(paused.revision, before.revision)
   assert.deepEqual(paused.room, before.room)
@@ -386,12 +413,12 @@ async function living(p) {
   assert.match(returned.home.routine.reason, /位置变了/)
   await shot(p, 'live-return')
   await press(p, '#routine-control')
-  const next = await phase(p, 'acting')
+  const next = await read(p, 'acting')
   assert.ok(next.home.routine.observations > returned.home.routine.observations)
   assert.equal(next.home.aiCompanion.stance.at, 'shelf')
   assert.equal(next.home.userAvatar.stance.at, 'desk')
   assert.equal(next.revision, returned.revision)
-  await phase(p, 'finished')
+  await read(p, 'finished')
   const done = await settled(p)
   assert.equal(done.home.routine.outcome, 'completed')
   assert.deepEqual(done.home.routine.steps, ['approach', 'approach', 'close_book'])
@@ -418,15 +445,14 @@ async function living(p) {
   // With a closed book the same controller now chooses the cup. Interrupt
   // after the approach and verify that a provisional hold really is released.
   await press(p, '#routine-control')
-  const held = await phase(p, 'acting')
+  const held = await pauseAction(p, 'store_cup')
   assert.equal(held.home.aiCompanion.held, 'desk_cup')
-  await press(p, '#routine-control')
-  const free = await phase(p, 'paused')
+  const free = await read(p, 'paused')
   released(free, 'store_cup')
   assert.equal(free.revision, held.revision)
   const { after: stored } = await query(p, 'desk_cup', 'move_to_surface')
   await press(p, '#routine-control')
-  const skipped = await phase(p, 'finished')
+  const skipped = await read(p, 'finished')
   assert.equal(skipped.home.routine.outcome, 'skipped')
   assert.equal(skipped.revision, stored.revision)
   assert.deepEqual(skipped.room, stored.room)
@@ -658,9 +684,9 @@ async function recipient(file, expected) {
   await shot(p, 'mobile-trace')
   await press(p, '#intent-close')
   await press(p, '#routine-control')
-  await phase(p, 'approaching')
+  await read(p, 'approaching')
   await targets(p, 'activeTouch')
-  await phase(p, 'finished')
+  await read(p, 'finished')
   const done = await settled(p)
   assert.equal(done.home.routine.outcome, 'completed')
   assert.equal(done.room.open, false)
