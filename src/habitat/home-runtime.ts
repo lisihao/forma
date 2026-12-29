@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { homeConfig, homeSchema, type HomeConfig } from '../../plugins/world-co-built-home/config'
 import { assetUri } from '../assets-hub/uri'
 import { assets, embeddedAsset, type AssetEntry, type AssetHub } from '../assets-hub/store'
-import { readHabitat, widgetConfig, type HabitatSpec, type HabitatView } from '../composer/habitat'
+import { readHabitat, widgetConfig, type HabitatSpec } from '../composer/habitat'
 import { editHabitat, openHabitat, previewHabitat, saveHabitat } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
@@ -11,17 +11,17 @@ import { recompileWorld } from '../world-ir/compiler'
 import { parseWorldIR, type WorldIR } from '../world-ir/ir'
 import { liveWorldIR } from '../world-ir/source'
 import {
-  createHomeRegistry,
   executeAction,
-  homeEntityState,
   type ActionRequest,
   type ActionResult,
   type AffordanceRegistry,
-  type DeskAsset,
-  type HomeEntityState,
   type InversePatch,
 } from '../world-query'
+import { adoptRoom } from '../world-skills/execution'
+import { projectRoom, roomRegistry } from './home-room'
 import { FERRY_GOAL, FERRY_ROUNDS } from './ferry-logic'
+
+export { projectRoom, roomRegistry } from './home-room'
 
 export type Control = 'user' | 'companion-guided' | 'autonomous'
 export type Cartridge = HomeConfig['cartridges'][number]
@@ -169,7 +169,8 @@ export function changeHome(session: StudioSession, change: { style: HomeStyle } 
   console.config = homeSchema.parse({ ...config, ...change })
   const clockGroup = spec.widgets?.some((w) => w.id === 'window_hook') ? group : 'home/time'
   const approval = previewHabitat(session, session.begin(), spec)
-  session.adopt(approval, false, 'time' in change ? clockGroup : undefined)
+  if ('time' in change) adoptRoom(session, approval, clockGroup)
+  else session.adopt(approval)
 }
 
 export const nightLaw = {
@@ -297,7 +298,7 @@ export async function previewWindow(
     const reviewed = await recompileWorld(parseWorldIR(ir), spec, undefined, hub)
     if (!session.awaiting(turn)) throw Error('本次提案已过期')
     const approval = previewHabitat(session, turn, reviewed.spec)
-    return { approval, receipt, entry: reward, accept: () => session.adopt(approval, false, group) }
+    return { approval, receipt, entry: reward, accept: () => adoptRoom(session, approval, group) }
   } catch (error) {
     session.cancel(turn)
     throw error
@@ -334,52 +335,13 @@ export function retainHomeLook(previous: HabitatSpec, next: HabitatSpec): Habita
 }
 
 /** Rebuild the public archive without a personal appearance, actor selection or operation history.
- * Acquired inventory, bindings and model settings have never entered this world. */
+ * Private inventory and provider settings stay outside the public room. */
 export function shareHome(session: StudioSession, skin: string, source?: WorldIR) {
   if (session.status !== 'idle') throw Error('请先结束当前预览')
   const { spec } = readHabitat(session.current)
   spec.character = publicHomeCharacter(spec.character)
   const ir = source && liveWorldIR(source, spec, skin)
   return saveHabitat(openHabitat(spec).session, skin, { worldIR: ir, stripBusiness: true })
-}
-
-/** The physical hook and its installed reward have different instance identities. */
-export function roomRegistry(view: HabitatView) {
-  const config = homeConfig(view.spec)
-  if (!config) throw Error('当前世界没有书房')
-  const item = view.spec.widgets?.find((w) => w.id === 'window_hook' && w.asset)
-  const keepsake = item?.asset
-    ? { title: item.title ?? '窗边纪念物', asset: item.asset, glowing: !!view.environment.lampGlow }
-    : undefined
-  const items: DeskAsset[] = []
-  for (const w of view.spec.widgets ?? []) {
-    if (!w.asset || w.id === 'window_hook') continue
-    const { position } = widgetConfig(w, view.spec.widgets) as { position?: [number, number] }
-    if (position)
-      items.push({ id: w.id, asset: w.asset, title: w.title || w.id, offset: position, size: w.size })
-  }
-  return createHomeRegistry(config, keepsake, plugins.affordances.list(), items)
-}
-
-/** Encode into a detached Habitat draft. The caller owns the single Workspace commit. */
-export function projectRoom(
-  view: HabitatView,
-  registry: AffordanceRegistry,
-  bindings = homeConfig(view.spec)?.entities?.bindings,
-) {
-  const proposed = registry.snapshot()
-  const entities: HomeEntityState = homeEntityState(proposed, registry.revision, bindings)
-  const widget = view.spec.widgets?.find((w) => w.id === 'home_console' && w.type === 'home-console')
-  if (!widget) throw Error('找不到书房配置')
-  widget.config = homeSchema.parse({ ...homeConfig(view.spec), entities })
-  // Reject effects the portable home codec cannot represent. Never acknowledge a lost S0 edit.
-  const restored = roomRegistry(view)
-  const projected = restored.snapshot()
-  // Installed and dynamically bound capabilities are sets. Their installation order
-  // can differ after a round trip through the legacy remotes field.
-  for (const scene of [proposed, projected]) for (const e of scene.entities) e.capabilities.sort()
-  if (JSON.stringify(projected) !== JSON.stringify(proposed)) throw Error('这次效果无法保存到书房')
-  return restored
 }
 
 function publishRoom(session: StudioSession, registry: AffordanceRegistry) {
@@ -389,14 +351,32 @@ function publishRoom(session: StudioSession, registry: AffordanceRegistry) {
 
 export function runHomeAction(session: StudioSession, request: ActionRequest): ActionResult {
   if (session.status !== 'idle') return { status: 'precondition_failed', reason: '请先结束当前预览' }
-  const registry = roomRegistry(readHabitat(session.current))
+  const view = readHabitat(session.current)
+  const registry = roomRegistry(view)
+  const before = registry.snapshot()
   const result = executeAction(registry, request)
   if (result.status !== 'ok' || (!result.changed.length && !result.inverse.stance)) return result
-  const { entities } = publishRoom(session, registry)
+  projectRoom(view, registry)
+  const traces = adoptRoom(session, previewHabitat(session, session.begin(), view.spec))
+  const settled = roomRegistry(readHabitat(session.current))
+  const { entities, actor } = settled.snapshot()
+  if (traces.some((r) => r.status === 'ok')) {
+    // Programmatic inverse patches must restore downstream rule effects as well.
+    const { at, origin } = before.actor
+    result.inverse = {
+      revision: settled.revision,
+      changes: before.entities.flatMap(({ id, state, position, relations }, i) =>
+        JSON.stringify(before.entities[i]) === JSON.stringify(entities[i])
+          ? []
+          : [{ id, state, position, relations }],
+      ),
+      ...(at !== actor.at && { stance: { at, origin } }),
+    }
+  }
   return {
     ...result,
     entity: entities.find((e) => e.id === result.entity.id)!,
-    changed: entities.filter((e) => result.changed.some((changed) => e.id === changed.id)),
+    changed: entities.filter((e) => result.inverse.changes.some((changed) => e.id === changed.id)),
   }
 }
 

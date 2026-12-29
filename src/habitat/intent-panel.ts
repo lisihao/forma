@@ -9,6 +9,7 @@ import { PlannerMeter, type PlannerMode, type PlannerTelemetry } from '../world-
 import { roomRegistry, type ModelSettings } from './home-runtime'
 import type { HabitatStage } from './stage'
 import { frameEntity } from './world-query-panel'
+import { actionText, skillsPanel, triggerText } from './skills-panel'
 import { plugins } from '../plugins/catalog'
 
 type Context = {
@@ -33,6 +34,7 @@ type Outcome = {
 }
 type State =
   | { phase: 'idle' }
+  | { phase: 'skills' }
   | { phase: 'planning'; controller: AbortController }
   | { phase: 'preview'; result: IntentPreview }
   | { phase: 'failed'; result: Exclude<IntentResult, IntentPreview> }
@@ -89,7 +91,13 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
   const dismiss = button('', () => close(true), X)
   dismiss.id = 'intent-close'
   dismiss.setAttribute('aria-label', '关闭房间指令')
-  heading.append(el('h2', '房间指令'), dismiss)
+  const title = el('h2', '房间指令')
+  const manage = button('技能与规则', showLibrary)
+  manage.id = 'skills-open'
+  const back = button('返回指令', reset)
+  back.id = 'skills-back'
+  heading.append(title, manage, back, dismiss)
+  const library = skillsPanel(ctx, showLibrary)
   const prompt = el('textarea')
   prompt.id = 'intent-prompt'
   prompt.rows = 2
@@ -146,7 +154,7 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
   history.append(undo, redo)
   const input = el('div', undefined, 'intent-field')
   input.append(label, prompt)
-  panel.append(heading, input, mode, output, actions, meter, history)
+  panel.append(heading, input, mode, output, actions, meter, library.panel, history)
 
   let owner: StudioSession | undefined
   let state: State = { phase: 'idle' }
@@ -163,6 +171,14 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
     launcher.setAttribute('aria-expanded', 'true')
     draw()
     prompt.focus({ preventScroll: true })
+  }
+  function showLibrary() {
+    if (!owner || busy()) return
+    state = { phase: 'skills' }
+    revision = owner.revision
+    ctx.refresh()
+    panel.scrollTop = 0
+    back.focus({ preventScroll: true })
   }
   function discard() {
     if (state.phase === 'planning') state.controller.abort()
@@ -244,6 +260,10 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
     }
     const { steps, readback, stance, telemetry } = committed
     revision = owner.revision
+    if (review.trigger) {
+      state = { phase: 'idle' }
+      return showLibrary()
+    }
     state = { phase: 'applied', result: { steps, readback, stance, telemetry } }
     ctx.refresh()
     const changedLight = readback.find(
@@ -259,6 +279,7 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
     btn(direction).click()
     if (previous === owner.revision) return
     revision = owner.revision
+    if (state.phase === 'skills') return draw()
     const world = roomRegistry(readHabitat(owner.current)).snapshot()
     const changed = world.entities.filter((e) => {
       const prior = before.entities.find((item) => item.id === e.id)
@@ -287,6 +308,12 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
     const registry = roomRegistry(readHabitat(owner.current))
     const world = registry.snapshot()
     const label = (id: string) => world.entities.find((e) => e.id === id)?.labels.zh ?? id
+    const managing = state.phase === 'skills'
+    title.textContent = managing ? '技能与规则' : '房间指令'
+    manage.hidden = busy() || managing
+    back.hidden = !managing
+    for (const area of [input, mode, output, actions, meter]) area.hidden = managing
+    library.panel.hidden = !managing
     const reviewing = state.phase === 'preview'
     const waiting = state.phase === 'planning'
     prompt.readOnly = busy()
@@ -304,13 +331,22 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
     plan.textContent = waiting ? '正在规划…' : '预览计划'
     plan.disabled = waiting
     accept.hidden = !reviewing
+    accept.lastChild!.textContent =
+      state.phase === 'preview' && state.result.trigger ? '存为事件规则' : '采纳'
     cancel.hidden = !busy()
     panel.dataset.phase = state.phase
+    panel.querySelector('.skill-editor')?.remove()
     output.replaceChildren()
     meter.replaceChildren()
+    if (state.phase === 'skills') return library.draw(registry, label)
     if (state.phase === 'idle') {
       output.append(el('h3', '试着说'))
-      for (const text of ['看看桌上的杯子', '走近休闲椅，然后坐下', '让书本当桌灯遥控器']) {
+      for (const text of [
+        '看看桌上的杯子',
+        '走近休闲椅，然后坐下',
+        '让书本当桌灯遥控器',
+        '天黑时用茶杯把桌灯关掉',
+      ]) {
         output.append(
           button(text, () => {
             prompt.value = text
@@ -349,7 +385,17 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
         ),
       )
       if (state.phase === 'preview') {
-        const { before, readback } = state.result
+        const { before, readback, trigger } = state.result
+        if (trigger) {
+          output.querySelector('h3')!.textContent = triggerText(trigger, label) + '执行'
+          const installs = result.steps.some((s) => s.op === 'attach_capability')
+          output.append(
+            el(
+              'p',
+              installs ? '保存时先添加能力，触发时再执行动作。' : '保存后等待触发，房间暂时保持原样。',
+            ),
+          )
+        }
         for (const step of result.steps) {
           const row = el('div', undefined, 'intent-change')
           const prior = before.find((e) => e.id === step.target)
@@ -359,12 +405,11 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
           if (step.op === 'query') effect = '查看' + name + '，保留当前状态'
           if (step.op === 'assemble_asset') effect = '从' + sourceNames[step.source!] + '装入' + name
           if (step.op === 'attach_capability')
-            effect = name + '新增「' + registry.get(step.capability)!.title + '」'
+            effect = name + '新增「' + (registry.get(step.capability)?.title ?? step.capability) + '」'
           if (step.op === 'act') {
-            effect = name + '　' + registry.get(step.action)!.title
+            effect = actionText(name, step.action, step.params, registry, label)
             if (prior && on(prior) !== on(after))
               effect = name + '从' + label(on(prior)!) + '移到' + label(on(after)!)
-            if (step.action === 'approach') effect = '走近' + name
           }
           const code =
             step.op === 'assemble_asset'
@@ -388,8 +433,19 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
         output.append(line)
       }
       output.append(
-        el('p', (reviewing ? '预计站位　' : '当前站位　') + (places[result.stance] ?? result.stance)),
+        el(
+          'p',
+          (state.phase === 'preview' && !state.result.trigger ? '预计站位　' : '当前站位　') +
+            (places[result.stance] ?? result.stance),
+        ),
       )
+    }
+    if (
+      state.phase === 'applied' &&
+      state.result.steps.some((s) => s.op === 'act' || s.op === 'query') &&
+      !state.result.steps.some((s) => s.op === 'assemble_asset')
+    ) {
+      actions.after(library.editor(state.result.steps, registry))
     }
     const t = 'result' in state && state.result.telemetry
     if (t && (state.phase === 'undone' || state.phase === 'redone')) {
@@ -445,7 +501,7 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
       if ((!ready && !busy()) || !byId('inspector').hidden || room.hasAttribute('data-fitting'))
         return close(true)
       if (owner.revision !== revision) {
-        discard()
+        if (state.phase !== 'skills') discard()
         revision = owner.revision
       }
       draw()
@@ -460,6 +516,7 @@ export function intentPanel(ctx: Context, reframe: () => void, configure: Config
       return {
         phase: state.phase,
         steps,
+        ...(state.phase === 'preview' && { trigger: state.result.trigger }),
         telemetry,
         ...(state.phase === 'failed'
           ? {

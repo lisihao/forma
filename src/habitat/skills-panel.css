@@ -1,0 +1,116 @@
+/* Hallmark · component: saved room actions · genre: modern-minimal · theme: Forma · v2.0.0 */
+/* Critique: put the last live binding before the list, with room for a thumb beside each action. */
+#skills-panel,
+#skill-trace,
+.skill-list,
+.skill-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+#skills-panel {
+  gap: 16px;
+}
+#skills-open,
+#skills-back {
+  margin-left: auto;
+  background: var(--ground);
+}
+#skill-trace {
+  gap: 4px;
+  padding: 12px;
+  background: var(--positive);
+  color: var(--accent);
+  border-radius: var(--round);
+}
+#skill-trace:has(.skill-refused) {
+  background: var(--warn);
+  color: var(--error);
+}
+#skill-trace p,
+.skill-editor label,
+.skill-row p {
+  font-size: var(--small);
+}
+.skill-row {
+  gap: 8px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.skill-row:first-child {
+  padding-top: 0;
+}
+.skill-row:last-child {
+  border-bottom: none;
+}
+.skill-row h3 {
+  font-weight: 570;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.skill-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+/* These buttons include text. The host's icon-only width would clip the labels. */
+#skills-panel .skill-actions button {
+  width: auto;
+  padding-inline: 12px;
+  flex: none;
+}
+.skill-actions [data-skill-action='delete'] {
+  margin-left: auto;
+  color: var(--error);
+}
+.skill-actions :is([data-skill-action='run'], [data-skill-action='time']),
+.skill-editor button {
+  color: var(--accent);
+  background: var(--positive);
+}
+.skill-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.skill-editor label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+.skill-editor select {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: var(--round);
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--mid);
+}
+.skill-editor select:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  #skills-open:hover,
+  #skills-back:hover,
+  #skills-panel button:hover:not(:disabled),
+  .skill-editor button:hover {
+    background: var(--hover);
+  }
+  .skill-editor select:hover {
+    border-color: var(--stroke);
+  }
+}
+#skills-panel button:active:not(:disabled),
+.skill-editor button:active {
+  background: var(--hover);
+}
+@media (orientation: portrait) {
+  @container room (max-width: 825px) {
+    #room[data-planning]:has(.skill-editor) {
+      grid-template-rows: minmax(0, 1fr) min(72dvh, 612px);
+    }
+  }
+}
