@@ -1,7 +1,10 @@
 import * as THREE from 'three'
 import type { ActorLighting } from '../../src/plugins/types'
 import { Face } from './face'
+import type { ActorAppearance } from '../../src/composer/appearance'
 import { palette } from './palette'
+import { sculptPilot } from './morph'
+import { wardrobe } from './wardrobe'
 import { PAINT as COAT } from './paint/coat'
 import { BEND, PAINT as HAIR } from './paint/hair'
 import { PAINT as LEGS } from './paint/legs'
@@ -28,13 +31,16 @@ export function paintPilot(
   const legs = toon(LEGS, textures.legs, face, light)
   const coat = toon(COAT, textures.coat, face, light)
   const hair = toon(HAIR, textures.clear, face, light, BEND)
+  const trench = model.getObjectByName('Coat') as THREE.SkinnedMesh
+  const { jacket, accessory } = wardrobe(trench)
+  trench.parent!.add(jacket, accessory)
   const meshes: THREE.Mesh[] = []
   model.traverse((o) => {
     if (o instanceof THREE.Mesh) meshes.push(o)
   })
   const originals = new Set<THREE.Material>()
-  let pistol: THREE.Mesh | undefined
-  let pistolOutline: THREE.Mesh | undefined
+  const outlines = new Map<THREE.Mesh, THREE.Mesh>()
+  const pistol = model.getObjectByName('Pistol') as THREE.Mesh
   for (const mesh of meshes) {
     for (const old of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) originals.add(old)
     mesh.frustumCulled = false
@@ -43,19 +49,28 @@ export function paintPilot(
         ? skin
         : mesh.name === 'Torso'
           ? torso
-          : mesh.name === 'Legs' || mesh.name === 'Pistol'
+          : mesh.name === 'Legs' || mesh === pistol || mesh === accessory
             ? legs
-            : mesh.name === 'Coat'
+            : mesh === trench || mesh === jacket
               ? coat
               : hair
-    const line = dress(mesh, material, face, light)
-    if (mesh.name === 'Pistol') {
-      pistol = mesh
-      pistolOutline = line
-    }
+    outlines.set(mesh, dress(mesh, material, face, light))
   }
   for (const material of originals) material.dispose()
-  const paint = (style: ReturnType<typeof palette>) => {
+  const show = (mesh: THREE.Mesh, visible: boolean) => {
+    mesh.visible = outlines.get(mesh)!.visible = visible
+  }
+  const sculpt = sculptPilot(meshes)
+  const paint = (appearance?: ActorAppearance) => {
+    const style = palette(appearance)
+    const morphs = sculpt(appearance?.morphs)
+    face.setEyeShape(morphs.eyeShape)
+    const cropped = appearance?.garments?.outerwear === 'cropped-jacket'
+    const clipped = appearance?.garments?.accessory === 'hair-clip'
+    show(trench, !cropped)
+    show(jacket, cropped)
+    show(accessory, clipped)
+    show(pistol, style.pistol)
     face.uniforms.uIris.value.set(style.iris)
     // Exact upstream linear values for its default colours; custom colours are sRGB hex.
     if (style.hair.toLowerCase() === '#373f60') hair.uniforms.uHair.value.setRGB(0.0385, 0.049, 0.118)
@@ -66,8 +81,14 @@ export function paintPilot(
     coat.uniforms.uCoat.value.set(
       style.outfit === 'maple' ? '#e9c5a4' : style.outfit === 'breeze' ? '#29384f' : '#ffffff',
     )
-    if (pistol) pistol.visible = style.pistol
-    if (pistolOutline) pistolOutline.visible = style.pistol
+    return {
+      ...style,
+      morphs,
+      garments: {
+        outerwear: cropped ? jacket.name : 'long-coat',
+        accessory: clipped ? accessory.name : 'none',
+      },
+    }
   }
   const previous = new THREE.Color()
   let portrait = true

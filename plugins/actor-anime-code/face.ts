@@ -241,6 +241,7 @@ uniform vec2 uCurve[${COUNT}];
 /** Way to the viewer across her face, right and up, and how far her lids are closed. */
 uniform vec2 uSlant;
 uniform vec2 uGaze;
+uniform float uEyeShape;
 uniform float uClosed;
 /** How far she is seen from the side: 0 up to 18 degrees, then slowly up to 1 in profile, or -1 from her right. */
 uniform float uSide;
@@ -377,7 +378,7 @@ vec3 drawFeatures(vec3 skin, vec2 at, out float drawn) {
     drawn = max(mouth, browed);
 
     vec2 p = vec2(half_.x - ${EYE_X.toFixed(1)}, at.y - ${EYE_Y.toFixed(1)});
-    if (abs(p.x) > 34.0 || p.y < -16.0 || p.y > 22.0) { return pow(c, vec3(2.2)) / mix(LIFT, LESS, drawn); }
+    if (abs(p.x) > 34.0 + 3.0 * abs(uEyeShape) || p.y < -16.0 - 3.0 * abs(uEyeShape) || p.y > 22.0 + 5.0 * abs(uEyeShape)) { return pow(c, vec3(2.2)) / mix(LIFT, LESS, drawn); }
     // The eye farther from the viewer hides its inner lashes behind the bridge of the nose, and its outer ones reach round the side of her face.
     // On the nearer eye they end sooner until the cheek is pressed back, or her temple would draw them out into a spike.
     float far = smoothstep(0.35, 0.75, -side * uSlant.x), near = smoothstep(0.10, 0.50, side * uSlant.x) * (1.0 - aside);
@@ -397,7 +398,7 @@ vec3 drawFeatures(vec3 skin, vec2 at, out float drawn) {
     // From the side it narrows to a slim oval, as eyes are drawn in profile.
     float slim = mix(1.0, 0.61 + 0.010 * clamp(p.y, -11.0, 8.0), aside);
     vec2 free = vec2(p.x * side / slim, p.y), deep = free - uSlant * vec2(1.1, 0.9) - uGaze * vec2(5.5, 4.5), front = deep - uSlant * vec2(3.2, 2.4);
-    float edge = oval(deep - vec2(0.0, 1.4), vec2(10.4, 13.1)), inside = cover(edge);
+    float edge = oval(deep - vec2(0.0, 1.4), vec2(10.4 * (1.0 + 0.08 * uEyeShape), 13.1 * (1.0 + 0.16 * uEyeShape))), inside = cover(edge);
     ball = mix(ball, irisColor(deep, edge, far), inside); bright *= 1.0 - inside;
     // Darkest right under the lashes. It is what makes the eye look set into her face.
     ball *= mix(vec3(1.0), vec3(0.70, 0.69, 0.76), smoothstep(-3.0, 2.0, p.y) * smoothstep(2.6, 0.0, lash));
@@ -420,6 +421,7 @@ vec3 drawFeatures(vec3 skin, vec2 at, out float drawn) {
     float lower = cover(abs(opening - rim * 0.5) - max(rim * 0.5, 0.45 * gPixel)) * smoothstep(0.0, -3.0, p.y) * mix(0.22, 0.80, max(under, 0.7 * smoothstep(0.0, 9.0, p.x)));
     c = mix(c, mix(${vec(0xc78f80)}, ${vec(0x6f5148)}, under), lower * (1.0 - uClosed)); gBright *= 1.0 - lower;
     vec2 w = p - vec2(0.0, 3.0 * aside);
+    if (uEyeShape != 0.0) { w = vec2(w.x / (1.0 + 0.08 * uEyeShape), (w.y + 1.5) / (1.0 + 0.20 * uEyeShape) - 1.5); }
     float ticks = min(lashlet(w, vec2(8.8, -10.8), vec2(10.0, -12.5), 1.35), min(lashlet(w, vec2(11.7, -9.4), vec2(13.5, -10.8), 1.25), lashlet(w, vec2(14.7, -6.9), vec2(16.3, -7.9), 1.1)));
     ticks = cover(ticks) * (1.0 - uClosed) * (1.0 - far);
     c = mix(c, ${vec(0x2c1d1b)}, ticks);
@@ -453,6 +455,7 @@ export type Features = {
   uIris: { value: Color }
   uMouthOpen: { value: number }
   uGaze: { value: Vector2 }
+  uEyeShape: { value: number }
 }
 
 /** The parts of her face that move. */
@@ -469,6 +472,7 @@ export class Face {
     uIris: { value: new Color('#8c9bcf') },
     uMouthOpen: { value: 0 },
     uGaze: { value: new Vector2() },
+    uEyeShape: { value: 0 },
   }
   private readonly head: Object3D
   private readonly rest = new Quaternion()
@@ -482,6 +486,19 @@ export class Face {
   private browDown = 0
   private eyeWide = 0
   private eyeSquint = 0
+
+  /** Change the eye drawing around its centre before blink and view adjustments. */
+  private shapeEye(p: Vector2): void {
+    const shape = this.uniforms.uEyeShape.value
+    p.x += p.x * 0.08 * shape
+    p.y += (p.y + 1.5) * 0.2 * shape
+  }
+
+  /** Narrow to round, with zero restoring the original drawing. */
+  setEyeShape(value: number): void {
+    this.uniforms.uEyeShape.value = Number.isFinite(value) ? MathUtils.clamp(value, -1, 1) : 0
+    this.close(this.uniforms.uClosed.value)
+  }
 
   /** `body` must still stand as it was built. */
   constructor(head: Object3D, body: Object3D) {
@@ -519,16 +536,19 @@ export class Face {
     for (let i = 0; i < RIM; i++) {
       const t = i / (RIM - 1)
       along(LID, t, p)
+      this.shapeEye(p)
       p.y += rise(p.x) + 1.5 * this.eyeWide - 1.5 * this.eyeSquint
       p.x += narrow(p.x)
       p.y += (seam(p.x) - p.y) * k
       to[i].copy(p)
       along(UNDER, t, p)
+      this.shapeEye(p)
       p.y += rise(p.x) + 1.5 * this.eyeWide - 1.5 * this.eyeSquint
       p.y += (seam(p.x) - p.y) * k
       to[AT_LASH + RIM * 2 + TIP - 1 - i].copy(p)
       // A smile lifts the lower lid a little.
       along(LOW, t, p)
+      this.shapeEye(p)
       p.y +=
         1.1 * smile * MathUtils.smoothstep(-p.y, 2, 9) +
         MathUtils.lerp(
@@ -540,12 +560,14 @@ export class Face {
       p.y += (seam(p.x) - 0.1 - p.y) * k
       to[RIM + i].copy(p)
       along(TOP, t, p)
+      this.shapeEye(p)
       p.y += rise(p.x) + 1.5 * this.eyeWide - 1.5 * this.eyeSquint
       p.y += (seam(p.x) + 0.3 + 3.2 * Math.sin(Math.PI * Math.pow(t, 1.25)) - p.y) * k
       to[AT_LASH + i].copy(p)
     }
     for (let i = 0; i < TIP; i++) {
       along(WING, i / (TIP - 1), p)
+      this.shapeEye(p)
       p.y += rise(p.x)
       p.x += Math.max(0, 19.7 - p.x) * k
       p.y += (seam(p.x) - 0.2 - p.y) * k
@@ -554,6 +576,7 @@ export class Face {
     for (let n = 0; n < TUFTS.length; n++) {
       for (let i = 0; i < TUFT; i++) {
         along(TUFTS[n], i / (TUFT - 1), p)
+        this.shapeEye(p)
         p.y += rise(p.x) - (n < 2 ? 0.5 * i * aside : 0)
         p.y += (seam(p.x) + (n < 2 ? 1.0 + 0.5 * i : 1.7 - 0.4 * i) - p.y) * k
         to[AT_TUFT + TUFT * n + i].copy(p)
@@ -571,6 +594,7 @@ export class Face {
     for (let i = 0; i < FINE; i++) {
       const t = i / (FINE - 1)
       along(CREASE, t, p)
+      this.shapeEye(p)
       p.y += rise(p.x) - 10 * k
       to[AT_CREASE + i].copy(p)
       // The corners of her mouth rise, and what was a flat stroke becomes the end of a smile.

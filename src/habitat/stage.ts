@@ -1,3 +1,4 @@
+import type { ActorAppearance } from '../composer/appearance'
 import type { ActorSource } from './splat-package'
 import * as THREE from 'three'
 import { glowColors } from '../composer/behavior'
@@ -1212,6 +1213,17 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   return {
     show,
+    previewAppearance(draft: ActorAppearance | undefined) {
+      return (
+        actor?.call('previewAppearance', (a) => {
+          const supported =
+            a.capabilities?.() ?? (actorId && plugins.actors.get(actorId)?.customize?.capabilities)
+          if (!a.previewAppearance || !supported || !supported.preview) return false
+          a.previewAppearance(draft && structuredClone(draft))
+          return supported
+        }) ?? false
+      )
+    },
     pedestal: () => actor?.call('pedestal', (a) => a.pedestal?.()),
     setPedestal: (visible: boolean) => actor?.call('setPedestal', (a) => a.setPedestal?.(visible)),
     portrait(framing?: Framing, angle?: number) {

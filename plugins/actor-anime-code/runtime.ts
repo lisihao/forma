@@ -7,7 +7,6 @@ import type { ActorContext, ActorPerformance } from '../../src/plugins/types'
 import { readWorldResource } from '../../src/composer/world-resources'
 import { paintPilot } from './look'
 import { choreography } from './motion'
-import { palette } from './palette'
 import { pilotResources } from './resources'
 
 type Sheets = Parameters<typeof paintPilot>[1]
@@ -90,11 +89,12 @@ export function dress({ scene: model, animations }: GLTF, textures: Sheets) {
     }
     const look = paintPilot(model, textures)
     const flow = choreography(model, mixer, animations)
-    let style = palette()
-    look.paint(style)
+    let style = look.paint()
     const size = new THREE.Vector2()
     const mesh = model.getObjectByName('Torso') as THREE.SkinnedMesh
     const triangles = (m: THREE.Mesh) => m.geometry.index!.count / 3
+    // Keep the visible-model metric comparable across looks. 'submitted'
+    // counts only visible meshes, including their ink passes.
     const total = look.meshes.reduce((n, m) => n + triangles(m), 0)
     function syncView(ctx: ActorContext) {
       const snapshot = ctx.lighting?.()
@@ -107,8 +107,7 @@ export function dress({ scene: model, animations }: GLTF, textures: Sheets) {
       look,
       eyePosition: flow.eyePosition,
       paint(next?: ActorAppearance) {
-        style = palette(next)
-        look.paint(style)
+        style = look.paint(next)
       },
       pose(seconds: number, cue: ActorPerformance | null, ctx: ActorContext) {
         const moving = flow.pose(seconds, cue, ctx.root)
@@ -128,7 +127,8 @@ export function dress({ scene: model, animations }: GLTF, textures: Sheets) {
           ready: true,
           root: model.getWorldPosition(new THREE.Vector3()).toArray(),
           ...style,
-          triangles: total,
+          triangles: look.meshes.reduce((n, m) => n + (m.visible ? triangles(m) : 0), 0),
+          residentTriangles: total,
           bones: mesh.skeleton.bones.length,
           submitted: look.meshes.reduce((n, m) => n + (m.visible ? triangles(m) * 2 : 0), 0),
           ...flow.diagnostics(),

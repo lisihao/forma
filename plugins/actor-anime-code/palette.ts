@@ -6,7 +6,7 @@ export const styles = {
   mint: { title: '薄荷清风', iris: '#3eb89a', hair: '#386268', highlight: '#81c6bb', outfit: 'breeze' },
 } as const
 export const cuts = {
-  tide: { label: '经典白风衣' },
+  tide: { label: '经典白' },
   maple: { label: '暖茶奶杏' },
   breeze: { label: '午夜墨蓝' },
 }
