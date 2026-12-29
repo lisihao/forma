@@ -16,6 +16,26 @@
       title="For AI agents: contribute to Forma"
     />
     <link rel="stylesheet" href="./src/entry/entry.css" />
+    <style>
+      .topbar a,
+      .guides a,
+      .footer a {
+        min-width: 44px;
+        min-height: 44px;
+      }
+      .entry-nav a,
+      .guides a,
+      .footer a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      @media (max-width: 600px) {
+        .topbar .entry-nav {
+          gap: 8px;
+        }
+      }
+    </style>
     <title>Forma：把想法变成可以运行的世界</title>
   </head>
   <body>
@@ -57,7 +77,7 @@
       <section class="pathways wrap" aria-label="探索 Forma 的三种方式">
         <article class="pathway" id="play">
           <h2>Play <span>· 玩一玩</span></h2>
-          <p>和林岚一起接住星星，带回一盏天黑会亮的灯。</p>
+          <p>和林岚接星、换装，教她夜读时点灯。</p>
           <div class="path-links">
             <a href="./habitat.html#co-built-home"
               ><span>共建家与星灯渡口</span><span aria-hidden="true">↗</span></a

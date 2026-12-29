@@ -1,17 +1,90 @@
 # Forma 架构
 
-**同一份茶席蓝图，六件物品，两份几何。** 一把茶壶给五只杯子斟茶。每只杯子记住各自的水位，撤销时全桌一起恢复。下图展示已经可以[在线体验](https://lisihao.github.io/forma/habitat.html#world)的 Web 路径。插画用于说明架构，[运行画面与测量记录](habitat/ecs-world.md)来自浏览器。
+> 让意图成形，让世界可用。<br>
+> Give intent form. Make the world interactive.
+>
+> Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.<br>
+> Built by AI once. Verifiable forever. Zero tokens to live in.
 
-<picture>
-  <source media="(max-width: 900px)" srcset="visuals/architecture-mobile.webp">
-  <img src="visuals/architecture.webp" width="100%" alt="Forma 茶席架构示意。World IR 定义物件与规则，编译器装配 Sculta 几何和 Matsynth 材质，Micro-ECS 处理斟茶，Workspace 保存水位与撤销历史，WebGL 2 绘制场景，可导出离线 HTML。">
-</picture>
+Forma 是可创作、可操作和可分享的世界原型。用户与伴侣在同一间家中各有身份，物件保留自己的状态和用途。人可以查询和改变世界，也可以预览一条新规则，在确认后保存。已编译的本地规则和离线播放器运行时不需要模型调用。模型参与创作时，其调用、用量和结果需要单独记录。
 
-[高清图](visuals/architecture.webp) · [窄屏图](visuals/architecture-mobile.webp) · [茶席蓝图](../examples/habitat/tea-ceremony.world.json) · [25 行资产引用蓝图](../examples/habitat/island-beacon.world.json) · [返回项目首页](../README.md)
+[![Forma 统一运行与现场开发架构图](visuals/unified-architecture.svg)](visuals/unified-architecture.svg)
+
+图中实线是已实现的运行流程。虚线是待验证的现场开发流程。两条路径共用物件身份、世界事实和用户的采纳入口。
+
+[返回项目首页](../README.md) · [共建家与星灯渡口](habitat/co-built-home.md) · [源码与里程碑](BACKLOG.md)
+
+## FORMA 五个要素
+
+**Fields · Objects · Rules · Motion · Agents**
+
+| 字母 | 要素 | 在世界中的职责 |
+| --- | --- | --- |
+| F | **Fields · 场** | 描述空间、距离、边界、遮挡和环境。 |
+| O | **Objects · 物件** | 为在场实例保留身份、位置、关系、状态和可注册的用途。 |
+| R | **Rules · 规则** | 表达动作的触发条件、约束与效果，并保留可检查的声明。 |
+| M | **Motion · 动作** | 通过交互和运动改变状态，渲染表现读取这些变化。 |
+| A | **Agents · 智能体** | 让伴侣参与世界，也让创作者用工具提出和验证新能力。 |
+
+## 一句话怎样改变同一个世界
+
+以「以后晚上我翻开书，就用这只杯子把灯点亮」为例。书的状态从合上变为打开才产生事件，夜晚是生效条件，茶杯是控制桌灯的工具。
+
+| 教规则时预览要增加的能力 | 夜里亲自翻书后回读动作 |
+| --- | --- |
+| [![茶杯的遥控能力和夜读事件草案](habitat/launch-film/teach.webp)](habitat/companion-living.md#教她夜间开书才点灯) | [![执行记录显示林岚找到了窗边的原杯并更新桌灯](habitat/launch-film/trace.webp)](habitat/launch-film.md) |
+
+1. **定位与查询。** [World Query](habitat/world-query.md) 读取实例 ID、状态、关系、可达性和已注册动作。原杯移到窗边后仍是同一实例，资产定义与现场实例分开。
+2. **计划与预览。** [World Planner](habitat/world-planner.md) 从当前工作区提取局部事实，生成有界步骤，在草稿中依次验证。存在歧义、不可达、物件未找到或缺能力时保留原因。缺物件可查现有资产，`propose_creation` 目前只是建议，不会自动造物。
+3. **采纳与回读。** 用户查看计划并确认。采纳时重查工作区与现场，提交后回读结果，撤销和重做使用同一历史。取消或失败不发布草稿。
+4. **保存与执行。** [World Skills](habitat/world-skills.md) 保存已授权的动作、条件和触发方式。运行时重新查找原物件并检查距离、授权与参数。时段、翻书事件和触发者可以共同限制规则。
+5. **两个人各自行动。** [Companion](habitat/companion-living.md) 区分 `userAvatar` 和 `aiCompanion` 的位置、可达性、触发者与执行者。整理可以暂停，渡口指路可以交还控制，回家后重新检查现场。当前使用离散站位，并无连续寻路或物理抓书。
+6. **离线带走。** [单文件 HTML](habitat/world-skills.md#离线接力与验收) 包含公开世界、需要的资源及可编辑规则。接收者可以断网操作、修改并再次导出。本机衣橱、私人记忆、模型设置等不随公开分享转移，具体字段以各功能文档的实测为准。
+
+| 已有运行层 | 责任和扩展位置 |
+| --- | --- |
+| 蓝图与历史 | [World IR](habitat/world-ir.md) 描述世界，[StudioSession](../src/composer/studio.ts) 与 Workspace 管理当前状态、预览和历史。 |
+| 实例与动作 | [World Query](habitat/world-query.md) 管理实体查询和已注册能力，物件移动与外观变化不应复制其业务身份。 |
+| 计划、规则与伴侣 | [Planner](habitat/world-planner.md)、[Skills](habitat/world-skills.md) 和 [Companion](habitat/companion-living.md) 分别处理局部计划、持久行为和双身份协作。 |
+| 能力与本地计算 | [四段式存档](habitat/capability-compute.md) 区分 `definition`、`binding`、`instanceState` 和 `evidence`。目标世代发生变化时绑定暂停，公开分享剥离私有实例状态与证据。受信任 S0 适配器在隔离 Worker 中运行受限 Wasm。 |
+| 外观与表现 | [角色塑形与换装](habitat/actor-customize.md) 通过可选 Actor 接口接入，当前界面编辑伴侣形象。WebGL 2 负责绘制，外观变化不应决定规则结果。 |
+| 插件与交付 | [S0 插件](plugins.md) 在构建时装配已审阅实现，蓝图选择注册能力。离线播放器随公开世界打包所需运行时和资源。 |
+
+本地解析器、历史回放和真实模型请求是不同来源。[规划记录](habitat/world-planner.md#调用与字节)区分 `offline_rule`、`replay` 和 `real_model`，缺少真实用量时保留未知。回环服务的模拟用量不能当成真实推理。离线运行的零 Token 指已打包的规则和本地计算，不能代表此前创作、资产生成或在线请求没有成本。
+
+## 从已有动作到现场开发
+
+在[书房注册表](../src/world-query/home-registry.ts)中，`desk_book` 和 `desk_cup` 都能绑定 `lamp_remote`。灯光变化由同一个动作执行器验证。换外套或把杯子挪到窗边不需要重新生成几何。遇到新的要求，先区分三种情况。
+
+| 用户想改变什么 | 走哪条路径 | 停止条件 |
+| --- | --- | --- |
+| 原物件的用途 | [规划器](../src/world-planner/planner.ts)组合已注册动作，[执行器](../src/world-planner/executor.ts)逐步预演。按需写成[事件技能](../src/world-skills/execution.ts)，由[伴侣](../src/world-companion/index.ts)或用户执行。 | 未授权、指代不清或目标不可达时保留原因，不发布部分结果。 |
+| 房间里缺一件物品 | [资产查询](../src/world-planner/inventory.ts)寻找已有候选。仅装配可取得并已核验的资源。 | 目录查询出错与查无结果分开呈现。缺少新几何时，当前规划器停在创作建议。 |
+| 物件需要做新的计算 | [能力运行时](../src/world-capabilities/runtime.ts)按目标世代绑定已审查的算法，[计算接口](../src/world-capabilities/contract.ts)限定输入、预算和显示效果。 | 无解、缺数据、输入无效和超时分别返回。目标换代或撤销后，旧计算不能写回。 |
+
+**虚线怎样验收。** 假设要把昨晚赢的星灯藏到一个新位置，要求坐下时看不见，换个位置又能找到。先核对宿主能否查询遮挡与可达性。缺少现场事实时要列出缺项。只有现有组合确实不能满足的部分，才交给开发工具提出新算法。这个寻宝例子是下一步的验收题。
+
+未来的 Coding Agent 应在独立工作区构建候选并交付源码、制品和反例。用户等待时仍可移动物件。采纳前要按最新现场重算，避免覆盖刚才的操作。还需冻结宿主，由外部人员提出新约束，独立验算后再做断网换输入、撤销和跨房间改作。现有两项 Wasm 计算验证了本地运行，尚未验证这条现场开发路径。
+
+## 可以亲自查看的成果
+
+| 成果 | 已有画面与边界 |
+| --- | --- |
+| [共建家与星灯渡口](habitat/co-built-home.md) | [夜航获胜](habitat/co-built-home/win.webp)后把星灯带回家，采纳挂灯规则后，它会随时段变化。游戏引导是本地确定性玩法。 |
+| [D1 塑形与多版型换装](habitat/actor-customize.md) | [长风衣](habitat/actor-customize/same-palette-long.webp)和[短外套](habitat/actor-customize/same-palette-cropped.webp)在同配色、同机位下对照。形象草稿可确认与撤销，分享使用公开形象。 |
+| [Q4E 开放式 AI 世界交互](habitat/world-query.md) | [计划预览](habitat/world-planner.md)、[持久技能](habitat/world-skills.md)和[伴侣生活](habitat/companion-living.md)共用现场状态。现有验收聚焦共建家，模型回环测试不是真实 LLM 推理。 |
+| [P1-A 能力存档与局部 Wasm](habitat/capability-compute.md) | 排程和书架计算可断网换输入重算。第三个算法目前是测试夹具，外部作者现场出题和代码生成仍待验证。 |
+| [五幕 90 秒发布会实录](habitat/launch-film.md) | 成片为 1080p60（1920 × 1080、60 fps），[预览帧](habitat/launch-film/night-reading.webp)已入仓。完整视频、原始帧和回执保存在本地，录制采用虚拟时钟，部分镜头加速且无音轨。 |
+
+实体 iOS、Android 与外部陌生作者接力仍需现场证据。桌面浏览器触控模拟、隔离窗口和合成夹具分别证明其被测范围，不能替代这些现场验收。操作与记录见[手机准备](habitat/q5-readiness.md)、[作者上手包](stranger-author-kit.md)和[现场记录表](q5-field-trials.md)。
+
+## 茶席与原有模块导航
+
+同一份[茶席蓝图](../examples/habitat/tea-ceremony.world.json)让一把茶壶给五只杯子斟茶。每只杯子保存各自的水位，撤销时一起恢复。[浏览器画面与测量记录](habitat/ecs-world.md)展示这条已有路径。另见[资产引用蓝图](../examples/habitat/island-beacon.world.json)和茶席架构插画的[桌面版](visuals/architecture.webp)与[窄屏版](visuals/architecture-mobile.webp)。
 
 ## 两条创作路径
 
-模型和人都可以写 World IR（支持 `kind: "asset"` 引用 [Asset Hub 活体资产库](habitat/asset-hub.md) 或 `kind: "sculta"` 现场编译）。表格还有一条更短的路径，[列推断](../src/composer/table-inference.ts)和[赋形适配器](../src/composer/shape-table.ts)把行与字段直接映射成应用声明，无需先发给模型。两条路径都生成 `HabitatSpec`，由同一套会话、渲染与导出逻辑处理。WebGL 2 负责零安装网页与单文件离线传播，未来通过 [ThreeRT](https://github.com/meshy-dev/ThreeRT)（MIT）扩展为 Native 原生光追出口（见 [BACKLOG.md](BACKLOG.md)）。
+模型和人都可以写 World IR（支持 `kind: "asset"` 引用 [Asset Hub 活体资产库](habitat/asset-hub.md) 或 `kind: "sculta"` 现场编译）。表格还有一条更短的路径，[列推断](../src/composer/table-inference.ts)和[赋形适配器](../src/composer/shape-table.ts)把行与字段直接映射成应用声明，无需先发给模型。两条路径都生成 `HabitatSpec`，由同一套会话、渲染与导出逻辑处理。WebGL 2 负责零安装网页与单文件离线传播，原生光追出口仍是研究方向（见 [BACKLOG.md](BACKLOG.md)）。
 
 [![模型草案或手写 JSON 经过 World IR 编译，CSV 或 TSV 经过表格赋形，两路汇入 HabitatSpec。Micro-ECS 计算传递结果，Workspace 保存历史，S0 插件装配场景，可在网页或离线 HTML 使用。](visuals/runtime.svg)](visuals/runtime.svg)
 
@@ -27,7 +100,7 @@
 
 ## 哪一层适合扩展
 
-Forma 的名字来自五个概念。**Fields** 描述空间与边界，**Objects** 承载数据，**Rules** 决定动作何时生效，**Motion** 让人通过操作改变状态，**Agents** 帮助创作者起草和修改应用。
+已有物件能完成的需求先改声明。需要新的动作、展示方式或物理驱动时，再选相应的扩展接口。
 
 | 你要改的内容 | 入口 | 例子 |
 | --- | --- | --- |
@@ -38,7 +111,7 @@ Forma 的名字来自五个概念。**Fields** 描述空间与边界，**Objects
 | 新控件和输入 | [Widget、Importer、Model](plugins.md) | 加一个专注表盘、导入数据、接入模型 |
 | 历史与分支 | [StudioSession](../src/composer/studio.ts) 与 [平行未来](habitat/phase4.md) | 先在副本里试，再采纳结果或撤销 |
 
-当前有[七类 S0 扩展口](plugins.md)。经审阅的插件源码在 [plugins/index.ts](../plugins/index.ts) 装配，蓝图只选择已注册的能力。
+当前 [S0 扩展口](../src/plugins/types.ts)涵盖控件、世界、导入、模型、镜头、角色、物理与能力注册。[局部计算适配器](habitat/capability-compute.md#s0-执行契约)另提供计算调用，生命周期沿用能力注册命名空间。经审阅的插件源码在 [plugins/index.ts](../plugins/index.ts) 装配，蓝图只选择已注册的能力。
 
 ## 物件怎样接入不同的物理引擎
 
@@ -48,11 +121,9 @@ Forma 的名字来自五个概念。**Fields** 描述空间与边界，**Objects
 
 `forma.world.v1` 可加顶层 `"physics": { "provider": "kinematic-ecs", "gravity": [0, -9.81, 0] }`。未指定驱动时使用内置运动学。没有关节声明的旧场景不会挂载物理层或启动步进循环。
 
-| 档位 | 已实现的行为 | 使用边界 |
-| --- | --- | --- |
-| L1 · `kinematic` | [kinematic-ecs](../src/physics/kinematic.ts) 以 10 ms 固定步长驱动 Micro-ECS，300 ms 平滑插值，精确停在限位内。 | 运动学、占用与门禁，无自由刚体求解。 |
-| L2 · `browser-rigid` | 可选 [physics-dynamics](../plugins/physics-dynamics/) 插件计算受约束弹簧、惯性、摩擦阻尼、止挡回弹和沿 Y 轴的重力落槽。 | 本插件的 `rigidBody`、`forceTorque` 均为 `false`。可另写 `physics-rapier` 适配器，在驱动加载时单独取得 WASM。当前未打包 Rapier。 |
-| L3 · `simulation-bridge` | [SimulationBridgeProvider](../src/physics/bridge.ts) 接收显式传输函数和对端能力，经 [JSON-RPC 2.0](https://www.jsonrpc.org/specification) 发送 `physics.reset`、`act`、`step`、`observe`、`snapshot`、`restore`、`dispose`，方法均带 `physics.` 前缀。 | 独立内存端实测。接入 MuJoCo、PhysX、Isaac Sim 或 Genesis 仍需对端适配器。回执不明会阻断后续写入，调用方须先核对执行结果。 |
+- **L1 运动学（`kinematic`）。** [kinematic-ecs](../src/physics/kinematic.ts) 以 10 ms 固定步长驱动 Micro-ECS，300 ms 平滑插值，精确停在限位内。检查占用与门禁，不做自由刚体求解。
+- **L2 浏览器动力学（`browser-rigid`）。** 可选的 [physics-dynamics](../plugins/physics-dynamics/) 插件计算受约束弹簧、惯性、摩擦阻尼、止挡回弹和沿 Y 轴的重力落槽。`rigidBody`、`forceTorque` 均为 `false`。可另写 `physics-rapier` 适配器，在驱动加载时单独取得 Wasm。当前未打包 Rapier。
+- **L3 外部仿真桥接（`simulation-bridge`）。** [SimulationBridgeProvider](../src/physics/bridge.ts) 接收显式传输函数和对端能力，经 [JSON-RPC 2.0](https://www.jsonrpc.org/specification) 调用 `reset`、`act`、`step`、`observe`、`snapshot`、`restore`、`dispose`，方法均带 `physics.` 前缀。当前仅实测独立内存端。接入 MuJoCo、PhysX、Isaac Sim 或 Genesis 仍需对端适配器。回执不明会阻断后续写入，调用方须先核对执行结果。
 
 S0 通过 `host.physics.register({ id, title, tier, create })` 登记工厂，每个场景独占一个[驱动实例](../src/physics/types.ts)。调用方按 `joints`、`colliders`、`rigidBody`、`forceTorque`、`deterministic`、`sleepToIdle` 选择能力。先 `load(scene)`，再用 `act(command)` 和 `step(dtMs)` 推进，`observe()` 读取关节、占用、落槽高度与休眠状态。`snapshot()` 还包含目标、速度、插值进度和剩余时间。换引擎时[用同一场景加载新实例并恢复快照](../src/physics/transfer.ts)，成功后再释放旧实例。浏览器内置路径是同步的，外部传输可以异步。
 
@@ -79,26 +150,30 @@ S0 通过 `host.physics.register({ id, title, tier, create })` 登记工厂，�
 
 ## 技术进展
 
-这里按已交付能力和待验证目标分列。开发次序与社区课题见 [Q0–Q5 和 R1–R10](BACKLOG.md)。
+这里按已交付能力和待验证目标分列。开发次序与社区课题见 [研发路线图与社区课题](BACKLOG.md)。
 
 | 方向 | 已有的能力和证据 | 接下来要验证的事 |
 | --- | --- | --- |
-| S0 插件 | [七类扩展口与插件自检](plugins.md) | 外部贡献者能否独立接入新行为与资产源 |
+| S0 插件 | [注册接口](../src/plugins/types.ts)与[插件自检](plugins.md) | 外部贡献者能否独立接入新行为与资产源 |
 | S1 运行内核 | [工作区、传递、撤销和重开](habitat/ecs-world.md) | 让其他物件和地标也能使用容器状态 |
 | S2 世界编译 | [模型路由、蓝图与多物件装配](habitat/world-ir.md) | 跨场景复用含关节和槽位的蓝图 |
 | S3 持续创作 | [局部改造与条件反例](habitat/ai-refine.md) | 记录真实模型处理陌生需求的全过程 |
 | S4 画质 | [烘焙](habitat/phase2.md)、[镜头](habitat/phase3.md)、[程序材质](habitat/matsynth.md) | 让创作者复用高质量角色与材质 |
 | S5 空间交互 | [临海山谷、漫游与鸟瞰](habitat/ecs-world.md) | 让距离、遮挡和取用顺序参与更多应用决策 |
 | S6 分发 | [单文件与断网回放](habitat/ecs-world.md) | 实体 iOS 和 Android 的持续交互体验 |
-| S7 共建 | [在线试玩](https://lisihao.github.io/forma/)、[首个空间](developer-quickstart.md)、[插件教程](plugins.md) | 让接收者直接修改并分享另一版作品 |
+| S7 共建 | [在线试玩](https://lisihao.github.io/forma/)、[首个空间](developer-quickstart.md)、[插件教程](plugins.md) | 用陌生作者和第三人接力验证离线改作 |
 | S8 活体资产库 | [版本化资产](habitat/asset-hub.md)、[活体关节与槽位](habitat/physics-articulation.md) | 由外部作者验证新机构的跨场景复用 |
 | S9 原生出口 | 目前交付 Web 播放器 | 研究复用蓝图的原生构建与硬件光追 |
+| Q4E 世界交互 | [查询](habitat/world-query.md)、[局部规划](habitat/world-planner.md)、[技能](habitat/world-skills.md)和[双身份伴侣](habitat/companion-living.md) | 外部需求下的泛化与真实模型质量，现有结果集中在共建家 |
+| D1 角色 | [塑形、长短外套和本机造型](habitat/actor-customize.md) | 更多角色适配器和动作姿态，当前画面不能保证所有姿态无穿插 |
+| P1-A 能力计算 | [四段式存档与本地 Wasm](habitat/capability-compute.md) | 外部作者在冻结宿主后的新算法与独立验收 |
+| Q5 现场证据 | [发布会制作记录](habitat/launch-film.md)、[手机与作者试做准备](habitat/q5-readiness.md) | 实体 iOS、Android 与外部陌生作者接力 |
 
 [跨世界航标灯](habitat/asset-hub.md)用 `cup5_level` 读取第五杯水位。[活体工坊](habitat/physics-articulation.md)把同样的规则机制用到关节和槽位。
 
 ## 空间运行时与模型验算
 
-下面保留创作台、客厅、空间求解与早期原型的实现说明。它们共用部分底层能力，各自的入口和声明范围有所不同。要了解当前 Habitat 主流程，请从上面的[茶席示例](#沿着一次点击读源码)开始。
+下面保留创作台、客厅、空间求解与早期原型的实现说明。它们共用部分底层能力，各自的入口和声明范围有所不同。当前 Habitat 的主要交互见[共建家](#一句话怎样改变同一个世界)和[茶席示例](#沿着一次点击读源码)。
 
 ## 场景、模型与动作如何组合
 
@@ -286,13 +361,13 @@ flowchart LR
 
 保留 Places 的开发接口、表达式、Session、CPU 渲染器和原有场景。新版本从旧工程抽取必要的闭包，旧目录作为可回归的基准。历史照片重建和客厅的成像协议暂不合并。移除独立的购物行为解释器，物件类别和传统灯、借阅指令继续兼容。
 
-## 从两份评审到三个具体决策
+## 事务与扩展的三个决策
 
-**一次提交。** Astra 提醒，先撤销再载入资源会向宿主暴露中间状态，回滚还可能移动后续历史。Fable 指出，一次已生效的宿主修改可能在清理失效选择时被报成失败。采用先窥看候选、准备所需资源、核对修订和票据、一次换入的顺序。切换后统一清理失效的视图、选择、拖动、对话与预览。通知队列固定每次操作的修订、快照和事实，避免监听器重入导致事件和状态错配。存档内有单条不识别的能力时保留原条目，其他条目继续读取。
+**一次提交。** 先撤销再载入资源会向宿主暴露中间状态，回滚还可能移动后续历史。一次已生效的宿主修改可能在清理失效选择时被报成失败。采用先窥看候选、准备所需资源、核对修订和票据、一次换入的顺序。切换后统一清理失效的视图、选择、拖动、对话与预览。通知队列固定每次操作的修订、快照和事实，避免监听器重入导致事件和状态错配。存档内有单条不识别的能力时保留原条目，其他条目继续读取。
 
-**按操作复核。** 两位都反对仅在模型返回或手势按下时检查有效性。整景替换和规则修改会覆盖用户内容，必须核对发起时的修订和请求身份。保守保留一个有效异步写入意图，过期、失败和销毁各自结束等待，不允许旧请求清理新请求。Fable 指出全局版本比较会使拖放被无关计数打断。空间手势因物件被删除、换景、历史跳转、占地或源姿态变化而失效。无关状态更新后可在当前世界重新检查。放置使用已显示帧的镜头与视口。调整视图不能把旧像素投到另一个托盘。
+**按操作复核。** 整景替换和规则修改会覆盖用户内容，必须核对发起时的修订和请求身份。保守保留一个有效异步写入意图，过期、失败和销毁各自结束等待，不允许旧请求清理新请求。全局版本比较会使拖放被无关计数打断。空间手势因物件被删除、换景、历史跳转、占地或源姿态变化而失效。无关状态更新后可在当前世界重新检查。放置使用已显示帧的镜头与视口。调整视图不能把旧像素投到另一个托盘。
 
-**受限扩展。** 同意 Fable 缩小首版目录，同时采纳 Astra 对配置、身份与写权限的要求。开发者注册带键和版本的纯投影器，主动命令沿用已有入口。每个实例只允许同一能力的一份配置。扩展不接收可写草稿。第三方行为不增加核心指令或 Swift 中的业务公式。替换规则只换目标配置，既有物件 ID、姿态、书页和其他状态不动。整景重建不按自动分配的相同编号移植状态。
+**受限扩展。** 开发者注册带键和版本的纯投影器，主动命令沿用已有入口。每个实例只允许同一能力的一份配置。扩展不接收可写草稿。第三方行为不增加核心指令或 Swift 中的业务公式。替换规则只换目标配置，既有物件 ID、姿态、书页和其他状态不动。整景重建不按自动分配的相同编号移植状态。
 
 ## 空间规则的可证伪约定
 
