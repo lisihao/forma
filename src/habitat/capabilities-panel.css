@@ -1,0 +1,100 @@
+/* Hallmark · component: local computation · genre: modern-minimal · theme: Forma · v2.0.0 */
+/* Critique: keep both objects and the current input beside their readings, with undo in reach. */
+#world-query-panel:has(> #capabilities-panel:not([hidden])) {
+  grid-template-rows: auto 1fr;
+}
+#world-query-panel:has(> #capabilities-panel:not([hidden])) > :not(.wq-heading, #capabilities-panel) {
+  display: none;
+}
+#capabilities-open {
+  margin-left: auto;
+  background: var(--ground);
+}
+#capabilities-panel,
+#capabilities-panel article,
+#capabilities-panel label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+#capabilities-panel article {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.compute-heading,
+.compute-line,
+.compute-history {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.compute-heading h3,
+.compute-history span {
+  margin-right: auto;
+}
+#capabilities-panel :is(p, label, .compute-history span) {
+  color: var(--muted);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+#capabilities-panel :is(button, select, textarea),
+#capabilities-open,
+#world-query-panel #world-query-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+#capabilities-panel select {
+  flex: 1;
+  width: 0;
+}
+#capabilities-panel textarea {
+  width: 100%;
+  resize: vertical;
+  color: var(--ink);
+  border: 1px solid var(--faint);
+  border-radius: var(--round);
+  font-size: var(--mid);
+  padding: 8px;
+}
+#capabilities-panel textarea[aria-invalid='true'] {
+  border-color: var(--error);
+}
+#capabilities-panel output {
+  color: var(--muted);
+  min-height: 28px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+#capabilities-panel output[data-status='ok'],
+#capabilities-panel [data-op='install'] {
+  color: var(--accent);
+  font-weight: 580;
+}
+#capabilities-panel output:not([data-status='ok'], [data-status='idle'], [data-status='running']) {
+  color: var(--error);
+}
+#capabilities-panel [data-op='remove'] {
+  color: var(--muted);
+}
+#capabilities-panel :is(button, select, textarea):focus-visible,
+#capabilities-open:focus-visible {
+  outline: 2px solid var(--stroke);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  #capabilities-open:hover,
+  #capabilities-panel button:not(.primary, :disabled):hover {
+    background: var(--hover);
+  }
+  #capabilities-panel textarea:hover {
+    border-color: var(--stroke);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #capabilities-panel button:active:not(:disabled),
+  #capabilities-open:active {
+    transform: none;
+  }
+}

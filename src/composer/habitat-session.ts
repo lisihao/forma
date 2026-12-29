@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { reconcileTargets, trackTargetInstances } from '../world-capabilities/targets'
+import { afterRoomPreview } from '../world-capabilities/edges'
 import { assetUri, restoreModels, separateModels } from '../assets-hub/uri'
 import { parseWorldIR, worldIRSchema, type WorldIR } from '../world-ir/ir'
 import { planPhysics } from './mechanics'
@@ -29,12 +31,15 @@ export function previewHabitat(session: StudioSession, turn: Turn, input: unknow
     if (!session.awaiting(turn)) throw Error('这次编辑已过期')
     const spec = parseHabitat(input)
     const before = readHabitat(session.current)
+    reconcileTargets(before.spec, spec)
     if (
       before.environment.blockNewTasks &&
       spec.tasks.some((t) => !before.tasks.some((b) => b.id === t.id))
     )
       throw Error('当前规则禁止新增待办，请先完成任务或撤销规则')
-    return session.preview(turn, habitatProject(spec))
+    const approval = session.preview(turn, habitatProject(spec))
+    afterRoomPreview(session, before.spec, input)
+    return approval
   } catch (e) {
     session.cancel(turn)
     throw e
@@ -43,7 +48,9 @@ export function previewHabitat(session: StudioSession, turn: Turn, input: unknow
 export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) => void) {
   if (session.status !== 'idle') throw Error('请先结束当前预览')
   const { spec: next, facts } = readHabitat(session.current)
+  const observeReplacements = trackTargetInstances(next)
   edit(next)
+  observeReplacements?.()
   if (next.portals.some((p) => !next.ledger.some((r) => r.id === p.ledgerId))) next.portals = []
   let review = previewHabitat(session, session.begin(), next)
   // Evaluate only rising edges while this edit is still a detached preview.
@@ -377,6 +384,7 @@ export function saveHabitat(
   if (options.stripBusiness) {
     // Compile a new archive. The old script, operation log and ledger-linked
     // portals can identify individual rows even if the table itself is empty.
+    delete spec.capabilityState
     spec.ledger = []
     spec.tasks = []
     spec.portals = []

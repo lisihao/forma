@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { capabilityArchive } from '../../src/world-capabilities/schema'
 import { homeEntityStateSchema } from '../../src/world-query/home-registry'
 import { roomTime, skillBookSchema } from '../../src/world-skills/schema'
 import { assetUri } from '../../src/assets-hub/uri'
@@ -22,6 +23,7 @@ export const homeSchema = z
   .strictObject({
     entities: homeEntityStateSchema.optional(),
     skills: skillBookSchema.optional(),
+    capabilities: capabilityArchive.optional(),
     style: z.enum(['anime', 'cinema', 'glamour']),
     time: roomTime,
     anchors: z.strictObject({ home_console: point, window_hook: point, ferry_pickup: point }),

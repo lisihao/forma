@@ -33,6 +33,11 @@ import workshop from '../../examples/habitat/living-mechanics.world.json'
 import homeWorld from '../../examples/habitat/co-built-home.world.json'
 import { homeConfig } from '../../plugins/world-co-built-home/config'
 import { homePanel } from './home-panel'
+import { capabilitiesPanel } from './capabilities-panel'
+// The portable builder inlines the CSS bundle of the first entry point.
+import './habitat.css'
+import './capabilities-panel.css'
+import { reconcileTargets } from '../world-capabilities/targets'
 import { reopenHome } from './home-save'
 import { memoryKey, publicHomeCharacter, retainHomeLook, shareHome } from './home-runtime'
 import { physicsPanel } from './physics-panel'
@@ -321,6 +326,7 @@ const home = homePanel({
   source: sourceForView,
   portable: !!embedded,
 })
+const capabilities = capabilitiesPanel(current, refresh, () => stage)
 function buildWorld() {
   const owner = current()
   const ir = currentSource()
@@ -330,6 +336,7 @@ function buildWorld() {
     const before = session.clockIdentity
     const previous = { worldIR: ir, skin: skinInView(), actor: activeFile() }
     const next = replace && isHome() ? retainHomeLook(view.spec, result.spec) : result.spec
+    if (replace && isHome()) reconcileTargets(view.spec, next)
     applyWorld(session, next)
     const { skin } = next.meta
     const actor = previous.actor?.id === next.character.actor ? previous.actor : undefined
@@ -828,6 +835,7 @@ function refresh(adopted?: number) {
   renderView(adopted)
   companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
   home.render(view, mode === 'space' && !future && skin === 'co-built-home')
+  capabilities.render(view)
   inspector.render(view)
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile())
@@ -1696,6 +1704,7 @@ async function start() {
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
       choosing?.abort()
+      capabilities.dispose()
       home.dispose()
       tour.interrupt()
       widgetPanel.clear()

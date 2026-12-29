@@ -14,6 +14,7 @@ import splat from './actor-splat-gnm'
 import physicsDynamics from './physics-dynamics'
 import coBuiltHome from './world-co-built-home'
 import keepsake from './widget-keepsake'
+import localCompute from './compute-wasm-local'
 
 // A plain offline player can omit the Spark runtime altogether.
 declare const __FORMA_SPLAT_PLAYER__: boolean
@@ -33,4 +34,5 @@ export default [
   physicsDynamics,
   coBuiltHome,
   keepsake,
+  localCompute,
 ]

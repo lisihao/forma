@@ -1,0 +1,7 @@
+{
+  "id": "compute-wasm-local",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "title": "本地 Wasm 计算",
+  "description": "在隔离的 Worker 中按内容摘要和资源预算运行受信任的计算模块。"
+}

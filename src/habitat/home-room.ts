@@ -2,6 +2,7 @@ import { homeConfig, homeSchema, type HomeConfig } from '../../plugins/world-co-
 import { widgetConfig, type HabitatView } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
+import { markRoomAction } from '../world-capabilities/edges'
 import {
   createHomeRegistry,
   homeEntityState,
@@ -76,7 +77,7 @@ export function projectRoom(
   view: HabitatView,
   registry: AffordanceRegistry,
   bindings = homeConfig(view.spec)?.entities?.bindings,
-  actor: 'userAvatar' | 'aiCompanion' = 'userAvatar',
+  actor: 'userAvatar' | 'aiCompanion' | 'restore' = 'userAvatar',
 ) {
   const proposed = registry.snapshot()
   // entities.at is the travelling user's legacy field. The host's approach is private.
@@ -92,5 +93,6 @@ export function projectRoom(
   // can differ after a round trip through the legacy remotes field.
   for (const scene of [proposed, projected]) for (const e of scene.entities) e.capabilities.sort()
   if (JSON.stringify(projected) !== JSON.stringify(proposed)) throw Error('这次效果无法保存到书房')
+  if (actor !== 'restore') markRoomAction(view.spec)
   return restored
 }

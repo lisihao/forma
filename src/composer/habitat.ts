@@ -13,6 +13,7 @@ import { assetUri, separateModels } from '../assets-hub/uri'
 import { SIMREADY_WIDGET } from '../assets-hub/simready-glb'
 import { interactionSnapshot, type SceneEntities } from './interaction'
 import { z } from 'zod'
+import { privateCapabilities, validateState, capabilityArchive } from '../world-capabilities/schema'
 import { assertPlainData } from '../modeling/plain-data'
 import { compileExpression } from '../engine/expression'
 import { plugins } from '../plugins/catalog'
@@ -121,6 +122,7 @@ export const habitatSchema = z
         pose: characterSpecSchema.shape.pose.optional(),
       }),
     widgets: z.array(widget).optional(),
+    capabilityState: privateCapabilities.optional(),
     ecs: interactionSnapshot.optional(),
     physics: physicsOptions.optional(),
     physicsState: physicsState.optional(),
@@ -149,6 +151,16 @@ export const habitatSchema = z
           message: error instanceof Error ? error.message : '控件配置无效',
         })
       }
+    }
+    if (s.capabilityState) {
+      const console = s.widgets?.find((w) => w.type === 'home-console' && w.id === 'home_console')
+      const config = console?.config
+      const archive = capabilityArchive.safeParse(
+        config && typeof config === 'object' && 'capabilities' in config
+          ? config.capabilities
+          : undefined,
+      )
+      if (!validateState(archive.data, s.capabilityState)) issue('本地计算状态缺少有效的绑定或制品证据')
     }
     for (const row of s.ecs ?? [])
       if (!keys.has(row.id.split('/')[0])) issue('找不到交互实体对应的控件 ' + row.id)
