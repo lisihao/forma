@@ -1,4 +1,4 @@
-# 共建家与星灯渡口 · Q4C-2
+# 共建家与星灯渡口 · Q4C-2B
 
 > 把刚才捡到的星星挂到窗边，以后天黑就亮。
 
@@ -23,13 +23,31 @@
 | **切到夜晚** | **撤销** | **重做** |
 | [![星灯的暖色内芯和窗外夜景](co-built-home/night.webp)](co-built-home/night.webp) | [![撤销后摘灯，收藏仍在](co-built-home/undo.webp)](co-built-home/undo.webp) | 原始截图与左侧夜景逐字节相同，可在验收页查看独立的重做截图。 |
 
+## 窗边阅读椅
+
+| 原版 · `b312521` | 胡桃木与亚麻 · Q4C-2B |
+| --- | --- |
+| [![原版方盒椅和椭圆软垫](co-built-home/chair-before.webp)](co-built-home/chair-before.webp) | [![弯木扶手、斜锥腿、圆角亚麻软垫与滚边](co-built-home/chair-after.webp)](co-built-home/chair-after.webp) |
+
+两张图均为 Chrome 实拍。为了避开前景的电视，验收时调用现有 `frameAt([0.82, 0.57, 1.45], -0.145, 0.23, 1.38)` 固定特写机位。普通全景和书桌机位仍会遮住部分椅身。
+
+[新椅](../../plugins/world-co-built-home/reading-chair.ts)保留原位置，略朝书桌。扶手和侧框用连续曲线成形，滚边沿圆角截面走线。两个 64 × 64 的程序化纹理表现木纹与织物，地毯上叠加柔和的接触阴影。共 20 个网格、6,478 个三角形，卸载释放 17 个几何体、5 个材质、3 张贴图。Chrome 独立测量以已有投影物体的场景为基线，装卸后 10 类 WebGL 句柄逐项回到原值。
+
 ## 三种影调，一个世界
 
-| 赛璐璐 · `anime` | 电影 · `cinema` | 写真 · `glamour` |
-| --- | --- | --- |
-| [![默认赛璐璐风格](co-built-home/anime.webp)](co-built-home/anime.webp) | [![电影镜头与环境布光](co-built-home/cinema.webp)](co-built-home/cinema.webp) | [![摄影棚式轮廓光](co-built-home/glamour.webp)](co-built-home/glamour.webp) |
+同一白天、同一内置 [MIT anime-pilot](anime-pilot-actor.md)，每行只切换影调。点图可放大。
 
-以上为同机位、同一内置 [MIT anime-pilot](anime-pilot-actor.md) 的 Chrome 实拍。切换影调会修改 `home_console.config.style` 和世界镜头，支持撤销与重做。电影与写真通过材质、镜头、补光和轮廓光呈现，保留角色原有造型。全景、书桌、窗边、近颜和背面可独立切换。
+| 机位 | 赛璐璐 `anime` | 电影 `cinema` | 写真 `glamour` |
+| --- | --- | --- | --- |
+| 全景 | [![明亮的桌面和窗景](co-built-home/anime.webp)](co-built-home/anime.webp) | [![冷调低饱和窗景](co-built-home/cinema.webp)](co-built-home/cinema.webp) | [![暖调影棚全景](co-built-home/glamour.webp)](co-built-home/glamour.webp) |
+| 近颜 | [![赛璐璐近颜](co-built-home/face-anime.webp)](co-built-home/face-anime.webp) | [![电影近颜](co-built-home/face-cinema.webp)](co-built-home/face-cinema.webp) | [![写真近颜发丝的玫瑰轮廓光](co-built-home/face-glamour.webp)](co-built-home/face-glamour.webp) |
+| 背面 | [![赛璐璐背面](co-built-home/back-anime.webp)](co-built-home/back-anime.webp) | [![电影背面](co-built-home/back-cinema.webp)](co-built-home/back-cinema.webp) | [![写真背面的发丝和肩线](co-built-home/back-glamour.webp)](co-built-home/back-glamour.webp) |
+
+[书房布光](../../plugins/world-co-built-home/room.ts)保留赛璐璐的明亮天光，电影使用偏冷的天光和低饱和镜头。写真将半球光强度降至同一时段的 26%，暖主光从斜前方照进来，肩后增加玫瑰色轮廓光。专用镜头 `home-glamour` 在已有光学合成阶段处理暖色、高光与暗角。切换写入 `home_console.config.style` 和镜头，支持撤销和重做，规则与领奖照旧。
+
+同机位取 1920 × 1200、DPR 1 的原始 PNG，去掉界面控件区域，比较从 `(0, 161)` 开始的 1920 × 948 像素。赛璐璐与写真的 RGB 通道平均绝对差（0–255）从原版到本次分别为全景 **5.895 → 19.203**、近颜 **7.913 → 30.795**、背面 **7.133 → 19.158**。该指标描述像素色差，审美判断可直接对照上图。
+
+现在也能把[本机已转换的 SimReady 马克杯](simready-assets.md)装进这间书房。点红杯近看，点「全景」回到房间。该物件与桌面原有的绿茶杯分开。
 
 书房使用实时 WebGL 2、PBR 材质与程序化几何。窗外远景是[已有的 CC0 摄影素材](../../plugins/world-co-built-home/README.md)的裁切，暮色与星夜由着色器混合。室内灯、天光与纪念物的点光源独立变化。时段由用户选择，未接现实日落时间。近看可辨出简化的家居几何和固定远景，场景没有使用 4DGS 或 CUDA。
 
@@ -78,7 +96,22 @@
 
 Chrome 自动化用隔离的浏览器上下文分别扮演作者和接收者。作者只改 World IR，接收者在断网文件中获胜、挂铃、切夜、撤销、重做、再导出。另一个上下文重开后再次验证日夜状态。窄屏采用 Chrome 触控模拟，外部陌生作者本人和实体手机仍需 Q5 验证。
 
-## 本机实测
+## Q4C-2B 本机实测
+
+2026-12-29，Apple M4，Chrome 159.0.8154.113，ANGLE Metal。生产构建，视口 1440 × 900，DPR 1，画布 1440 × 748。默认白天全景的一帧提交 143 次场景绘制、594,883 个三角形。下表来自[共建家验收脚本](../../tools/co-built-home-check.mjs)的拖动取样，不含额外装入的 SimReady 模型。GPU 时间在另一轮相同拖动中用计时查询采集。
+
+| 项目 | 样本 | p50 | p95 |
+| --- | ---: | ---: | ---: |
+| CPU 绘制回调 | 83 | 1.100 ms | 1.900 ms |
+| GPU 绘制 | 83 | 3.596 ms | 5.804 ms |
+| 相邻绘制帧间隔 | 82 | 16.666 ms | 16.670 ms |
+
+- 两张卡带各接星 8/8。桌面拾星灯和触控模拟风铃均完成挂放、撤销、重做，撤销后 10 类 WebGL 句柄全部回到各自预热基线。
+- 空挂钩、挂灯、断网桌面、断网窄屏、再次导出的风铃共 5 个静止窗口（1,102.1–1,103.2 ms）。每个窗口均为 **0 rAF 请求、0 GL 绘制、0 新帧**。
+- 播放器模板为 1,432,372 B。空挂钩 `Star-Cartridge.html` 为 18,584,385 B，挂星灯的 `CoBuilt-Home.html` 为 18,585,155 B，挂风铃的 `Moon-Chime-Home.html` 为 18,584,751 B。5 个独立断网文件上下文均为 **0 HTTP、0 报错、0 模型请求、0 token**。
+- 运行 `node tools/co-built-home-check.mjs` 复验两张卡带。此次截图、离线作品和量测在 Git 忽略的 `deliverables/Habitat-Q4C2B-Polish/`，其中 `home-gate/verified.json` 记录生产构建验收，`style-difference.json` 记录色差，`chair-lifetime.json` 记录单椅装卸。触控仅在 Chrome 模拟，实体手机留待 Q5。
+
+## Q4C-2 原始验收记录
 
 2026-12-29，功能提交 `3699e7e`，Apple M4，Chrome 159.0.8154.113，ANGLE Metal。使用生产构建，桌面视口 1440 × 900、DPR 1，实际 3D 画布 1440 × 748。对默认全景拖动取样，GPU 使用 `EXT_disjoint_timer_query_webgl2` 在另一次相同拖动中独立计时。三行各自计量，不能相加。该视角的采样帧有 131 次场景绘制，提交 589,541 个三角形。
 
@@ -94,7 +127,7 @@ Chrome 自动化用隔离的浏览器上下文分别扮演作者和接收者。�
 - 实际浏览器下载的 `CoBuilt-Home.html` 为 **18,576,623 B**，风铃版为 **18,576,216 B**。两个空挂钩入口分别为 18,575,853 B 和 18,575,851 B。5 个断网 `file://` 上下文均为 **0 HTTP、0 模型请求、0 token、0 报错**。此结论只覆盖已内嵌的资源和本地规则。
 - 验收包含 36 张原始 PNG 与一段 1440 × 900、30 fps、约 39.37 秒的无声 H.264 实录。文档图片由原始截图转为 WebP，方便在仓库中查看。
 
-## 如何复验
+### 复验原有卡带和录屏流程
 
 按仓库要求安装依赖和本机 Chrome，在仓库根目录运行下面两条命令。安装了 ffmpeg 时会同时录制无声 MP4。
 

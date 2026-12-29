@@ -1,3 +1,5 @@
+import { readSimreadyModel, simreadyResources } from '../assets-hub/simready-glb'
+export { simreadyResources } from '../assets-hub/simready-glb'
 import { SpatialApplication } from './application'
 import {
   assertWorldResource,
@@ -81,6 +83,11 @@ export function habitatRuntimeBytes(runtimeHtml: string, resourceDelta = 0) {
   return bytes(runtimeHtml) + next + String(next).length - String(size).length - 8
 }
 export function estimateHabitatBytes(base: number, snapshot: ReturnType<typeof saveHabitat>) {
+  const project = snapshot.app.project
+  if (project.kind === 'script' && project.plan.habitat) {
+    for (const [key, pin] of simreadyResources(project.plan.habitat))
+      base += bytes(json(key)) + 4 + 4 * Math.ceil(pin.bytes / 3)
+  }
   return base + bytes(json(snapshot))
 }
 // A player built without an optional actor should never request, embed or
@@ -92,9 +99,12 @@ export function habitatPlayerPaths(runtime: string, actor?: string) {
 function prepareHabitatPackage(value: unknown, runtimeHtml: string) {
   const { session, skin, worldIR } = openHabitat(value)
   if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
+  const { spec } = readHabitat(session.current)
+  const pins = simreadyResources(spec)
   return {
     archive: saveHabitat(session, skin, { worldIR }),
-    paths: habitatPlayerPaths(runtimeHtml, readHabitat(session.current).spec.character.actor),
+    paths: [...habitatPlayerPaths(runtimeHtml, spec.character.actor), ...pins.keys()],
+    pins,
   }
 }
 export function packageHabitat(
@@ -127,8 +137,16 @@ export async function packageHabitatWithResources(
   asset?: ResourceFile,
 ) {
   if (asset?.remote) throw Error('远程伴侣不能作为内嵌模型。')
-  const { archive, paths } = prepareHabitatPackage(value, runtimeHtml)
-  return embed(archive, runtimeHtml, paths, await collectResources(paths, asset))
+  const { archive, paths, pins } = prepareHabitatPackage(value, runtimeHtml)
+  const resources = await collectResources(
+    paths.filter((path) => !pins.has(path)),
+    asset,
+  )
+  for (const [key, pin] of pins) {
+    const file = await readSimreadyModel(pin.source, pin)
+    resources[key] = new Uint8Array(file.bytes)
+  }
+  return embed(archive, runtimeHtml, paths, resources)
 }
 function embed(
   archive: unknown,
@@ -151,7 +169,7 @@ function embed(
     const bytes = Object.hasOwn(resources, path) ? resources[path] : undefined
     if (!(bytes instanceof Uint8Array) || !bytes.length) throw Error('离线应用缺少资源：' + path)
     files[path] = base64(bytes)
-    if (!isPilotResource(path)) {
+    if (!isPilotResource(path) && !path.startsWith('asset://nvidia-simready/')) {
       // Keys use the same escaped JSON representation as the resource payload;
       // Base64 values contain no characters requiring JSON escaping.
       baseSize += json(path).length + 3 + files[path].length + (baseCount++ ? 1 : 0)

@@ -12,6 +12,7 @@ export function lensLevels(optics: Pick<LensExtension, 'mode' | 'finish'>, ev: n
   const optical = optics.mode !== 0
   return {
     optical,
+    ...(optics.finish === 'glamour' ? { studio: true } : {}),
     gain: optical && !optics.finish ? base * 2 ** ev : base,
     exposureFactor: optical && optics.finish ? 2 ** (ev * 0.54) : 1,
   }
@@ -168,12 +169,22 @@ export function createRoomLens(
           halo+=textureLod(scattered,uv,level+3.2).rgb*.45;
           float scatterAmount=finish<1.5 ? .075 : (finish<2.5 ? .055 : .025);
           light=(light+halo*vec3(1.,.98,.94)*scatterAmount)*exposureFactor;
+          if(finish>3.5) light+=halo*vec3(.061,.026,.018)*exposureFactor;
           gl_FragColor=vec4(light,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           float y=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
 
           vec3 code=gl_FragColor.rgb;
+          if(finish>3.5){
+            // Warm highlights, deep plum shadows and a soft shoulder. Work
+            // in display space so the falloff survives the exposure meter.
+            vec3 curve=code+(code-.42)*(.26-.36*abs(code-.5));
+            vec3 shade=mix(vec3(.018,.004,.018),vec3(.042,.015,-.008),smoothstep(.08,.77,y));
+            vec3 portrait=mix(vec3(y),curve,.88)+shade*(1.-smoothstep(.79,1.,y));
+            gl_FragColor.rgb=clamp(portrait*(1.-.27*smoothstep(.035,.94,r2)),0.,1.);
+            return;
+          }
           vec3 contrast=code+(code-.43)*(.94-abs(code-.5)*1.62);
           gl_FragColor.rgb=mix(code,contrast,finish<1.5 ? .47 : (finish<2.5 ? .32 : .13));
           float cool=1.-smoothstep(.03,.38,y);
@@ -266,7 +277,9 @@ export function createRoomLens(
             ? 2
             : optics.finish === 'natural'
               ? 3
-              : 0
+              : optics.finish === 'glamour'
+                ? 4
+                : 0
       const applied = levels()
       exposureFactor.value = applied.exposureFactor
       gain.value = applied.gain

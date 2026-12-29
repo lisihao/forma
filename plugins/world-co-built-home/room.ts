@@ -4,6 +4,7 @@ import type { HabitatView } from '../../src/composer/habitat'
 import type { WorldContext, WorldInstance } from '../../src/plugins/types'
 import { homeConfig } from './config'
 import { mountDeskDetails } from './room-objects'
+import { mountReadingChair } from './reading-chair'
 
 /** Room-owned additions are disposed here; the furnished interior belongs to the host. */
 export function mountHomeRoom(ctx: WorldContext): WorldInstance {
@@ -56,13 +57,15 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
   const skyPlane = mesh(new THREE.PlaneGeometry(25, 11.8), sky, 'home-lagoon')
   skyPlane.position.set(width / 2, 1.76, -8)
   const timeUniform = { value: 0.5 }
+  const windowTint = { value: new THREE.Color() }
   let bitmap: ImageBitmap | undefined
   let panorama: THREE.Texture | undefined
   let disposed = false
   sky.onBeforeCompile = (shader) => {
     shader.uniforms.homeTime = timeUniform
+    shader.uniforms.windowTint = windowTint
     shader.fragmentShader =
-      'uniform float homeTime;\n' +
+      'uniform float homeTime; uniform vec3 windowTint;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -90,11 +93,11 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
         float streak = exp(-dx*dx*40. - abs(dy)*49.) * step(dy,0.) * smoothstep(.75,.99,lit);
         vec3 night = mix(water,sky,skyMask) + vec3(.6,.78,1.) * star*.56
           + vec3(1.,.58,.23) * (pier * 1.2 + streak * max(0.,luma-.18)*.48);
-        diffuseColor.rgb = homeTime < .25 ? day : homeTime < .75 ? dusk : night;
+        diffuseColor.rgb = windowTint * (homeTime < .25 ? day : homeTime < .75 ? dusk : night);
       #endif`,
       )
   }
-  sky.customProgramCacheKey = () => 'co-built-home-lagoon-v1'
+  sky.customProgramCacheKey = () => 'co-built-home-lagoon-v2'
   if (typeof createImageBitmap !== 'undefined') {
     void readWorldResource('/plugins/world-co-built-home/lagoon.webp')
       .then((bytes) =>
@@ -162,28 +165,12 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
     tie.scale.set(1.6, 0.6, 1)
     tie.position.set(edge, 1.18, 0.31)
   }
-  const wood = standard(0x68584a)
   const fabric = standard(0x89877d)
-  const cushion = standard(0xaaa395)
   const dark = standard(0x393c38, { metalness: 0.42, roughness: 0.45 })
   const brass = standard(0xa08460, { metalness: 0.68, roughness: 0.37 })
   const green = standard(0x4f6654, { side: THREE.DoubleSide })
   const greenLight = standard(0x71836b, { side: THREE.DoubleSide })
-  // Quiet reading chair, placed away from the desk and actor's central area.
-  box('reading-chair-seat', fabric, 0.82, 0.48, 1.45, 0.76, 0.19, 0.72)
-  const back = box('reading-chair-back', fabric, 0.82, 0.86, 1.12, 0.76, 0.82, 0.17)
-  back.rotation.x = -0.08
-  const pillow = mesh(new THREE.SphereGeometry(1, 24, 14), cushion, 'reading-chair-cushion')
-  pillow.scale.set(0.33, 0.075, 0.3)
-  pillow.position.set(0.82, 0.61, 1.42)
-  pillow.castShadow = pillow.receiveShadow = true
-  const backPillow = mesh(new THREE.SphereGeometry(1, 20, 12), cushion, 'reading-chair-back-cushion')
-  backPillow.scale.set(0.28, 0.32, 0.07)
-  backPillow.position.set(0.82, 0.91, 1.23)
-  backPillow.rotation.x = -0.08
-
-  for (const x of [0.52, 1.12])
-    for (const z of [1.2, 1.7]) box('chair-leg', wood, x, 0.21, z, 0.055, 0.42, 0.055)
+  const releaseChair = mountReadingChair(root)
   // A low pile-woven rug visually joins chair and desk without an extra caster.
   const rug = box('woven-rug', fabric, 1.18, 0.012, 1.8, 1.85, 0.022, 1.7)
   rug.castShadow = false
@@ -260,7 +247,7 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
   }
   syncSocket(ctx.view)
   const placeRim = ({ guide }: HabitatView) =>
-    rim.position.set(guide.pose.x + 0.62, 1.91, guide.pose.z - 0.58)
+    rim.position.set(guide.pose.x + 0.54, 1.86, guide.pose.z - 0.48)
   placeRim(ctx.view)
 
   const palettes = { day: 0xc5d1cd, dusk: 0xc29c8a, night: 0x1d3040 } as const
@@ -279,23 +266,31 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
     rod.position.y = rodOffset / 2
     ceilingCap.position.y = rodOffset
     linen.emissiveIntensity = time === 'day' ? 0.08 : time === 'dusk' ? 0.96 : 1.55
-    rim.color.setHex(style === 'glamour' ? 0xffd3be : style === 'anime' ? 0xc4ddff : 0xffe2c5)
-    rim.intensity = style === 'glamour' ? 5.8 : style === 'anime' ? 0.49 : 0.21
+    const studio = style === 'glamour'
+    const film = style === 'cinema'
+    const night = time === 'night'
+    const day = time === 'day'
+    // Flag the window for the portrait. The practical and rose kicker stay
+    // directional, with less sky bounce competing against them on the face.
+    if (studio) windowTint.value.setRGB(0.74, 0.46, 0.44)
+    else if (film) windowTint.value.setRGB(0.7, 0.92, 1.22)
+    else windowTint.value.setRGB(1, 1, 1)
+    rim.color.setHex(studio ? 0xff719b : film ? 0xb7dbff : 0xc4ddff)
+    rim.intensity = studio ? (night ? 4.8 : 8.4) : film ? 0.61 : 0.49
     const { sun, hemi, fill, lamp, sky: background, fog } = ctx.lighting
     ctx.atmosphere?.(0, 0)
     background.setHex(color)
     fog.color.setHex(color)
     fog.near = 13
     fog.far = 38
-    sun.color.setHex(time === 'day' ? 0xffedda : time === 'dusk' ? 0xffc7a1 : 0x9cb8cc)
-    sun.intensity = time === 'day' ? 2.75 : time === 'dusk' ? 1.15 : 0.14
-    hemi.color.setHex(time === 'night' ? 0xa9bbc7 : 0xe5e1d5)
-    hemi.groundColor.setHex(0x8a7462)
-    hemi.intensity = time === 'day' ? 1.16 : time === 'dusk' ? 0.7 : 0.32
-    fill.color.setHex(style === 'glamour' ? 0xffe2d3 : style === 'anime' ? 0xd6e2f0 : 0xe2d8cb)
-    fill.intensity =
-      (style === 'glamour' ? 1.32 : style === 'anime' ? 0.72 : 0.48) * (time === 'night' ? 0.52 : 1)
-    fill.position.set(style === 'glamour' ? 5.5 : -0.6, 3.55, 4.4)
+    sun.color.setHex(studio ? 0xffb394 : film ? 0xcadffa : day ? 0xffedda : night ? 0x9cb8cc : 0xffc7a1)
+    sun.intensity = (day ? 2.75 : night ? 0.14 : 1.15) * (studio ? 0.59 : 1)
+    hemi.color.setHex(night ? 0xa9bbc7 : film ? 0xc4d5ee : 0xe5e1d5)
+    hemi.groundColor.setHex(studio ? 0x754151 : film ? 0x596877 : 0x8a7462)
+    hemi.intensity = (day ? 1.16 : night ? 0.32 : 0.7) * (studio ? 0.26 : film ? 0.82 : 1)
+    fill.color.setHex(studio ? 0xffdab9 : film ? 0xbdd4ea : 0xd6e2f0)
+    fill.intensity = (studio ? 2.12 : film ? 0.48 : 0.72) * (night ? 0.4 : 1)
+    fill.position.set(studio ? -3.8 : -0.6, studio ? 2.9 : 3.55, 4.4)
     lamp.color.setHex(0xffc27e)
     lamp.intensity = time === 'day' ? 0.48 : time === 'dusk' ? 1.79 : 2.78
     lamp.position.set(lx, top + 0.48, lz)
@@ -327,6 +322,7 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
       if (disposed) return
       disposed = true
       releaseDetails()
+      releaseChair()
       root.removeFromParent()
       panorama?.dispose()
       bitmap?.close()

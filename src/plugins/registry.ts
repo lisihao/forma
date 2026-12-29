@@ -34,7 +34,7 @@ const contracts = {
   lenses: common.extend({
     mode: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     barrel: z.number().min(-0.25).max(0.25),
-    finish: z.enum(['cinema', 'film', 'natural']).optional(),
+    finish: z.enum(['cinema', 'film', 'natural', 'glamour']).optional(),
   }),
   actors: mountable
     .extend({

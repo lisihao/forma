@@ -8,6 +8,13 @@ const plugin: FormaPlugin = {
   ...manifest,
   apiVersion: 1,
   register(host) {
+    host.lenses.register({
+      id: 'home-glamour',
+      title: '暖调写真',
+      mode: 2,
+      barrel: 0,
+      finish: 'glamour',
+    })
     host.worlds.register({
       id: 'co-built-home',
       title: '窗畔书房',

@@ -458,3 +458,76 @@
     justify-self: start;
   }
 }
+
+#simready-install {
+  justify-self: start;
+}
+#simready-credit {
+  position: absolute;
+  left: var(--pad);
+  bottom: 16px;
+  max-width: calc(100% - 2 * var(--pad));
+  max-height: 32%;
+  overflow: auto;
+  padding: 8px 12px;
+  border-radius: var(--round);
+  background: var(--flag);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+#simready-credit a {
+  color: inherit;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+#simready-credit > a {
+  font-weight: 600;
+  text-decoration: none;
+  margin-right: 8px;
+}
+#simready-credit div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#simready-credit button {
+  font-size: inherit;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0;
+  min-height: 32px;
+}
+#simready-credit span {
+  color: var(--muted);
+}
+#simready-credit :is(a, button):hover {
+  text-decoration: underline;
+}
+#simready-credit :is(a, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#room[data-fitting] #simready-credit {
+  display: none;
+}
+@container room (max-width: 920px) {
+  body[data-home] #simready-credit {
+    bottom: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 24px);
+    padding-block: 8px 2px;
+  }
+  #simready-credit button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #simready-credit div {
+    gap: 4px 8px;
+  }
+}

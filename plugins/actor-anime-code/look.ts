@@ -74,6 +74,7 @@ export function paintPilot(
   const updateToon = (camera: THREE.PerspectiveCamera, height: number, snapshot?: ActorLighting) => {
     previous.copy(light.uAir.value)
     portrait = snapshot?.portrait ?? true
+    light.uStudio.value = !portrait && snapshot?.studio ? 1 : 0
     if (Number.isFinite(height) && height > 0)
       light.uPixel.value = (2 * Math.tan((camera.getEffectiveFOV() * Math.PI) / 360)) / height
     if (!snapshot || snapshot.portrait) {

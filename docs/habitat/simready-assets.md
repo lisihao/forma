@@ -1,4 +1,4 @@
-# 在 Forma 资产库检索 NVIDIA SimReady
+# 检索并装入 NVIDIA SimReady 物件
 
 [公开数据集](https://huggingface.co/datasets/nvidia/simready-assets)列出 3,285 个 OpenUSD 资产，总计约 506 GB。Forma 随应用提供[目录索引](../../public/assets/hub/simready-index.json)，不内置 NVIDIA 模型、贴图或转换后的几何。搜索、复制 URI 和复制命令都不需要连接 Hugging Face。
 
@@ -54,20 +54,84 @@ node tools/habitat.mjs assets fetch asset://nvidia-simready/dishware_mug_a01@1
 
 `forma.asset.v1` 是公共库、本地库和 SimReady 共用的描述格式。`entry` 携带 URI、双语名称、标签、尺寸（已知时）、许可、署名和能力。SimReady 的 `entry.simready` 补充原始 ID、分类、来源页、下载基址以及解析后的根 USD 路径。OpenUSD 是原始模型的场景描述，GLB 是供渲染器读取的转换产物。两者都不需要进提示词。
 
-[World Compiler](../../tools/world-compiler.ts) 仅把分类和数量摘要附到规划提示词中。本次 17 类的摘要为 481 个字符。工具可调用 `searchSimready(query, { category, offset, limit })` 按需读取候选，每次最多 50 项。模型调用不会自动下载这些资产。
+[World Compiler](../../tools/world-compiler.ts) 仅把分类和数量摘要附到规划提示词中。Q4C-2B 的 17 类摘要为 488 个字符。工具可调用 `searchSimready(query, { category, offset, limit })` 按需读取候选，每次最多 50 项。模型调用不会自动下载这些资产。
 
 例如用户要「一只钢制马克杯」，可以先检索「马克杯」，在已下载包的语义层核对 `steel`。只凭目录名称无法确认材质。现有 World IR 的 `kind: "asset"` 通过 URI 复用已有控件，`kind: "sculta"` 可描述新造物。[装配器](../../src/world-ir/compiler.ts)在渲染前通过 [assetLoader](../../src/assets-hub/objects.ts) 按 URI 去重和装载可实例化资产。
 
-SimReady 目前可查询、单独预取和转换。世界编译器尚不能直接把任意 GLB 装入场景，会给出拉取命令。若要自动装配，下一步是让编译结果列出已选 URI、所需格式和缺失资源，由预取步骤在渲染前先查已校验缓存，仅对获准联网的缺项下载，离线时报告缺项。候选命中本身不应触发下载。
+## 把马克杯放进书房
+
+1. 在仓库根目录执行 `node tools/habitat.mjs assets fetch asset://nvidia-simready/dishware_mug_a01@1`。确认 `conversion.status` 是 `converted` 或 `cached`。如只有 USD，按上面的转换说明安装转换器，再运行同一命令。
+2. 运行 `npm run dev`，在本机打开 `/habitat.html#co-built-home`。在「资产库」选「NVIDIA SimReady」，搜索 `dishware_mug_a01`，点「从本机装入」。浏览和装入不会向 Hugging Face 拉取模型。没有本地副本时，详情给出该项的完整拉取命令。
+3. 红色马克杯出现在原有绿茶杯旁。点杯身或署名区的「检视」近看，点「全景」返回。撤销移除物件和署名，重做会一起恢复。刷新后从本机存档和浏览器资产库恢复。
+4. 点「导出」下载 HTML。换一个断网的 Chrome 上下文打开，仍能检视和改尺寸。点「改造世界」修改 `size` 后，选择「重编译并应用」，再导出即可分享修改后的版本。
+
+[![在资产库按 slug 选择已下载的马克杯，查看本机装入入口](simready-assets/mug-picker.webp)](simready-assets/mug-picker.webp)
+
+| 书房内装入的红色马克杯 | 断网重开后点击杯身检视 |
+| --- | --- |
+| [![红杯在绿茶杯旁，左下方显示署名](simready-assets/mug-mounted.webp)](simready-assets/mug-mounted.webp) | [![离线包中近看杯沿与把手](simready-assets/mug-offline-inspect.webp)](simready-assets/mug-offline-inspect.webp) |
+
+[查看 390 × 844 触控模拟下的署名和检视控件](simready-assets/mug-mobile.webp)。图中红杯来自 [dishware_mug_a01](https://huggingface.co/datasets/nvidia/simready-assets/tree/main/dishware_mug_a01)，**NVIDIA SimReady Assets (CC BY 4.0)**。由 OpenUSD 转为 GLB，使用书房灯光渲染，截图编码为 WebP。
+
+### World IR 和运行时
+
+也可以在 `objects` 中添加下面这条声明，坐标相对桌面中心，单位为米。
+
+```json
+{
+  "kind": "asset",
+  "id": "red_mug",
+  "asset": "asset://nvidia-simready/dishware_mug_a01@1",
+  "position": [0.79, -0.15],
+  "size": [0.11444472, 0.07999943, 0.0901998]
+}
+```
+
+- [本地路由](../../tools/simready-local.mjs)只在 Vite 开发服务上开放同源环回 `GET /api/simready/<slug>/model.glb`。只接受索引里的小写 slug，检查规范目录、符号链接、来源、许可与转换回执，复核模型长度、网格数和 SHA-256。没有任意路径或下载代理。静态站没有这条路由。Node 的世界编译器和 `habitat.mjs pack` 直接读取同一份已验证缓存。
+- [加载器](../../src/assets-hub/simready-glb.ts)从 IndexedDB 或本机路由取模型，核验后在浏览器保存副本。每次装配按 URI 去重，Workspace 保存来源、摘要、字节数和摆放参数。GLB 必须自包含，单件上限 256 MiB，JSON 块上限 4 MiB，访问器元素合计不超过 1,000,000。未验证目录中所有模型都能转换或适配这些限制。
+- [S0 控件](../../src/assets-hub/simready-widget.ts)保留 GLB 节点变换，用变换后的顶点包围盒确定底部中心。按 `size` 的 X、Y、Z 分别缩放，Y 向上。省略时优先采用包中尺寸，再回退到 GLB 自身尺度。支持投影、接影和射线点选。这里装配静态可视几何，未移植 OpenUSD 的碰撞体、刚体、关节或仿真。
 
 ## 离线和来源
 
-- `file://` 或带 `#portable` 元素的播放器内联同一份索引。可翻页、搜索和复制命令，外部预览与跳转入口关闭。提供方在请求发出前拒绝 `fetch`。导出作品不携带外部模型或远程缩略图。
+- `file://` 和带 `#portable` 的播放器内联索引，关闭联网预览。导出只附带当前声明引用的 GLB，每个来源和摘要组合在 `forma-world-resources` 中只有一份。离线重新打开时按摘要核验，缺失或损坏会报错，不向开发服务器或 Hugging Face 回退。原始 USD、整库缓存、转换命令、本机路径和远程预览图均不随作品导出。署名区保留可手动打开的来源与许可链接。
 - 用 `node tools/sync-simready-index.mjs` 更新索引。脚本只跟随[公开根目录](https://huggingface.co/api/datasets/nvidia/simready-assets/tree/main)的同路径分页链接，跳过文件、拒绝重复 URI，并按区分大小写的目录名排序。URI 用小写 slug，实际 HF 地址保留原始大小写。`@1` 是 Forma 目录标识版本，远端文件仍从 `main` 解析。
 - 17 个分类和中文关键词由 Forma 按目录名及词典推断，未经逐项人工翻译。包内原始语义单独保存。例如马克杯的目录名是 `dishware_mug_a01`，上游语义标签写的是 `bowl`。
 - 署名为 **NVIDIA SimReady Assets (CC BY 4.0)**。再分发时保留来源和[许可链接](https://creativecommons.org/licenses/by/4.0/)，注明转换或编辑。另见 [NOTICES](../../public/NOTICES.txt)。
 
-## 实测记录
+## Q4C-2B 运行时实测
+
+2026-12-29，macOS arm64，Chrome 159.0.8154.113。指定 CLI 重新下载马克杯（`reused: false`），36 个文件共 4,823,060 B，通过 30 项 BOM 校验。用 usd2gltf 0.3.5、usd-core 26.11、NumPy 1.26.4 转换出 3,000,928 B 的 GLB，SHA-256 为 `39988ac3c013e49799a384433610d4f8cc1ec484a08a64cd1f0d3035d0ac75c9`。书房中实装 11,876 个三角形，底部中心位于 `[3.99, 0.82, 2.47]` 米。
+
+| Chrome 实测 | 结果 |
+| --- | --- |
+| 真实装入、重做、刷新、导出 | 本机 GLB 路由合计 1 次，之后复用 IndexedDB，外部请求 0 次 |
+| 预热空房 → 装入 → 撤销 | 纹理 27 → 30 → 27，缓冲区 535 → 539 → 535，VAO 337 → 339 → 337，程序 31 → 32 → 31。其余 6 类不变 |
+| 检视时静止窗口 | 装入后 1,103.0 ms，断网重开后 1,102.3 ms，均为 0 rAF 请求、0 GL 绘制、0 新帧 |
+| 作者导出 → 断网编辑 → 再导出 | 界面预估与下载均为 22,586,259 B → 将尺寸改为 `[0.16, 0.13, 0.12]` 米并撤销、重做 → 22,585,825 B |
+| 两个独立的 `file://` 接收者 | 各自 0 HTTP、0 控制台或页面报错，模型字节与原始 GLB 的 SHA-256 相同 |
+| 断网尝试装入未缓存的眼镜 | 显示完整的 `node tools/habitat.mjs assets fetch asset://nvidia-simready/accessory_eyeglasses_a01@1`，世界版本号不变，0 HTTP |
+
+首次编辑会让空房间额外创建阴影 VAO，因此先在未装杯的书房切换到暮色再切回白天，再按同机位、同时段比较 10 类句柄。测量不代表显存占用。真实下载只验证了这只马克杯，合成夹具使用蓝色长方体。没有付费推理或真实 LLM 调用。
+
+另用两个断网作品在 Apple M4、ANGLE Metal 上做同机位拖动对照。均为白天全景、赛璐璐、1440 × 748 画布、DPR 1。各先预热一次，再沿同一轨迹分轮计时。下表为一次配对取样，CPU、GPU 各 83 帧，帧间隔 82 个。结果受机器当时负载影响，不能推断每个模型的固定开销。
+
+| 离线作品 | 场景绘制 / 三角形 | CPU 回调 p50 / p95 | GPU 绘制 p50 / p95 | 帧间隔 p50 / p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 空挂钩 | 143 / 594,883 | 0.800 / 0.900 ms | 4.495 / 7.442 ms | 16.666 / 16.666 ms |
+| 同一书房装入红杯 | 144 / 606,759 | 1.300 / 2.800 ms | 5.340 / 8.539 ms | 16.666 / 16.666 ms |
+
+两份 HTML 的摘要、离线请求和计时查询见本机验收包的 `paired-drag.json`。此组取样与[共建家默认场景](co-built-home.md)的静态站验收分开。
+
+复验时保留 Vite 服务，在另一终端运行以下命令，端口按本机启动地址调整。第二条需要先拉取并转换马克杯。
+
+```sh
+FORMA_URL=http://127.0.0.1:5173 node tools/simready-home-check.mjs
+FORMA_URL=http://127.0.0.1:5173 node tools/simready-home-check.mjs --real
+```
+
+[运行时测试](../../tests/simready-runtime.test.ts)用[程序生成的 828 B GLB](../../tests/simready-fixture.ts)，覆盖外部引用拒绝、校验、去重、坐标、点选、离线重编译和过期回调释放。[本地路由测试](../../tests/simready-local.test.ts)使用临时目录。CI 和带 Chrome 的 `npm test` 用合成响应验证真实浏览器控件、撤销重做、IndexedDB 和断网文件重开，均无需 NVIDIA 下载。完整本机证据分别在 `deliverables/Habitat-Q4C2B-Polish/synthetic/` 与 `simready/`，其中 `measurements.json` 记录逐步读数。
+
+## S8 索引与转换阶段的实测
 
 2026-12-28，macOS arm64，Node.js 24.13.0，Google Chrome 159。根目录共 4 页，3,285 个资产目录加 2 个仓库文件。索引为 111,755 字节，gzip 级别 9 后为 19,051 字节。重新同步得到相同 SHA-256。逐页读取生产索引的 137 页，结果与全部 3,285 个 URI 一致。在已加载的 `dist/composer.mjs` 上首次调用 `simreadyStore().search('电水壶')` 用时 11.624 ms，随后 8 次不同中英文查询各用 0.117–0.335 ms，一次 URI 解析用时 0.064 ms。此处计时不含进程启动、页面渲染、网络或推理。
 

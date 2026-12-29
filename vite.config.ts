@@ -9,7 +9,14 @@ import { scultaMiddleware } from './tools/sculta-forge.mjs'
 import { aiForgeMiddleware } from './tools/sculta-ai.mjs'
 import { worldMiddleware } from './tools/world.mjs'
 import { playerTemplate } from './tools/player.ts'
+import { protectSimreadyCache, simreadyLocal } from './tools/simready-local.mjs'
 function connect(server: ViteDevServer | PreviewServer) {
+  if ('transformRequest' in server) {
+    server.middlewares.use(simreadyLocal())
+    server.middlewares.use(
+      protectSimreadyCache({ root: server.config.root, publicDir: server.config.publicDir }),
+    )
+  }
   if ('transformRequest' in server)
     server.middlewares.use((req, res, next) => {
       const path = req.url?.split('?')[0]
@@ -46,6 +53,17 @@ export default defineConfig({
   base: './',
   server: {
     headers,
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc',
+        '.yarnrc.yml',
+        '**/.git/**',
+        '**/.local/simready-cache/**',
+      ],
+    },
     watch: {
       ignored: ['**/.local/**', '**/test-results/**', '**/deliverables/**', '**/renderer/target/**'],
     },

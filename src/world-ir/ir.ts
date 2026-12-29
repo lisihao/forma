@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { assetArticulation, boxSize, physicsOptions } from '../physics/schema'
 import { assetUri } from '../assets-hub/uri'
+import { SIMREADY_WIDGET } from '../assets-hub/simready-glb'
 import { checkComparison, type Comparison } from '../composer/behavior'
 import { interactionDeclaration, entitiesFor } from '../composer/interaction'
 import { assertPlainData } from '../modeling/plain-data'
@@ -33,8 +34,9 @@ const widgetObject = widget.omit({ shared: true, asset: true }).extend({
   id: objectId,
   ecs,
   type: extensionId.refine(
-    (key) => key !== 'forge' && key !== 'desk-items' && !!plugins.widgets.get(key),
-    '请使用已启用的普通 S0 控件，造物请用 sculta',
+    (key) =>
+      key !== 'forge' && key !== 'desk-items' && key !== SIMREADY_WIDGET && !!plugins.widgets.get(key),
+    '请使用已启用的普通 S0 控件，造物请用 sculta，SimReady 请用 asset',
   ),
 })
 const assetObject = z.strictObject({

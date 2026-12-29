@@ -80,3 +80,30 @@ test('a home follows the live declaration and releases only its own scenery', ()
   assert.equal(group.children.length, 4)
   assert.equal(released.size, 0)
 })
+
+test('the reading chair releases every geometry, material and texture once', async () => {
+  const { mountReadingChair } = await import('./reading-chair')
+  const root = new THREE.Group()
+  const release = mountReadingChair(root)
+  const chair = root.getObjectByName('reading-chair')!
+  assert.deepEqual(chair.position.toArray(), [0.82, 0, 1.45])
+  const owned = new Set<THREE.BufferGeometry | THREE.Material | THREE.Texture>()
+  let triangles = 0
+  chair.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return
+    owned.add(node.geometry)
+    triangles += (node.geometry.index ?? node.geometry.attributes.position).count / 3
+    for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+      owned.add(material)
+      for (const entry of Object.values(material)) if (entry instanceof THREE.Texture) owned.add(entry)
+    }
+  })
+  assert.ok(triangles > 0 && triangles < 10_000)
+  assert.ok(owned.size)
+  for (const resource of owned)
+    resource.addEventListener('dispose', () => assert.ok(owned.delete(resource)))
+  release()
+  release()
+  assert.equal(root.children.length, 0)
+  assert.equal(owned.size, 0)
+})

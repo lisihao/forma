@@ -10,6 +10,7 @@ import { assetArticulation, boxSize, physicsOptions, physicsState } from '../phy
 import { hasMechanism, mechanicalReadings, checkMechanicalState } from './mechanics'
 import { desk } from '../spatial/desk'
 import { assetUri, separateModels } from '../assets-hub/uri'
+import { SIMREADY_WIDGET } from '../assets-hub/simready-glb'
 import { interactionSnapshot, type SceneEntities } from './interaction'
 import { z } from 'zod'
 import { assertPlainData } from '../modeling/plain-data'
@@ -133,7 +134,14 @@ export const habitatSchema = z
       try {
         if (keys.has(w.id)) throw Error('控件标识重复')
         keys.add(w.id)
-        widgetConfig(w, s.widgets)
+        const config = widgetConfig(w, s.widgets)
+        if (
+          w.type === SIMREADY_WIDGET &&
+          (w.shared ||
+            (!w.asset?.startsWith('asset://local/') &&
+              w.asset !== (config as { source: string }).source))
+        )
+          throw Error('SimReady 控件与来源 URI 不匹配')
       } catch (error) {
         ctx.addIssue({
           code: 'custom',
