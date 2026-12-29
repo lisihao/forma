@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 const world = 'examples/author-kit/amber-home.world.json'
 const asset = 'examples/author-kit/amber-chime.asset.json'
@@ -63,4 +63,102 @@ test('standalone kit pairs cartridge and catalog, protects previous work and det
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+const sample = 'examples/author-kit/last-page.skills.json'
+
+test('task 4 packs author-edited v1 data and rejects missing qualifiers or a stale blueprint', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'forma-rule-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'mine.skills.json')
+  const output = join(dir, 'mine.html')
+  const skills = JSON.parse(readFileSync(sample, 'utf8'))
+  const rule = skills.items[0]
+  rule.id = 'after_reading'
+  writeFileSync(file, JSON.stringify(skills))
+  const checked = run('verify', 'rule', file)
+  assert.equal(checked.status, 0, checked.stderr)
+  assert.deepEqual(JSON.parse(checked.stdout).skills, skills)
+  const packed = run('pack-rule', file, output)
+  assert.equal(packed.status, 0, packed.stderr)
+  assert.deepEqual(JSON.parse(packed.stdout).rules, [
+    { id: 'after_reading', enabled: true, timeGuard: 'night' },
+  ])
+  assert.match(run('pack-rule', file, output).stderr, /EEXIST/)
+  const html = readFileSync(output, 'utf8')
+  const source = html.match(/id="portable">([^<]+)</)![1]
+  const archive = JSON.parse(source)
+  const config = archive.worldIR.objects[0].config
+  assert.deepEqual(config.skills, skills)
+  assert.deepEqual(config.entities.remotes, ['desk_cup'])
+  assert.deepEqual(config, archive.app.project.plan.habitat.widgets[0].config)
+  config.skills.items[0].timeGuard = 'dusk'
+  writeFileSync(
+    output,
+    html.replace(source, () => JSON.stringify(archive)),
+  )
+  assert.match(run('verify', 'html', output).stderr, /规则与导出的蓝图不一致/)
+
+  for (const bad of [
+    { version: 2 },
+    { items: [{ ...rule, trigger: { ...rule.trigger, actor: undefined } }] },
+    { items: [{ ...rule, timeGuard: undefined }] },
+    { items: [{ ...rule, executor: undefined }] },
+    { items: [{ ...rule, executor: 'userAvatar' }] },
+    { items: [{ ...rule, steps: [{ op: 'attach_capability', target: 'desk_cup' }] }] },
+  ]) {
+    writeFileSync(file, JSON.stringify({ ...skills, ...bad }))
+    const r = run('verify', 'rule', file)
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /任务 4|World IR/)
+  }
+})
+
+test('task 4 in desktop Chrome isolates two file recipients and preserves the edited rule', async (t) => {
+  const { replayRule } = await import(new URL('../tools/author-kit.mjs', import.meta.url).href)
+  const dir = mkdtempSync(join(tmpdir(), 'forma-rule-chrome-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const { sessions, checks } = await replayRule(dir)
+  assert.equal(sessions.length, 2)
+  for (const session of sessions) {
+    assert.equal(session.httpRequests, 0)
+    for (const bill of [session.bill, session.intentBill])
+      assert.deepEqual(bill, { calls: 0, input: 0, output: 0, unknown: 0 })
+  }
+  assert.deepEqual(
+    checks.map(
+      (r: { time: string; actor: string; enabled: boolean; attempts: number; lampOn: boolean }) => [
+        r.time,
+        r.actor,
+        r.enabled,
+        r.attempts,
+        r.lampOn,
+      ],
+    ),
+    [
+      ['day', 'userAvatar', true, 0, true],
+      ['night', 'aiCompanion', true, 0, true],
+      ['night', 'userAvatar', true, 1, false],
+      ['night', 'userAvatar', false, 0, true],
+      ['night', 'userAvatar', true, 0, true],
+      ['dusk', 'userAvatar', true, 1, false],
+    ],
+  )
+})
+
+test('verify all retires a previous success before the first task can fail', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'forma-kit-missing-project-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const out = join(dir, 'test-results/author-kit')
+  mkdirSync(out, { recursive: true })
+  const file = join(out, 'all.json')
+  writeFileSync(file, JSON.stringify({ ok: true, started: 'previous' }))
+  // A directory without the project cannot create the task 2 plugin.
+  const r = spawnSync(process.execPath, [resolve('tools/author-kit.mjs'), 'verify', 'all'], {
+    cwd: dir,
+  })
+  assert.equal(r.status, 1)
+  const report = JSON.parse(readFileSync(file, 'utf8'))
+  assert.equal(report.ok, false)
+  assert.notEqual(report.started, 'previous')
 })
