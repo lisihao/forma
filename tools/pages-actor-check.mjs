@@ -107,33 +107,53 @@ async function cycles(p, rounds) {
   return { warmups: 2, rounds, switches: 4 * (rounds + 2), first: history[0], last: history.at(-1) }
 }
 
-export async function checkRig(page, mobile, rounds) {
+export async function checkRig(page, mobile, rounds, ci = false) {
   await waitForRig(page)
   const { guide, metrics, coords } = (await state(page)).stage
   const box = await page.locator('#scene').boundingBox()
   // Exercise actual 3D ray picking, not a direct call to the plugin.
   const x = box.x + coords.host.x,
     y = box.y + coords.host.y
-  if (mobile) await page.touchscreen.tap(x, y)
-  else await page.mouse.click(x, y)
-  const peak = await page.evaluate(async () => {
+  // Sample each submitted frame. On SwiftShader a single frame can outlast
+  // the entire blink. Only during this probe, bound the animation time step
+  // on CI. Keep native frames and restore the clock before idle measurements.
+  const maxFrameStepMs = ci ? 100 : null
+  const probe = await page.evaluateHandle((step) => {
     const peak = { blink: 0, mouth: 0, breath: 0 }
-    const t = performance.now()
-    do {
-      const actor = window.__habitat.stage.guide
-      for (const name of Object.keys(peak)) peak[name] = Math.max(peak[name], Math.abs(actor[name]))
-      await new Promise((resolve) => setTimeout(resolve, 30))
-    } while (performance.now() - t < 1000)
-    return peak
-  })
+    const request = window.requestAnimationFrame
+    let previous, clock
+    window.requestAnimationFrame = (callback) => {
+      clock ??= performance.now()
+      return request.call(window, (time) => {
+        if (time !== previous) clock = step ? Math.min(time, clock + step) : time
+        previous = time
+        callback(clock)
+        const actor = window.__habitat.stage.guide
+        for (const name of Object.keys(peak)) peak[name] = Math.max(peak[name], Math.abs(actor[name]))
+      })
+    }
+    return () => {
+      window.requestAnimationFrame = request
+      return peak
+    }
+  }, maxFrameStepMs)
+  let peak
+  try {
+    if (mobile) await page.touchscreen.tap(x, y)
+    else await page.mouse.click(x, y)
+    await ready(page)
+  } finally {
+    peak = await probe.evaluate((stop) => stop())
+    await probe.dispose()
+  }
   assert.ok(peak.blink > 0 && peak.mouth > 0 && peak.breath > 0, JSON.stringify(peak))
-  await ready(page)
   const end = (await state(page)).stage.guide
   assert.equal(end.blink, 0)
   assert.equal(end.mouth, 0)
   return {
     guide,
     peak,
+    maxFrameStepMs,
     dpr: metrics.dpr,
     pixels: metrics.pixels,
     calls: metrics.sceneCalls,

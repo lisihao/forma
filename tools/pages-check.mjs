@@ -305,7 +305,7 @@ async function staticRun(p, mobile) {
   assert.equal((await state(p)).stage.skin, 'jiangnan-study')
   await useVRM(p)
   await capture(p, mobile ? 'phone-vrm' : 'vrm-actor')
-  const actor = await checkRig(p, mobile, 3)
+  const actor = await checkRig(p, mobile, 3, ci)
   await actorPanel(p)
   const record = await state(p)
   assert.equal(record.facts.spent, 1280)
@@ -364,7 +364,7 @@ async function offlineRun(p, mobile) {
     return JSON.parse(e.textContent)['/plugins/actor-vrm/atelier.vrm']
   })
   assert.equal(sha(Buffer.from(local, 'base64')), report.demoSha256)
-  const actor = await checkRig(p, mobile, 2)
+  const actor = await checkRig(p, mobile, 2, ci)
   await p.click('#shape-open')
   await p.click('[data-importer=screenshot]')
   const localImage = await selectImage(p, 'image/webp', '#152331', true)
