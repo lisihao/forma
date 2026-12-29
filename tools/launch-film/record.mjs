@@ -66,6 +66,10 @@ const hud = z.enum([
   'physics-panel',
   'outdoor',
   'home-styles',
+  'companion-panel',
+  'routine',
+  'world-query-panel',
+  'intent-panel',
 ])
 const target = z.string().trim().min(1)
 const cue = z.union([
@@ -74,6 +78,8 @@ const cue = z.union([
   z.strictObject({ at: time, pick: z.string().regex(/^[\w-]+$/) }),
   z.strictObject({ at: time, hud }),
   z.strictObject({ at: time, expect: path, value: scalar }),
+  z.strictObject({ at: time, visible: target, value: target }),
+  z.strictObject({ at: time, sameObject: target, position: path }),
 ])
 const camera = z
   .strictObject({
@@ -268,6 +274,29 @@ async function setHud(page, mode) {
   )
 }
 
+// Observe Three's scene registry without intercepting a draw or changing the scene.
+// Remember the first live node, not just its reusable entity name.
+function observeObjects() {
+  const scenes = new Set()
+  const originals = new Map()
+  window.__THREE_DEVTOOLS__ = new EventTarget()
+  window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
+    if (detail.isScene) scenes.add(new WeakRef(detail))
+  })
+  window.__filmPosition = (name) => {
+    const matches = []
+    for (const ref of scenes)
+      ref.deref()?.traverse((node) => {
+        if (node.name === name) matches.push(node)
+      })
+    if (matches.length !== 1) throw Error('Expected one live ' + name + ', saw ' + matches.length)
+    const [node] = matches
+    if (!originals.has(name)) originals.set(name, node)
+    if (originals.get(name) !== node) throw Error('Replaced object: ' + name)
+    return node.position.toArray()
+  }
+}
+
 async function open(page, base, world) {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -308,14 +337,25 @@ async function open(page, base, world) {
   await page.addStyleTag({
     content: `
     /* Hallmark · Forma Habitat · film viewfinder · v2.0.0 */
-    /* Retain the original layout of the selected control. Keep the horizon clear. */
+    /* Keep the real controls beside the subject and the horizon clear. */
     body[data-film] {grid-template-rows:minmax(0,1fr)}
-    body[data-film] > header,body[data-film] #inspector,body[data-film] main > :not(#room),
+    body[data-film] > header,body[data-film] #inspector,
+    body[data-film]:not([data-film="routine"]) main > :not(#room),
+    body[data-film="routine"] :is(#feedback,#normal .actions,#numbers),
     ${hud.options
       .filter((id) => id !== 'app')
       .map((id) => 'body[data-film="' + id + '"] #room > :not(#scene,#' + id + ')')
       .join(',')} {display:none!important}
     body[data-film] #scene:focus-visible {outline:none}
+    body[data-film="routine"] footer {zoom:1.5}
+    body[data-film="companion-panel"] #room[data-fitting],
+    body[data-film="world-query-panel"] #room[data-querying],
+    body[data-film="intent-panel"] #room[data-planning] {grid-template-columns:minmax(0,1fr) 552px}
+    body[data-film="companion-panel"] #companion-panel {zoom:1.2}
+    body[data-film="companion-panel"] :is(.look-nav,#look-wardrobe ~ section) {display:none}
+    body[data-film="world-query-panel"] #world-query-panel {zoom:1.45}
+    body[data-film="intent-panel"] #intent-panel {zoom:1.25}
+    body[data-film="intent-panel"] #intent-panel[data-phase="skills"] {zoom:1.45}
   `,
   })
   await page.clock.pauseAt(new Date('2026-01-01T00:05:00Z'))
@@ -348,6 +388,29 @@ async function action(p, c) {
       return { x: box.x + point.x, y: box.y + point.y }
     }, c.pick)
     await p.mouse.click(x, y)
+  } else if (c.sameObject) {
+    const { actual, expected } = await p.evaluate(
+      ({ sameObject, position }) => ({
+        actual: window.__filmPosition(sameObject),
+        expected: position.split('.').reduce((o, k) => o?.[k], window.__habitat),
+      }),
+      c,
+    )
+    assert.deepEqual(actual, expected, c.sameObject + ' at ' + c.at + 's')
+  } else if (c.visible) {
+    const shown = await p.locator(c.visible).evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return (
+        el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        r.left >= 0 &&
+        r.top >= 0 &&
+        r.right <= innerWidth &&
+        r.bottom <= innerHeight &&
+        el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) &&
+        el.innerText
+      )
+    })
+    assert.ok(shown && shown.includes(c.value), c.visible + ' at ' + c.at + 's: ' + shown)
   } else if (c.expect) {
     const value = await p.evaluate(
       (path) => path.split('.').reduce((o, k) => o?.[k], window.__habitat),
@@ -486,6 +549,8 @@ async function recordAct(browser, base, act, { dir, fps }, runtime) {
   const started = new Date().toISOString()
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, locale: 'zh-CN' })
   try {
+    if (act.shots.some((s) => s.cues.some((c) => c.sameObject)))
+      await page.addInitScript(observeObjects)
     const session = await open(page, base, act.world)
     const shots = []
     for (const shot of act.shots) {

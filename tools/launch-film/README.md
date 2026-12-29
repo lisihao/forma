@@ -10,30 +10,32 @@ node tools/launch-film/assemble.mjs
 
 默认在 Git 忽略的 `deliverables/Habitat-Q5-Film/60fps/` 下工作。每一幕有独立的原始 JPEG 序列和 `capture.json`。打开 `preview/preview.mp4` 看带章节的静音成片，`preview/walnut-split.mp4` 单独看同机位横滑，`preview/contact-sheet.jpg` 查镜头起点，`preview/report.json` 查实测数据。每镜一张 PNG 从已编码视频解出。
 
-需要更新文档里的十张预览图时，先检查联系表，再用 `cwebp` 转换。这一步会覆盖同名 WebP，正常录制与组装不会修改文档。
+默认分镜有 5 幕、31 镜。成片为 90 秒、5,400 帧，另采 360 帧同机位线框。先检查联系表、换装前后、暂停接管和夜读帧，再用 `cwebp` 从成片解码图更新文档。这一步会覆盖同名 WebP，正常录制与组装不会修改文档。
 
 ```sh
-for shot in overlook footsteps squall pour explode walnut ferry lantern home; do
+preview=deliverables/Habitat-Q5-Film/60fps/preview
+for shot in overlook footsteps squall pour explode door walnut ferry lantern home \
+  sculpt coat jacket takeover cup teach night reading trace night-reading; do
   cwebp -quiet -sharp_yuv -q 87 -resize 1120 0 \
-    "deliverables/Habitat-Q5-Film/60fps/preview/$shot.png" \
+    "$preview/$shot.png" \
     -o "docs/habitat/launch-film/$shot.webp"
 done
-# 保留手握把手且面板刚到 105° 的画面。联系表使用较早的开门动作帧。
-ffmpeg -nostdin -v error -ss 39.2 -i deliverables/Habitat-Q5-Film/60fps/preview/preview.mp4 \
+# 这一帧在“暂停 / 接管”按下前 0.15 秒。takeover.png 则保留接管后的状态。
+ffmpeg -nostdin -v error -ss 74.55 -i "$preview/preview.mp4" \
   -frames:v 1 -c:v png -f image2pipe - | \
-  cwebp -quiet -sharp_yuv -q 87 -resize 1120 0 -o docs/habitat/launch-film/door.webp -- -
+  cwebp -quiet -sharp_yuv -q 87 -resize 1120 0 -o docs/habitat/launch-film/gesture.webp -- -
 ```
 
 ## 单幕与试拍
 
 ```sh
-node tools/launch-film/record.mjs --act act-4 --fps 10
-node tools/launch-film/assemble.mjs --act act-4 --fps 10
-node tools/launch-film/assemble.mjs --dry-run --act act-4
+node tools/launch-film/record.mjs --act act-q4e --fps 10
+node tools/launch-film/assemble.mjs --act act-q4e --fps 10
+node tools/launch-film/assemble.mjs --dry-run --act act-q4e
 node --import tsx --test tests/launch-film.test.ts
 ```
 
-前两条将低帧率试拍独立保存到 `10fps/act-4/` 和 `10fps/preview-act-4/`。两个 CLI 均接受 `--act`、`--fps`、`--shotlist <json 文件>` 与 `--dry-run`。干跑只校验计划，不启动浏览器、不读素材、不写盘。默认使用 [shotlist.json](shotlist.json)。FPS 取 1–60 的整数，过低可能采不到短暂信号，或让末尾操作落在最后一帧之后。
+前两条将低帧率试拍独立保存到 `10fps/act-q4e/` 和 `10fps/preview-act-q4e/`。两个 CLI 均接受 `--act`、`--fps`、`--shotlist <json 文件>` 与 `--dry-run`。干跑只校验计划，不启动浏览器、不读素材、不写盘。默认使用 [shotlist.json](shotlist.json)。FPS 取 1–60 的整数，过低可能采不到短暂信号，或让末尾操作落在最后一帧之后。
 
 重录同帧率、同编号的一幕会覆盖该幕素材，先移除旧回执，成功后才写新回执。请等一幕录完再组装，不要同时向同一目录写入。中断时用相同参数重录该幕。要保留旧版，请先移走对应帧率目录。
 
@@ -47,16 +49,20 @@ node --import tsx --test tests/launch-film.test.ts
 
 ## 修改分镜
 
-- 每幕打开独立的 `habitat.html?diagnostics#<world>`，幕内镜头共享同一页面。幕和镜头各自使用唯一的小写短名。每镜的 `seconds` 是整秒成片时长，`poster` 是相对镜头起点的抽图秒数。时间从零起，`rate` 是每秒成片推进的应用秒数，默认 1。夜航设为 2，完整玩完 16 秒。
+- 每幕打开独立的 `habitat.html?diagnostics#<world>`，幕内镜头共享同一页面。幕和镜头各自使用唯一的小写短名。每镜的 `seconds` 是整秒成片时长，`poster` 是相对镜头起点的抽图秒数。时间从零起，`rate` 是每秒成片推进的应用秒数，默认 1。抽屉、L2 旋钮和夜航设为 2，分别用 3、2、8 秒呈现 6、4、16 秒的应用过程。
 - `camera.keys` 用 `[秒, 数组]`，从零开始严格递增。每段使用五次平滑插值。角度用弧度，位置用米。`frame` 取目标点 x/y/z、环视角、仰角、缩放，`orbit` 只取后三项。`drone` 取视点 x/y/z、朝向、俯仰、缩放，`walk` 只设一次起点，之后交给键盘。省略相机时沿用应用自己的跟拍。可选的 `sun` 用 `[秒, 当日分钟]` 驱动原太阳滑杆。
-- `hud` 可用 `clean` 清屏，`app` 恢复完整应用，或只保留 `outdoor`、`project-panel`、`part-panel`、`physics-panel`、`home-styles` 之一。取景样式只作用于录制上下文。
+- `hud` 可用 `clean` 清屏，`app` 恢复完整应用，或只保留 `outdoor`、`project-panel`、`part-panel`、`physics-panel`、`home-styles`、`companion-panel`、`routine`、`world-query-panel`、`intent-panel` 之一。后四种视图放大原生控件。先在 `app` 下点击入口，再切换到目标面板。取景样式只作用于录制上下文。
 - `cues` 按 `at` 秒升序执行。同一时刻按声明顺序处理。使用 `click`、`fill`、`select` 操作选择器，后两者带 `value`。用 `pick` 点选真实物件、`down/up/press` 发键盘输入、`hud` 切换取景。用 `expect` 和 `value` 在指定时刻核对诊断字段。用 `proof` 捕获短暂状态，例如 `"stage.interaction.stream.length": {"gt": 0.05}`。各字段在镜头内独立记录首次匹配的帧号，缺失即失败。
 - `split: "wireframe"` 或 `"ao"` 仅用于无操作、无日照变化的清屏 `frame` 运镜。选择静止主体。顺序重拍不会倒带世界，运动中的物件可能错位。[wireframe-split.mjs](wireframe-split.mjs) 由组装器调用，按实际相机位置、朝向、缩放和画布尺寸序列核对两轨，再用余弦缓动横向揭示、收回。AO 是近似环境遮蔽。此版透视台没有独立的粘土模式。
 
-## 接入 Q4E
+## 核验第五幕
 
-`act-q4e` 当前为 `reserved`、`enabled: false`、空镜头。功能合入后，在分镜中指定 `world`，改为 `status: "ready"`、`enabled: true`，填入有真实控件、输入和结果断言的 `shots`。用 `--act act-q4e --dry-run` 看计划，随后实录并核验。组装按数组顺序自动重算时长和章节。若仍需 90 秒，须相应缩短其他镜头并重录受影响的幕。
+`act-q4e` 在新的共建家页面录制 24 秒。两次试衣保持同色、同机位，检查 `coat.png` 和 `jacket.png` 的衣摆。让林岚自主收杯，在 `acting` 阶段按下暂停，再移动茶杯并关灯。
+
+- `visible` 指定选择器，`value` 指定必须出现在原生控件中的文字。录制时检查控件可见、边界在视口内、中心命中该控件或其后代。仍需人工检查成片中的文字是否完整清晰、主体是否被遮挡。
+- `sameObject` 指定 Three.js 对象名，`position` 指定诊断中的位置路径。首次检查记住唯一的场景节点，后续检查要求同一对象引用且坐标与现场相符。第五幕在移动前、移动后和点灯后检查 `desk_cup`。观察器只读，不替换渲染函数。
+- 对先后关系用定时 `expect` 复核。存规则后和夜间翻书前，执行计数和桌灯光强都应为 0。翻书后检查 `reading`、`trace` 的 `seen`，应由 `userAvatar` 触发，`aiCompanion` 在 `window_shelf` 走近原杯并用它控制 `desk_lamp`。技能面板显示上次运行回执。
 
 当前浏览器拒绝站外 HTTP 和本地 `/api/` 请求。可直接插入本地可交互的内容。未来如要实际调用联网模型，须另行明确授权、接入相应服务并记录成本。分镜里不要写凭据、私人输入或持久化账号数据。
 
-实测和限制见[本次预览](../../docs/habitat/launch-film.md)。
+实测和限制见[五幕成片记录](../../docs/habitat/launch-film.md)。
