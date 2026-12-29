@@ -1023,6 +1023,15 @@ async function mobile() {
   await shot(p, 'phone-wardrobe')
   await saveLook(p, '手机造型')
   await p.tap('#look-apply')
+  await ready(p)
+  // The remote panel mounts asynchronously. Chrome can report non-zero boxes
+  // inside a closed <details> even though its children cannot receive a tap.
+  await p.tap('#look-nav-actors')
+  await p.tap('#remote-companion > summary')
+  await p.locator('#remote-companion[open] #remote-load').waitFor()
+  // Reveal the optional rig field locally without submitting or fetching a URL.
+  await p.fill('#remote-url', 'https://example.invalid/fit.spz')
+  await p.locator('#remote-rig-url').waitFor()
   // The original mobile probe covers all four rooms outside the fitting
   // room. Scroll each actual editor control into view and hit-test its centre.
   const check = await p.evaluate(() => {
@@ -1051,7 +1060,7 @@ async function mobile() {
   })
   report.touch = check
   console.log('touch emulation', check)
-  assert.ok(check.targets >= 45)
+  assert.ok(check.targets >= 72)
   for (const key of ['small', 'obscured', 'overflow']) assert.deepEqual(check[key], [])
   await quiet(p, 'touch')
   await p.close()
