@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      name="description"
+      content="在当前浏览器检查四个 Forma 场景的视口、触控、渲染和静止帧请求，复制本地验收回执。"
+    />
+    <title>手机自检 | Forma</title>
+    <link rel="icon" href="./forma.svg" />
+    <link rel="stylesheet" href="./src/mobile-probe/probe.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./" aria-label="Forma 首页"
+        ><img src="./forma.svg" alt="" width="26" height="26" />Forma</a
+      >
+      <span id="device"></span>
+    </header>
+    <main>
+      <div class="title">
+        <div>
+          <h1>手机自检</h1>
+          <p>桌面 Chrome 触控模拟 ≠ 实体手机实测。请在被测设备上打开本页。</p>
+          <p id="connection" class="caution" role="alert" hidden>
+            此页面无法校验场景资源。请通过手机信任的 HTTPS 地址打开，电脑本机可用 localhost。
+          </p>
+        </div>
+        <button type="button" id="run" disabled>检测全部场景</button>
+      </div>
+      <noscript>需要启用 JavaScript 才能测量和导出回执。</noscript>
+      <div class="options">
+        <label
+          >设备来源
+          <select id="source" name="source"></select>
+        </label>
+        <label
+          >交互方式
+          <select id="mode" name="mode">
+            <option value="wheel">自动缩放</option>
+            <option value="drag">手动拖动</option>
+          </select>
+        </label>
+        <span id="progress" role="status">等待检测</span>
+      </div>
+      <section aria-label="四个生产场景">
+        <div class="columns" aria-hidden="true">
+          <span>场景</span><span>视口与溢出</span><span>WebGL2</span><span>FPS p50 / p95</span
+          ><span>静止 rAF</span><span>小热区 / 总数</span><span>操作</span>
+        </div>
+        <ul id="scenes"></ul>
+      </section>
+      <section class="receipt">
+        <div class="title">
+          <div>
+            <h2>验收回执</h2>
+            <p id="note">回执包含浏览器 UA 和设备信息，仅保留在本页。刷新前请复制。</p>
+          </div>
+          <div class="actions">
+            <button type="button" id="json" disabled>复制 JSON</button>
+            <button type="button" id="markdown" disabled>复制 Markdown</button>
+          </div>
+        </div>
+        <p id="copy-status" role="status"></p>
+        <textarea id="output" aria-label="可手动复制的回执" readonly hidden rows="8"></textarea>
+      </section>
+      <details>
+        <summary>如何在手机上测量</summary>
+        <p>
+          电脑和手机连到同一可信 Wi-Fi。在项目根目录执行下方命令，按终端提示核对证书，扫码或输入 HTTPS
+          地址。出现证书警告请停止。完成后按 Ctrl+C 关闭服务。
+        </p>
+        <pre><code>npm run build
+node tools/mobile-probe-check.mjs --lan</code></pre>
+        <p>
+          普通局域网 HTTP 无法校验模型和光照。推荐用手机已信任的测试证书。临时证书只供获准的测试机使用，
+          详见项目里的 docs/habitat/q5-readiness.md。
+        </p>
+        <p>
+          用 iOS Safari 或 Android Chrome 打开。选择设备来源和「手动拖动」，在每个场景的空白处连续拖动约
+          2 秒后松手。保持前台，不要旋转屏幕。自动缩放使用脚本滚轮事件，不能代替触控体验。
+        </p>
+        <p>
+          每次只加载一个全屏同源场景。记录场景 rAF 间隔和瞬时 FPS 的 p50 / p95，以及稳定后至少 1
+          秒内的帧请求。帧率不代表 GPU 耗时。小热区按当前可见控件任一边小于 44 CSS px
+          筛查，不含三维物件。
+        </p>
+      </details>
+    </main>
+    <dialog id="test" aria-label="场景检测">
+      <div class="prompt">
+        <span id="step" role="status"></span><button type="button" id="stop">停止</button>
+      </div>
+    </dialog>
+    <script type="module" src="./src/mobile-probe/app.ts"></script>
+  </body>
+</html>

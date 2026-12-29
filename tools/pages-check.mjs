@@ -19,6 +19,8 @@ import { reviewImages, visionServer, mockKey, selectImage } from './pages-import
 import { actorPanel, waitForRig, checkRig, useVRM, localFileCheck } from './pages-actor-check.mjs'
 
 const deliver = process.argv.includes('--deliver') || process.env.FORMA_AB_DELIVER === '1'
+// Keep both CSS viewports and every assertion with smaller software drawing buffers.
+const software = process.env.FORMA_CI_SWIFTSHADER === '1'
 const scratch = resolve('test-results/habitat-ab/pages')
 // An interrupted browser run must not mix a new download with the
 // previous verification receipt. Publish only after both offline replays.
@@ -28,8 +30,8 @@ const name = 'With-VRM.html',
   file = resolve(scratch, name)
 const state = (p) => p.evaluate(() => window.__habitat)
 const devices = [
-  { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false },
-  { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+  { viewport: { width: 1440, height: 900 }, deviceScaleFactor: software ? 0.5 : 1, isMobile: false, hasTouch: false },
+  { viewport: { width: 390, height: 844 }, deviceScaleFactor: software ? 1 : 3, isMobile: true, hasTouch: true },
 ]
 const report = {
   started: new Date().toISOString(),
@@ -65,7 +67,11 @@ const report = {
 }
 const site = await servePages()
 const mock = await visionServer(new URL(site.url).origin)
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--mute-audio', ...(software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
+})
 report.chrome = browser.version()
 
 async function capture(p, label) {
@@ -91,7 +97,7 @@ async function run(device, offline, exercise) {
     acceptDownloads: true,
   })
   const p = await context.newPage()
-  p.setDefaultTimeout(20000)
+  p.setDefaultTimeout(software ? 60000 : 20000)
   const errors = [],
     counts = { http: 0, model: 0, notFound: 0, consoleErrors: 0, scriptErrors: 0 }
   const network = /^https?:/
@@ -227,14 +233,24 @@ async function frontDoor(p, mobile) {
   return { entries, otherPages: pages.map((url) => new URL(url).pathname), idleRequests }
 }
 async function play(p) {
+  // Shader compilation can hold Playwright past the first short cue on a CPU
+  // renderer. Observe the actual transitions from navigation, in the page clock.
+  await p.addInitScript(() => {
+    if (location.hash !== '#tour') return
+    window.tourCues = []
+    new MutationObserver(() => {
+      const { cue, tour } = document.body.dataset
+      if (tour === 'playing' || tour === 'finished')
+        window.tourCues.push({ cue, ms: performance.now() })
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-cue'] })
+  })
   await p.goto(site.url)
   await p.click('.more-links a[href$="#tour"]')
-  await p.waitForSelector('body[data-tour=playing]')
-  const start = Date.now()
-  for (const cue of ['enter', 'proof', 'doors', 'mix', 'sprint', 'end'])
-    await p.waitForSelector('body[data-cue="' + cue + '"]', { timeout: 35000 })
-  await p.waitForSelector('body[data-tour=finished]')
-  const elapsedMs = Date.now() - start
+  await p.waitForSelector('body[data-tour=finished]', { timeout: 130000 })
+  const cues = await p.evaluate(() => window.tourCues)
+  const expected = ['table', 'enter', 'proof', 'doors', 'mix', 'sprint', 'end']
+  assert.deepEqual(cues.map((c) => c.cue).filter((c) => expected.includes(c)), expected)
+  const elapsedMs = cues.at(-1).ms - cues[0].ms
   assert.ok(elapsedMs >= 80000 && elapsedMs < 100000)
   await p.click('#tour-exit')
   await p.waitForSelector('body[data-tour=idle]')
