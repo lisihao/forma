@@ -93,12 +93,20 @@ test('non-default book, lamp, cup and native actions survive installation, both 
   const s = await room()
   nonDefault(s)
   const initial = snapshot(s)
+  function withBindings(...ids: string[]) {
+    const expected = structuredClone(initial)
+    for (const id of ids) {
+      const target = id === scheduler ? 'desk_book' : 'window_shelf'
+      expected.entities.find((e) => e.id === target)!.capabilities.push(id)
+    }
+    return expected
+  }
   installCapability(s, scheduler)
-  assert.deepEqual(snapshot(s), initial)
+  assert.deepEqual(snapshot(s), withBindings(scheduler))
   assert.equal(cost(await runCapability(s, scheduler)), 5)
   const schedulerOnly = s.save()
   installCapability(s, shelf)
-  assert.deepEqual(snapshot(s), initial)
+  assert.deepEqual(snapshot(s), withBindings(scheduler, shelf))
   assert.ok(s.undo())
   assert.deepEqual(s.save(), schedulerOnly)
   assert.ok(s.redo())
@@ -114,7 +122,7 @@ test('non-default book, lamp, cup and native actions survive installation, both 
   assert.deepEqual(s.save(), both)
   fork.commit(1)
   assert.equal(book(s)?.parameters.dataset, '6')
-  assert.deepEqual(snapshot(s), initial)
+  assert.deepEqual(snapshot(s), withBindings(scheduler, shelf))
   assert.ok(s.undo())
   assert.deepEqual(s.save(), both)
   assert.ok(s.redo())
@@ -124,11 +132,11 @@ test('non-default book, lamp, cup and native actions survive installation, both 
   assert.equal(cost(await runCapability(restored, shelf)), 10)
   assert.equal(restored.canUndo, false, 'identical recomputation is not an edit')
   removeCapability(restored, shelf)
-  assert.deepEqual(snapshot(restored), initial)
+  assert.deepEqual(snapshot(restored), withBindings(scheduler))
   assert.equal(cost(await runCapability(restored, scheduler)), 7)
   assert.ok(restored.undo())
   removeCapability(restored, scheduler)
-  assert.deepEqual(snapshot(restored), initial)
+  assert.deepEqual(snapshot(restored), withBindings(shelf))
   assert.equal(cost(await runCapability(restored, shelf)), 10)
   act(restored, 'desk_book', 'lamp_remote', { on: true })
   assert.equal(config(restored).entities!.lampOn, true)
@@ -417,4 +425,42 @@ test('planner adoption, saved skill and time rule all dispatch once after a real
     assert.equal(count, 1)
     stop()
   }
+})
+
+test('P1-A declarations with their original input/output shape and private v1 evidence still reopen', async () => {
+  const s = await room()
+  saveNight(s)
+  installCapability(s, scheduler)
+  installCapability(s, shelf)
+  await runCapability(s, scheduler, local)
+  const old = view(s).spec
+  const widget = old.widgets!.find((w) => w.id === 'home_console')!
+  const archive = config(s).capabilities!
+  // Recreate the original on-disk layout independently of the migration helper.
+  const items = archive.items.map(({ definition: def, binding }) => ({
+    definition: {
+      id: def.id,
+      version: '1.0.0',
+      digest: def.digest,
+      runtime: 'wasm-local',
+      input:
+        def.id === scheduler
+          ? 'i32[count,horizon,capacity,...(earliest,duration,slots,weight)]'
+          : 'i32[count,width,blockedMask,...(preferred,weight)]',
+      output: 'i32[cost,...(start,duration,units)]',
+      requires: def.requires,
+      budget: def.budget,
+      samples: def.samples,
+    },
+    binding,
+  }))
+  widget.config = { ...config(s), capabilities: { ...archive, items } }
+  const recipient = openHabitat(JSON.parse(JSON.stringify(old))).session
+  assert.deepEqual(config(recipient).skills, config(s).skills)
+  assert.deepEqual(book(recipient)?.parameters, local)
+  assert.equal(cost(await runCapability(recipient, scheduler)), 274)
+  assert.equal(cost(await runCapability(recipient, shelf)), 10)
+  assert.ok(roomRegistry(view(recipient)).get(scheduler)?.verbs?.includes('排程'))
+  items[0].definition.input = 'untrusted'
+  assert.throws(() => openHabitat(old))
 })

@@ -4,10 +4,13 @@ import {
   type QueryFilter,
   type WorldSnapshot,
 } from '../world-query'
+import { computeDefinition } from '../world-capabilities/registry'
 
 const normalize = (s: string) => s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
 const ascii = /[a-z0-9_]/
 function occurrence(text: string, word: string, from = 0) {
+  // Packages can supply empty discovery strings. They must never stall scanning.
+  if (!word) return -1
   for (let n = text.indexOf(word, from); n !== -1; n = text.indexOf(word, n + word.length)) {
     if (ascii.test(word[0]) && ascii.test(text[n - 1] ?? '')) continue
     if (ascii.test(word.at(-1)!) && ascii.test(text[n + word.length] ?? '')) continue
@@ -121,18 +124,47 @@ export function analyze(request: string, registry: AffordanceRegistry): Focus[] 
       return ids.length && (h === zone || ids.length === h.ids.length) ? [{ ...h, ids }] : []
     })
     const objects = hits.filter((h) => !surfaces.some((s) => s.at === h.at))
-    const verbs = definitions
-      .filter((d) =>
-        [d.id, d.title, ...(d.verbs ?? [])].some((v) => occurrence(text, normalize(v)) >= 0),
-      )
-      .map((d) => d.id)
+    // Keep the package vocabulary separate from the synchronous registry's
+    // shorter verb limit. A longer declared phrase owns any shorter hit it
+    // contains, including common native actions such as "打开".
+    const matches: { id: string; at: number; end: number }[] = []
+    const vocabulary = new Map<string, string[]>()
+    for (const d of definitions) {
+      const compute = computeDefinition(d)
+      const words = [
+        ...new Set(
+          [d.id, d.title, ...(d.verbs ?? []), ...(compute ? [compute.title.en, ...compute.verbs] : [])]
+            .map(normalize)
+            .filter(Boolean),
+        ),
+      ]
+      vocabulary.set(d.id, words)
+      for (const word of words) {
+        for (let at = occurrence(text, word); at !== -1; at = occurrence(text, word, at + word.length))
+          matches.push({ id: d.id, at, end: at + word.length })
+      }
+    }
+    const verbs = unique(
+      matches
+        .filter(
+          (match) =>
+            !matches.some(
+              (other) =>
+                other.id !== match.id &&
+                other.at <= match.at &&
+                other.end >= match.end &&
+                other.end - other.at > match.end - match.at,
+            ),
+        )
+        .map((match) => match.id),
+    )
     const desired = powerOff.test(text) ? false : powerOn.test(text) ? true : undefined
     const describes = verbs.includes('inspect') && /放在|放着|摆在|摆放|搁在/u.test(text)
     if ((describes || /播放|摆设/u.test(text)) && verbs.includes('move_to_surface'))
       verbs.splice(verbs.indexOf('move_to_surface'), 1)
     const ability = definitions.find((d) =>
-      [d.title, ...(d.verbs ?? [])].some((v) =>
-        ['可以', '能够', '能', '可', 'can '].some((prefix) => text.includes(prefix + normalize(v))),
+      (vocabulary.get(d.id) ?? []).some((word) =>
+        ['可以', '能够', '能', '可', 'can '].some((prefix) => text.includes(prefix + word)),
       ),
     )
     const moving =

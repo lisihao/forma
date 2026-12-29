@@ -1,19 +1,22 @@
 import { homeConfig } from '../../plugins/world-co-built-home/config'
-import { schedulerBinary, shelfBinary } from '../../plugins/compute-wasm-local/solvers'
 import { readHabitat, type HabitatView } from '../composer/habitat'
 import { editHabitat, previewHabitat } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 import { roomRegistry } from '../habitat/home-room'
 import { plugins } from '../plugins/catalog'
 import type { ComputeResult } from './contract'
+import type { CapabilityDefinition, CapabilityPackage } from './package-schema'
+import { builtin } from './builtins'
+import { applicable, bindingProblem, computeDefinition } from './registry'
+import { executeProgram, verifyCapabilityPackage } from './verification'
 import {
   bindingFor,
   definition,
   initialState,
   localEntry,
+  maxCapabilities,
   parameters,
   sameData,
-  summary,
   type CapabilityArchive,
   type CapabilityId,
   type CapabilityItem,
@@ -22,57 +25,87 @@ import {
 } from './schema'
 import { writeArchive } from './targets'
 
+export { verifyCapabilityPackage }
 const current = (session: StudioSession) => readHabitat(session.current)
-export function capability(view: HabitatView, id: CapabilityId) {
+export function capabilitiesFor(view: HabitatView) {
   const archive = homeConfig(view.spec)?.capabilities
-  const item = archive?.items.find((row) => row.definition.id === id)
-  if (!item || !archive) return
-  const { binding } = item
-  const target = archive.targets.find((row) => row.id === binding.targetId)
-  const state = view.spec.capabilityState?.items.find((row) => row.bindingId === binding.id)
-  const reason = !plugins.compute.get(item.definition.runtime)
-    ? '计算插件已停用，绑定休眠'
-    : !target?.present || !eligible(view, id, binding.targetId)
-      ? '原物件已移除，绑定暂停'
-      : target.generation !== binding.targetGeneration
-        ? '同名物件已换代，请卸载后重新安装'
-        : undefined
-  return { item, reason, instanceState: state?.instanceState ?? initialState(id) }
+  if (!archive) return []
+  const registry = roomRegistry(view)
+  const { entities } = registry.snapshot()
+  return archive.items.map((item) => {
+    const { binding, definition: def } = item
+    const state = view.spec.capabilityState?.items.find((row) => row.bindingId === binding.id)
+    const reason = !plugins.compute.get(def.runtime)
+      ? '计算插件已停用，绑定休眠'
+      : (bindingProblem(archive, item, entities) ??
+        (!computeDefinition(registry.get(def.id)) ? '动作名称冲突，绑定暂停' : undefined))
+    const targetLabel = entities.find((e) => e.id === binding.targetId)?.labels.zh ?? binding.targetId
+    return { item, reason, targetLabel, instanceState: state?.instanceState ?? initialState(def) }
+  })
 }
 
-function eligible(view: HabitatView, id: CapabilityId, target: string) {
-  const entity = roomRegistry(view)
+export function capability(view: HabitatView, id: CapabilityId) {
+  return capabilitiesFor(view).find((row) => row.item.definition.id === id)
+}
+
+export function compatibleTargets(view: HabitatView, def: CapabilityDefinition) {
+  return roomRegistry(view)
     .snapshot()
-    .entities.find((e) => e.id === target)
-  if (!entity) return false
-  return id === 'scheduler-wasm'
-    ? target === 'desk_book' && entity.kind === 'book'
-    : target === 'window_shelf' || entity.kind === 'asset'
+    .entities.filter((entity) => applicable(def, entity))
 }
 
-export function installCapability(
+function install(
   session: StudioSession,
-  id: CapabilityId,
-  targetId = id === 'scheduler-wasm' ? 'desk_book' : 'window_shelf',
+  def: CapabilityDefinition,
+  targetId: string,
+  pkg?: CapabilityPackage,
 ) {
   const view = current(session)
-  if (capability(view, id)) throw Error('此能力已经安装')
-  if (!plugins.compute.get('wasm-local')) throw Error('计算插件已停用')
-  if (!eligible(view, id, targetId)) throw Error('找不到适用的原物件')
+  const archive: CapabilityArchive = homeConfig(view.spec)?.capabilities ?? {
+    version: 1,
+    items: [],
+    targets: [],
+  }
+  if (archive.items.some((row) => row.definition.id === def.id)) throw Error('此能力已经安装')
+  if (archive.items.length >= maxCapabilities) throw Error('已达到 16 项能力上限')
+  if (!plugins.compute.get(def.runtime)) throw Error('计算插件已停用')
+  const registry = roomRegistry(view)
+  if (registry.get(def.id)) throw Error('已有同名房间动作')
+  const entity = registry.snapshot().entities.find((e) => e.id === targetId)
+  if (!entity || !applicable(def, entity)) throw Error('找不到适用的原物件')
+  const target = archive.targets.find((row) => row.id === targetId)
+  if (target && !target.present) throw Error('绑定对象已移除')
+  const binding = bindingFor(def, targetId, target?.generation ?? 1)
+  const item: CapabilityItem = pkg
+    ? { definition: def, binding, artifact: pkg.artifact, verification: pkg.verification }
+    : { definition: def, binding }
+  if (!target) archive.targets.push({ id: targetId, generation: 1, present: true })
+  archive.items.push(item)
   editHabitat(session, (spec) => {
-    const archive: CapabilityArchive = homeConfig(spec)?.capabilities ?? {
-      version: 1,
-      items: [],
-      targets: [],
-    }
-    const target = { id: targetId, generation: 1, present: true }
-    const binding = bindingFor(id, targetId, target.generation)
-    archive.targets.push(target)
-    archive.items.push({ definition: definition(id), binding })
     writeArchive(spec, archive)
     const state = (spec.capabilityState ??= { version: 1, items: [] })
-    state.items.push(localEntry(binding))
+    state.items.push(localEntry(item))
   })
+}
+
+export function installCapability(session: StudioSession, id: CapabilityId, targetId?: string) {
+  const def = definition(id)
+  install(session, def, targetId ?? builtin(id)!.target)
+}
+
+export async function installCapabilityPackage(
+  session: StudioSession,
+  raw: unknown,
+  targetId: string,
+  signal?: AbortSignal,
+) {
+  if (session.status !== 'idle') throw Error('请先结束当前预览')
+  const { revision } = session
+  const pkg = await verifyCapabilityPackage(raw, signal)
+  signal?.throwIfAborted()
+  if (session.status !== 'idle' || session.revision !== revision)
+    throw Error('房间已变化，请重新选择绑定物件')
+  install(session, pkg.definition, targetId, pkg)
 }
 
 export function removeCapability(session: StudioSession, id: CapabilityId) {
@@ -100,24 +133,27 @@ export function cancelComputations(session: StudioSession) {
 }
 
 function inputFor(item: CapabilityItem, chosen: Parameters) {
-  if (chosen.dataset === 'local') return chosen.rows
-  const sample = item.definition.samples.find((s) => s.key === chosen.dataset)
-  return sample?.values
+  if ('rows' in chosen) return chosen.rows
+  return item.definition.samples.find((s) => s.key === chosen.dataset)?.values
 }
 
-// The Worker is a producer, never a writer. A complete vector is returned
-// transiently to the caller. The only grant here is one bounded local summary.
-function checkedSummary(result: ComputeResult, item: CapabilityItem, input: number[] | null) {
-  if (result.status !== 'ok') return summary.parse(result)
-  if (
-    result.data.type !== 'i32-vector' ||
-    !input ||
-    result.data.values.length !== 1 + 3 * input[0] ||
-    result.effects.length !== 1 ||
-    !item.binding.allowedEffects.includes(result.effects[0].type)
+/** A planner draft may read the last locally confirmed input, but never
+ * receives permission to change it, choose a different binding or send it. */
+export async function previewCapability(
+  view: HabitatView,
+  id: string,
+  targetId: string,
+  signal: AbortSignal,
+) {
+  const live = capability(view, id)
+  if (!live || live.item.binding.targetId !== targetId) throw Error('未安装此能力')
+  if (live.reason) throw Error(live.reason)
+  const { result } = await executeProgram(
+    live.item,
+    inputFor(live.item, live.instanceState.parameters) ?? null,
+    signal,
   )
-    throw Error('计算结果与授权契约不符')
-  return summary.parse({ status: result.status, cost: result.data.values[0] })
+  return result
 }
 
 /** Await without holding a Studio turn. Only a still-current, enabled binding
@@ -148,8 +184,7 @@ async function compute(
   const { revision } = session
   const controller = new AbortController()
   active.set(id, controller)
-  const { definition: def, binding } = item
-  const adapter = plugins.compute.get(def.runtime)
+  const adapter = plugins.compute.get(item.definition.runtime)
   try {
     // Even an invalid submission supersedes an older Worker. Discard the
     // rejected bytes and leave no previous queue eligible for automatic use.
@@ -157,37 +192,28 @@ async function compute(
     const input = parsed.success ? inputFor(item, parsed.data) : undefined
     const chosen: Parameters =
       parsed.success && input !== undefined ? parsed.data : { dataset: 'local', rows: null }
-    const result: ComputeResult =
+    const invalid = { status: 'invalid_input' } as const
+    const { result, summary } =
       input === undefined
-        ? { status: 'invalid_input' }
-        : await plugins.compute.run(
-            def.runtime,
-            {
-              binary: id === 'scheduler-wasm' ? schedulerBinary : shelfBinary,
-              digest: def.digest,
-              budget: def.budget,
-              input,
-              allowedEffects: binding.allowedEffects,
-            },
-            controller.signal,
-          )
+        ? { result: invalid, summary: invalid }
+        : await executeProgram(item, input, controller.signal)
     controller.signal.throwIfAborted()
     if (
       session.status !== 'idle' ||
       revision !== session.revision ||
-      adapter !== plugins.compute.get(def.runtime)
+      adapter !== plugins.compute.get(item.definition.runtime)
     )
       throw Error('本次计算已过期')
     const next: InstanceState = {
       parameters: chosen,
       inputVersion: instanceState.inputVersion + Number(!sameData(chosen, instanceState.parameters)),
-      lastResult: checkedSummary(result, item, input ?? null),
+      lastResult: summary,
     }
     if (mode === 'confirm' && !sameData(next, instanceState)) {
       const { spec } = current(session)
       const local = (spec.capabilityState ??= { version: 1, items: [] })
-      const entry = localEntry(binding, next)
-      const index = local.items.findIndex((row) => row.bindingId === binding.id)
+      const entry = localEntry(item, next)
+      const index = local.items.findIndex((row) => row.bindingId === item.binding.id)
       if (index < 0) local.items.push(entry)
       else local.items[index] = entry
       session.adopt(previewHabitat(session, session.begin(), spec))
@@ -198,26 +224,23 @@ async function compute(
   }
 }
 
-type BookListener = (result: ComputeResult | Error) => void
+type BookListener = (result: ComputeResult | Error, id: string) => void
 const listeners = new WeakMap<StudioSession, BookListener>()
 export function listenForBook(session: StudioSession, notify: BookListener) {
   listeners.set(session, notify)
   return () => listeners.delete(session)
 }
 
-/** Only a published rising edge dispatches. Opening the archive, importing a
- * draft, undo and redo never pass through this path. */
-export function bookOpened(session: StudioSession) {
-  if (jobs.get(session)?.has('scheduler-wasm')) return
-  const live = capability(current(session), 'scheduler-wasm')
-  if (!live || live.reason || live.item.binding.trigger !== 'book-open') return
+/** Automatic display never creates an extra undo edge or persists results. */
+export function dispatchComputation(session: StudioSession, id: string) {
+  if (jobs.get(session)?.has(id)) return
+  const live = capability(current(session), id)
+  if (!live || live.reason) return
   const notify = listeners.get(session)
-  // An automatic display must not add a second undo edge or invalidate a
-  // planner inverse. Only the confirmation action persists inputs and summaries.
-  return compute(session, 'scheduler-wasm', undefined, 'display').then(
-    (result) => notify?.(result),
+  return compute(session, id, undefined, 'display').then(
+    (result) => notify?.(result, id),
     (error) => {
-      if (error instanceof Error && error.name !== 'AbortError') notify?.(error)
+      if (error instanceof Error && error.name !== 'AbortError') notify?.(error, id)
     },
   )
 }

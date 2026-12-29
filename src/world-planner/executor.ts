@@ -11,6 +11,8 @@ import type { PlanningContext } from './context'
 import { assembleCandidate, type AssetCandidate } from './inventory'
 import { PlannerMeter, type PlannerTelemetry } from './telemetry'
 import { parsePlan, PlanRefused, type IntentStep, type Target } from './schema'
+import { computeDefinition } from '../world-capabilities/registry'
+import { previewCapability } from '../world-capabilities/runtime'
 
 export type BoundStep = Exclude<IntentStep, { op: 'clarify' | 'propose_creation' }> & {
   target: string
@@ -68,6 +70,14 @@ export async function prepareExecution(
   const bindings = homeConfig(view.spec)?.entities?.bindings?.slice() ?? []
   const bound: BoundStep[] = []
   const affected = new Set<string>()
+  const computations: {
+    target: string
+    action: string
+    title: string
+    metric: string
+    status: string
+    cost?: number
+  }[] = []
   let edited = false
   const refused = (detail: Refusal, approach?: string): never => {
     throw new PlanRefused(detail, steps, approach)
@@ -130,11 +140,32 @@ export async function prepareExecution(
     if (step.op === 'attach_capability') attach(target, step.capability)
     else {
       const { action, params } = step
+      const compute = computeDefinition(registry.get(action))
+      if (compute && !entity.capabilities.includes(action))
+        return refused({ status: 'missing_capability', reason: '该物件没有绑定此计算能力' })
       if (!entity.capabilities.includes(action)) attach(target, action)
       if (!context.slice.capabilities.some((d) => d.id === action))
         return refused({ status: 'missing_capability', reason: '本次查询没有提供能力 ' + action })
       if (typeof params?.surfaceId === 'string' && !scope.has(params.surfaceId))
         throw Error('目标表面不在本次查询范围内')
+      if (compute) {
+        if (deferred) throw Error('本地计算暂不支持保存为事件规则')
+        const parsed = registry.get(action)!.params.safeParse(params ?? {})
+        if (!parsed.success)
+          return refused({ status: 'precondition_failed', reason: parsed.error.issues[0].message })
+        const result = await previewCapability(view, action, target, signal)
+        signal.throwIfAborted()
+        computations.push({
+          target,
+          action,
+          title: compute.title.zh,
+          metric: compute.io.metricLabel.zh,
+          status: result.status,
+          ...(result.status === 'ok' && { cost: result.data.values[0] }),
+        })
+        bound.push({ ...step, target })
+        continue
+      }
       // At authoring time validate the registered contract, never simulate a future
       // event against today's reach or state. Only the reviewed grants are installed.
       if (deferred) {
@@ -172,7 +203,7 @@ export async function prepareExecution(
     if (edited) registry = projectRoom(view, registry, bindings)
   }
   const after = registry.snapshot()
-  return { steps: bound, before, after, spec: view.spec, edited, affected: [...affected] }
+  return { steps: bound, before, after, spec: view.spec, edited, affected: [...affected], computations }
 }
 
 type Draft = Awaited<ReturnType<typeof prepareExecution>>

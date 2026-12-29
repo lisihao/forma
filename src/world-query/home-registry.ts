@@ -134,6 +134,7 @@ export function createHomeRegistry(
   keepsake?: Keepsake,
   extensions: readonly AffordanceExtension[] = [homeAffordances],
   items: DeskAsset[] = [],
+  projectCapabilities?: (registry: AffordanceRegistry) => void,
 ) {
   const s = config.entities ? homeEntityStateSchema.parse(config.entities) : initialHomeEntities()
   const entities = [
@@ -345,6 +346,7 @@ export function createHomeRegistry(
           )
             registry.attachAffordance(target, capability)
         }
+        projectCapabilities?.(registry)
       },
     },
   )

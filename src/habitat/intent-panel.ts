@@ -12,6 +12,7 @@ import type { HabitatStage } from './stage'
 import { frameEntity } from './world-query-panel'
 import { actionText, skillsPanel, triggerText } from './skills-panel'
 import { plugins } from '../plugins/catalog'
+import { computeDefinition } from '../world-capabilities/registry'
 
 type Context = {
   current(): StudioSession
@@ -32,6 +33,7 @@ type Outcome = {
   stance: string
   telemetry?: PlannerTelemetry
   removed?: string[]
+  computations?: IntentPreview['computations']
 }
 type State =
   | { phase: 'idle' }
@@ -271,13 +273,13 @@ export function intentPanel(
       }
       return ctx.refresh()
     }
-    const { steps, readback, stance, telemetry } = committed
+    const { steps, readback, stance, telemetry, computations } = committed
     revision = owner.revision
     if (review.trigger) {
       state = { phase: 'idle' }
       return showLibrary()
     }
-    state = { phase: 'applied', result: { steps, readback, stance, telemetry } }
+    state = { phase: 'applied', result: { steps, readback, stance, telemetry, computations } }
     ctx.refresh()
     const changedLight = readback.find(
       (e) => 'on' in e.state && review.before.some((b) => b.id === e.id && b.state.on !== e.state.on),
@@ -459,6 +461,24 @@ export function intentPanel(
       }
       if ('removed' in result && result.removed?.length)
         output.append(el('strong', '已移除' + result.removed.join('、')))
+      for (const computation of result.computations ?? []) {
+        const statuses: Record<string, string> = {
+          infeasible: '无解',
+          invalid_input: '输入无效',
+          missing_data: '缺少数据',
+          timeout: '计算超时',
+        }
+        const row = el(
+          'p',
+          computation.title +
+            '　' +
+            (computation.status === 'ok'
+              ? computation.metric + ' ' + computation.cost
+              : (statuses[computation.status] ?? computation.status)),
+        )
+        row.dataset.computeStatus = computation.status
+        output.append(row)
+      }
       const targets = new Set(result.steps.map((s) => s.target))
       for (const e of result.readback) {
         if (result.steps.length && !targets.has(e.id) && !('on' in e.state)) continue
@@ -477,7 +497,10 @@ export function intentPanel(
     if (
       state.phase === 'applied' &&
       state.result.steps.some((s) => s.op === 'act' || s.op === 'query') &&
-      !state.result.steps.some((s) => s.op === 'assemble_asset')
+      !state.result.steps.some(
+        (s) =>
+          s.op === 'assemble_asset' || (s.op === 'act' && computeDefinition(registry.get(s.action))),
+      )
     ) {
       actions.after(library.editor(state.result.steps, registry))
     }

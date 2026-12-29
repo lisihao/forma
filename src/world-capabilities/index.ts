@@ -1,3 +1,5 @@
 export * from './contract'
 export * from './schema'
 export * from './runtime'
+export * from './package-contract'
+export { computeDefinition } from './registry'

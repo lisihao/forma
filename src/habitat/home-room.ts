@@ -2,6 +2,7 @@ import { homeConfig, homeSchema, type HomeConfig } from '../../plugins/world-co-
 import { widgetConfig, type HabitatView } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
+import { projectCapabilities } from '../world-capabilities/registry'
 import { markRoomAction } from '../world-capabilities/edges'
 import {
   createHomeRegistry,
@@ -27,7 +28,10 @@ export function roomRegistry(view: HabitatView) {
     if (position)
       items.push({ id: w.id, asset: w.asset, title: w.title || w.id, offset: position, size: w.size })
   }
-  return createHomeRegistry(config, keepsake, plugins.affordances.list(), items)
+  return createHomeRegistry(config, keepsake, plugins.affordances.list(), items, (registry) => {
+    if (config.capabilities && plugins.compute.get('wasm-local'))
+      projectCapabilities(registry, config.capabilities)
+  })
 }
 
 export type Stance = WorldSnapshot['actor']
