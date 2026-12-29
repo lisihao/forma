@@ -132,8 +132,9 @@
 
 ---
 
-### 🟢 Q5（最终发布与真人验收 · 并行准备进行中：`Q5-Prep` `aa715f47` + `Q5-Film` `feat/q5-launch-film-harness`）· 陌生作者首轮实测、发布成片与实体真机验证（S6 / S7）
-- **并行与衔接原则**：真机探针/陌生作者上手包/包体与依赖排查（`Q5-Prep` `feat/q5-mobile-probe-and-author-kit`）及 90 秒发布会成片脚手架（`Q5-Film` `feat/q5-launch-film-harness`，预留 `act-q4e` 插槽）已按不阻塞 `Q4E` 原则并行推进；保留全部原 Q5 验收目标，**最终发布会演示验证 `Q4E` 真实开放玩法**。
+### 🟢 Q5（最终发布与真人验收 · `Q5-Film` 已合入 · `Q5-Prep` 并行中）· 陌生作者首轮实测、发布成片与实体真机验证（S6 / S7）
+- **`✅ Q5-Film`（已合入 `main` `3a5afd9` · [录制文档](habitat/launch-film.md)）**：[CI #52430330409](https://github.com/lisihao/forma/actions/runs/52430330409) 通过（`npm test` **1,011/1,011，0 failed，0 skipped**）；4 幕 20 镜头真实 Chrome 虚拟时间逐帧采集 5,760 帧（含胡桃木椅实拍↔线框横滑轨），成片 `90.000 s` / `1920×1080` / `60 fps` H.264（`202.10 MiB`，缺失采样点 0），预留 `act-q4e` 插槽（当前禁用）；诚实边界：实际采集速率 `17.78 fps`、连续相同截图 854、夜航 2 倍速、无配音/无 BGM、无真实模型调用，仅覆盖 Acts 1–4。
+- **并行与衔接原则**：`Q5-Prep`（真机探针/陌生作者上手包/包体与依赖排查，`feat/q5-mobile-probe-and-author-kit`，代理 `aa715f47`）与 `Q4E-1`（`95555c69`）并行进行中；保留全部原 Q5 验收目标，**最终发布会演示验证 `Q4E` 真实开放玩法**。
 - **提前首轮陌生作者验证**：保留并提前验证「陌生作者用公开接口替换一个物件/玩法，另一人可玩可改」（不只测捏脸），严格区分真实 AI、脚本与离线回放；
 - 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**）+ AI 自动挑出片机位 + 实拍↔线框滑块制作 1080p60 发布会成片，并补齐实体 iOS Safari / Android Chrome 真机核验；
 - **4DGS 5 天隔离预研收官裁定（不自动续期、主线独立推进）**：已知拓扑驱动 + 官方 5 流 ZSTD SPZ v4（Spark 2.5 原生 WASM 解码）+ `F4R1` 裁定 **GO**（主仓既有 `inspectSpz` 仍仅接受 gzip v1–3）；桌面离线运行/画质与确定性代理道具交互裁定 **CONDITIONAL GO**（近景仍有彩噪/白边，手机真机/独立 GPU 计时/随机背景去白边与 `deepmint` 级照片画质未证）；单图未知拓扑真人重建裁定 **UNPROVEN / NO-GO**。当前不用这版高斯人物作 Q5 首发主角，Q4C-2 / Q5 保持独立推进。
