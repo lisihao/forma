@@ -386,7 +386,13 @@ async function run(mode) {
       assert.equal(JSON.stringify(switched.archive), JSON.stringify(reference.archive))
       skins.push(switched.stage.skin)
     }
-    assert.deepEqual(skins, ['jiangnan-study', 'modern-studio', 'coastal-valley', 'night-atelier'])
+    assert.deepEqual(skins, [
+      'jiangnan-study',
+      'modern-studio',
+      'coastal-valley',
+      'co-built-home',
+      'night-atelier',
+    ])
     await p.click('#inspect')
     await p.click('#plugins')
     await ready(p)
