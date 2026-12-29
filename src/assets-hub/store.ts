@@ -7,6 +7,7 @@ import { extensionId } from '../plugins/registry'
 import { siteResource } from '../site-url'
 import { assetArticulation } from '../physics/schema'
 import { assetUri } from './uri'
+import type { ReadSimready } from './simready-glb'
 import { canPreviewSimready, offlinePlayer, simready, simreadyDescriptor } from './simready'
 import { SIMREADY_ATTRIBUTION, SIMREADY_LICENSE } from './simready-index'
 export { simreadyStore } from './simready'
@@ -68,6 +69,7 @@ export interface AssetStoreProvider {
   search(query: string): Promise<AssetEntry[]>
   resolve(uri: string): Promise<AssetEntry | undefined>
   fetch(uri: string, signal?: AbortSignal): Promise<AssetEntry>
+  readSimready?: ReadSimready
   register?(entry: AssetEntry): Promise<void>
 }
 

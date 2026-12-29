@@ -9,6 +9,8 @@ import {
   type LoadedAsset,
 } from '../assets-hub/objects'
 import { plugins } from '../plugins/catalog'
+import { offlinePlayer } from '../assets-hub/simready'
+import { SIMREADY_WIDGET, simreadyResources } from '../assets-hub/simready-glb'
 import { assertArticulationParts, physicsSceneFor } from '../composer/mechanics'
 import { habitatResourcePaths } from '../composer/world-resources'
 import type { StudioSession } from '../composer/studio'
@@ -161,8 +163,9 @@ export async function assembleWorld(
     }
     const loaded = await (resolveAsset ? resolveAsset(o) : load(o.asset))
     catalog.set(o.id, loaded)
-    if (!loaded.entry.widget) throw Error('请使用桌上物件或材质资产 · ' + o.asset)
-    types.set(o.asset, loaded.entry.widget.type)
+    const type = loaded.glb ? SIMREADY_WIDGET : loaded.entry.widget?.type
+    if (!type) throw Error('请使用桌上物件或材质资产 · ' + o.asset)
+    types.set(o.asset, type)
     if (loaded.model) thumbnail?.(o.id, loaded.model.image)
     const ecs = o.ecs ? { ...loaded.entry.ecs, ...o.ecs } : loaded.entry.ecs
     expanded.objects.push({ ...o, ecs, articulation: o.articulation ?? loaded.entry.articulation })
@@ -181,7 +184,10 @@ export async function assembleWorld(
     ir,
     spec,
     assets: {
-      resources: habitatResourcePaths(undefined, spec.character.actor),
+      resources: [
+        ...habitatResourcePaths(undefined, spec.character.actor),
+        ...simreadyResources(spec).keys(),
+      ],
       meshes: objects.flatMap((o, i) => (o.asset && !widgets[i].shared ? [o.asset] : [])),
     },
     receipt: {
@@ -274,7 +280,13 @@ export async function recompileWorld(
         else if (entry.ecs?.container) entry.ecs.container.level = 0
         for (const slot of entry.ecs?.slots ?? []) slot.container.level = 0
       }
-      return inspectAsset(entry, inspect)
+      return inspectAsset(
+        entry,
+        inspect,
+        widget.type === SIMREADY_WIDGET && !offlinePlayer()
+          ? hub.provider(object.asset).readSimready
+          : undefined,
+      )
     },
   )
   // Editing a rule, finish or preferred engine must not empty the oven.

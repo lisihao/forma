@@ -62,6 +62,13 @@ async function pack(sdk, { session, skin, worldIR }) {
       .habitatPlayerPaths(player, sdk.readHabitat(session.current).spec.character.actor)
       .map(async (path) => [path, await load(path.slice(1))]),
   )
+  for (const [key, pin] of sdk.simreadyResources(sdk.readHabitat(session.current).spec)) {
+    const { readSimreadyCache } = await import('./simready-local.mjs')
+    const file = await readSimreadyCache(pin.source.split('/')[3].split('@')[0])
+    if (!file || file.sha256 !== pin.sha256 || file.bytes.length !== pin.bytes)
+      throw Error('请核对本机模型并运行 node tools/habitat.mjs assets fetch ' + pin.source)
+    assets.push([key, file.bytes])
+  }
   return sdk.packageHabitat(
     sdk.saveHabitat(session, skin, { worldIR }),
     player,
@@ -183,7 +190,13 @@ async function run([cmd, source, arg, ...extra]) {
     const store = sdk.githubStore(async (path) =>
       JSON.parse(await readFile(new URL('../dist' + path, import.meta.url), 'utf8')),
     )
-    const { ir, spec } = await sdk.assembleAssets(sdk.parseWorldIR(data), new sdk.AssetHub([store]))
+    const ir = sdk.parseWorldIR(data)
+    const stores = [store]
+    if (ir.objects.some((o) => o.kind === 'asset' && o.asset.startsWith('asset://nvidia-simready/'))) {
+      const { readSimreadyCache } = await import('./simready-local.mjs')
+      stores.push({ ...sdk.simreadyStore(), readSimready: readSimreadyCache })
+    }
+    const { spec } = await sdk.assembleAssets(ir, new sdk.AssetHub(stores))
     return { ...sdk.openHabitat(spec), worldIR: ir }
   }
   const start = performance.now()

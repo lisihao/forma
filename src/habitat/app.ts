@@ -91,6 +91,8 @@ import type { Snapshot } from '../ecs/transfer'
 import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
 import { openAssetHub } from '../assets-hub/panel'
+import { showSimreadyCredits } from '../assets-hub/simready-panel'
+import { SIMREADY_WIDGET } from '../assets-hub/simready-glb'
 import { liveWorldIR } from '../world-ir/source'
 import { openWorldPanel } from '../world-ir/panel'
 import { applyWorld, assembleAssets } from '../world-ir/compiler'
@@ -230,6 +232,14 @@ function widgetAction(id: string, action: string, pane?: number) {
   if (!session || session.status !== 'idle') return false
   try {
     const shown = pane === undefined ? view : future?.views[pane]
+    if (pane === undefined && action === 'inspect') {
+      const item = shown?.spec.widgets?.find((w) => w.id === id && w.type === SIMREADY_WIDGET)
+      if (item) {
+        const extent = item.size ? Math.max(...item.size) : 0.4
+        stage?.frameWidget(id, Math.min(8, 0.98 / extent))
+        return true
+      }
+    }
     if (pane === undefined && id === 'home_console' && action === 'play') return home.launch()
     if (pane === undefined) parts.remember(id)
     if (action.startsWith('part/')) {
@@ -644,6 +654,7 @@ function renderView(adopted?: number) {
   byId('ledger').hidden = space
   byId('room').hidden = !space
   btn('toggle-view').hidden = !space
+  showSimreadyCredits(byId('simready-credit'), view.spec, (id) => widgetAction(id, 'inspect'))
   parts.render(view, space && !future)
   board.render(view, space && !future)
   if (space) {
@@ -1017,6 +1028,7 @@ async function estimateExport() {
   }
 }
 function shareSettings() {
+  const localModels = view.spec.widgets?.some((w) => w.type === SIMREADY_WIDGET)
   const source = !!sourceForView()
   if (isHome()) {
     const save = button(
@@ -1031,8 +1043,11 @@ function shareSettings() {
     save.id = 'share-download'
     sheet(
       '分享「' + view.spec.meta.title + '」',
+      ...(localModels
+        ? [el('p', '包含已装入的 NVIDIA SimReady 物件、转换后的 GLB 和 CC BY 4.0 署名。')]
+        : []),
       el('p', '保留房间、卡带、已挂上的物件和规则' + (source ? '，附可编辑的 World IR 蓝图。' : '。')),
-      el('p', '使用内置赛璐璐形象。收藏记录、伴侣记忆、衣橱、个人绑定、外部模型和提案设置都留在本机。'),
+      el('p', '使用内置赛璐璐形象。收藏记录、伴侣记忆、衣橱、个人绑定、外部伴侣和提案设置都留在本机。'),
       save,
     )
     return
@@ -1087,6 +1102,7 @@ function shareSettings() {
     summary.textContent = strip.box.checked
       ? '文件中不含账目或待办明细。标题、角色台词和规则文字仍会保留。'
       : '文件将包含 ' + ledger.length + ' 条账目、' + tasks.length + ' 项待办。'
+    if (localModels) summary.textContent += ' 包含已装入的 NVIDIA SimReady GLB 和 CC BY 4.0 署名。'
     const asset = activeFile()
     if (asset?.remote)
       summary.textContent +=

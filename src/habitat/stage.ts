@@ -525,7 +525,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       viewYaw = THREE.MathUtils.lerp(yaw, side, k)
       pitch = THREE.MathUtils.lerp(elevation, pot ? 0.09 : door ? 0.22 : 0.29, k)
     }
-    if (!pane && focusPoint?.owner === hooks.owner()) target.copy(focusPoint.point)
+    if (!pane && !center && focusPoint?.owner === hooks.owner()) target.copy(focusPoint.point)
     const angle = Math.min(
       96,
       Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(0.537 / camera.aspect))),
@@ -1313,10 +1313,10 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (id) travel([-0.16, camera.aspect < 0.93 ? 0.195 : 0.095, 1.63], 415)
       else orbit(0.205, 0.092, 1.47)
     },
-    frameWidget(id: string) {
+    frameWidget(id: string, magnification = 2.8) {
       if (split) return
       subject = { id, owner: hooks.owner() }
-      orbit(0.36, 0.29, 2.8)
+      orbit(0.36, 0.29, magnification)
     },
     frameAt(point: [number, number, number], ...angle: Angle) {
       if (split) return

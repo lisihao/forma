@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import test from 'node:test'
 import { simreadyStore } from '../src/assets-hub/simready'
+import { AssetHub } from '../src/assets-hub/store'
 import { assetLoader } from '../src/assets-hub/objects'
 import {
   createWorldCompiler,
@@ -45,7 +46,7 @@ test('CLI forwards fetch failures without downloading', () => {
   assert.match(result.stderr, /无效 SimReady 资产标识/)
 })
 
-test('compiler exposes bounded metadata and rejects external USD as a world asset', async () => {
+test('compiler exposes bounded metadata and guides users when a local GLB is missing', async () => {
   const page = searchSimready('', { limit: 500 })
   assert.ok(page.total >= page.entries.length)
   assert.ok(page.entries.length <= 50)
@@ -54,7 +55,8 @@ test('compiler exposes bounded metadata and rejects external USD as a world asse
   assert.ok(summary.includes(String(page.total)) && summary.length < 1000)
   const sample = page.entries[0]
   assert.equal(publicHub.provider(sample.uri).id, 'nvidia-simready')
-  await assert.rejects(assetLoader(publicHub)(sample.uri), /assets fetch/)
+  const empty = new AssetHub([{ ...simreadyStore(), readSimready: async () => undefined }])
+  await assert.rejects(assetLoader(empty)(sample.uri), /assets fetch/)
 })
 
 test('world generation receives only a compact SimReady summary', async () => {

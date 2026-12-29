@@ -166,6 +166,7 @@ export type ActorLighting = Readonly<{
   rain: number
   portrait: boolean
   optical: boolean
+  studio?: boolean
   gain: number
   exposureFactor: number
 }>
@@ -254,7 +255,7 @@ export type ActorExtension = Extension &
 export type LensExtension = Extension & {
   mode: 0 | 1 | 2
   barrel: number
-  finish?: 'cinema' | 'film' | 'natural'
+  finish?: 'cinema' | 'film' | 'natural' | 'glamour'
 }
 export type ImportInput = { text: string; name?: string; mime?: string; bytes?: Uint8Array }
 export type ImportReviewContext<T> = {

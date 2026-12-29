@@ -1,4 +1,5 @@
 import extensions from '../../plugins'
+import { simreadyWidget } from '../assets-hub/simready-widget'
 import { desktopItems } from './builtin-widgets'
 import { lin } from './builtin-actors'
 import { builtinWorlds } from './builtin-worlds'
@@ -15,6 +16,7 @@ for (const plugin of [
   ...builtinImporters,
   ...builtinModels,
   desktopItems,
+  simreadyWidget,
   lin,
   builtinPhysics,
 ])

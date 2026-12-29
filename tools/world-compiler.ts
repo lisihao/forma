@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { readFile } from 'node:fs/promises'
 import { AssetHub, githubStore, type AssetEntry } from '../src/assets-hub/store'
 import { simready } from '../src/assets-hub/simready'
+import { readSimreadyCache } from './simready-local.mjs'
 import { forgeSculta } from './sculta-forge.mjs'
 import { resolveProvider } from './ai-providers.mjs'
 import { forgeGrammar } from '../plugins/forge-sculta/prompt'
@@ -81,9 +82,9 @@ export const publicHub = new AssetHub([
   githubStore(async (path) =>
     JSON.parse(await readFile(new URL('../public' + path, import.meta.url), 'utf8')),
   ),
-  simready,
+  { ...simready, readSimready: readSimreadyCache },
 ])
-/** External USD descriptions are discoverable, but cannot be instantiated in World IR. */
+/** The catalog never downloads models. Assembly reads only verified local conversions. */
 export function searchSimready(
   query: string,
   options: { category?: string; offset?: number; limit?: number } = {},
@@ -96,7 +97,7 @@ export function simreadyCatalogSummary() {
   const counts = groups.map((g) => `${g.categoryZh}/${g.category} ${g.count}`).join('、')
   return [
     `NVIDIA SimReady 外部 OpenUSD 索引共 ${total} 项。分类统计为 ${counts}。`,
-    '仅供检索，不能直接装入世界。不要把这些 URI 放入 World IR。',
+    '仅可装入本机已转换的 GLB。只在用户指定已缓存的完整 URI 时引用，不要猜测名称。',
     '用户可用 node tools/habitat.mjs assets search <query> --source=nvidia-simready 检索，',
     '用 node tools/habitat.mjs assets fetch <uri> 获取单个包。',
   ].join('')

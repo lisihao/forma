@@ -7,17 +7,31 @@ import { assertArticulationParts } from '../composer/mechanics'
 import { entitiesFor, interactionDeclaration } from '../composer/interaction'
 import type { AssetObject, WorldIR } from '../world-ir/ir'
 import { assetEntry, type AssetEntry, type AssetHub } from './store'
+import {
+  glbReceipt,
+  readSimreadyModel,
+  SIMREADY_WIDGET,
+  type GlbReceipt,
+  type ReadSimready,
+} from './simready-glb'
+import { simreadyEntry } from './simready'
 
-export type LoadedAsset = { entry: AssetEntry; model?: Review }
+export type LoadedAsset = { entry: AssetEntry; model?: Review; glb?: GlbReceipt }
 
 export async function inspectAsset(
   entry: AssetEntry,
   inspect: (design: string) => Promise<Review> = createLibrary().inspect,
+  read?: ReadSimready,
 ): Promise<LoadedAsset> {
   const widget = entry.widget
   if (!widget) return { entry }
   if (widget.type === 'desk-items' || !plugins.widgets.get(widget.type))
     throw Error('请选择已启用的桌上资产 · ' + entry.uri)
+  if (widget.type === SIMREADY_WIDGET) {
+    const pin = glbReceipt.parse(widget.config)
+    await readSimreadyModel(pin.source, pin, read)
+    return { entry, glb: pin }
+  }
   if (widget.type !== 'forge') return { entry }
   const design = forgeWidget.shape.design.unwrap().parse(widget.config?.design)
   if (!design.startsWith('v1.')) return { entry }
@@ -29,11 +43,13 @@ export function assetLoader(hub: AssetHub) {
   const library = createLibrary()
   const loaded = new Map<string, Promise<LoadedAsset>>()
   async function load(uri: string): Promise<LoadedAsset> {
-    if (uri.startsWith('asset://nvidia-simready/') && (await hub.resolve(uri))?.simready)
-      throw Error(
-        'SimReady 是外部 OpenUSD 包，不能直接装入世界。请运行 node tools/habitat.mjs assets fetch ' +
-          uri,
-      )
+    if (uri.startsWith('asset://nvidia-simready/')) {
+      const entry = await hub.resolve(uri)
+      if (!entry?.simready) throw Error('SimReady 未收录 ' + uri)
+      if (!plugins.widgets.get(SIMREADY_WIDGET)) throw Error('请先启用 SimReady 物件')
+      const { receipt, size } = await readSimreadyModel(uri, undefined, hub.provider(uri).readSimready)
+      return { entry: { ...entry, size }, glb: receipt }
+    }
     return inspectAsset(await hub.fetch(uri), library.inspect)
   }
   return (uri: string) => {
@@ -46,13 +62,16 @@ export function assetLoader(hub: AssetHub) {
   }
 }
 
-export function assetWidget(ref: AssetObject, { entry, model }: LoadedAsset): WidgetSpec {
-  if (!entry.widget || entry.uri !== ref.asset) throw Error('资产和蓝图不一致')
-  const { type, config } = entry.widget
-  const title = ref.title ?? entry.title.zh
+export function assetWidget(ref: AssetObject, { entry, model, glb }: LoadedAsset): WidgetSpec {
+  const definition = glb ? { type: SIMREADY_WIDGET, config: glb } : entry.widget
+  if (!definition || entry.uri !== ref.asset) throw Error('资产和蓝图不一致')
+  const { type, config } = definition
+  const title = ref.title ?? (glb ? entry.title.zh.slice(0, 48) : entry.title.zh)
   const articulation = ref.articulation ?? entry.articulation
   const size = ref.size ?? entry.size
   if (model) assertArticulationParts(articulation, model.receipt.parts)
+  if (glb && (articulation || ref.rule || ref.materials || ref.click))
+    throw Error('SimReady 静态模型仅支持检视和尺寸、位置调整')
   const widget = {
     id: ref.id,
     type,
@@ -133,6 +152,7 @@ export function localEntry(spec: HabitatSpec, id: string, original?: AssetEntry,
   if (!widget) throw Error('请先启用物件对应的插件')
   const config = z.record(z.string(), z.json()).parse(widgetConfig(w, spec.widgets))
   delete config.position
+  if (w.type === SIMREADY_WIDGET) original = simreadyEntry(glbReceipt.parse(config).source)
   const forge = w.type === 'forge' ? forgeWidget.parse(config) : undefined
   const app = forge?.app ?? forge?.behavior
   const rule = app?.rule ?? config.rule
@@ -269,6 +289,10 @@ export function liveAssets(ir: WorldIR, spec: HabitatSpec) {
       ir.objects.push(ref)
     }
     if (ref.kind !== 'asset') continue
+    if (w.type === SIMREADY_WIDGET) {
+      ref.position = config.position
+      ref.size = w.size
+    }
     const ecs = objectEcs(spec, w.id)
     if (ecs && (ref.ecs || ecs.container?.level || ecs.slots?.some((s) => s.container.level)))
       ref.ecs = { ...ref.ecs, ...ecs }

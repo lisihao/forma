@@ -1,10 +1,13 @@
-import { Copy, ExternalLink, Image as ImageIcon, Terminal } from 'lucide'
+import { Copy, ExternalLink, Image as ImageIcon, Plus, Terminal } from 'lucide'
 import { button, el, icon, message } from '../studio/controls'
-import { canPreviewSimready } from './simready'
+import { canPreviewSimready, offlinePlayer, simreadyEntry } from './simready'
 import { assets, previewImage, type AssetEntry } from './store'
+import { glbConfig, SIMREADY_WIDGET } from './simready-glb'
+import { SIMREADY_ATTRIBUTION } from './simready-index'
+import type { HabitatSpec } from '../composer/habitat'
 
 /** A catalog selection is local. Only this explicit action contacts Hugging Face. */
-export function simreadyDetail(entry: AssetEntry, signal: AbortSignal) {
+export function simreadyDetail(entry: AssetEntry, signal: AbortSignal, install: () => Promise<void>) {
   const source = entry.simready!
   const media = el('div', undefined, 'hub-media hub-external-media')
   const status = el('span', undefined, 'hub-preview-status')
@@ -67,10 +70,27 @@ export function simreadyDetail(entry: AssetEntry, signal: AbortSignal) {
       }
     }
   }
+  const add = button(
+    '从本机装入',
+    async () => {
+      add.disabled = true
+      note.textContent = '正在核对本机 GLB…'
+      try {
+        await install()
+      } catch (error) {
+        if (signal.aborted) return
+        note.textContent = message(error)
+        add.disabled = false
+      }
+    },
+    Plus,
+    'primary',
+  )
+  add.id = 'simready-install'
   const actions = el('div', undefined, 'hub-actions hub-remote-actions')
   actions.append(
     button('复制 URI', copy(uri, ' URI'), Copy),
-    button('复制拉取命令', copy(command, '拉取命令'), Terminal, 'primary'),
+    button('复制拉取命令', copy(command, '拉取命令'), Terminal),
   )
   if (online) {
     const link = el('a', '在 Hugging Face 查看', 'hub-link')
@@ -83,6 +103,52 @@ export function simreadyDetail(entry: AssetEntry, signal: AbortSignal) {
   const credit = el('div', entry.attribution, 'hub-license')
   return {
     media,
-    details: [name, chips, uri, el('p', entry.description.zh), command, actions, note, credit],
+    details: [
+      name,
+      chips,
+      uri,
+      el(
+        'p',
+        offlinePlayer()
+          ? '可装入此作品内嵌或此浏览器已缓存的 GLB。'
+          : '从本机缓存装入已转换的 GLB。首次使用请在项目目录运行下方命令。',
+      ),
+      add,
+      note,
+      command,
+      actions,
+      credit,
+    ],
+  }
+}
+
+function sourceLink(title: string, url: string) {
+  const link = el('a', title)
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  return link
+}
+
+/** Attribution stays with the live objects on undo, reload and file playback. */
+export function showSimreadyCredits(root: HTMLElement, spec: HabitatSpec, focus: (id: string) => void) {
+  const items = spec.widgets?.filter((w) => w.type === SIMREADY_WIDGET) ?? []
+  root.hidden = !items.length
+  root.replaceChildren()
+  if (!items.length) return
+  root.append(
+    sourceLink(SIMREADY_ATTRIBUTION, 'https://creativecommons.org/licenses/by/4.0/'),
+    el('span', '已转为 GLB'),
+  )
+  for (const item of items) {
+    const { source } = glbConfig.parse(item.config)
+    const entry = simreadyEntry(source)!.simready!
+    const slug = entry.id.toLowerCase()
+    const size = item.size?.map((v) => +(v * 100).toFixed(1)).join(' × ')
+    const line = el('div')
+    const inspect = button('检视', () => focus(item.id))
+    inspect.setAttribute('aria-label', '检视 ' + (item.title ?? slug))
+    line.append(inspect, sourceLink(slug, entry.pageUrl), el('span', size ? size + ' cm' : '原始尺寸'))
+    root.append(line)
   }
 }

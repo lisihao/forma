@@ -25,7 +25,7 @@ export function resolveLens(id: string, lens?: LensExtension): LensExtension {
   if (
     ![0, 1, 2].includes(value.mode) ||
     !Number.isFinite(value.barrel) ||
-    (value.finish !== undefined && !['cinema', 'film', 'natural'].includes(value.finish))
+    (value.finish !== undefined && !['cinema', 'film', 'natural', 'glamour'].includes(value.finish))
   )
     throw Error(`Invalid lens optics: ${id}`)
   return { ...value }

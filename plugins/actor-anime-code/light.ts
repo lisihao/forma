@@ -6,6 +6,7 @@ export const KEY = new Vector3(0.34, 0.86, 0.46).normalize()
 export function createLight() {
   return {
     uKey: { value: KEY.clone() },
+    uStudio: { value: 0 },
     uAura: { value: new Color(0, 0, 0) },
     uKeyTint: { value: new Color().setRGB(1.0, 0.985, 0.97) },
     /** ActorLighting supplies separate tints for lit and shaded areas. */

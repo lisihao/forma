@@ -15,7 +15,14 @@ import { plugins } from '../plugins/catalog'
 import { button, byId, close, download, el, feedback, icon, message, sheet } from '../studio/controls'
 import { offlinePlayer, simready } from './simready'
 import { simreadyDetail } from './simready-panel'
-import { assetLoader, assetWidget, localEntry, placeAsset, type LoadedAsset } from './objects'
+import {
+  assetLoader,
+  assetWidget,
+  inspectAsset,
+  localEntry,
+  placeAsset,
+  type LoadedAsset,
+} from './objects'
 import { assetPackage, assets, embeddedAsset, previewImage, type AssetEntry } from './store'
 
 const types = { all: '全部', object: '物件', world: '世界', actor: '角色', material: '材质' }
@@ -284,7 +291,19 @@ export function openAssetHub(current: () => StudioSession, installed: (entry: As
     for (const item of list.querySelectorAll('button'))
       item.setAttribute('aria-pressed', String(item === card))
     if (entry.simready) {
-      const { media, details } = simreadyDetail(entry, signal)
+      const { media, details } = simreadyDetail(entry, signal, async () => {
+        checkBase()
+        const existing = view.spec.widgets?.find((w) => w.asset === entry.uri)
+        const loaded = existing
+          ? await inspectAsset(localEntry(view.spec, existing.id, entry, entry.uri))
+          : await load(entry.uri)
+        if (signal.aborted) return
+        checkBase()
+        editHabitat(owner, (s) => placeAsset(s, loaded))
+        close()
+        installed(entry)
+        feedback('已装入' + entry.title.zh + '。点击物件近看，可一步撤销。', false, 2200)
+      })
       const one = list.childElementCount === 1
       body.classList.toggle('single', one)
       if (one) card.before(media)

@@ -132,6 +132,11 @@ function matches(query: string, category?: string) {
   )
 }
 
+export function simreadyEntry(uri: string) {
+  const found = catalog().byUri.get(uri)
+  return found && describe(found)
+}
+
 export function simreadyStore(request: typeof fetch = (...args) => fetch(...args)) {
   async function read(url: string, signal: AbortSignal) {
     if (!canPreviewSimready()) throw Error('离线模式只能检索 SimReady 索引')
@@ -148,10 +153,6 @@ export function simreadyStore(request: typeof fetch = (...args) => fetch(...args
       bytes,
       data: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown,
     }
-  }
-  function lookup(uri: string) {
-    const found = catalog().byUri.get(uri)
-    return found && describe(found)
   }
   return {
     id: SIMREADY_ID,
@@ -173,11 +174,11 @@ export function simreadyStore(request: typeof fetch = (...args) => fetch(...args
       return matches(query).map(describe)
     },
     async resolve(uri: string) {
-      return lookup(uri)
+      return simreadyEntry(uri)
     },
     async fetch(uri: string, signal?: AbortSignal) {
       if (!canPreviewSimready()) throw Error('离线模式只能检索 SimReady 索引')
-      const entry = lookup(uri)
+      const entry = simreadyEntry(uri)
       if (!entry?.simready) throw Error('SimReady 未收录 ' + uri)
       const { resolveBase } = entry.simready
       const timeout = AbortSignal.timeout(20_000)

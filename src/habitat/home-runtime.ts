@@ -142,7 +142,7 @@ export class HomeVisit {
 }
 
 const group = 'home/window'
-const lenses = { anime: 'clean', cinema: 'cinema', glamour: 'natural' } as const
+const lenses = { anime: 'clean', cinema: 'cinema', glamour: 'home-glamour' } as const
 /** Scrubbing the clock immediately after hanging a lamp tests that same installation.
  * It must take only one Undo to remove the lamp and its rule together. */
 export function changeHome(session: StudioSession, change: { style: HomeStyle } | { time: HomeTime }) {
@@ -151,7 +151,7 @@ export function changeHome(session: StudioSession, change: { style: HomeStyle } 
   const config = homeConfig(spec)
   if (!config) throw Error('这个世界没有家庭游戏机')
   if ('style' in change) {
-    if (config.style === change.style) return
+    if (config.style === change.style && spec.meta.camera === lenses[change.style]) return
     spec.meta.camera = lenses[change.style]
   } else if (config.time === change.time) return
   const console = spec.widgets!.find((w) => w.id === 'home_console')!

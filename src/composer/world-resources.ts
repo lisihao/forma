@@ -104,35 +104,51 @@ export function supportsWorldResource(path: string) {
   const data = embeddedFiles()
   return !!data && typeof data === 'object' && !Array.isArray(data) && Object.hasOwn(data, path)
 }
+/** Read a key from this document only. No URL is constructed for embedded assets. */
+export function readEmbeddedModel(key: string, bytes: number) {
+  if (
+    !/^asset:\/\/nvidia-simready\/[a-z0-9][a-z0-9_-]{0,79}@1#[a-f0-9]{64}$/.test(key) ||
+    !Number.isSafeInteger(bytes) ||
+    bytes <= 0 ||
+    bytes > 256 * 1024 * 1024
+  )
+    throw Error('无效的内嵌模型标识或大小')
+  return readEmbeddedBytes(key, 4 * Math.ceil(bytes / 3))
+}
+function readEmbeddedBytes(path: string, limit: number): Uint8Array {
+  const data = embeddedFiles()
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.hasOwn(data, path))
+    throw Error('离线应用缺少资源：' + path)
+  const encoded = (data as Record<string, unknown>)[path]
+  if (
+    typeof encoded !== 'string' ||
+    encoded.length > limit ||
+    encoded.length % 4 !== 0 ||
+    /[^A-Za-z0-9+/=]/.test(encoded) ||
+    encoded.slice(0, -2).includes('=')
+  )
+    throw Error('内嵌资源数据无效：' + path)
+  if (!encoded.length) throw Error('内嵌资源为空：' + path)
+  try {
+    // Avoid recursing through a regexp for multi-megabyte panoramas.
+    const native = Uint8Array as typeof Uint8Array & { fromBase64?: (s: string) => Uint8Array }
+    if (native.fromBase64) return native.fromBase64(encoded)
+    const binary = atob(encoded)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+    return bytes
+  } catch {
+    throw Error('内嵌资源数据无效：' + path)
+  }
+}
+
 /** Development uses only same-origin paths; a file player reads only its embedded data. */
 export async function readWorldResource(path: string): Promise<Uint8Array> {
   assertWorldResource(path)
   if (typeof location === 'undefined') throw Error('当前环境无法读取本机资源：' + path)
   if (usesEmbeddedFiles()) {
-    const data = embeddedFiles()
-    if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.hasOwn(data, path))
-      throw Error('离线应用缺少资源：' + path)
-    const encoded = (data as Record<string, unknown>)[path]
-    if (
-      typeof encoded !== 'string' ||
-      (encoded.length > 24_000_000 && !plugins.actors.list().some((a) => a.file?.resource === path)) ||
-      encoded.length % 4 !== 0 ||
-      /[^A-Za-z0-9+/=]/.test(encoded) ||
-      encoded.slice(0, -2).includes('=')
-    )
-      throw Error('内嵌资源数据无效：' + path)
-    if (!encoded.length) throw Error('内嵌资源为空：' + path)
-    try {
-      // Avoid recursing through a regexp for multi-megabyte panoramas.
-      const native = Uint8Array as typeof Uint8Array & { fromBase64?: (s: string) => Uint8Array }
-      if (native.fromBase64) return native.fromBase64(encoded)
-      const binary = atob(encoded)
-      const bytes = new Uint8Array(binary.length)
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-      return bytes
-    } catch {
-      throw Error('内嵌资源数据无效：' + path)
-    }
+    const localActor = plugins.actors.list().some((a) => a.file?.resource === path)
+    return readEmbeddedBytes(path, localActor ? Infinity : 24_000_000)
   }
   if (location.protocol !== 'http:' && location.protocol !== 'https:')
     throw Error('当前环境无法读取本机资源：' + path)

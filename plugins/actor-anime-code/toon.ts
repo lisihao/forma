@@ -34,6 +34,7 @@ type Light = {
   /** Light the whole of her gives off, such as from a shield. */
   uAura: { value: Color }
   uKey: PilotLight['uKey']
+  uStudio: PilotLight['uStudio']
   uKeyTint: PilotLight['uKeyTint']
   uAir: PilotLight['uAir']
   uDusk: PilotLight['uDusk']
@@ -49,6 +50,7 @@ function lit(light: PilotLight): Light {
   return {
     uAura: light.uAura,
     uKey: light.uKey,
+    uStudio: light.uStudio,
     uKeyTint: light.uKeyTint,
     uAir: light.uAir,
     uDusk: light.uDusk,
@@ -180,6 +182,7 @@ function fragment(paint: string): string {
 #include <shadowmask_pars_fragment>
 uniform vec3 uAura;
 uniform vec3 uKey;
+uniform float uStudio;
 uniform vec3 uKeyTint;
 uniform vec3 uAir;
 uniform vec3 uDusk;
@@ -232,6 +235,10 @@ void main() {
     // Coloured light tints white cloth; it never pushes it past white, where it would start to glow.
     float ceiling_ = max(0.93, max(c.r, max(c.g, c.b)));
     c += paint * vLamp * (0.22 + 0.75 * edge) + uAura * (0.30 + 0.70 * edge) * mix(vec3(1.0), paint, 0.5);
+    // In the studio the kicker reflects off the hair and shoulders independently
+    // of their dark pigment. Preserve the face drawing and vary it with the lamp.
+    float grazing = pow(1.0 - clamp(facing, 0.0, 1.0), 2.4);
+    c += uStudio * vLamp * grazing * (0.94 * hair + 0.55 * cloth + 0.16 * (1.0 - drawn) * skin);
     c *= min(1.0, ceiling_ / max(0.001, max(c.r, max(c.g, c.b))));
     // No light may push her skin over that brightness.
     c *= mix(1.0, 0.89 / max(0.89, dot(c, vec3(0.2126, 0.7152, 0.0722))), skin);
