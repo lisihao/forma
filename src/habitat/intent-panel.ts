@@ -1,0 +1,481 @@
+import { Check, MessageSquareText, Redo2, Settings2, Undo2, X } from 'lucide'
+import { readHabitat, type HabitatView } from '../composer/habitat'
+import type { StudioSession } from '../composer/studio'
+import { btn, button, byId, el, message } from '../studio/controls'
+import type { WorldIR } from '../world-ir/ir'
+import { planIntent, type IntentPreview, type IntentResult } from '../world-planner/planner'
+import { readback, type BoundStep, type Readback } from '../world-planner/executor'
+import { PlannerMeter, type PlannerMode, type PlannerTelemetry } from '../world-planner/telemetry'
+import { roomRegistry, type ModelSettings } from './home-runtime'
+import type { HabitatStage } from './stage'
+import { frameEntity } from './world-query-panel'
+import { plugins } from '../plugins/catalog'
+
+type Context = {
+  current(): StudioSession
+  stage(): HabitatStage | undefined
+  refresh(): void
+  source(): WorldIR | undefined
+  portable: boolean
+}
+type Configure = (
+  existing: ModelSettings | undefined,
+  update: (next?: ModelSettings) => void,
+  disclosure: string,
+  replay: (next: ModelSettings) => void,
+) => void
+type Outcome = {
+  steps: BoundStep[]
+  readback: Readback
+  stance: string
+  telemetry?: PlannerTelemetry
+  removed?: string[]
+}
+type State =
+  | { phase: 'idle' }
+  | { phase: 'planning'; controller: AbortController }
+  | { phase: 'preview'; result: IntentPreview }
+  | { phase: 'failed'; result: Exclude<IntentResult, IntentPreview> }
+  | { phase: 'applied' | 'undone' | 'redone'; result: Outcome }
+
+const places: Record<string, string> = {
+  entry: '入口',
+  desk: '书桌前',
+  shelf: '矮柜前',
+  window: '窗边',
+  chair: '椅子旁',
+  seated: '座位上',
+  player: '唱机旁',
+  console: '游戏机前',
+  plant: '绿植旁',
+}
+const sourceNames = { local: '个人库', public: '公共库', simready: 'SimReady 本机缓存' }
+const reasonNames = {
+  unreachable: '距离太远',
+  not_found: '没有找到',
+  ambiguous: '需要确认',
+  missing_capability: '缺少能力',
+  precondition_failed: '未能执行',
+}
+const on = (e: Readback[number]) => e.relations.find((r) => r.kind === 'on')?.targetId
+function details(e: Readback[number], label: (id: string) => string) {
+  const values: string[] = []
+  const surface = on(e)
+  if (surface) values.push(label(surface) + '上')
+  const state = e.state
+  if ('on' in state) values.push(state.on ? '已亮起' : '已熄灭')
+  if ('open' in state) values.push(state.open ? '已翻开' : '已合上')
+  if ('playing' in state) values.push(state.playing ? '播放中' : '已停止')
+  if ('filled' in state) values.push(state.filled ? '已装满' : '空杯')
+  if ('occupied' in state) values.push(state.occupied ? '已占用' : '空闲')
+  if (e.capabilities.includes('lamp_remote')) values.push('可遥控桌灯')
+  return values.join('，') || '位于 ' + e.position.join(' / ') + ' 米'
+}
+
+export function intentPanel(ctx: Context, reframe: () => void, configure: Configure) {
+  const room = byId('room')
+  const panel = el('section')
+  panel.id = 'intent-panel'
+  panel.setAttribute('aria-label', '房间指令')
+  panel.hidden = true
+  room.append(panel)
+  const launcher = button('房间指令', open, MessageSquareText)
+  launcher.id = 'intent-open'
+  launcher.hidden = true
+  launcher.setAttribute('aria-controls', panel.id)
+  launcher.setAttribute('aria-expanded', 'false')
+  btn('world-query-open').before(launcher)
+  const heading = el('div', undefined, 'intent-row')
+  const dismiss = button('', () => close(true), X)
+  dismiss.id = 'intent-close'
+  dismiss.setAttribute('aria-label', '关闭房间指令')
+  heading.append(el('h2', '房间指令'), dismiss)
+  const prompt = el('textarea')
+  prompt.id = 'intent-prompt'
+  prompt.rows = 2
+  prompt.maxLength = 500
+  prompt.autocomplete = 'off'
+  prompt.placeholder = '比如，把茶杯挪到窗边矮柜'
+  const label = el('label', '想在房间里做什么？')
+  label.htmlFor = prompt.id
+  const mode = el('div', undefined, 'intent-row')
+  const credit = el('span')
+  type Channel = Exclude<PlannerMode, { source: 'replay'; plan: unknown }>
+  let channel: Channel = { source: 'offline_rule' }
+  function select(next: Channel) {
+    channel = next
+    state = { phase: 'idle' }
+    draw()
+  }
+  const settings = button(
+    '设置',
+    () =>
+      configure(
+        channel.source === 'real_model'
+          ? channel.settings
+          : channel.source === 'replay'
+            ? channel.loopback
+            : undefined,
+        (settings) =>
+          select(settings ? { source: 'real_model', settings } : { source: 'offline_rule' }),
+        '预览时向选定服务发送指令、匹配物件、能力与资产索引。本机回放仅用于 HTTP 模拟服务，不发送密钥，模拟用量单列。',
+        (loopback) => select({ source: 'replay', loopback }),
+      ),
+    Settings2,
+  )
+  settings.id = 'intent-settings'
+  mode.append(credit, settings)
+  const plan = button('预览计划', () => submit(), undefined, 'primary')
+  plan.id = 'intent-plan'
+  const accept = button('采纳', adopt, Check, 'primary')
+  accept.id = 'intent-accept'
+  const cancel = button('取消', reset)
+  cancel.id = 'intent-cancel'
+  const actions = el('div', undefined, 'intent-actions')
+  actions.append(cancel, plan, accept)
+  const output = el('div')
+  output.id = 'intent-result'
+  output.setAttribute('role', 'status')
+  prompt.setAttribute('aria-describedby', output.id)
+  const meter = el('div', undefined, 'intent-meter')
+  const history = el('div', undefined, 'intent-history')
+  const undo = button('撤销', () => stepHistory('undo'), Undo2)
+  const redo = button('重做', () => stepHistory('redo'), Redo2)
+  undo.id = 'intent-undo'
+  redo.id = 'intent-redo'
+  history.append(undo, redo)
+  const input = el('div', undefined, 'intent-field')
+  input.append(label, prompt)
+  panel.append(heading, input, mode, output, actions, meter, history)
+
+  let owner: StudioSession | undefined
+  let state: State = { phase: 'idle' }
+  let revision = 0
+  const usage = { calls: 0, input: 0, output: 0, unknown: 0 }
+  const busy = () => state.phase === 'planning' || state.phase === 'preview'
+  function open() {
+    if (launcher.disabled || launcher.hidden) return
+    if (!byId('inspector').hidden) btn('hide').click()
+    owner = ctx.current()
+    revision = owner.revision
+    room.dataset.planning = ''
+    panel.hidden = false
+    launcher.setAttribute('aria-expanded', 'true')
+    draw()
+    prompt.focus({ preventScroll: true })
+  }
+  function discard() {
+    if (state.phase === 'planning') state.controller.abort()
+    if (state.phase === 'preview') state.result.cancel()
+    state = { phase: 'idle' }
+  }
+  function close(restore: boolean) {
+    if (!owner) return
+    const pending = busy()
+    discard()
+    owner = undefined
+    panel.hidden = true
+    prompt.value = ''
+    delete room.dataset.planning
+    launcher.setAttribute('aria-expanded', 'false')
+    if (restore) {
+      if (pending) ctx.refresh()
+      reframe()
+      launcher.focus({ preventScroll: true })
+    }
+  }
+  function reset() {
+    discard()
+    ctx.refresh()
+    prompt.focus()
+  }
+  function focus(rows: Readback, preferred?: string) {
+    const target = rows.find((e) => e.id === preferred) ?? rows[0]
+    const stage = ctx.stage()
+    if (stage && target) frameEntity(stage, target)
+  }
+  async function submit(choice?: string) {
+    const source = ctx.source()
+    if (!owner || !source || owner !== ctx.current() || busy()) return
+    const controller = new AbortController()
+    state = { phase: 'planning', controller }
+    const pending = planIntent(owner, source, prompt.value, {
+      mode: channel,
+      signal: controller.signal,
+      choice,
+    })
+    ctx.refresh()
+    const result = await pending
+    const t = result.telemetry
+    usage.calls += t.calls
+    if (t.inputTokens === null || t.outputTokens === null) usage.unknown += t.calls
+    else {
+      usage.input += t.inputTokens
+      usage.output += t.outputTokens
+    }
+    if (controller.signal.aborted || owner !== ctx.current()) return
+    state = result.status === 'ok' ? { phase: 'preview', result } : { phase: 'failed', result }
+    ctx.refresh()
+    if (result.status === 'ok') {
+      focus(result.before, result.steps[0].target)
+      accept.focus({ preventScroll: true })
+    } else if (result.status === 'ambiguous') reframe()
+  }
+  function adopt() {
+    if (state.phase !== 'preview' || owner !== ctx.current()) return
+    const review = state.result
+    let committed: ReturnType<IntentPreview['accept']>
+    try {
+      committed = review.accept()
+    } catch (error) {
+      review.cancel()
+      state = {
+        phase: 'failed',
+        result: {
+          status: 'precondition_failed',
+          steps: [],
+          approach: undefined,
+          choices: undefined,
+          reason: message(error),
+          telemetry: { ...review.telemetry, failures: 1 },
+        },
+      }
+      return ctx.refresh()
+    }
+    const { steps, readback, stance, telemetry } = committed
+    revision = owner.revision
+    state = { phase: 'applied', result: { steps, readback, stance, telemetry } }
+    ctx.refresh()
+    const changedLight = readback.find(
+      (e) => 'on' in e.state && review.before.some((b) => b.id === e.id && b.state.on !== e.state.on),
+    )
+    focus(readback, changedLight?.id ?? steps.at(-1)?.target)
+  }
+  function stepHistory(direction: 'undo' | 'redo') {
+    if (!owner || busy() || owner !== ctx.current()) return
+    const meter = new PlannerMeter({ source: 'replay' })
+    const before = roomRegistry(readHabitat(owner.current)).snapshot()
+    const previous = owner.revision
+    btn(direction).click()
+    if (previous === owner.revision) return
+    revision = owner.revision
+    const world = roomRegistry(readHabitat(owner.current)).snapshot()
+    const changed = world.entities.filter((e) => {
+      const prior = before.entities.find((item) => item.id === e.id)
+      return (
+        !prior ||
+        JSON.stringify([e.state, e.position, e.capabilities]) !==
+          JSON.stringify([prior.state, prior.position, prior.capabilities])
+      )
+    })
+    const rows = readback(
+      world,
+      changed.map((e) => e.id),
+    )
+    const removed = before.entities
+      .filter((e) => !world.entities.some((item) => item.id === e.id))
+      .map((e) => e.labels.zh)
+    state = {
+      phase: direction === 'undo' ? 'undone' : 'redone',
+      result: { steps: [], readback: rows, stance: world.actor.at, removed, telemetry: meter.finish() },
+    }
+    draw()
+    focus(rows)
+  }
+  function draw() {
+    if (!owner) return
+    const registry = roomRegistry(readHabitat(owner.current))
+    const world = registry.snapshot()
+    const label = (id: string) => world.entities.find((e) => e.id === id)?.labels.zh ?? id
+    const reviewing = state.phase === 'preview'
+    const waiting = state.phase === 'planning'
+    prompt.readOnly = busy()
+    prompt.setAttribute('aria-invalid', String(state.phase === 'failed'))
+    credit.textContent =
+      channel.source === 'real_model'
+        ? 'OpenAI 兼容模型 ' + channel.settings.model
+        : channel.source === 'replay'
+          ? '本机模拟回放 · 0 token'
+          : '本地离线解析器 · 0 token'
+    settings.hidden = busy() || ctx.portable || !plugins.models.get('openai-compat')
+    undo.disabled = busy() || !owner.canUndo
+    redo.disabled = busy() || !owner.canRedo
+    plan.hidden = reviewing
+    plan.textContent = waiting ? '正在规划…' : '预览计划'
+    plan.disabled = waiting
+    accept.hidden = !reviewing
+    cancel.hidden = !busy()
+    panel.dataset.phase = state.phase
+    output.replaceChildren()
+    meter.replaceChildren()
+    if (state.phase === 'idle') {
+      output.append(el('h3', '试着说'))
+      for (const text of ['看看桌上的杯子', '走近休闲椅，然后坐下', '让书本当桌灯遥控器']) {
+        output.append(
+          button(text, () => {
+            prompt.value = text
+            prompt.focus()
+          }),
+        )
+      }
+    } else if (state.phase === 'planning') {
+      output.append(el('p', '正在查询现场与可用能力…'))
+    } else if (state.phase === 'failed') {
+      const { status, reason, candidates, approach, choices } = state.result
+      output.append(el('h3', reasonNames[status]), el('p', reason))
+      for (const id of candidates ?? []) {
+        output.append(button('预览 ' + label(id) + '　' + id, () => submit(id)))
+      }
+      for (const asset of choices ?? [])
+        output.append(button('预览 ' + asset.title + '　' + asset.uri, () => submit(asset.uri)))
+      if (approach)
+        output.append(
+          button('先走近' + label(approach), () => {
+            prompt.value = '走近 ' + approach + '，然后' + prompt.value
+            prompt.focus()
+          }),
+        )
+    } else {
+      const result = state.result
+      output.append(
+        el(
+          'h3',
+          {
+            preview: '待采纳的计划',
+            applied: '现场回读',
+            undone: '已撤销',
+            redone: '已重做',
+          }[state.phase],
+        ),
+      )
+      if (state.phase === 'preview') {
+        const { before, readback } = state.result
+        for (const step of result.steps) {
+          const row = el('div', undefined, 'intent-change')
+          const prior = before.find((e) => e.id === step.target)
+          const after = readback.find((e) => e.id === step.target)!
+          const name = after.labels.zh
+          let effect = ''
+          if (step.op === 'query') effect = '查看' + name + '，保留当前状态'
+          if (step.op === 'assemble_asset') effect = '从' + sourceNames[step.source!] + '装入' + name
+          if (step.op === 'attach_capability')
+            effect = name + '新增「' + registry.get(step.capability)!.title + '」'
+          if (step.op === 'act') {
+            effect = name + '　' + registry.get(step.action)!.title
+            if (prior && on(prior) !== on(after))
+              effect = name + '从' + label(on(prior)!) + '移到' + label(on(after)!)
+            if (step.action === 'approach') effect = '走近' + name
+          }
+          const code =
+            step.op === 'assemble_asset'
+              ? step.asset
+              : step.op === 'act'
+                ? step.action
+                : step.op === 'attach_capability'
+                  ? step.capability
+                  : 'query'
+          row.append(el('strong', effect), el('span', step.target + ' / ' + code))
+          output.append(row)
+        }
+      }
+      if ('removed' in result && result.removed?.length)
+        output.append(el('strong', '已移除' + result.removed.join('、')))
+      const targets = new Set(result.steps.map((s) => s.target))
+      for (const e of result.readback) {
+        if (result.steps.length && !targets.has(e.id) && !('on' in e.state)) continue
+        const line = el('div', undefined, 'intent-fact')
+        line.append(el('strong', e.labels.zh + '　' + details(e, label)), el('span', e.id))
+        output.append(line)
+      }
+      output.append(
+        el('p', (reviewing ? '预计站位　' : '当前站位　') + (places[result.stance] ?? result.stance)),
+      )
+    }
+    const t = 'result' in state && state.result.telemetry
+    if (t && (state.phase === 'undone' || state.phase === 'redone')) {
+      meter.append(el('span', '本地历史回放 · 0 token　' + t.elapsedMs.toFixed(1) + ' ms'))
+    } else if (t) {
+      const usage =
+        t.inputTokens === null
+          ? '用量未报告'
+          : '输入 ' + t.inputTokens + ' / 输出 ' + t.outputTokens + ' token'
+      meter.append(
+        el('span', '局部 ' + t.sliceBytes + ' B　完整蓝图 ' + t.fullWorldIRBytes + ' B'),
+        el('span', usage + '　' + t.calls + ' 次调用'),
+        el('span', '规划 ' + t.elapsedMs.toFixed(1) + ' ms　失败 ' + t.failures + ' 次'),
+      )
+      if (t.source === 'replay') {
+        const mock = t.simulatedUsage
+        meter.append(
+          el(
+            'span',
+            '回环请求 ' +
+              t.requests +
+              ' 次' +
+              (mock ? '，模拟用量 ' + mock.input + ' / ' + mock.output : '，未报告模拟用量'),
+          ),
+        )
+      }
+    }
+  }
+  prompt.oninput = () => {
+    if (!busy() && state.phase !== 'idle') {
+      state = { phase: 'idle' }
+      draw()
+    }
+  }
+  prompt.onkeydown = (event) => {
+    if (!event.isComposing && event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      if (!busy()) void submit()
+    }
+  }
+  const escape = (e: KeyboardEvent) => {
+    if (owner && e.key === 'Escape' && !e.isComposing && !document.querySelector('dialog[open]')) {
+      if (busy()) reset()
+      else close(true)
+    }
+  }
+  document.addEventListener('keydown', escape)
+  return {
+    render(view: HabitatView | undefined, ready: boolean) {
+      launcher.hidden = !view
+      launcher.disabled = !ready || !ctx.stage()
+      if (!view || owner !== ctx.current()) return close(false)
+      if ((!ready && !busy()) || !byId('inspector').hidden || room.hasAttribute('data-fitting'))
+        return close(true)
+      if (owner.revision !== revision) {
+        discard()
+        revision = owner.revision
+      }
+      draw()
+    },
+    opened: () => !!owner,
+    close,
+    bill: () => ({ ...usage }),
+    diagnostics() {
+      if (!owner) return
+      if (!('result' in state)) return { phase: state.phase }
+      const { steps, telemetry } = state.result
+      return {
+        phase: state.phase,
+        steps,
+        telemetry,
+        ...(state.phase === 'failed'
+          ? {
+              status: state.result.status,
+              reason: state.result.reason,
+              candidates: state.result.candidates,
+            }
+          : { status: 'ok', readback: state.result.readback, stance: state.result.stance }),
+      }
+    },
+    dispose() {
+      close(false)
+      channel = { source: 'offline_rule' }
+      document.removeEventListener('keydown', escape)
+      panel.remove()
+      launcher.remove()
+    },
+  }
+}

@@ -281,6 +281,8 @@ export type ModelContext = {
   output?: Readonly<{ instruction: string; maxTokens: number }>
   device?: (prompt: string, signal: AbortSignal) => Promise<unknown>
   usage?: (value: { input: number; output: number }) => void
+  /** Called immediately before an HTTP request is initiated. */
+  requestStarted?: () => void
   /** Name returned by a provider, which may differ from the requested alias. */
   servedModel?: (name: string) => void
   settings?: Readonly<Record<string, string>>

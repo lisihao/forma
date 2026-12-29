@@ -17,6 +17,8 @@ import {
   type ActionRequest,
   type ActionResult,
   type AffordanceRegistry,
+  type DeskAsset,
+  type HomeEntityState,
   type InversePatch,
 } from '../world-query'
 import { FERRY_GOAL, FERRY_ROUNDS } from './ferry-logic'
@@ -349,20 +351,39 @@ export function roomRegistry(view: HabitatView) {
   const keepsake = item?.asset
     ? { title: item.title ?? '窗边纪念物', asset: item.asset, glowing: !!view.environment.lampGlow }
     : undefined
-  return createHomeRegistry(config, keepsake, plugins.affordances.list())
+  const items: DeskAsset[] = []
+  for (const w of view.spec.widgets ?? []) {
+    if (!w.asset || w.id === 'window_hook') continue
+    const { position } = widgetConfig(w, view.spec.widgets) as { position?: [number, number] }
+    if (position)
+      items.push({ id: w.id, asset: w.asset, title: w.title || w.id, offset: position, size: w.size })
+  }
+  return createHomeRegistry(config, keepsake, plugins.affordances.list(), items)
+}
+
+/** Encode into a detached Habitat draft. The caller owns the single Workspace commit. */
+export function projectRoom(
+  view: HabitatView,
+  registry: AffordanceRegistry,
+  bindings = homeConfig(view.spec)?.entities?.bindings,
+) {
+  const proposed = registry.snapshot()
+  const entities: HomeEntityState = homeEntityState(proposed, registry.revision, bindings)
+  const widget = view.spec.widgets?.find((w) => w.id === 'home_console' && w.type === 'home-console')
+  if (!widget) throw Error('找不到书房配置')
+  widget.config = homeSchema.parse({ ...homeConfig(view.spec), entities })
+  // Reject effects the portable home codec cannot represent. Never acknowledge a lost S0 edit.
+  const restored = roomRegistry(view)
+  const projected = restored.snapshot()
+  // Installed and dynamically bound capabilities are sets. Their installation order
+  // can differ after a round trip through the legacy remotes field.
+  for (const scene of [proposed, projected]) for (const e of scene.entities) e.capabilities.sort()
+  if (JSON.stringify(projected) !== JSON.stringify(proposed)) throw Error('这次效果无法保存到书房')
+  return restored
 }
 
 function publishRoom(session: StudioSession, registry: AffordanceRegistry) {
-  const proposed = registry.snapshot()
-  const entities = homeEntityState(proposed, registry.revision)
-  editHabitat(session, (draft) => {
-    const widget = draft.widgets?.find((w) => w.id === 'home_console' && w.type === 'home-console')
-    if (!widget) throw Error('找不到书房配置')
-    widget.config = homeSchema.parse({ ...homeConfig(draft), entities })
-    // Reject effects the portable home codec cannot represent. Never acknowledge a lost S0 edit.
-    const projected = roomRegistry({ ...readHabitat(session.current), spec: draft }).snapshot()
-    if (JSON.stringify(projected) !== JSON.stringify(proposed)) throw Error('这次效果无法保存到书房')
-  })
+  editHabitat(session, (spec) => projectRoom({ ...readHabitat(session.current), spec }, registry))
   return roomRegistry(readHabitat(session.current)).snapshot()
 }
 

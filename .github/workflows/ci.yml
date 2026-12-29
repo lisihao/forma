@@ -97,6 +97,9 @@ jobs:
       - name: Query and edit the furnished home, then replay the downloaded file offline
         run: node tools/world-query-check.mjs --ci
 
+      - name: Preview scoped room intents, verify local assembly and replay offline
+        run: node tools/world-planner-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

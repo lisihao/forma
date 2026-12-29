@@ -73,7 +73,7 @@ export interface AssetStoreProvider {
   register?(entry: AssetEntry): Promise<void>
 }
 
-function matches(entry: AssetEntry, query: string) {
+export function matchesAsset(entry: AssetEntry, query: string) {
   const fields = [
     entry.uri,
     ...Object.values(entry.title),
@@ -111,14 +111,15 @@ const catalogRow = assetEntry.safeExtend({
 })
 /** Metadata embedded in portable players; geometry remains in the world. */
 export function embeddedAsset(uri: string): AssetEntry | undefined {
-  if (typeof document === 'undefined') return
+  return embeddedAssets().find((entry) => entry.uri === assetUri.parse(uri))
+}
+/** Enumerate only the catalog carried by this portable player. */
+export function embeddedAssets(): AssetEntry[] {
+  if (typeof document === 'undefined') return []
   const source = document.getElementById('forma-asset-catalog')?.textContent
-  if (!source) return
+  if (!source) return []
   const rows = z.array(catalogRow).parse(JSON.parse(source))
-  const row = rows.find((entry) => entry.uri === assetUri.parse(uri))
-  if (!row) return
-  const { model: _model, ...entry } = row
-  return assetEntry.parse(entry)
+  return rows.map(({ model: _model, ...entry }) => assetEntry.parse(entry))
 }
 export function githubStore(
   read: ReadCatalog = (path) => readJSON(siteResource(path)),
@@ -139,7 +140,7 @@ export function githubStore(
     id: 'forma',
     title: 'Forma 公共库',
     async search(query) {
-      return (await catalog()).filter((e) => matches(e, query)).map(describe)
+      return (await catalog()).filter((e) => matchesAsset(e, query)).map(describe)
     },
     async resolve(uri) {
       const e = await row(uri)
@@ -185,7 +186,7 @@ export function localStore(
         const key = db.key(i)
         if (!key?.startsWith(localKey)) continue
         const entry = await resolve(key.slice(localKey.length))
-        if (entry && matches(entry, query)) entries.push(entry)
+        if (entry && matchesAsset(entry, query)) entries.push(entry)
       }
       return entries
     },
