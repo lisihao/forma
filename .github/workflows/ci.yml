@@ -91,17 +91,30 @@ jobs:
       - name: Play both home cartridges, review the night rule and replay disconnected exports
         run: node tools/co-built-home-check.mjs --ci
 
-      - name: Check the static site and Q5 field tools in desktop Chrome
-        env:
-          FORMA_CI_SWIFTSHADER: '1'
-        run: |
-          node tools/bundle-report.mjs test-results/co-built-home/CoBuilt-Home.html
-          node tools/author-kit.mjs verify all
-          node tools/mobile-probe-check.mjs
-          node tools/pages-check.mjs
+      - name: Account for every byte of the downloaded home
+        run: node tools/bundle-report.mjs test-results/co-built-home/CoBuilt-Home.html
 
       - name: Rust renderer tests
         run: npm run test:render
 
       - name: Check all Matsynth solid boundaries offline
         run: cargo test --locked --offline --manifest-path third_party/matsynth/Cargo.toml
+
+  field:
+    runs-on: ubuntu-latest
+    env:
+      FORMA_CI_SWIFTSHADER: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.14.0'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check the mobile probe in desktop Chrome and touch emulation
+        run: node tools/mobile-probe-check.mjs
+      - name: Verify public author workflows and offline re-export
+        run: node tools/author-kit.mjs verify all
+      - name: Check the static site and both offline replays
+        run: node tools/pages-check.mjs

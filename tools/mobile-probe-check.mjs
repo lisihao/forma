@@ -55,6 +55,7 @@ async function lan() {
 }
 
 const scenes = ['co-built-home', 'project-island', 'golden-meadow', 'living-mechanics']
+const software = process.env.FORMA_CI_SWIFTSHADER === '1'
 const path = resolve(
   option === '--deliver' ? 'deliverables/Habitat-Q5-Prep' : 'test-results/mobile-probe',
 )
@@ -103,10 +104,14 @@ async function drag(page, session, id) {
 async function check(browser, site, mobile) {
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
   const source = mobile ? 'emulated' : 'desktop'
+  // Match the Pages software profile. At 1440 × 900 on the hosted CPU
+  // renderer a single frame can take over 3 seconds. Keep all sample gates.
+  const deviceScaleFactor = (mobile ? 2 : 1) * (software ? 0.5 : 1)
+  console.log('Checking', source, { ...viewport, deviceScaleFactor, software })
   const ctx = await browser.newContext({
     locale: 'zh-CN',
     viewport,
-    deviceScaleFactor: mobile ? 2 : 1,
+    deviceScaleFactor,
     isMobile: mobile,
     hasTouch: mobile,
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -192,7 +197,8 @@ async function check(browser, site, mobile) {
       assert.ok(md.includes('#' + m.scene))
       assert.equal(m.viewport.innerWidth, viewport.width)
       assert.equal(m.viewport.innerHeight, viewport.height)
-      assert.equal(m.viewport.devicePixelRatio, mobile ? 2 : 1)
+      assert.equal(m.viewport.devicePixelRatio, deviceScaleFactor)
+      assert.equal(m.rendererDpr, deviceScaleFactor)
       assert.ok(!m.viewport.overflow && m.viewport.scrollWidth <= viewport.width)
       assert.ok(m.webgl.available && m.webgl.extensions.length > 0)
       assert.ok(!m.webgl.contextLost && m.webgl.lostEvents === 0)
@@ -259,7 +265,7 @@ async function check(browser, site, mobile) {
       assert.equal(stopped.measured, 0)
       assert.deepEqual(stopped.missing, scenes.slice(1))
     }
-    return { viewport, source, sha256: sha(json + '\n') }
+    return { viewport, deviceScaleFactor, software, source, sha256: sha(json + '\n') }
   } catch (e) {
     console.error(errors, await page.locator('#step').textContent())
     await shot('-failure').catch(() => {})
@@ -276,9 +282,7 @@ async function run() {
     channel: 'chrome',
     args: [
       '--mute-audio',
-      ...(process.env.FORMA_CI_SWIFTSHADER === '1'
-        ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-        : []),
+      ...(software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
     ],
   })
   try {
