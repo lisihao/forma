@@ -27,6 +27,7 @@ const walkBounds = z
   .tuple([z.number(), z.number(), z.number(), z.number()])
   .refine(([left, right, back, front]) => left < right && back < front)
 const contracts = {
+  affordances: common.extend({ world: extensionId, install: callable }),
   physics: common.extend({
     tier: z.enum(['kinematic', 'browser-rigid', 'simulation-bridge']).optional(),
     create: callable,
@@ -298,6 +299,7 @@ function pluginMessage(error: unknown) {
 }
 
 export class PluginRegistry implements Disposable {
+  readonly affordances = new ExtensionPort('affordances')
   readonly widgets = new ExtensionPort('widgets')
   readonly worlds = new ExtensionPort('worlds')
   readonly importers = new ExtensionPort('importers')
@@ -399,6 +401,7 @@ export class PluginRegistry implements Disposable {
     })
     try {
       const host: PluginHost = {
+        affordances: bind(this.affordances),
         widgets: bind(this.widgets) as PluginHost['widgets'],
         worlds: bind(this.worlds),
         importers: bind(this.importers),

@@ -3,6 +3,7 @@ import { readWorldResource } from '../../src/composer/world-resources'
 import type { HabitatView } from '../../src/composer/habitat'
 import type { WorldContext, WorldInstance } from '../../src/plugins/types'
 import { homeConfig } from './config'
+import { bindHomeEntities } from './entity-sync'
 import { mountDeskDetails } from './room-objects'
 
 /** Room-owned additions are disposed here; the furnished interior belongs to the host. */
@@ -264,6 +265,7 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
   placeRim(ctx.view)
 
   const palettes = { day: 0xc5d1cd, dusk: 0xc29c8a, night: 0x1d3040 } as const
+  const entities = bindHomeEntities(root, furnished.table, ctx.lighting.lamp)
   let config = homeConfig(ctx.view.spec)
   const apply = () => {
     const time = config?.time ?? 'dusk'
@@ -301,6 +303,7 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
     lamp.position.set(lx, top + 0.48, lz)
     lamp.distance = 3
     lampGlow.emissiveIntensity = time === 'day' ? 0.3 : 0.8
+    entities.sync(config?.entities)
   }
   apply()
   const instance: WorldInstance = {
@@ -316,6 +319,7 @@ export function mountHomeRoom(ctx: WorldContext): WorldInstance {
     diagnostics() {
       const { lamp, sun } = ctx.lighting
       return {
+        entities: entities.read(),
         panorama: !!panorama,
         hook: hook.position.toArray(),
         practical: lamp.intensity,

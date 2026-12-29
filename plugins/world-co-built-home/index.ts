@@ -1,4 +1,5 @@
 import type { FormaPlugin } from '../../src/plugins/types'
+import { homeAffordances } from '../../src/world-query/home-registry'
 import { homeSchema, type HomeConfig } from './config'
 import { mountConsole } from './console'
 import { mountHomeRoom } from './room'
@@ -17,6 +18,7 @@ const plugin: FormaPlugin = {
       resources: ['/plugins/world-co-built-home/lagoon.webp'],
       mount: mountHomeRoom,
     })
+    host.affordances.register(homeAffordances)
     host.widgets.register<HomeConfig>({
       id: 'home-console',
       title: '游戏机',

@@ -91,6 +91,12 @@ jobs:
       - name: Play both home cartridges, review the night rule and replay disconnected exports
         run: node tools/co-built-home-check.mjs --ci
 
+      - name: Query and edit the furnished home, then replay the downloaded file offline
+        run: node tools/world-query-check.mjs --ci
+
+      - name: Verify the built static site and local file exports without publishing
+        run: node tools/pages-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

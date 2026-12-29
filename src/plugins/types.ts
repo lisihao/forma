@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import type { AffordanceRegistry } from '../world-query/executor'
 import type { ZodType } from 'zod'
 import type { HabitatMeasure, HabitatSpec, HabitatView } from '../composer/habitat'
 import type { TableInferenceOptions } from '../composer/table-inference'
@@ -293,7 +294,13 @@ export type PhysicsExtension = Extension &
     | { tier?: 'kinematic' | 'browser-rigid'; create(): LocalPhysicsProvider }
     | { tier: 'simulation-bridge'; create(): PhysicsProvider }
   )
+export type AffordanceExtension = Extension & {
+  world: string
+  install(registry: AffordanceRegistry): void
+}
+
 export type Extensions = {
+  affordances: AffordanceExtension
   widgets: WidgetExtension
   worlds: WorldExtension
   actors: ActorExtension

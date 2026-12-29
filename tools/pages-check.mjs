@@ -18,6 +18,7 @@ import { servePages } from './pages-static.mjs'
 import { reviewImages, visionServer, mockKey, selectImage } from './pages-import-check.mjs'
 import { actorPanel, waitForRig, checkRig, useVRM, localFileCheck } from './pages-actor-check.mjs'
 
+const ci = process.argv.includes('--ci')
 const deliver = process.argv.includes('--deliver') || process.env.FORMA_AB_DELIVER === '1'
 const scratch = resolve('test-results/habitat-ab/pages')
 // An interrupted browser run must not mix a new download with the
@@ -65,7 +66,11 @@ const report = {
 }
 const site = await servePages()
 const mock = await visionServer(new URL(site.url).origin)
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--mute-audio', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
+})
 report.chrome = browser.version()
 
 async function capture(p, label) {
@@ -91,7 +96,7 @@ async function run(device, offline, exercise) {
     acceptDownloads: true,
   })
   const p = await context.newPage()
-  p.setDefaultTimeout(20000)
+  p.setDefaultTimeout(ci ? 60_000 : 20_000)
   const errors = [],
     counts = { http: 0, model: 0, notFound: 0, consoleErrors: 0, scriptErrors: 0 }
   const network = /^https?:/

@@ -1247,7 +1247,9 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
                   : task
                     ? task.name + (task.done ? '，点击放回桌上' : '，点击归架')
                     : key === 'player'
-                      ? btn('audio').title
+                      ? document.body.hasAttribute('data-home')
+                        ? '查看唱片机'
+                        : btn('audio').title
                       : key === 'host'
                         ? view.guide.name
                         : key === 'budget'
@@ -1260,6 +1262,7 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
 function drop(key: string, point?: boolean | [number, number]) {
   hover()
   if (key === 'player') {
+    if (home.player()) return
     void toggleAudio().catch(report)
     return
   }
