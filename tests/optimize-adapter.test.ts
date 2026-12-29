@@ -6,7 +6,10 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createModelPlanner, validateModelInput, validateModelResult } from '../tools/model-planner.mjs'
 import type { Receipt } from '../src/studio/controls'
-import { parseHTML } from 'linkedom'
+import { parseDocument } from 'htmlparser2'
+import { selectAll } from 'css-select'
+import { getOuterHTML } from 'domutils'
+import { domFixture } from './dom-fixture'
 
 const usage = { input: 254, output: 51, cached: 0 }
 const valid = {
@@ -167,7 +170,7 @@ test('optimizer response preserves usage and restricts output to bounded symboli
   assert.throws(() => validateModelResult({ available: true, error: '请补充目标' }, input))
   assert.doesNotThrow(() => validateModelResult({ available: false, error: '本机模型不可用' }, input))
 })
-test('loopback middleware forwards only validated metadata and surfaces model or rejection receipt', async () => {
+test('loopback middleware forwards only validated metadata and surfaces model or rejection receipt', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'forma-optimize-'))
   const bin = join(dir, 'model')
   const sent = join(dir, 'sent.json')
@@ -274,11 +277,9 @@ process.stdin.on('end',()=>{
     // Exercise the actual Studio receipt path for the existing relation mode.
     // Browsers set Origin automatically; this wrapper supplies it in Node.
     const actualFetch = globalThis.fetch
-    const actualDocument = globalThis.document
-    const dom = parseHTML(
-      '<html><body><dialog id="sheet"></dialog><button id="close"></button><div id="feedback"></div></body></html>',
-    )
-    globalThis.document = dom.document as unknown as Document
+    // Mount just the real Studio controls needed by the module, without page scripts.
+    const studio = parseDocument(await readFile(new URL('../studio.html', import.meta.url), 'utf8'))
+    domFixture(t, getOuterHTML(selectAll('dialog#sheet, #feedback', studio)), ['document'])
     globalThis.fetch = ((resource: string | URL | Request, init?: RequestInit) =>
       actualFetch(new URL(String(resource), origin), {
         ...init,
@@ -300,8 +301,6 @@ process.stdin.on('end',()=>{
       }
     } finally {
       globalThis.fetch = actualFetch
-      if (actualDocument) globalThis.document = actualDocument
-      else Reflect.deleteProperty(globalThis, 'document')
     }
     const timed = await post({ ...valid, prompt: 'timeout-after-usage' })
     assert.equal(timed.status, 504)

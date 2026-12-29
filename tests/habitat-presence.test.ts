@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
-import { parseHTML } from 'linkedom'
+import { domFixture } from './dom-fixture'
 import { presence } from '../src/habitat/presence'
 import type { ActorPerformance } from '../src/plugins/types'
 import { physicsLayer } from '../src/habitat/physics-layer'
@@ -53,11 +53,12 @@ test('single owner replaces, follows moving targets, expires and rejects stale f
   assert.equal(requests, 3)
 })
 
-test('clicking the workshop cup uses the real physics gate and closing a filled oven reacts', async () => {
-  const dom = parseHTML(
+test('clicking the workshop cup uses the real physics gate and closing a filled oven reacts', async (t) => {
+  domFixture(
+    t,
     '<div id="feedback"></div><dialog id="sheet"></dialog><button id="close"></button><div id="physics-panel"></div>',
+    ['document', 'window'],
   )
-  Object.assign(globalThis, { document: dom.document, window: dom.window })
   const { physicsPanel } = await import('../src/habitat/physics-panel')
   const { spec } = await assembleAssets(parseWorldIR(workshop), publicHub)
   assert.equal(spec.character.actor, 'anime-code')
@@ -87,32 +88,13 @@ test('clicking the workshop cup uses the real physics gate and closing a filled 
   layer.dispose()
 })
 
-test('project warning and completion dispatch performances through panel events', async () => {
+test('project warning and completion dispatch performances through panel events', async (t) => {
   const { default: island } = await import('../examples/habitat/project-island.world.json')
-  const dom = parseHTML(
+  const document = domFixture(
+    t,
     '<div id="feedback"></div><dialog id="sheet"></dialog><button id="close"></button><div id="project-panel"></div>',
+    ['document', 'window', 'Option'],
   )
-  Object.assign(globalThis, { document: dom.document, window: dom.window })
-  const option = function (this: HTMLOptionElement, text: string, value: string) {
-    const e = dom.document.createElement('option')
-    e.textContent = text
-    e.value = value
-    return e
-  }
-  Object.assign(globalThis, { Option: option })
-  const select = dom.document.createElement('select')
-  Object.getPrototypeOf(select).add = function (entry: Element) {
-    this.append(entry)
-  }
-  Object.defineProperty(Object.getPrototypeOf(select), 'value', {
-    configurable: true,
-    get() {
-      return this.getAttribute('data-value') ?? ''
-    },
-    set(value) {
-      this.setAttribute('data-value', value)
-    },
-  })
   const { projectPanel } = await import('../src/habitat/project-panel')
   const { spec } = await assembleAssets(parseWorldIR(island), publicHub)
   assert.equal(spec.character.actor, 'anime-code')
@@ -139,10 +121,10 @@ test('project warning and completion dispatch performances through panel events'
     },
   )
   refresh()
-  dom.document.getElementById('risk-focus')!.click()
+  document.getElementById('risk-focus')!.click()
   assert.equal(cues[0].targetId, 'visual')
   assert.match(cues[0].line!, /延期/)
-  dom.document.getElementById('project-advance')!.click()
+  document.getElementById('project-advance')!.click()
   assert.equal(playing, true)
   assert.equal(cues.at(-1)?.targetId, 'teapot')
   assert.equal(after?.targetId, 'mobile')

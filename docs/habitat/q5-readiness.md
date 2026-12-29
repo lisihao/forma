@@ -136,27 +136,100 @@ node tools/bundle-report.mjs --json --gzip-trial test-results/co-built-home/CoBu
 
 **最后评估有损方案。** 若仍需减小几何或纹理，使用相同视角对照角色近脸、衣料、细风管和夜景，验证压缩纹理扩展可用及不可用时的回退。两台实体手机分别记录冷启动、峰值内存或系统重载、交互帧间隔、上下文丢失、断网编辑和二次导出。出现崩溃、白屏、明显画质退化、脱网请求或重开失败就停止推广。
 
-## 三项高危告警的只读核对
+## Q5-Sec 家具解析依赖与审计
 
-```sh
-npm audit --json
-npm audit --omit=dev --json
-npm ls --omit=dev --all linkedom htmlparser2 domutils
-npm view linkedom version dependencies
-npm view htmlparser2 version dependencies
-npm view domutils version dependencies
+2026-12-29 在 macOS arm64 上用 Node.js 24.13.0、npm 11.6.2 和同一 npm 注册表核对。基线为 `e5fd703`。换掉 `linkedom/worker` 后，**生产与完整审计均从 3 项高危降至 0 项漏洞**。没有执行审计建议的强制降级，也没有设置依赖覆盖或忽略规则。
+
+| 命令 | 基线退出码 | 基线 high / critical | Q5-Sec 退出码 | Q5-Sec low / moderate / high / critical |
+| --- | ---: | ---: | ---: | ---: |
+| `npm audit --omit=dev` | 1 | 3 / 0 | 0 | 0 / 0 / 0 / 0 |
+| `npm audit` | 1 | 3 / 0 | 0 | 0 / 0 / 0 / 0 |
+
+基线的 `npm audit --json` 在 `domutils` 下列出六份公告，含两份高危和四份中危。两份高危涉及[节点集合处理](https://github.com/advisories/GHSA-42h4-gpjh-8xhf)和[订阅源处理](https://github.com/advisories/GHSA-67qx-9g9r-35qr)，修复版本为 [4.1.0](https://github.com/fb55/domutils/releases/tag/v4.1.0)。[npm 将风险沿依赖关系传递](https://docs.npmjs.com/cli/v11/commands/npm-audit/#calculating-meta-vulnerabilities-and-remediations)，汇总的三个高危包正好对应 `linkedom@0.18.15 → htmlparser2@10.1.0 → domutils@3.2.2`。
+
+<details>
+<summary>审计原始输出（两条命令在同一阶段的输出逐字节相同）</summary>
+
+修复前，分别运行 `npm audit --omit=dev` 和 `npm audit` 均得到以下完整输出。末尾的修复建议是 npm 打印的原文。
+
+```text
+# npm audit report
+
+domutils  <=4.0.2
+Severity: high
+domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets() - https://github.com/advisories/GHSA-42h4-gpjh-8xhf
+domutils: Deeply nested documents make find() and findAll() take quadratic time - https://github.com/advisories/GHSA-qx47-vpjg-465w
+domutils: Deeply nested documents overflow the call stack during text extraction - https://github.com/advisories/GHSA-f3vc-4w2g-4762
+domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById() - https://github.com/advisories/GHSA-5pwf-qwq7-cwxj
+domutils: Comparing the positions of deeply nested nodes takes quadratic time - https://github.com/advisories/GHSA-pvqx-4ghw-x6gp
+domutils: Nested feed items multiply media objects in getFeed() - https://github.com/advisories/GHSA-67qx-9g9r-35qr
+fix available via `npm audit fix --force`
+Will install linkedom@0.0.2, which is a breaking change
+node_modules/htmlparser2/node_modules/domutils
+  htmlparser2  3.4.0 - 10.1.0
+  Depends on vulnerable versions of domutils
+  node_modules/htmlparser2
+    linkedom  >=0.1.0
+    Depends on vulnerable versions of htmlparser2
+    node_modules/linkedom
+
+3 high severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
 ```
 
-2026-12-29 用 npm 11.6.2 检查当前锁文件。两次审计均以状态码 1 报告 high 3、critical 0。移除开发依赖后告警仍在。[npm 会把风险沿依赖关系传递给上层包](https://docs.npmjs.com/cli/v11/commands/npm-audit/#calculating-meta-vulnerabilities-and-remediations)，所以这里是同一条生产依赖链上的三个包名。
+修复后，分别运行 `npm audit --omit=dev` 和 `npm audit` 均得到以下完整输出。
 
-| 锁定版本 | 归属与原因 | 处置 |
-| --- | --- | --- |
-| `linkedom@0.18.15` | 根项目直接生产依赖，依赖 `htmlparser2@^10.1.0`。也用于 Node 测试 | 跟进能接纳修复后解析链并重建 worker 的兼容版本 |
-| `htmlparser2@10.1.0` | 间接生产依赖，限定 `domutils@^3.2.2` | 评估上游支持的新版，跨主版本后回归导入和选择器 |
-| `domutils@3.2.2` | 实际命中的是 `node_modules/htmlparser2/node_modules/domutils`。另一条 `css-select@7.0.0` 使用 `domutils@4.1.2` | 核对旧实例消失，修复下限 4.1.0，优先兼容的 4.1.2 或更新修复版本 |
+```text
+found 0 vulnerabilities
+```
 
-本次 JSON 在 `domutils` 下列出 2 个高危与 4 个中危公告。高危分别是[节点集合处理耗用过多 CPU](https://github.com/advisories/GHSA-42h4-gpjh-8xhf)和[订阅源处理放大内存用量](https://github.com/advisories/GHSA-67qx-9g9r-35qr)，公告均列 4.1.0 为修复版。
+</details>
 
-**暴露面。** [家具解析器](../../src/spatial/furniture-page.ts)使用 `linkedom/worker`，由[客厅导入](../../src/home/imports.ts)和[创作台商品面板](../../src/studio/catalogue-panel.ts)处理粘贴的 HTML，或处理[本机服务读取的页面](../../src/spatial/furniture-source.ts)。worker 是独立预打包文件，不能仅凭锁文件推断内嵌工具版本。当前调用使用 HTML 解析和选择器，未看到业务直接调用订阅源解析。这里没有做利用测试。相同构建配置的依赖图中，Home 与 Studio 均有 worker 代码贡献，与本次共建家离线 JS 字节一致的 Habitat 构建未包含这些解析模块。这一结论不覆盖其他播放器版本。
+### 依赖与许可证
 
-**升级路径。** 当天注册表的 `linkedom@latest` 仍为 0.18.15，`htmlparser2@12.0.0` 可解析到 `domutils@4.1.2`，但不在前者声明的范围内。不要采用审计给出的 `linkedom@0.0.2` 破坏性降级，也别跨主版本强塞旧解析器不支持的依赖。单开升级分支跟进兼容发行版，必要时替换受影响的解析适配层。升级前限制不受信任 HTML 的大小、处理时间和来源。升级后重查生产树、worker 实际构建、两次 audit、家具导入和离线回放。这里未运行修复命令，未改变依赖或锁文件。
+[家具解析器](../../src/spatial/furniture-page.ts)处理[客厅](../../src/home/imports.ts)和[创作台](../../src/studio/catalogue-panel.ts)导入的页面。HTML 解析、CSS 选择和文本读取都不需要浏览器全局对象。`npm ls --omit=dev --all linkedom htmlparser2 css-select domutils` 显示两条解析路径共用唯一的 `domutils@4.1.2`，锁文件和安装树均无 `linkedom`。
+
+| 包 | 锁定版本 | 许可证 | 用途 |
+| --- | --- | --- | --- |
+| `htmlparser2` | 12.0.0 | MIT | 直接依赖，解析 HTML，URDF 测试使用 XML 模式 |
+| `css-select` | 7.0.0 | BSD-2-Clause | 直接依赖，编译选择器 |
+| `domutils` | 4.1.2 | BSD-2-Clause | 直接依赖，按匹配数量上限遍历节点并提取文本 |
+| `domhandler` | 6.0.1 | BSD-2-Clause | 节点树和类型 |
+| `domelementtype` | 3.0.0 | BSD-2-Clause | 节点类别 |
+| `dom-serializer` | 3.2.0 | MIT | 节点序列化 |
+| `entities` | 8.1.0、9.0.0 | BSD-2-Clause | 分别供 HTML 解析和序列化使用 |
+| `boolbase` | 2.0.0 | ISC | 选择器谓词 |
+| `css-what` | 8.1.0 | BSD-2-Clause | 选择器语法解析 |
+| `nth-check` | 3.0.1 | BSD-2-Clause | 位置选择器 |
+| `happy-dom` | 21.0.4 | MIT | 仅供 Node 交互测试，不随运行时分发 |
+
+`node tools/notices.mjs` 从锁文件追踪运行时依赖，按实际安装路径去重。[NOTICES.txt](../../public/NOTICES.txt) 中上述 11 份运行时版本的许可证各有一份，包含两版 `entities`。原有 SimReady 声明和从 GNM 开始的全部附录与基线逐字节一致，保留 Poly Haven、IKEA、Met、Basis、VRM、Matsynth、Spark 和 Anime Pilot 的署名及许可证。重新生成结果一致，`tests/fable-audit-closure.test.ts` 和 `node tools/verify-matsynth.mjs` 均通过。
+
+[家具页面回归测试](../../tests/furniture-page-security.test.ts)核对 JSON-LD、宜家中国商品卡和详情页，包括单位、转角边长、材质、贵妃椅朝向、链接清理和计数。深度为 15,000 的嵌套和含 40,000 个同级链接的样例分别在独立 Node 进程中执行。父进程设置 10 秒超时，并核对实际提取结果。这个时限只用于回归测试。生产入口沿用 4,000,000 个 UTF-16 码元的输入上限。宜家计数逻辑遇到没有根元素的输入时仍抛出 `TypeError`，错误消息明确指出缺少 HTML 根元素。其他站点的空输入仍返回空结果。
+
+### 生产分块和独立播放器
+
+两次 `npm run build` 均使用 Vite 8.4.5。下表照录 `vite build` 报告的十进制大小。同名前缀有两个文件，小文件只转发 `loadFurniture`。
+
+| 构建 | 文件 | 大小 | gzip |
+| --- | --- | ---: | ---: |
+| `e5fd703` | `dist/assets/furniture-source-DvSfe2mV.js` | 358.21 kB | 108.44 kB |
+| Q5-Sec | `dist/assets/furniture-source-B3Gv5egj.js` | 127.56 kB | 56.54 kB |
+| **主分块减少** | | **230.65 kB（64.39%）** | **51.90 kB（47.86%）** |
+| `e5fd703` | `dist/assets/furniture-source-sht5eK0P.js` | 0.06 kB | 0.07 kB |
+| Q5-Sec | `dist/assets/furniture-source-D03DzqgS.js` | 0.06 kB | 0.07 kB |
+
+磁盘上的主分块从 358,218 B 降至 127,564 B。新版还引用共享的 `rolldown-runtime-P3Pd_6ND.js`（0.22 kB，gzip 0.19 kB）。上表只比较指定分块。原有 `site-url` 分块未变。
+
+从基线生产分块保存 7 组输入的 JSON 输出，含仓库的 `examples/products.html`、三组完整提取样例及三组计数边界。在 Node 中分别用新源码与构建出的 `dist/spatial.mjs` 解析，再通过本机静态站加载生产分块，在 Chrome 159.0.8154.113 主线程和独立模块 Web Worker 中解析，各处结果均与基线一致。通过转发入口离线读取示例目录得到 3 件商品、0 次商品请求。
+
+另用 `node tools/co-built-home-check.mjs --ci` 分别从两版生产站下载带窗边星灯的共建家并断网回放，再执行 `node tools/bundle-report.mjs test-results/co-built-home/CoBuilt-Home.html`。这次基线是 `e5fd703`，与上文 Q5-Hardening 的历史样本分开计算。
+
+| 构建 | HTML 实收 / 已归账 | 差额 | `#credits` | SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| `e5fd703` | 14,887,293 / 14,887,293 B | 0 B | 95,690 B | `19a3618f6c43a688275f284e38ec1354c206d63cae8bca79caca705fc4aeeeec` |
+| Q5-Sec | 14,866,492 / 14,866,492 B | 0 B | 74,889 B | `8d9dba4d65fec4185c515337771d83414afae4c699930dcc9e9dd646d6ba2423` |
+
+**独立 HTML 减少 20,801 B，全部来自内嵌的许可证文本。** 把旧文件中序列化的通知替换成新版，两个文件就逐字节相同。44 项资源的字典及 1,132,678 B 的 JavaScript 均未变化。家具主分块的节省只计入加载该分块的网页。

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { parseHTML } from 'linkedom'
+import { parseDocument } from 'htmlparser2'
+import { selectAll, selectOne } from 'css-select'
+import type { AnyNode, Element } from 'domhandler'
+import { getAttributeValue, textContent } from 'domutils'
 
 test(
   'Pages serves the creator entry, its assets and agent guide below /forma/',
@@ -12,12 +15,18 @@ test(
     const { servePages } = await import(new URL('../tools/pages-static.mjs', import.meta.url).href)
     const site = await servePages()
     try {
-      const { document } = parseHTML(await (await fetch(site.url)).text())
-      assert.equal(document.querySelector('h1')?.textContent, '把你的想法，变成一个可以运行的世界。')
-      assert.equal(document.querySelector('link[rel=alternate]')?.getAttribute('href'), './llms.txt')
+      const document = parseDocument(await (await fetch(site.url)).text())
+      assert.equal(
+        textContent(selectOne<AnyNode, Element>('h1', document) ?? []),
+        '把你的想法，变成一个可以运行的世界。',
+      )
+      assert.equal(
+        selectOne<AnyNode, Element>('link[rel=alternate]', document)?.attribs.href,
+        './llms.txt',
+      )
       const urls = new Set<string>()
-      for (const el of document.querySelectorAll('[href],[src]')) {
-        const url = new URL(el.getAttribute('href') ?? el.getAttribute('src')!, site.url)
+      for (const el of selectAll<AnyNode, Element>('[href],[src]', document)) {
+        const url = new URL(getAttributeValue(el, 'href') ?? getAttributeValue(el, 'src')!, site.url)
         if (url.origin !== new URL(site.url).origin) continue
         assert.ok(url.pathname.startsWith('/forma/'), url.pathname)
         urls.add(url.origin + url.pathname)
