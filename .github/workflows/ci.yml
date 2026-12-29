@@ -100,6 +100,9 @@ jobs:
       - name: Preview scoped room intents, verify local assembly and replay offline
         run: node tools/world-planner-check.mjs --ci
 
+      - name: Sculpt, fit, serve tea and reopen private and public looks with Chrome
+        run: node tools/actor-customize-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

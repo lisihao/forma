@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import type { ActorAppearance, ActorLook } from '../composer/appearance'
 import type { AffordanceRegistry } from '../world-query/executor'
 import type { ZodType } from 'zod'
 import type { HabitatMeasure, HabitatSpec, HabitatView } from '../composer/habitat'
@@ -221,7 +222,40 @@ export type ActorPerformance = ActorCue & {
   target?: () => THREE.Vector3 | undefined
   grip?: () => ActorGrip | undefined
 }
+/** Editing intent only. Topology, skinning and material IDs stay inside the adapter. */
+export type ActorCustomizationCapabilities = Readonly<{
+  preview: boolean
+  morphs: boolean
+  garments: boolean
+  colors: boolean
+  presets: boolean
+}>
+type ActorOption = Readonly<{ id: string; label: string }>
+export type ActorCustomizationDescriptor = Readonly<{
+  capabilities: ActorCustomizationCapabilities
+  /** Opt in to the original flat look. Other plugins edit adapterData[actor.id]. */
+  portable?: boolean
+  morphGroups?: readonly (ActorOption & {
+    sliders: readonly (ActorOption & { min: number; max: number; step: number; default: number })[]
+  })[]
+  garmentSlots?: readonly (ActorOption & { default: string; options: readonly ActorOption[] })[]
+  colors?: readonly {
+    id: 'iris' | 'hair' | 'highlight'
+    label: string
+    options: readonly ActorOption[]
+  }[]
+  presets?: readonly (ActorOption & { value: ActorLook; sample?: string })[]
+  palette?: readonly (ActorOption & { value: NonNullable<ActorLook['outfit']> })[]
+  toggle?: { id: 'pistol'; label: string }
+  /** Optional, finite gesture to check the fit without a room target. */
+  fittingCue?: { label: string; cue: ActorCue }
+  /** Resolve effective defaults including implicit versus explicit presets. */
+  resolve?(look: ActorLook): ActorLook
+}>
 export type ActorInstance = Instance<HabitatView> & {
+  /** Ephemeral, including while loading. Undefined returns to the last update. */
+  previewAppearance?(draft: ActorAppearance | undefined): void
+  capabilities?(): ActorCustomizationCapabilities
   /** A support for a truncated model, measured in actor-local metres. */
   pedestal?(): Readonly<{ height: number; visible: boolean }> | undefined
   /** Change the existing support without starting an animation loop. */
@@ -244,6 +278,7 @@ export type ActorInstance = Instance<HabitatView> & {
 }
 export type ActorExtension = Extension &
   ResourceOwner & {
+    customize?: ActorCustomizationDescriptor
     /** A user-selected file may replace one of this actor's declared portable assets. */
     file?: {
       accept: string
