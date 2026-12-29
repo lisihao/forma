@@ -102,20 +102,36 @@ async function drag(page, session, id) {
       type,
       touchPoints: type === 'touchEnd' ? [] : [{ x, y: point.y, id: 1 }],
     })
-  await touch('touchStart')
+  // A single CDP touch move can block for seconds on a CPU renderer. Stop
+  // after enough real draws, leaving time for touchEnd before the 30 s timeout.
+  const frames = () =>
+    page.evaluate((id) => {
+      const view = document.querySelector('iframe')?.contentWindow?.__habitat
+      if (view?.spec.meta.id !== id) throw Error('场景在拖动期间已退出 ' + id)
+      return view.stage.metrics.frames
+    }, id)
+  const before = software ? await frames() : 0
   const start = Date.now()
-  for (let n = 1; n <= 150 && (n <= 16 || Date.now() - start < 2000); n++) {
-    await touch('touchMove', point.x + Math.round(48 * Math.sin(n / 9)))
+  await touch('touchStart')
+  try {
+    for (let n = 1; n <= 150; n++) {
+      await touch('touchMove', point.x + Math.round(48 * Math.sin(n / 9)))
+      const elapsed = Date.now() - start
+      if (elapsed < 2000) continue
+      if (!software && n >= 16) break
+      if (software && (elapsed >= 22000 || (n >= 8 && (await frames()) - before >= 8))) break
+    }
+  } finally {
+    await touch('touchEnd')
   }
-  await touch('touchEnd')
 }
 
 async function check(browser, site, mobile) {
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
   const source = mobile ? 'emulated' : 'desktop'
-  // Match the Pages software profile. At 1440 × 900 on the hosted CPU
-  // renderer a single frame can take over 3 seconds. Keep all sample gates.
-  const deviceScaleFactor = (mobile ? 2 : 1) * (software ? 0.5 : 1)
+  // Keep both CSS viewports. Give the slowest hosted CPUs headroom for
+  // the same frame-count assertions, without changing the production probe.
+  const deviceScaleFactor = (mobile ? 2 : 1) * (software ? 0.375 : 1)
   console.log('Checking', source, { ...viewport, deviceScaleFactor, software })
   const ctx = await browser.newContext({
     locale: 'zh-CN',
