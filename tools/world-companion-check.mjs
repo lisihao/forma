@@ -381,6 +381,16 @@ async function ferry(p, mobile = false) {
   assert.equal((await read(p)).home.control, 'user')
   assert.equal(await p.locator('[data-ferry-lane].is-guided').count(), 0)
   await press(p, '[data-ferry=guide]')
+  await p.waitForFunction(
+    () => {
+      const g = window.__habitat?.home?.game
+      if (!g || g.phase !== 'playing' || g.caught) return false
+      const remaining = g.startedAt + (g.round + 1) * 2000 - performance.now()
+      return remaining >= 700 && !!document.querySelector('[data-ferry-lane].is-guided')
+    },
+    null,
+    { polling: 40 },
+  )
   await press(p, '[data-ferry-lane].is-guided')
   const caught = await read(p)
   assert.ok(caught.home.game.score > 0, 'the player caught a star following the visible guide')

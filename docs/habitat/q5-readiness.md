@@ -4,6 +4,25 @@
 
 [作者上手包](../stranger-author-kit.md)可任选一项独立试做。[现场记录表](../q5-field-trials.md)留给真实参与者和设备。下面的 Chrome 记录均为自动化，**桌面 Chrome 触控模拟 ≠ 实体手机实测**。
 
+## 现场采集和快速核验
+
+**当前待测**　实体 iOS Safari、实体 Android Chrome、陌生作者真人试做均无现场通过记录。作者包新增第四项「合书熄灯」，可独立试做。桌面 Chrome 自动化校验 ≠ 陌生作者真人实测。
+
+1. 完成下节的构建与证书准备后，运行 `node tools/mobile-probe-check.mjs --lan`。按[手机操作说明](#手机操作说明)在两种手机上分别选择实际来源和「手动拖动」，对四个入口逐一手动操作。每个方向保存一份原始 JSON 到 `.local/q5/`，另记机型、方向、构建 SHA 和见证方式。结束后按 Ctrl+C 停止服务。
+2. 每次陌生作者试做都复制一份[现场记录表](../q5-field-trials.md)，只在本地填写。换文件名保留每次尝试，同一人沿用匿名编号。以下命令中的 `trial-01.md` 是第一次试做的空表，空表不算完成。
+
+```sh
+mkdir -p .local/q5
+cp -n docs/q5-field-trials.md .local/q5/trial-01.md
+# 收齐记录并填表后运行，第二种形式便于读取各文件的原因
+node tools/q5-field-check.mjs
+node tools/q5-field-check.mjs --dir .local/q5 --json
+```
+
+[校验器](../../tools/q5-field-check.mjs)逐份检查版本、来源、UA、平台、自动化标记和触控样本。每个平台要求同一份回执覆盖 4/4 个不同场景，均无横向溢出、WebGL 上下文丢失、过小或被遮挡的控件，且静止为 0 rAF。它另按匿名编号统计作者，区分独立和提示后完成。单份不合格列为 `incomplete`。任一类缺少合格记录时该项为 `pending`，命令返回 1。CI 只运行自动化和合成夹具，不能替现场签收。
+
+**设备身份限制**　[当前探针](../../src/mobile-probe/receipt.ts)始终写入 `physicalDeviceVerified: false`。即使在手机上完成所有操作，原始回执也只能作为测量和人工见证材料。校验器要求 `physicalDeviceVerified === true` 且 `device.automated === false`。目前没有可信的设备认证来源，不能靠改标记、改 UA 或桌面触控模拟补齐。请保留原件，不要提交个人回执。
+
 ## 手机操作说明
 
 电脑与手机连接同一可信 Wi-Fi。在仓库根目录使用 Node.js 22.14 以上版本。生产页要用 [Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/subtle) 校验模型与光照资源。在本机可以用 localhost，局域网必须用手机信任的 HTTPS。普通局域网 HTTP 实测四个入口都无法加载。
@@ -67,7 +86,16 @@ Q5-Prep 还在同一台电脑上验证过局域网入口。Node 在不信任临�
 
 静态站的独立 VRM 检查在软件渲染时曾整段跳过 224 ms 的眨眼。仅在此项表情检查期间，CI 把每次动画时间增量限制在 100 ms 以内，并在结果的 `poseClock` 中标明。它仍通过真实点击触发动作，读取实际绘制后的表情值。探针、导览和静止检测均沿用浏览器时钟。
 
-作者自动化先在本地静态站打开生产入口，确认卡带能显示自定义风铃。另用三个隔离的断网浏览器上下文完成接星、采纳、蓝图修改、接收者得分、再次导出与重开。断网阶段未请求 HTTP 或模型。10 分钟是目标，真人用时未测。
+任务 1–3 的作者自动化先在本地静态站打开生产入口，确认卡带能显示自定义风铃。另用三个隔离的断网浏览器上下文完成接星、采纳、蓝图修改、接收者得分、再次导出与重开。断网阶段未请求 HTTP 或模型。10 分钟是目标，真人用时未测。
+
+**任务 4 的桌面复验**　2026-12-29，基于 `55f0e2a` 的本分支在 macOS arm64、Chrome 159.0.8154.113 中运行 `node tools/author-kit.mjs verify all`。另外两个隔离的 `file://` 上下文从打开前就断网。第一代 `last-page.html` 为 14,924,880 B，接收者在蓝图中把 `timeGuard` 从 `night` 改为 `dusk` 后下载的 `last-page-remix.html` 为 14,924,482 B。两代各 0 HTTP、0 模型调用、0 Token、0 报错。打开文件本身不触发规则。
+
+| 文件 | 按顺序合书，每次之后撤销 | 实际执行次数 |
+| --- | --- | --- |
+| 第一代 | 白天我合书、夜晚林岚自主合书、夜晚我合书、停用后夜晚我合书 | 0、0、1、0 |
+| 第二代 | 夜晚我合书、暮色我合书 | 0、1 |
+
+两次命中都由林岚走近窗边矮柜上的 `desk_cup`，再由原杯执行 `lamp_remote` 关掉桌灯。一次撤销即恢复书和灯。四项自动化的汇总见 `test-results/author-kit/all.json`，另用 `node tools/q5-field-check.mjs` 查看现场记录。
 
 ## 离线包字节账
 

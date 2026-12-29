@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "last_page",
+      "enabled": true,
+      "trigger": {
+        "type": "entity_state_changed",
+        "target": "desk_book",
+        "field": "open",
+        "from": true,
+        "to": false,
+        "actor": "userAvatar"
+      },
+      "timeGuard": "night",
+      "executor": "aiCompanion",
+      "guards": [],
+      "steps": [
+        { "op": "act", "target": "desk_cup", "action": "approach" },
+        { "op": "act", "target": "desk_cup", "action": "lamp_remote", "params": { "on": false } }
+      ]
+    }
+  ]
+}
