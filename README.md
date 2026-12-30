@@ -1,16 +1,18 @@
 # Forma · 赋形
 
-> **让意图成形，让世界可用。**<br>
-> *Give intent form. Make the world interactive.*
+> **让意图成形，让世界可用。**<br>*Give intent form. Make the world interactive.*
 >
-> **Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.**<br>
-> *Built by AI once. Verifiable forever. Zero tokens to live in.*
+> **Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.**<br>*Built by AI once. Verifiable forever. Zero tokens to live in.*
 
-Forma 是一个 3D 空间应用开发框架原型。和林岚去渡口接星，把赢来的灯挂在家里。你还可以教她一条新规则，再把能运行、能修改的世界装进一个 HTML 文件，交给朋友断网接着玩。
+**3D Game is App.** Forma 是一个 3D 空间应用开发框架原型。你和 AI 住在同一个世界，也能一起改造它。点开电视，和林岚去渡口接星。赢来的灯可以带回家，还能变成下一场游戏的道具。
 
-**[进入共建家](https://lisihao.github.io/forma/habitat.html#co-built-home)**　[五幕实录](docs/habitat/launch-film.md)　[动手改作](docs/stranger-author-kit.md)　[架构](docs/architecture.md)　[共建](#加入共建)
+**[进入共建家](https://lisihao.github.io/forma/habitat.html#co-built-home)**　[看五幕实录](docs/habitat/launch-film.md)　[动手改作](docs/stranger-author-kit.md)　[架构图](#世界运行与现场开发)　[四周开发计划](#研发路线图)　[加入共建](#加入共建)
 
 [![共建家实录画面。桌上放着书与茶杯，电视通往星灯渡口，林岚身旁挂着赢来的拾星灯](docs/habitat/launch-film/home.webp)](https://lisihao.github.io/forma/habitat.html#co-built-home)
+
+**我们想住进怎样的应用？** 你有自己的化身，和你对话的 AI 也有自己的身体。她会在家里收拾书桌，听见你说「一起看电视吧」，便拿起遥控器。电视放大成播放器。切到游戏，你们一起进去，回家后还记得刚才一起做的事。
+
+这是接下来的设计方向。今天可以先试试同一盏灯怎样穿过游戏、房间和朋友的浏览器。
 
 ## 把昨晚赢的星灯挂到窗边
 
@@ -22,9 +24,17 @@ Forma 是一个 3D 空间应用开发框架原型。和林岚去渡口接星，�
 
 **试试撤销。** 刚挂好的灯和它的规则会一起从房间撤下，赢来的收藏还在。重做后再导出，朋友能带走这间有灯的家，私人收藏留在你的浏览器。
 
+### 再请林岚把灯藏起来
+
+> 坐着看不见，三步内能找到，不重复上次位置。
+
+挂好灯后点「藏星灯」。从阅读椅起身，走到书桌转角，看看电视挡住的那盏灯。直接点它，挂回窗边，夜灯规则还在。这里一步指移到相邻站点，起身也算一步。
+
+把上限改成 **1 步**，看系统为什么找不到合适的位置。试试「放宽至 2 步并重试」。再开一局前，把桌上的书移到窗边矮柜，原书位也能成为藏点。[藏灯玩法](docs/habitat/star-lantern-hide-seek.md)用[空间查询](docs/habitat/spatial-query.md)重算遮挡、占用和路线，全程在本地执行。
+
 ## 改变同一个家
 
-### D1 · 给林岚捏脸，试穿两种版型
+### 给林岚捏脸，试穿两种版型
 
 点「伴侣」，调眼形、脸颊、下颌、肩宽和腰身。保持颜色不变，把长风衣换成短外套，再抬臂试穿。两件衣服的衣摆和袖口都有不同的几何轮廓。
 
@@ -34,7 +44,7 @@ Forma 是一个 3D 空间应用开发框架原型。和林岚去渡口接星，�
 
 [试衣间的正面、侧面、背面与动作实拍](docs/habitat/actor-customize.md)记录了两套造型的保存、撤销、倒茶和渡口往返。造型保存在本机，公开分享的共建家从默认形象开始。
 
-### Q4E · 教她夜里翻书才开灯
+### 教她夜里翻书才开灯
 
 > 以后晚上我翻开书，就用这只杯子把灯点亮。
 
@@ -42,22 +52,26 @@ Forma 是一个 3D 空间应用开发框架原型。和林岚去渡口接星，�
 
 [![保存前的夜读提案，区分给杯子添加的能力和以后开书时才执行的动作](docs/habitat/companion-living/night-plan.webp)](docs/habitat/companion-living.md#教她夜间开书才点灯)
 
-这条开放式 AI 世界交互路径可以逐步核对。
+<details>
+<summary>这条规则怎样找到原来的杯子？</summary>
+
 
 - [World Query](docs/habitat/world-query.md) 找到原杯 `desk_cup`。移到窗边矮柜，再按位置查，还是同一个实例。
 - [World Planner](docs/habitat/world-planner.md) 组合已登记的动作，先在草稿上试，再由你采纳。目标有歧义、够不到或能力缺失时会给出原因。
 - [World Skills](docs/habitat/world-skills.md) 保存规则。开书是事件，夜晚是条件，重开存档不会再次点灯。
 - [Companion](docs/habitat/companion-living.md) 区分触发者和执行者。你可以暂停林岚的整理，去玩一局，回家再让她按物品的新位置继续。
 
-### P1-A · 让书本做排程，让矮柜选书位
+</details>
 
-打开「本地计算」，给书安装排程能力。把公开样例从 8 卡改成 6 卡，加权等待由 5 变为 7。改成 1 卡，结果为「无解」。书仍然能翻开，也能保留原来的遥控动作。
+### 让书本做排程，让矮柜选书位
+
+打开「实体与查询」里的「本地计算」，给书安装排程能力。把公开样例从 8 卡改成 6 卡，加权等待由 5 变为 7。改成 1 卡，结果为「无解」。书仍然能翻开，也能保留原来的遥控动作。
 
 | [排程本，按输入重算](docs/habitat/capability-compute.md#换数据再翻书) | [书架，跳过预留格选位](docs/habitat/capability-compute.md) |
 | --- | --- |
 | [![书本旁的排程面板，8 卡样例的加权等待为 5](docs/habitat/capability-compute/schedule-eight.webp)](docs/habitat/capability-compute/schedule-eight.webp) | [![矮柜旁的选位结果，保留第三格和第七格](docs/habitat/capability-compute/shelf-result.webp)](docs/habitat/capability-compute/shelf-result.webp) |
 
-[Capabilities 四段式存档](docs/habitat/capability-compute.md#哪些信息会带到另一个家)分开保存定义、绑定、实例状态和验证证据。受信任的 S0 插件在 Worker 内运行两个已审查的 Wasm 算法。接收者可以断网换输入重算，公开文件剥离私有数据和本机证据。结果只提供建议，不会提交集群作业或搬动实物。
+你还可以[导入第三方计算程序](docs/habitat/capability-compute.md#发现能力和导入第三方程序)，绑定到同一本书。宿主在独立的 Worker 里复验 Wasm，再由你决定是否安装。[四段式存档](docs/habitat/capability-compute.md#哪些信息会带到另一个家)把公开能力和本机数据分开。朋友拿到 HTML 可以断网换数据重算。
 
 ## 五幕发布会实录
 
@@ -69,13 +83,17 @@ Forma 是一个 3D 空间应用开发框架原型。和林岚去渡口接星，�
 
 ## 世界运行与现场开发
 
-一个人翻书，另一个人用杯子点灯。用户化身 `userAvatar` 与伴侣 `aiCompanion` 各有站位、可用动作和控制权，读写同一份世界。图中实线是当前运行流程，虚线是待验证的现场开发流程。
+先问房间里有什么，再决定要创造什么。杯子能控制灯就直接用，已有动作能组合就存成技能。找不到物件时先查资产库。**如果缺的是一种从未写过的算法呢？**
 
-[![统一架构。World Query 提供现场事实，Planner 组合动作，用户预览后采纳。Skills、Capabilities 与 S0 插件共用工作区，公开世界可导出为离线 HTML。现场开发仍在规划中](docs/visuals/unified-architecture.svg)](docs/architecture.md)
+[![用户和伴侣共享现场。实线展示已有能力的规划、采纳和离线运行，虚线展示实验中的现场开发与独立验证](docs/visuals/unified-architecture.svg)](docs/architecture.md)
 
 [放大架构图](docs/visuals/unified-architecture.svg) · [沿着一次操作读源码](docs/architecture.md#一句话怎样改变同一个世界) · [S0 插件](docs/plugins.md) · [World IR 蓝图](docs/habitat/world-ir.md)
 
-已有动作可以直接组合。遇到缺少的算法，规划器会说明缺口。让 Coding Agent 在后台编写新算法、独立验证并交回原房间试用，仍需现场验证。
+**实验进展**　我们试着让书学会装裱报价。画宽 10 厘米、高 20 厘米，每厘米边框 3 元，再加 7 元装配费，四边合计应为 **187 元**。Apple 本机模型的首稿算成了 208 元，宿主拒绝安装。另一次由 Codex CLI 从房间外提供程序，原稿通过 2 个公开算例和 8 个留出输入，断网翻书仍能重算。
+
+主线已有[能力包安装](docs/habitat/capability-compute.md)和[本地开发服务](docs/habitat/capability-dev.md)。房间内让 AI 编写新算法的入口在 [P1-D 实验分支](https://github.com/lisihao/forma/blob/aa611a75e2bc0d825dad4981e1cef7aebba2ded9/docs/habitat/in-room-capability-dev.md)。简单算术已有成功记录，通用现场编程仍待验证。[看同题复核与下一步设计](docs/development-plan.md#现场开发的证据)
+
+**下一步怎样分工？** 本机模型帮你整理需求，你决定是否请更强的模型编程。写程序的模型只能看到公开算例，独立复验另用它没见过的输入。通过后由你采纳。打开书、触发规则和再次计算交给本地运行时。
 
 “Zero tokens” 指已打包的交互、规则和本地计算。创作时选用模型可能产生费用。[本地规则、脚本回环与真实推理分别记账](docs/habitat/world-planner.md#调用与字节)。要看真实模型做对了什么、漏掉了什么，可读 [Apple 本机模型的六次造物记录](docs/habitat/ai-forge.md)。
 
@@ -90,6 +108,33 @@ Forma 是一个 3D 空间应用开发框架原型。和林岚去渡口接星，�
 | **R** | **Rules · 规则** | 只有我在夜里翻开书，才触发这条点灯规则。 |
 | **M** | **Motion · 动作** | 走近、翻书、挂灯改变世界，画面把过程呈现出来。 |
 | **A** | **Agents · 智能体** | 伴侣可以协助或暂停，创作工具可以提案，用户决定采纳。 |
+
+## 研发路线图
+
+**下一幕《今晚，我们一起做点什么？》** 你们刚玩完一局。你对林岚说「下次等我连续漏接两颗星，再举灯提醒我。」下一局，第一颗漏掉，她等着。第二颗漏掉，灯才亮。朋友把这个玩法带回自己的家，还能把灯换成风铃。
+
+这是接下来四周要验证的体验。[完整开发计划](docs/development-plan.md)按实测进度调整。
+
+**A 持续开发　B 伴侣生活　C 世界应用　D 数字人　E 创作者生态**
+
+| 每周主线 | 并行工作 | 本周验收 |
+| --- | --- | --- |
+| **[第一周](docs/development-plan.md#第一周-教会书本一个新用途)**<br>A1 真实现场开发、A2 世界数据连接 | B1 动作与路径准备 | 一句话提出陌生计算需求，确认后装到原物件上，断网仍可用 |
+| **[第二周](docs/development-plan.md#第二周-让新能力改变现场)**<br>A3 世界行为组合、A4 能力复用 | B1 连续行动、D2 角色表现 | 新能力能通过已授权动作改变房间与伴侣行为 |
+| **[第三周](docs/development-plan.md#第三周-让另一款应用住进家里)**<br>C1 应用协议、C2 电视与第二款小游戏 | B2 自主生活、B3 基础记忆 | 在同一个家里看电视、进游戏、带着进度回家 |
+| **[第四周](docs/development-plan.md#第四周-把作品交给另一个家庭)**<br>E1 外部作者、E2 跨家庭复用 | 实体手机试用、更新演示片 | 陌生作者交付作品，另一人接收并继续改造 |
+
+### 五项验收目标
+
+以下五项均待验证。每项通过后，按[验收说明](docs/development-plan.md#怎样验收)附上证据再勾选。
+
+- [ ] 冻结宿主后，完成至少三道非预设需求的真实模型开发。
+- [ ] 至少一道新能力读取真实世界数据，并通过已授权动作改变世界。
+- [ ] 新增一个第三方小游戏，接入时不修改 Forma 核心。
+- [ ] 至少三位陌生作者试做，其中至少一项作品完成真实人员之间的接力。
+- [ ] 实体 iPhone 和 Android 各完成一次持续十分钟的交互体验记录。
+
+[参与试做](docs/stranger-author-kit.md) · [手机探针](docs/habitat/q5-readiness.md) · [现场记录表](docs/q5-field-trials.md) · [技术进展](docs/architecture.md#技术进展) · [历史里程碑与社区课题](docs/BACKLOG.md)
 
 ## 改一个世界
 
@@ -112,6 +157,8 @@ node tools/habitat.mjs serve my-space.json
 
 ## 加入共建
 
+想做新游戏、陪伴动作或可穿戴的角色资产？[按方向找任务](docs/development-plan.md#从哪里参与)，也可以从下面的十分钟练习开始。
+
 从[陌生作者上手包](docs/stranger-author-kit.md)选一件小事。给星灯渡口做一件新奖励，写一个能亮的控件，给卡带改名，或让林岚在你合书时关灯。把第二代作品交给第三人，看看对方能否断网重开并验证改动。
 
 | 你想做什么 | 从这里开始 |
@@ -120,12 +167,6 @@ node tools/habitat.mjs serve my-space.json
 | 做一个新控件或世界 | [十分钟贡献指南](docs/contribute.md)、[专注表盘](plugins/widget-focus-dial/)、[临海山谷](plugins/world-coastal-valley/) |
 | 让 Coding Agent 参与 | [llms.txt](public/llms.txt)、[能力清单](forma.capabilities.json)、[插件装配入口](plugins/index.ts) |
 | 贡献一件能复用的物品 | [资产库](docs/habitat/asset-hub.md)、[Sculta 配方](examples/sculta/)、[关节和槽位](docs/habitat/physics-articulation.md) |
-
-## 研发路线图
-
-从[山海茶会](docs/habitat/ecs-world.md)到[项目之岛](docs/habitat/project-island.md)，再到[黄金草坡](docs/habitat/golden-meadow.md)和共建家，当前主线已经合入 Q4E、D1、P1-A 及五幕实录工具。详见[完整路线图与社区课题](docs/BACKLOG.md)和[技术进展](docs/architecture.md#技术进展)。
-
-**Q5 现场验收仍在等待证据。** [手机探针](docs/habitat/q5-readiness.md)的桌面触控模拟和作者自动化只覆盖可复现操作。实体 iOS Safari、Android Chrome 各需合格原件与操作人见证，外部首次作者还需完成真人改作和第三人接力。[现场记录表与核验命令](docs/q5-field-trials.md)列出具体步骤。请勿提交私人回执。
 
 <details>
 <summary>更多演示、实测和开发资料</summary>

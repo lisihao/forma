@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="1370" viewBox="0 0 640 1096" role="img" aria-labelledby="title desc" lang="zh-CN">
   <title id="title">Forma 统一架构 · 运行世界与现场开发</title>
-  <desc id="desc">用户翻书，伴侣用原杯点亮桌灯。World Query 查询实例和已注册动作。实线为现有规划、用户采纳、技能执行与离线交付路径。虚线表示待验证的 Coding Agent 现场开发路径，也须独立验证、交给用户采纳。两条路径共用世界蓝图、工作区和插件。</desc>
+  <desc id="desc">用户翻书，伴侣用原杯点亮桌灯。World Query 查询实例和已注册动作。实线为现有规划、用户采纳、技能执行与离线交付路径。虚线表示实验分支中的 Coding Agent 现场开发路径，也须独立验证、交给用户采纳。两条路径共用世界蓝图、工作区和插件。</desc>
   <style>
     :root {
       --ink: #112f2c;
@@ -48,7 +48,7 @@
   <text class="name inverted" x="320" y="229">World Query　查询现场</text>
   <text class="inverted" x="320" y="263">谁在行动、杯子在哪、能做什么</text>
 
-  <!-- Both routes can only propose a change. Dashed elements are future work. -->
+  <!-- Both routes can only propose a change. Dashed elements belong to the in-room development experiment. -->
   <path class="flow" d="M166 282v32m-8-8 8 8 8-8"/>
   <path class="planned" d="M474 282v32"/>
   <path class="symbol" style="stroke:var(--gold)" d="m466 306 8 8 8-8"/>
@@ -59,9 +59,9 @@
   <text x="166" y="462">逐步预演计划</text>
   <rect class="planned" style="fill:var(--sand)" x="332" y="323" width="284" height="157" rx="14"/>
   <text class="name future" x="474" y="361">Coding Agent</text>
-  <text class="future" x="474" y="395" font-weight="700">现场开发（规划中）</text>
-  <text class="future" x="474" y="431">缺少算法时编写</text>
-  <text class="future" x="474" y="462">独立验证后提案</text>
+  <text class="future" x="474" y="395" font-weight="700">现场开发（实验）</text>
+  <text class="future" x="474" y="431">缺少算法时起草</text>
+  <text class="future" x="474" y="462">独立验算后提案</text>
   <path class="flow" d="M166 480v33m-8-8 8 8 8-8"/>
   <path class="planned" d="M474 480v33"/>
   <path class="symbol" style="stroke:var(--gold)" d="m466 505 8 8 8-8"/>

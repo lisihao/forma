@@ -1,8 +1,21 @@
-# Forma 研发路线图与 Backlog（审计刷新版 V3 · Q0–Q5 / R1–R10）
+# Forma 研发路线图与 Backlog
 
 > **下一阶段最高目标**：让第一个从未参与 Forma 开发的人，使用第二个人创造的物件和世界，构建出一个连 Forma 作者都没有预想过的应用，并让第三个人能够直接使用和继续修改它。
 >
 > **项目基本铁则**：原型 / Demo 优先，做得好、做得酷、架构开放以吸引开发者共建，严禁过度开发、过度设计与过度测试；真 AI、回环模拟与预制资产严格区分披露。
+
+## 下一阶段的四周计划
+
+[四周开发计划](development-plan.md)按用户体验排期，[五项验收目标](../README.md#五项验收目标)在首页统一跟踪。A–E 表示这轮产品分工，S0–S9 继续标识技术子系统。下方 Q0–Q5 保留历次交付及当时的测量，R1–R11 保留社区课题。
+
+| 阶段 | 本周交付 | 依赖与并行 |
+| --- | --- | --- |
+| [第一周](development-plan.md#第一周-教会书本一个新用途) | A1 真实模型生成新能力，A2 接入已授权的世界数据 | 先冻结宿主并保留独立复验题。B1 准备伴侣动作与路径。 |
+| [第二周](development-plan.md#第二周-让新能力改变现场) | A3 让计算结果触发授权动作，A4 复用能力与技能 | 沿用第一周的数据接口。B1 完成连续行动，D2 改善角色表现。 |
+| [第三周](development-plan.md#第三周-让另一款应用住进家里) | C1 冻结应用协议，C2 接通电视与第二款游戏 | B2 自主生活、B3 可管理的共同记忆，共用双身份和控制权。 |
+| [第四周](development-plan.md#第四周-把作品交给另一个家庭) | E1 陌生作者试做，E2 另一家庭接收、改作与再交付 | 在两类实体手机上分别连续操作十分钟，更新演示片。 |
+
+**当前基线**　主线可用 Q4E、D1、P1-A/B/C、R10 与藏星灯。[P1-D 实验分支](https://github.com/lisihao/forma/blob/aa611a75e2bc0d825dad4981e1cef7aebba2ded9/docs/habitat/in-room-capability-dev.md)已验证宿主复验、安装与离线复用，通用现场编程仍待验证。四周计划不把已有样例算作新题。详见[同题对照](development-plan.md#现场开发的证据)。
 
 ---
 
@@ -19,7 +32,7 @@
 
 ---
 
-## 二、近期执行队列（Q0–Q5）
+## 二、已交付里程碑与现场待办（Q0–Q5）
 
 ### ✅ Q0 · Micro-ECS 与临海山谷收口（已完成并合入 `main` `e7e0b6f`）
 - 323 行独立纯 TypeScript `Forma Micro-ECS`（组件、系统、查询、脏追踪、快照与撤销）、茶壶依次倒满五杯、S0 `scale: 'world'` 临海山谷插件、自由漫游/鸟瞰/俯冲入席与离线单文件 0 HTTP 回放均已合入 `main` 并触发 Pages 部署。
@@ -173,7 +186,10 @@
 
 ---
 
-### 🟢 Q5（最终发布与真人验收 · `Q5-Film` / `Q5-Prep` / `Q5-Hardening` / `Q5-Sec` 已合入 · 待 Q4E 收口与真机/真人验收）· 陌生作者首轮实测、发布成片与实体真机验证（S6 / S7）
+### Q5 · 五幕实录与现场验收（S6 / S7）
+
+实录、试做工具和见证校验均已合入。待采集实体 iPhone、Android 与首次作者真人接力记录，按[第四周验收要求](development-plan.md#怎样验收)汇总。
+
 - **`✅ Q5-Film`（5 幕正式版 · 源 `45bf086` · [录制文档与 21 张实拍](habitat/launch-film.md)）**：[CI #52509258830](https://github.com/lisihao/forma/actions/runs/52509258830) `verify` + `field` 全绿（`npm test` **1,116/1,116，0 失败、0 跳过**，分镜测试 9/9）；激活第 5 幕 `act-q4e`（24 s / 1,440 帧：D1 捏人与长→短外套同色轮廓变化 **28,873 px**、自主整理与伸手暂停接管、原杯移至窗边保持 Three.js 引用一致、0 Token 离线教授夜读规则、`userAvatar` 翻书触发 `aiCompanion` 用窗边原杯点亮桌灯 `0 → 2.78`）并重平衡前 4 幕（12 / 14 / 11 / 29 s），总计 **5 幕 31 镜头、精确 `90.000 s` / `5,400` 帧 / `1920×1080` @ `60 fps` H.264（`176.73 MiB`）**；另含 360 帧线框横滑轨共实收 **5,760 张 Chrome 截图（`dropped: 0`，均速 `21.43 fps`）**；诚实边界：虚拟时钟采集、连续相同截图 1,099 张、抽屉/L2 旋钮/夜航 2 倍速、无伴侣步行动画、0 配音/BGM、0 LLM 调用、未测实体手机或显示器实时掉帧率。
 - **`✅ Q5-Prep`（已合入 `main` `adfb013` · 源 `b6cd7b5` CI `#52439349918` 两项作业通过）**：`npm test` **1,006/1,006，0 failed，0 skipped**；交付 `/mobile-probe.html` + `--lan` HTTPS/二维码真机探针（[q5-readiness.md](habitat/q5-readiness.md)）、零改内核三任务陌生作者上手包（[stranger-author-kit.md](stranger-author-kit.md) · [q5-field-trials.md](q5-field-trials.md) · `tools/author-kit.mjs`）、`tools/bundle-report.mjs` 0 字节差额拆解（`18,576,623 B` 中 `pilot.glb` + VRM + 转台图集无损 gzip 试压可减 **`3,045,128 B` / `16.39%`**），及 3 项 `npm audit` 高危告警只读定位（生产依赖链 `linkedom@0.18.15 → htmlparser2@10.1.0 → domutils@3.2.2`，未改锁文件）；诚实边界：实体 iOS/Android 与陌生作者真人试做均待开展，窄屏 4 场景仍存在 `< 44 CSS px` 控件（`12/19`、`11/23`、`5/19`、`11/30`）。
 - **`✅ Q5-Hardening`（已合入 `main` `577fe10` · 源 `4f75d22` CI `#52447296573` 2/2 通过）**：`npm test` **1,030/1,030，0 failed，0 skipped**；离线包无损选择性 gzip 瘦身 `18,585,155 B → 14,869,478 B`（**`-3,715,677 B` / `-19.99%`**，`0 B` 核算差额，26/44 资源 gzip 压缩，向后兼容旧包，5 个断网 `file://` 上下文 0 HTTP / 0 Token / 0 报错）；修复 4 场景 390×844 窄屏 `< 44 CSS px` 触控热区（源分支 `0/19`、`0/23`、`0/19`、`0/30`；合入 `Q4E-1` 后补齐 `world-query-panel.css` `min-width: 44px`，实测复核 `0/20`、`0/23`、`0/19`、`0/30` 且无遮挡，`author-kit.mjs verify all` 离线 0 HTTP 通过）；诚实边界：尚未经过实体 iOS/Android 真机验证。
@@ -181,9 +197,8 @@
 - **`✅ Q5-Field`（源 `863eb3d` [CI #52509162797](https://github.com/lisihao/forma/actions/runs/52509162797) `verify` + `field` 全绿 · `npm test` **1,126/1,126，0 失败、0 跳过**）**：新增零改内核陌生作者任务 4「合书熄灯」（`examples/author-kit/last-page.skills.json` 便携 `skills` v1 规则），真实 Chrome 断网验证白天、错误主体（伴侣自主合书）、停用三类反例及夜晚正向触发、撤销、离线改为暮色与第二代重开（两代 HTML **`14,924,880 B` / `14,924,482 B`**，均 0 HTTP / 0 Token / 0 报错）；交付 `tools/q5-field-check.mjs` 现场回执校验器（严格校验 schema、UA/平台/手动触控、拒绝模拟与自动化冒充，按匿名编号去重统计）；**诚实未测边界**：实体 iOS Safari、实体 Android Chrome 及陌生作者真人试做（0 人）均仍为 `pending`（校验器如实返回退出码 1），且当前探针固定导出 `physicalDeviceVerified: false`，需可信设备核验来源。
 - **`✅ Q5-Home`（源 `c193e3b` · [架构总览](architecture.md) · [现场记录表](q5-field-trials.md)）**：交付 `tools/q5-field-check.mjs` `forma.field-witness/1` SHA-256 绑定见证校验流程（绑定原件与见证摘要、保持原始 `physicalDeviceVerified: false` 不篡改、拒绝单字节篡改/伪造/重复/模拟回执，如实保留未采集设备与真人试做为 `pending` 并返回退出码 `1`，`18/18` 单测通过）；刷新 GitHub 首页 [README.md](../README.md)、[docs/architecture.md](architecture.md)、GitHub 可读 `docs/visuals/unified-architecture.svg` 与 `index.html`。诚实边界：SHA-256 见证不等同密码学硬件证明（hardware attestation）；实体 iOS Safari、Android Chrome 及陌生作者真人试做仍为 `pending`。
 - **`✅ 《把昨晚赢的星灯藏起来》`（源 `328968c` · [玩法与实测报告](habitat/star-lantern-hide-seek.md)）**：在 R10 之上落地单身份 `window_keepsake` 藏找薄闭环（`hideSeekPanel`、`src/world-spatial/hide-seek.ts`、`plugins/widget-keepsake` 移动同一 Three.js 组与直点拾取、`window-night` 夜灯规则完整保留），支持「坐着看不见、三步内能找到、不重复上次位置」、离散站点走动与实时 `x/9` 遮挡读数、第 2 轮避重、3D 星灯直点拾取、`≤ 1 步` `infeasible` 与最小放宽 `maxSteps: 2`、移走 `desk_book` 实时重算使 `desk_book_slot` 加入候选、断网 `file://` 两代回放/二创（`14,968,552 B` / `14,968,492 B`，`0 HTTP / 0 Token / 0 报错`）、桌面与离线静止均 `0 rAF / 0 GL / 0 新帧`、`390×844` 触控模拟 `6/6` ≥ 44 px / 0 遮挡；同步修复 `tools/world-companion-check.mjs` 在 SwiftShader 下的 3-IPC 暂停竞态并接入 `.github/workflows/ci.yml`。诚实边界：默认离线可玩成品通过 World IR 改造挂载 `star-lantern@1` 公开样例（不伪造私人记忆，真实渡口赢灯路径保留）；「步」按房间离散站点段数口径计算；本地确定性解析 + R10 求解（0 付费 LLM 调用）；`VertexArray` 句柄差 `+1`（编辑后缓存）；窄屏为桌面 Chrome 触控模拟。
-- **并行与衔接原则**：方案 **C** 三路并行（`P1-A` Lane 1、`Q5-Film` 5 幕正式版 Lane 2、`Q5-Field` Lane 3）及后续四路并行（`P1-B` / `P1-C` / `R10` / `Q5-Home`）与《把昨晚赢的星灯藏起来》均已合入 `main`；仅余实体 iOS Safari / Android Chrome 真机回执、外部陌生作者真人试做与授权后的真实模型能力生成待开展。
-- **提前首轮陌生作者验证**：保留并提前验证「陌生作者用公开接口替换一个物件/玩法，另一人可玩可改」（不只测捏脸），严格区分真实 AI、脚本与离线回放；
-- 联合开源技能 [`Leonxlnx/cinetic`](https://github.com/Leonxlnx/cinetic)（**Cinetic 3.1 · MIT**）+ AI 自动挑出片机位 + 实拍↔线框滑块制作 1080p60 发布会成片，并补齐实体 iOS Safari / Android Chrome 真机核验；
+- **现场待办**　至少三位不同的陌生作者试做，至少一项作品由另一人接手改造。实体 iPhone 和 Android 每台各留一段十分钟记录。现有校验器通过也要逐项核实人数、时长和实际交付物。
+- **演示片更新**　保留上面的五幕实录作为基线。新片跟随同一位伴侣从家进入应用、根据现场反例修改玩法、带回原房间并转交朋友。先取得可复现的交互证据，再剪辑。
 - **4DGS 5 天隔离预研收官裁定（不自动续期、主线独立推进）**：已知拓扑驱动 + 官方 5 流 ZSTD SPZ v4（Spark 2.5 原生 WASM 解码）+ `F4R1` 裁定 **GO**（主仓既有 `inspectSpz` 仍仅接受 gzip v1–3）；桌面离线运行/画质与确定性代理道具交互裁定 **CONDITIONAL GO**（近景仍有彩噪/白边，手机真机/独立 GPU 计时/随机背景去白边与 `deepmint` 级照片画质未证）；单图未知拓扑真人重建裁定 **UNPROVEN / NO-GO**。当前不用这版高斯人物作 Q5 首发主角，Q4C-2 / Q5 保持独立推进。
 
 ---

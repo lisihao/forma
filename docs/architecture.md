@@ -1,16 +1,14 @@
 # Forma 架构
 
-> 让意图成形，让世界可用。<br>
-> Give intent form. Make the world interactive.
+> 让意图成形，让世界可用。<br>Give intent form. Make the world interactive.
 >
-> Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.<br>
-> Built by AI once. Verifiable forever. Zero tokens to live in.
+> Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.<br>Built by AI once. Verifiable forever. Zero tokens to live in.
 
 Forma 是可创作、可操作和可分享的世界原型。用户与伴侣在同一间家中各有身份，物件保留自己的状态和用途。人可以查询和改变世界，也可以预览一条新规则，在确认后保存。已编译的本地规则和离线播放器运行时不需要模型调用。模型参与创作时，其调用、用量和结果需要单独记录。
 
 [![Forma 统一运行与现场开发架构图](visuals/unified-architecture.svg)](visuals/unified-architecture.svg)
 
-图中实线是已实现的运行流程。虚线是待验证的现场开发流程。两条路径共用物件身份、世界事实和用户的采纳入口。
+图中实线表示主线可用的运行流程，虚线表示实验中的现场开发流程。两条路径共用物件身份、世界事实和用户的采纳入口。参见[四周计划与验收](development-plan.md)。
 
 [返回项目首页](../README.md) · [共建家与星灯渡口](habitat/co-built-home.md) · [源码与里程碑](BACKLOG.md)
 
@@ -62,9 +60,21 @@ Forma 是可创作、可操作和可分享的世界原型。用户与伴侣在�
 | 房间里缺一件物品 | [资产查询](../src/world-planner/inventory.ts)寻找已有候选。仅装配可取得并已核验的资源。 | 目录查询出错与查无结果分开呈现。缺少新几何时，当前规划器停在创作建议。 |
 | 物件需要做新的计算 | [能力运行时](../src/world-capabilities/runtime.ts)按目标世代绑定已审查的算法，[计算接口](../src/world-capabilities/contract.ts)限定输入、预算和显示效果。 | 无解、缺数据、输入无效和超时分别返回。目标换代或撤销后，旧计算不能写回。 |
 
-**虚线怎样验收。** 假设要把昨晚赢的星灯藏到一个新位置，要求坐下时看不见，换个位置又能找到。先核对宿主能否查询遮挡与可达性。缺少现场事实时要列出缺项。只有现有组合确实不能满足的部分，才交给开发工具提出新算法。这个寻宝例子是下一步的验收题。
+**主线已经可以藏星灯。** [空间查询](habitat/spatial-query.md)检查坐姿视线、可达站点和物件占用。[藏灯玩法](habitat/star-lantern-hide-seek.md)移动同一个纪念物。把书从桌上移走后再查，原来被占的书位也能参加选择。这段交互依靠现有算法，重新选位置无需模型。
 
-未来的 Coding Agent 应在独立工作区构建候选并交付源码、制品和反例。用户等待时仍可移动物件。采纳前要按最新现场重算，避免覆盖刚才的操作。还需冻结宿主，由外部人员提出新约束，独立验算后再做断网换输入、撤销和跨房间改作。现有两项 Wasm 计算验证了本地运行，尚未验证这条现场开发路径。
+**现场开发还在实验中。** 主线已能[导入和复验第三方程序](habitat/capability-compute.md#发现能力和导入第三方程序)，也有[本地开发服务](habitat/capability-dev.md)。[P1-D 分支](https://github.com/lisihao/forma/blob/aa611a75e2bc0d825dad4981e1cef7aebba2ded9/docs/habitat/in-room-capability-dev.md)将缺少能力的提示接到可编辑简报、后台生成和候选预览。本机模型在简单算术上有成功记录。更复杂的报价题里，独立验算拦住了错误程序。[复核记录与后续验收](development-plan.md#现场开发的证据)区分房间内真实生成、固定回放和房间外提供的源码。
+
+### 从计算结果到世界动作
+
+下一步用一次渡口提示串起五条研发主线。以下接口变化均为设计目标。
+
+| 边界 | 当前实现 | 下一步 | 谁能决定结果 |
+| --- | --- | --- | --- |
+| A 数据与动作 | [绑定](../src/world-capabilities/schema.ts)读取本机或样例输入，效果限于 `show-summary` | 按授权读取本局事件，返回「请举灯」等动作提案 | 宿主重查对象、控制权和授权。生成的程序不能直接写场景。 |
+| B 伴侣生活 | [整理任务](../src/world-companion/index.ts)可暂停并按现场恢复 | 接到邀请后放下手中物件、走向电视，回来再决定是否续做 | 用户能叫停。伴侣使用自己的站位和可达性。 |
+| C 应用 | [卡带](../plugins/world-co-built-home/config.ts)限定为 `star-ferry` | 独立游戏通过同一协议接收参与者、归还控制权和奖励 | 应用声明可以带回什么，宿主核验后写入。 |
+| D 角色 | [角色接口](../src/plugins/types.ts)支持换装、预览和能力查询 | 在不同造型上复用拿取和举灯动作 | 渲染只表现动作，换衣、切换精度和帧率不得改变判定。 |
+| E 共建 | [离线改作](habitat/q2-remix.md)允许再次导出 | 带着触发条件到另一间家，由接收者选择风铃等兼容物件 | 接收者确认新绑定，私人经历和输入留在原设备。 |
 
 ## 可以亲自查看的成果
 
@@ -73,7 +83,8 @@ Forma 是可创作、可操作和可分享的世界原型。用户与伴侣在�
 | [共建家与星灯渡口](habitat/co-built-home.md) | [夜航获胜](habitat/co-built-home/win.webp)后把星灯带回家，采纳挂灯规则后，它会随时段变化。游戏引导是本地确定性玩法。 |
 | [D1 塑形与多版型换装](habitat/actor-customize.md) | [长风衣](habitat/actor-customize/same-palette-long.webp)和[短外套](habitat/actor-customize/same-palette-cropped.webp)在同配色、同机位下对照。形象草稿可确认与撤销，分享使用公开形象。 |
 | [Q4E 开放式 AI 世界交互](habitat/world-query.md) | [计划预览](habitat/world-planner.md)、[持久技能](habitat/world-skills.md)和[伴侣生活](habitat/companion-living.md)共用现场状态。现有验收聚焦共建家，模型回环测试不是真实 LLM 推理。 |
-| [P1-A 能力存档与局部 Wasm](habitat/capability-compute.md) | 排程和书架计算可断网换输入重算。第三个算法目前是测试夹具，外部作者现场出题和代码生成仍待验证。 |
+| [P1-A/B/C 能力计算与交付](habitat/capability-compute.md) | 排程、书架计算和导入的第三方程序可以共存。公开能力随房间导出，接收者断网换输入重算。 |
+| [R10 藏星灯](habitat/star-lantern-hide-seek.md) | 从阅读椅起身寻找同一盏灯。一步内无解时可以放宽步数，改变摆放后重新查询。 |
 | [五幕 90 秒发布会实录](habitat/launch-film.md) | 成片为 1080p60（1920 × 1080、60 fps），[预览帧](habitat/launch-film/night-reading.webp)已入仓。完整视频、原始帧和回执保存在本地，录制采用虚拟时钟，部分镜头加速且无音轨。 |
 
 实体 iOS、Android 与外部陌生作者接力仍需现场证据。桌面浏览器触控模拟、隔离窗口和合成夹具分别证明其被测范围，不能替代这些现场验收。操作与记录见[手机准备](habitat/q5-readiness.md)、[作者上手包](stranger-author-kit.md)和[现场记录表](q5-field-trials.md)。
@@ -150,7 +161,7 @@ S0 通过 `host.physics.register({ id, title, tier, create })` 登记工厂，�
 
 ## 技术进展
 
-这里按已交付能力和待验证目标分列。开发次序与社区课题见 [研发路线图与社区课题](BACKLOG.md)。
+这里按已交付能力和待验证目标分列。开发次序见[四周开发计划](development-plan.md)，历史里程碑与长期方向见[社区课题](BACKLOG.md)。
 
 | 方向 | 已有的能力和证据 | 接下来要验证的事 |
 | --- | --- | --- |
@@ -166,7 +177,7 @@ S0 通过 `host.physics.register({ id, title, tier, create })` 登记工厂，�
 | S9 原生出口 | 目前交付 Web 播放器 | 研究复用蓝图的原生构建与硬件光追 |
 | Q4E 世界交互 | [查询](habitat/world-query.md)、[局部规划](habitat/world-planner.md)、[技能](habitat/world-skills.md)和[双身份伴侣](habitat/companion-living.md) | 外部需求下的泛化与真实模型质量，现有结果集中在共建家 |
 | D1 角色 | [塑形、长短外套和本机造型](habitat/actor-customize.md) | 更多角色适配器和动作姿态，当前画面不能保证所有姿态无穿插 |
-| P1-A 能力计算 | [四段式存档与本地 Wasm](habitat/capability-compute.md) | 外部作者在冻结宿主后的新算法与独立验收 |
+| P1 能力计算 | [四段式存档、导入和本地 Wasm](habitat/capability-compute.md)、[开发服务](habitat/capability-dev.md) | 冻结宿主后由真实模型完成三道未预设的需求，接入获准的世界数据与动作 |
 | Q5 现场证据 | [发布会制作记录](habitat/launch-film.md)、[手机与作者试做准备](habitat/q5-readiness.md) | 实体 iOS、Android 与外部陌生作者接力 |
 
 [跨世界航标灯](habitat/asset-hub.md)用 `cup5_level` 读取第五杯水位。[活体工坊](habitat/physics-articulation.md)把同样的规则机制用到关节和槽位。
