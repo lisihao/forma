@@ -115,11 +115,25 @@ const run = spawnSync(process.execPath, ['--import', 'tsx', '--test-reporter=tap
   timeout: 15000,
   maxBuffer: 1024 * 1024,
 })
-if (run.error) throw Error(`selftest could not complete: ${run.error.message}`)
-assert.equal(run.status, 0, `selftest failed: ${run.stderr}\n${run.stdout}`)
+if (run.error) {
+  // A timed-out child can already have completed tests. Preserve its bounded
+  // output so CI identifies the last completed case instead of only ETIMEDOUT.
+  const tail = (text: string | null) => (text ? text.slice(-16384) : '(empty)')
+  throw Error(
+    `${manifest.id} selftest could not complete (signal: ${run.signal ?? 'none'}): ${run.error.message}\n` +
+      `selftest stdout (last 16384 characters):\n${tail(run.stdout)}\n` +
+      `selftest stderr (last 16384 characters):\n${tail(run.stderr)}`,
+    { cause: run.error },
+  )
+}
+assert.equal(
+  run.status,
+  0,
+  `${manifest.id} selftest failed (status: ${run.status}, signal: ${run.signal ?? 'none'}): ${run.stderr}\n${run.stdout}`,
+)
 assert.match(
   run.stdout,
   /^# pass [1-9]\d*\s*$/m,
-  'selftest must run at least one passing node:test case',
+  `${manifest.id} selftest must run at least one passing node:test case`,
 )
 process.stdout.write(JSON.stringify({ ok: true, id: manifest.id, extensions, selftest: true }) + '\n')
