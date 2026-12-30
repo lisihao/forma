@@ -1,0 +1,425 @@
+{
+  "browser": "159.0.8154.113",
+  "platform": "darwin-arm64",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "application": {
+    "base": "3ab3c80e99ff05d82158c08dd142b8951c4186aa",
+    "workingTreeDirty": true,
+    "checkedInAs": "2e6b703fdf3b8697bafd9871bacbeb06dabbfdc1",
+    "scope": "Build and UI run on 3ab3c80 with the two-file dialogue label correction, committed as 2e6b703.",
+    "runtimeSha256": "9ee8a2cccf27e4b11f22370849087c9c22f1d122022f62d0b9cf3e6ee6a850b3",
+    "started": "2026-12-30T09:17:53.034Z",
+    "finished": "2026-12-30T09:18:24.136Z",
+    "outcome": "passed",
+    "errors": [],
+    "observations": {
+      "desktop": {
+        "offline": false,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "touchEmulation": false,
+        "httpRequests": 138,
+        "externalRequests": 0,
+        "apiRequests": 0,
+        "devicePixelRatio": 1,
+        "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+        "quiet": {
+          "ms": 1104.1999998092651,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "offline": {
+        "offline": true,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "touchEmulation": false,
+        "httpRequests": 0,
+        "externalRequests": 0,
+        "apiRequests": 0,
+        "devicePixelRatio": 1,
+        "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+        "quiet": {
+          "ms": 1103,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "mobile": {
+        "offline": false,
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "touchEmulation": true,
+        "httpRequests": 93,
+        "externalRequests": 0,
+        "apiRequests": 0,
+        "devicePixelRatio": 2,
+        "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+        "quiet": {
+          "ms": 1104.1999998092651,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "programs": {
+        "offline": false,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "touchEmulation": false,
+        "httpRequests": 138,
+        "externalRequests": 0,
+        "apiRequests": 0,
+        "devicePixelRatio": 1,
+        "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+        "quiet": {
+          "ms": 1103.0999999046326,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "recipient": {
+        "offline": true,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "touchEmulation": false,
+        "httpRequests": 0,
+        "externalRequests": 0,
+        "apiRequests": 0,
+        "devicePixelRatio": 1,
+        "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+        "quiet": {
+          "ms": 1104.2999999523163,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      },
+      "receivedAgain": {
+        "offline": true,
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "touchEmulation": true,
+        "httpRequests": 0,
+        "externalRequests": 0,
+        "apiRequests": 0,
+        "devicePixelRatio": 2,
+        "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+        "quiet": {
+          "ms": 1103.5,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        }
+      }
+    },
+    "orbitShadowUpdates": 0,
+    "author": {
+      "west": "预览 · 西窗，坐席视野下限 80%\n叶片转角\n-65°\n格栅挡光\n90%\n坐席视野\n85%\n\n允许读取窗宽、格栅间距、圆角和朝向、模型原点、长凳位置与眼高和时刻。仅可改动西窗的叶片转角。",
+      "east": "预览 · 东窗，坐席视野下限 90%\n叶片转角\n-65°\n格栅挡光\n86%\n坐席视野\n90%\n\n允许读取窗宽、格栅间距、圆角和朝向、模型原点、长凳位置与眼高和时刻。仅可改动东窗的叶片转角。",
+      "recalculated": "预览 · 西窗，坐席视野下限 87%\n叶片转角\n-60°\n格栅挡光\n87%\n坐席视野\n88%\n\n允许读取窗宽、格栅间距、圆角和朝向、模型原点、长凳位置与眼高和时刻。仅可改动西窗的叶片转角。",
+      "receipt": {
+        "source": "human_supplied",
+        "attempts": {
+          "initial": 1,
+          "repairs": 0,
+          "maxRepairs": 0
+        },
+        "usage": {
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "unknownUsageCalls": 0
+        },
+        "timingsMs": {
+          "total": 44.39999985694885,
+          "model": 0,
+          "build": 1,
+          "verify": 43.39999985694885
+        },
+        "estimatedCostUsd": 0
+      },
+      "bytes": 511,
+      "sharedDigest": "04fd48bf90d3e79a342f36757f8ead67f774678289642de00ea3f4e603495863"
+    },
+    "first": {
+      "bytes": 15054551,
+      "sha256": "5a199dce0d78aaabaa987bddfa7f294dc32fa61d44de97059f7938118fc67ddf"
+    },
+    "remix": {
+      "bytes": 15054162,
+      "sha256": "c3d243c8e05fe6a529207eab80c4aeb58d9253ace822b4d62c06f880b2f5f60c"
+    },
+    "views": {
+      "desk": {
+        "calls": 100,
+        "triangles": 2043531,
+        "viewport": "1440 × 745",
+        "dpr": 1
+      },
+      "night": {
+        "calls": 100,
+        "triangles": 2043531,
+        "viewport": "1440 × 745",
+        "dpr": 1
+      },
+      "corner": {
+        "calls": 95,
+        "triangles": 2302596,
+        "viewport": "1440 × 745",
+        "dpr": 1
+      },
+      "proposal": {
+        "calls": 99,
+        "triangles": 2188911,
+        "viewport": "1022 × 841",
+        "dpr": 1
+      },
+      "library": {
+        "calls": 93,
+        "triangles": 2186021,
+        "viewport": "1022 × 841",
+        "dpr": 1
+      },
+      "mobile-program": {
+        "calls": 107,
+        "triangles": 1584263,
+        "viewport": "390 × 242",
+        "dpr": 2
+      }
+    }
+  },
+  "controlledComparison": {
+    "source": "3ab3c80e99ff05d82158c08dd142b8951c4186aa",
+    "workingTreeDirty": false,
+    "worldSha256": "9dc1473eda8ee01b34f9ca6562a6dda27fefaf901daebc00be34df81f98a693d",
+    "scope": "Controlled desk and two facades only. The coastal valley GLSL sky and the full application are not included.",
+    "started": "2026-12-30T09:17:07.399Z",
+    "finished": "2026-12-30T09:17:15.023Z",
+    "outcome": "passed",
+    "errors": [],
+    "observations": {
+      "webgl2": {
+        "renderInfo": {
+          "drawCalls": 94,
+          "triangles": 39080,
+          "points": 0,
+          "lines": 0
+        },
+        "backend": {
+          "requested": "webgl2",
+          "actual": "WebGL2",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "timerQueryAvailable": true,
+          "error": 0
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "dpr": 1,
+          "pixels": [
+            1280,
+            800
+          ]
+        },
+        "camera": {
+          "position": [
+            3.54,
+            1.9300000000000002,
+            5.0600000000000005
+          ],
+          "target": [
+            3.2,
+            1.0699999999999998,
+            2.62
+          ],
+          "fov": 36
+        },
+        "customShaderHookCalls": 4,
+        "cpuSubmissionMs": {
+          "samples": 30,
+          "p50": 1.5,
+          "p95": 1.9000000953674316
+        },
+        "gpuTimeMs": {
+          "samples": 12,
+          "method": "EXT_disjoint_timer_query_webgl2",
+          "p50": 0.973416,
+          "p95": 1.690875,
+          "note": "GPU timestamps. Renderer pass composition differs by backend."
+        },
+        "idle": {
+          "raf": 0,
+          "callbacks": 0,
+          "glDraws": 0,
+          "gpuSubmits": 0,
+          "frames": 0,
+          "pending": 0,
+          "windowMs": 1100
+        }
+      },
+      "webgpu": {
+        "renderInfo": {
+          "drawCalls": 95,
+          "triangles": 39081,
+          "points": 0,
+          "lines": 0
+        },
+        "backend": {
+          "requested": "webgpu",
+          "actual": "WebGPU",
+          "adapter": {
+            "vendor": "apple",
+            "architecture": "metal-3",
+            "description": "",
+            "device": ""
+          },
+          "deviceFeatures": [
+            "bgra8unorm-storage",
+            "clip-distances",
+            "core-features-and-limits",
+            "depth-clip-control",
+            "depth32float-stencil8",
+            "dual-source-blending",
+            "float32-blendable",
+            "float32-filterable",
+            "indirect-first-instance",
+            "rg11b10ufloat-renderable",
+            "shader-f16",
+            "subgroups",
+            "texture-compression-astc",
+            "texture-compression-astc-sliced-3d",
+            "texture-compression-bc",
+            "texture-compression-bc-sliced-3d",
+            "texture-compression-etc2",
+            "texture-formats-tier1",
+            "texture-formats-tier2",
+            "timestamp-query"
+          ],
+          "timestampQueryEnabled": true
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 800,
+          "dpr": 1,
+          "pixels": [
+            1280,
+            800
+          ]
+        },
+        "camera": {
+          "position": [
+            3.54,
+            1.9300000000000002,
+            5.0600000000000005
+          ],
+          "target": [
+            3.2,
+            1.0699999999999998,
+            2.62
+          ],
+          "fov": 36
+        },
+        "customShaderHookCalls": 0,
+        "cpuSubmissionMs": {
+          "samples": 30,
+          "p50": 1.9000000953674316,
+          "p95": 2.700000047683716
+        },
+        "gpuTimeMs": {
+          "samples": 12,
+          "method": "WebGPU timestamp-query via Three",
+          "p50": 2.845289,
+          "p95": 3.242035,
+          "note": "GPU timestamps. Renderer pass composition differs by backend."
+        },
+        "idle": {
+          "raf": 66,
+          "callbacks": 66,
+          "glDraws": 0,
+          "gpuSubmits": 0,
+          "frames": 0,
+          "pending": 0,
+          "windowMs": 1100
+        },
+        "publicStop": {
+          "callback": null,
+          "idle": {
+            "raf": 66,
+            "callbacks": 66,
+            "glDraws": 0,
+            "gpuSubmits": 0,
+            "frames": 0,
+            "pending": 0,
+            "windowMs": 1100
+          }
+        }
+      }
+    },
+    "imageDifference": {
+      "pixels": [
+        1280,
+        800
+      ],
+      "regions": {
+        "full": {
+          "rect": [
+            0,
+            0,
+            1280,
+            800
+          ],
+          "meanAbsoluteErrorRgb": [
+            12.6056044921875,
+            14.5378271484375,
+            13.3065400390625
+          ],
+          "meanAbsoluteError": 13.483323893229167,
+          "lumaOver3Fraction": 0.466880859375
+        },
+        "facade": {
+          "rect": [
+            245,
+            220,
+            1015,
+            625
+          ],
+          "meanAbsoluteErrorRgb": [
+            7.182841109507776,
+            8.706759660092994,
+            8.330008016674684
+          ],
+          "meanAbsoluteError": 8.073202928758484,
+          "lumaOver3Fraction": 0.3132082732082732
+        }
+      },
+      "webglStddevRgb": [
+        76.3272735821882,
+        93.00264026837544,
+        96.23519103320571
+      ],
+      "webgpuStddevRgb": [
+        64.35678447622377,
+        79.088867358279,
+        83.32432188577626
+      ],
+      "note": "The x4 difference image amplifies differences fourfold. Fixed facade crop is in screen pixels. This is an image comparison, not a perceptual quality score."
+    }
+  }
+}
