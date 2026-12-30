@@ -85,16 +85,32 @@ function noun(text: string, surfaces: Mention[]) {
 }
 
 const physicalCheck =
-  /(?:查|看)(?:一下|看)?(?:.{0,8})(?:状态|位置|在哪|信息|样子|外观|开着|关着|亮着|熄着|满|空)|(?:在哪|有什么|能做什么|能干什么|状态|位置)/u
+  /(?:状态|位置|在哪|哪儿|信息|样子|外观|开着|合着|关着|亮着|熄着|空杯|装满|满着|放着|摆着|有什么|能做什么|能干什么)/u
 const processingVerb = /(?:算一下|算出|计算|统计|汇总|分析|估算|规划|排程|对比)/u
-const instrumentTask =
-  /(?:用|拿|借助|通过|让|请).{0,10}(?:这|那|桌|书|本|杯|灯|椅|台|件|只|它).{0,14}(?:查|算|计算|统计|分析|汇总|总结|记录|规划|估算|对比|排查|排程|处理|帮)/u
+const instrumentalPrefix = /(?:用|拿|借助|通过|靠|让|使用)[^，。,!?？]{0,12}$/u
+const toolPredicate =
+  /^\s*(?:帮我|帮|给我|去|来|把)?\s*(?:查|看|找|算|计算|统计|分析|汇总|总结|记录|规划|估算|对比|排查|排程|处理|筛|筛选|列|列出|核对|检查|告诉|判断)/u
+const standaloneInstrument =
+  /(?:用|拿|借助|通过|靠|让|使用)[^，。,!?？]{1,12}(?:帮我|帮|给我|去|来|把)?(?:查|看|找|算|计算|统计|分析|汇总|总结|记录|规划|估算|对比|排查|排程|处理|筛|筛选|列|列出|核对|检查|告诉|判断)/u
+const englishInstrument =
+  /\b(?:use|using|with)\b.{1,32}\b(?:to\s+)?(?:check|look|find|list|show|calculate|compute|count|analyze|compare|summarize|filter|track|plan)\b/u
 
 /** Distinguish structural tool/processing requests (which enter capability dev when missing)
- *  from pure physical inspections such as "看看桌上的杯子" or "查看书本". */
-export function isTaskIntent(text: string): boolean {
+ *  from pure physical inspections such as "看看桌上的杯子", "查看书本", or "看看这本书开着吗". */
+export function isTaskIntent(
+  text: string,
+  objects?: readonly { word: string; at: number }[],
+): boolean {
   if (physicalCheck.test(text) && !processingVerb.test(text)) return false
-  return processingVerb.test(text) || instrumentTask.test(text)
+  if (processingVerb.test(text) || englishInstrument.test(text)) return true
+  if (objects?.length) {
+    return objects.some(
+      (hit) =>
+        instrumentalPrefix.test(text.slice(0, hit.at)) &&
+        toolPredicate.test(text.slice(hit.at + hit.word.length)),
+    )
+  }
+  return standaloneInstrument.test(text)
 }
 
 export type Focus = {
@@ -272,7 +288,7 @@ export function analyze(request: string, registry: AffordanceRegistry): Focus[] 
         }
       }
     }
-    const taskIntent = isTaskIntent(text)
+    const taskIntent = isTaskIntent(text, objects)
     const query =
       verbs.includes('inspect') ||
       !!qualifier ||

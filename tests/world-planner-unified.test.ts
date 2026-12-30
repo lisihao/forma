@@ -29,6 +29,10 @@ test('uninstalled everyday tool and calculation requests return missing_capabili
   const { plan } = await openRoom()
   const cases = [
     { text: '用这本书查一下每天最高值', target: 'desk_book' },
+    { text: '用这本书查一下哪几笔订单亏了钱', target: 'desk_book' },
+    { text: '用这本书看一下哪几笔订单亏了钱', target: 'desk_book' },
+    { text: '用这本书看看哪几笔订单亏了钱', target: 'desk_book' },
+    { text: 'use this book to check which entries are negative', target: 'desk_book' },
     { text: '让桌上的书帮我算一下总开销', target: 'desk_book' },
     { text: '用这只杯子统计一下今日喝水次数', target: 'desk_cup' },
   ]
@@ -42,7 +46,14 @@ test('uninstalled everyday tool and calculation requests return missing_capabili
 
 test('pure physical inspections continue routing to query without entering dev', async () => {
   const { plan } = await openRoom()
-  const inspections = ['看看桌上的杯子', '查看书本', '查一下杯子的状态', '书在哪']
+  const inspections = [
+    '看看桌上的杯子',
+    '看一下桌上的杯子',
+    '看看这本书开着吗',
+    '查看书本',
+    '查一下杯子的状态',
+    '书在哪',
+  ]
   for (const text of inspections) {
     assert.equal(isTaskIntent(text), false, `expected pure inspection for: ${text}`)
     const result = await plan(text)
@@ -86,7 +97,7 @@ test('moved object is queried in place and installed capability is reused direct
     ...baseTask,
     definition: {
       ...baseTask.definition,
-      verbs: ['查上限', '算开销', 'total'],
+      verbs: ['查上限', '看上限', '算开销', 'total'],
     },
   }
   const service = createCapabilityDevService({
@@ -101,7 +112,7 @@ test('moved object is queried in place and installed capability is reused direct
 
   // Same phrasing now discovers and previews the installed capability in place.
   const beforeCount = roomRegistry(readHabitat(session.current)).snapshot().entities.length
-  for (const text of ['用这本书查上限', '让桌上的书算开销']) {
+  for (const text of ['用这本书查上限', '用这本书看上限', '让桌上的书算开销']) {
     const reuse = await plan(text)
     assert.equal(reuse.status, 'ok', `expected reuse for: ${text}`)
     assert.deepEqual(
