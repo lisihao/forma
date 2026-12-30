@@ -2,6 +2,14 @@
 
 P1-D connects the P1-A runtime (`plugins/compute-wasm-local/`), P1-B package discovery (`src/world-capabilities/`), and P1-C background dev service (`tools/capability-dev/`) directly inside `#co-built-home`「房间指令」.
 
+## Close-Out Status (Independent Audit Ruling)
+
+- **Accepted scope**: Independent frozen audit (`9ca7789a` on `2d37c86`) **accepted** the host capability install, verification, preview/adopt/undo, natural-language reuse, and offline runtime pipeline (`宿主准予按「能力安装与运行链路已验收」收口`).
+- **Not passed**: On-device Apple `FoundationModels` end-to-end live programming **did not pass** (`Apple 端到端现场开发未通过`). **P1-D must not be claimed as "in-room real-model live programming solved" (`P1-D 不得称产品内真模型现场编程已通`).**
+- **Stop & compliance**: All further Apple syntax/format retries are halted immediately. Zero weight downloads, zero paid/external API or Codex CLI calls (the auditor's one-time control quota is exhausted), no special branch or fixture for the unsealed blind problem, and no unapproved merge to `main`, Pages deploy, or new dispatches.
+- **Branch state note**: Commit `e776437` (`#cap-dev-revert-draft`, duplicate-input conflict check, and 3-stage `forma-expr/1`) was committed and pushed just before the `2d37c86` ruling arrived; code and prompt iteration stopped immediately afterward.
+- **Recommended next phase (pending explicit authorization only)**: support user-opt-in strong-model coding with explicit provenance, keep Apple `FoundationModels` for editable draft briefs, and run installed capabilities locally offline.
+
 ## User Workflow
 
 1. Open `#co-built-home` and click **「房间指令」** (`#intent-open`).
@@ -54,7 +62,7 @@ P1-D connects the P1-A runtime (`plugins/compute-wasm-local/`), P1-B package dis
 | `e163970` | `forma-calc/1` (free-form) | `0/2` tasks (`1/1` blind audit failed) | Repeated `let n = ...` reserved-word error (`2,778/389` & `2,964/555` tok) |
 | `9ca7789a` diagnostic | P1-C `sourceGrammar` | Failed | `619/121 tok`, `7.3 s`, invalid JSON copying `"left":expr` |
 | Intermediate probe | `forma-ir/1` (32-op 5-field array) | `0/3` tasks (removed) | Greedy `r0 = r0` repetition loops truncated at 2,000 output tokens (`14–41 s`) |
-| `2d37c86` | `forma-fold/1` (14 flat fields) | `0/4` tasks | Eliminated truncation (`~3.3 s / 121–159 tok`, 4/4 valid JSON), but emitted literal `in[k]` and `nextA=a` |
+| `2d37c86` | `forma-fold/1` (14 flat fields) | `0/4` tasks (`1/1` blind audit failed) | Eliminated truncation (`~3.3 s / 121–159 tok`, 4/4 valid JSON), but emitted literal `in[k]` and `nextA=a`; independent blind audit failed (`4,142/483 tok`, `11.525 s`, returned `73` vs `187` on all 3 attempts, all rejected with room unmutated) |
 | Single-shot | `forma-expr/1` (11 fields, 1 call) | `0/5` tasks | Parroted loop defaults (`mode="loop"`, `valid="1"`, `start="0"`); `PackTotal` note understood formula |
 | First 3-stage | `forma-expr/1` (multi-guard Stage 3) | `0/5` tasks (all **5/5 core algorithms right** in raw probe) | Only failed due to `start="0"`, copied sample `minLen`, and lazy Stage-3 `"1"` guards |
 
@@ -82,9 +90,10 @@ P1-D connects the P1-A runtime (`plugins/compute-wasm-local/`), P1-B package dis
   - Mobile `390×844` touch emulation: `overflow: false`, `16/16` controls `>= 44 px`
   - All 4 `--apple` screenshots visually inspected: crisp single header, real Apple provenance shown, sharp framed `desk_book`, clean mobile layout.
 
-### 3. External Control Note (Executed Separately by Auditor `9ca7789a`, Not Apple)
+### 3. Independent Frozen Audits (`9ca7789a`, `2d37c86`)
 
-Under separate one-time approval exclusively held by `9ca7789a`, a single Codex CLI run on `e163970`'s held-out blind problem compiled a `318 B` Wasm passing `2/2` public + `8/8` unseen inputs via `human_supplied`. That result is **not** native Apple execution and is **not** counted toward Apple's pass rate. No external/paid CLI or API was invoked in this branch.
+- **Apple blind audit** (`/Users/sihaoli/.codex/visualizations/2026/12/30/forma-room-apple-2d37c86/audit.json`): brief draft (`858 in / 215 out`, `6.65 s`, `$0`) misread 4 sides as 3 and miscalculated `[10, 20, 0] -> 147`. After human correction to the sealed spec, 3 attempts (`4,142 in / 483 out`, `11.525 s`, `$0`) all produced `73` instead of `187` on `[10, 20, 3]` (double-accumulating all inputs); all were rejected and the room remained unmutated (`entries: []`).
+- **Host `human_supplied` rescore** (`/Users/sihaoli/.codex/visualizations/2026/12/30/forma-room-rescore-2d37c86/audit.json`): reused the archived `e163970` Codex first draft verbatim with zero new CLI or external requests on the frozen `2d37c86` host → compiled `318 B` zero-import Wasm (`sha256: c05ed9669dd60c478f1972b560f7a42f3f7e0ea7d6b0681fb6977ef218db7afc`, matching `e163970`), `2/2` public + `8/8` unseen held-out cases passed, preview/adopt/undo/redo passed, NL re-invocation `187`, offline `file://` `book-open` `387`, offline `0 HTTP`, exported HTML `14,989,099 B`, `containsLocal: false`, `errors: []`. This run is `human_supplied` (from the auditor's exhausted one-time control), **not** native Apple execution, and is not counted toward Apple's pass rate. No external or paid CLI/API was invoked in this branch.
 
 ## Running Locally
 
@@ -97,7 +106,7 @@ npm run native && npm run dev
 
 ## Honest Limits
 
-- On-device `Apple FoundationModels` (~3B, `$0`) now achieves genuine end-to-end execution with unseen held-out generalization on simple fixed-argument arithmetic (`PackTotal`, 3/4 runs passed), but still shows minor nondeterminism and struggles with multi-guard / looped tasks (`0/4` on `DirectQuota`, `ThresholdCount`, `TrainingFit`, `BoundedSum` within 2 repairs — note `all(...)`, `acc` in header guards, and `.` slips on `Line 9`).
+- On-device `Apple FoundationModels` (~3B, `$0`) did **not** pass independent blind end-to-end live programming (`2d37c86` audit: `3/3` failed returning `73` vs `187`). P1-D closes strictly on the accepted host capability install and offline runtime pipeline, not on product-in-room real-model live programming. On `e776437` (pushed prior to the close-out ruling), it passed one simple fixed-argument arithmetic task (`PackTotal`, `3/4` runs) with minor nondeterminism, but failed multi-guard / looped tasks (`0/4` on `DirectQuota`, `ThresholdCount`, `TrainingFit`, `BoundedSum` within 2 repairs — note `all(...)`, `acc` in header guards, and `.` slips on `Line 9`).
 - Mobile check uses Chrome `390×844` touch emulation (not physical iOS/Android hardware).
 - `forma-expr/1` and `forma-calc/1` cover bounded integer-vector calculations with summary output only; 3D mesh mutations and external network access remain out of scope.
 - Local Ollama is not installed and no local open-weight coding LLMs are cached on this MacBook; no downloads or external/paid calls were made.
