@@ -77,6 +77,51 @@ const contracts = {
     inspector: callable.optional(),
     editor: callable.optional(),
     describe: callable.optional(),
+    programs: z
+      .array(
+        z.strictObject({
+          recipe: z.strictObject({
+            source: z.string().min(1).max(49152),
+            cases: z
+              .array(
+                z.strictObject({
+                  input: z.array(z.int32()).min(1).max(256),
+                  expected: z.union([z.int32(), z.literal('infeasible'), z.literal('invalid_input')]),
+                }),
+              )
+              .min(2)
+              .max(32),
+          }),
+          id: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+          title: label,
+          verbs: z.array(label).min(1).max(12),
+          example: label,
+          part: extensionId,
+          parameter: label,
+          action: extensionId,
+          stateKey: label,
+          reads: z
+            .array(
+              z.strictObject({
+                part: extensionId.optional(),
+                fields: z.array(label).min(1).max(25),
+                label,
+              }),
+            )
+            .min(1)
+            .max(8),
+          signal: z.strictObject({ target: extensionId, field: label }),
+          objective: label,
+          constraint: z.strictObject({
+            label,
+            aliases: z.array(label).min(1).max(12),
+            minimum: z.int().min(0).max(100),
+          }),
+          measure: callable,
+        }),
+      )
+      .max(8)
+      .optional(),
     parameters: z
       .array(
         z.intersection(

@@ -3,6 +3,7 @@ import { sourcePath, wasmPath } from '../material-matsynth/kernel'
 import manifest from './plugin.json'
 import { facadeSchema, describeFacade, slatCount } from './model'
 import { mountFacade } from './render'
+import { screenControl } from './observations'
 export default {
   ...manifest,
   apiVersion: 1,
@@ -13,9 +14,20 @@ export default {
       schema: facadeSchema,
       resources: [wasmPath, sourcePath],
       describe: describeFacade,
+      programs: [screenControl],
       parameters: [
         { key: 'width', label: '窗洞净宽', kind: 'range', min: 1200, max: 2900, step: 50, unit: 'mm' },
         { key: 'radius', label: '圆角半径', kind: 'range', min: 0, max: 350, step: 10, unit: 'mm' },
+        { key: 'tilt', label: '叶片转角', kind: 'range', min: -70, max: 70, step: 5, unit: '°' },
+        {
+          key: 'benchX',
+          label: '长凳横向位置',
+          kind: 'range',
+          min: -1.25,
+          max: -0.2,
+          step: 0.01,
+          unit: 'm',
+        },
         {
           key: 'pitch',
           label: '格栅最大间距',

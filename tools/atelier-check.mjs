@@ -153,15 +153,153 @@ async function expectStatus(page, status) {
   assert.equal(await page.locator('#atelier-read').getAttribute('data-status'), status)
 }
 
-async function download(page) {
+async function download(page, name = 'Atelier') {
   await page.click('#export')
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#share-download')])
-  const path = join(output, 'Atelier.html')
+  const path = join(output, name + '.html')
   await file.saveAs(path)
   const bytes = await readFile(path)
   assert.equal(bytes.includes('private-width-canary'), false, 'private table leaked')
-  report.offlineFile = { bytes: bytes.length, sha256: digest(bytes) }
+  report[name === 'Atelier' ? 'offlineFile' : name] = { bytes: bytes.length, sha256: digest(bytes) }
   return pathToFileURL(path).href + '?diagnostics'
+}
+
+async function programs() {
+  const app = site.url + 'habitat.html?diagnostics#seaside-atelier'
+  const p = await open('programs', app)
+  const ask = async (page, request) => {
+    if (request) await page.fill('#intent-prompt', request)
+    await page.click('#intent-plan')
+    await page.waitForFunction(
+      () => document.querySelector('#intent-panel').dataset.phase !== 'planning',
+    )
+    const text = await page.innerText('#intent-result')
+    assert.ok(await page.isVisible('#intent-accept'), text)
+    return text
+  }
+  const saved = async (page) => page.evaluate(() => window.__habitat.spec.automation)
+  const clock = async (page, value) => page.fill('#intent-time', value)
+  await p.click('#intent-open')
+  assert.equal(await p.inputValue('#intent-time'), '09:25')
+  await clock(p, '16:00')
+  const base = await state(p)
+  const sentence = '以后太阳从西边照进来，就自动调整这扇窗的格栅角度。不要挡住我坐在长凳上看海的视线。'
+  const west = await ask(p, sentence)
+  const preview = await capture(p, 'proposal')
+  assert.equal(preview.widgetsRendered.west.tilt, -65)
+  assert.equal(preview.revision, base.revision)
+  await p.click('#intent-cancel')
+  assert.equal((await state(p)).widgetsRendered.west.tilt, 0)
+  assert.equal(await saved(p), undefined)
+  await p.fill('#intent-prompt', '西窗遮阳，保留至少 90% 的视野')
+  await p.click('#intent-plan')
+  await p.getByText(/没有符合下限的方案/).waitFor()
+  assert.equal((await state(p)).revision, base.revision)
+  await ask(p, '西窗遮阳，保留至少 80% 的视野')
+  await p.click('#intent-accept')
+  assert.equal((await state(p)).revision, base.revision + 1)
+  const first = await saved(p)
+  assert.equal(first.skills.items.length, 1)
+  await p.click('#intent-undo')
+  assert.equal(await saved(p), undefined)
+  await p.click('#intent-redo')
+  assert.deepEqual(await saved(p), first)
+  assert.equal(await p.getAttribute('#intent-panel', 'data-authorized'), 'false')
+  await ask(p)
+  await p.click('#intent-accept')
+  await clock(p, '09:25')
+  await p.waitForFunction(() => window.__habitat.stage.widgets.west.tilt === 0)
+  await clock(p, '16:00')
+  await p.waitForFunction(() => window.__habitat.stage.widgets.west.tilt === -65)
+  await p.selectOption('#intent-object', '1')
+  const east = await ask(p, '调节东窗的格栅角度，保留至少 90% 的视野')
+  assert.match(await p.innerText('.intent-meter'), /复用/)
+  await capture(p, 'reused')
+  await p.click('#intent-accept')
+  const dual = await saved(p)
+  const [a, b] = dual.capabilities.items
+  assert.equal(a.definition.digest, b.definition.digest)
+  assert.notEqual(a.binding.id, b.binding.id)
+  await p.click('#skills-open')
+  const row = p.locator('[data-skill-id="' + a.binding.id + '"]')
+  await row.locator('[data-skill-action="toggle"]').click()
+  assert.equal((await saved(p)).skills.items.find((s) => s.id === a.binding.id).enabled, false)
+  await row.locator('[data-skill-action="toggle"]').click()
+  await row.locator('summary').click()
+  await capture(p, 'library')
+  await row.locator('[data-skill-action="delete"]').click()
+  assert.equal((await saved(p)).capabilities.items.length, 1)
+  await p.click('#intent-undo')
+  assert.deepEqual(await saved(p), dual)
+  await p.click('#skills-back')
+  await p.selectOption('#intent-object', '0')
+  await ask(p)
+  await p.click('#intent-accept')
+  await p.click('#intent-close')
+  await p.click('#atelier-open')
+  await p.locator('#atelier-benchX').press('End')
+  const moved = await state(p)
+  await p.click('#atelier-close')
+  await p.click('#intent-open')
+  assert.equal(await p.getAttribute('#intent-panel', 'data-authorized'), 'false')
+  assert.match(await p.innerText('#intent-result'), /依赖已改变/)
+  await p.click('#intent-undo')
+  assert.equal((await state(p)).revision, moved.revision + 1)
+  await p.click('#intent-close')
+  report.pages.programs.quiet = await measureQuiet(p)
+  const file = await download(p, 'Component-Actions')
+  await p.close()
+  const offline = await open('recipient', file)
+  const restored = await saved(offline)
+  assert.equal(restored.capabilities.items.length, 2)
+  await offline.click('#intent-open')
+  assert.equal(await offline.inputValue('#intent-time'), '09:25')
+  assert.equal(await offline.getAttribute('#intent-panel', 'data-authorized'), 'false')
+  const start = await state(offline)
+  await clock(offline, '17:00')
+  assert.equal((await state(offline)).revision, start.revision)
+  const recalculated = await ask(offline, '调整格栅，保留 87% 视野')
+  await offline.click('#intent-accept')
+  await offline.click('#intent-revoke')
+  const revoked = await state(offline)
+  await clock(offline, '09:25')
+  assert.equal((await state(offline)).revision, revoked.revision)
+  await offline.click('#intent-undo')
+  await offline.click('#intent-redo')
+  await offline.click('#intent-close')
+  report.pages.recipient.quiet = await measureQuiet(offline)
+  const remix = await download(offline, 'Component-Remix')
+  await offline.close()
+  const phone = await open('receivedAgain', remix, true)
+  assert.equal(
+    (await saved(phone)).skills.items.find((s) => s.id === a.binding.id).steps[0].params.minimum,
+    87,
+  )
+  await phone.tap('#intent-open')
+  assert.equal(await phone.getAttribute('#intent-panel', 'data-authorized'), 'false')
+  await clock(phone, '16:00')
+  await ask(phone)
+  await capture(phone, 'mobile-program')
+  assert.ok(
+    await phone.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.querySelector('#intent-panel').scrollWidth <=
+          document.querySelector('#intent-panel').clientWidth + 1,
+    ),
+  )
+  await phone.tap('#intent-accept')
+  report.pages.receivedAgain.quiet = await measureQuiet(phone)
+  await phone.close()
+  report.programs = {
+    west,
+    east,
+    recalculated,
+    receipt: a.verification.provenance,
+    bytes: a.verification.measuredLimits.wasmBytes,
+    sharedDigest: a.definition.digest,
+  }
+  assert.deepEqual(report.errors, [])
 }
 
 async function main() {
@@ -341,7 +479,8 @@ try {
     args: ['--mute-audio', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
   })
   report.chrome = browser.version()
-  await main()
+  if (!process.argv.includes('--programs')) await main()
+  await programs()
   report.outcome = 'passed'
   console.log('Verified coastal atelier', output)
 } catch (error) {

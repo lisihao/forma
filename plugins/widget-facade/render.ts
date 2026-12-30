@@ -5,11 +5,21 @@ import type { WidgetContext, WidgetInstance } from '../../src/plugins/types'
 import { openingGeometry } from '../../src/spatial/sdf-opening'
 import { architecturalFinish, type ArchitecturalKey } from '../material-matsynth/architectural'
 import { MODEL_SCALE, slatCount, wallSpec, type FacadeConfig } from './model'
+import { bladeLayout } from './shade'
 
 const partNames = ['wall', 'frame', 'glass', 'screen', 'terrace', 'bench', 'pool'] as const
 type Part = (typeof partNames)[number]
-type Finish = ArchitecturalKey | 'screen' | 'leaves' | 'soil'
-type Surface = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+type Finish =
+  | ArchitecturalKey
+  | 'screen'
+  | 'leaves'
+  | 'leavesLight'
+  | 'soil'
+  | 'fabric'
+  | 'shadow'
+  | 'bounce'
+  | 'strip'
+type Surface = THREE.Mesh<THREE.BufferGeometry, THREE.Material>
 
 /** World-space texture coordinates in metres, kept consistent on all six faces. */
 function metreUV(geometry: THREE.BufferGeometry) {
@@ -76,11 +86,66 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
   ) as Record<Part, { fixed: THREE.Group; variable: THREE.Group }>
 
   const placeholder = new THREE.MeshStandardMaterial({ color: 0xeeeeea })
-  const leaves = new THREE.MeshStandardMaterial({ color: 0x344d39, roughness: 0.93 })
+  const leaves = new THREE.MeshStandardMaterial({
+    color: 0x344b37,
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  })
+  const leavesLight = new THREE.MeshStandardMaterial({
+    color: 0x72825b,
+    roughness: 0.92,
+    side: THREE.DoubleSide,
+  })
   const soil = new THREE.MeshStandardMaterial({ color: 0x44382b, roughness: 1 })
+  const fabric = new THREE.MeshStandardMaterial({ color: 0xd8c9b1, roughness: 0.98 })
+  const strip = new THREE.MeshStandardMaterial({
+    color: 0xffe6b5,
+    emissive: 0xffb762,
+    emissiveIntensity: 2,
+    roughness: 0.7,
+  })
+  // A small radial alpha texture provides static contact and reflected-light
+  // cues without extra shadow lights or continuous rendering.
+  const pixels = new Uint8Array(32 * 32 * 4)
+  for (let y = 0; y < 32; y++)
+    for (let x = 0; x < 32; x++) {
+      const t = Math.max(0, 1 - Math.hypot((x - 15.5) / 15.5, (y - 15.5) / 15.5))
+      const i = (y * 32 + x) * 4
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = 255
+      pixels[i + 3] = Math.round(255 * t * t * (3 - 2 * t))
+    }
+  const softMap = new THREE.DataTexture(pixels, 32, 32, THREE.RGBAFormat)
+  softMap.colorSpace = THREE.SRGBColorSpace
+  softMap.needsUpdate = true
+  const shadow = new THREE.MeshBasicMaterial({
+    color: 0x261d16,
+    map: softMap,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  })
+  const bounce = new THREE.MeshBasicMaterial({
+    color: 0xffc77c,
+    map: softMap,
+    transparent: true,
+    opacity: 0.31,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  })
   const highlight = new THREE.LineBasicMaterial({ color: 0xeab76b, depthTest: true })
   let leases: ReturnType<typeof architecturalFinish>[] = []
-  let materials: Partial<Record<Finish, THREE.MeshStandardMaterial>> = { leaves, soil }
+  let materials: Partial<Record<Finish, THREE.Material>> = {
+    leaves,
+    leavesLight,
+    soil,
+    fabric,
+    shadow,
+    bounce,
+    strip,
+  }
   let current: FacadeConfig | undefined
   let selected: string | undefined
   let disposed = false
@@ -125,6 +190,29 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
     return mesh
   }
 
+  function softStamp(
+    parent: THREE.Group,
+    part: Part,
+    finish: 'shadow' | 'bounce',
+    width: number,
+    height: number,
+    x: number,
+    y: number,
+    z: number,
+    horizontal: boolean,
+  ) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), materials[finish]!)
+    mesh.position.set(x, y, z)
+    if (horizontal) mesh.rotation.x = -Math.PI / 2
+    mesh.userData.facadePart = part
+    mesh.userData.facadeFinish = finish
+    mesh.castShadow = false
+    mesh.receiveShadow = false
+    mesh.renderOrder = 2
+    parent.add(mesh)
+    return mesh
+  }
+
   function clear(parent: THREE.Group) {
     const geometries = new Set<THREE.BufferGeometry>()
     parent.traverse((node) => {
@@ -164,6 +252,7 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
       mesh.userData.facadeFinish = finish
       mesh.castShadow = batch.mesh.castShadow
       mesh.receiveShadow = batch.mesh.receiveShadow
+      mesh.renderOrder = batch.mesh.renderOrder
       parent.add(mesh)
     }
   }
@@ -206,7 +295,12 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
     leases = next.map(([, lease]) => lease)
     materials = {
       leaves,
+      leavesLight,
       soil,
+      fabric,
+      shadow,
+      bounce,
+      strip,
       ...Object.fromEntries(next.map(([key, lease]) => [key, lease.material])),
     }
     materials.screen = materials[config.finish]
@@ -230,40 +324,104 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
     // A projecting roof with a slim fascia and a dark undershadow.
     box(contents.wall.fixed, 'wall', 'metal', 3.73, 0.035, 0.91, 0, 3.14, 0.18, 0.004)
     box(contents.wall.fixed, 'wall', 'plaster', 3.76, 0.12, 0.95, 0, 3.215, 0.18, 0.01)
+    box(contents.wall.fixed, 'wall', 'oak', 3.62, 0.022, 0.7, 0, 3.111, 0.18, 0.002)
+    const stripLight = box(
+      contents.wall.fixed,
+      'wall',
+      'strip',
+      2.98,
+      0.009,
+      0.035,
+      0,
+      3.095,
+      0.165,
+      0.002,
+    )
+    stripLight.castShadow = false
+    softStamp(contents.wall.fixed, 'wall', 'bounce', 3.3, 0.26, 0, 3.018, 0.117, false)
+    softStamp(contents.wall.fixed, 'wall', 'shadow', 3.45, 0.23, 0, 0.176, 0.18, true)
     // A second use of the oak recipe, separate from the shutters and frame.
     const bench = contents.bench.fixed
-    box(bench, 'bench', 'oak', 0.88, 0.12, 0.37, -1.03, 0.58, 1.09, 0.02)
-    box(bench, 'bench', 'oak', 0.88, 0.35, 0.065, -1.03, 0.81, 0.94, 0.012)
+    box(bench, 'bench', 'oak', 0.88, 0.065, 0.39, -1.03, 0.52, 1.09, 0.01)
+    box(bench, 'bench', 'oak', 0.88, 0.39, 0.045, -1.03, 0.75, 0.91, 0.008)
+    // Individually tailored cushions and timber arms give the small seat a
+    // readable silhouette without relying on a separate image or GLB.
+    for (const x of [-1.29, -1.03, -0.77]) {
+      box(bench, 'bench', 'fabric', 0.245, 0.105, 0.31, x, 0.6, 1.09, 0.025)
+      box(bench, 'bench', 'fabric', 0.245, 0.29, 0.085, x, 0.8, 0.965, 0.025)
+    }
+    for (const x of [-1.445, -0.615]) {
+      box(bench, 'bench', 'oak', 0.035, 0.16, 0.39, x, 0.605, 1.09, 0.006)
+      box(bench, 'bench', 'oak', 0.055, 0.035, 0.39, x, 0.705, 1.09, 0.006)
+    }
     for (const x of [-1.36, -0.7]) {
-      box(bench, 'bench', 'metal', 0.035, 0.37, 0.035, x, 0.335, 0.96)
-      box(bench, 'bench', 'metal', 0.035, 0.37, 0.035, x, 0.335, 1.22)
+      for (const z of [0.96, 1.22]) {
+        box(bench, 'bench', 'metal', 0.035, 0.35, 0.035, x, 0.345, z)
+        softStamp(bench, 'bench', 'shadow', 0.22, 0.22, x, 0.174, z, true)
+      }
     }
     const pool = contents.pool.fixed
     box(pool, 'pool', 'stone', 1.3, 0.055, 1.68, 0.99, 0.166, 1.13, 0.012)
     const water = box(pool, 'pool', 'water', 1.17, 0.012, 1.54, 0.99, 0.199, 1.13)
     water.castShadow = false
+    for (const x of [0.378, 1.602]) box(pool, 'pool', 'metal', 0.012, 0.008, 1.58, x, 0.199, 1.13)
+    for (const z of [0.34, 1.92]) box(pool, 'pool', 'metal', 1.235, 0.008, 0.012, 0.99, 0.199, z)
     // A restrained planter contributes foreground scale without a separate animated asset.
     const planter = contents.terrace.fixed
     box(planter, 'terrace', 'stone', 0.35, 0.23, 0.35, -1.53, 0.283, 2.03, 0.015)
     box(planter, 'terrace', 'soil', 0.29, 0.008, 0.29, -1.53, 0.402, 2.03)
-    const leafGeometry = new THREE.SphereGeometry(0.13, 8, 6)
-    for (const [x, y, z, sx, sy] of [
-      [-1.53, 0.56, 2.03, 1, 1.35],
-      [-1.62, 0.51, 1.98, 0.8, 1],
-      [-1.43, 0.5, 2.07, 0.8, 1],
-    ] as const) {
-      const plant = new THREE.Mesh(leafGeometry, leaves)
-      plant.position.set(x, y, z)
-      plant.scale.set(sx, sy, sx)
+    softStamp(planter, 'terrace', 'shadow', 0.52, 0.52, -1.53, 0.174, 2.03, true)
+    const leaf = new THREE.Shape()
+    leaf.moveTo(0, 0)
+    leaf.quadraticCurveTo(-0.105, 0.17, 0, 0.44)
+    leaf.quadraticCurveTo(0.105, 0.17, 0, 0)
+    const leafGeometry = new THREE.ShapeGeometry(leaf, 5)
+    for (let i = 0; i < 12; i++) {
+      const finish = i % 3 === 0 ? 'leavesLight' : 'leaves'
+      const plant = new THREE.Mesh(leafGeometry, materials[finish]!)
+      plant.position.set(-1.53, 0.407, 2.03)
+      plant.rotation.set(0, (i * Math.PI * 2) / 12, 0.23 + (i % 3) * 0.13, 'YXZ')
+      plant.scale.setScalar(0.75 + (i % 4) * 0.07)
       plant.castShadow = plant.receiveShadow = true
       plant.userData.facadePart = 'terrace'
-      plant.userData.facadeFinish = 'leaves'
+      plant.userData.facadeFinish = finish
       planter.add(plant)
     }
     for (const part of partNames) compact(contents[part].fixed, part)
   }
 
-  function rebuild(config: FacadeConfig, wallChanged: boolean, slatsChanged: boolean) {
+  function replaceBlades(config: FacadeConfig) {
+    const screen = contents.screen.variable
+    const previous = screen.children.find((node) => node.userData.facadeFinish === 'screen')
+    if (previous instanceof THREE.Mesh) {
+      previous.removeFromParent()
+      previous.geometry.dispose()
+    }
+    const blades = new THREE.Group()
+    for (const blade of bladeLayout(config)) {
+      const mesh = box(
+        blades,
+        'screen',
+        'screen',
+        blade.width,
+        blade.height,
+        blade.depth,
+        blade.x,
+        blade.y,
+        blade.z,
+      )
+      mesh.rotation.y = THREE.MathUtils.degToRad(config.tilt)
+    }
+    compact(blades, 'screen')
+    for (const node of [...blades.children]) screen.add(node)
+  }
+
+  function rebuild(
+    config: FacadeConfig,
+    wallChanged: boolean,
+    slatsChanged: boolean,
+    tiltChanged: boolean,
+  ) {
     const spec = wallSpec(config)
     const offset = 0.18
     if (wallChanged) {
@@ -330,28 +488,10 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
       const screen = contents.screen.variable
       clear(screen)
       const w = spec.openingWidth,
-        count = slatCount(config),
         screenWidth = w * 0.36
       const screenCenter = w / 2 - screenWidth / 2 - 0.045
       const h = spec.openingHeight - 0.12,
         centerY = spec.sill + offset + spec.openingHeight / 2
-      const spacing = screenWidth / count
-      // Spacing follows the documented millimetre pitch, adjusted evenly to both ends.
-      for (let i = 0; i < count; i++) {
-        const x = screenCenter - screenWidth / 2 + (i + 0.5) * spacing
-        box(
-          screen,
-          'screen',
-          'screen',
-          Math.min(0.075, spacing * 0.43),
-          h,
-          0.105,
-          x,
-          centerY,
-          spec.depth / 2 + 0.11,
-          0.003,
-        )
-      }
       box(
         screen,
         'screen',
@@ -378,6 +518,7 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
       )
       compact(screen, 'screen')
     }
+    if (wallChanged || slatsChanged || tiltChanged) replaceBlades(config)
     generation++
   }
 
@@ -393,7 +534,13 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
     leases.forEach((lease) => lease.dispose())
     placeholder.dispose()
     leaves.dispose()
+    leavesLight.dispose()
     soil.dispose()
+    fabric.dispose()
+    strip.dispose()
+    shadow.dispose()
+    bounce.dispose()
+    softMap.dispose()
     highlight.dispose()
     root.removeFromParent()
     ctx.signal.removeEventListener('abort', dispose)
@@ -406,16 +553,23 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
       const old = current
       const wallChanged = !old || old.width !== config.width || old.radius !== config.radius
       const slatsChanged = !old || old.pitch !== config.pitch
+      const tiltChanged = !old || old.tilt !== config.tilt
+      const benchMoved = !old || old.benchX !== config.benchX
       const finishChanged = !old || old.finish !== config.finish || old.detail !== config.detail
       const moved =
         !old ||
         old.position[0] !== config.position[0] ||
         old.position[1] !== config.position[1] ||
         old.angle !== config.angle
-      if (!wallChanged && !slatsChanged && !finishChanged && !moved) return
+      if (!wallChanged && !slatsChanged && !tiltChanged && !benchMoved && !finishChanged && !moved)
+        return
       clearHighlight()
       if (finishChanged) useMaterials(config)
-      if (wallChanged || slatsChanged) rebuild(config, wallChanged, slatsChanged)
+      if (wallChanged || slatsChanged || tiltChanged)
+        rebuild(config, wallChanged, slatsChanged, tiltChanged)
+      // The fixed group contains the chair and its contact shading, authored
+      // at -1.03 m. Translating it preserves every unrelated part and geometry.
+      if (benchMoved) contents.bench.fixed.position.x = config.benchX + 1.03
       if (moved) {
         root.position.set(
           ctx.desk.x + config.position[0],
@@ -455,6 +609,7 @@ export function mountFacade(ctx: WidgetContext): WidgetInstance<FacadeConfig> {
       })
       return {
         slats: current ? slatCount(current) : 0,
+        tilt: current?.tilt ?? 0,
         meshes,
         triangles,
         generation,

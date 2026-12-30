@@ -4,6 +4,7 @@ import { readHabitat } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
 import { changeHome } from './home-runtime'
 import { button, el } from '../studio/controls'
+import { capabilitiesFor, removeCapability } from '../world-capabilities/runtime'
 import type { BoundStep } from '../world-planner/executor'
 import type { AffordanceRegistry } from '../world-query'
 import {
@@ -35,6 +36,7 @@ export function triggerText(t: SkillTrigger, label: Label, timeGuard?: CompiledS
   if (t.type === 'time_changed')
     return guard + (t.from ? '从' + timeNames[t.from] : '') + '进入' + timeNames[t.to] + '时'
   const who = t.actor ? '由' + actorNames[t.actor] + '触发，' : ''
+  if (t.to === '*') return guard + who + label(t.target) + '变化时'
   return guard + who + condition(label(t.target), t.field, t.to) + '时'
 }
 export function actionText(
@@ -81,10 +83,12 @@ export function skillsPanel(ctx: Context, show: () => void) {
   const list = el('div', undefined, 'skill-list')
   panel.append(trace, list)
 
-  function draw(registry: AffordanceRegistry, label: Label) {
+  function draw(registry: AffordanceRegistry, label: Label, authorized?: (id: string) => boolean) {
     const session = ctx.current()
-    const config = homeConfig(readHabitat(session.current).spec)
-    const items = config?.skills?.items ?? []
+    const view = readHabitat(session.current)
+    const config = homeConfig(view.spec)
+    const items = (config?.skills ?? view.spec.automation?.skills)?.items ?? []
+    const bindings = view.spec.automation ? capabilitiesFor(view) : []
     const { traces } = skillActivity(session)
     const focus = document.activeElement
     const selected = focus?.closest<HTMLElement>('[data-skill-id]')?.dataset.skillId
@@ -93,7 +97,15 @@ export function skillsPanel(ctx: Context, show: () => void) {
     const heading = el('div', undefined, 'intent-row')
     heading.append(el('h3', traces.length ? '上次运行' : '本地运行'), el('span', '0 token'))
     trace.append(heading)
-    if (!traces.length) trace.append(el('p', '每次运行都重新查找房间里的物件。'))
+    if (!traces.length)
+      trace.append(
+        el(
+          'p',
+          authorized
+            ? '停用时撤销现场授权。重新启用后，请在对话中授权试算。卸载只移除当前物件的程序和规则。'
+            : '每次运行都重新查找房间里的物件。',
+        ),
+      )
     for (const r of traces) {
       const line = el('p')
       const names = [
@@ -120,10 +132,40 @@ export function skillsPanel(ctx: Context, show: () => void) {
       const row = el('article', undefined, 'skill-row')
       row.dataset.skillId = skill.id
       const when = triggerText(skill.trigger, label, skill.timeGuard)
-      const title = description(skill, registry, label)
+      const bound = bindings.find((b) => b.item.binding.id === skill.id)
+      const title = bound
+        ? bound.targetLabel + ' · ' + bound.item.definition.title.zh
+        : description(skill, registry, label)
       const status = el('div', undefined, 'intent-row')
-      status.append(el('span', when), el('span', skill.enabled ? '已启用' : '已停用'))
+      status.append(
+        el('span', when),
+        el(
+          'span',
+          !skill.enabled ? '已停用' : bound && !authorized?.(skill.id) ? '等待授权' : '已启用',
+        ),
+      )
       row.append(status, el('h3', title))
+      if (bound) {
+        const { item } = bound
+        const step = skill.steps[0]
+        if (step.op === 'act' && typeof step.params?.minimum === 'number')
+          row.append(el('p', '最低保留 ' + step.params.minimum + '%'))
+        const info = el('details')
+        info.append(
+          el('summary', '本地计算 · ' + item.definition.version),
+          el('p', bound.reason ?? item.definition.summary),
+          el(
+            'p',
+            'Wasm ' +
+              item.verification?.measuredLimits.wasmBytes +
+              ' B · ' +
+              item.verification?.cases.length +
+              ' 个公开算例',
+          ),
+          el('p', item.binding.targetId + ' · ' + item.definition.digest.slice(0, 12)),
+        )
+        row.append(info)
+      }
       if (skill.executor) row.append(el('p', '由伴侣执行，找不到原物件或够不到时停下。'))
       for (const guard of skill.guards) {
         const field = Object.entries(guard.state ?? {})
@@ -167,7 +209,14 @@ export function skillsPanel(ctx: Context, show: () => void) {
           (trigger.from !== undefined && trigger.from !== config?.time)
       }
       add('toggle', skill.enabled ? '停用' : '启用', () => toggleSkill(session, skill.id))
-      add('delete', '删除', () => deleteSkill(session, skill.id), Trash2)
+      if (bound)
+        add(
+          'delete',
+          '卸载',
+          () => removeCapability(session, bound.item.definition.id, skill.id),
+          Trash2,
+        )
+      else add('delete', '删除', () => deleteSkill(session, skill.id), Trash2)
       row.append(actions)
       list.append(row)
       if (selected === skill.id && active)

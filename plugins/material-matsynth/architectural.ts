@@ -98,6 +98,132 @@ function rotateTextureCoordinates(material: THREE.MeshStandardMaterial) {
   material.customProgramCacheKey = () => 'forma-architectural-uv-rotation-90-v1'
 }
 
+type OpticalKind = 'glassNormal' | 'waterNormal' | 'waterTint'
+type OpticalTile = { texture: THREE.DataTexture; users: number }
+const opticalTiles = new Map<OpticalKind, OpticalTile>()
+
+// The lattice wraps on both axes. The smooth value noise makes irregular
+// ripples without a visible grid or a per-frame animation cost.
+function noiseSample(ix: number, iy: number, cells: number) {
+  ix = ((ix % cells) + cells) % cells
+  iy = ((iy % cells) + cells) % cells
+  let n = (Math.imul(ix + 31, 0x1f123bb5) ^ Math.imul(iy + 79, 0x5f356495)) >>> 0
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b) >>> 0
+  return (((n ^ (n >>> 16)) >>> 0) / 0xffffffff) * 2 - 1
+}
+function periodicNoise(u: number, v: number, cells: number) {
+  const x = u * cells,
+    y = v * cells,
+    x0 = Math.floor(x),
+    y0 = Math.floor(y)
+  const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
+  const tx = fade(x - x0),
+    ty = fade(y - y0)
+  const low = THREE.MathUtils.lerp(noiseSample(x0, y0, cells), noiseSample(x0 + 1, y0, cells), tx)
+  const high = THREE.MathUtils.lerp(
+    noiseSample(x0, y0 + 1, cells),
+    noiseSample(x0 + 1, y0 + 1, cells),
+    tx,
+  )
+  return THREE.MathUtils.lerp(low, high, ty)
+}
+
+// These waves are a static visual approximation, not simulated water caustics.
+function opticalHeight(kind: Exclude<OpticalKind, 'waterTint'>, u: number, v: number) {
+  const angle = 2 * Math.PI
+  if (kind === 'glassNormal')
+    return (
+      0.53 * Math.sin(angle * (2 * u + v)) +
+      0.3 * Math.sin(angle * (u - 3 * v)) +
+      0.17 * Math.sin(angle * (4 * u + 2 * v))
+    )
+  const warp = periodicNoise(u, v, 4)
+  return (
+    0.54 * periodicNoise(u, v, 6) +
+    0.24 * periodicNoise(u, v, 13) +
+    0.1 * periodicNoise(u, v, 29) +
+    0.18 * Math.sin(angle * (2 * u + 6 * v) + 1.3 * warp)
+  )
+}
+
+function makeOpticalTexture(kind: OpticalKind) {
+  const size = kind === 'glassNormal' ? 64 : 128
+  const data = new Uint8Array(size * size * 4)
+  const step = 1 / size
+  const heights =
+    kind === 'waterNormal'
+      ? Float32Array.from({ length: size * size }, (_, i) =>
+          opticalHeight('waterNormal', (i % size) / size, Math.floor(i / size) / size),
+        )
+      : undefined
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = x / size,
+        v = y / size,
+        offset = (y * size + x) * 4
+      if (kind === 'waterTint') {
+        // Smooth, non-directional variations keep reflected light subtle.
+        const light = 0.94 + 0.045 * (0.65 * periodicNoise(u, v, 7) + 0.35 * periodicNoise(u, v, 15))
+        data[offset] = Math.round(255 * light * 0.97)
+        data[offset + 1] = Math.round(255 * light)
+        data[offset + 2] = Math.round(255 * light)
+      } else {
+        const amplitude = kind === 'glassNormal' ? 0.003 : 0.013
+        const dx = heights
+          ? (heights[y * size + ((x + 1) % size)] - heights[y * size + ((x + size - 1) % size)]) /
+            (2 * step)
+          : (opticalHeight('glassNormal', u + step, v) - opticalHeight('glassNormal', u - step, v)) /
+            (2 * step)
+        const dy = heights
+          ? (heights[((y + 1) % size) * size + x] - heights[((y + size - 1) % size) * size + x]) /
+            (2 * step)
+          : (opticalHeight('glassNormal', u, v + step) - opticalHeight('glassNormal', u, v - step)) /
+            (2 * step)
+        const nx = -dx * amplitude,
+          ny = -dy * amplitude,
+          length = Math.hypot(nx, ny, 1)
+        data[offset] = Math.round(((nx / length) * 0.5 + 0.5) * 255)
+        data[offset + 1] = Math.round(((ny / length) * 0.5 + 0.5) * 255)
+        data[offset + 2] = Math.round(((1 / length) * 0.5 + 0.5) * 255)
+      }
+      data[offset + 3] = 255
+    }
+  const texture = new THREE.DataTexture(data, size, size)
+  texture.name = 'Forma optics/' + kind
+  texture.colorSpace = kind === 'waterTint' ? THREE.SRGBColorSpace : THREE.NoColorSpace
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  const repeats = kind === 'glassNormal' ? 0.8 : 0.75
+  texture.repeat.set(repeats, repeats)
+  texture.generateMipmaps = true
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return texture
+}
+
+/** Materials share each small immutable tile until the last surface is removed. */
+function acquireOpticalTexture(kind: OpticalKind) {
+  let entry = opticalTiles.get(kind)
+  if (!entry) {
+    entry = { texture: makeOpticalTexture(kind), users: 0 }
+    opticalTiles.set(kind, entry)
+  }
+  const tile = entry
+  tile.users++
+  let released = false
+  return {
+    texture: tile.texture,
+    dispose() {
+      if (released) return
+      released = true
+      if (--tile.users) return
+      opticalTiles.delete(kind)
+      tile.texture.dispose()
+    },
+  }
+}
+
 function checkTint(tint: number | undefined) {
   if (tint !== undefined && (!Number.isInteger(tint) || tint < 0 || tint > 0xffffff))
     throw new RangeError('Architectural tint must be an sRGB hex colour')
@@ -129,27 +255,32 @@ export function architecturalFinish(
     : key === 'glass'
       ? new THREE.MeshPhysicalMaterial({
           color: options.tint ?? 0xd9eef0,
-          metalness: 0.08,
-          roughness: 0.09,
-          clearcoat: 0.7,
-          clearcoatRoughness: 0.08,
+          // Fresnel reflection follows the dielectric IOR of window glass.
+          metalness: 0,
+          ior: 1.5,
+          roughness: 0.07,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.06,
           transparent: true,
           opacity: 0.25,
           depthWrite: false,
           side: THREE.DoubleSide,
+          forceSinglePass: true,
           envMapIntensity: 1.05,
         })
       : new THREE.MeshPhysicalMaterial({
-          color: options.tint ?? 0x6b9f99,
-          metalness: 0.24,
-          roughness: 0.2,
-          clearcoat: 0.72,
-          clearcoatRoughness: 0.1,
+          color: options.tint ?? 0x79aaa3,
+          // Water is a dielectric; reflectivity comes from the IOR, not metal.
+          metalness: 0,
+          ior: 1.333,
+          roughness: 0.13,
+          clearcoat: 0,
           envMapIntensity: 1.05,
         })
   material.name = 'Forma architecture/' + key
   if (profile && options.vertical) rotateTextureCoordinates(material)
   let release = () => {}
+  const optics: Array<ReturnType<typeof acquireOpticalTexture>> = []
   try {
     if (profile && options.detail !== false)
       release = bindFinish(
@@ -165,7 +296,21 @@ export function architecturalFinish(
         },
         library,
       )
+    if (!profile && options.detail !== false) {
+      const normal = acquireOpticalTexture(key === 'glass' ? 'glassNormal' : 'waterNormal')
+      optics.push(normal)
+      material.normalMap = normal.texture
+      material.normalScale.setScalar(key === 'glass' ? 0.35 : 0.75)
+      if (key === 'water') {
+        const tint = acquireOpticalTexture('waterTint')
+        optics.push(tint)
+        material.map = tint.texture
+      }
+      material.needsUpdate = true
+    }
   } catch (error) {
+    release()
+    for (const tile of optics) tile.dispose()
     material.dispose()
     throw error
   }
@@ -175,6 +320,7 @@ export function architecturalFinish(
     disposed = true
     ctx.signal.removeEventListener('abort', dispose)
     release()
+    for (const tile of optics) tile.dispose()
     material.dispose()
   }
   ctx.signal.addEventListener('abort', dispose, { once: true })

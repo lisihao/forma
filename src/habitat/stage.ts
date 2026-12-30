@@ -39,6 +39,7 @@ type Hooks = {
   actorReady?: (source: ActorSource | undefined, grip: boolean) => void
   mode: (value: NavigationMode) => void
   editingParts: () => boolean
+  clockChanged?(from: number, to: number): void
   part: (id: string, name: string) => void
   signal: () => void
   attend: (id: string) => void
@@ -1265,7 +1266,14 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     },
     outdoor(settings?: Partial<OutdoorSettings>) {
       if (settings?.minutes !== undefined || settings?.deskShadows !== undefined) stage.shadow()
-      return world?.call('outdoor', (w) => w.outdoor?.(settings))
+      const before =
+        settings?.minutes === undefined
+          ? undefined
+          : world?.call('outdoor', (w) => w.outdoor?.())?.minutes
+      const next = world?.call('outdoor', (w) => w.outdoor?.(settings))
+      if (before !== undefined && next && before !== next.minutes)
+        hooks.clockChanged?.(before, next.minutes)
+      return next
     },
     setRenderMode: stage.setRenderMode,
     renderMode: stage.renderMode,

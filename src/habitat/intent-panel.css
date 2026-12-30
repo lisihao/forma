@@ -32,6 +32,60 @@
 #intent-providers {
   flex-wrap: wrap;
 }
+#intent-observations {
+  flex-wrap: wrap;
+}
+#intent-observations :is(select, input) {
+  padding: 0 8px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  border-radius: var(--round);
+}
+#intent-object {
+  flex: 1 1 140px;
+}
+#intent-panel[data-component] #intent-result .intent-fact {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 6px;
+}
+#intent-panel[data-component] .intent-fact strong {
+  color: var(--accent);
+  font-size: 18px;
+}
+#intent-panel[data-component] #intent-prompt {
+  min-height: 88px;
+}
+#intent-panel[data-component] #intent-revoke {
+  flex: 1;
+  color: var(--accent);
+}
+@media (max-width: 560px) {
+  #room #atelier .atelier-bar button {
+    padding-inline: 5px;
+  }
+  #room #atelier #intent-open svg,
+  #room #atelier #atelier-open svg {
+    display: none;
+  }
+  #room #atelier .atelier-bar {
+    width: max-content;
+    max-width: 100%;
+  }
+  #intent-panel[data-component] #intent-result {
+    gap: 4px;
+  }
+  #intent-panel[data-component] #intent-prompt {
+    min-height: 70px;
+  }
+  #intent-panel[data-component] .intent-fact strong {
+    font-size: 16px;
+  }
+}
 #intent-panel {
   display: flex;
   flex-direction: column;

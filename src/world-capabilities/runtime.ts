@@ -23,22 +23,23 @@ import {
   type InstanceState,
   type Parameters,
 } from './schema'
-import { writeArchive } from './targets'
+import { readArchive, writeArchive } from './targets'
+import { componentSnapshot } from '../world-query/components'
 
 export { verifyCapabilityPackage }
 const current = (session: StudioSession) => readHabitat(session.current)
 export function capabilitiesFor(view: HabitatView) {
-  const archive = homeConfig(view.spec)?.capabilities
+  const archive = readArchive(view.spec)
   if (!archive) return []
-  const registry = roomRegistry(view)
-  const { entities } = registry.snapshot()
+  const registry = view.spec.automation ? undefined : roomRegistry(view)
+  const { entities } = registry?.snapshot() ?? componentSnapshot(view.spec)
   return archive.items.map((item) => {
     const { binding, definition: def } = item
     const state = view.spec.capabilityState?.items.find((row) => row.bindingId === binding.id)
     const reason = !plugins.compute.get(def.runtime)
       ? '计算插件已停用，绑定休眠'
       : (bindingProblem(archive, item, entities) ??
-        (!computeDefinition(registry.get(def.id)) ? '动作名称冲突，绑定暂停' : undefined))
+        (registry && !computeDefinition(registry.get(def.id)) ? '动作名称冲突，绑定暂停' : undefined))
     const targetLabel = entities.find((e) => e.id === binding.targetId)?.labels.zh ?? binding.targetId
     return { item, reason, targetLabel, instanceState: state?.instanceState ?? initialState(def) }
   })
@@ -108,11 +109,19 @@ export async function installCapabilityPackage(
   install(session, pkg.definition, targetId, pkg)
 }
 
-export function removeCapability(session: StudioSession, id: CapabilityId) {
+export function removeCapability(session: StudioSession, id: CapabilityId, bindingId?: string) {
   editHabitat(session, (spec) => {
-    const archive = homeConfig(spec)?.capabilities
-    const item = archive?.items.find((row) => row.definition.id === id)
+    const archive = readArchive(spec)
+    const candidates = archive?.items.filter(
+      (row) => row.definition.id === id && (!bindingId || row.binding.id === bindingId),
+    )
+    if (candidates && candidates.length > 1) throw Error('请选择一个要卸载的绑定')
+    const item = candidates?.[0]
     if (!archive || !item) throw Error('未安装此能力')
+    if (spec.automation)
+      spec.automation.skills.items = spec.automation.skills.items.filter(
+        (s) => s.id !== item.binding.id,
+      )
     archive.items = archive.items.filter((row) => row !== item)
     archive.targets = archive.targets.filter((row) =>
       archive.items.some((i) => i.binding.targetId === row.id),

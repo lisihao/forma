@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three'
 import { mountFacade } from '../plugins/widget-facade/render'
 import { facadeSchema, slatCount } from '../plugins/widget-facade/model'
+import { bladeLayout } from '../plugins/widget-facade/shade'
 import type { WidgetContext, WidgetState } from '../src/plugins/types'
 
 test('facade preserves part identity and only rebuilds changed geometry', () => {
@@ -54,7 +55,55 @@ test('facade preserves part identity and only rebuilds changed geometry', () => 
   assert.equal(meshIn('frame').geometry, beforeFrame)
   assert.notEqual(meshIn('screen').geometry, beforeScreen)
   assert.equal((actor.diagnostics?.() as { slats: number }).slats, slatCount(changedPitch))
-  const changedFinish = { ...changedPitch, finish: 'metal' as const }
+  const screen = root.getObjectByName('screen-variable')!
+  const screenMesh = (kind: string) =>
+    screen.children.find((node) => node.userData.facadeFinish === kind) as THREE.Mesh
+  const previousBladeGeometry = screenMesh('screen').geometry
+  const previousRailGeometry = screenMesh('metal').geometry
+  const changedTilt = { ...changedPitch, tilt: 45 }
+  actor.update(state(changedTilt))
+  assert.equal((actor.diagnostics?.() as { tilt: number }).tilt, 45)
+  assert.notEqual(screenMesh('screen').geometry, previousBladeGeometry)
+  assert.equal(screenMesh('metal').geometry, previousRailGeometry)
+  assert.equal(meshIn('wall').geometry, beforeWall)
+  assert.equal(meshIn('frame').geometry, beforeFrame)
+  const positions = screenMesh('screen').geometry.getAttribute('position')
+  const blades = bladeLayout(changedTilt)
+  assert.equal(positions.count, 36 * blades.length)
+  const first = blades[0]
+  const expected = new THREE.Vector3(first.width / 2, first.height / 2, first.depth / 2)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(changedTilt.tilt))
+    .add(new THREE.Vector3(first.x, first.y, first.z))
+  const actual = Array.from({ length: 36 }, (_, i) =>
+    new THREE.Vector3().fromBufferAttribute(positions, i),
+  )
+  assert.ok(
+    actual.some((vertex) => vertex.distanceTo(expected) < 1e-5),
+    'visible blade uses the analytic box and rotation',
+  )
+  const bench = root.getObjectByName('bench-fixed') as THREE.Group
+  const cushion = bench.children.find((node) => node.userData.facadeFinish === 'fabric') as THREE.Mesh
+  const contact = bench.children.find((node) => node.userData.facadeFinish === 'shadow') as THREE.Mesh
+  const cushionGeometry = cushion.geometry,
+    contactGeometry = contact.geometry
+  const bladeGeometry = screenMesh('screen').geometry
+  const generationBeforeMove = (actor.diagnostics?.() as { generation: number }).generation
+  root.updateWorldMatrix(true, true)
+  const beforeBenchWorldX = bench.localToWorld(new THREE.Vector3(-1.03, 0.65, 1.09)).x
+  const movedBench = { ...changedTilt, benchX: -0.5 }
+  actor.update(state(movedBench))
+  root.updateWorldMatrix(true, true)
+  const afterBenchWorldX = bench.localToWorld(new THREE.Vector3(-1.03, 0.65, 1.09)).x
+  assert.ok(Math.abs(bench.position.x - 0.53) < 1e-10)
+  assert.ok(Math.abs(afterBenchWorldX - beforeBenchWorldX - 0.53 * 0.18) < 1e-10)
+  assert.equal(cushion.geometry, cushionGeometry)
+  assert.equal(contact.geometry, contactGeometry)
+  assert.equal(meshIn('wall').geometry, beforeWall)
+  assert.equal(meshIn('frame').geometry, beforeFrame)
+  assert.equal(screenMesh('screen').geometry, bladeGeometry)
+  assert.equal(screenMesh('metal').geometry, previousRailGeometry)
+  assert.equal((actor.diagnostics?.() as { generation: number }).generation, generationBeforeMove)
+  const changedFinish = { ...movedBench, finish: 'metal' as const }
   const wallBeforeFinish = meshIn('wall').geometry
   const frameBeforeFinish = meshIn('frame').geometry
   const frameMaterial = meshIn('frame').material

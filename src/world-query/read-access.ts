@@ -21,12 +21,17 @@ function consumerId(value: string): string {
   return value
 }
 
+const coordinates = ['position.x', 'position.y', 'position.z']
 function fieldList(fields: string[]): string[] {
   if (
     !Array.isArray(fields) ||
     fields.length < 1 ||
     fields.length > 25 ||
-    fields.some((field) => typeof field !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(field)) ||
+    fields.some(
+      (field) =>
+        typeof field !== 'string' ||
+        (!coordinates.includes(field) && !/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(field)),
+    ) ||
     new Set(fields).size !== fields.length
   )
     throw Error('读取字段无效')
@@ -53,7 +58,12 @@ export function createReadAccess(current: () => WorldSnapshot) {
     const requested = fieldList(fields)
     const entity = getEntity(target)
     if (!entity) throw Error('读取目标不存在')
-    if (requested.some((field) => field !== 'id' && !Object.hasOwn(entity.state, field)))
+    if (
+      requested.some(
+        (field) =>
+          field !== 'id' && !coordinates.includes(field) && !Object.hasOwn(entity.state, field),
+      )
+    )
       throw Error('读取字段不存在')
     entities.set(owner, {
       id: target,
@@ -81,12 +91,22 @@ export function createReadAccess(current: () => WorldSnapshot) {
       permission.stale = true
       return { status: 'stale_target' }
     }
-    if (requested.some((field) => field !== 'id' && !Object.hasOwn(entity.state, field)))
+    if (
+      requested.some(
+        (field) =>
+          field !== 'id' && !coordinates.includes(field) && !Object.hasOwn(entity.state, field),
+      )
+    )
       return { status: 'missing_data' }
     const values: Record<string, number | string | boolean> = {}
     for (const field of requested)
       Object.defineProperty(values, field, {
-        value: field === 'id' ? entity.id : entity.state[field],
+        value:
+          field === 'id'
+            ? entity.id
+            : coordinates.includes(field)
+              ? entity.position[coordinates.indexOf(field)]
+              : entity.state[field],
         enumerable: true,
         configurable: true,
         writable: true,

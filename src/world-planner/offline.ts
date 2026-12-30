@@ -3,7 +3,10 @@ import { parsePlan, PlanRefused, type IntentStep, type Target } from './schema'
 import type { AffordanceRegistry } from '../world-query'
 
 /** Resolve verbs against the current registry, not a list of demonstration sentences. */
-export function offlinePlan(context: PlanningContext, registry: AffordanceRegistry) {
+export function offlinePlan(
+  context: Pick<PlanningContext, 'focus' | 'candidates'>,
+  registry: AffordanceRegistry,
+) {
   const steps: IntentStep[] = []
   const world = registry.snapshot()
   for (const f of context.focus) {

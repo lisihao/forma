@@ -16,6 +16,8 @@ const fieldLabels: Record<string, string> = {
   radiusMm: '圆角',
   pitchMm: '最大间距',
   angleDeg: '角度',
+  tiltDeg: '叶片角度',
+  eyeHeightMm: '眼高偏移',
   depthMm: '厚度',
   openingMm: '窗宽',
   count: '格栅数',
@@ -38,6 +40,7 @@ const verbs: Record<string, string> = {
   refinish: '换材质',
   respace: '调间距',
   round: '调圆角',
+  tilt: '转动',
 }
 const label = (s: string) => (s === 'proxy' ? '位置代理' : (fieldLabels[s] ?? s))
 const consumer = 'component-readout'
@@ -199,7 +202,7 @@ export function atelierPanel(
                   : typeof v === 'number'
                     ? Number(v.toFixed(4))
                     : (materials[String(v)] ?? v)) +
-                (k.endsWith('Mm') ? ' mm' : k === 'angleDeg' ? '°' : ''),
+                (k.endsWith('Mm') ? ' mm' : k.endsWith('Deg') ? '°' : ''),
             )
             .join('　')
         : result.status === 'unauthorized'
@@ -359,9 +362,10 @@ export function atelierPanel(
     showReading()
   }
   object.onchange = part.onchange = draw
-  function shot(name: string) {
+  function shot(name: string, initial = false) {
     const s = stage()
     if (!s || !active) return
+    const leavingNight = preset === 'night' && name !== 'night'
     preset = name
     const narrow = byId('scene').clientWidth < 750
     const [x, , z] = graph.entities.find((e) => e.id === selected()?.id)?.position ?? [
@@ -374,7 +378,7 @@ export function atelierPanel(
     const close = corner || lounge
     const zoom = corner ? 3.35 : lounge ? 2.85 : 1.48
     s.outdoor({
-      minutes: name === 'night' ? 1218 : 565,
+      ...(name === 'night' ? { minutes: 1218 } : initial || leavingNight ? { minutes: 565 } : {}),
       breeze: false,
       lightning: false,
       deskShadows: true,
@@ -446,7 +450,7 @@ export function atelierPanel(
       ...fixtures.map((f) => new Option(f.labels.zh, f.id)),
     )
     if ([...object.options].some((o) => o.value === retained)) object.value = retained
-    if (first && bench) shot('desk')
+    if (first && bench) shot('desk', true)
     draw()
   }
   function pick(id: string, name: string) {

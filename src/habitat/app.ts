@@ -341,7 +341,7 @@ function buildWorld() {
     const before = session.clockIdentity
     const previous = { worldIR: ir, skin: skinInView(), actor: activeFile() }
     const next = replace && isHome() ? retainHomeLook(view.spec, result.spec) : result.spec
-    if (replace && isHome()) reconcileTargets(view.spec, next)
+    if (replace) reconcileTargets(view.spec, next)
     applyWorld(session, next)
     const { skin } = next.meta
     const actor = previous.actor?.id === next.character.actor ? previous.actor : undefined
@@ -685,7 +685,14 @@ function renderView(adopted?: number) {
     table(view)
   }
   mechanics.render(view, space && !future && !parts.active())
-  atelier.render(view, space && !future && !parts.active() && current().status === 'idle', skinInView())
+  atelier.render(
+    view,
+    space &&
+      !future &&
+      !parts.active() &&
+      (current().status === 'idle' || byId('room').hasAttribute('data-planning')),
+    skinInView(),
+  )
   outdoors.sync(
     view.spec.meta.camera ?? defaultCamera,
     inspector.open() && space,
@@ -840,7 +847,11 @@ function refresh(adopted?: number) {
   renderFutures()
   renderView(adopted)
   companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
-  home.render(view, mode === 'space' && !future && skin === 'co-built-home')
+  home.render(
+    view,
+    mode === 'space' && !future && skin === 'co-built-home',
+    mode === 'space' && !future && !parts.active(),
+  )
   capabilities.render(view)
   inspector.render(view)
   if (inspector.open()) {
@@ -863,7 +874,11 @@ function showMode(next: typeof mode) {
   mode = next
   companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
   renderView()
-  home.render(view, mode === 'space' && !future && skinInView() === 'co-built-home')
+  home.render(
+    view,
+    mode === 'space' && !future && skinInView() === 'co-built-home',
+    mode === 'space' && !future && !parts.active(),
+  )
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
@@ -1613,6 +1628,7 @@ async function start() {
   bind()
   refresh()
   stage = await mountHabitat(canvas, {
+    clockChanged: home.clockChanged,
     actorReady(source, grip) {
       if (source !== activeFile()) return
       library.update(source, { grip })

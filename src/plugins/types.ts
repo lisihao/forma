@@ -64,6 +64,28 @@ export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   diagnostics?(): unknown
 }
 export type WidgetSelection<T> = { id: string; config: T } | undefined
+/** Publish candidate measurements for one scalar actuator. The adapter
+ * receives only approved fields. It cannot pick, persist or apply the result. */
+export type ComponentProgram = {
+  recipe: Pick<import('../world-capabilities/parametric-package').ActionRecipe, 'source' | 'cases'>
+  id: string
+  title: string
+  verbs: string[]
+  example: string
+  part: string
+  parameter: string
+  action: string
+  stateKey: string
+  reads: { part?: string; fields: string[]; label: string }[]
+  signal: { target: string; field: string }
+  objective: string
+  constraint: { label: string; aliases: string[]; minimum: number }
+  measure(facts: Record<string, Record<string, number | boolean | string>>): {
+    active: boolean
+    fallback: number
+    candidates: { value: number; score: number; retained: number }[]
+  }
+}
 /** A small control surface for published scalar fields. Changes still run
  * through the owning widget schema and a single Workspace transaction. */
 export type WidgetParameter = { key: string; label: string } & (
@@ -94,6 +116,7 @@ export type WidgetExtension<T = unknown> = Extension &
     hint?: string
     /** Only explicit semantic fields are eligible for object-level queries. */
     describe?(config: T): WidgetDescription
+    programs?: readonly ComponentProgram[]
     parameters?: readonly WidgetParameter[]
     summary?(config: T, facts?: Readonly<HabitatView['facts']>): string
     /** Optional, read-only guide text for the current workspace projection. */

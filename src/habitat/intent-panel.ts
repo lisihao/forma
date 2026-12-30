@@ -14,8 +14,10 @@ import { actionText, skillsPanel, triggerText } from './skills-panel'
 import { capabilityDevPanel } from './capability-dev-panel'
 import { plugins } from '../plugins/catalog'
 import { computeDefinition } from '../world-capabilities/registry'
+import { componentIntent } from './component-intent'
+import { componentRegistry } from '../world-planner/components'
 
-type Context = {
+export type IntentContext = {
   current(): StudioSession
   stage(): HabitatStage | undefined
   refresh(): void
@@ -79,7 +81,7 @@ function details(e: Readback[number], label: (id: string) => string) {
 }
 
 export function intentPanel(
-  ctx: Context,
+  ctx: IntentContext,
   reframe: () => void,
   configure: Configure,
   takeOver: () => boolean,
@@ -127,8 +129,8 @@ export function intentPanel(
   prompt.maxLength = 500
   prompt.autocomplete = 'off'
   prompt.placeholder = '比如，把茶杯挪到窗边矮柜，或用桌上的书帮我算点东西'
-  const label = el('label', '想让林岚帮你做什么？')
-  label.htmlFor = prompt.id
+  const promptLabel = el('label', '想让林岚帮你做什么？')
+  promptLabel.htmlFor = prompt.id
   const mode = el('div', undefined, 'intent-row')
   const credit = el('span')
   type Channel = Exclude<PlannerMode, { source: 'replay'; plan: unknown }>
@@ -176,14 +178,16 @@ export function intentPanel(
   redo.id = 'intent-redo'
   history.append(undo, redo)
   const input = el('div', undefined, 'intent-field')
-  input.append(label, prompt)
+  input.append(promptLabel, prompt)
   panel.append(heading, input, mode, output, actions, meter, library.panel, capabilityDev.root, history)
+  const components = componentIntent(ctx)
+  const originalPlaceholder = prompt.placeholder
 
   let owner: StudioSession | undefined
   let state: State = { phase: 'idle' }
   let revision = 0
   const usage = { calls: 0, input: 0, output: 0, unknown: 0 }
-  const busy = () => state.phase === 'planning' || state.phase === 'preview'
+  const busy = () => components.busy() || state.phase === 'planning' || state.phase === 'preview'
   function open() {
     if (launcher.disabled || launcher.hidden) return
     if (!byId('inspector').hidden) btn('hide').click()
@@ -192,7 +196,8 @@ export function intentPanel(
     room.dataset.planning = ''
     panel.hidden = false
     launcher.setAttribute('aria-expanded', 'true')
-    if (capabilityDev.badge() !== undefined) capabilityDev.open()
+    if (components.enabled()) components.open()
+    else if (capabilityDev.badge() !== undefined) capabilityDev.open()
     draw()
     prompt.focus({ preventScroll: true })
   }
@@ -205,6 +210,7 @@ export function intentPanel(
     back.focus({ preventScroll: true })
   }
   function discard() {
+    components.discard()
     if (state.phase === 'planning') state.controller.abort()
     if (state.phase === 'preview') state.result.cancel()
     state = { phase: 'idle' }
@@ -221,7 +227,7 @@ export function intentPanel(
     launcher.setAttribute('aria-expanded', 'false')
     if (restore) {
       if (pending) ctx.refresh()
-      reframe()
+      if (!components.enabled()) reframe()
       launcher.focus({ preventScroll: true })
     }
   }
@@ -237,6 +243,7 @@ export function intentPanel(
     if (stage && target) frameEntity(stage, target)
   }
   async function submit(choice?: string) {
+    if (components.enabled()) return components.submit()
     const source = ctx.source()
     if (!owner || !source || owner !== ctx.current() || busy()) return
     // Takeover is local even if a model is selected. No plan, grant or history entry.
@@ -270,6 +277,7 @@ export function intentPanel(
     } else if (result.status === 'ambiguous') reframe()
   }
   function adopt() {
+    if (components.enabled()) return components.adopt()
     if (state.phase !== 'preview' || owner !== ctx.current()) return
     const review = state.result
     let committed: ReturnType<IntentPreview['accept']>
@@ -306,6 +314,7 @@ export function intentPanel(
   }
   function stepHistory(direction: 'undo' | 'redo') {
     if (!owner || busy() || owner !== ctx.current()) return
+    if (components.enabled()) return btn(direction).click()
     const meter = new PlannerMeter({ source: 'replay' })
     const before = roomRegistry(readHabitat(owner.current)).snapshot()
     const previous = owner.revision
@@ -338,6 +347,33 @@ export function intentPanel(
   }
   function draw() {
     if (!owner) return
+    if (components.enabled()) {
+      const managing = state.phase === 'skills'
+      title.textContent = managing ? '技能与规则' : panel.getAttribute('aria-label')
+      promptLabel.textContent = '希望物件如何响应现场变化？'
+      manage.hidden = busy() || managing
+      back.hidden = library.panel.hidden = !managing
+      capabilityDev.root.hidden = mode.hidden = true
+      for (const area of [input, output, actions, meter, byId('intent-observations')])
+        area.hidden = managing
+      if (managing) {
+        undo.disabled = !owner.canUndo
+        redo.disabled = !owner.canRedo
+        const { registry } = componentRegistry(
+          readHabitat(owner.current).spec,
+          ctx.stage()?.outdoor()?.minutes ?? 0,
+        )
+        const world = registry.snapshot()
+        return library.draw(
+          registry,
+          (id) => world.entities.find((e) => e.id === id)?.labels.zh ?? id,
+          components.authorized,
+        )
+      }
+      return components.draw()
+    }
+    promptLabel.textContent = '想让林岚帮你做什么？'
+    prompt.placeholder = originalPlaceholder
     const registry = roomRegistry(readHabitat(owner.current))
     const world = registry.snapshot()
     const label = (id: string) => world.entities.find((e) => e.id === id)?.labels.zh ?? id
@@ -585,6 +621,13 @@ export function intentPanel(
     }
   }
   prompt.oninput = () => {
+    if (components.enabled()) {
+      if (!busy()) {
+        components.discard()
+        components.draw()
+      }
+      return
+    }
     if (!busy()) plan.textContent = isTakeover(prompt.value) ? '暂停整理' : '预览计划'
     if (!busy() && state.phase !== 'idle') {
       state = { phase: 'idle' }
@@ -605,16 +648,30 @@ export function intentPanel(
   }
   document.addEventListener('keydown', escape)
   return {
-    render(view: HabitatView | undefined, ready: boolean) {
-      launcher.hidden = !view
+    clockChanged: components.changed,
+    render(view: HabitatView | undefined, ready: boolean, other?: HabitatView) {
+      const wasComponent = components.enabled()
+      const registered = components.sync(other)
+      if (wasComponent !== registered) {
+        close(false)
+        if (registered) byId('atelier').querySelector('.atelier-bar')!.append(launcher)
+        else btn('world-query-open').before(launcher)
+        launcher.lastChild!.textContent = registered ? '对话' : '和林岚说话'
+        panel.setAttribute(
+          'aria-label',
+          registered ? '和' + other!.spec.character.name + '说话' : '和林岚说话',
+        )
+        panel.toggleAttribute('data-component', registered)
+      }
+      launcher.hidden = !view && !registered
       launcher.disabled = !ready || !ctx.stage()
-      if (!view || owner !== ctx.current()) {
+      if ((!view && !registered) || owner !== ctx.current()) {
         if (!view) capabilityDev.clearForSessionChange()
         return close(false)
       }
       if ((!ready && !busy()) || !byId('inspector').hidden || room.hasAttribute('data-fitting'))
         return close(true)
-      if (owner.revision !== revision) {
+      if (owner.revision !== revision && !registered) {
         if (state.phase !== 'skills') discard()
         revision = owner.revision
       }

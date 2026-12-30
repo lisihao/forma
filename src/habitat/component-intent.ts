@@ -1,0 +1,318 @@
+import { desk, readHabitat, type HabitatView } from '../composer/habitat'
+import type { StudioSession } from '../composer/studio'
+import { btn, byId, button, el, message, feedback } from '../studio/controls'
+import {
+  authorizeComponent,
+  bindingOf,
+  componentEvents,
+  previewComponent,
+  savedMinimum,
+  type ComponentGrant,
+  type ComponentResult,
+} from '../world-capabilities/component-binding'
+import {
+  componentOffers,
+  componentWorld,
+  planComponentIntent,
+  type ComponentOffer,
+} from '../world-planner/components'
+import type { IntentContext } from './intent-panel'
+
+type Review = Awaited<ReturnType<typeof previewComponent>>
+type Step =
+  | { phase: 'idle' }
+  | { phase: 'planning'; controller: AbortController }
+  | { phase: 'preview'; grant: ComponentGrant; review: Review }
+
+const errors: Record<string, string> = {
+  infeasible: '没有符合下限的方案。降低下限后可重新试算。',
+  unsafe_proposal: '输出不在现场允许的候选范围内。',
+  stale_preview: '条件已变化，请重新试算。',
+  stale_target: '目标已更换，请重新绑定。',
+  unauthorized: '没有读取或执行权限。',
+}
+const errorText = (error: unknown) => errors[message(error)] ?? message(error)
+
+/** A presenter for S0 scalar actions inside the existing intent editor.
+ * No scene IDs, device vocabulary, source code or programs live here. */
+export function componentIntent(ctx: IntentContext) {
+  const input = byId<HTMLTextAreaElement>('intent-prompt'),
+    result = byId('intent-result')
+  const plan = btn('intent-plan'),
+    accept = btn('intent-accept'),
+    cancel = btn('intent-cancel')
+  const panel = byId('intent-panel'),
+    tools = el('div', undefined, 'intent-row')
+  const target = el('select'),
+    clock = el('input')
+  const release = button('撤销授权', () => {
+    const d = chosen()
+    if (d) events?.revoke(d.target)
+    note = '已停止自动执行。程序仍保存在物件上。'
+    last = undefined
+    draw()
+  })
+  tools.id = 'intent-observations'
+  tools.hidden = true
+  target.id = 'intent-object'
+  target.setAttribute('aria-label', '执行对象')
+  clock.id = 'intent-time'
+  clock.setAttribute('aria-label', '模拟时刻')
+  clock.type = 'time'
+  release.id = 'intent-revoke'
+  tools.append(target, clock, release)
+  result.before(tools)
+  let devices: ComponentOffer[] = []
+  let owner: StudioSession | undefined, events: ReturnType<typeof componentEvents> | undefined
+  let state: Step = { phase: 'idle' }
+  let last: ComponentResult | undefined,
+    note = '',
+    revision = 0
+  const chosen = () => devices[Number(target.value)]
+  const time = () => ctx.stage()?.outdoor()?.minutes ?? -1
+  const enabled = () => !!owner
+  const busy = () => state.phase !== 'idle'
+  function discard() {
+    if (state.phase === 'planning') state.controller.abort()
+    if (state.phase === 'preview') state.review.cancel()
+    state = { phase: 'idle' }
+    last = undefined
+    note = ''
+  }
+  function sync(view: HabitatView | undefined) {
+    const next = view ? componentOffers(view.spec) : []
+    if (!next.length || owner !== ctx.current()) {
+      discard()
+      events?.revoke()
+      events = undefined
+      owner = undefined
+      tools.hidden = true
+    }
+    if (!next.length) {
+      devices = []
+      return false
+    }
+    const prev = chosen()?.target
+    devices = next
+    owner = ctx.current()
+    events ??= componentEvents(owner)
+    const changed = events.reconcile()
+    if (changed.length)
+      feedback(changed.join('、') + '的依赖已改变，自动执行已暂停。请在对话中重新试算。', false, 4500)
+    if (revision !== owner.revision) {
+      discard()
+      revision = owner.revision
+    }
+    target.replaceChildren(
+      ...devices.map((d, i) => new Option(d.name + ' · ' + d.entry.title, String(i))),
+    )
+    target.selectedIndex = Math.max(
+      0,
+      devices.findIndex((d) => d.target === prev),
+    )
+    return true
+  }
+  function frame() {
+    const d = chosen(),
+      stage = ctx.stage()
+    if (!d || !owner || !stage) return
+    const row = componentWorld(readHabitat(owner.current).spec, time()).entities.find(
+      (e) => e.id === d.owner,
+    )
+    if (!row) return
+    const [x, , z] = row.position
+    const canvas = byId('scene')
+    const scale = Math.min(2.72, Math.max(1.18, canvas.clientHeight / 193))
+    stage.frameAt([x, desk.top + 0.32, z + 0.11], -0.32, 0.18, scale)
+  }
+  function suggest() {
+    const d = chosen()
+    if (!d || !owner) return
+    const minimum = savedMinimum(readHabitat(owner.current).spec, d)
+    input.value =
+      minimum === undefined ? d.entry.example : d.entry.example.replace(/\d+\s*%/, minimum + '%')
+    input.placeholder = d.entry.example
+  }
+  function open() {
+    const selected = byId<HTMLSelectElement>('atelier-object').value
+    const i = devices.findIndex((d) => d.owner === selected)
+    if (i >= 0) target.selectedIndex = i
+    suggest()
+    frame()
+  }
+  function draw() {
+    const d = chosen()
+    if (!d || !owner || panel.hidden) return
+    const running = state.phase === 'planning',
+      reviewing = state.phase === 'preview'
+    const installed = bindingOf(readHabitat(owner.current).spec, d)
+    panel.dataset.phase = state.phase
+    panel.dataset.authorized = String(!!events?.has(d.target))
+    tools.hidden = false
+    clock.value = [Math.floor(time() / 60), time() % 60]
+      .map((n) => String(n).padStart(2, '0'))
+      .join(':')
+    input.readOnly = target.disabled = clock.disabled = busy()
+    plan.hidden = busy()
+    plan.disabled = false
+    plan.textContent = installed ? '授权并复验' : '授权试算'
+    accept.hidden = !reviewing
+    accept.lastChild!.textContent = '采纳并启用'
+    cancel.hidden = !busy()
+    release.hidden = busy() || !events?.has(d.target)
+    btn('intent-undo').disabled = busy() || !owner.canUndo
+    btn('intent-redo').disabled = busy() || !owner.canRedo
+    result.replaceChildren()
+    const status =
+      note ||
+      (running
+        ? '正在复验本地程序…'
+        : events?.has(d.target)
+          ? '已启用。改变时刻可重新计算。'
+          : installed && events?.stale(d.target)
+            ? '依赖已改变。自动执行暂停，请重新试算。'
+            : installed
+              ? '已保存。重新授权后才会运行。'
+              : '试算只预览。采纳后，本次会话可自动执行。')
+    result.append(el('h3', status))
+    if (last) {
+      for (const [name, value] of [
+        [d.param.label, last.value + d.param.unit],
+        [d.entry.objective, last.active ? last.score + '%' : '未触发'],
+        [d.constraint.label, last.retained + '%'],
+      ]) {
+        const row = el('div', undefined, 'intent-fact')
+        row.append(el('span', name), el('strong', value))
+        result.append(row)
+      }
+    }
+    result.append(
+      el(
+        'p',
+        '允许读取' +
+          d.entry.reads.map((r) => r.label).join('、') +
+          '和时刻。仅可改动' +
+          d.name +
+          '的' +
+          d.param.label +
+          '。',
+      ),
+    )
+    const meter = panel.querySelector<HTMLElement>('.intent-meter')!
+    meter.textContent =
+      '本地规则 · Wasm · 0 Token' + (last ? ' · 试算 ' + Math.round(last.elapsedMs) + ' ms' : '')
+    if (state.phase === 'preview') {
+      const { grant } = state
+      meter.append(
+        el(
+          'div',
+          (grant.reused ? '复用已验证程序' : '作者提供程序') +
+            ' · ' +
+            grant.item.verification?.cases.length +
+            ' 个公开算例 · ' +
+            grant.item.verification?.measuredLimits.wasmBytes +
+            ' B',
+        ),
+      )
+    }
+  }
+  target.onchange = () => {
+    discard()
+    suggest()
+    draw()
+    frame()
+  }
+  clock.onchange = () => {
+    if (!Number.isFinite(clock.valueAsNumber)) return draw()
+    ctx.stage()?.outdoor({ minutes: Math.floor(clock.valueAsNumber / 60000) })
+    last = undefined
+    note = ''
+    draw()
+  }
+  async function submit() {
+    if (!owner || busy()) return
+    const session = owner,
+      controller = new AbortController()
+    state = { phase: 'planning', controller }
+    last = undefined
+    note = ''
+    draw()
+    let draft: ComponentGrant | undefined
+    try {
+      const request = planComponentIntent(
+        readHabitat(session.current).spec,
+        time(),
+        input.value,
+        chosen().owner,
+      )
+      if (request.device.target !== chosen().target) {
+        target.selectedIndex = devices.findIndex((d) => d.target === request.device.target)
+        state = { phase: 'idle' }
+        note = '已切换执行对象，请确认授权范围。'
+        draw()
+        frame()
+        return
+      }
+      draft = await authorizeComponent(session, request, time, controller.signal)
+      const review = await previewComponent(session, draft)
+      if (controller.signal.aborted || session !== owner) {
+        review.cancel()
+        return
+      }
+      state = { phase: 'preview', grant: draft, review }
+      last = review.result
+      note = review.result.active
+        ? '预览 · ' +
+          request.device.name +
+          '，' +
+          request.device.constraint.label +
+          '下限 ' +
+          request.minimum +
+          '%'
+        : '当前时刻未触发，预览默认值。'
+      ctx.refresh()
+      frame()
+    } catch (e) {
+      draft?.revoke()
+      if (controller.signal.aborted) return
+      state = { phase: 'idle' }
+      note = errorText(e)
+      draw()
+    }
+  }
+  function adopt() {
+    if (state.phase !== 'preview' || !owner || !events) return
+    try {
+      state.review.accept()
+      events.enable(state.grant)
+      state = { phase: 'idle' }
+      revision = owner.revision
+      note = '规则已启用，切换时刻试试。'
+    } catch (e) {
+      discard()
+      note = errorText(e)
+    }
+    ctx.refresh()
+  }
+  let change = 0
+  async function changed(from: number, to: number) {
+    if (!events || !owner || busy()) return
+    const event = ++change,
+      current = owner
+    try {
+      const applied = await events.dispatch(from, to)
+      if (event !== change || current !== owner || !applied.length) return
+      revision = owner.revision
+      last = applied.find((a) => a.device.target === chosen().target)?.result
+      note = last ? '已按现场变化重算。' : ''
+      ctx.refresh()
+    } catch (e) {
+      if (event !== change || current !== owner) return
+      note = errorText(e)
+      last = undefined
+      draw()
+    }
+  }
+  const authorized = (id: string) => !!events?.authorized(id)
+  return { sync, enabled, busy, open, submit, adopt, discard, draw, changed, authorized }
+}

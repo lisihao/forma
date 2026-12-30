@@ -143,6 +143,79 @@ test('vertical grain changes per-material UV and tangent normals without rotatin
   ctx.abort()
 })
 
+test('glass and water use dielectric IOR, static repeatable textures and neutral fallback', (t) => {
+  const ctrl = new AbortController()
+  t.after(() => ctrl.abort())
+  let requests = 0
+  const ctx = { signal: ctrl.signal, request: () => requests++ }
+  const glass = architecturalFinish(ctx, 'glass')
+  const water = architecturalFinish(ctx, 'water')
+  const fallback = architecturalFinish(ctx, 'water', { detail: false })
+  assert.ok(glass.material instanceof THREE.MeshPhysicalMaterial)
+  assert.ok(water.material instanceof THREE.MeshPhysicalMaterial)
+  assert.equal(glass.material.ior, 1.5)
+  assert.equal(water.material.ior, 1.333)
+  assert.equal(glass.material.metalness, 0)
+  assert.equal(water.material.metalness, 0)
+  assert.equal(glass.material.transparent, true)
+  assert.equal(glass.material.forceSinglePass, true)
+  assert.equal(glass.material.depthWrite, false)
+  assert.equal(water.material.transparent, false)
+  assert.equal(fallback.material.map, null)
+  assert.equal(fallback.material.normalMap, null)
+  assert.equal(requests, 0)
+
+  for (const mat of [glass.material, water.material]) {
+    const normal = mat.normalMap
+    assert.ok(normal instanceof THREE.DataTexture)
+    assert.equal(normal.colorSpace, THREE.NoColorSpace)
+    assert.equal(normal.wrapS, THREE.RepeatWrapping)
+    assert.equal(normal.wrapT, THREE.RepeatWrapping)
+    const bytes = normal.image.data
+    assert.ok(bytes)
+    assert.ok(bytes.some((value: number, i: number) => i % 4 === 0 && value < 126))
+    assert.ok(bytes.some((value: number, i: number) => i % 4 === 0 && value > 129))
+    assert.ok(bytes.every((value: number, i: number) => i % 4 !== 2 || value >= 128))
+  }
+  const map = water.material.map
+  assert.ok(map instanceof THREE.DataTexture)
+  assert.equal(map.colorSpace, THREE.SRGBColorSpace)
+  const tintBytes = map.image.data
+  assert.ok(tintBytes)
+  const light = [...tintBytes].filter((_, i) => i % 4 === 1) as number[]
+  // Real water has low-contrast diffuse colour variation; specular lighting
+  // is responsible for its highlights. Avoid the former high-contrast grid.
+  const contrast = Math.max(...light) - Math.min(...light)
+  assert.ok(contrast >= 8 && contrast <= 24)
+  ctrl.abort()
+})
+
+test('optical maps are shared, survive another surface disposal and release on last owner', () => {
+  const a = new AbortController()
+  const b = new AbortController()
+  const ctx = (ctrl: AbortController) => ({ signal: ctrl.signal, request() {} })
+  const first = architecturalFinish(ctx(a), 'water')
+  const second = architecturalFinish(ctx(b), 'water')
+  const glassOne = architecturalFinish(ctx(a), 'glass')
+  const glassTwo = architecturalFinish(ctx(b), 'glass')
+  const maps = [first.material.map!, first.material.normalMap!, glassOne.material.normalMap!]
+  assert.equal(first.material.map, second.material.map)
+  assert.equal(first.material.normalMap, second.material.normalMap)
+  assert.equal(glassOne.material.normalMap, glassTwo.material.normalMap)
+  let disposed = 0
+  for (const map of maps) map.addEventListener('dispose', () => disposed++)
+  a.abort()
+  assert.equal(disposed, 0)
+  assert.ok(second.material.map)
+  assert.ok(glassTwo.material.normalMap)
+  second.dispose()
+  assert.equal(disposed, 2)
+  glassTwo.dispose()
+  assert.equal(disposed, 3)
+  b.abort()
+  assert.equal(disposed, 3)
+})
+
 test('invalid names, colours and aborted mounts are rejected', () => {
   const ctrl = new AbortController()
   const ctx = { signal: ctrl.signal, request() {} }

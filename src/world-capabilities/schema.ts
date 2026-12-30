@@ -20,10 +20,11 @@ const bindingSchema = z.strictObject({
   capabilityId: capabilityDefinitionSchema.shape.id,
   targetId: target,
   targetGeneration: generation,
-  dataSource: z.literal('local-or-sample'),
+  dataSource: z.enum(['local-or-sample', 'component-observations']),
   trigger: capabilityDefinitionSchema.shape.triggers.element,
   allowedEffects: z.tuple([z.literal('show-summary')]),
   anchor: z.literal('target'),
+  instanceScoped: z.literal(true).optional(),
 })
 export type Binding = z.infer<typeof bindingSchema>
 
@@ -31,13 +32,17 @@ export function bindingFor(
   def: CapabilityDefinition,
   targetId: string,
   targetGeneration: number,
+  instanceScoped = false,
 ): Binding {
   return {
-    id: builtin(def.id)?.binding ?? 'package-' + def.id,
+    id: instanceScoped
+      ? bindingId.parse('p-' + def.id + '-' + targetId)
+      : (builtin(def.id)?.binding ?? 'package-' + def.id),
+    ...(instanceScoped ? { instanceScoped: true as const } : {}),
     capabilityId: def.id,
     targetId,
     targetGeneration,
-    dataSource: 'local-or-sample',
+    dataSource: instanceScoped ? 'component-observations' : 'local-or-sample',
     trigger: def.triggers[0],
     allowedEffects: ['show-summary'],
     anchor: 'target',
@@ -123,7 +128,11 @@ const publishedItem = z
       }
     }
     if (
-      !sameData(binding, bindingFor(item.definition, binding.targetId, binding.targetGeneration)) ||
+      (binding.instanceScoped && (builtin(id) || ('p-' + id + '-' + binding.targetId).length > 47)) ||
+      !sameData(
+        binding,
+        bindingFor(item.definition, binding.targetId, binding.targetGeneration, binding.instanceScoped),
+      ) ||
       (item.definition.applicability.entityIds &&
         !item.definition.applicability.entityIds.includes(binding.targetId))
     )

@@ -66,7 +66,7 @@ function stateOf(world: WorldSnapshot, id: string, field: string) {
   const state = world.entities.find((e) => e.id === id)?.state
   return state && Object.hasOwn(state, field) ? state[field] : undefined
 }
-function matches(
+export function matchesSkillEvent(
   t: SkillTrigger,
   before: WorldSnapshot,
   after: WorldSnapshot,
@@ -78,7 +78,13 @@ function matches(
   if (t.type === 'entity_state_changed' && t.actor && t.actor !== causedBy) return false
   const a = t.type === 'time_changed' ? from : stateOf(before, t.target, t.field)
   const b = t.type === 'time_changed' ? to : stateOf(after, t.target, t.field)
-  return a !== undefined && a !== b && b === t.to && (t.from === undefined || t.from === a)
+  return (
+    a !== undefined &&
+    b !== undefined &&
+    a !== b &&
+    (t.to === '*' || b === t.to) &&
+    (t.from === undefined || t.from === a)
+  )
 }
 
 /** A rule owns a disposable draft. A later refusal also discards earlier steps and stance. */
@@ -169,7 +175,7 @@ function settle(
       if (
         skill.enabled &&
         (!skill.timeGuard || skill.timeGuard === config.time) &&
-        matches(skill.trigger, before, after, causedBy, from, to)
+        matchesSkillEvent(skill.trigger, before, after, causedBy, from, to)
       )
         pending.set(skill.id, skill)
   }
