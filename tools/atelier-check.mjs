@@ -84,6 +84,8 @@ async function open(name, url, mobile = false) {
   )
   await waitForHabitat(page)
   await page.locator('#atelier-open').waitFor({ state: 'visible' })
+  assert.equal(await page.innerText('#intent-open'), '对话')
+  assert.equal(await page.getAttribute('#intent-panel', 'aria-label'), '和设计搭档说话')
   stats.devicePixelRatio = await page.evaluate(() => devicePixelRatio)
   stats.backend = await page.evaluate(() => {
     const gl = document.querySelector('#scene').getContext('webgl2')

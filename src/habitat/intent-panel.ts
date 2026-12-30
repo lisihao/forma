@@ -90,10 +90,12 @@ export function intentPanel(
   const room = byId('room')
   const panel = el('section')
   panel.id = 'intent-panel'
-  panel.setAttribute('aria-label', '和林岚说话')
+  let companion = '搭档'
+  const dialogue = () => '和' + companion + '说话'
+  panel.setAttribute('aria-label', dialogue())
   panel.hidden = true
   room.append(panel)
-  const launcher = button('和林岚说话', open, MessageSquareText)
+  const launcher = button('对话', open, MessageSquareText)
   launcher.id = 'intent-open'
   launcher.hidden = true
   launcher.setAttribute('aria-controls', panel.id)
@@ -103,7 +105,7 @@ export function intentPanel(
   const dismiss = button('', () => close(true), X)
   dismiss.id = 'intent-close'
   dismiss.setAttribute('aria-label', '关闭对话框')
-  const title = el('h2', '和林岚说话')
+  const title = el('h2', dialogue())
   const manage = button('技能与规则', showLibrary)
   manage.id = 'skills-open'
   const back = button('返回对话', reset)
@@ -111,9 +113,10 @@ export function intentPanel(
   heading.append(title, manage, back, dismiss)
   const library = skillsPanel(ctx, showLibrary)
   const updateLauncher = (badge?: string) => {
+    const caption = panel.hasAttribute('data-component') ? '对话' : dialogue()
     launcher.replaceChildren(
       launcher.firstChild!,
-      document.createTextNode(badge ? `和林岚说话 · ${badge}` : '和林岚说话'),
+      document.createTextNode(badge ? caption + ' · ' + badge : caption),
     )
   }
   const capabilityDev = capabilityDevPanel(
@@ -129,7 +132,7 @@ export function intentPanel(
   prompt.maxLength = 500
   prompt.autocomplete = 'off'
   prompt.placeholder = '比如，把茶杯挪到窗边矮柜，或用桌上的书帮我算点东西'
-  const promptLabel = el('label', '想让林岚帮你做什么？')
+  const promptLabel = el('label', '想让搭档帮你做什么？')
   promptLabel.htmlFor = prompt.id
   const mode = el('div', undefined, 'intent-row')
   const credit = el('span')
@@ -372,14 +375,14 @@ export function intentPanel(
       }
       return components.draw()
     }
-    promptLabel.textContent = '想让林岚帮你做什么？'
+    promptLabel.textContent = '想让' + companion + '帮你做什么？'
     prompt.placeholder = originalPlaceholder
     const registry = roomRegistry(readHabitat(owner.current))
     const world = registry.snapshot()
     const label = (id: string) => world.entities.find((e) => e.id === id)?.labels.zh ?? id
     const managing = state.phase === 'skills'
     const developing = capabilityDev.isOpen()
-    title.textContent = developing ? '开发新能力' : managing ? '技能与规则' : '和林岚说话'
+    title.textContent = developing ? '开发新能力' : managing ? '技能与规则' : dialogue()
     manage.hidden = busy() || managing || developing
     back.hidden = !managing && !developing
     for (const area of [input, mode, output, actions, meter]) area.hidden = managing || developing
@@ -656,12 +659,13 @@ export function intentPanel(
         close(false)
         if (registered) byId('atelier').querySelector('.atelier-bar')!.append(launcher)
         else btn('world-query-open').before(launcher)
-        launcher.lastChild!.textContent = registered ? '对话' : '和林岚说话'
-        panel.setAttribute(
-          'aria-label',
-          registered ? '和' + other!.spec.character.name + '说话' : '和林岚说话',
-        )
         panel.toggleAttribute('data-component', registered)
+      }
+      const name = (view ?? other)?.spec.character.name
+      if (name && (companion !== name || wasComponent !== registered)) {
+        companion = name
+        panel.setAttribute('aria-label', dialogue())
+        updateLauncher(registered ? undefined : capabilityDev.badge())
       }
       launcher.hidden = !view && !registered
       launcher.disabled = !ready || !ctx.stage()
