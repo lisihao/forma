@@ -111,7 +111,11 @@
 
 ## 研发路线图
 
-**下一幕《山海谷的设计委托》** 客户希望挡住西晒，又想从长凳上看海。你和设计搭档在大桌上比较两扇窗，把同一条规则交给不同的格栅。移动长凳，重新试算，再把能继续修改的方案交给客户。[试做记录与边界](docs/habitat/component-programs.md)
+**山海谷的设计委托**　桌上的房子搭到第六步，你想把首层挑高 30 厘米。改好尺寸，导出一个 HTML，另一人断网打开就能接着盖二楼。[看实拍，自己试一遍](docs/habitat/parametric-assembly.md)
+
+[![山海谷工作台上的临海宅邸](docs/habitat/parametric-assembly/residence.webp)](docs/habitat/parametric-assembly.md)
+
+[临海宅邸](examples/habitat/seaside-residence.world.json)和[桌面音箱](examples/habitat/seaside-speaker.world.json)共用同一个 Forma 装配插件。当前用作者编写的蓝图和本地参数指令搭建。另一个[窗墙实验](docs/habitat/component-programs.md)演示了怎样在遮挡西晒的同时保留看海视野。通过 Gmail 接收客户照片并生成初稿是下一步。
 
 这是接下来四周要验证的体验。[完整开发计划](docs/development-plan.md)按实测进度调整。
 
