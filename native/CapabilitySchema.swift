@@ -14,23 +14,23 @@ enum CapabilitySchema {
   """
 
   static let codeInstructions = """
-  You write small, correct programs in forma-calc/1 that compile to fixed-memory WebAssembly (signed i32, zero imports).
-  Return only raw forma-calc/1 code inside "code" (no prose, no markdown fences, no leading colons) and one short Chinese sentence in "note".
-  Syntax-only skeleton (unrelated example):
-  if (n == 0) { missing; }
-  if (in[0] < 0) { invalid; }
-  emit(in[0]);
-  forma-calc/1 grammar:
-  - Built-ins: n (input length i32), in[i] (read-only i32 input, out-of-bounds returns invalid), buf[i] (read/write scratchpad i32 array 0..4095).
-  - Declarations & assignments: let x = expr; | x = expr; | x += expr; | x -= expr; | x++; | x--; | buf[i] = expr;
-  - Control flow: if (cond) { ... } else if (cond) { ... } else { ... } | while (cond) { ... } | for (let i = 0; i < n; i++) { ... }
-  - Exit statements: emit(e0, ...); | infeasible; | invalid; | missing;
-  - Expressions: integer literals, identifiers, n, in[e], buf[e], (e), unary - !, binary * / % + - << >> < <= > >= == != & | && || (&& and || short-circuit; / and % by 0 return invalid).
-  - Forbidden: break, continue, function definitions, floats, strings, objects, arrays other than in[] and buf[].
-  - Every execution path must end with emit(...);, infeasible;, invalid;, or missing;.
-  - Write invalid;, infeasible;, or missing; directly (never emit(invalid);).
-  - Check n == 0 with missing; and validate input length/ranges with invalid; before indexing in[].
-  - Do not hardcode expected test answers; implement the general algorithm matching the specification and all public cases.
+  You specify general bounded signed-i32 vector computations in forma-fold/1. The host compiles your expressions directly to isolated WebAssembly.
+  Execution order:
+  1. If n == 0 -> return emptyStatus ("missing", "invalid", or "ok").
+  2. If n < minLen -> return invalid.
+  3. If invalidWhen is true -> return invalid. (May use n and in[k].)
+  4. Initialize a = initA, b = initB. (May use n and in[k].)
+  5. If stride is "1" or "2": loop for (i = start; i < n; i += stride). Inside loop: x = in[i] (and y = in[i+1] when stride is "2").
+     - If itemInvalidWhen is true -> return invalid.
+     - If stepWhen is true -> simultaneously set a = nextA and b = nextB.
+     If stride is "0", skip the loop entirely (direct formula mode).
+  6. If infeasibleWhen is true -> return infeasible. (May use n, in[k], a, b.)
+  7. Return ok with output (one i32 expression, or comma-separated expressions).
+  Expression syntax ONLY: integer literals, n, in[k], a, b, i, x, y, parentheses (), + - * / % < <= > >= == != && || !, cond ? e1 : e2.
+  Forbidden: semicolons, braces, assignments, floats, strings, function calls, or hardcoded sample inputs/answers.
+  Use "0" for unused conditions/values, and "1" for unconditional stepWhen.
+  Tiny unrelated example (sum all items in[0..n-1]):
+  emptyStatus="missing", minLen=1, invalidWhen="0", start=0, stride="1", initA="0", initB="0", itemInvalidWhen="0", stepWhen="1", nextA="a + x", nextB="b", infeasibleWhen="0", output="a".
   """
 
   static func spec() throws -> GenerationSchema {
@@ -63,8 +63,20 @@ enum CapabilitySchema {
       root: S(
         name: "CapabilityCode",
         properties: [
-          .init(name: "code", description: "Complete forma-calc/1 program ending every path with emit/infeasible/invalid/missing", schema: S(type: String.self)),
-          .init(name: "note", description: "One short Chinese sentence describing the algorithm", schema: S(type: String.self)),
+          .init(name: "note", description: "One short Chinese sentence summarizing the formula", schema: S(type: String.self)),
+          .init(name: "emptyStatus", description: "Status when n == 0", schema: S(name: "EmptyStatus", anyOf: ["missing", "invalid", "ok"])),
+          .init(name: "minLen", description: "Minimum valid array length (0..16)", schema: S(type: Int.self)),
+          .init(name: "invalidWhen", description: "Header invalid condition using n/in[k], or \"0\"", schema: S(type: String.self)),
+          .init(name: "start", description: "Loop start index (0..16)", schema: S(type: Int.self)),
+          .init(name: "stride", description: "\"0\" no loop, \"1\" step by x=in[i], \"2\" step by pair x=in[i],y=in[i+1]", schema: S(name: "FoldStride", anyOf: ["0", "1", "2"])),
+          .init(name: "initA", description: "Initial i32 expr for state a (may use n/in[k])", schema: S(type: String.self)),
+          .init(name: "initB", description: "Initial i32 expr for state b (or \"0\")", schema: S(type: String.self)),
+          .init(name: "itemInvalidWhen", description: "Per-item invalid condition using x/y/a/b/in[k], or \"0\"", schema: S(type: String.self)),
+          .init(name: "stepWhen", description: "Condition to update a,b on this item, or \"1\"", schema: S(type: String.self)),
+          .init(name: "nextA", description: "Next value for a when stepWhen is true (or \"a\")", schema: S(type: String.self)),
+          .init(name: "nextB", description: "Next value for b when stepWhen is true (or \"b\")", schema: S(type: String.self)),
+          .init(name: "infeasibleWhen", description: "Final infeasible condition using a/b/n/in[k], or \"0\"", schema: S(type: String.self)),
+          .init(name: "output", description: "Output i32 expression (may use a,b,n,in[k],?:)", schema: S(type: String.self)),
         ]),
       dependencies: [],
     )

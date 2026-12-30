@@ -234,7 +234,7 @@ func output(_ value: [String: Any]) {
       let session = LanguageModelSession(model: model, instructions: instructions)
       let response = try await session.respond(
         to: request, schema: schema,
-        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "forge" || selectedMode == "capability-code" ? 1600 : selectedMode == "choose" ? 80 : selectedMode == "environment" ? 220 : selectedMode == "capability-spec" || selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
+        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "forge" ? 1600 : selectedMode == "choose" ? 80 : selectedMode == "environment" ? 220 : selectedMode == "capability-code" || selectedMode == "capability-spec" || selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
       usage = [
         "input": (usage?["input"] ?? 0) + response.usage.input.totalTokenCount,
         "output": (usage?["output"] ?? 0) + response.usage.output.totalTokenCount,

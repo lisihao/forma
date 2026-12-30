@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
-import { compileCapability } from '../tools/capability-dev/compiler'
+import { compileCapability, formatFoldSource, lowerFoldToCalc, type FormaFold } from '../tools/capability-dev/compiler'
 import { createCapabilityDevService } from '../tools/capability-dev/service'
 import { runWasm } from '../plugins/compute-wasm-local/worker'
 import { demoProjection, totalSource } from '../tools/capability-dev/fixtures'
@@ -180,4 +180,92 @@ test('dynamic task submission verifies bounded repairs, rejects private fields, 
       task: { ...customTask, counterexample: 'apiKey: sk-12345678901234567890' },
     }),
   )
+})
+
+test('forma-fold/1 lowers general vector expressions with ternary ops and blocks statement injection', async () => {
+  // Direct non-loop formula (stride: 0)
+  const direct: FormaFold = {
+    format: 'forma-fold/1',
+    emptyStatus: 'missing',
+    minLen: 3,
+    invalidWhen: 'in[2] <= 0',
+    start: 0,
+    stride: 0,
+    initA: '0',
+    initB: '0',
+    itemInvalidWhen: '0',
+    stepWhen: '0',
+    nextA: 'a',
+    nextB: 'b',
+    infeasibleWhen: 'in[0] < in[1] || (in[0] - in[1]) / in[2] < 1',
+    output: '(in[0] - in[1]) / in[2]',
+  }
+  const directJson = JSON.stringify(direct)
+  const directOk = await exec(directJson, [250, 40, 50])
+  assert.equal(directOk.status, 'ok')
+  if (directOk.status === 'ok') assert.deepEqual(directOk.data.values, [4])
+  assert.equal((await exec(directJson, [30, 50, 10])).status, 'infeasible')
+  assert.equal((await exec(directJson, [100, 10, 0])).status, 'invalid_input')
+  assert.equal((await exec(directJson, [])).status, 'missing_data')
+  assert.match(formatFoldSource(directJson), /stride=0/)
+
+  // Single-pass loop (stride: 1) with simultaneous a/b update and ternary expression
+  const loopFold: FormaFold = {
+    format: 'forma-fold/1',
+    emptyStatus: 'missing',
+    minLen: 2,
+    invalidWhen: 'in[0] < 0',
+    start: 1,
+    stride: 1,
+    initA: '0',
+    initB: '0',
+    itemInvalidWhen: 'x <= 0',
+    stepWhen: 'a + x <= in[0]',
+    nextA: 'a + x',
+    nextB: 'b + 1',
+    infeasibleWhen: 'b == 0',
+    output: 'b > 0 ? b : 0, a',
+  }
+  const loopOk = await exec(JSON.stringify(loopFold), [75, 30, 45, 50])
+  assert.equal(loopOk.status, 'ok')
+  if (loopOk.status === 'ok') assert.deepEqual(loopOk.data.values, [2, 75])
+  assert.equal((await exec(JSON.stringify(loopFold), [5, 10, 20])).status, 'infeasible')
+  assert.equal((await exec(JSON.stringify(loopFold), [50, -2])).status, 'invalid_input')
+
+  // Pairwise loop (stride: 2) using x and y + odd-length rejection
+  const pairFold: FormaFold = {
+    format: 'forma-fold/1',
+    emptyStatus: 'missing',
+    minLen: 3,
+    invalidWhen: '0',
+    start: 1,
+    stride: 2,
+    initA: 'in[0]',
+    initB: '0',
+    itemInvalidWhen: 'x < 0 || y < 0',
+    stepWhen: '1',
+    nextA: 'a',
+    nextB: 'b + (x * y)',
+    infeasibleWhen: 'b > a',
+    output: 'b',
+  }
+  const pairOk = await exec(JSON.stringify(pairFold), [100, 3, 10, 4, 5])
+  assert.equal(pairOk.status, 'ok')
+  if (pairOk.status === 'ok') assert.deepEqual(pairOk.data.values, [50])
+  assert.equal((await exec(JSON.stringify(pairFold), [100, 3, 10, 4])).status, 'invalid_input')
+  assert.equal((await exec(JSON.stringify(pairFold), [40, 3, 10, 4, 5])).status, 'infeasible')
+  assert.match(lowerFoldToCalc(pairFold), /let y = in\[i \+ 1\];/)
+
+  // Reject statement injection characters in expression fields.
+  assert.throws(
+    () => compileCapability(JSON.stringify({ ...direct, output: '1; emit(99)' })),
+    /disallowed character/,
+  )
+  assert.throws(
+    () => compileCapability(JSON.stringify({ ...direct, invalidWhen: '1) { invalid; } if (0' })),
+    /disallowed character/,
+  )
+  // Legacy malformed JSON AST keeps exact contract error.
+  assert.throws(() => compileCapability('{"locals":[],"body":[]}bad'), /^Error: Invalid capability source$/)
+  assert.throws(() => compileCapability('{"unknown":1}'), /^Error: Invalid capability source$/)
 })

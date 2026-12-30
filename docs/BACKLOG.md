@@ -153,9 +153,9 @@
 ---
 
 ### 🟡 P1-D · 房间内非阻塞后台能力开发闭环（`feat/p1d-in-room-capability-dev` · [实施与实测报告](habitat/in-room-capability-dev.md)）
-- **已打通全链路**：在 `#co-built-home`「房间指令」中完成 `missing_capability → 可编辑自然语言简报与公开正反例 → 授权非阻塞后台开发（取消丢弃迟到结果、目标变更 `stale_target`、失败/需重查徽章保留诊断）→ 浏览器 Blob Worker 复验 → 原物预览/采纳/撤销 → 自然语言直接复用 → 翻书自动重算 → 断网 `file://` 0 HTTP 重算`；新增通用有界 signed-`i32` DSL `forma-calc/1`（并修复 `loopLocals` 与 `tempLocals` 冲突 bug）及本机 `$0` Apple `FoundationModels`（`native/CapabilitySchema.swift` + `apple-model.ts`）接入。
-- **CI `fixed_replay` 全绿**：84/84 专项单测、`capability-dev-check.mjs`（`leaks: 0`、`lateWrites: 0`）、`p1d-in-room-dev-check.mjs --ci`（`adoptUndoRedo`、`reusedViaNL: 3`、`bookOpenAutoRecompute: 2`、离线 `14,989,101 B` `0 HTTP`、在线/离线静止均 `0 rAF / 0 GL / 0 frames`、`390×844` `16/16 ≥ 44 px`、`errors: []`）。
-- **真机模型诚实边界（待协调更强模型或本地权重）**：本机 `$0` Apple `FoundationModels`（~3B）已实测起草简报与精确 token 计量（`unknownUsageCalls: 0`），但在 2 次修复内未通过两项通用代码生成（训练排程 `2,778 in / 389 out`，超阈值计数 `2,735 in / 407 out`；单次诊断可见后者算法逻辑已正确但输出 `let n = input length i32;` / `invalid_input;`）。未调用付费 `ds`/`neon` 或 `codex` CLI；本机未装 Ollama 且无本地代码模型权重。不以 `fixed_replay` 冒充真模型完成。
+- **已打通全链路**：在 `#co-built-home`「房间指令」中完成 `missing_capability → 可编辑自然语言简报与公开正反例 → 授权非阻塞后台开发（取消丢弃迟到结果、目标变更 `stale_target`、失败/需重查徽章保留诊断）→ 浏览器 Blob Worker 复验 → 原物预览/采纳/撤销 → 自然语言直接复用 → 翻书自动重算 → 断网 `file://` 0 HTTP 重算`；支持旧 JSON AST、通用有界 signed-`i32` DSL `forma-calc/1`（含三元 `?:` 与 `loopLocals` 隔离修复）及约束表达机 `forma-fold/1`（14 个扁平字段确定性降维到 `forma-calc/1`，防注入并双存 `run.fold.json` + `run.calc`）。
+- **CI `fixed_replay` 全绿**：85/85 专项单测、`capability-dev-check.mjs`（`leaks: 0`、`lateWrites: 0`）、`p1d-in-room-dev-check.mjs --ci`（`adoptUndoRedo`、`reusedViaNL: 3`、`bookOpenAutoRecompute: 2`、离线 `14,989,105 B` `0 HTTP`、在线/离线静止均 `0 rAF / 0 GL / 0 frames`、`390×844` `16/16 ≥ 44 px`、`errors: []`）。
+- **本机 `$0` Apple ~3B 四格式实测（诚实边界）**：同机对比 `sourceGrammar`（非法 JSON）、`forma-calc/1`（语法滑点）、`forma-ir/1`（5 字段指令数组触发 `r0=r0` 重复截断至 2,000 tok）、`forma-fold/1`（`~3.3 s / 121–159 tok`，4/4 合法 JSON 零截断，但 4/4 任务仍在 2 次修复内失败；Task 4 通过 3/4 仅漏 `[100,20,0] -> invalid_input`）。通用多条件代码生成超出 ~3B 本机模型上限；未调用付费 `ds`/`neon` 或 `codex` CLI，本机未装 Ollama 且无本地代码模型权重。不以 `fixed_replay` 冒充真模型完成。
 
 ### ✅ P1-B · 通用能力发现、动态 Wasm 装载、绑定与存档（源 `abce11c` · [实施文档与实拍](habitat/capability-compute.md)）
 - **交付与验收**：源分支 `feat/p1b-general-capability-discovery-install@abce11c` [CI #52546165412](https://github.com/lisihao/forma/actions/runs/52546165412) `verify` + `field` 全绿；已合入 `main`（`7bebe34`）；

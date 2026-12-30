@@ -13,48 +13,57 @@ P1-D connects the P1-A runtime (`plugins/compute-wasm-local/`), P1-B package dis
 7. When a candidate passes the dev Worker, the browser checks target freshness and re-verifies the module inside an isolated Blob Worker before showing the preview and **「采纳并装到原物件」** (`#cap-dev-adopt`).
 8. After adoption, natural-language re-invocation runs directly (`0` dev / `0` model), opening `desk_book` triggers automatic recomputation (`book-open`), custom local inputs persist and recompute on device, and exported offline HTML runs via `file://` with `0` HTTP requests and `0` model calls.
 
-## Supported I/O & `forma-calc/1` Boundaries
+## Supported I/O & Compiler Boundaries
 
 - **Inputs**: bounded signed `i32` vector (`<= 256` items).
 - **Sandbox**: ABI-1 `wasm32`, single fixed 64 KiB memory page (no growth), zero imports, `<= 48 KiB` compiled module, `<= 2 s` execution timeout, `show-summary` effect only.
 - **Scratchpad**: `buf[0..4095]` mapped to byte offset `32768..49151` (disjoint from `inPtr=4096` and `outPtr=8192`).
-- **Compiler (`tools/capability-dev/compiler.ts`)**: preserves legacy JSON AST (`{...}`) and adds imperative DSL **`forma-calc/1`** (`n`, bounds-checked `in[i]` and `buf[i]`, `let`/`const`/`var`/`int`, uninitialized `let x;`, `+=`/`-=`/`++`/`--`, `if`/`else if`/`else`, `while`, `for`, single-statement bodies, short-circuit `&&`/`||`, safe `div_s`/`rem_s` guards, `emit(...)`, `infeasible;`, `invalid;`, `missing;`, optional `return` exit prefix, and line-numbered diagnostics). Loop flags live in `loopLocals`, separate from expression temporaries (`tempLocals`), preventing array-index temporaries from clobbering loop flags.
+- **Three supported source representations (`tools/capability-dev/compiler.ts`)**:
+  1. **Legacy JSON AST (`{...}`)**: preserved intact (including exact `'Invalid capability source'` error contract).
+  2. **`forma-calc/1` imperative DSL**: `n`, bounds-checked `in[i]` and `buf[i]`, `let`/`const`/`var`/`int`, uninitialized `let x;`, `+=`/`-=`/`++`/`--`, `if`/`else if`/`else`, `while`, `for`, single-statement bodies, short-circuit `&&`/`||`, ternary `cond ? a : b`, safe `div_s`/`rem_s` guards, `emit(...)`, `infeasible;`, `invalid;`, `missing;`, optional `return` exit prefix, and line-numbered diagnostics. Loop flags live in `loopLocals`, separate from expression temporaries (`tempLocals`).
+  3. **`forma-fold/1` constrained vector expression machine** (used by Apple `FoundationModels` via `DynamicGenerationSchema`, `samplingMode: .greedy`, `600` max response tokens): 14 flat fields (`emptyStatus`, `minLen`, `invalidWhen`, `start`, `stride: 0|1|2`, `initA`, `initB`, `itemInvalidWhen`, `stepWhen`, `nextA`, `nextB`, `infeasibleWhen`, `output`, plus `note`) covering direct formulas (`stride: 0`), single-pass loops (`stride: 1`), and pairwise loops (`stride: 2`). Expression fields reject `;`, `{`, `}`, newlines, and length `> 240` (preventing cross-field statement injection). Lowers deterministically into `forma-calc/1` and archives both `run.fold.json` and lowered `run.calc` in `pkg.source.files`.
 - **Privacy**: dynamic task submissions reject private/credential-like text via `hasPrivateText()`. Only user-reviewed synthetic cases are sent to the backend; HTTP 400 responses stay generic (`invalid_request`).
 
 ## Verification Results (Provenance Strictly Separated)
 
 ### 1. Automated & `fixed_replay` (CI Mode — Not Real Model Inference)
 
-- **Targeted unit suite**: `npx tsx --test tests/capability-dev*.test.ts tests/capability-pipeline-integration.test.ts tests/world-capabilities*.test.ts tests/world-planner*.test.ts` → **84/84 passed** (0 failed, 0 skipped), including `forma-calc/1` ergonomics, loop-local isolation regression, and `emit(invalid)` diagnostic.
+- **Targeted unit suite**: `npx tsx --test tests/capability-dev*.test.ts tests/capability-pipeline-integration.test.ts tests/world-capabilities*.test.ts tests/world-planner*.test.ts` → **85/85 passed** (0 failed, 0 skipped), covering `forma-calc/1` ergonomics, loop-local isolation, `forma-fold/1` (`stride: 0/1/2`), ternary `?:`, statement-injection rejection, and legacy JSON AST contract.
 - **Service & privacy gate**: `node tools/capability-dev-check.mjs` → passed (`capped-total` `166 B`, SHA-256 `916f5fb74d4c9ed070f393c120af98a4a9cdeaef613cbc1dcfab180c790d0415`, `6` cases, `1/2` repairs, `staleTargetsRejected: 3`, `lateWrites: 0`, `privacy: { rejected: 8, filesScanned: 16, leaks: 0 }`).
 - **Browser E2E (`node tools/p1d-in-room-dev-check.mjs --ci`)** — Chrome `159.0.8154.113`, explicit `fixed_replay`:
   - `cancelZeroMutation: true`, `roomLiveDuringDev: true`, `adoptUndoRedo: true`
-  - `provenance`: `fixed_replay`, `calls: 0`, `tokens: 0/0`, `attempts: { initial: 1, repairs: 1, maxRepairs: 2 }`, `timingsMs: { total: 63.2, model: 0, build: 0.5, verify: 58.6 }`, `$0`
+  - `provenance`: `fixed_replay`, `calls: 0`, `tokens: 0/0`, `attempts: { initial: 1, repairs: 1, maxRepairs: 2 }`, `timingsMs: { total: 52.7, model: 0, build: 0.4, verify: 50.1 }`, `$0`
   - Natural-language reuse: `训练排程　可安排项数 3`
   - Real `desk_book` `book-open` auto-recompute (without clicking Run): `训练排程　可安排项数 2`
-  - Exported offline HTML: `14,989,101 B` (SHA-256 `d9e4221058b223b6a798a45f708f8f33790c651ff8763e12729d0d9caffacce2`)
+  - Exported offline HTML: `14,989,105 B` (SHA-256 `e1a67cde6f9f13200964a3f059d8b1ea1e39fe82287ca64331326186a2f607dc`)
   - Offline `file://` recompute: `http: 0`, `cost: 2`, `errors: []`
-  - Quiet idle windows: online `1103.9 ms` (`0 rAF / 0 GL / 0 frames`), offline `1104.8 ms` (`0 rAF / 0 GL / 0 frames`)
+  - Quiet idle windows: online `1103.2 ms` (`0 rAF / 0 GL / 0 frames`), offline `1103.0 ms` (`0 rAF / 0 GL / 0 frames`)
   - Mobile `390×844` touch emulation: `overflow: false`, `16/16` controls `>= 44 px`
-  - Screenshots inspected visually: single clean header, sharp framed `desk_book` behind preview, readable reuse readout, clean mobile layout.
+  - `node tools/mobile-probe-check.mjs`: passed across all 4 scenes (`0/22`, `0/23`, `0/19`, `0/30` small targets, 0 idle requests).
 
-### 2. Real On-Device `Apple FoundationModels` (`$0`, Zero External Network)
+### 2. Real On-Device `Apple FoundationModels` (~3B, `$0`, `samplingMode: .greedy`, Zero External Network)
 
-Compiled via `npm run native` (`native/CapabilitySchema.swift` + `native/ModelPlanner.swift`); `.local/model-planner` reports `{"available":true}` with exact token usage (`unknownUsageCalls: 0`, `estimatedCostUsd: 0`).
+Compiled via `npm run native` (`native/CapabilitySchema.swift` + `native/ModelPlanner.swift`); `.local/model-planner` reports `{"available":true}` with exact token usage (`unknownUsageCalls: 0`, `estimatedCostUsd: 0`). Four representations were empirically benchmarked on the same on-device model:
 
-| Run / Task | Outcome | Calls | Input / Output Tokens | Repairs | Total / Model Time | Exact Failure Diagnostic |
+| Representation | Tokens / Call | Latency / Call | Valid JSON | Observed Failure Mode |
+|---|---:|---:|:---:|---|
+| P1-C `sourceGrammar` (auditor `9ca7789a`) | `619` in / `121` out | `7.3 s` | No | Copied literal `"left":expr,"right":expr` |
+| `forma-calc/1` (free-form C-like) | `~810` in / `~135` out | `~3.0 s` | Yes | Task 2 got loop/condition right, slipped on `let n = input length i32;` & `invalid_input;` |
+| `forma-ir/1` (5-field 32-op object array) | `~1,400` in / `733–2,000` out | `14–41 s` | Truncated | Greedy `r0 = r0` repetition loop hitting 2,000-token cap (`steps[41].dst` missing) |
+| **`forma-fold/1` (14 flat fields, current)** | `~1,190` in / `121–159` out | `~3.3 s` | **Yes (4/4)** | Eliminated repetition/truncation, but 4/4 still failed within 2 repairs (see below) |
+
+**Exact `forma-fold/1` 3-round service runs (`$0`, `unknownUsageCalls: 0`)**:
+
+| Task | Outcome | Calls | Input / Output Tokens | Repairs | Total Time | Exact Failure Diagnostic |
 |---|---|---:|---:|---:|---:|---|
-| `p1d-in-room-dev-check.mjs --apple` | `failed` | 3 | (see probe below) | 2/2 | ~11.4 s | `Line 1: 'n' is reserved and cannot be declared as a variable` |
-| Isolated probe: `Task1-TrainingFit` | `failed` | 3 | `2,778` / `389` | 2/2 | `11.42 s` / `11.41 s` | Attempt 0: `unknown variable 'invalid_'`; Attempts 1–2: `'n' is reserved and cannot be declared as a variable` |
-| Isolated probe: `Task2-ThresholdCount` | `failed` | 3 | `2,735` / `407` | 2/2 | `9.12 s` / `9.12 s` | Attempts 0–2: `unexpected character '.'` |
-
-**Raw single-shot diagnostic (`generateCapabilityCode`)**:
-- **Task 1** (`822` in / `133` out): emitted `let cap = n; ... invalid_; ... infeasible_; ... emit(count); note: ...` (wrong `cap`, trailing underscores on keywords, trailing prose).
-- **Task 2** (`806` in / `139` out): emitted the exact correct loop and condition (`for (let i = 1; i < n; i++) { if (in[i] > threshold) { count++; } } if (count > 0) { emit(count); } else { infeasible; }`), failing only on `let n = input length i32;` (echoed from grammar text) and `invalid_input;` in place of `missing;` / `invalid;`.
+| `Task1-TrainingFit` | `failed` | 3 | `4,092` / `411` | 2/2 | `11.8 s` | `invalid_input` on `ok` & `infeasible` cases (emitted literal `in[k] < 1`, `nextA=a`, `nextB=b`) |
+| `Task2-ThresholdCount` | `failed` | 3 | `3,964` / `377` | 2/2 | `9.2 s` | `Line 15: unknown variable 'count'` (picked `stride=2`, `output=count`) |
+| `Task3-BoundedSum` | `failed` | 3 | `3,987` / `411` | 2/2 | `10.0 s` | `Line 3: unknown variable 'i'` (also `in[k] <= 0`, inverted `in[0] > a + b`) |
+| `Task4-DirectQuota` | `failed` | 3 | `4,116` / `507` | 2/2 | `10.9 s` | Passed 3/4 cases; `[100,20,0]` returned `infeasible` instead of `invalid_input` (missing parens / `in[2] <= 0`) |
 
 ## Local Provider & CLI Gap Analysis
 
-- **`apple` (on-device `FoundationModels`, `$0`, zero network)**: fully integrated end-to-end (status, brief draft, codegen, exact token usage, cancel/timeout). The ~3B on-device model drafts usable starter briefs (users must still verify/edit cases), and is close on simple single-loop logic, but did not reliably obey strict `forma-calc/1` syntax and multi-condition constraints within `<= 2` repairs.
+- **`apple` (on-device `FoundationModels`, `$0`, zero network)**: fully integrated end-to-end (status, brief draft, `forma-fold/1` constrained decoding, exact token usage, cancel/timeout). `forma-fold/1` cut latency/output from `40 s / 2,000 tok` (truncated) down to `~3.3 s / ~135 tok` (4/4 valid JSON), yet the ~3B on-device model remains below the reasoning bar for reliable multi-condition algorithm synthesis and repair within `<= 2` rounds.
 - **`tools/capability-dev/service.ts`**: previously HTTP-only; now supports both on-device `apple` and `http`.
 - **`local` (Ollama `127.0.0.1:11434/v1`)**: `ollama` is not installed on this MacBook. `mlx_lm.generate` and `llama-cli` exist, but `~/.cache/huggingface/hub` contains no local coding LLM weights (only embedding/Whisper models).
 - **`codex` CLI (`cliAvailable: true`, `hasKey: false`) & `neon`/`ds` (`hasKey: true`)**: intentionally **not invoked**; they require explicit outbound/cost authorization.
@@ -70,6 +79,6 @@ npm run native && npm run dev
 
 ## Honest Limits & Next Steps
 
-- Real on-device `Apple FoundationModels` did not pass code generation end-to-end within `<= 2` repairs on either benchmark task; **P1-D is not claimed as real-model codegen complete** until a stronger authorized model (local Ollama/MLX coding weights, or explicitly authorized HTTP/CLI provider) or deterministic sampling + tighter DSL schema passes blind held-out tests.
+- Across all 4 tested representations, on-device `Apple FoundationModels` (~3B) did **not** pass unseen multi-condition code generation within `<= 2` repairs. **P1-D is not claimed as real-model codegen complete** until a stronger authorized model (local Ollama/MLX coding weights, or explicitly authorized HTTP/CLI provider) passes blind held-out tests.
 - Mobile check uses Chrome `390×844` touch emulation (not physical iOS/Android hardware).
-- `forma-calc/1` covers bounded integer-vector calculations with summary output only; 3D mesh mutations and external network access remain out of scope.
+- `forma-fold/1` and `forma-calc/1` cover bounded integer-vector calculations with summary output only; 3D mesh mutations and external network access remain out of scope.

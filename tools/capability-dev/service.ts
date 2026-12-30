@@ -8,7 +8,13 @@ import {
   probeAppleModel,
   type CapabilityBrief,
 } from './apple-model'
-import { compileCapability, sourceGrammar } from './compiler'
+import {
+  compileCapability,
+  formatFoldSource,
+  lowerFoldToCalc,
+  sourceGrammar,
+  type FormaFold,
+} from './compiler'
 import {
   availableRuntime,
   capabilityPackageSchema,
@@ -190,9 +196,9 @@ async function askAppleModel(
     ...publicCases,
   ]
   if (round && diagnostic) {
-    if (previous) lines.push(`Previous code:\n${previous}`)
+    if (previous) lines.push(`Previous fold spec:\n${formatFoldSource(previous)}`)
     lines.push(`Defects to fix: ${diagnostic}`)
-    lines.push('Fix all defects and return complete working forma-calc/1 code.')
+    lines.push('Fix all defects and return a complete working forma-fold/1 specification.')
   }
   try {
     const result = await generateCapabilityCode(lines.join('\n'), job.controller.signal)
@@ -356,22 +362,38 @@ async function develop(
       gap = !failures.length
         ? 'Missing positive or refusal evidence.'
         : failures
-            .map((wrong) =>
-              wrong.actualStatus !== wrong.expectedStatus
-                ? `Case "${wrong.name}" (${JSON.stringify(wrong.input)}): Worker returned status ${wrong.actualStatus}, expected ${wrong.expectedStatus}.`
-                : `Case "${wrong.name}" (${JSON.stringify(wrong.input)}): Worker returned cost ${wrong.actualCost}, expected ${wrong.expectedCost}.`,
-            )
+            .map((wrong) => {
+              if (wrong.actualStatus !== wrong.expectedStatus) {
+                const hint =
+                  wrong.actualStatus === 'timeout'
+                    ? ' (possible infinite loop — ensure loop counter advances)'
+                    : ''
+                return `Case "${wrong.name}" (${JSON.stringify(wrong.input)}): Worker returned status ${wrong.actualStatus}, expected ${wrong.expectedStatus}.${hint}`
+              }
+              return `Case "${wrong.name}" (${JSON.stringify(wrong.input)}): Worker returned cost ${wrong.actualCost}, expected ${wrong.expectedCost}.`
+            })
             .join('; ')
       if (generator.source === 'local_rule') break
       continue
     }
     timingsMs.total = performance.now() - job.started
-    const sourcePath = source.trim().startsWith('{') ? 'run.json' : 'run.calc'
+    const trimmedSource = source.trim()
+    let sourceFiles: { path: string; content: string }[]
+    if (trimmedSource.startsWith('{') && trimmedSource.includes('"forma-fold/1"')) {
+      sourceFiles = [
+        { path: 'run.fold.json', content: source },
+        { path: 'run.calc', content: lowerFoldToCalc(JSON.parse(source) as FormaFold) },
+      ]
+    } else if (trimmedSource.startsWith('{')) {
+      sourceFiles = [{ path: 'run.json', content: source }]
+    } else {
+      sourceFiles = [{ path: 'run.calc', content: source }]
+    }
     const pkg = await capabilityPackageSchema.parseAsync({
       format: 'forma.capability-package/1',
       definition,
       artifact: { encoding: 'wasm-base64', wasmBase64: Buffer.from(binary).toString('base64') },
-      source: { language: 'ts-encoder', files: [{ path: sourcePath, content: source }] },
+      source: { language: 'ts-encoder', files: sourceFiles },
       verification: {
         format: 'forma.capability-verification/1',
         capabilityId: definition.id,

@@ -204,6 +204,8 @@ const oneCharSyms = new Set([
   ']',
   ';',
   ',',
+  '?',
+  ':',
 ])
 const reserved = new Set([
   'let',
@@ -398,7 +400,7 @@ function compileCalc(source: string): Uint8Array {
     }
     if (tok.kind === 'sym' && tok.value === '(') {
       next()
-      const inner = parseOr(depth + 1)
+      const inner = parseTernary(depth + 1)
       expectSym(')', tok.line)
       return inner
     }
@@ -407,7 +409,7 @@ function compileCalc(source: string): Uint8Array {
         const arrayName = tok.value
         next()
         expectSym('[', tok.line)
-        const idx = parseOr(depth + 1)
+        const idx = parseTernary(depth + 1)
         expectSym(']', tok.line)
         const t = allocTemp(tok.line)
         const maxBound = arrayName === 'in' ? g('inLen') : c(SCRATCH_LEN)
@@ -553,6 +555,24 @@ function compileCalc(source: string): Uint8Array {
     return left
   }
 
+  function parseTernary(depth: number): LoweredExpr {
+    const cond = parseOr(depth)
+    if (!checkSym('?')) return cond
+    const tok = next()
+    visit(depth, tok.line)
+    const t = allocTemp(tok.line)
+    const yes = parseTernary(depth + 1)
+    expectSym(':', tok.line)
+    const no = parseTernary(depth + 1)
+    return {
+      stmts: [
+        ...cond.stmts,
+        iff(cond.expr, [...yes.stmts, set(t, yes.expr)], [...no.stmts, set(t, no.expr)]),
+      ],
+      expr: g(t),
+    }
+  }
+
   function parseSimpleAssign(depth: number, requireDeclared: boolean): Statement[] {
     const tok = peek()
     visit(depth, tok.line)
@@ -562,16 +582,16 @@ function compileCalc(source: string): Uint8Array {
       if (idTok.kind !== 'id') fail(`Line ${idTok.line}: expected variable name after '${tok.value}'`)
       const name = declareUser(idTok.value, idTok.line)
       if (!matchSym('=')) return [set(name, c(0))]
-      const val = parseOr(depth + 1)
+      const val = parseTernary(depth + 1)
       return [...val.stmts, set(name, val.expr)]
     }
     if (tok.kind === 'id' && tok.value === 'buf') {
       next()
       expectSym('[', tok.line)
-      const idx = parseOr(depth + 1)
+      const idx = parseTernary(depth + 1)
       expectSym(']', tok.line)
       expectSym('=', tok.line)
-      const val = parseOr(depth + 1)
+      const val = parseTernary(depth + 1)
       const t = allocTemp(tok.line)
       return [
         ...idx.stmts,
@@ -590,15 +610,15 @@ function compileCalc(source: string): Uint8Array {
     if (matchSym('++')) return [set(name, op('add', g(name), c(1)))]
     if (matchSym('--')) return [set(name, op('sub', g(name), c(1)))]
     if (matchSym('+=')) {
-      const val = parseOr(depth + 1)
+      const val = parseTernary(depth + 1)
       return [...val.stmts, set(name, op('add', g(name), val.expr))]
     }
     if (matchSym('-=')) {
-      const val = parseOr(depth + 1)
+      const val = parseTernary(depth + 1)
       return [...val.stmts, set(name, op('sub', g(name), val.expr))]
     }
     expectSym('=', tok.line)
-    const val = parseOr(depth + 1)
+    const val = parseTernary(depth + 1)
     return [...val.stmts, set(name, val.expr)]
   }
 
@@ -624,7 +644,7 @@ function compileCalc(source: string): Uint8Array {
     visit(depth, tok.line)
     const { cond, yes } = withSavedTemps(() => {
       expectSym('(', tok.line)
-      const cExpr = parseOr(depth + 1)
+      const cExpr = parseTernary(depth + 1)
       expectSym(')', tok.line)
       return { cond: cExpr, yes: parseBlockOrSingle(depth + 1) }
     })
@@ -662,7 +682,7 @@ function compileCalc(source: string): Uint8Array {
       const flag = allocLoopVar(tok.line)
       const { cond, body } = withSavedTemps(() => {
         expectSym('(', tok.line)
-        const cExpr = parseOr(depth + 1)
+        const cExpr = parseTernary(depth + 1)
         expectSym(')', tok.line)
         return { cond: cExpr, body: parseBlockOrSingle(depth + 1) }
       })
@@ -679,7 +699,7 @@ function compileCalc(source: string): Uint8Array {
       const flag = allocLoopVar(tok.line)
       const cond: LoweredExpr = checkSym(';')
         ? { stmts: [], expr: c(1) }
-        : withSavedTemps(() => parseOr(depth + 1))
+        : withSavedTemps(() => parseTernary(depth + 1))
       expectSym(';', tok.line)
       const step = checkSym(')') ? [] : withSavedTemps(() => parseSimpleAssign(depth + 1, true))
       expectSym(')', tok.line)
@@ -710,8 +730,8 @@ function compileCalc(source: string): Uint8Array {
               `Line ${nextTok.line}: write '${nextTok.value};' directly instead of 'emit(${nextTok.value});'`,
             )
           }
-          vals.push(parseOr(depth + 1))
-          while (matchSym(',')) vals.push(parseOr(depth + 1))
+          vals.push(parseTernary(depth + 1))
+          while (matchSym(',')) vals.push(parseTernary(depth + 1))
         }
         expectSym(')', tok.line)
         if (!vals.length) fail(`Line ${tok.line}: emit(...) requires at least one i32 value`)
@@ -769,12 +789,156 @@ function compileCalc(source: string): Uint8Array {
   return bytes
 }
 
-/** Compile structured JSON AST or forma-calc/1 source to one fixed-memory ABI-1 Wasm module. No source is executed. */
+export type FormaFold = {
+  format: 'forma-fold/1'
+  emptyStatus: 'missing' | 'invalid' | 'ok'
+  minLen: number
+  invalidWhen: string
+  start: number
+  stride: 0 | 1 | 2
+  initA: string
+  initB: string
+  itemInvalidWhen: string
+  stepWhen: string
+  nextA: string
+  nextB: string
+  infeasibleWhen: string
+  output: string
+}
+
+function cleanFoldExpr(raw: unknown, field: string, fallback: string): string {
+  if (typeof raw !== 'string') return fail(`forma-fold/1 field '${field}' must be a string`)
+  if (raw.length > 240) return fail(`forma-fold/1 field '${field}' exceeds 240 characters`)
+  if (/[;{}\r\n]/.test(raw))
+    return fail(`forma-fold/1 field '${field}' contains disallowed character (; { } or newline)`)
+  const trimmed = raw.trim()
+  return trimmed || fallback
+}
+
+function validateFoldProgram(raw: unknown): FormaFold {
+  if (!isRecord(raw) || raw.format !== 'forma-fold/1') return fail('Invalid forma-fold/1 program')
+  if (raw.emptyStatus !== 'missing' && raw.emptyStatus !== 'invalid' && raw.emptyStatus !== 'ok')
+    return fail("forma-fold/1 field 'emptyStatus' must be 'missing', 'invalid', or 'ok'")
+  if (
+    typeof raw.minLen !== 'number' ||
+    !Number.isInteger(raw.minLen) ||
+    raw.minLen < 0 ||
+    raw.minLen > 16
+  )
+    return fail("forma-fold/1 field 'minLen' must be an integer 0..16")
+  if (
+    typeof raw.start !== 'number' ||
+    !Number.isInteger(raw.start) ||
+    raw.start < 0 ||
+    raw.start > 16
+  )
+    return fail("forma-fold/1 field 'start' must be an integer 0..16")
+  if (raw.stride !== 0 && raw.stride !== 1 && raw.stride !== 2)
+    return fail("forma-fold/1 field 'stride' must be 0, 1, or 2")
+  const output = cleanFoldExpr(raw.output, 'output', '')
+  if (!output) return fail("forma-fold/1 requires a non-empty 'output' expression")
+  return {
+    format: 'forma-fold/1',
+    emptyStatus: raw.emptyStatus,
+    minLen: raw.minLen,
+    invalidWhen: cleanFoldExpr(raw.invalidWhen, 'invalidWhen', '0'),
+    start: raw.start,
+    stride: raw.stride,
+    initA: cleanFoldExpr(raw.initA, 'initA', '0'),
+    initB: cleanFoldExpr(raw.initB, 'initB', '0'),
+    itemInvalidWhen: cleanFoldExpr(raw.itemInvalidWhen, 'itemInvalidWhen', '0'),
+    stepWhen: cleanFoldExpr(raw.stepWhen, 'stepWhen', '1'),
+    nextA: cleanFoldExpr(raw.nextA, 'nextA', 'a'),
+    nextB: cleanFoldExpr(raw.nextB, 'nextB', 'b'),
+    infeasibleWhen: cleanFoldExpr(raw.infeasibleWhen, 'infeasibleWhen', '0'),
+    output,
+  }
+}
+
+/** Deterministically lower a forma-fold/1 vector expression machine to forma-calc/1 source. */
+export function lowerFoldToCalc(raw: FormaFold): string {
+  const f = validateFoldProgram(raw)
+  const lines: string[] = []
+  if (f.emptyStatus === 'missing') lines.push('if (n == 0) { missing; }')
+  else if (f.emptyStatus === 'invalid') lines.push('if (n == 0) { invalid; }')
+  if (f.minLen > 0) lines.push(`if (n < ${f.minLen}) { invalid; }`)
+  if (f.invalidWhen !== '0') lines.push(`if (${f.invalidWhen}) { invalid; }`)
+  lines.push(`let a = ${f.initA};`)
+  lines.push(`let b = ${f.initB};`)
+  if (f.stride > 0) {
+    if (f.start > 0) lines.push(`if (n < ${f.start}) { invalid; }`)
+    if (f.stride > 1) lines.push(`if ((n - ${f.start}) % ${f.stride} != 0) { invalid; }`)
+    lines.push(`for (let i = ${f.start}; i < n; i += ${f.stride}) {`)
+    lines.push('  let x = in[i];')
+    if (f.stride === 2) lines.push('  let y = in[i + 1];')
+    if (f.itemInvalidWhen !== '0') lines.push(`  if (${f.itemInvalidWhen}) { invalid; }`)
+    if (f.stepWhen !== '0') {
+      lines.push(`  if (${f.stepWhen}) {`)
+      lines.push(`    let na = ${f.nextA};`)
+      lines.push(`    let nb = ${f.nextB};`)
+      lines.push('    a = na;')
+      lines.push('    b = nb;')
+      lines.push('  }')
+    }
+    lines.push('}')
+  }
+  if (f.infeasibleWhen !== '0') lines.push(`if (${f.infeasibleWhen}) { infeasible; }`)
+  lines.push(`emit(${f.output});`)
+  return lines.join('\n')
+}
+
+function compileFold(raw: unknown): Uint8Array {
+  const lowered = lowerFoldToCalc(validateFoldProgram(raw))
+  try {
+    return compileCalc(lowered)
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'invalid expression'
+    return fail(`forma-fold/1 compile error: ${detail}`)
+  }
+}
+
+/** Compact readable key=value representation of a forma-fold/1 spec for repair prompts. */
+export function formatFoldSource(source: string): string {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(source)
+  } catch {
+    return source
+  }
+  if (!isRecord(parsed) || parsed.format !== 'forma-fold/1') return source
+  const keys: (keyof Omit<FormaFold, 'format'>)[] = [
+    'emptyStatus',
+    'minLen',
+    'invalidWhen',
+    'start',
+    'stride',
+    'initA',
+    'initB',
+    'itemInvalidWhen',
+    'stepWhen',
+    'nextA',
+    'nextB',
+    'infeasibleWhen',
+    'output',
+  ]
+  return keys.map((k) => `${k}=${String(parsed[k] ?? '')}`).join('\n')
+}
+
+/** Compile structured JSON AST, forma-fold/1 expression machine, or forma-calc/1 source to one fixed-memory ABI-1 Wasm module. No source is executed. */
 export function compileCapability(source: string): Uint8Array {
   if (typeof source !== 'string' || new TextEncoder().encode(source).length > 48 * 1024)
     return fail()
   const trimmed = source.trim()
   if (!trimmed) return fail()
-  if (trimmed.startsWith('{')) return compileJsonAst(trimmed)
+  if (trimmed.startsWith('{')) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch {
+      return fail()
+    }
+    if (isRecord(parsed) && parsed.format === 'forma-fold/1') return compileFold(parsed)
+    return compileJsonAst(trimmed)
+  }
   return compileCalc(trimmed)
 }

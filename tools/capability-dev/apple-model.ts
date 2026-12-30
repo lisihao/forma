@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
+import type { FormaFold } from './compiler'
 
 const defaultPlanner = fileURLToPath(new URL('../../.local/model-planner', import.meta.url))
 const usageSchema = z.strictObject({
@@ -28,15 +29,21 @@ export const capabilityBriefSchema = z.strictObject({
 export type CapabilityBrief = z.infer<typeof capabilityBriefSchema>
 
 const capabilityCodeSchema = z.strictObject({
-  code: z.string().min(1).max(48 * 1024),
   note: z.string().max(240).optional(),
+  emptyStatus: z.enum(['missing', 'invalid', 'ok']),
+  minLen: z.int().min(0).max(16),
+  invalidWhen: z.string().max(240),
+  start: z.int().min(0).max(16),
+  stride: z.enum(['0', '1', '2']),
+  initA: z.string().max(240),
+  initB: z.string().max(240),
+  itemInvalidWhen: z.string().max(240),
+  stepWhen: z.string().max(240),
+  nextA: z.string().max(240),
+  nextB: z.string().max(240),
+  infeasibleWhen: z.string().max(240),
+  output: z.string().max(240),
 })
-
-function stripCodeFences(raw: string): string {
-  const trimmed = raw.trim()
-  const fenced = trimmed.match(/^```[a-z0-9_-]*\s*([\s\S]*?)\s*```$/i)
-  return fenced ? fenced[1].trim() : trimmed
-}
 
 function invokePlanner(
   body: Record<string, unknown>,
@@ -126,5 +133,25 @@ export async function generateCapabilityCode(
   if (raw.available !== true || raw.error)
     throw Error(typeof raw.error === 'string' ? raw.error : 'Apple 本机模型未返回程序源码')
   const parsed = capabilityCodeSchema.parse(raw.capability)
-  return { code: stripCodeFences(parsed.code), note: parsed.note, usage }
+  const fold: FormaFold = {
+    format: 'forma-fold/1',
+    emptyStatus: parsed.emptyStatus,
+    minLen: parsed.minLen,
+    invalidWhen: parsed.invalidWhen,
+    start: parsed.start,
+    stride: Number(parsed.stride) as 0 | 1 | 2,
+    initA: parsed.initA,
+    initB: parsed.initB,
+    itemInvalidWhen: parsed.itemInvalidWhen,
+    stepWhen: parsed.stepWhen,
+    nextA: parsed.nextA,
+    nextB: parsed.nextB,
+    infeasibleWhen: parsed.infeasibleWhen,
+    output: parsed.output,
+  }
+  return {
+    code: JSON.stringify(fold),
+    note: parsed.note,
+    usage,
+  }
 }
