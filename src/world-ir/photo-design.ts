@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { parseWorldIR } from './ir'
 import { assembleAssets } from './compiler'
+import { assets, type AssetHub } from '../assets-hub/store'
+import { widgetConfig } from '../composer/habitat'
+import { createLibrary, schema as forge, samples } from '../../plugins/forge-sculta/artifact'
 
 /** A proposed likeness can leave the studio only after review. The message, source
  * file, model transcript, diagnoses, alternative designs and grants stay out. */
@@ -43,6 +46,44 @@ export type DisplayDesign = Pick<
   'stand' | 'finish' | 'tone' | 'angle' | 'depthPercent'
 > & { height: number }
 type StudioTemplate = { world: unknown; laws: unknown; domain: unknown }
+/** Reuse is a different operation from relief inference. The URI is a proposal,
+ * not permission to fetch from an arbitrary provider or trust a preview image. */
+export async function compileMatchedDesign(
+  studio: StudioTemplate,
+  uri: string,
+  hub: AssetHub = assets,
+  library = createLibrary(),
+) {
+  if (!uri.startsWith('asset://forma/')) throw Error('只支持当前公共资产库。')
+  const entry = await hub.resolve(uri)
+  const design = entry?.widget?.config?.design
+  if (
+    !entry ||
+    entry.widget?.type !== 'forge' ||
+    !samples.some((id) => design === id) ||
+    typeof design !== 'string'
+  )
+    throw Error('缺少已核验的三维原件。')
+  const review = await library.inspect(design)
+  const ir = parseWorldIR({
+    version: 'forma.world.v1',
+    ...studio,
+    objects: [{ kind: 'asset', id: 'workpiece', asset: entry.uri, position: [0, 0] }],
+  })
+  ir.world.title = entry.title.zh.slice(0, 40)
+  ir.world.character.greeting =
+    '已从资产库装配 ' + review.asset.parts.length + ' 个部件。点「拆件」可以单独换材质。'
+  const result = await assembleAssets(ir, hub)
+  const item = result.spec.widgets?.[0]
+  if (
+    !item ||
+    item.type !== 'forge' ||
+    item.asset !== uri ||
+    forge.parse(widgetConfig(item, result.spec.widgets)).design !== design
+  )
+    throw Error('装配结果与所选原件不符。')
+  return { result, digest: review.asset.digest, parts: review.asset.parts.map((p) => p.name) }
+}
 export function photoWorld(studio: StudioTemplate, result: PhotoResult, design: DisplayDesign) {
   const { width, height, field, texture } = result.depth
   const { stand, finish, tone, angle, depthPercent: depth } = design

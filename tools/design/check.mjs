@@ -1,4 +1,4 @@
-// node --import tsx tools/design/check.mjs. All mail transport is synthetic.
+// Explicitly tests RELIEF only. This is not the product acceptance test for solid models.
 // Only the local Apple planner and ONNX estimator see the selected image.
 import assert from 'node:assert/strict'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
@@ -67,6 +67,7 @@ const server = await createServer({
 let browser, page
 const stats = {
   mail: 'synthetic',
+  scope: 'relief',
   model: 'real_model',
   mailCalls,
   external: 0,
@@ -160,6 +161,7 @@ try {
   // Cancel a delayed local submission, ensuring neither a request to Gmail
   // nor a late write can occur. This probe never calls either model.
   await p.click('#design-open')
+  await p.selectOption('#design-provider', 'apple')
   await p.setInputFiles('#design-file', { name: 'reference', mimeType: mime, buffer: img })
   await p.waitForSelector('.design-reference img')
   await p.check('#design-consent')
@@ -184,6 +186,7 @@ try {
   await p.unroute('**/api/design', hold)
   assert.equal(await p.evaluate(() => window.__habitat.spec.widgets[0].type), 'assembly')
   await p.click('#design-open')
+  await p.selectOption('#design-provider', 'apple')
   await p.waitForFunction(() => document.querySelector('#design-mail').textContent.includes('合成邮件'))
   assert.equal(mailCalls.length, 0)
   await p.click('#design-mail')
@@ -240,9 +243,9 @@ try {
   await p.click('[data-atelier-view="desk"]')
   await p.locator('#feedback').waitFor({ state: 'hidden' })
   await shot(p, 'placed')
-  stats.accepted = await config(p)
-  assert.equal(stats.accepted.height, 32)
-  assert.equal(stats.accepted.angle, 6)
+  stats.edited = await config(p)
+  assert.equal(stats.edited.height, 32)
+  assert.equal(stats.edited.angle, 6)
   stats.quiet = await measureQuiet(p)
   stats.metrics = await p.evaluate(() => window.__habitat.stage.metrics)
   await save(p, '#design-glb', 'Sample.glb')
@@ -250,14 +253,14 @@ try {
   const link = await save(p, '#share-download', 'Sample.html')
   await p.close()
   const q = await open(link)
-  assert.deepEqual(await config(q), stats.accepted)
+  assert.deepEqual(await config(q), stats.edited)
   assert.ok(await q.isHidden('#design-open'))
   await q.click('#atelier-open')
   await set(q, '#atelier-angle', 72)
   await q.click('#atelier-close')
   await shot(q, 'side')
   await q.click('#undo')
-  assert.deepEqual(await config(q), stats.accepted)
+  assert.deepEqual(await config(q), stats.edited)
   await q.click('#atelier-open')
   await set(q, '#atelier-angle', 175)
   await q.click('#atelier-close')
@@ -280,13 +283,13 @@ try {
   await phone.tap('#assembly-back')
   assert.equal((await config(phone)).progress, 2)
   await phone.tap('#assembly-next')
-  assert.deepEqual(await config(phone), stats.accepted)
+  assert.deepEqual(await config(phone), stats.edited)
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
   stats.mobileQuiet = await measureQuiet(phone)
   assert.deepEqual(stats.errors, [])
   assert.equal(stats.offlineHttp, 0)
   assert.equal(stats.external, 0)
-  console.log('passed', JSON.stringify(stats))
+  console.log('relief workflow only · no full-3D acceptance', JSON.stringify(stats))
 } catch (e) {
   if (page && !page.isClosed()) {
     await page.screenshot({ path: out + '/stopped.png' }).catch(() => {})

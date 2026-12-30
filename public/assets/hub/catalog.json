@@ -1895,5 +1895,52 @@
         "anchor": "loop"
       }
     }
+  },
+  {
+    "uri": "asset://forma/espresso-pot@1",
+    "type": "object",
+    "title": {
+      "zh": "黄铜摩卡壶",
+      "en": "Brass moka pot"
+    },
+    "description": {
+      "zh": "八棱黄铜壶身、胡桃木把手和独立壶盖，可拆成 14 个部件。",
+      "en": "An octagonal brass moka pot with a walnut handle, lid and fourteen inspectable parts."
+    },
+    "tags": [
+      "coffee",
+      "moka",
+      "brass",
+      "espresso",
+      "Sculta",
+      "铜壶",
+      "摩卡壶",
+      "咖啡壶",
+      "胡桃木"
+    ],
+    "license": "LicenseRef-MITNC-1.0",
+    "attribution": "Forma Contributors",
+    "capabilities": {
+      "states": [
+        "turn",
+        "custom"
+      ],
+      "actions": [
+        "turn"
+      ],
+      "click": "turn"
+    },
+    "widget": {
+      "type": "forge",
+      "config": {
+        "design": "espresso-pot"
+      }
+    },
+    "size": [
+      0.424,
+      0.5,
+      0.256
+    ],
+    "preview": "espresso-pot"
   }
 ]

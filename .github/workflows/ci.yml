@@ -46,6 +46,9 @@ jobs:
           done
           node tools/sculta-examples.mjs --check
 
+      - name: Require full Forma geometry, editable parts and two offline round trips
+        run: npm run accept
+
       - name: TypeScript unit tests with Chrome
         shell: bash
         env:

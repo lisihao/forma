@@ -17,6 +17,27 @@
   color: var(--ink);
   padding-inline: 14px;
 }
+#design-view {
+  color: var(--ink);
+  background: var(--flag);
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
+  min-height: 44px;
+  font-size: 14px;
+  padding: 0 10px;
+}
+#room[data-design-object] :is(#shape-open, #tour) {
+  display: none;
+}
+@media (max-width: 850px) {
+  #room[data-design-object] #world-open {
+    display: none;
+  }
+  #room[data-design-object] #part-panel {
+    top: auto;
+    bottom: 12px;
+  }
+}
 #design-tools button:hover {
   background: var(--positive);
   color: var(--accent);

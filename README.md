@@ -117,7 +117,7 @@
 
 [临海宅邸](examples/habitat/seaside-residence.world.json)和[桌面音箱](examples/habitat/seaside-speaker.world.json)共用同一个 Forma 装配插件。它们由作者编写蓝图，用本地参数指令修改。另一个[窗墙实验](docs/habitat/component-programs.md)演示了怎样在遮挡西晒的同时保留看海视野。
 
-**收到样品照片后，可以先在桌上试样。** 开发机上的[照片造物](docs/habitat/photo-design.md)支持本机图片和 Gmail 选附件。Apple 本机视觉模型提出展示方案，深度模型和 Forma 生成可调整的立体浮雕。转到背面看推断的轮廓，再决定是否导出 GLB。实测使用合成邮件和真实本机推理，真实邮箱尚未验证。
+**收到样品照片后，可以先在桌上试样。** 开发机上的[照片造物](docs/habitat/photo-design.md)先在本机查找已登记的 Sculta 原件。围着黄铜摩卡壶看一圈，拆开 14 个部件，单独给壶盖换材质，再断网打开作品继续改。没有可靠匹配就停下。单图浮雕需另选。当前用合成邮件验证，真实邮箱和陌生物件的多视角重建尚未验证。
 
 这是接下来四周要验证的体验。[完整开发计划](docs/development-plan.md)按实测进度调整。
 

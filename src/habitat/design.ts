@@ -15,10 +15,14 @@ import {
 } from '../studio/controls'
 import { photoSolidSchema } from '../../plugins/widget-photo-solid'
 import { exportPhotoGLB } from '../../plugins/widget-photo-solid/export'
+import { matchLocalAsset } from '../assets-hub/visual-match'
+import { schema as forge } from '../../plugins/forge-sculta/artifact'
+import { exportForgeGLB } from '../../plugins/forge-sculta/export'
 import { habitatProject, type HabitatView } from '../composer/habitat'
 import type { Approval, StudioSession } from '../composer/studio'
 import {
   compilePhotoDesign,
+  compileMatchedDesign,
   photoResult,
   type DisplayDesign,
   type PhotoResult,
@@ -28,6 +32,7 @@ import type { WorldResult } from '../world-ir/compiler'
 import { reviseAssembly } from '../world-planner/assembly'
 
 type Host = {
+  frame(view: string): void
   current(): StudioSession
   source(): WorldIR | undefined
   refresh(): void
@@ -79,12 +84,25 @@ function pause(ms: number, signal: AbortSignal) {
   })
 }
 
+export function studioAsset(view: HabitatView) {
+  const items = view.spec.widgets
+  return view.spec.meta.id === workspace.world.id &&
+    items?.length === 1 &&
+    items[0].asset &&
+    items[0].type === 'forge'
+    ? items[0]
+    : undefined
+}
 async function exportCurrent(view: HabitatView) {
-  const item = view.spec.widgets?.find((w) => w.type === 'photo-solid')
+  const item = studioAsset(view) ?? view.spec.widgets?.find((w) => w.type === 'photo-solid')
   if (!item) return
-  const input = photoSolidSchema.parse(item.config)
-  if (input.progress !== 3) throw Error('请先完成上色，再导出模型。')
-  const data = await exportPhotoGLB(input)
+  let data: ArrayBuffer
+  if (item.type === 'forge') data = await exportForgeGLB(forge.parse(item.config))
+  else {
+    const input = photoSolidSchema.parse(item.config)
+    if (input.progress !== 3) throw Error('请先完成上色，再导出模型。')
+    data = await exportPhotoGLB(input)
+  }
   const a = el('a'),
     href = URL.createObjectURL(new Blob([data], { type: 'model/gltf-binary' }))
   a.href = href
@@ -99,6 +117,15 @@ export function designTools(host: Host) {
     glb = btn('design-glb')
   open.prepend(icon(ImagePlus, 17))
   glb.prepend(icon(Download, 16))
+  const views = option(
+    'design-view',
+    { desk: '围桌', front: '正面', right: '侧面', back: '背面', top: '俯看' },
+    'desk',
+  )
+  views.setAttribute('aria-label', '检视角度')
+  views.onchange = () => host.frame(views.value)
+  tools.append(views)
+  let activeWorld: StudioSession | undefined
   open.onclick = () => {
     const source = host.source()
     if (source && local()) {
@@ -120,13 +147,23 @@ export function designTools(host: Host) {
   }
   return (view: HabitatView, ready: boolean) => {
     shown = view
-    const specimen = view.spec.widgets?.find((w) => w.type === 'photo-solid')
+    const matched = studioAsset(view)
+    views.hidden = !matched
+    byId('room').toggleAttribute('data-design-object', !!matched)
+    if (!matched) activeWorld = undefined
+    else if (ready && activeWorld !== host.current()) {
+      activeWorld = host.current()
+      views.value = 'desk'
+      host.frame('desk')
+    }
+    const specimen = matched ?? view.spec.widgets?.find((w) => w.type === 'photo-solid')
     glb.hidden = !specimen
     open.hidden =
       !local() ||
-      !view.spec.widgets?.some(
-        (w) => plugins.widgets.get(w.type)?.assembly || plugins.widgets.get(w.type)?.programs?.length,
-      ) ||
+      (!matched &&
+        !view.spec.widgets?.some(
+          (w) => plugins.widgets.get(w.type)?.assembly || plugins.widgets.get(w.type)?.programs?.length,
+        )) ||
       !host.source()
     tools.hidden = !ready || (glb.hidden && open.hidden)
   }
@@ -235,8 +272,12 @@ function openBrief(host: Host, source: WorldIR) {
   reference.hidden = true
   const planner = option(
     'design-provider',
-    { apple: 'Apple 本机设计与深度估计', manual: '仅估计深度，手动设定外形' },
-    'apple',
+    {
+      asset: '完整三维物件 · 匹配已有资产',
+      apple: '单图浮雕 · Apple 本机设计',
+      manual: '单图浮雕 · 手动设定',
+    },
+    'asset',
   )
   planner.setAttribute('aria-label', '本机设计方式')
   brief.id = 'design-brief'
@@ -244,15 +285,13 @@ function openBrief(host: Host, source: WorldIR) {
   brief.maxLength = 600
   brief.placeholder = '例如，做成一件摆件，配深色椭圆底座'
   const job = label('设计要求（选填）', brief)
-  planner.onchange = () => {
-    job.hidden = planner.value === 'manual'
-  }
   const approve = el('input')
   approve.type = 'checkbox'
   approve.id = 'design-consent'
   approve.onchange = sync
   const grant = el('label', undefined, 'design-grant')
-  grant.append(approve, '允许在本机处理所选图片和设计要求。导出的模型含可辨识的表面纹理。')
+  const scope = el('span')
+  grant.append(approve, scope)
   const submit = action('design-submit', '生成设计提案', design)
   submit.className = 'design-main'
   submit.prepend(icon(Box, 17))
@@ -263,9 +302,32 @@ function openBrief(host: Host, source: WorldIR) {
     close()
   })
   flow.append(inputs, line, exit)
+  function chooseRoute() {
+    const matching = planner.value === 'asset'
+    job.hidden = planner.value !== 'apple'
+    approve.checked = false
+    submit.lastChild!.textContent = matching ? '查找三维原件' : '生成单图浮雕'
+    scope.textContent = matching
+      ? '允许在本机用图片匹配资产。未找到时停止，图片不会写进作品。'
+      : '允许在本机生成单图浮雕。背面为估计曲面，导出文件包含照片纹理。'
+    line.textContent = matching
+      ? ''
+      : !settings?.depth
+        ? '请先配置本机估深模型。'
+        : planner.value === 'apple' && !settings.apple
+          ? '本机设计模型尚未就绪。'
+          : ''
+    sync()
+  }
+  planner.onchange = chooseRoute
   function sync() {
     inputs.disabled = page.phase === 'busy'
-    submit.disabled = !selected || !approve.checked || !settings?.depth || page.phase !== 'select'
+    submit.disabled =
+      !selected ||
+      !approve.checked ||
+      (planner.value !== 'asset' &&
+        (!settings?.depth || (planner.value === 'apple' && !settings.apple))) ||
+      page.phase !== 'select'
     flow.setAttribute('aria-busy', String(inputs.disabled))
   }
   function reset() {
@@ -367,7 +429,49 @@ function openBrief(host: Host, source: WorldIR) {
   }
   async function design() {
     const input = selected
-    if (!input || !approve.checked || !settings?.depth) return
+    if (!input || !approve.checked) return
+    if (planner.value === 'asset')
+      return busy('正在匹配三维原件…', async (signal) => {
+        const match = await matchLocalAsset(input, signal)
+        if (!match) throw Error('没有找到可靠的三维匹配。请换张轮廓更清楚的照片，或明确选择单图浮雕。')
+        const { result, parts } = await compileMatchedDesign(workspace, match.uri)
+        if (!live() || owner.status !== 'idle') throw Error('工作台已变化，请重新选择。')
+        const approval = owner.preview(owner.begin(), habitatProject(result.spec))
+        const proposal: Page = { phase: 'review', approval, result, ready: true }
+        page = proposal
+        selected = undefined
+        preview.removeAttribute('src')
+        flow.classList.add('design-review')
+        flow.removeAttribute('aria-busy')
+        byId('dialogTitle').textContent = match.title
+        const accept = action('design-accept', '放上工作台', () => {
+          if (!live() || page !== proposal || owner.approval !== approval) return
+          host.adopt(owner, approval, result, source)
+          abandon()
+          close()
+        })
+        accept.className = 'design-main'
+        const footer = el('div', undefined, 'design-pair')
+        footer.append(exit, accept)
+        const angles = el('div', undefined, 'design-pair')
+        for (const [key, name] of [
+          ['front', '正面'],
+          ['right', '侧面'],
+          ['back', '背面'],
+          ['top', '俯看'],
+        ])
+          angles.append(button(name, () => host.frame(key)))
+        flow.replaceChildren(
+          el('strong', '复用已核验的 Sculta 资产'),
+          el('p', parts.length + ' 个独立部件。请核对侧面和背面，采纳后可拆件改材质。'),
+          angles,
+          el('p', '本地图片匹配，未调用生成模型。'),
+          footer,
+        )
+        host.refresh()
+        host.frame('desk')
+      })
+    if (!settings?.depth) return
     await busy('正在估算前后距离并设计展示方案…', async (signal) => {
       const data = await request<unknown>(
         {
@@ -559,14 +663,12 @@ function openBrief(host: Host, source: WorldIR) {
   modal.addEventListener('close', abandon, { once: true })
   window.addEventListener('pagehide', abandon, { signal: lifetime.signal })
   sheet('从样品照片开始', flow)
-  sync()
+  chooseRoute()
   void request<Status>({ op: 'status' }, lifetime.signal)
     .then((info) => {
       if (!live()) return
       settings = info
       if (info.sample) mail.lastChild!.textContent = '合成邮件'
-      if (!info.depth) line.textContent = '请在本机配置 FORMA_DEPTH_ONNX 后重新打开。'
-      else if (!info.apple) line.textContent = '本机设计模型尚未就绪，可手动选择仅估计深度。'
       sync()
     })
     .catch((e) => {

@@ -12,6 +12,7 @@ import { openHabitat, saveHabitat } from '../src/composer/habitat-session'
 import { componentSnapshot } from '../src/world-query/components'
 import { previewAssembly } from '../src/world-planner/assembly'
 import { liveWorldIR } from '../src/world-ir/source'
+import { inspectArchive, referenceCases } from '../tools/acceptance/forma-first'
 
 const result = photoResult.parse({
   proposer: 'manual',
@@ -63,6 +64,9 @@ test('the design uses normal World IR, actions and archive without exporting mai
   const archive = saveHabitat(session, skin, { worldIR: liveWorldIR(generated.ir, state(), skin) })
   assert.ok(!JSON.stringify(archive).includes('private'))
   const restored = openHabitat(archive)
+  // A legitimate Forma relief archive must never pass as the full original.
+  const html = '<script type="application/json" id="portable">' + JSON.stringify(archive) + '</script>'
+  assert.throws(() => inspectArchive(referenceCases[0], html), /unverified source asset/)
   assert.deepEqual(readHabitat(restored.session.current).spec.widgets, state().widgets)
   assert.deepEqual(restored.worldIR!.objects[0].kind, 'widget')
   assert.equal(JSON.stringify(studio), before)

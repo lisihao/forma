@@ -46,7 +46,7 @@ import seasideAtelier from '../../examples/habitat/seaside-atelier.world.json'
 import seasideResidence from '../../examples/habitat/seaside-residence.world.json'
 import seasideSpeaker from '../../examples/habitat/seaside-speaker.world.json'
 import { atelierPanel } from './atelier'
-import { designTools } from './design'
+import { designTools, studioAsset } from './design'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
 import { companionPanel } from './companion-panel'
@@ -73,6 +73,7 @@ import {
   saveHabitat,
 } from '../composer/habitat-session'
 import {
+  desk,
   habitatSchema,
   measureOf,
   readHabitat,
@@ -340,6 +341,17 @@ const renderDesign = designTools({
   current,
   source: currentSource,
   refresh,
+  frame(preset) {
+    const narrow = canvas.clientWidth < 750
+    const overview = preset === 'desk'
+    const yaw = preset === 'right' ? Math.PI / 2 : preset === 'back' ? Math.PI : overview ? 0.22 : 0
+    stage?.frameAt(
+      [desk.x - (overview && !narrow ? 0.09 : 0), desk.top + (overview ? 0.33 : 0.25), desk.z],
+      yaw,
+      preset === 'top' ? 1.47 : overview ? 0.23 : 0.09,
+      overview ? (narrow ? 1.93 : 1.72) : narrow ? 2.48 : 2.75,
+    )
+  },
   prepare() {
     atelier.close()
     atelier.pause()
@@ -713,7 +725,7 @@ function renderView(adopted?: number) {
     table(view)
   }
   mechanics.render(view, space && !future && !parts.active())
-  renderDesign(view, space && !future && !parts.active() && current().status === 'idle')
+  renderDesign(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
   atelier.render(
     view,
     space &&
@@ -1727,7 +1739,8 @@ async function start() {
     if (shared) stage.outdoor({ minutes: shared.sun })
     if (!shared || !stage.restore(shared)) stage.restore(overlook)
   } else if (stage.physics()) focusMechanics()
-  else if (solo && plugins.widgets.get(solo.type)?.editor) stage.frameWidget(solo.id)
+  else if (solo && !studioAsset(view) && plugins.widgets.get(solo.type)?.editor)
+    stage.frameWidget(solo.id)
   else if (view.projects) stage.focusProject()
   else if (view.spec.ecs?.length) stage.orbit(0, 0.46, 2.1)
   if (new URLSearchParams(location.search).has('diagnostics')) {
