@@ -789,142 +789,135 @@ function compileCalc(source: string): Uint8Array {
   return bytes
 }
 
-export type FormaFold = {
-  format: 'forma-fold/1'
-  emptyStatus: 'missing' | 'invalid' | 'ok'
+export type FormaExpr = {
+  format: 'forma-expr/1'
+  mode: 'direct' | 'loop' | 'pair'
   minLen: number
-  invalidWhen: string
   start: number
-  stride: 0 | 1 | 2
-  initA: string
-  initB: string
-  itemInvalidWhen: string
-  stepWhen: string
-  nextA: string
-  nextB: string
-  infeasibleWhen: string
+  valid: string
+  itemValid: string
+  initAcc: string
+  take: string
+  nextAcc: string
+  feasible: string
   output: string
 }
 
-function cleanFoldExpr(raw: unknown, field: string, fallback: string): string {
-  if (typeof raw !== 'string') return fail(`forma-fold/1 field '${field}' must be a string`)
-  if (raw.length > 240) return fail(`forma-fold/1 field '${field}' exceeds 240 characters`)
+function cleanExprField(raw: unknown, field: string, fallback: string): string {
+  if (typeof raw !== 'string') return fail(`forma-expr/1 field '${field}' must be a string`)
+  if (raw.length > 240) return fail(`forma-expr/1 field '${field}' exceeds 240 characters`)
   if (/[;{}\r\n]/.test(raw))
-    return fail(`forma-fold/1 field '${field}' contains disallowed character (; { } or newline)`)
+    return fail(`forma-expr/1 field '${field}' contains disallowed character (; { } or newline)`)
   const trimmed = raw.trim()
   return trimmed || fallback
 }
 
-function validateFoldProgram(raw: unknown): FormaFold {
-  if (!isRecord(raw) || raw.format !== 'forma-fold/1') return fail('Invalid forma-fold/1 program')
-  if (raw.emptyStatus !== 'missing' && raw.emptyStatus !== 'invalid' && raw.emptyStatus !== 'ok')
-    return fail("forma-fold/1 field 'emptyStatus' must be 'missing', 'invalid', or 'ok'")
+function validateExprProgram(raw: unknown): FormaExpr {
+  if (!isRecord(raw) || raw.format !== 'forma-expr/1') return fail('Invalid forma-expr/1 program')
+  if (raw.mode !== 'direct' && raw.mode !== 'loop' && raw.mode !== 'pair')
+    return fail("forma-expr/1 field 'mode' must be 'direct', 'loop', or 'pair'")
   if (
     typeof raw.minLen !== 'number' ||
     !Number.isInteger(raw.minLen) ||
     raw.minLen < 0 ||
     raw.minLen > 16
   )
-    return fail("forma-fold/1 field 'minLen' must be an integer 0..16")
+    return fail("forma-expr/1 field 'minLen' must be an integer 0..16")
   if (
     typeof raw.start !== 'number' ||
     !Number.isInteger(raw.start) ||
     raw.start < 0 ||
-    raw.start > 16
+    raw.start > 2
   )
-    return fail("forma-fold/1 field 'start' must be an integer 0..16")
-  if (raw.stride !== 0 && raw.stride !== 1 && raw.stride !== 2)
-    return fail("forma-fold/1 field 'stride' must be 0, 1, or 2")
-  const output = cleanFoldExpr(raw.output, 'output', '')
-  if (!output) return fail("forma-fold/1 requires a non-empty 'output' expression")
+    return fail("forma-expr/1 field 'start' must be an integer 0..2")
+  const output = cleanExprField(raw.output, 'output', '')
+  if (!output) return fail("forma-expr/1 requires a non-empty 'output' expression")
   return {
-    format: 'forma-fold/1',
-    emptyStatus: raw.emptyStatus,
+    format: 'forma-expr/1',
+    mode: raw.mode,
     minLen: raw.minLen,
-    invalidWhen: cleanFoldExpr(raw.invalidWhen, 'invalidWhen', '0'),
     start: raw.start,
-    stride: raw.stride,
-    initA: cleanFoldExpr(raw.initA, 'initA', '0'),
-    initB: cleanFoldExpr(raw.initB, 'initB', '0'),
-    itemInvalidWhen: cleanFoldExpr(raw.itemInvalidWhen, 'itemInvalidWhen', '0'),
-    stepWhen: cleanFoldExpr(raw.stepWhen, 'stepWhen', '1'),
-    nextA: cleanFoldExpr(raw.nextA, 'nextA', 'a'),
-    nextB: cleanFoldExpr(raw.nextB, 'nextB', 'b'),
-    infeasibleWhen: cleanFoldExpr(raw.infeasibleWhen, 'infeasibleWhen', '0'),
+    valid: cleanExprField(raw.valid, 'valid', '1'),
+    itemValid: cleanExprField(raw.itemValid, 'itemValid', '1'),
+    initAcc: cleanExprField(raw.initAcc, 'initAcc', '0'),
+    take: cleanExprField(raw.take, 'take', '1'),
+    nextAcc: cleanExprField(raw.nextAcc, 'nextAcc', 'acc'),
+    feasible: cleanExprField(raw.feasible, 'feasible', '1'),
     output,
   }
 }
 
-/** Deterministically lower a forma-fold/1 vector expression machine to forma-calc/1 source. */
-export function lowerFoldToCalc(raw: FormaFold): string {
-  const f = validateFoldProgram(raw)
-  const lines: string[] = []
-  if (f.emptyStatus === 'missing') lines.push('if (n == 0) { missing; }')
-  else if (f.emptyStatus === 'invalid') lines.push('if (n == 0) { invalid; }')
-  if (f.minLen > 0) lines.push(`if (n < ${f.minLen}) { invalid; }`)
-  if (f.invalidWhen !== '0') lines.push(`if (${f.invalidWhen}) { invalid; }`)
-  lines.push(`let a = ${f.initA};`)
-  lines.push(`let b = ${f.initB};`)
-  if (f.stride > 0) {
-    if (f.start > 0) lines.push(`if (n < ${f.start}) { invalid; }`)
-    if (f.stride > 1) lines.push(`if ((n - ${f.start}) % ${f.stride} != 0) { invalid; }`)
-    lines.push(`for (let i = ${f.start}; i < n; i += ${f.stride}) {`)
+/** Deterministically lower a forma-expr/1 expression spec into host-guarded forma-calc/1 source. */
+export function lowerExprToCalc(raw: FormaExpr): string {
+  const f = validateExprProgram(raw)
+  const exprText = [f.valid, f.initAcc, f.itemValid, f.take, f.nextAcc, f.feasible, f.output].join(
+    ' ',
+  )
+  let maxV = -1
+  for (const match of exprText.matchAll(/\bv([0-5])\b/g)) {
+    const idx = Number(match[1])
+    if (idx > maxV) maxV = idx
+  }
+  const effectiveMinLen = Math.max(f.minLen, maxV + 1, f.mode === 'direct' ? 0 : f.start)
+  const lines: string[] = ['if (n == 0) { missing; }']
+  if (effectiveMinLen > 0) lines.push(`if (n < ${effectiveMinLen}) { invalid; }`)
+  for (let idx = 0; idx <= maxV; idx++) lines.push(`let v${idx} = in[${idx}];`)
+  if (f.valid !== '1') lines.push(`if (!(${f.valid})) { invalid; }`)
+  lines.push(`let acc = ${f.initAcc};`)
+  lines.push('let count = 0;')
+  if (f.mode === 'loop' || f.mode === 'pair') {
+    const stride = f.mode === 'pair' ? 2 : 1
+    if (stride === 2) lines.push(`if ((n - ${f.start}) % 2 != 0) { invalid; }`)
+    lines.push(`for (let i = ${f.start}; i < n; i += ${stride}) {`)
     lines.push('  let x = in[i];')
-    if (f.stride === 2) lines.push('  let y = in[i + 1];')
-    if (f.itemInvalidWhen !== '0') lines.push(`  if (${f.itemInvalidWhen}) { invalid; }`)
-    if (f.stepWhen !== '0') {
-      lines.push(`  if (${f.stepWhen}) {`)
-      lines.push(`    let na = ${f.nextA};`)
-      lines.push(`    let nb = ${f.nextB};`)
-      lines.push('    a = na;')
-      lines.push('    b = nb;')
-      lines.push('  }')
-    }
+    if (stride === 2) lines.push('  let y = in[i + 1];')
+    if (f.itemValid !== '1') lines.push(`  if (!(${f.itemValid})) { invalid; }`)
+    lines.push(`  if (${f.take}) {`)
+    if (f.nextAcc !== 'acc') lines.push(`    acc = ${f.nextAcc};`)
+    lines.push('    count++;')
+    lines.push('  }')
     lines.push('}')
   }
-  if (f.infeasibleWhen !== '0') lines.push(`if (${f.infeasibleWhen}) { infeasible; }`)
+  if (f.feasible !== '1') lines.push(`if (!(${f.feasible})) { infeasible; }`)
   lines.push(`emit(${f.output});`)
   return lines.join('\n')
 }
 
-function compileFold(raw: unknown): Uint8Array {
-  const lowered = lowerFoldToCalc(validateFoldProgram(raw))
+function compileExpr(raw: unknown): Uint8Array {
+  const lowered = lowerExprToCalc(validateExprProgram(raw))
   try {
     return compileCalc(lowered)
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'invalid expression'
-    return fail(`forma-fold/1 compile error: ${detail}`)
+    return fail(`forma-expr/1 compile error: ${detail}`)
   }
 }
 
-/** Compact readable key=value representation of a forma-fold/1 spec for repair prompts. */
-export function formatFoldSource(source: string): string {
+/** Compact readable key=value representation of a forma-expr/1 spec for repair prompts. */
+export function formatExprSource(source: string): string {
   let parsed: unknown
   try {
     parsed = JSON.parse(source)
   } catch {
     return source
   }
-  if (!isRecord(parsed) || parsed.format !== 'forma-fold/1') return source
-  const keys: (keyof Omit<FormaFold, 'format'>)[] = [
-    'emptyStatus',
+  if (!isRecord(parsed) || parsed.format !== 'forma-expr/1') return source
+  const keys: (keyof Omit<FormaExpr, 'format'>)[] = [
+    'mode',
     'minLen',
-    'invalidWhen',
     'start',
-    'stride',
-    'initA',
-    'initB',
-    'itemInvalidWhen',
-    'stepWhen',
-    'nextA',
-    'nextB',
-    'infeasibleWhen',
+    'valid',
+    'itemValid',
+    'initAcc',
+    'take',
+    'nextAcc',
+    'feasible',
     'output',
   ]
   return keys.map((k) => `${k}=${String(parsed[k] ?? '')}`).join('\n')
 }
 
-/** Compile structured JSON AST, forma-fold/1 expression machine, or forma-calc/1 source to one fixed-memory ABI-1 Wasm module. No source is executed. */
+/** Compile structured JSON AST, forma-expr/1 host-guarded expression spec, or forma-calc/1 source to one fixed-memory ABI-1 Wasm module. No source is executed. */
 export function compileCapability(source: string): Uint8Array {
   if (typeof source !== 'string' || new TextEncoder().encode(source).length > 48 * 1024)
     return fail()
@@ -937,7 +930,7 @@ export function compileCapability(source: string): Uint8Array {
     } catch {
       return fail()
     }
-    if (isRecord(parsed) && parsed.format === 'forma-fold/1') return compileFold(parsed)
+    if (isRecord(parsed) && parsed.format === 'forma-expr/1') return compileExpr(parsed)
     return compileJsonAst(trimmed)
   }
   return compileCalc(trimmed)

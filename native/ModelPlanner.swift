@@ -91,13 +91,133 @@ func output(_ value: [String: Any]) {
       let schema: GenerationSchema
       let instructions: String
       let request: String
+      if selectedMode == "capability-code" {
+        var totalIn = 0
+        var totalOut = 0
+        var totalCached = 0
+        var subCalls = 0
+        func callStage(_ stageInstructions: String, _ stagePrompt: String, _ stageSchema: GenerationSchema, _ maxTokens: Int) async throws -> [String: Any] {
+          let s = LanguageModelSession(model: model, instructions: stageInstructions)
+          let r = try await s.respond(
+            to: stagePrompt,
+            schema: stageSchema,
+            options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maxTokens),
+          )
+          subCalls += 1
+          totalIn += r.usage.input.totalTokenCount
+          totalOut += r.usage.output.totalTokenCount
+          totalCached += r.usage.input.cachedTokenCount
+          usage = ["input": totalIn, "output": totalOut, "cached": totalCached, "calls": subCalls]
+          guard let obj = try JSONSerialization.jsonObject(with: Data(r.content.jsonString.utf8)) as? [String: Any]
+          else { throw Invalid(reason: "模型返回了无效阶段结果") }
+          return obj
+        }
+
+        let cls = try await callStage(CapabilitySchema.classifyInstructions, prompt, CapabilitySchema.classifyCode(), 200)
+        guard let englishSpec = cls["englishSpec"] as? String,
+          let note = cls["note"] as? String,
+          let layout = cls["layout"] as? String,
+          ["fixed_args", "all_items", "v0_header_then_items", "v0_v1_headers_then_items"].contains(layout),
+          let isPairs = cls["isPairs"] as? String,
+          ["no", "yes"].contains(isPairs)
+        else { throw Invalid(reason: "模型分类结果无效") }
+
+        let stride = isPairs == "yes" ? 2 : 1
+        let mode: String
+        let start: String
+        let minLen: Int
+        switch layout {
+        case "fixed_args":
+          mode = "direct"
+          start = "0"
+          minLen = 0
+        case "all_items":
+          mode = isPairs == "yes" ? "pair" : "loop"
+          start = "0"
+          minLen = stride
+        case "v0_v1_headers_then_items":
+          mode = isPairs == "yes" ? "pair" : "loop"
+          start = "2"
+          minLen = 2 + stride
+        default:
+          mode = isPairs == "yes" ? "pair" : "loop"
+          start = "1"
+          minLen = 1 + stride
+        }
+        let stageBase = "Specification: \(englishSpec)\nMode: \(mode), start=\(start)\n\(prompt)"
+        let wantsInvalid = mode == "direct" || ["invalid_input", "无效", "非负", "正", "<=", "< 0", "> 0"].contains(where: { prompt.contains($0) })
+        let wantsInfeasible = prompt.contains("infeasible") || prompt.contains("无解")
+
+        var initAcc = "0"
+        var take = "1"
+        var nextAcc = "acc"
+        var outExpr = "acc"
+        var valid = "1"
+        var itemValid = "1"
+        var feasible = "1"
+
+        if mode == "direct" {
+          let expr = try await callStage(CapabilitySchema.directExprInstructions, stageBase, CapabilitySchema.directExpr(), 120)
+          guard let directOut = expr["output"] as? String else { throw Invalid(reason: "模型缺少表达式") }
+          let guardBase = "\(stageBase)\nComputed expression: acc = \(directOut)"
+          if wantsInvalid {
+            let vg = try await callStage(CapabilitySchema.validGuardInstructions, guardBase, CapabilitySchema.singleGuard(), 80)
+            valid = (vg["condition"] as? String) ?? "1"
+          }
+          if wantsInfeasible {
+            let fg = try await callStage(CapabilitySchema.feasibleGuardInstructions, guardBase, CapabilitySchema.singleGuard(), 80)
+            feasible = (fg["condition"] as? String) ?? "1"
+          }
+          if directOut.contains(",") {
+            initAcc = "0"
+            outExpr = directOut
+          } else {
+            initAcc = directOut
+            outExpr = "acc"
+          }
+        } else {
+          let expr = try await callStage(CapabilitySchema.loopExprInstructions, stageBase, CapabilitySchema.loopExpr(), 160)
+          guard let eInit = expr["initAcc"] as? String,
+            let eTake = expr["take"] as? String,
+            let eNext = expr["nextAcc"] as? String,
+            let eOut = expr["output"] as? String
+          else { throw Invalid(reason: "模型缺少循环表达式") }
+          initAcc = eInit
+          take = eTake
+          nextAcc = eNext
+          outExpr = eOut
+          let guardBase = "\(stageBase)\nLoop: initAcc=\(initAcc), take=\(take), nextAcc=\(nextAcc), output=\(outExpr)"
+          if wantsInvalid {
+            let vg = try await callStage(CapabilitySchema.validGuardInstructions, guardBase, CapabilitySchema.singleGuard(), 80)
+            valid = (vg["condition"] as? String) ?? "1"
+            let ig = try await callStage(CapabilitySchema.itemValidGuardInstructions, guardBase, CapabilitySchema.singleGuard(), 80)
+            itemValid = (ig["condition"] as? String) ?? "1"
+          }
+          if wantsInfeasible {
+            let fg = try await callStage(CapabilitySchema.feasibleGuardInstructions, guardBase, CapabilitySchema.singleGuard(), 80)
+            feasible = (fg["condition"] as? String) ?? "1"
+          }
+        }
+
+        let merged: [String: Any] = [
+          "note": note,
+          "mode": mode,
+          "minLen": minLen,
+          "start": start,
+          "valid": valid,
+          "itemValid": itemValid,
+          "initAcc": initAcc,
+          "take": take,
+          "nextAcc": nextAcc,
+          "feasible": feasible,
+          "output": outExpr,
+        ]
+        output(["available": true, "capability": merged, "usage": usage!])
+        return
+      }
       if selectedMode == "capability-spec" {
         schema = try CapabilitySchema.spec()
         instructions = CapabilitySchema.specInstructions
-        request = prompt
-      } else if selectedMode == "capability-code" {
-        schema = try CapabilitySchema.code()
-        instructions = CapabilitySchema.codeInstructions
         request = prompt
       } else if selectedMode == "forge" {
         schema = try ForgeSchema.make(repair: input.repair)

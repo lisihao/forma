@@ -13,24 +13,59 @@ enum CapabilitySchema {
   只输出符合 schema 的 JSON 数据，不要解释或猜测未提及的外部能力。
   """
 
-  static let codeInstructions = """
-  You specify general bounded signed-i32 vector computations in forma-fold/1. The host compiles your expressions directly to isolated WebAssembly.
-  Execution order:
-  1. If n == 0 -> return emptyStatus ("missing", "invalid", or "ok").
-  2. If n < minLen -> return invalid.
-  3. If invalidWhen is true -> return invalid. (May use n and in[k].)
-  4. Initialize a = initA, b = initB. (May use n and in[k].)
-  5. If stride is "1" or "2": loop for (i = start; i < n; i += stride). Inside loop: x = in[i] (and y = in[i+1] when stride is "2").
-     - If itemInvalidWhen is true -> return invalid.
-     - If stepWhen is true -> simultaneously set a = nextA and b = nextB.
-     If stride is "0", skip the loop entirely (direct formula mode).
-  6. If infeasibleWhen is true -> return infeasible. (May use n, in[k], a, b.)
-  7. Return ok with output (one i32 expression, or comma-separated expressions).
-  Expression syntax ONLY: integer literals, n, in[k], a, b, i, x, y, parentheses (), + - * / % < <= > >= == != && || !, cond ? e1 : e2.
-  Forbidden: semicolons, braces, assignments, floats, strings, function calls, or hardcoded sample inputs/answers.
-  Use "0" for unused conditions/values, and "1" for unconditional stepWhen.
-  Tiny unrelated example (sum all items in[0..n-1]):
-  emptyStatus="missing", minLen=1, invalidWhen="0", start=0, stride="1", initA="0", initB="0", itemInvalidWhen="0", stepWhen="1", nextA="a + x", nextB="b", infeasibleWhen="0", output="a".
+  static let classifyInstructions = """
+  Classify a bounded signed-i32 vector calculation request and restate it concisely in plain English.
+  Rules:
+  - Name fixed leading inputs v0, v1, v2... in order. For variable-length lists, name each item x = in[i] (or pair x = in[i], y = in[i+1]).
+  - layout:
+    * "fixed_args" when the input has a fixed small count of arguments (no variable-length list).
+    * "all_items" when every element starting at index 0 is an item in a variable-length list.
+    * "v0_header_then_items" when v0 is a parameter (such as a cap, limit, budget, or threshold) and the variable-length list starts at index 1.
+    * "v0_v1_headers_then_items" when v0 and v1 are parameters and the variable-length list starts at index 2.
+  - isPairs: "yes" only when the variable-length items come in (x, y) pairs; otherwise "no".
+  """
+
+  static let directExprInstructions = """
+  Write ONE signed-i32 arithmetic expression for the requested calculation.
+  Available variables ONLY: n (input length), v0 = in[0], v1 = in[1], v2 = in[2], v3 = in[3], v4 = in[4], v5 = in[5].
+  Allowed syntax ONLY: integer literals, v0..v5, n, (), + - * / % < <= > >= == != && || !, cond ? a : b.
+  Check your expression mentally on the positive public case values (substitute v0, v1, v2...) to confirm it yields the exact expected output.
+  Always wrap differences or sums in parentheses before dividing or multiplying, e.g. (v0 - v1) / v2.
+  Return ONLY the core arithmetic expression (do NOT wrap infeasible checks into ternary ? : -1; feasibility is checked separately).
+  No semicolons, braces, assignments, floats, strings, function calls, or hardcoded answers.
+  Unrelated syntax example (add first two numbers): "v0 + v1".
+  """
+
+  static let loopExprInstructions = """
+  Specify the single-pass loop computation over signed-i32 items.
+  Host initializes acc = initAcc and count = 0. For each item i = start..n-1: x = in[i] (and y = in[i+1] in pair mode). When take is TRUE, host sets acc = nextAcc and increments count by 1.
+  Available variables: n, v0..v5, acc, count, x, y, i.
+  Allowed syntax ONLY: integer literals, variable names, (), + - * / % < <= > >= == != && || !, cond ? a : b.
+  No semicolons, braces, assignments, floats, strings, function calls, or hardcoded answers.
+  Check your expressions mentally on the positive public case values to confirm output matches the exact expected result.
+  Unrelated syntax example (sum all items): initAcc="0", take="1", nextAcc="acc + x", output="acc".
+  """
+
+  static let validGuardInstructions = """
+  Write ONE positive signed-i32 boolean condition over n, v0..v5 that is TRUE for valid inputs and FALSE for invalid_input cases (checked BEFORE evaluating the formula).
+  Example: if v0 and v1 must be non-negative and v2 positive, write: v0 >= 0 && v1 >= 0 && v2 > 0.
+  Only output 1 if any integer values are valid.
+  Allowed syntax ONLY: integer literals, n, v0..v5, (), + - * / % < <= > >= == != && || !. No semicolons or braces.
+  """
+
+  static let itemValidGuardInstructions = """
+  Write ONE positive signed-i32 boolean condition over loop item x (and y in pair mode) that is TRUE for valid items and FALSE for invalid_input cases.
+  Example: if every item must be positive, write: x > 0.
+  Only output 1 if negative and zero items are valid.
+  Allowed syntax ONLY: integer literals, x, y, (), + - * / % < <= > >= == != && || !. No semicolons or braces.
+  """
+
+  static let feasibleGuardInstructions = """
+  Write ONE positive signed-i32 boolean condition that is TRUE for ok results and FALSE for infeasible cases.
+  Available variables: for direct mode use n, v0..v5, acc (where acc is the computed output); for loop mode use acc, count, n, v0..v5.
+  Examples: count > 0, acc <= v0, v0 >= v1 && acc >= 1.
+  Only output 1 if every valid input is feasible.
+  Allowed syntax ONLY: integer literals, n, v0..v5, acc, count, (), + - * / % < <= > >= == != && || !. No semicolons or braces.
   """
 
   static func spec() throws -> GenerationSchema {
@@ -57,26 +92,55 @@ enum CapabilitySchema {
     )
   }
 
-  static func code() throws -> GenerationSchema {
+  static func classifyCode() throws -> GenerationSchema {
     typealias S = DynamicGenerationSchema
     return try GenerationSchema(
       root: S(
-        name: "CapabilityCode",
+        name: "CodeClassify",
         properties: [
-          .init(name: "note", description: "One short Chinese sentence summarizing the formula", schema: S(type: String.self)),
-          .init(name: "emptyStatus", description: "Status when n == 0", schema: S(name: "EmptyStatus", anyOf: ["missing", "invalid", "ok"])),
-          .init(name: "minLen", description: "Minimum valid array length (0..16)", schema: S(type: Int.self)),
-          .init(name: "invalidWhen", description: "Header invalid condition using n/in[k], or \"0\"", schema: S(type: String.self)),
-          .init(name: "start", description: "Loop start index (0..16)", schema: S(type: Int.self)),
-          .init(name: "stride", description: "\"0\" no loop, \"1\" step by x=in[i], \"2\" step by pair x=in[i],y=in[i+1]", schema: S(name: "FoldStride", anyOf: ["0", "1", "2"])),
-          .init(name: "initA", description: "Initial i32 expr for state a (may use n/in[k])", schema: S(type: String.self)),
-          .init(name: "initB", description: "Initial i32 expr for state b (or \"0\")", schema: S(type: String.self)),
-          .init(name: "itemInvalidWhen", description: "Per-item invalid condition using x/y/a/b/in[k], or \"0\"", schema: S(type: String.self)),
-          .init(name: "stepWhen", description: "Condition to update a,b on this item, or \"1\"", schema: S(type: String.self)),
-          .init(name: "nextA", description: "Next value for a when stepWhen is true (or \"a\")", schema: S(type: String.self)),
-          .init(name: "nextB", description: "Next value for b when stepWhen is true (or \"b\")", schema: S(type: String.self)),
-          .init(name: "infeasibleWhen", description: "Final infeasible condition using a/b/n/in[k], or \"0\"", schema: S(type: String.self)),
-          .init(name: "output", description: "Output i32 expression (may use a,b,n,in[k],?:)", schema: S(type: String.self)),
+          .init(name: "englishSpec", description: "1-2 sentence English restatement naming v0,v1... (and x=in[i] if looped) plus invalid and infeasible rules", schema: S(type: String.self)),
+          .init(name: "note", description: "One short Chinese sentence summarizing the algorithm", schema: S(type: String.self)),
+          .init(name: "layout", description: "fixed_args, all_items, v0_header_then_items, or v0_v1_headers_then_items", schema: S(name: "InputLayout", anyOf: ["fixed_args", "all_items", "v0_header_then_items", "v0_v1_headers_then_items"])),
+          .init(name: "isPairs", description: "yes only when variable-length items come in (x,y) pairs; otherwise no", schema: S(name: "IsPairs", anyOf: ["no", "yes"])),
+        ]),
+      dependencies: [],
+    )
+  }
+
+  static func directExpr() throws -> GenerationSchema {
+    typealias S = DynamicGenerationSchema
+    return try GenerationSchema(
+      root: S(
+        name: "DirectExpr",
+        properties: [
+          .init(name: "output", description: "Single i32 arithmetic expression using only v0..v5, n, integers, (), + - * / % ?:", schema: S(type: String.self)),
+        ]),
+      dependencies: [],
+    )
+  }
+
+  static func loopExpr() throws -> GenerationSchema {
+    typealias S = DynamicGenerationSchema
+    return try GenerationSchema(
+      root: S(
+        name: "LoopExpr",
+        properties: [
+          .init(name: "initAcc", description: "Initial i32 value of acc before loop (e.g. 0 or v0)", schema: S(type: String.self)),
+          .init(name: "take", description: "Condition when item x is taken (sets acc=nextAcc and count++). Use 1 to take all.", schema: S(type: String.self)),
+          .init(name: "nextAcc", description: "New acc expression when take is true (e.g. acc + x or x)", schema: S(type: String.self)),
+          .init(name: "output", description: "Final i32 output expression using acc, count, v0..v5, n", schema: S(type: String.self)),
+        ]),
+      dependencies: [],
+    )
+  }
+
+  static func singleGuard() throws -> GenerationSchema {
+    typealias S = DynamicGenerationSchema
+    return try GenerationSchema(
+      root: S(
+        name: "SingleGuard",
+        properties: [
+          .init(name: "condition", description: "One positive boolean expression (TRUE passes, FALSE rejects)", schema: S(type: String.self)),
         ]),
       dependencies: [],
     )

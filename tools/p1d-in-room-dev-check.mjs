@@ -173,6 +173,25 @@ async function shot(p, name) {
 }
 
 async function fillBrief(p) {
+  const cases = p.locator('#cap-dev-panel .cap-dev-case')
+  if (useApple) {
+    await p.fill(
+      '#cap-dev-prompt',
+      '输入[包数, 每包张数, 余量]，计算总张数（包数乘以每包张数再加上余量），各项均不能为负数',
+    )
+    await p.fill('#cap-dev-title', '总张数计算')
+    await p.fill('#cap-dev-verbs', '算总张数, 总张数计算')
+    await p.fill('#cap-dev-metric', '总张数')
+    await p.fill('#cap-dev-input-format', '包数, 每包张数, 余量')
+    await cases.nth(0).locator('input[aria-label*="输入数组"]').fill('2, 10, 5')
+    await cases.nth(0).locator('input[aria-label*="预期结果"]').fill('25')
+    await cases.nth(1).locator('input[aria-label*="输入数组"]').fill('-1, 10, 5')
+    await cases.nth(1).locator('select').selectOption('invalid_input')
+    await p.click('#cap-dev-add-fail')
+    await cases.nth(2).locator('input[aria-label*="输入数组"]').fill('')
+    await cases.nth(2).locator('select').selectOption('missing_data')
+    return
+  }
   await p.fill(
     '#cap-dev-prompt',
     '在每周可用时间上限（in[0]）内，按顺序贪心安排后续正整数时长的训练（in[1..n-1]），每次若 used + in[i] <= cap 则安排并计数；如果一项都放不下返回 infeasible，空数组返回 missing_data，长度小于 2 或存在非正时长返回 invalid_input，输出最多可安排几项。',
@@ -181,7 +200,6 @@ async function fillBrief(p) {
   await p.fill('#cap-dev-verbs', '安排训练, 训练排程')
   await p.fill('#cap-dev-metric', '可安排项数')
   await p.fill('#cap-dev-input-format', '每周上限分钟, 接各项正整数训练时长分钟')
-  const cases = p.locator('#cap-dev-panel .cap-dev-case')
   await cases.nth(0).locator('input[aria-label*="输入数组"]').fill('120, 30, 45, 50, 20')
   await cases.nth(0).locator('input[aria-label*="预期结果"]').fill('3')
   await cases.nth(1).locator('input[aria-label*="输入数组"]').fill('20, 40, 50')
@@ -191,13 +209,21 @@ async function fillBrief(p) {
   await cases.nth(2).locator('select').selectOption('missing_data')
 }
 
+const nlPrompt = useApple ? '用这本书算总张数' : '用这本书安排训练'
+const titlePattern = useApple ? /总张数计算/ : /训练排程/
+const nlExpected = useApple ? /25/ : /3/
+const customInput = useApple ? '[4, 12, 3]' : '[75, 30, 45, 50]'
+const customCost = useApple ? '51' : '2'
+const offlineInput = useApple ? '[10, 5, 0]' : '[60, 25, 25, 25]'
+const offlineCost = useApple ? '50' : '2'
+
 try {
   const { context, page: p } = await open('main', server.url + 'habitat.html?diagnostics#co-built-home')
 
   // 1. Uninstalled NL request returns missing_capability on desk_book with dev CTA.
   await p.click('#intent-open')
   await p.waitForSelector('#intent-prompt')
-  await p.fill('#intent-prompt', '用这本书安排训练')
+  await p.fill('#intent-prompt', nlPrompt)
   await p.click('#intent-plan')
   await p.waitForFunction(() => window.__habitat.home.intent?.status === 'missing_capability')
   await p.waitForSelector('#cap-dev-open')
@@ -206,12 +232,18 @@ try {
   await p.waitForFunction(() => !document.querySelector('#cap-dev-start')?.disabled)
 
   if (useApple) {
-    // Also exercise real Apple FoundationModels brief drafting!
+    // Also exercise real Apple FoundationModels brief drafting + 1-click revert!
+    const beforeTitle = await p.locator('#cap-dev-title').inputValue()
     await p.click('#cap-dev-draft')
     await p.waitForFunction(() => window.__habitat.home.intent?.capabilityDev?.phase === 'editing', null, {
       timeout: 90_000,
     })
     report.checks.appleDraftNotice = await p.locator('#cap-dev-panel').innerText()
+    if ((await p.locator('#cap-dev-revert-draft').count()) > 0) {
+      await p.click('#cap-dev-revert-draft')
+      assert.equal(await p.locator('#cap-dev-title').inputValue(), beforeTitle)
+      report.checks.draftReverted = true
+    }
   }
 
   await fillBrief(p)
@@ -287,13 +319,13 @@ try {
   // 5. Post-install reuse via natural language in 房间指令 (0 dev, 0 model).
   await p.click('#skills-back')
   await p.waitForSelector('#intent-prompt')
-  await p.fill('#intent-prompt', '用这本书安排训练')
+  await p.fill('#intent-prompt', nlPrompt)
   await p.click('#intent-plan')
   await p.waitForFunction(() => window.__habitat.home.intent?.phase === 'preview')
   await p.click('#intent-accept')
   await p.waitForFunction(() => window.__habitat.home.intent?.phase === 'applied')
   const computeLine = await p.locator('#intent-result [data-compute-status]').innerText()
-  assert.match(computeLine, /3/)
+  assert.match(computeLine, nlExpected)
   report.checks.reusedViaNL = computeLine
   await shot(p, '03-reused-in-room')
 
@@ -304,12 +336,12 @@ try {
   await p.waitForSelector('#capabilities-panel:not([hidden])')
   const capArticle = p.locator('#capabilities-panel article:has(select)').first()
   await capArticle.locator('select').selectOption('local')
-  await capArticle.locator('textarea').fill('[75, 30, 45, 50]')
-  await capArticle.getByRole('button', { name: /计算|运行/ }).click()
-  await p.waitForFunction(() => {
+  await capArticle.locator('textarea').fill(customInput)
+  await capArticle.locator('button[data-op="run"]').click()
+  await p.waitForFunction((cost) => {
     const out = document.querySelector('#capabilities-panel article:has(select) output')
-    return out?.dataset.status === 'ok' && out.dataset.cost === '2'
-  })
+    return out?.dataset.status === 'ok' && out.dataset.cost === cost
+  }, customCost)
   // 6b. Real book-open edge auto-recomputation (without clicking Run).
   await p.click('#capabilities-open') // returns to query view
   await p.click('#wq-row-desk_book')
@@ -318,10 +350,13 @@ try {
     await p.waitForSelector('#wq-open_book:not([disabled])')
   }
   await p.click('#wq-open_book')
-  await p.waitForFunction(() => {
-    const fb = document.getElementById('feedback')
-    return fb && !fb.hidden && /训练排程/.test(fb.textContent ?? '') && /2/.test(fb.textContent ?? '')
-  })
+  await p.waitForFunction(
+    ([pat, cost]) => {
+      const fb = document.getElementById('feedback')
+      return fb && !fb.hidden && new RegExp(pat).test(fb.textContent ?? '') && (fb.textContent ?? '').includes(cost)
+    },
+    [titlePattern.source, customCost],
+  )
   report.checks.bookOpenAutoRecompute = await p.locator('#feedback').innerText()
   await p.click('#world-query-close')
   await p.click('#export')
@@ -345,24 +380,24 @@ try {
   await off.page.waitForSelector('#capabilities-panel:not([hidden])')
   const offArticle = off.page.locator('#capabilities-panel article:has(select)').first()
   await offArticle.locator('select').selectOption('local')
-  await offArticle.locator('textarea').fill('[60, 25, 25, 25]')
-  await offArticle.getByRole('button', { name: /计算|运行/ }).click()
-  await off.page.waitForFunction(() => {
+  await offArticle.locator('textarea').fill(offlineInput)
+  await offArticle.locator('button[data-op="run"]').click()
+  await off.page.waitForFunction((cost) => {
     const out = document.querySelector('#capabilities-panel article:has(select) output')
-    return out?.dataset.status === 'ok' && out.dataset.cost === '2'
-  })
+    return out?.dataset.status === 'ok' && out.dataset.cost === cost
+  }, offlineCost)
   if (useApple) {
     // Verify an unseen refusal input offline (never shown to the model).
-    await offArticle.locator('textarea').fill('[5, 10, 20]')
-    await offArticle.getByRole('button', { name: /计算|运行/ }).click()
+    await offArticle.locator('textarea').fill('[3, -2, 1]')
+    await offArticle.locator('button[data-op="run"]').click()
     await off.page.waitForFunction(() => {
       const out = document.querySelector('#capabilities-panel article:has(select) output')
-      return out?.dataset.status === 'infeasible'
+      return out?.dataset.status === 'invalid_input'
     })
-    report.checks.offlineUnseenRefusal = 'infeasible'
+    report.checks.offlineUnseenRefusal = 'invalid_input'
   }
   assert.equal(off.http.length, 0)
-  report.checks.offlineRecompute = { http: off.http.length, cost: 2 }
+  report.checks.offlineRecompute = { http: off.http.length, input: offlineInput, cost: Number(offlineCost) }
   await off.page.click('#world-query-close')
   report.checks.quietOffline = await measureQuiet(off.page)
   await off.context.close()

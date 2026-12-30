@@ -1,13 +1,14 @@
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
-import type { FormaFold } from './compiler'
+import type { FormaExpr } from './compiler'
 
 const defaultPlanner = fileURLToPath(new URL('../../.local/model-planner', import.meta.url))
 const usageSchema = z.strictObject({
   input: z.int().nonnegative(),
   output: z.int().nonnegative(),
   cached: z.int().nonnegative().optional(),
+  calls: z.int().positive().optional(),
 })
 export type AppleUsage = z.infer<typeof usageSchema>
 
@@ -30,18 +31,15 @@ export type CapabilityBrief = z.infer<typeof capabilityBriefSchema>
 
 const capabilityCodeSchema = z.strictObject({
   note: z.string().max(240).optional(),
-  emptyStatus: z.enum(['missing', 'invalid', 'ok']),
+  mode: z.enum(['direct', 'loop', 'pair']),
   minLen: z.int().min(0).max(16),
-  invalidWhen: z.string().max(240),
-  start: z.int().min(0).max(16),
-  stride: z.enum(['0', '1', '2']),
-  initA: z.string().max(240),
-  initB: z.string().max(240),
-  itemInvalidWhen: z.string().max(240),
-  stepWhen: z.string().max(240),
-  nextA: z.string().max(240),
-  nextB: z.string().max(240),
-  infeasibleWhen: z.string().max(240),
+  start: z.enum(['0', '1', '2']),
+  valid: z.string().max(240),
+  itemValid: z.string().max(240),
+  initAcc: z.string().max(240),
+  take: z.string().max(240),
+  nextAcc: z.string().max(240),
+  feasible: z.string().max(240),
   output: z.string().max(240),
 })
 
@@ -133,24 +131,21 @@ export async function generateCapabilityCode(
   if (raw.available !== true || raw.error)
     throw Error(typeof raw.error === 'string' ? raw.error : 'Apple 本机模型未返回程序源码')
   const parsed = capabilityCodeSchema.parse(raw.capability)
-  const fold: FormaFold = {
-    format: 'forma-fold/1',
-    emptyStatus: parsed.emptyStatus,
+  const expr: FormaExpr = {
+    format: 'forma-expr/1',
+    mode: parsed.mode,
     minLen: parsed.minLen,
-    invalidWhen: parsed.invalidWhen,
-    start: parsed.start,
-    stride: Number(parsed.stride) as 0 | 1 | 2,
-    initA: parsed.initA,
-    initB: parsed.initB,
-    itemInvalidWhen: parsed.itemInvalidWhen,
-    stepWhen: parsed.stepWhen,
-    nextA: parsed.nextA,
-    nextB: parsed.nextB,
-    infeasibleWhen: parsed.infeasibleWhen,
+    start: Number(parsed.start),
+    valid: parsed.valid,
+    itemValid: parsed.itemValid,
+    initAcc: parsed.initAcc,
+    take: parsed.take,
+    nextAcc: parsed.nextAcc,
+    feasible: parsed.feasible,
     output: parsed.output,
   }
   return {
-    code: JSON.stringify(fold),
+    code: JSON.stringify(expr),
     note: parsed.note,
     usage,
   }

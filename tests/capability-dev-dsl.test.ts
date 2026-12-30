@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
-import { compileCapability, formatFoldSource, lowerFoldToCalc, type FormaFold } from '../tools/capability-dev/compiler'
+import { compileCapability, formatExprSource, lowerExprToCalc, type FormaExpr } from '../tools/capability-dev/compiler'
 import { createCapabilityDevService } from '../tools/capability-dev/service'
 import { runWasm } from '../plugins/compute-wasm-local/worker'
 import { demoProjection, totalSource } from '../tools/capability-dev/fixtures'
@@ -182,23 +182,20 @@ test('dynamic task submission verifies bounded repairs, rejects private fields, 
   )
 })
 
-test('forma-fold/1 lowers general vector expressions with ternary ops and blocks statement injection', async () => {
-  // Direct non-loop formula (stride: 0)
-  const direct: FormaFold = {
-    format: 'forma-fold/1',
-    emptyStatus: 'missing',
+test('forma-expr/1 lowers host-guarded direct/loop/pair expressions and blocks statement injection', async () => {
+  // Direct formula (auto-binds v0..v2 and enforces minLen >= 3)
+  const direct: FormaExpr = {
+    format: 'forma-expr/1',
+    mode: 'direct',
     minLen: 3,
-    invalidWhen: 'in[2] <= 0',
     start: 0,
-    stride: 0,
-    initA: '0',
-    initB: '0',
-    itemInvalidWhen: '0',
-    stepWhen: '0',
-    nextA: 'a',
-    nextB: 'b',
-    infeasibleWhen: 'in[0] < in[1] || (in[0] - in[1]) / in[2] < 1',
-    output: '(in[0] - in[1]) / in[2]',
+    valid: 'v0 >= 0 && v1 >= 0 && v2 > 0',
+    itemValid: '1',
+    initAcc: '0',
+    take: '1',
+    nextAcc: 'acc',
+    feasible: 'v0 >= v1 && (v0 - v1) / v2 >= 1',
+    output: '(v0 - v1) / v2',
   }
   const directJson = JSON.stringify(direct)
   const directOk = await exec(directJson, [250, 40, 50])
@@ -206,55 +203,68 @@ test('forma-fold/1 lowers general vector expressions with ternary ops and blocks
   if (directOk.status === 'ok') assert.deepEqual(directOk.data.values, [4])
   assert.equal((await exec(directJson, [30, 50, 10])).status, 'infeasible')
   assert.equal((await exec(directJson, [100, 10, 0])).status, 'invalid_input')
+  assert.equal((await exec(directJson, [100, 10])).status, 'invalid_input')
   assert.equal((await exec(directJson, [])).status, 'missing_data')
-  assert.match(formatFoldSource(directJson), /stride=0/)
+  assert.match(formatExprSource(directJson), /mode=direct/)
 
-  // Single-pass loop (stride: 1) with simultaneous a/b update and ternary expression
-  const loopFold: FormaFold = {
-    format: 'forma-fold/1',
-    emptyStatus: 'missing',
+  // Loop mode: greedy sequential fit (host auto-increments count when take is true)
+  const fit: FormaExpr = {
+    format: 'forma-expr/1',
+    mode: 'loop',
     minLen: 2,
-    invalidWhen: 'in[0] < 0',
     start: 1,
-    stride: 1,
-    initA: '0',
-    initB: '0',
-    itemInvalidWhen: 'x <= 0',
-    stepWhen: 'a + x <= in[0]',
-    nextA: 'a + x',
-    nextB: 'b + 1',
-    infeasibleWhen: 'b == 0',
-    output: 'b > 0 ? b : 0, a',
+    valid: 'v0 >= 0',
+    itemValid: 'x > 0',
+    initAcc: '0',
+    take: 'acc + x <= v0',
+    nextAcc: 'acc + x',
+    feasible: 'count > 0',
+    output: 'count > 0 ? count : 0, acc',
   }
-  const loopOk = await exec(JSON.stringify(loopFold), [75, 30, 45, 50])
-  assert.equal(loopOk.status, 'ok')
-  if (loopOk.status === 'ok') assert.deepEqual(loopOk.data.values, [2, 75])
-  assert.equal((await exec(JSON.stringify(loopFold), [5, 10, 20])).status, 'infeasible')
-  assert.equal((await exec(JSON.stringify(loopFold), [50, -2])).status, 'invalid_input')
+  const fitOk = await exec(JSON.stringify(fit), [75, 30, 45, 50])
+  assert.equal(fitOk.status, 'ok')
+  if (fitOk.status === 'ok') assert.deepEqual(fitOk.data.values, [2, 75])
+  assert.equal((await exec(JSON.stringify(fit), [5, 10, 20])).status, 'infeasible')
+  assert.equal((await exec(JSON.stringify(fit), [50, -2])).status, 'invalid_input')
 
-  // Pairwise loop (stride: 2) using x and y + odd-length rejection
-  const pairFold: FormaFold = {
-    format: 'forma-fold/1',
-    emptyStatus: 'missing',
-    minLen: 3,
-    invalidWhen: '0',
+  // Loop mode: max element starting from initAcc = v0 (auto-binds v0 safely)
+  const maxExpr: FormaExpr = {
+    format: 'forma-expr/1',
+    mode: 'loop',
+    minLen: 1,
     start: 1,
-    stride: 2,
-    initA: 'in[0]',
-    initB: '0',
-    itemInvalidWhen: 'x < 0 || y < 0',
-    stepWhen: '1',
-    nextA: 'a',
-    nextB: 'b + (x * y)',
-    infeasibleWhen: 'b > a',
-    output: 'b',
+    valid: '1',
+    itemValid: '1',
+    initAcc: 'v0',
+    take: 'x > acc',
+    nextAcc: 'x',
+    feasible: '1',
+    output: 'acc',
   }
-  const pairOk = await exec(JSON.stringify(pairFold), [100, 3, 10, 4, 5])
+  const maxOk = await exec(JSON.stringify(maxExpr), [4, 19, 7, 25, 12])
+  assert.equal(maxOk.status, 'ok')
+  if (maxOk.status === 'ok') assert.deepEqual(maxOk.data.values, [25])
+
+  // Pair mode: x * y accumulation + odd-length rejection
+  const pair: FormaExpr = {
+    format: 'forma-expr/1',
+    mode: 'pair',
+    minLen: 3,
+    start: 1,
+    valid: 'v0 >= 0',
+    itemValid: 'x >= 0 && y >= 0',
+    initAcc: '0',
+    take: '1',
+    nextAcc: 'acc + (x * y)',
+    feasible: 'acc <= v0',
+    output: 'acc',
+  }
+  const pairOk = await exec(JSON.stringify(pair), [100, 3, 10, 4, 5])
   assert.equal(pairOk.status, 'ok')
   if (pairOk.status === 'ok') assert.deepEqual(pairOk.data.values, [50])
-  assert.equal((await exec(JSON.stringify(pairFold), [100, 3, 10, 4])).status, 'invalid_input')
-  assert.equal((await exec(JSON.stringify(pairFold), [40, 3, 10, 4, 5])).status, 'infeasible')
-  assert.match(lowerFoldToCalc(pairFold), /let y = in\[i \+ 1\];/)
+  assert.equal((await exec(JSON.stringify(pair), [100, 3, 10, 4])).status, 'invalid_input')
+  assert.equal((await exec(JSON.stringify(pair), [40, 3, 10, 4, 5])).status, 'infeasible')
+  assert.match(lowerExprToCalc(pair), /let y = in\[i \+ 1\];/)
 
   // Reject statement injection characters in expression fields.
   assert.throws(
@@ -262,7 +272,7 @@ test('forma-fold/1 lowers general vector expressions with ternary ops and blocks
     /disallowed character/,
   )
   assert.throws(
-    () => compileCapability(JSON.stringify({ ...direct, invalidWhen: '1) { invalid; } if (0' })),
+    () => compileCapability(JSON.stringify({ ...direct, valid: '1) { invalid; } if (0' })),
     /disallowed character/,
   )
   // Legacy malformed JSON AST keeps exact contract error.

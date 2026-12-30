@@ -127,6 +127,7 @@ export function capabilityDevPanel(
   let serverStatus: CapabilityDevStatus | undefined
   let statusError: string | undefined
   let draftNotice = ''
+  let preDraftForm: DraftBriefForm | undefined
   let pollTimer: number | undefined
   let draftAbort: AbortController | undefined
   let verifyAbort: AbortController | undefined
@@ -209,6 +210,7 @@ export function capabilityDevPanel(
       const kind = world.entities.find((e) => e.id === chosen)?.kind ?? 'book'
       form = defaultForm(chosen, promptText.trim(), kind === 'book')
       draftNotice = ''
+      preDraftForm = undefined
       state = { phase: 'editing' }
     }
     void refreshStatus()
@@ -245,6 +247,7 @@ export function capabilityDevPanel(
     }
     draftAbort?.abort()
     const controller = (draftAbort = new AbortController())
+    const snapshot = structuredClone(form)
     state = { phase: 'drafting' }
     draftNotice = ''
     notify()
@@ -257,6 +260,7 @@ export function capabilityDevPanel(
         controller.signal,
       )
       if (controller.signal.aborted || owner !== ctx.current()) return
+      preDraftForm = snapshot
       const b = res.brief
       form = {
         ...form,
@@ -324,6 +328,20 @@ export function capabilityDevPanel(
     const failCases = parsedCases.filter((c) => c.expectedStatus !== 'ok' && c.input && c.input.length > 0)
     if (!okCases.length) throw Error('至少需要 1 个正向（ok）样例。')
     if (!failCases.length) throw Error('至少需要 1 个带输入向量的拒绝/反例样例。')
+    const seenInputs = new Map<string, TestCase>()
+    for (const c of parsedCases) {
+      const key = JSON.stringify(c.input)
+      const prev = seenInputs.get(key)
+      if (
+        prev &&
+        (prev.expectedStatus !== c.expectedStatus || prev.expectedCost !== c.expectedCost)
+      ) {
+        throw Error(
+          `样例「${prev.name}」与「${c.name}」输入完全相同但预期冲突，请先核正后再授权。`,
+        )
+      }
+      seenInputs.set(key, c)
+    }
 
     const world = roomRegistry(readHabitat(ctx.current().current)).snapshot()
     const target = world.entities.find((e) => e.id === form.targetId)
@@ -522,6 +540,7 @@ export function capabilityDevPanel(
     try {
       await installCapabilityPackage(session, candidate.package, candidate.target.id)
       activeJobId = undefined
+      preDraftForm = undefined
       state = {
         phase: 'installed',
         titleZh: candidate.package.definition.title.zh,
@@ -631,6 +650,21 @@ export function capabilityDevPanel(
       )
       draftBtn.id = 'cap-dev-draft'
       draftBtn.disabled = busy || ctx.portable || serverStatus?.mode !== 'real_model' || !serverStatus.available
+      const draftRow = el('div', undefined, 'intent-actions')
+      draftRow.append(draftBtn)
+      if (preDraftForm) {
+        const revertBtn = button('退回起草前', () => {
+          if (!preDraftForm) return
+          form = preDraftForm
+          preDraftForm = undefined
+          draftNotice = ''
+          state = { phase: 'editing' }
+          notify()
+        })
+        revertBtn.id = 'cap-dev-revert-draft'
+        revertBtn.disabled = busy
+        draftRow.append(revertBtn)
+      }
 
       const field = (labelText: string, id: string, value: string, onChange: (v: string) => void, placeholder = '') => {
         const wrap = el('label', labelText, 'cap-dev-field')
@@ -719,7 +753,7 @@ export function capabilityDevPanel(
       root.append(
         targetWrap,
         promptWrap,
-        draftBtn,
+        draftRow,
         field('能力名称', 'cap-dev-title', form.titleZh, (v) => (form.titleZh = v), '例如：训练排程'),
         field('触发动词（逗号分隔）', 'cap-dev-verbs', form.verbs, (v) => (form.verbs = v), '安排训练, 训练'),
         field('输出指标名称', 'cap-dev-metric', form.metricZh, (v) => (form.metricZh = v), '例如：可安排项数'),

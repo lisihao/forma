@@ -10,10 +10,10 @@ import {
 } from './apple-model'
 import {
   compileCapability,
-  formatFoldSource,
-  lowerFoldToCalc,
+  formatExprSource,
+  lowerExprToCalc,
   sourceGrammar,
-  type FormaFold,
+  type FormaExpr,
 } from './compiler'
 import {
   availableRuntime,
@@ -180,34 +180,54 @@ async function askAppleModel(
   meter.estimatedCostUsd = 0
   const { usage } = meter
   const start = performance.now()
-  usage.calls++
   let reported = false
-  const publicCases = task.cases.map(
-    (c) =>
-      `- ${c.name}: input=${JSON.stringify(c.input)} -> expect status=${c.expectedStatus}${c.expectedCost !== undefined ? `, output0=${c.expectedCost}` : ''}`,
-  )
+  const isVariableFormat = /接|若干|\.\.\.|…|各项/.test(task.definition.io.inputFormat)
+  const labels = isVariableFormat
+    ? []
+    : task.definition.io.inputFormat
+        .split(/[,，、]+/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .slice(0, 6)
+  const positionLine = labels.length
+    ? `Input positions: ${labels.map((lbl, idx) => `v${idx}=${lbl}`).join(', ')}`
+    : ''
+  const publicCases = task.cases.map((c) => {
+    const arr = c.input ?? []
+    const bindings = arr.slice(0, 6).map((v, i) => `v${i}=${v}`).join(', ')
+    const pos = arr.length ? `n=${arr.length}, ${bindings} ` : 'n=0 '
+    return `- ${c.name}: ${pos}(input=${JSON.stringify(c.input)}) -> expect status=${c.expectedStatus}${c.expectedCost !== undefined ? `, output=${c.expectedCost}` : ''}`
+  })
   const lines = [
     `Request: ${projection.request.prompt}`,
     `Capability: ${task.definition.title.zh} (${task.definition.title.en})`,
     `Summary: ${task.definition.summary}`,
     `Input format: ${task.definition.io.inputFormat}`,
-    `Output metric: ${task.definition.io.metricLabel.zh} (${task.definition.io.outputFormat})`,
+    ...(positionLine ? [positionLine] : []),
+    `Output metric: ${task.definition.io.metricLabel.zh}`,
     'Public cases (implement the general algorithm for any valid input; never hardcode these inputs):',
     ...publicCases,
   ]
   if (round && diagnostic) {
-    if (previous) lines.push(`Previous fold spec:\n${formatFoldSource(previous)}`)
+    if (previous) lines.push(`Previous forma-expr/1:\n${formatExprSource(previous)}`)
     lines.push(`Defects to fix: ${diagnostic}`)
-    lines.push('Fix all defects and return a complete working forma-fold/1 specification.')
+    if (/returned status invalid_input, expected ok/i.test(diagnostic)) {
+      lines.push('Remember: valid and itemValid must be TRUE ("1" if no check) for valid inputs.')
+    }
+    lines.push('Fix all defects and return a complete working forma-expr/1 specification.')
   }
   try {
     const result = await generateCapabilityCode(lines.join('\n'), job.controller.signal)
+    usage.calls += result.usage?.calls ?? 1
     if (result.usage) {
       reported = true
       if (usage.inputTokens !== null) usage.inputTokens += result.usage.input
       if (usage.outputTokens !== null) usage.outputTokens += result.usage.output
     }
     return result.code
+  } catch (error) {
+    usage.calls += 1
+    throw error
   } finally {
     meter.timingsMs.model += performance.now() - start
     if (!reported) {
@@ -379,10 +399,10 @@ async function develop(
     timingsMs.total = performance.now() - job.started
     const trimmedSource = source.trim()
     let sourceFiles: { path: string; content: string }[]
-    if (trimmedSource.startsWith('{') && trimmedSource.includes('"forma-fold/1"')) {
+    if (trimmedSource.startsWith('{') && trimmedSource.includes('"forma-expr/1"')) {
       sourceFiles = [
-        { path: 'run.fold.json', content: source },
-        { path: 'run.calc', content: lowerFoldToCalc(JSON.parse(source) as FormaFold) },
+        { path: 'run.expr.json', content: source },
+        { path: 'run.calc', content: lowerExprToCalc(JSON.parse(source) as FormaExpr) },
       ]
     } else if (trimmedSource.startsWith('{')) {
       sourceFiles = [{ path: 'run.json', content: source }]
