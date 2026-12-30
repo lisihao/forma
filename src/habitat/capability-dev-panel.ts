@@ -154,6 +154,7 @@ export function capabilityDevPanel(
   let preDraftForm: DraftBriefForm | undefined
   let draftAccounting: ProvenanceAccounting['draft'] = defaultDraftAccounting()
   let activeHiddenCases: TestCase[] = []
+  let advancedOpen = true
   let pollTimer: number | undefined
   let draftAbort: AbortController | undefined
   let verifyAbort: AbortController | undefined
@@ -413,12 +414,9 @@ export function capabilityDevPanel(
         )
       }
       const prevHidden = seenHidden.get(key)
-      if (
-        prevHidden &&
-        (prevHidden.expectedStatus !== h.expectedStatus || prevHidden.expectedCost !== h.expectedCost)
-      ) {
+      if (prevHidden) {
         throw Error(
-          `隐藏复验样例「${prevHidden.name}」与「${h.name}」输入相同但预期冲突，请先核正。`,
+          `隐藏复验样例「${prevHidden.name}」与「${h.name}」输入重复，每个隐藏样例必须使用不同的输入向量。`,
         )
       }
       seenHidden.set(key, h)
@@ -1002,20 +1000,54 @@ export function capabilityDevPanel(
           : Boolean(serverStatus?.available)
       start.disabled = busy || ctx.portable || !providerReady
 
-      root.append(
-        targetWrap,
-        providerWrap,
+      const targetLabel =
+        world.entities.find((e) => e.id === form.targetId)?.labels.zh ?? form.targetId
+      const plainSummary = el('div', undefined, 'cap-dev-plain-summary')
+      plainSummary.id = 'cap-dev-plain-summary'
+      plainSummary.append(
+        el('strong', `简报摘要：为「${targetLabel}」新增本地能力`),
+        el(
+          'span',
+          `目标：${(form.titleZh.trim() || form.prompt.trim() || '待填写需求').slice(0, 60)}`,
+        ),
+        el('span', '运行边界：仅处理有界整数数组，64 KiB 隔离 Wasm，仅输出摘要，不读取私人存档。'),
+        el(
+          'span',
+          `当前验证样例：公开 ${form.cases.length} 例 · 独立隐藏复验 ${form.hiddenCases.length} 例（隐藏样例仅本机验算使用）。`,
+        ),
+      )
+
+      const advanced = el('details', undefined, 'cap-dev-advanced')
+      advanced.id = 'cap-dev-advanced'
+      advanced.open = advancedOpen
+      advanced.ontoggle = () => {
+        advancedOpen = advanced.open
+      }
+      const advSummary = el(
+        'summary',
+        `展开开发者参数与算例（${form.cases.length} 公开 / ${form.hiddenCases.length} 隐藏）`,
+      )
+      const advBody = el('div', undefined, 'cap-dev-advanced-body')
+      advBody.append(
         modelWrap,
-        disclosure,
-        promptWrap,
-        draftRow,
-        field('能力名称', 'cap-dev-title', form.titleZh, (v) => (form.titleZh = v), '例如：训练排程'),
         field('触发动词（逗号分隔）', 'cap-dev-verbs', form.verbs, (v) => (form.verbs = v), '安排训练, 训练'),
         field('输出指标名称', 'cap-dev-metric', form.metricZh, (v) => (form.metricZh = v), '例如：可安排项数'),
         field('输入数组格式说明', 'cap-dev-input-format', form.inputFormat, (v) => (form.inputFormat = v)),
         trigWrap,
         casesBox,
         hiddenBox,
+      )
+      advanced.append(advSummary, advBody)
+
+      root.append(
+        targetWrap,
+        providerWrap,
+        disclosure,
+        promptWrap,
+        draftRow,
+        field('能力名称', 'cap-dev-title', form.titleZh, (v) => (form.titleZh = v), '例如：训练排程'),
+        plainSummary,
+        advanced,
         start,
       )
     } else if (state.phase === 'running' || state.phase === 'verifying') {
@@ -1042,7 +1074,7 @@ export function capabilityDevPanel(
           ? [
               el(
                 'p',
-                `独立隐藏复验：通过 ${ver.independentHoldout.passed}/${ver.independentHoldout.total} 例（正向 ${ver.independentHoldout.okCount} / 拒绝 ${ver.independentHoldout.refusalCount}，未向编写模型披露，SHA-256 ${ver.independentHoldout.casesDigest.slice(0, 12)}…）`,
+                `独立隐藏复验：有效核验 ${ver.independentHoldout.effectiveVerified ?? ver.independentHoldout.passed}/${ver.independentHoldout.total} 例（去重输入 ${ver.independentHoldout.uniqueInputs ?? ver.independentHoldout.total} 个，正向 ${ver.independentHoldout.okCount} / 拒绝 ${ver.independentHoldout.refusalCount}，未向编写模型披露，SHA-256 ${ver.independentHoldout.casesDigest.slice(0, 12)}…）`,
                 'cap-dev-note',
               ),
             ]

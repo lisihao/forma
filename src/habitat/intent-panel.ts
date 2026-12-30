@@ -88,10 +88,10 @@ export function intentPanel(
   const room = byId('room')
   const panel = el('section')
   panel.id = 'intent-panel'
-  panel.setAttribute('aria-label', '房间指令')
+  panel.setAttribute('aria-label', '和林岚说话')
   panel.hidden = true
   room.append(panel)
-  const launcher = button('房间指令', open, MessageSquareText)
+  const launcher = button('和林岚说话', open, MessageSquareText)
   launcher.id = 'intent-open'
   launcher.hidden = true
   launcher.setAttribute('aria-controls', panel.id)
@@ -100,18 +100,18 @@ export function intentPanel(
   const heading = el('div', undefined, 'intent-row')
   const dismiss = button('', () => close(true), X)
   dismiss.id = 'intent-close'
-  dismiss.setAttribute('aria-label', '关闭房间指令')
-  const title = el('h2', '房间指令')
+  dismiss.setAttribute('aria-label', '关闭对话框')
+  const title = el('h2', '和林岚说话')
   const manage = button('技能与规则', showLibrary)
   manage.id = 'skills-open'
-  const back = button('返回指令', reset)
+  const back = button('返回对话', reset)
   back.id = 'skills-back'
   heading.append(title, manage, back, dismiss)
   const library = skillsPanel(ctx, showLibrary)
   const updateLauncher = (badge?: string) => {
     launcher.replaceChildren(
       launcher.firstChild!,
-      document.createTextNode(badge ? `房间指令 · ${badge}` : '房间指令'),
+      document.createTextNode(badge ? `和林岚说话 · ${badge}` : '和林岚说话'),
     )
   }
   const capabilityDev = capabilityDevPanel(
@@ -126,8 +126,8 @@ export function intentPanel(
   prompt.rows = 2
   prompt.maxLength = 500
   prompt.autocomplete = 'off'
-  prompt.placeholder = '比如，把茶杯挪到窗边矮柜'
-  const label = el('label', '想在房间里做什么？')
+  prompt.placeholder = '比如，把茶杯挪到窗边矮柜，或用桌上的书帮我算点东西'
+  const label = el('label', '想让林岚帮你做什么？')
   label.htmlFor = prompt.id
   const mode = el('div', undefined, 'intent-row')
   const credit = el('span')
@@ -343,7 +343,7 @@ export function intentPanel(
     const label = (id: string) => world.entities.find((e) => e.id === id)?.labels.zh ?? id
     const managing = state.phase === 'skills'
     const developing = capabilityDev.isOpen()
-    title.textContent = developing ? '开发新能力' : managing ? '技能与规则' : '房间指令'
+    title.textContent = developing ? '开发新能力' : managing ? '技能与规则' : '和林岚说话'
     manage.hidden = busy() || managing || developing
     back.hidden = !managing && !developing
     for (const area of [input, mode, output, actions, meter]) area.hidden = managing || developing
@@ -527,6 +527,17 @@ export function intentPanel(
         const line = el('div', undefined, 'intent-fact')
         line.append(el('strong', e.labels.zh + '　' + details(e, label)), el('span', e.id))
         output.append(line)
+      }
+      if (
+        (state.phase === 'preview' || state.phase === 'applied') &&
+        result.steps.length > 0 &&
+        result.steps.every((s) => s.op === 'query')
+      ) {
+        const escapeToDev = button('这不是我要的 · 让林岚为它开发新能力', () => {
+          capabilityDev.open(prompt.value, result.steps[0]?.target, true)
+        })
+        escapeToDev.id = 'cap-dev-from-query'
+        output.append(escapeToDev)
       }
       output.append(
         el(

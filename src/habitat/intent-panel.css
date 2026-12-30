@@ -326,3 +326,39 @@
   padding-top: 4px;
   border-top: 1px dashed var(--edge);
 }
+.cap-dev-plain-summary {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--positive);
+  color: var(--ink);
+  font-size: var(--small);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cap-dev-plain-summary strong {
+  color: var(--accent);
+}
+.cap-dev-advanced {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 4px 10px 10px;
+  background: var(--paper);
+}
+.cap-dev-advanced > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--small);
+  font-weight: 510;
+  color: var(--accent);
+}
+.cap-dev-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+}

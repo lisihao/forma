@@ -41,7 +41,7 @@ export function offlinePlan(context: PlanningContext, registry: AffordanceRegist
       continue
     }
     if (!action) {
-      if (f.query && !f.attach && f.desired === undefined) {
+      if (f.query && !f.taskIntent && !f.attach && f.desired === undefined) {
         steps.push({ op: 'query', target })
         continue
       }

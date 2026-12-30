@@ -58,6 +58,8 @@ export const independentHoldoutSchema = z.strictObject({
   passed: count,
   okCount: count,
   refusalCount: count,
+  uniqueInputs: count.optional(),
+  effectiveVerified: count.optional(),
   revealedToCoder: z.literal(false),
   casesDigest: digest,
 })
@@ -117,6 +119,12 @@ export const verificationReceiptSchema = z
       (!independentHoldout ||
         (independentHoldout.total > 0 &&
           independentHoldout.passed <= independentHoldout.total &&
+          (independentHoldout.uniqueInputs === undefined ||
+            (independentHoldout.uniqueInputs <= independentHoldout.total &&
+              (!passed || independentHoldout.uniqueInputs === independentHoldout.total))) &&
+          (independentHoldout.effectiveVerified === undefined ||
+            (independentHoldout.effectiveVerified <= independentHoldout.total &&
+              (!passed || independentHoldout.effectiveVerified === independentHoldout.total))) &&
           (!passed || independentHoldout.passed === independentHoldout.total))),
     'Inconsistent verification cases',
   )
@@ -311,6 +319,31 @@ export const jobSnapshotSchema = z.strictObject({
 })
 export type JobSnapshot = z.infer<typeof jobSnapshotSchema>
 
+const canonicalInput = (input: number[] | null) => JSON.stringify(input)
+
+function validOkCase(c: TestCase) {
+  return (
+    c.expectedStatus !== 'ok' ||
+    (c.input !== null &&
+      c.input.length > 0 &&
+      c.expectedCost !== undefined &&
+      Number.isInteger(c.expectedCost))
+  )
+}
+
+function noConflictingDuplicates(rows: TestCase[]) {
+  const seen = new Map<string, TestCase>()
+  for (const c of rows) {
+    const key = canonicalInput(c.input)
+    const prev = seen.get(key)
+    if (prev && (prev.expectedStatus !== c.expectedStatus || prev.expectedCost !== c.expectedCost)) {
+      return false
+    }
+    seen.set(key, c)
+  }
+  return true
+}
+
 // A local host supplies this brief separately from every generator. All cases
 // must be publishable. Only the declared examples are shown during generation.
 export const developmentTaskSchema = z
@@ -321,16 +354,27 @@ export const developmentTaskSchema = z
     counterexample: text(160),
   })
   .refine(
-    ({ definition, cases, hiddenCases }) =>
-      new Set(definition.samples.map((s) => s.key)).size === definition.samples.length &&
-      definition.samples.every((s) =>
-        cases.some((c) => JSON.stringify(c.input) === JSON.stringify(s.values)),
-      ) &&
-      cases.some((c) => c.expectedStatus === 'ok' && c.expectedCost !== undefined) &&
-      cases.some((c) => c.expectedStatus !== 'ok' && c.input?.length) &&
-      !(hiddenCases ?? []).some((h) =>
-        definition.samples.some((s) => JSON.stringify(s.values) === JSON.stringify(h.input)),
-      ),
-    'Supply independent expected costs, a refusal, non-overlapping hidden cases and a test for every public sample',
+    ({ definition, cases, hiddenCases }) => {
+      const hidden = hiddenCases ?? []
+      const publicKeys = new Set([
+        ...definition.samples.map((s) => canonicalInput(s.values)),
+        ...cases.map((c) => canonicalInput(c.input)),
+      ])
+      const hiddenKeys = hidden.map((h) => canonicalInput(h.input))
+      return (
+        new Set(definition.samples.map((s) => s.key)).size === definition.samples.length &&
+        definition.samples.every((s) =>
+          cases.some((c) => canonicalInput(c.input) === canonicalInput(s.values)),
+        ) &&
+        cases.every(validOkCase) &&
+        noConflictingDuplicates(cases) &&
+        cases.some((c) => c.expectedStatus === 'ok' && c.expectedCost !== undefined) &&
+        cases.some((c) => c.expectedStatus !== 'ok' && c.input?.length) &&
+        hidden.every(validOkCase) &&
+        new Set(hiddenKeys).size === hiddenKeys.length &&
+        !hiddenKeys.some((key) => publicKeys.has(key))
+      )
+    },
+    'Supply integer expected costs for every ok case, non-conflicting public cases, a refusal, unique non-overlapping hidden cases and a test for every public sample',
   )
 export type DevelopmentTask = z.infer<typeof developmentTaskSchema>

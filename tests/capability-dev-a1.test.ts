@@ -7,12 +7,13 @@ import test, { type TestContext } from 'node:test'
 import {
   capabilityPackageSchema,
   developmentTaskSchema,
+  verificationReceiptSchema,
   type DevelopmentTask,
 } from '../tools/capability-dev/contract'
 import { capabilityPackageSchema as browserPackageSchema } from '../src/world-capabilities/package-schema'
 import { verifyCapabilityPackage } from '../src/world-capabilities/verification'
 import { plugins } from '../src/plugins/catalog'
-import { demoProjection } from '../tools/capability-dev/fixtures'
+import { demoProjection, demoTask } from '../tools/capability-dev/fixtures'
 import { createCapabilityDevService, extractInputPositionLabels } from '../tools/capability-dev/service'
 import { buildStrongModelPrompt, invokeCodexCli, invokeStrongModel } from '../tools/capability-dev/strong-model'
 
@@ -429,4 +430,129 @@ test('invokeStrongModel rejects unsupported CLI provider cleanly', async () => {
     }),
     /不支持强模型编程/,
   )
+})
+
+test('A1 hardening rejects hiddenCases overlapping any public case not listed in samples', async (t) => {
+  const workspaceRoot = await scratch(t)
+  const task = demoTask()
+  // demoTask().cases[1] is [7,3,3,1]->7, intentionally absent from definition.samples.
+  const overlapping: DevelopmentTask = {
+    ...task,
+    hiddenCases: [
+      {
+        name: 'renamed_copy_of_public_case_1',
+        input: [7, 3, 3, 1],
+        expectedStatus: 'ok',
+        expectedCost: 7,
+        origin: 'author_supplied',
+      },
+    ],
+  }
+  assert.equal(developmentTaskSchema.safeParse(overlapping).success, false)
+  const service = createCapabilityDevService({
+    workspaceRoot,
+    generator: { source: 'fixed_replay', drafts: [generalProgram] },
+  })
+  assert.throws(
+    () =>
+      service.submit({
+        projection: { ...demoProjection(), request: { prompt: '请帮我算限额合计', targetId: 'desk_book' } },
+        task: overlapping,
+      }),
+    /Invalid development task/,
+  )
+})
+
+test('A1 hardening rejects hidden ok cases missing integer expectedCost or empty input', async (t) => {
+  const workspaceRoot = await scratch(t)
+  const missingCost = cappedSumTask(true)
+  delete missingCost.hiddenCases![1].expectedCost
+  assert.equal(developmentTaskSchema.safeParse(missingCost).success, false)
+
+  const floatCost = cappedSumTask(true)
+  floatCost.hiddenCases![1].expectedCost = 250.5
+  assert.equal(developmentTaskSchema.safeParse(floatCost).success, false)
+
+  const emptyOk = cappedSumTask(true)
+  emptyOk.hiddenCases![1].input = []
+  assert.equal(developmentTaskSchema.safeParse(emptyOk).success, false)
+
+  // Browser verifier independently rejects hidden ok case without expectedCost.
+  const svc = createCapabilityDevService({
+    workspaceRoot,
+    task: cappedSumTask(false),
+    generator: { source: 'fixed_replay', drafts: [generalProgram] },
+  })
+  const job = await svc.wait(
+    svc.submit({ ...demoProjection(), request: { prompt: '请帮我算上限合计', targetId: 'desk_book' } })
+      .jobId,
+  )
+  assert.equal(job.status, 'ready')
+  const pkg = svc.candidate(job.jobId)!.package
+  await assert.rejects(
+    verifyCapabilityPackage(pkg, undefined, [
+      { name: 'no_cost_ok', input: [500, 120, 80, 50], expectedStatus: 'ok' },
+    ]),
+    /缺少预期整数结果/,
+  )
+})
+
+test('A1 hardening rejects duplicate hidden input vectors in schema and browser verifier', async (t) => {
+  const workspaceRoot = await scratch(t)
+  const dup = cappedSumTask(true)
+  dup.hiddenCases = [
+    { name: 'h1', input: [500, 120, 80, 50], expectedStatus: 'ok', expectedCost: 250 },
+    { name: 'h2', input: [500, 120, 80, 50], expectedStatus: 'ok', expectedCost: 250 },
+    { name: 'h3', input: [500, 120, 80, 50], expectedStatus: 'ok', expectedCost: 250 },
+  ]
+  assert.equal(developmentTaskSchema.safeParse(dup).success, false)
+
+  const svc = createCapabilityDevService({
+    workspaceRoot,
+    task: cappedSumTask(false),
+    generator: { source: 'fixed_replay', drafts: [generalProgram] },
+  })
+  const job = await svc.wait(
+    svc.submit({ ...demoProjection(), request: { prompt: '请帮我算上限合计', targetId: 'desk_book' } })
+      .jobId,
+  )
+  assert.equal(job.status, 'ready')
+  const pkg = svc.candidate(job.jobId)!.package
+  await assert.rejects(
+    verifyCapabilityPackage(pkg, undefined, dup.hiddenCases),
+    /输入重复/,
+  )
+})
+
+test('A1 hardening records uniqueInputs and effectiveVerified and enforces receipt consistency', async (t) => {
+  const workspaceRoot = await scratch(t)
+  const task = cappedSumTask(true)
+  const service = createCapabilityDevService({
+    workspaceRoot,
+    task,
+    generator: { source: 'fixed_replay', drafts: [generalProgram] },
+  })
+  const job = await service.wait(
+    service.submit({
+      projection: { ...demoProjection(), request: { prompt: '请帮我算上限合计', targetId: 'desk_book' } },
+      task,
+    }).jobId,
+  )
+  assert.equal(job.status, 'ready')
+  const pkg = service.candidate(job.jobId)!.package
+  const holdout = pkg.verification.independentHoldout!
+  assert.equal(holdout.total, 2)
+  assert.equal(holdout.passed, 2)
+  assert.equal(holdout.uniqueInputs, 2)
+  assert.equal(holdout.effectiveVerified, 2)
+  assert.equal((await capabilityPackageSchema.safeParseAsync(pkg)).success, true)
+  assert.equal(browserPackageSchema.safeParse(pkg).success, true)
+
+  const inflatedReceipt = structuredClone(pkg.verification)
+  inflatedReceipt.independentHoldout!.effectiveVerified = 1
+  assert.equal(verificationReceiptSchema.safeParse(inflatedReceipt).success, false)
+
+  const dupReceipt = structuredClone(pkg.verification)
+  dupReceipt.independentHoldout!.uniqueInputs = 1
+  assert.equal(verificationReceiptSchema.safeParse(dupReceipt).success, false)
 })

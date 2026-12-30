@@ -190,7 +190,24 @@ export async function verifyCapabilityPackage(
     if (observed.status !== 'ok') throw Error('未声明预期拒绝的公开样例未通过 ' + sample.label)
   }
   if (hasHidden) {
+    const publicInputs = new Set([
+      ...receipt.cases.map((c) => JSON.stringify(c.input)),
+      ...def.samples.map((s) => JSON.stringify(s.values)),
+    ])
+    const seenHidden = new Set<string>()
     for (const test of hiddenCases!) {
+      const key = JSON.stringify(test.input)
+      if (publicInputs.has(key)) throw Error('宿主隐藏复验与公开样例重复 ' + test.name)
+      if (seenHidden.has(key)) throw Error('宿主隐藏复验输入重复 ' + test.name)
+      seenHidden.add(key)
+      if (
+        test.expectedStatus === 'ok' &&
+        (test.input === null ||
+          test.input.length === 0 ||
+          test.expectedCost === undefined ||
+          !Number.isInteger(test.expectedCost))
+      )
+        throw Error('宿主隐藏复验正向样例缺少预期整数结果 ' + test.name)
       const observed = await run(test.input)
       const cost = observed.status === 'ok' ? observed.cost : undefined
       if (

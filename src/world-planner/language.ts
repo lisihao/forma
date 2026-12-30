@@ -84,6 +84,19 @@ function noun(text: string, surfaces: Mention[]) {
     .slice(0, 80)
 }
 
+const physicalCheck =
+  /(?:查|看)(?:一下|看)?(?:.{0,8})(?:状态|位置|在哪|信息|样子|外观|开着|关着|亮着|熄着|满|空)|(?:在哪|有什么|能做什么|能干什么|状态|位置)/u
+const processingVerb = /(?:算一下|算出|计算|统计|汇总|分析|估算|规划|排程|对比)/u
+const instrumentTask =
+  /(?:用|拿|借助|通过|让|请).{0,10}(?:这|那|桌|书|本|杯|灯|椅|台|件|只|它).{0,14}(?:查|算|计算|统计|分析|汇总|总结|记录|规划|估算|对比|排查|排程|处理|帮)/u
+
+/** Distinguish structural tool/processing requests (which enter capability dev when missing)
+ *  from pure physical inspections such as "看看桌上的杯子" or "查看书本". */
+export function isTaskIntent(text: string): boolean {
+  if (physicalCheck.test(text) && !processingVerb.test(text)) return false
+  return processingVerb.test(text) || instrumentTask.test(text)
+}
+
 export type Focus = {
   ids: string[]
   verbs: string[]
@@ -94,6 +107,7 @@ export type Focus = {
   attach: boolean
   desired?: boolean
   query: boolean
+  taskIntent: boolean
   missingDestination?: boolean
 }
 
@@ -258,6 +272,7 @@ export function analyze(request: string, registry: AffordanceRegistry): Focus[] 
         }
       }
     }
+    const taskIntent = isTaskIntent(text)
     const query =
       verbs.includes('inspect') ||
       !!qualifier ||
@@ -273,6 +288,7 @@ export function analyze(request: string, registry: AffordanceRegistry): Focus[] 
       attach,
       desired,
       query,
+      taskIntent,
       missingDestination: moving && !dest && !!ids.length,
     }
   })

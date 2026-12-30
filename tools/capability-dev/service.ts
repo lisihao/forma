@@ -459,6 +459,8 @@ async function develop(
           passed: number
           okCount: number
           refusalCount: number
+          uniqueInputs: number
+          effectiveVerified: number
           revealedToCoder: false
           casesDigest: string
         }
@@ -492,11 +494,27 @@ async function develop(
         continue
       }
       const okCount = task.hiddenCases.filter((c) => c.expectedStatus === 'ok').length
+      const uniqueInputs = new Set(task.hiddenCases.map((c) => JSON.stringify(c.input))).size
+      const effectiveSet = new Set<string>()
+      for (const c of hiddenResult.cases) {
+        if (
+          c.passed &&
+          (c.expectedStatus !== 'ok' ||
+            (c.input !== null &&
+              c.input.length > 0 &&
+              c.expectedCost !== undefined &&
+              Number.isInteger(c.expectedCost)))
+        ) {
+          effectiveSet.add(JSON.stringify(c.input))
+        }
+      }
       independentHoldout = {
         total: task.hiddenCases.length,
         passed: task.hiddenCases.length,
         okCount,
         refusalCount: task.hiddenCases.length - okCount,
+        uniqueInputs,
+        effectiveVerified: effectiveSet.size,
         revealedToCoder: false,
         casesDigest: createHash('sha256').update(JSON.stringify(task.hiddenCases)).digest('hex'),
       }

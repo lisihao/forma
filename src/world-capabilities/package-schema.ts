@@ -120,6 +120,8 @@ export const verificationReceiptSchema = z
         passed: count,
         okCount: count,
         refusalCount: count,
+        uniqueInputs: count.optional(),
+        effectiveVerified: count.optional(),
         revealedToCoder: z.literal(false),
         casesDigest: digest,
       })
@@ -146,6 +148,14 @@ export const verificationReceiptSchema = z
       receipt.independentHoldout &&
       (receipt.independentHoldout.total <= 0 ||
         receipt.independentHoldout.passed > receipt.independentHoldout.total ||
+        (receipt.independentHoldout.uniqueInputs !== undefined &&
+          (receipt.independentHoldout.uniqueInputs > receipt.independentHoldout.total ||
+            (receipt.passed &&
+              receipt.independentHoldout.uniqueInputs !== receipt.independentHoldout.total))) ||
+        (receipt.independentHoldout.effectiveVerified !== undefined &&
+          (receipt.independentHoldout.effectiveVerified > receipt.independentHoldout.total ||
+            (receipt.passed &&
+              receipt.independentHoldout.effectiveVerified !== receipt.independentHoldout.total))) ||
         (receipt.passed && receipt.independentHoldout.passed !== receipt.independentHoldout.total))
     )
       ctx.addIssue({
