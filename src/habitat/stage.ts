@@ -1264,7 +1264,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       return navigation.restore(...args)
     },
     outdoor(settings?: Partial<OutdoorSettings>) {
-      if (settings?.minutes !== undefined) stage.shadow()
+      if (settings?.minutes !== undefined || settings?.deskShadows !== undefined) stage.shadow()
       return world?.call('outdoor', (w) => w.outdoor?.(settings))
     },
     setRenderMode: stage.setRenderMode,

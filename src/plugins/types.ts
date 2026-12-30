@@ -2,6 +2,8 @@ import type { ComputeRequest, ComputeResult } from '../world-capabilities/contra
 import type * as THREE from 'three'
 import type { ActorAppearance, ActorLook } from '../composer/appearance'
 import type { AffordanceRegistry } from '../world-query/executor'
+import type { WidgetDescription } from '../world-query/components'
+import type { SceneEntity } from '../world-query/schema'
 import type { ZodType } from 'zod'
 import type { HabitatMeasure, HabitatSpec, HabitatView } from '../composer/habitat'
 import type { TableInferenceOptions } from '../composer/table-inference'
@@ -62,6 +64,13 @@ export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   diagnostics?(): unknown
 }
 export type WidgetSelection<T> = { id: string; config: T } | undefined
+/** A small control surface for published scalar fields. Changes still run
+ * through the owning widget schema and a single Workspace transaction. */
+export type WidgetParameter = { key: string; label: string } & (
+  | { kind: 'range'; min: number; max: number; step: number; unit: string }
+  | { kind: 'choice'; options: Record<string, string> }
+  | { kind: 'switch' }
+)
 export type WidgetEditorContext<T> = {
   root: HTMLElement
   signal: AbortSignal
@@ -83,6 +92,9 @@ export type WidgetExtension<T = unknown> = Extension &
       frame(yaw: number, elevation: number, zoom: number): void
     }): Disposable
     hint?: string
+    /** Only explicit semantic fields are eligible for object-level queries. */
+    describe?(config: T): WidgetDescription
+    parameters?: readonly WidgetParameter[]
     summary?(config: T, facts?: Readonly<HabitatView['facts']>): string
     /** Optional, read-only guide text for the current workspace projection. */
     guide?(config: T, facts: Readonly<HabitatView['facts']>): string | undefined
@@ -122,6 +134,8 @@ export type WorldFrame = {
   now: number
 }
 export type OutdoorSettings = {
+  /** Optional tight light frustum while inspecting a desk-scale object. */
+  deskShadows?: boolean
   minutes: number
   breeze: boolean
   lightning: boolean
@@ -154,6 +168,8 @@ export type WorldNavigation = {
 }
 export type WorldExtension = Extension &
   ResourceOwner & {
+    /** Public, named fixtures. Independent of visual batching, pose sampling and LOD. */
+    inventory?(view: HabitatView): SceneEntity[]
     scale: 'desk' | 'room' | 'world'
     navigation?: WorldNavigation
     exposure?: number

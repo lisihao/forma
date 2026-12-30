@@ -1,0 +1,7 @@
+{
+  "id": "widget-facade",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "title": "参数窗墙",
+  "description": "Addressable architectural components with a signed-distance opening and material recipes."
+}

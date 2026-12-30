@@ -16,13 +16,19 @@ export function lightningPulse(age: number) {
 export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: boolean) {
   const settings: OutdoorSettings = { minutes: goldenMinute, breeze: false, lightning: false }
   const { sun, hemi, fill, lamp, sky, fog } = ctx.lighting
-  Object.assign(sun.shadow.camera, { near: 0.1, far: 86, left: -22, right: 22, top: 16, bottom: -16 })
-  sun.shadow.camera.updateProjectionMatrix()
+  function fitShadows(close: boolean) {
+    const x = close ? 2.6 : 22,
+      y = close ? 2.2 : 16
+    Object.assign(sun.shadow.camera, { near: 0.1, far: 86, left: -x, right: x, top: y, bottom: -y })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.bias = close ? -0.000024 : -0.00012
+    sun.shadow.normalBias = close ? 0.0014 : 0.012
+    sun.shadow.radius = close ? 1.6 : 2.6
+    if (close) sun.target.position.set(ctx.desk.x, ctx.desk.top, ctx.desk.z)
+    else sun.target.position.set(4, 0, 0)
+  }
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048)
-  sun.shadow.bias = -0.00012
-  sun.shadow.normalBias = 0.012
-  sun.shadow.radius = 2.6
-  sun.target.position.set(4, 0, 0)
+  fitShadows(false)
   const tint = new THREE.Color()
   const reduced =
     typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -72,6 +78,10 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
     },
     control(next?: Partial<OutdoorSettings>) {
       if (next) {
+        if (typeof next.deskShadows === 'boolean' && !!settings.deskShadows !== next.deskShadows) {
+          settings.deskShadows = next.deskShadows
+          fitShadows(next.deskShadows)
+        }
         if (
           next.minutes !== undefined &&
           Number.isInteger(next.minutes) &&

@@ -42,6 +42,8 @@ import { reopenHome } from './home-save'
 import { memoryKey, publicHomeCharacter, retainHomeLook, shareHome } from './home-runtime'
 import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
+import seasideAtelier from '../../examples/habitat/seaside-atelier.world.json'
+import { atelierPanel } from './atelier'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
 import { companionPanel } from './companion-panel'
@@ -223,6 +225,7 @@ function presentTransfer(animation: Snapshot, pane?: number) {
 }
 const board = projectPanel(current, () => stage, refresh, presentTransfer)
 const mechanics = physicsPanel(current, () => stage, refresh)
+const atelier = atelierPanel(current, () => stage, refresh)
 const parts = partPanel(
   current,
   () => stage,
@@ -250,6 +253,7 @@ function widgetAction(id: string, action: string, pane?: number) {
     if (pane === undefined) parts.remember(id)
     if (action.startsWith('part/')) {
       if (pane !== undefined) return false
+      if (atelier.pick(id, decodeURIComponent(action.slice(5)))) return true
       const handled = mechanics.pick(id, decodeURIComponent(action.slice(5)))
       if (handled !== undefined) return handled
       action = 'turn'
@@ -681,6 +685,7 @@ function renderView(adopted?: number) {
     table(view)
   }
   mechanics.render(view, space && !future && !parts.active())
+  atelier.render(view, space && !future && !parts.active() && current().status === 'idle', skinInView())
   outdoors.sync(
     view.spec.meta.camera ?? defaultCamera,
     inspector.open() && space,
@@ -902,18 +907,20 @@ function chooseDomain() {
       el('strong', v.spec.meta.title),
       el(
         'span',
-        v.spec.meta.id === workshop.world.id
-          ? '开门暖杯，拉开抽屉收纳茶器'
-          : v.projects
-            ? v.facts.project_count + ' 个项目，' + v.facts.pending + ' 项待办'
-            : labels.amount +
-              ' ' +
-              amountText(v, v.facts.spent) +
-              '，' +
-              labels.tasks +
-              ' ' +
-              v.facts.pending +
-              ' 项',
+        v.spec.meta.id === seasideAtelier.world.id
+          ? '对照两扇窗，检查构件与材质'
+          : v.spec.meta.id === workshop.world.id
+            ? '开门暖杯，拉开抽屉收纳茶器'
+            : v.projects
+              ? v.facts.project_count + ' 个项目，' + v.facts.pending + ' 项待办'
+              : labels.amount +
+                ' ' +
+                amountText(v, v.facts.spent) +
+                '，' +
+                labels.tasks +
+                ' ' +
+                v.facts.pending +
+                ' 项',
       ),
     )
     list.append(item)
@@ -927,6 +934,23 @@ function chooseDomain() {
     item.disabled = !!loadingWorkshop
     item.append(el('strong', workshop.world.title), el('span', '开门暖杯，拉开抽屉收纳茶器'))
     list.prepend(item)
+  }
+  if (!embedded && !worlds.some((w) => w.worldIR?.world.id === seasideAtelier.world.id)) {
+    const item = button('', async () => {
+      close()
+      const owner = current(),
+        revision = owner.revision
+      const { ir, spec } = await assembleAssets(parseWorldIR(seasideAtelier))
+      if (owner !== current() || owner.revision !== revision || future || owner.status !== 'idle')
+        return
+      const opened = openHabitat(spec)
+      switchDomain(
+        worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin }) - 1,
+      )
+    })
+    item.dataset.world = seasideAtelier.world.id
+    item.append(el('strong', seasideAtelier.world.title), el('span', '对照两扇窗，检查构件与材质'))
+    list.append(item)
   }
   const enter = button('拖入或粘贴新表格', () => {
     close()
@@ -1319,6 +1343,10 @@ function drop(key: string, point?: boolean | [number, number]) {
 const viewpoints = ['orbit', 'walk', 'bird'] as const
 function indicateViewpoint(value: NavigationMode) {
   outdoors.mode(value)
+  if (value !== 'orbit') {
+    atelier.close()
+    if (stage?.outdoor()?.deskShadows) stage.outdoor({ deskShadows: false })
+  }
   for (const id of viewpoints) btn(id).setAttribute('aria-pressed', String(id === value))
 }
 function bind() {
@@ -1513,6 +1541,7 @@ async function start() {
     : new Map<string, unknown>([
         ['#island-beacon', island],
         ['#project-island', projectIsland],
+        ['#seaside-atelier', seasideAtelier],
         ['#living-mechanics', workshop],
         ['#co-built-home', homeWorld],
       ]).get(location.hash)
