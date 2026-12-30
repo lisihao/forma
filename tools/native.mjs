@@ -13,6 +13,7 @@ for (const [src, target] of [
   ['native/places/Planner.swift', 'places-planner'],
   ['native/Planner.swift', 'forma-planner'],
   ['native/ModelPlanner.swift', 'model-planner'],
+  ['native/DesignPlanner.swift', 'design-planner'],
 ]) {
   if (!existsSync(src)) continue
   const path = '.local/' + target

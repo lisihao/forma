@@ -17,6 +17,7 @@ import keepsake from './widget-keepsake'
 import localCompute from './compute-wasm-local'
 import facade from './widget-facade'
 import assembly from './widget-assembly'
+import photoSolid from './widget-photo-solid'
 
 // A plain offline player can omit the Spark runtime altogether.
 declare const __FORMA_SPLAT_PLAYER__: boolean
@@ -39,4 +40,5 @@ export default [
   localCompute,
   facade,
   assembly,
+  photoSolid,
 ]

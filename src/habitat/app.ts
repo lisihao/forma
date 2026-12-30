@@ -46,6 +46,7 @@ import seasideAtelier from '../../examples/habitat/seaside-atelier.world.json'
 import seasideResidence from '../../examples/habitat/seaside-residence.world.json'
 import seasideSpeaker from '../../examples/habitat/seaside-speaker.world.json'
 import { atelierPanel } from './atelier'
+import { designTools } from './design'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
 import { companionPanel } from './companion-panel'
@@ -335,6 +336,30 @@ const home = homePanel({
   portable: !!embedded,
 })
 const capabilities = capabilitiesPanel(current, refresh, () => stage)
+const renderDesign = designTools({
+  current,
+  source: currentSource,
+  refresh,
+  prepare() {
+    atelier.close()
+    atelier.pause()
+    companion.close()
+  },
+  adopt(owner, approval, result, previous) {
+    if (owner !== current() || future || owner.approval !== approval) throw Error('该提案已失效。')
+    const actor = activeFile()
+    const before = owner.clockIdentity
+    const skin = world().skin
+    owner.adopt(approval)
+    creations.set(before, { worldIR: previous, skin, actor })
+    creations.set(owner.clockIdentity, { worldIR: result.ir, skin: result.spec.meta.skin, actor })
+    world().worldIR = result.ir
+    world().skin = result.spec.meta.skin
+    integrity = undefined
+    byId('integrity').textContent = ''
+    refresh()
+  },
+})
 function buildWorld() {
   const owner = current()
   const ir = currentSource()
@@ -688,6 +713,7 @@ function renderView(adopted?: number) {
     table(view)
   }
   mechanics.render(view, space && !future && !parts.active())
+  renderDesign(view, space && !future && !parts.active() && current().status === 'idle')
   atelier.render(
     view,
     space &&
@@ -1559,6 +1585,7 @@ async function start() {
     ? structuredClone(projectIsland)
     : new Map<string, unknown>([
         ['#island-beacon', island],
+        ['#design', seasideResidence],
         ['#project-island', projectIsland],
         ...studios.map((s) => ['#' + s.world.id, s] as [string, unknown]),
         ['#living-mechanics', workshop],
@@ -1745,6 +1772,7 @@ async function start() {
     if (location.hash === '#tour') btn('tour').click()
     if (location.hash === '#assets') btn('assets-open').click()
     if (location.hash === '#world') btn('world-open').click()
+    if (location.hash === '#design' && !btn('design-open').hidden) btn('design-open').click()
     if (location.hash === '#shape') btn('shape').click()
     if (location.hash === '#plugins') {
       btn('inspect').click()

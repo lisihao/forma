@@ -119,7 +119,7 @@ export function parseAssemblyRequest(target: AssemblyTarget, request: string): A
     )
     if (!match) throw Error('请给出' + p.label + '的目标数值。')
     if (Object.hasOwn(values, p.key)) throw Error('请只设置一次' + p.label + '。')
-    const unit = match[2] || p.unit
+    const unit = (match[2] === '度' ? '°' : match[2]) || p.unit
     let v = Number(match[1])
     if (unit !== p.unit) {
       if (!Object.hasOwn(units, unit) || !Object.hasOwn(units, p.unit))

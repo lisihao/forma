@@ -1,0 +1,43 @@
+{
+  "world": {
+    "id": "desk-design",
+    "title": "山海谷 · 样品设计",
+    "skin": "coastal-valley",
+    "camera": "clean",
+    "character": {
+      "name": "设计搭档",
+      "role": "产品设计",
+      "greeting": "绕到侧面看看厚度。背部是推断的形状，你可以调整比例或转角。",
+      "actor": "anime-code",
+      "pose": {
+        "x": 1.99,
+        "z": 1.68,
+        "yaw": 2.68
+      },
+      "appearance": {
+        "iris": "#86a4d6",
+        "hair": "#44334f",
+        "highlight": "#734864",
+        "pistol": false
+      },
+      "lines": []
+    }
+  },
+  "domain": {
+    "budget": 100,
+    "ledger": [],
+    "tasks": []
+  },
+  "laws": [
+    {
+      "id": "daylight",
+      "title": "山谷日光",
+      "metric": "pending",
+      "op": "==",
+      "threshold": 0,
+      "when": "pending == 0",
+      "target": "weather",
+      "value": "1"
+    }
+  ]
+}

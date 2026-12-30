@@ -1,0 +1,7 @@
+{
+  "id": "widget-photo-solid",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "title": "照片立体件",
+  "description": "Build an inspectable, parameterized photo relief."
+}

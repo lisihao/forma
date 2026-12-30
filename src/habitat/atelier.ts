@@ -415,15 +415,23 @@ export function atelierPanel(
     preset = name
     const narrow = byId('scene').clientWidth < 750
     const model = syncAssembly()
-    const [x, , z] = graph.entities.find((e) => e.id === selected()?.id)?.position ?? [
-      desk.x,
-      desk.top,
-      desk.z,
-    ]
+    const subject = graph.entities.find((e) => e.id === selected()?.id)
+    const [x, , z] = subject?.position ?? [desk.x, desk.top, desk.z]
     const corner = name === 'corner',
       lounge = name === 'lounge'
     const close = corner || lounge
-    const zoom = model ? (corner ? 1.91 : lounge ? 3.12 : 1.44) : corner ? 3.35 : lounge ? 2.85 : 1.48
+    const height = subject?.bounds?.[1] ?? 0
+    const zoom = model
+      ? corner
+        ? 1.91
+        : lounge
+          ? Math.min(3.12, 2.3 / Math.max(0.1, height))
+          : 1.44
+      : corner
+        ? 3.35
+        : lounge
+          ? 2.85
+          : 1.48
     s.outdoor({
       ...(name === 'night' ? { minutes: 1218 } : initial || leavingNight ? { minutes: 565 } : {}),
       breeze: false,
@@ -433,7 +441,7 @@ export function atelierPanel(
     s.frameAt(
       [
         close ? x : desk.x - 0.115,
-        desk.top + (model && !close ? 0.34 : close ? 0.3 : 0.4),
+        desk.top + (model && close && height ? height / 2 : model && !close ? 0.34 : close ? 0.3 : 0.4),
         (close ? z : desk.z) + 0.1,
       ],
       model ? (corner ? 0.5 : lounge ? -0.36 : 0.14) : corner ? -0.49 : lounge ? 0.17 : 0.13,
@@ -517,5 +525,5 @@ export function atelierPanel(
     draw()
     return true
   }
-  return { render, pick, close }
+  return { render, pick, close, pause: assembly.stop }
 }
