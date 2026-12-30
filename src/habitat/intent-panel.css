@@ -300,3 +300,29 @@
   background: var(--paper);
   font-size: var(--small);
 }
+.cap-dev-disclosure {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--muted);
+  font-size: var(--small);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cap-dev-disclosure strong {
+  color: var(--ink);
+}
+.cap-dev-origin {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cap-dev-hidden-cases {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--edge);
+}

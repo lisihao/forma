@@ -16,10 +16,13 @@ const sample = z.strictObject({
   values: z.array(z.int32()).max(256),
 })
 const expectations = { expectedStatus: status, expectedCost: z.number().optional() }
+export const caseOriginSchema = z.enum(['author_supplied', 'model_drafted', 'model_drafted_edited'])
+export type CaseOrigin = z.infer<typeof caseOriginSchema>
 export const testCaseSchema = z.strictObject({
   name: z.string().min(1),
   input: z.array(z.number()).nullable(),
   ...expectations,
+  origin: caseOriginSchema.optional(),
 })
 export type TestCase = z.infer<typeof testCaseSchema>
 const caseResult = testCaseSchema.extend({
@@ -27,6 +30,38 @@ const caseResult = testCaseSchema.extend({
   actualCost: z.number().optional(),
   passed: z.boolean(),
 })
+
+export const accountingSchema = z.strictObject({
+  draft: z.strictObject({
+    source: z.enum(['none', 'real_model', 'human_supplied']),
+    provider: z.string().optional(),
+    model: z.string().optional(),
+    calls: count,
+    inputTokens: count.nullable(),
+    outputTokens: count.nullable(),
+    elapsedMs: elapsed,
+    estimatedCostUsd: elapsed.nullable(),
+    reverted: z.boolean().optional(),
+  }),
+  cases: z.strictObject({
+    publicTotal: count,
+    authorSupplied: count,
+    modelDrafted: count,
+    modelDraftedEdited: count,
+    hiddenIndependent: count,
+  }),
+})
+export type ProvenanceAccounting = z.infer<typeof accountingSchema>
+
+export const independentHoldoutSchema = z.strictObject({
+  total: count,
+  passed: count,
+  okCount: count,
+  refusalCount: count,
+  revealedToCoder: z.literal(false),
+  casesDigest: digest,
+})
+export type IndependentHoldout = z.infer<typeof independentHoldoutSchema>
 
 export const provenanceSchema = z.strictObject({
   source: z.enum(['real_model', 'human_supplied', 'fixed_replay', 'local_rule']),
@@ -43,6 +78,7 @@ export const provenanceSchema = z.strictObject({
   }),
   timingsMs: z.strictObject({ total: elapsed, model: elapsed, build: elapsed, verify: elapsed }),
   estimatedCostUsd: elapsed.nullable(),
+  accounting: accountingSchema.optional(),
 })
 export type Provenance = z.infer<typeof provenanceSchema>
 
@@ -63,11 +99,12 @@ export const verificationReceiptSchema = z
       sampleOutputBytes: count.max(1024),
     }),
     provenance: provenanceSchema,
+    independentHoldout: independentHoldoutSchema.optional(),
     verifiedAt: date,
     passed: z.boolean(),
   })
   .refine(
-    ({ cases, passed }) =>
+    ({ cases, passed, independentHoldout }) =>
       cases.some((c) => c.expectedStatus === 'ok' && c.passed) &&
       cases.some((c) => c.expectedStatus !== 'ok') &&
       cases.every(
@@ -76,7 +113,11 @@ export const verificationReceiptSchema = z
           (c.expectedStatus === c.actualStatus &&
             (c.expectedCost === undefined || c.expectedCost === c.actualCost)),
       ) &&
-      (!passed || cases.every((c) => c.passed)),
+      (!passed || cases.every((c) => c.passed)) &&
+      (!independentHoldout ||
+        (independentHoldout.total > 0 &&
+          independentHoldout.passed <= independentHoldout.total &&
+          (!passed || independentHoldout.passed === independentHoldout.total))),
     'Inconsistent verification cases',
   )
 export type VerificationReceipt = z.infer<typeof verificationReceiptSchema>
@@ -276,16 +317,20 @@ export const developmentTaskSchema = z
   .strictObject({
     definition: capabilityDefinitionSchema.omit({ digest: true }),
     cases: z.array(testCaseSchema).min(2).max(64),
+    hiddenCases: z.array(testCaseSchema).max(64).optional(),
     counterexample: text(160),
   })
   .refine(
-    ({ definition, cases }) =>
+    ({ definition, cases, hiddenCases }) =>
       new Set(definition.samples.map((s) => s.key)).size === definition.samples.length &&
       definition.samples.every((s) =>
         cases.some((c) => JSON.stringify(c.input) === JSON.stringify(s.values)),
       ) &&
       cases.some((c) => c.expectedStatus === 'ok' && c.expectedCost !== undefined) &&
-      cases.some((c) => c.expectedStatus !== 'ok' && c.input?.length),
-    'Supply independent expected costs, a refusal and a test for every public sample',
+      cases.some((c) => c.expectedStatus !== 'ok' && c.input?.length) &&
+      !(hiddenCases ?? []).some((h) =>
+        definition.samples.some((s) => JSON.stringify(s.values) === JSON.stringify(h.input)),
+      ),
+    'Supply independent expected costs, a refusal, non-overlapping hidden cases and a test for every public sample',
   )
 export type DevelopmentTask = z.infer<typeof developmentTaskSchema>

@@ -129,8 +129,11 @@ const plugin: FormaPlugin = {
         const content = record(record(choices[0]).message).content
         if (typeof content !== 'string' || content.length > 250_000) throw Error('模型没有给出有效草案')
         signal.throwIfAborted()
+        const trimmed = content.trim()
+        const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
+        const jsonText = fenced ? fenced[1].trim() : trimmed
         try {
-          return JSON.parse(content)
+          return JSON.parse(jsonText)
         } catch {
           throw Object.assign(Error('模型草案不是有效 JSON'), { invalidDraft: true })
         }

@@ -20,6 +20,7 @@ export interface ProviderPlanOptions {
   maxTokens?: number
   signal?: AbortSignal
   usage?: (usage: { input: number; output: number }) => void
+  servedModel?: (name: string) => void
 }
 export function listProviders(): Promise<ProviderSummary[]>
 export function resolveProvider(

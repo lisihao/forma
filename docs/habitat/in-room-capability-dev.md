@@ -40,6 +40,31 @@ P1-D connects the P1-A runtime (`plugins/compute-wasm-local/`), P1-B package dis
   - Exact `input`, `output`, `cached`, and sub-call count (`calls`) are summed across all stages and reported honestly in `provenance.usage`.
 - **Privacy**: dynamic task submissions reject private/credential-like text via `hasPrivateText()`. Only user-reviewed synthetic cases are sent to the backend; HTTP 400 responses stay generic (`invalid_request`).
 
+## A1 / P1-E Upgrade (User-Selectable Strong Models, Coder-Blind Hidden Verification & Separate Accounting)
+
+Built on merged `main@f7660a0` (P1-D host pipeline) in branch `feat/a1-strong-model-hidden-verify`:
+
+- **Explicit provider & model selection** (`#cap-dev-provider`, `#cap-dev-model`, `#cap-dev-disclosure`): defaults strictly to on-device Apple (`$0`, zero external traffic without explicit user choice). Configured strong providers (`codex` CLI, `neon`, `ds`, `local`, `openai-compat`) are discovered via `tools/ai-providers.mjs`; external calls disclose payload contents and billing before submission, and `codex` CLI (`tools/capability-dev/strong-model.ts`) enforces `--json`, `--ephemeral`, `--ignore-user-config`, `--sandbox read-only`, `--output-schema`, disabled tools, and zero silent model fallback if `-m` fails.
+- **HTTP JSON fence & `servedModel`**: `plugins/model-openai-compat/index.ts` strips at most one outer ```` ```json ... ``` ```` fence, and `tools/ai-providers.mjs` forwards `servedModel`.
+- **Coder-blind independent verification (`hiddenCases` / `independentHoldout`)**: synchronized across `tools/capability-dev/contract.ts`, `src/world-capabilities/package-schema.ts`, `tools/capability-dev/service.ts`, and `src/world-capabilities/verification.ts`. `buildStrongModelPrompt()` reads only `task.cases` (never `task.hiddenCases`). Overlapping hidden/public sample inputs are rejected. After public cases pass, hidden cases run in the Worker; failures trigger a strictly blind diagnostic (`X/Y failed, M wrong value(s), K status mismatch(es)`) without exposing hidden inputs, names, or expected outputs. Only a digest summary (`revealedToCoder: false`, `casesDigest`) is stored in `verification.independentHoldout`. The browser Blob Worker re-verifies in-memory `hiddenCases` before adoption without skipping via the public cache.
+- **Separate accounting & case origins**: `provenance.accounting` tracks Apple draft calls/tokens/time/revert status separately from codegen calls/tokens/cost, and splits public cases (`author_supplied` / `model_drafted` / `model_drafted_edited`) from `hiddenIndependent` cases.
+- **Variable-length wording fix**: `extractInputPositionLabels()` in `tools/capability-dev/service.ts` fixes the false match on `"只接受这三个整数：..."` while still treating `"后接"`, `"接各项"`, `"若干"`, `"..."`, `"不定长"` as variable-length.
+
+### Verification Results on `feat/a1-strong-model-hidden-verify`
+
+1. **Automated & CI `fixed_replay` (not real model inference)**:
+   - `npm run check && npm run build` ✅
+   - Targeted suite (`tests/capability-dev*.test.ts`, `tests/capability-pipeline-integration.test.ts`, `tests/world-capabilities*.test.ts`, `tests/world-planner*.test.ts`, `tests/ai-providers.test.ts`, `plugins/model-openai-compat/selftest.test.ts`) → **98/98 passed** (0 failed, 0 skipped), including `tests/capability-dev-a1.test.ts` (regex fix, sentinel anti-leak across rounds 0–2, overfit catch + blind repair, persistent hardcode failure, browser hidden holdout rejection, fenced HTTP loopback, mock Codex CLI isolation & no `-m` fallback, privacy rejection inside `hiddenCases`/`draftAccounting`).
+   - `node tools/capability-dev-check.mjs` → passed (`leaks: 0`, `lateWrites: 0`, `staleTargetsRejected: 3`).
+   - `node tools/p1d-in-room-dev-check.mjs --ci` → passed (`TrainingFit`, hardcoded `badDraft` passed all 3 public cases, caught by 2 UI hidden cases → blind repair `1/2`, `independentHoldout: { total: 2, passed: 2, okCount: 1, refusalCount: 1, revealedToCoder: false }`, `accounting.cases: { publicTotal: 3, authorSupplied: 3, modelDrafted: 0, modelDraftedEdited: 0, hiddenIndependent: 2 }`, `reusedViaNL: "训练排程　可安排项数 3"`, `bookOpenAutoRecompute: "训练排程　可安排项数 2"`, offline `14,994,245 B` `0 HTTP`, quiet online `1105.0 ms` & offline `1103.5 ms` both `0 rAF / 0 GL / 0 frames`, `390×844` `18/18 >= 44 px`, `errors: []`).
+   - `node tools/mobile-probe-check.mjs` → passed (`0/22`, `0/23`, `0/19`, `0/30`, idle requests `0`).
+2. **Real `codex` CLI Chrome E2E Self-Test (`TrainingFit`, NOT counted as an independent blind Week 1 A1 problem)**:
+   - Command: `node tools/p1d-in-room-dev-check.mjs --provider codex` (Chrome `159.0.8154.113`, unmodified Vite dev server, 3 public + 3 coder-blind hidden cases).
+   - `provenance`: `real_model`, `provider: 'codex'`, `model: 'codex-cli-default'`, `calls: 1`, `inputTokens: 23,251`, `outputTokens: 187`, `unknownUsageCalls: 0`, `attempts: { initial: 1, repairs: 0, maxRepairs: 2 }`, `timingsMs: { total: 17,328.6, model: 17,247.9, build: 1.5, verify: 74.2 }`, `estimatedCostUsd: null` (provider billing unknown).
+   - Artifact & holdout: `380 B` Wasm (`sha256: 95d91968a234...` shown in preview screenshot), `independentHoldout: { total: 3, passed: 3, okCount: 1, refusalCount: 2, revealedToCoder: false, casesDigest: "928d68492dbe8f2f9396ad7e6552ac8307a74ccbefded0b69aa508ab7214d6b9" }`, `accounting.draft.calls: 0`, `accounting.cases: { publicTotal: 3, authorSupplied: 3, modelDrafted: 0, modelDraftedEdited: 0, hiddenIndependent: 3 }`.
+   - Room lifecycle & offline replay: `cancelZeroMutation: true`, `roomLiveDuringDev: true`, `adoptUndoRedo: true`, `reusedViaNL: "训练排程　可安排项数 3"`, `bookOpenAutoRecompute: "训练排程　可安排项数 2"`, offline HTML `14,994,327 B` (`sha256: c0b564d2f652f20f2addd17fbd03d3e7a8dfedb250226bacce3836400cb9ba7e`), offline `file://` unseen `[60, 25, 25, 25] → 2` + unseen refusal `[40, 0, 10] → invalid_input` (`http: 0`), quiet online `1104.7 ms` & offline `1104.4 ms` both `0 rAF / 0 GL / 0 frames`, `390×844` `18/18 >= 44 px`, `errors: []`.
+   - All 4 screenshots visually inspected. **Honest note**: `TrainingFit` is an implementer self-test; the 3 independent blind Week 1 A1 problems remain reserved for independent audit (`9ca7789a`).
+
 ## Verification Results (Provenance Strictly Separated)
 
 ### 1. Automated & `fixed_replay` (CI Mode — Not Real Model Inference)
@@ -102,6 +127,7 @@ npm run native && npm run dev
 # Open http://127.0.0.1:5173/habitat.html#co-built-home
 # CI replay E2E (TrainingFit, fixed_replay): node tools/p1d-in-room-dev-check.mjs --ci
 # Real Apple on-device E2E (PackTotal, $0): node tools/p1d-in-room-dev-check.mjs --apple
+# Real explicit strong-model E2E (TrainingFit, user-selected provider): node tools/p1d-in-room-dev-check.mjs --provider codex
 ```
 
 ## Honest Limits

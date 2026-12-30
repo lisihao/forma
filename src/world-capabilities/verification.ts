@@ -102,9 +102,17 @@ const verified = new WeakMap<object, Map<string, VerificationReceipt>>()
 const fingerprint = ({ definition, artifact, verification }: CapabilityPackage) =>
   JSON.stringify([definition, artifact, verification])
 
+export type IndependentHiddenCase = {
+  name: string
+  input: number[] | null
+  expectedStatus: string
+  expectedCost?: number
+}
+
 export async function verifyCapabilityPackage(
   raw: unknown,
   signal?: AbortSignal,
+  hiddenCases?: IndependentHiddenCase[],
 ): Promise<CapabilityPackage> {
   signal?.throwIfAborted()
   assertPlainData(raw)
@@ -115,10 +123,13 @@ export async function verifyCapabilityPackage(
   if (builtin(def.id)) throw Error('不能替换内置能力')
   const adapter = plugins.compute.get(def.runtime)
   if (!adapter) throw Error('计算插件已停用')
+  const hasHidden = !!hiddenCases?.length
   const cache = verified.get(adapter) ?? new Map<string, VerificationReceipt>()
   const submitted = fingerprint(pkg)
-  const previous = cache.get(submitted)
-  if (previous) return { ...pkg, verification: structuredClone(previous) }
+  if (!hasHidden) {
+    const previous = cache.get(submitted)
+    if (previous) return { ...pkg, verification: structuredClone(previous) }
+  }
   if (!receipt.passed || receipt.cases.some((c) => !c.passed)) throw Error('能力包未通过原始验证')
   if (new Set(def.samples.map((s) => s.key)).size !== def.samples.length)
     throw Error('公开样例标识重复')
@@ -178,6 +189,17 @@ export async function verifyCapabilityPackage(
     const observed = await run(sample.values)
     if (observed.status !== 'ok') throw Error('未声明预期拒绝的公开样例未通过 ' + sample.label)
   }
+  if (hasHidden) {
+    for (const test of hiddenCases!) {
+      const observed = await run(test.input)
+      const cost = observed.status === 'ok' ? observed.cost : undefined
+      if (
+        observed.status !== test.expectedStatus ||
+        (test.expectedCost !== undefined && test.expectedCost !== cost)
+      )
+        throw Error('宿主隐藏复验未通过 ' + test.name)
+    }
+  }
   signal?.throwIfAborted()
   if (plugins.compute.get(def.runtime) !== adapter) throw Error('复验期间计算插件已更换')
   receipt.measuredLimits = {
@@ -189,11 +211,13 @@ export async function verifyCapabilityPackage(
   receipt.verifiedAt = new Date().toISOString()
   // The editor and a portable recipient retain the original timestamp. Cache
   // both exact wire forms so changing inputs doesn't replay the suite each time.
-  const evidence = structuredClone(receipt)
-  cache.set(submitted, evidence)
-  cache.set(fingerprint(pkg), evidence)
-  while (cache.size > maxCapabilities * 2) cache.delete(cache.keys().next().value!)
-  verified.set(adapter, cache)
+  if (!hasHidden) {
+    const evidence = structuredClone(receipt)
+    cache.set(submitted, evidence)
+    cache.set(fingerprint(pkg), evidence)
+    while (cache.size > maxCapabilities * 2) cache.delete(cache.keys().next().value!)
+    verified.set(adapter, cache)
+  }
   return pkg
 }
 

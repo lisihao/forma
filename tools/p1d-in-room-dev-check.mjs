@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-/** Real Chrome E2E verification for P1-D in-room capability development.
+/** Real Chrome E2E verification for P1-D / A1 in-room capability development.
  *  Modes:
- *    --ci     : Explicit fixed_replay test backend (1/2 repair round, zero real_model claim)
- *    --apple  : Real on-device Apple FoundationModels via unmodified Vite dev server
+ *    --ci             : Explicit fixed_replay test backend (overfit caught by hidden holdout -> blind repair)
+ *    --apple          : Real on-device Apple FoundationModels via unmodified Vite dev server
+ *    --provider <id>  : Explicit strong-model provider (e.g. codex) via unmodified Vite dev server
  */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -17,13 +18,28 @@ import { tsImport } from 'tsx/esm/api'
 import { instrumentGL, instrumentLifetime, measureQuiet, waitForHabitat } from './habitat-gpu-check.mjs'
 
 const useApple = process.argv.includes('--apple')
-const ci = process.argv.includes('--ci') || !useApple
-const output = resolve(ci ? 'test-results/p1d-ci' : 'deliverables/Habitat-P1D-InRoomDev')
+const providerFlagIndex = process.argv.indexOf('--provider')
+const requestedProvider = providerFlagIndex >= 0 ? process.argv[providerFlagIndex + 1] : undefined
+const useLiveServer = useApple || Boolean(requestedProvider)
+const ci = process.argv.includes('--ci') || !useLiveServer
+const output = resolve(
+  ci
+    ? 'test-results/p1d-ci'
+    : requestedProvider
+      ? `deliverables/Habitat-A1-${requestedProvider}-SelfTest`
+      : 'deliverables/Habitat-P1D-InRoomDev',
+)
 await mkdir(output, { recursive: true })
 const dir = await mkdtemp(resolve('test-results/p1d-'))
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
-const badDraft = 'let x = 1;\nemit(x);'
+// Passes all 3 public TrainingFit cases by hardcoding, but fails the 2 hidden holdout cases.
+const badDraft = `
+if (n == 0) { missing; }
+if (n == 5 && in[0] == 120 && in[1] == 30) { emit(3, 105); }
+if (n == 3 && in[0] == 20 && in[1] == 40) { infeasible; }
+invalid;
+`
 const goodDraft = `
 if (n == 0) { missing; }
 if (n < 2 || in[0] < 0) { invalid; }
@@ -60,7 +76,7 @@ const mimeTypes = {
 }
 
 async function startServer() {
-  if (useApple) {
+  if (useLiveServer) {
     const port = 5539
     const child = spawn(
       process.execPath,
@@ -76,7 +92,7 @@ async function startServer() {
       await new Promise((r) => setTimeout(r, 250))
     }
     child.kill('SIGTERM')
-    throw Error('Vite dev server failed to start for --apple check')
+    throw Error('Vite dev server failed to start for live model check')
   }
   const { capabilityDevMiddleware } = await tsImport('./capability-dev/middleware.ts', import.meta.url)
   const { createCapabilityDevService } = await tsImport('./capability-dev/service.ts', import.meta.url)
@@ -121,7 +137,11 @@ const browser = await chromium.launch({
 
 const report = {
   started: new Date().toISOString(),
-  mode: useApple ? 'apple-real-model' : 'ci-fixed-replay',
+  mode: requestedProvider
+    ? `real-model-${requestedProvider}`
+    : useApple
+      ? 'apple-real-model'
+      : 'ci-fixed-replay',
   chrome: browser.version(),
   checks: {},
   shots: {},
@@ -140,7 +160,7 @@ async function open(name, url, mobile = false) {
     acceptDownloads: true,
   })
   const p = await context.newPage()
-  p.setDefaultTimeout(useApple ? 180_000 : 90_000)
+  p.setDefaultTimeout(useLiveServer ? 240_000 : 90_000)
   await instrumentGL(p)
   await instrumentLifetime(p)
   const http = []
@@ -161,7 +181,7 @@ async function open(name, url, mobile = false) {
   await p.waitForFunction(
     () => window.__habitat?.stage?.guide?.ready && window.__habitat.stage.outdoor?.panorama,
     null,
-    { timeout: useApple ? 90_000 : 60_000 },
+    { timeout: useLiveServer ? 90_000 : 60_000 },
   )
   await waitForHabitat(p)
   return { context, page: p, http }
@@ -173,7 +193,8 @@ async function shot(p, name) {
 }
 
 async function fillBrief(p) {
-  const cases = p.locator('#cap-dev-panel .cap-dev-case')
+  const cases = p.locator('#cap-dev-panel .cap-dev-case[data-case-kind="public"]')
+  const hiddenCases = p.locator('#cap-dev-panel .cap-dev-case[data-case-kind="hidden"]')
   if (useApple) {
     await p.fill(
       '#cap-dev-prompt',
@@ -207,6 +228,18 @@ async function fillBrief(p) {
   await p.click('#cap-dev-add-fail')
   await cases.nth(2).locator('input[aria-label*="输入数组"]').fill('')
   await cases.nth(2).locator('select').selectOption('missing_data')
+  // Add coder-blind independent holdout cases via the panel UI.
+  await p.click('#cap-dev-add-hidden-ok')
+  await hiddenCases.nth(0).locator('input[aria-label*="输入数组"]').fill('90, 20, 40, 35, 10')
+  await hiddenCases.nth(0).locator('input[aria-label*="预期结果"]').fill('3')
+  await p.click('#cap-dev-add-hidden-fail')
+  await hiddenCases.nth(1).locator('input[aria-label*="输入数组"]').fill('50, -10, 20')
+  await hiddenCases.nth(1).locator('select').selectOption('invalid_input')
+  if (requestedProvider) {
+    await p.click('#cap-dev-add-hidden-fail')
+    await hiddenCases.nth(2).locator('input[aria-label*="输入数组"]').fill('15, 25, 30')
+    await hiddenCases.nth(2).locator('select').selectOption('infeasible')
+  }
 }
 
 const nlPrompt = useApple ? '用这本书算总张数' : '用这本书安排训练'
@@ -246,6 +279,14 @@ try {
     }
   }
 
+  if (requestedProvider) {
+    await p.waitForSelector('#cap-dev-provider')
+    await p.selectOption('#cap-dev-provider', requestedProvider)
+    await p.waitForFunction(() => !document.querySelector('#cap-dev-start')?.disabled)
+    report.checks.selectedProvider = requestedProvider
+    report.checks.disclosure = await p.locator('#cap-dev-disclosure').innerText()
+  }
+
   await fillBrief(p)
   await shot(p, '01-brief-form')
 
@@ -282,19 +323,28 @@ try {
   await p.waitForFunction(
     () => ['preview', 'failed', 'stale'].includes(window.__habitat.home.intent?.capabilityDev?.phase),
     null,
-    { timeout: useApple ? 210_000 : 60_000 },
+    { timeout: useLiveServer ? 240_000 : 60_000 },
   )
   await p.click('#intent-open')
   await p.waitForSelector('#cap-dev-panel:not([hidden])')
   const diag = await p.evaluate(() => window.__habitat.home.intent.capabilityDev)
   report.checks.jobResult = diag
   assert.equal(diag.phase, 'preview', `expected preview, got ${diag.phase}: ${diag.gap}`)
-  if (useApple) {
+  if (requestedProvider) {
+    assert.equal(diag.provenance.source, 'real_model')
+    assert.equal(diag.provenance.provider, requestedProvider)
+    assert.equal(diag.independentHoldout?.passed, 3)
+    assert.equal(diag.independentHoldout?.revealedToCoder, false)
+    assert.equal(diag.accounting?.cases?.hiddenIndependent, 3)
+  } else if (useApple) {
     assert.equal(diag.provenance.source, 'real_model')
     assert.equal(diag.provenance.provider, 'apple')
   } else {
     assert.equal(diag.provenance.source, 'fixed_replay')
     assert.equal(diag.provenance.attempts.repairs, 1)
+    assert.equal(diag.independentHoldout?.passed, 2)
+    assert.equal(diag.independentHoldout?.revealedToCoder, false)
+    assert.equal(diag.accounting?.cases?.hiddenIndependent, 2)
   }
   await waitForHabitat(p)
   await shot(p, '02-preview-verified')
@@ -386,9 +436,10 @@ try {
     const out = document.querySelector('#capabilities-panel article:has(select) output')
     return out?.dataset.status === 'ok' && out.dataset.cost === cost
   }, offlineCost)
-  if (useApple) {
+  if (useApple || requestedProvider) {
+    const refusalInput = useApple ? '[3, -2, 1]' : '[40, 0, 10]'
     // Verify an unseen refusal input offline (never shown to the model).
-    await offArticle.locator('textarea').fill('[3, -2, 1]')
+    await offArticle.locator('textarea').fill(refusalInput)
     await offArticle.locator('button[data-op="run"]').click()
     await off.page.waitForFunction(() => {
       const out = document.querySelector('#capabilities-panel article:has(select) output')
