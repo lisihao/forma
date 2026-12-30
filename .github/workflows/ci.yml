@@ -124,6 +124,9 @@ jobs:
       - name: Verify local capability dev service, bounded repairs and privacy boundary
         run: node tools/capability-dev-check.mjs
 
+      - name: Exercise in-room capability development, replay adoption and offline recompute
+        run: node tools/p1d-in-room-dev-check.mjs --ci
+
       - name: Rust renderer tests
         run: npm run test:render
 

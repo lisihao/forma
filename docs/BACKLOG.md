@@ -15,7 +15,7 @@
 | [第三周](development-plan.md#第三周-让另一款应用住进家里) | C1 冻结应用协议，C2 接通电视与第二款游戏 | B2 自主生活、B3 可管理的共同记忆，共用双身份和控制权。 |
 | [第四周](development-plan.md#第四周-把作品交给另一个家庭) | E1 陌生作者试做，E2 另一家庭接收、改作与再交付 | 在两类实体手机上分别连续操作十分钟，更新演示片。 |
 
-**当前基线**　主线可用 Q4E、D1、P1-A/B/C、R10 与藏星灯。[P1-D 实验分支](https://github.com/lisihao/forma/blob/aa611a75e2bc0d825dad4981e1cef7aebba2ded9/docs/habitat/in-room-capability-dev.md)已验证宿主复验、安装与离线复用，通用现场编程仍待验证。四周计划不把已有样例算作新题。详见[同题对照](development-plan.md#现场开发的证据)。
+**当前基线**　主线可用 Q4E、D1、P1-A/B/C/D（宿主能力安装、复验与离线运行链路已合入 `main`）、R10 与藏星灯。[P1-D 实施与实测报告](habitat/in-room-capability-dev.md)保留了 Apple 端到端未通过的诚实记录；通用现场编程转入第一周 A1。四周计划不把已有样例算作新题。详见[同题对照](development-plan.md#现场开发的证据)。
 
 ---
 
@@ -164,6 +164,11 @@
   - **阶段收口决策（2026-12-29）**：二次元首版能用好用即收口，外观美观升级留待以后专项开发；保持 S0 `ActorExtension.customize` / `previewAppearance` / `capabilities` / `adapterData` 可插拔架构，随时无缝融入未来新数字人方案。
 
 ---
+
+### 🟡 P1-D · 房间内非阻塞后台能力开发闭环（宿主能力安装与运行链路已验收并合入 `main`，Apple 现场开发未通过 · [实施与实测报告](habitat/in-room-capability-dev.md)）
+- **已打通全链路**：在 `#co-built-home`「房间指令」中完成 `missing_capability → 可编辑自然语言简报（含本机模型起草、一键「退回起草前」与同输入冲突校验）→ 授权非阻塞后台开发（取消丢弃迟到结果、目标变更 `stale_target`、失败/需重查徽章保留诊断）→ 浏览器 Blob Worker 复验 → 原物预览/采纳/撤销 → 自然语言直接复用 → 翻书自动重算 → 断网 `file://` 0 HTTP 重算`；支持旧 JSON AST、通用有界 signed-`i32` DSL `forma-calc/1`（含三元 `?:` 与 `loopLocals` 隔离修复）及宿主托管外壳的 `forma-expr/1`（`direct`/`loop`/`pair`，防注入并双存 `run.expr.json` + `run.calc`），Apple 端拆为 3 阶段聚焦调用并精确累计子调用与 token。
+- **CI `fixed_replay` 全绿**：85/85 专项单测、`capability-dev-check.mjs`（`leaks: 0`、`lateWrites: 0`）、`p1d-in-room-dev-check.mjs --ci`（`TrainingFit`：`adoptUndoRedo`、`reusedViaNL: 3`、`bookOpenAutoRecompute: 2`、离线 `14,989,321 B` `0 HTTP`、在线/离线静止均 `0 rAF / 0 GL / 0 frames`、`390×844` `16/16 ≥ 44 px`、`errors: []`）。
+- **独立冻结复核裁定与诚实边界（`2d37c86` / `e776437`）**：`9ca7789a` 裁定宿主准予按「能力安装与运行链路已验收」收口，Apple 端到端现场开发未通过；**P1-D 不得称产品内真模型现场编程已通**；停止 Apple 新一轮语法/格式试错，不下载权重、不付费、不再调用 Codex/外部模型、不将开封盲题写成专用分支、不扩大合并/上线/派单。`2d37c86` 独立审计中，Apple 盲题起草 `858/215 tok` 改错边数并误判 `[10,20,0] -> 147`，人工核正后 3 次（`4,142/483 tok`、`11.525 s`、`$0`）均返回 `73` 非 `187`，全部拒装且房间未误写（`entries: []`）；复用已留存首稿走 `human_supplied`（未发新请求）编译出 `318 B` 零导入 Wasm，通过 `2/2` 公开与 `8/8` 留题、预览/采纳/撤销/重做、NL `187`、断网翻书 `387`、`0 HTTP`（`14,989,099 B`）。`e776437`（在裁定抵达前已推送，随后即刻停止迭代）中，`TaskA-PackTotal` 3/4 通过（隔离 probe `5.3 s` / `3/3` 未见全过；Chrome `--apple` 含起草与退回、NL `25`、`book-open` `51`、离线 `14,989,099 B` `0 HTTP`），但 `DirectQuota`/`ThresholdCount`/`TrainingFit`/`BoundedSum` `0/4` 失败。后续待单独授权的方向：明确显示来源、仅用户主动选择条件下接入强模型编程，Apple 负责可编辑草稿，已安装能力继续本地离线运行。
 
 ### ✅ P1-B · 通用能力发现、动态 Wasm 装载、绑定与存档（源 `abce11c` · [实施文档与实拍](habitat/capability-compute.md)）
 - **交付与验收**：源分支 `feat/p1b-general-capability-discovery-install@abce11c` [CI #52546165412](https://github.com/lisihao/forma/actions/runs/52546165412) `verify` + `field` 全绿；已合入 `main`（`7bebe34`）；

@@ -1,14 +1,53 @@
 import {
   candidateSchema,
+  developmentTaskSchema,
   jobSnapshotSchema,
   worldProjectionSchema,
   type Candidate,
+  type DevelopmentTask,
   type JobSnapshot,
   type WorldProjection,
 } from '../../tools/capability-dev/contract'
 
 export type CandidateAdoption =
   'eligible' | 'stale_target' | 'already_installed' | 'cancelled' | 'expired' | 'unverified'
+
+export type CapabilityDevStatus = {
+  available: boolean
+  mode: string
+  providers: {
+    id: string
+    title: string
+    mode: string
+    available: boolean
+    estimatedCostUsd: number | null
+    reason?: string
+  }[]
+}
+
+export type DraftBrief = {
+  titleZh: string
+  titleEn: string
+  summary: string
+  verbs: string[]
+  metricZh: string
+  metricEn: string
+  inputFormat: string
+  okName: string
+  okInput: number[]
+  okExpected: number
+  failName: string
+  failInput: number[]
+  failStatus: 'infeasible' | 'invalid_input' | 'missing_data'
+}
+
+export type DraftResponse = {
+  brief: DraftBrief
+  provider: string
+  model: string
+  usage?: { input: number; output: number; cached?: number }
+  estimatedCostUsd: number
+}
 
 /** Freshness and receipt checks only. The host must independently reverify the package in a Worker. */
 export function evaluateCandidateAdoption(
@@ -43,7 +82,8 @@ export function evaluateCandidateAdoption(
   return 'eligible'
 }
 
-const root = '/api/capability-dev/jobs'
+const base = '/api/capability-dev'
+const root = `${base}/jobs`
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function path(id: string): string {
   if (!uuid.test(id)) throw Error('invalid_job_id')
@@ -76,7 +116,17 @@ export function createCapabilityDevClient(fetcher: typeof fetch = fetch) {
   }
   async function request(url: string, options?: RequestInit): Promise<unknown> {
     const response = await fetcher(url, { credentials: 'same-origin', ...options })
-    if (!response.ok) throw Error(`capability_dev_http_${response.status}`)
+    if (!response.ok) {
+      let detail = ''
+      try {
+        const body = (await response.json()) as { error?: unknown; detail?: unknown }
+        if (typeof body.detail === 'string') detail = body.detail
+        else if (typeof body.error === 'string') detail = body.error
+      } catch {}
+      throw Error(
+        detail ? `capability_dev_http_${response.status}: ${detail}` : `capability_dev_http_${response.status}`,
+      )
+    }
     return response.json()
   }
   const json = (value: unknown): RequestInit => ({
@@ -89,9 +139,38 @@ export function createCapabilityDevClient(fetcher: typeof fetch = fetch) {
     if (current) throw Error(`job_${current}`)
   }
   return {
+    async status(signal?: AbortSignal): Promise<CapabilityDevStatus> {
+      return (await request(`${base}/status`, { signal })) as CapabilityDevStatus
+    },
+    async draft(
+      payload: { prompt: string; target: { id: string; kind: string; label: string } },
+      signal?: AbortSignal,
+    ): Promise<DraftResponse> {
+      return (await request(`${base}/draft`, { ...json(payload), signal })) as DraftResponse
+    },
     async submit(projection: WorldProjection): Promise<JobSnapshot> {
       const safe = worldProjectionSchema.parse(projection)
       return remember(jobSnapshotSchema.parse(await request(root, json(safe))))
+    },
+    async submitTask(payload: {
+      projection: WorldProjection
+      task: DevelopmentTask
+      model?: 'apple'
+    }): Promise<JobSnapshot> {
+      const safeProjection = worldProjectionSchema.parse(payload.projection)
+      const safeTask = developmentTaskSchema.parse(payload.task)
+      return remember(
+        jobSnapshotSchema.parse(
+          await request(
+            root,
+            json({
+              projection: safeProjection,
+              task: safeTask,
+              ...(payload.model ? { model: payload.model } : {}),
+            }),
+          ),
+        ),
+      )
     },
     async get(id: string): Promise<JobSnapshot> {
       const job = jobSnapshotSchema.parse(await request(path(id)))
