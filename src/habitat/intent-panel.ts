@@ -11,6 +11,7 @@ import { roomRegistry, type ModelSettings } from './home-runtime'
 import type { HabitatStage } from './stage'
 import { frameEntity } from './world-query-panel'
 import { actionText, skillsPanel, triggerText } from './skills-panel'
+import { capabilityDevPanel } from './capability-dev-panel'
 import { plugins } from '../plugins/catalog'
 import { computeDefinition } from '../world-capabilities/registry'
 
@@ -107,6 +108,19 @@ export function intentPanel(
   back.id = 'skills-back'
   heading.append(title, manage, back, dismiss)
   const library = skillsPanel(ctx, showLibrary)
+  const updateLauncher = (badge?: string) => {
+    launcher.replaceChildren(
+      launcher.firstChild!,
+      document.createTextNode(badge ? `房间指令 · ${badge}` : '房间指令'),
+    )
+  }
+  const capabilityDev = capabilityDevPanel(
+    ctx,
+    () => {
+      if (owner === ctx.current()) draw()
+    },
+    updateLauncher,
+  )
   const prompt = el('textarea')
   prompt.id = 'intent-prompt'
   prompt.rows = 2
@@ -163,7 +177,7 @@ export function intentPanel(
   history.append(undo, redo)
   const input = el('div', undefined, 'intent-field')
   input.append(label, prompt)
-  panel.append(heading, input, mode, output, actions, meter, library.panel, history)
+  panel.append(heading, input, mode, output, actions, meter, library.panel, capabilityDev.root, history)
 
   let owner: StudioSession | undefined
   let state: State = { phase: 'idle' }
@@ -178,6 +192,7 @@ export function intentPanel(
     room.dataset.planning = ''
     panel.hidden = false
     launcher.setAttribute('aria-expanded', 'true')
+    if (capabilityDev.badge() !== undefined) capabilityDev.open()
     draw()
     prompt.focus({ preventScroll: true })
   }
@@ -198,6 +213,7 @@ export function intentPanel(
     if (!owner) return
     const pending = busy()
     discard()
+    capabilityDev.hide()
     owner = undefined
     panel.hidden = true
     prompt.value = ''
@@ -210,6 +226,7 @@ export function intentPanel(
     }
   }
   function reset() {
+    capabilityDev.hide()
     discard()
     ctx.refresh()
     prompt.focus()
@@ -266,6 +283,7 @@ export function intentPanel(
           status: 'precondition_failed',
           steps: [],
           approach: undefined,
+          targetId: undefined,
           choices: undefined,
           reason: message(error),
           telemetry: { ...review.telemetry, failures: 1 },
@@ -324,11 +342,13 @@ export function intentPanel(
     const world = registry.snapshot()
     const label = (id: string) => world.entities.find((e) => e.id === id)?.labels.zh ?? id
     const managing = state.phase === 'skills'
-    title.textContent = managing ? '技能与规则' : '房间指令'
-    manage.hidden = busy() || managing
-    back.hidden = !managing
-    for (const area of [input, mode, output, actions, meter]) area.hidden = managing
-    library.panel.hidden = !managing
+    const developing = capabilityDev.isOpen()
+    title.textContent = developing ? '开发新能力' : managing ? '技能与规则' : '房间指令'
+    manage.hidden = busy() || managing || developing
+    back.hidden = !managing && !developing
+    for (const area of [input, mode, output, actions, meter]) area.hidden = managing || developing
+    library.panel.hidden = !managing || developing
+    capabilityDev.root.hidden = !developing
     const reviewing = state.phase === 'preview'
     const waiting = state.phase === 'planning'
     prompt.readOnly = busy()
@@ -353,6 +373,7 @@ export function intentPanel(
     panel.querySelector('.skill-editor')?.remove()
     output.replaceChildren()
     meter.replaceChildren()
+    if (developing) return
     if (state.phase === 'skills') return library.draw(registry, label)
     if (state.phase === 'idle') {
       output.append(el('h3', '试着说'))
@@ -378,11 +399,32 @@ export function intentPanel(
           }),
         )
       }
+      const createNew = button('开发一个新能力', () => {
+        capabilityDev.open(prompt.value, undefined, true)
+      })
+      createNew.id = 'cap-dev-new'
+      output.append(createNew)
     } else if (state.phase === 'planning') {
       output.append(el('p', '正在查询现场与可用能力…'))
     } else if (state.phase === 'failed') {
       const { status, reason, candidates, approach, choices } = state.result
       output.append(el('h3', reasonNames[status]), el('p', reason))
+      if (status === 'missing_capability') {
+        const developBtn = button(
+          '让' + readHabitat(owner.current).spec.character.name + '在后台开发这个新功能',
+          () => {
+            capabilityDev.open(
+              prompt.value,
+              state.phase === 'failed' ? state.result.targetId : undefined,
+              true,
+            )
+          },
+          undefined,
+          'primary',
+        )
+        developBtn.id = 'cap-dev-open'
+        output.append(developBtn)
+      }
       for (const id of candidates ?? []) {
         output.append(button('预览 ' + label(id) + '　' + id, () => submit(id)))
       }
@@ -555,7 +597,10 @@ export function intentPanel(
     render(view: HabitatView | undefined, ready: boolean) {
       launcher.hidden = !view
       launcher.disabled = !ready || !ctx.stage()
-      if (!view || owner !== ctx.current()) return close(false)
+      if (!view || owner !== ctx.current()) {
+        if (!view) capabilityDev.clearForSessionChange()
+        return close(false)
+      }
       if ((!ready && !busy()) || !byId('inspector').hidden || room.hasAttribute('data-fitting'))
         return close(true)
       if (owner.revision !== revision) {
@@ -568,14 +613,16 @@ export function intentPanel(
     close,
     bill: () => ({ ...usage }),
     diagnostics() {
-      if (!owner) return
-      if (!('result' in state)) return { phase: state.phase }
+      if (!owner) return { capabilityDev: capabilityDev.diagnostics() }
+      if (!('result' in state))
+        return { phase: state.phase, capabilityDev: capabilityDev.diagnostics() }
       const { steps, telemetry } = state.result
       return {
         phase: state.phase,
         steps,
         ...(state.phase === 'preview' && { trigger: state.result.trigger }),
         telemetry,
+        capabilityDev: capabilityDev.diagnostics(),
         ...(state.phase === 'failed'
           ? {
               status: state.result.status,
@@ -587,6 +634,7 @@ export function intentPanel(
     },
     dispose() {
       close(false)
+      capabilityDev.dispose()
       channel = { source: 'offline_rule' }
       document.removeEventListener('keydown', escape)
       panel.remove()

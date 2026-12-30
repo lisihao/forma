@@ -133,6 +133,7 @@ export async function planIntent(
       ...refusal,
       steps: issue?.steps ?? [],
       approach: issue?.approach,
+      targetId: issue?.targetId,
       choices,
       telemetry: meter.finish(reason),
     }

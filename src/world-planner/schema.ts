@@ -57,10 +57,12 @@ export class PlanRefused extends Error {
   readonly detail: Refusal
   readonly steps: IntentStep[]
   readonly approach?: string
-  constructor(detail: Refusal, steps: IntentStep[] = [], approach?: string) {
+  readonly targetId?: string
+  constructor(detail: Refusal, steps: IntentStep[] = [], approach?: string, targetId?: string) {
     super(detail.reason)
     this.detail = detail
     this.steps = steps
     this.approach = approach
+    this.targetId = targetId
   }
 }

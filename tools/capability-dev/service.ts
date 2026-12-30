@@ -2,10 +2,18 @@ import { createHash, randomUUID } from 'node:crypto'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { z } from 'zod'
 import { resolveProvider } from '../ai-providers.mjs'
+import {
+  draftCapabilityBrief,
+  generateCapabilityCode,
+  probeAppleModel,
+  type CapabilityBrief,
+} from './apple-model'
 import { compileCapability, sourceGrammar } from './compiler'
 import {
+  availableRuntime,
   capabilityPackageSchema,
   developmentTaskSchema,
+  hasPrivateText,
   worldProjectionSchema,
   type Candidate,
   type DevelopmentTask,
@@ -17,8 +25,8 @@ import { demoProjection, demoTask, totalSource } from './fixtures'
 import { verifyCases } from './verifier'
 import { createWorkspace } from './workspace'
 
-// Configuration is local process policy. The HTTP request has no generator,
-// provider, tests, workspace, source, receipt or approval fields.
+// Configuration is local process policy. The HTTP request cannot supply
+// arbitrary providers, source code, receipts or approvals.
 const generatorSchema = z.discriminatedUnion('source', [
   z.strictObject({ source: z.literal('local_rule') }),
   z.strictObject({ source: z.literal('fixed_replay'), drafts: z.array(z.string()).min(1).max(3) }),
@@ -31,7 +39,27 @@ const generatorSchema = z.discriminatedUnion('source', [
   }),
 ])
 export type Generator = z.infer<typeof generatorSchema>
-export type ServiceOptions = { generator?: Generator; task?: DevelopmentTask; workspaceRoot?: string }
+export type ServiceOptions = {
+  generator?: Generator
+  task?: DevelopmentTask
+  workspaceRoot?: string
+  defaultRealModel?: 'apple'
+}
+
+const dynamicSubmissionSchema = z.strictObject({
+  projection: z.unknown(),
+  task: z.unknown(),
+  model: z.enum(['apple']).optional(),
+})
+
+const draftRequestSchema = z.strictObject({
+  prompt: z.string().trim().min(1).max(500),
+  target: z.strictObject({
+    id: z.string().min(1).max(128),
+    kind: z.string().min(1).max(80),
+    label: z.string().min(1).max(160),
+  }),
+})
 
 type State =
   | { status: 'queued' | 'running' | 'cancelled' | 'expired' }
@@ -91,7 +119,12 @@ function checkLive(job: Job) {
   job.controller.signal.throwIfAborted()
 }
 
-function validateRequest(raw: unknown, task: DevelopmentTask, generator: Generator) {
+function validateRequest(
+  raw: unknown,
+  task: DevelopmentTask,
+  generator: Generator,
+  dynamicTask = false,
+) {
   const parsed = worldProjectionSchema.safeParse(raw)
   if (!parsed.success) throw Error('Invalid public projection')
   const p = parsed.data
@@ -106,41 +139,107 @@ function validateRequest(raw: unknown, task: DevelopmentTask, generator: Generat
     throw Error('Missing or incompatible target')
   if (budget.timeoutMs > 2_147_483_647) throw Error('Job timeout out of range')
   if (generator.source === 'real_model' && !budget.allowRealModel) throw Error('Model not authorized')
-  // Only host-registered public examples may be forwarded. A client cannot
-  // relabel a private row as a sample or overwrite an expected value.
-  for (const s of request.samples ?? []) {
-    const sameInput = (input: number[] | null) => JSON.stringify(input) === JSON.stringify(s.values)
-    if (
-      !samples.some((r) => r.key === s.key && r.label === s.label && sameInput(r.values)) ||
-      !task.cases.some(
-        (c) =>
-          sameInput(c.input) &&
-          (s.expectedStatus === undefined || c.expectedStatus === s.expectedStatus) &&
-          (s.expectedCost === undefined || c.expectedCost === s.expectedCost),
+  // Only host-registered public examples may be forwarded for fixed-task jobs.
+  // Dynamic in-room tasks carry user-reviewed synthetic cases already checked by
+  // hasPrivateText + developmentTaskSchema.
+  if (!dynamicTask) {
+    for (const s of request.samples ?? []) {
+      const sameInput = (input: number[] | null) => JSON.stringify(input) === JSON.stringify(s.values)
+      if (
+        !samples.some((r) => r.key === s.key && r.label === s.label && sameInput(r.values)) ||
+        !task.cases.some(
+          (c) =>
+            sameInput(c.input) &&
+            (s.expectedStatus === undefined || c.expectedStatus === s.expectedStatus) &&
+            (s.expectedCost === undefined || c.expectedCost === s.expectedCost),
+        )
       )
-    )
-      throw Error('Unregistered public sample')
+        throw Error('Unregistered public sample')
+    }
   }
   return p
+}
+
+async function askAppleModel(
+  job: Job,
+  projection: WorldProjection,
+  task: DevelopmentTask,
+  round: number,
+  diagnostic: string,
+  previous: string | undefined,
+): Promise<string> {
+  const { meter } = job
+  meter.provider = 'apple'
+  meter.model = 'Apple FoundationModels'
+  meter.estimatedCostUsd = 0
+  const { usage } = meter
+  const start = performance.now()
+  usage.calls++
+  let reported = false
+  const publicCases = task.cases.map(
+    (c) =>
+      `- ${c.name}: input=${JSON.stringify(c.input)} -> expect status=${c.expectedStatus}${c.expectedCost !== undefined ? `, output0=${c.expectedCost}` : ''}`,
+  )
+  const lines = [
+    `Request: ${projection.request.prompt}`,
+    `Capability: ${task.definition.title.zh} (${task.definition.title.en})`,
+    `Summary: ${task.definition.summary}`,
+    `Input format: ${task.definition.io.inputFormat}`,
+    `Output metric: ${task.definition.io.metricLabel.zh} (${task.definition.io.outputFormat})`,
+    'Public cases (implement the general algorithm for any valid input; never hardcode these inputs):',
+    ...publicCases,
+  ]
+  if (round && diagnostic) {
+    if (previous) lines.push(`Previous code:\n${previous}`)
+    lines.push(`Defects to fix: ${diagnostic}`)
+    lines.push('Fix all defects and return complete working forma-calc/1 code.')
+  }
+  try {
+    const result = await generateCapabilityCode(lines.join('\n'), job.controller.signal)
+    if (result.usage) {
+      reported = true
+      if (usage.inputTokens !== null) usage.inputTokens += result.usage.input
+      if (usage.outputTokens !== null) usage.outputTokens += result.usage.output
+    }
+    return result.code
+  } finally {
+    meter.timingsMs.model += performance.now() - start
+    if (!reported) {
+      usage.unknownUsageCalls++
+      usage.inputTokens = usage.outputTokens = null
+    }
+  }
 }
 
 async function askModel(
   generator: Extract<Generator, { source: 'real_model' }>,
   job: Job,
-  context: string,
+  projection: WorldProjection,
+  task: DevelopmentTask,
+  round: number,
+  diagnostic: string,
+  previous: string | undefined,
 ) {
+  if (generator.provider === 'apple') {
+    return askAppleModel(job, projection, task, round, diagnostic, previous)
+  }
   const { meter } = job
   const provider = await resolveProvider(generator.provider, { model: generator.model })
   checkLive(job)
   // A provider CLI can silently retry with a different model. Only use a
   // configured HTTP endpoint for the explicitly budgeted plan calls here.
-  if (provider.mode !== 'http') throw Error('An HTTP provider is required')
+  if (provider.mode !== 'http') throw Error('An HTTP provider or on-device apple provider is required')
   meter.provider = provider.id
   meter.model = provider.model
   const { usage } = meter
   const start = performance.now()
   usage.calls++
   let reported = false
+  const context = JSON.stringify({
+    request: projection.request,
+    definition: task.definition,
+    ...(round ? { diagnostic, previous } : {}),
+  })
   try {
     const response = await provider.plan(context, {
       signal: job.controller.signal,
@@ -217,20 +316,13 @@ async function develop(
         break
       case 'real_model':
         try {
-          source = await askModel(
-            generator,
-            job,
-            JSON.stringify({
-              request: projection.request,
-              definition: task.definition,
-              ...(round ? { diagnostic: gap, previous: prior } : {}),
-            }),
-          )
-        } catch {
+          source = await askModel(generator, job, projection, task, round, gap, prior)
+        } catch (error) {
+          const detail = error instanceof Error ? error.message.slice(0, 240) : ''
           // An external call with an unknown outcome is never replayed.
           return transition(job, {
             status: 'failed',
-            gap: 'Model request failed. Check the provider and usage receipt before retrying.',
+            gap: `Model request failed${detail ? `: ${detail}` : ''}. Check the provider and usage receipt before retrying.`,
           })
         }
     }
@@ -239,8 +331,11 @@ async function develop(
     const buildStart = performance.now()
     try {
       binary = compileCapability(source)
-    } catch {
-      gap = 'Compilation failed. Return only the bounded ABI-1 program with declared locals.'
+    } catch (error) {
+      const detail =
+        error instanceof Error && error.message ? error.message.slice(0, 240) : 'Invalid capability source'
+      gap = `Compilation failed: ${detail}`
+      prior = source
       await workspace.record(round, { passed: false, gap })
       continue
     } finally {
@@ -257,21 +352,26 @@ async function develop(
     await workspace.record(round, result)
     checkLive(job)
     if (!result.passed) {
-      const wrong = result.cases.find((c) => !c.passed)
-      gap = !wrong
+      const failures = result.cases.filter((c) => !c.passed).slice(0, 4)
+      gap = !failures.length
         ? 'Missing positive or refusal evidence.'
-        : wrong.actualStatus !== wrong.expectedStatus
-          ? `Worker returned ${wrong.actualStatus}, expected ${wrong.expectedStatus}.`
-          : 'Worker returned a wrong cost. Check the algorithm and boundary conditions.'
+        : failures
+            .map((wrong) =>
+              wrong.actualStatus !== wrong.expectedStatus
+                ? `Case "${wrong.name}" (${JSON.stringify(wrong.input)}): Worker returned status ${wrong.actualStatus}, expected ${wrong.expectedStatus}.`
+                : `Case "${wrong.name}" (${JSON.stringify(wrong.input)}): Worker returned cost ${wrong.actualCost}, expected ${wrong.expectedCost}.`,
+            )
+            .join('; ')
       if (generator.source === 'local_rule') break
       continue
     }
     timingsMs.total = performance.now() - job.started
+    const sourcePath = source.trim().startsWith('{') ? 'run.json' : 'run.calc'
     const pkg = await capabilityPackageSchema.parseAsync({
       format: 'forma.capability-package/1',
       definition,
       artifact: { encoding: 'wasm-base64', wasmBase64: Buffer.from(binary).toString('base64') },
-      source: { language: 'ts-encoder', files: [{ path: 'run.json', content: source }] },
+      source: { language: 'ts-encoder', files: [{ path: sourcePath, content: source }] },
       verification: {
         format: 'forma.capability-verification/1',
         capabilityId: definition.id,
@@ -303,18 +403,47 @@ async function develop(
 }
 
 export function createCapabilityDevService(options: ServiceOptions = {}) {
-  const generator = generatorSchema.parse(options.generator ?? { source: 'local_rule' })
-  if (options.task && generator.source === 'local_rule')
+  const defaultGenerator = generatorSchema.parse(options.generator ?? { source: 'local_rule' })
+  if (options.task && !options.generator)
     throw Error('Custom tasks require an explicit generator')
-  const task = developmentTaskSchema.parse(options.task ?? demoTask())
+  const defaultTask = developmentTaskSchema.parse(options.task ?? demoTask())
   const jobs = new Map<string, Job>()
   const lookup = (id: string) => {
     const job = jobs.get(id)
     if (job && Date.now() >= job.deadline) transition(job, { status: 'expired' })
     return job
   }
+
+  function selectDynamicGenerator(requested?: 'apple'): Generator {
+    if (options.generator && options.generator.source !== 'local_rule') return defaultGenerator
+    if (options.defaultRealModel === 'apple' || requested === 'apple') {
+      return {
+        source: 'real_model',
+        authorized: true,
+        provider: 'apple',
+        model: 'Apple FoundationModels',
+      }
+    }
+    return defaultGenerator
+  }
+
   function submit(raw: unknown) {
-    const projection = validateRequest(raw, task, generator)
+    let projectionRaw = raw
+    let task = defaultTask
+    let generator = defaultGenerator
+    let isDynamic = false
+    if (raw && typeof raw === 'object' && !Array.isArray(raw) && 'task' in raw && 'projection' in raw) {
+      if (hasPrivateText(raw)) throw Error('Request contains private or credential-like fields')
+      const sub = dynamicSubmissionSchema.parse(raw)
+      const parsedTask = developmentTaskSchema.safeParse(sub.task)
+      if (!parsedTask.success)
+        throw Error('Invalid development task: ' + parsedTask.error.issues[0]?.message)
+      projectionRaw = sub.projection
+      task = parsedTask.data
+      generator = selectDynamicGenerator(sub.model)
+      isDynamic = true
+    }
+    const projection = validateRequest(projectionRaw, task, generator, isDynamic)
     if (jobs.size >= 64) {
       const old = Array.from(jobs.values()).find((j) =>
         ['expired', 'cancelled', 'failed'].includes(j.state.status),
@@ -353,6 +482,51 @@ export function createCapabilityDevService(options: ServiceOptions = {}) {
 
   return {
     submit,
+    async status() {
+      const apple = await probeAppleModel()
+      const mode =
+        options.generator && options.generator.source !== 'local_rule'
+          ? options.generator.source
+          : options.defaultRealModel === 'apple'
+            ? 'real_model'
+            : 'local_rule'
+      return {
+        available:
+          mode === 'real_model' ? apple.available : true,
+        mode,
+        providers: [
+          {
+            id: 'apple',
+            title: 'Apple 本机模型 (FoundationModels)',
+            mode: 'device' as const,
+            available: apple.available,
+            estimatedCostUsd: 0,
+            ...(apple.available ? {} : { reason: apple.reason }),
+          },
+        ],
+        runtime: availableRuntime,
+      }
+    },
+    async draft(
+      raw: unknown,
+      signal?: AbortSignal,
+    ): Promise<{ brief: CapabilityBrief; provider: string; model: string; usage?: { input: number; output: number; cached?: number }; estimatedCostUsd: number }> {
+      if (hasPrivateText(raw)) throw Error('Request contains private or credential-like fields')
+      const req = draftRequestSchema.parse(raw)
+      const prompt = [
+        `用户需求：${req.prompt}`,
+        `目标物件：${req.target.label}（id=${req.target.id}, kind=${req.target.kind}）`,
+        '请起草一份简短、公开、合成的有界整数向量能力简报与正反例。',
+      ].join('\n')
+      const result = await draftCapabilityBrief(prompt, signal)
+      return {
+        brief: result.brief,
+        provider: 'apple',
+        model: 'Apple FoundationModels',
+        usage: result.usage,
+        estimatedCostUsd: 0,
+      }
+    },
     get(id: string) {
       const job = lookup(id)
       return job && snapshot(job)

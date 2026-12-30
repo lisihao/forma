@@ -6,6 +6,8 @@ export type Op =
   | 'add'
   | 'sub'
   | 'mul'
+  | 'div_s'
+  | 'rem_s'
   | 'and'
   | 'or'
   | 'shl'
@@ -88,6 +90,8 @@ const ops: Record<Op, number> = {
   add: 0x6a,
   sub: 0x6b,
   mul: 0x6c,
+  div_s: 0x6d,
+  rem_s: 0x6f,
   and: 0x71,
   or: 0x72,
   shl: 0x74,

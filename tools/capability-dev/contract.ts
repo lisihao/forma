@@ -189,7 +189,7 @@ const reserved =
 // inside free text. Only the caller can decide which ordinary prose is public.
 const privateText =
   /(?:api[_-]?key|credentials?|access[_-]?token|password|authorization|sharedMemory|earned|wardrobe|capabilityState|privateInput(?:Rows)?|rows)["']?\s*[:=]|\bbearer\s+\S+|\bsk-[a-zA-Z0-9_-]{16,}|https?:\/\/[^/:\s]+:[^/@\s]+@/i
-function hasPrivateText(value: unknown): boolean {
+export function hasPrivateText(value: unknown): boolean {
   return typeof value === 'string'
     ? privateText.test(value)
     : !!value && typeof value === 'object' && Object.values(value).some(hasPrivateText)

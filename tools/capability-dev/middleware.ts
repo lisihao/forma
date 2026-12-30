@@ -10,10 +10,13 @@ export type CapabilityDevHttpService = {
   get(id: string): CapabilityJobSnapshot | undefined
   cancel(id: string): CapabilityJobSnapshot | undefined
   candidate(id: string): unknown | undefined
+  status?(): Promise<unknown>
+  draft?(raw: unknown, signal?: AbortSignal): Promise<unknown>
 }
 
 type Next = (error?: unknown) => void
-const prefix = '/api/capability-dev/jobs'
+const root = '/api/capability-dev'
+const prefix = `${root}/jobs`
 const bodyLimit = 256 * 1024
 const jobId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -77,9 +80,28 @@ export function capabilityDevMiddleware(
 ) {
   return (req: IncomingMessage, res: ServerResponse, next: Next): void => {
     const path = req.url?.split('?')[0] ?? ''
-    if (path !== prefix && !path.startsWith(prefix + '/')) return next()
+    if (path !== root && !path.startsWith(root + '/')) return next()
     void (async () => {
       if (!allowedRequest(req)) throw new RequestError(403, 'forbidden')
+      if (path === `${root}/status`) {
+        if (req.method !== 'GET') throw new RequestError(405, 'method_not_allowed')
+        if (!service.status) throw new RequestError(404, 'not_found')
+        return send(res, 200, await service.status())
+      }
+      if (path === `${root}/draft`) {
+        if (req.method !== 'POST') throw new RequestError(405, 'method_not_allowed')
+        if (!service.draft) throw new RequestError(404, 'not_found')
+        const raw = await readJson(req)
+        const controller = new AbortController()
+        res.once('close', () => {
+          if (!res.writableEnded) controller.abort()
+        })
+        try {
+          return send(res, 200, await service.draft(raw, controller.signal))
+        } catch {
+          throw new RequestError(400, 'invalid_draft_request')
+        }
+      }
       if (path === prefix) {
         if (req.method !== 'POST') throw new RequestError(405, 'method_not_allowed')
         const raw = await readJson(req)
@@ -91,6 +113,7 @@ export function capabilityDevMiddleware(
           throw new RequestError(400, 'invalid_request')
         }
       }
+      if (!path.startsWith(prefix + '/')) throw new RequestError(404, 'not_found')
       const parts = path.slice(prefix.length + 1).split('/')
       if (
         parts.length > 2 ||

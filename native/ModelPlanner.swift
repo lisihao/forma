@@ -56,7 +56,7 @@ func output(_ value: [String: Any]) {
         if data.count > 8192 { throw Invalid(reason: "输入过长") }
         throw error
       }
-      guard input.mode == "forge" || data.count <= 8192 else { throw Invalid(reason: "输入过长") }
+      guard input.mode == "forge" || input.mode == "capability-code" || data.count <= 8192 else { throw Invalid(reason: "输入过长") }
       if input.mode == "status" {
         if available {
           output(["available": true])
@@ -67,7 +67,7 @@ func output(_ value: [String: Any]) {
       }
       guard available else { throw Invalid(reason: "本机模型不可用：\(model.availability)") }
       guard let prompt = input.prompt, !prompt.isEmpty,
-        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack", "optimize", "choose", "environment", "forge"].contains(input.mode)
+        ["targets", "relation", "tool", "scene", "lanes", "experiment", "app", "stack", "optimize", "choose", "environment", "forge", "capability-spec", "capability-code"].contains(input.mode)
       else { throw Invalid(reason: "请求无效") }
       typealias S = DynamicGenerationSchema
       var selectedMode = input.mode
@@ -91,7 +91,15 @@ func output(_ value: [String: Any]) {
       let schema: GenerationSchema
       let instructions: String
       let request: String
-      if selectedMode == "forge" {
+      if selectedMode == "capability-spec" {
+        schema = try CapabilitySchema.spec()
+        instructions = CapabilitySchema.specInstructions
+        request = prompt
+      } else if selectedMode == "capability-code" {
+        schema = try CapabilitySchema.code()
+        instructions = CapabilitySchema.codeInstructions
+        request = prompt
+      } else if selectedMode == "forge" {
         schema = try ForgeSchema.make(repair: input.repair)
         switch input.repair {
         case "rule": instructions = ForgeSchema.ruleInstructions
@@ -226,12 +234,17 @@ func output(_ value: [String: Any]) {
       let session = LanguageModelSession(model: model, instructions: instructions)
       let response = try await session.respond(
         to: request, schema: schema,
-        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "forge" ? 1600 : selectedMode == "choose" ? 80 : selectedMode == "environment" ? 220 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
+        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: selectedMode == "forge" || selectedMode == "capability-code" ? 1600 : selectedMode == "choose" ? 80 : selectedMode == "environment" ? 220 : selectedMode == "capability-spec" || selectedMode == "scene" || (input.mode == "app" && selectedMode == "lanes") ? 600 : selectedMode == "experiment" || selectedMode == "world" ? 900 : selectedMode == "tool" || selectedMode == "optimize" ? 300 : 160))
       usage = [
         "input": (usage?["input"] ?? 0) + response.usage.input.totalTokenCount,
         "output": (usage?["output"] ?? 0) + response.usage.output.totalTokenCount,
         "cached": (usage?["cached"] ?? 0) + response.usage.input.cachedTokenCount,
       ]
+      if selectedMode == "capability-spec" || selectedMode == "capability-code" {
+        let draft = try JSONSerialization.jsonObject(with: Data(response.content.jsonString.utf8))
+        output(["available": true, "capability": draft, "usage": usage!])
+        return
+      }
       if selectedMode == "forge" {
         let draft = try ForgeSchema.proposal(response.content.jsonString, repair: input.repair)
         output(["available": true, "forge": draft, "usage": usage!])

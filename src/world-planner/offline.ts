@@ -45,10 +45,15 @@ export function offlinePlan(context: PlanningContext, registry: AffordanceRegist
         steps.push({ op: 'query', target })
         continue
       }
-      throw new PlanRefused({
-        status: 'missing_capability',
-        reason: entity.labels.zh + '没有匹配的动作，也没有可安全挂载的已注册能力。未复制物件。',
-      })
+      throw new PlanRefused(
+        {
+          status: 'missing_capability',
+          reason: entity.labels.zh + '没有匹配的动作，也没有可安全挂载的已注册能力。未复制物件。',
+        },
+        [],
+        undefined,
+        entity.id,
+      )
     }
     const shape = registry.get(action)!.params.shape
     const params: Record<string, string | boolean> = {}
