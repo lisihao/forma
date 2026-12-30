@@ -10,7 +10,8 @@ import { instrumentGL, instrumentLifetime, measureQuiet, waitForHabitat } from '
 import { servePages } from './pages-static.mjs'
 
 const ci = process.argv.includes('--ci')
-const output = resolve('test-results/atelier')
+const assemblyOnly = process.argv.includes('--assembly')
+const output = resolve(assemblyOnly ? 'test-results/assembly' : 'test-results/atelier')
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 await mkdir(output, { recursive: true })
@@ -30,7 +31,7 @@ const report = {
 let site
 let browser
 
-async function open(name, url, mobile = false) {
+async function open(name, url, mobile = false, worldId = 'seaside-atelier') {
   const offline = url.startsWith('file:')
   const stats = (report.pages[name] = {
     offline,
@@ -77,9 +78,8 @@ async function open(name, url, mobile = false) {
   await instrumentGL(page)
   await page.goto(url)
   await page.waitForFunction(
-    () =>
-      window.__habitat?.spec?.meta.id === 'seaside-atelier' && window.__habitat?.stage?.metrics?.frames,
-    null,
+    (id) => window.__habitat?.spec?.meta.id === id && window.__habitat?.stage?.metrics?.frames,
+    worldId,
     { polling: 100 },
   )
   await waitForHabitat(page)
@@ -481,8 +481,13 @@ try {
     args: ['--mute-audio', ...(ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
   })
   report.chrome = browser.version()
-  if (!process.argv.includes('--programs')) await main()
-  await programs()
+  if (assemblyOnly) {
+    const { checkAssembly } = await import('./assembly-check.mjs')
+    await checkAssembly({ site, open, state, capture, download, report })
+  } else {
+    if (!process.argv.includes('--programs')) await main()
+    await programs()
+  }
   report.outcome = 'passed'
   console.log('Verified coastal atelier', output)
 } catch (error) {

@@ -16,6 +16,7 @@ import coBuiltHome from './world-co-built-home'
 import keepsake from './widget-keepsake'
 import localCompute from './compute-wasm-local'
 import facade from './widget-facade'
+import assembly from './widget-assembly'
 
 // A plain offline player can omit the Spark runtime altogether.
 declare const __FORMA_SPLAT_PLAYER__: boolean
@@ -37,4 +38,5 @@ export default [
   keepsake,
   localCompute,
   facade,
+  assembly,
 ]

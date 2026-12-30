@@ -9,6 +9,8 @@ import { componentId, componentSnapshot } from '../world-query/components'
 import { queryWorld } from '../world-query/query'
 import { createReadAccess } from '../world-query/read-access'
 import type { HabitatStage } from './stage'
+import { assemblyTarget, editAssembly } from '../world-planner/assembly'
+import { assemblyControls } from './assembly-controls'
 
 const fieldLabels: Record<string, string> = {
   widthMm: '宽度',
@@ -17,6 +19,10 @@ const fieldLabels: Record<string, string> = {
   pitchMm: '最大间距',
   angleDeg: '角度',
   tiltDeg: '叶片角度',
+  progress: '当前进度',
+  total: '步骤总数',
+  sequence: '步骤',
+  pieces: '构件数',
   eyeHeightMm: '眼高偏移',
   depthMm: '厚度',
   openingMm: '窗宽',
@@ -36,6 +42,8 @@ const materials: Record<string, string> = {
   stone: '石材',
 }
 const verbs: Record<string, string> = {
+  assemble: '逐步建造',
+  set_parameter: '调整参数',
   resize: '改宽',
   refinish: '换材质',
   respace: '调间距',
@@ -65,6 +73,10 @@ export function atelierPanel(
   const controls = byId('atelier-controls')
   const lookup = btn('inspect-objects')
   const dock = root.querySelector<HTMLElement>('.atelier-bar')!
+  const assembly = assemblyControls(current, refresh)
+  const viewLabels = [...dock.querySelectorAll<HTMLButtonElement>('[data-atelier-view]')].map(
+    (b) => b.textContent,
+  )
   const directory = byId<HTMLDetailsElement>('atelier-directory')
   const search = byId<HTMLInputElement>('atelier-search')
   const results = byId('atelier-results')
@@ -108,6 +120,13 @@ export function atelierPanel(
     highlighted = '',
     pendingFile: File | undefined
   const selected = () => active?.spec.widgets?.find((w) => w.id === object.value)
+  const fieldName = (key: string) => {
+    const parameter = currentParameters?.find((p) => p.key === key)
+    return parameter
+      ? parameter.label +
+          (parameter.kind === 'range' && parameter.unit ? ' (' + parameter.unit + ')' : '')
+      : label(key)
+  }
   let preset = 'desk'
   let focusedId = ''
   function mobileFraming() {
@@ -116,11 +135,12 @@ export function atelierPanel(
     if (!selectedObject || dock.hidden) return
     const [x, , z] = graph.entities.find((e) => e.id === selectedObject.id)!.position
     const canvas = byId('scene')
-    const scale = Math.min(2.92, canvas.clientHeight / 230)
+    const isAssembly = !!assemblyTarget(active.spec, selectedObject.id)
+    const scale = isAssembly ? 1.76 : Math.min(2.92, canvas.clientHeight / 230)
     const visible = panel.getBoundingClientRect().top - canvas.getBoundingClientRect().top
     const shift =
       ((canvas.clientHeight - visible) * 0.5 * (3.18 * 1.074)) / (scale * canvas.clientWidth)
-    stage()?.frameAt([x, desk.top + 0.31 - shift, z + 0.095], 0.12, 0.19, scale)
+    stage()?.frameAt([x, desk.top + 0.31 - shift, z + 0.095], 0.12, isAssembly ? 0.27 : 0.19, scale)
   }
   function resetFile() {
     pendingFile = undefined
@@ -142,6 +162,7 @@ export function atelierPanel(
     read.dataset.status = 'unauthorized'
   }
   function show(opened: boolean) {
+    if (opened) assembly.stop()
     panel.hidden = !opened
     open.setAttribute('aria-expanded', String(opened))
     if (opened) draw()
@@ -193,7 +214,7 @@ export function atelierPanel(
         ? Object.entries(result.values)
             .map(
               ([k, v]) =>
-                label(k) +
+                fieldName(k) +
                 ' ' +
                 (typeof v === 'boolean'
                   ? v
@@ -237,16 +258,22 @@ export function atelierPanel(
     byId('atelier-id').textContent =
       id + '　' + (row.capabilities.map((v) => verbs[v] ?? v).join(' / ') || '查看属性')
     const ext = chosen && plugins.widgets.get(chosen.type)
-    const params = ext?.parameters
+    const blueprint = chosen && assemblyTarget(active.spec, chosen.id)
+    const params = blueprint?.parameters ?? ext?.parameters
     controls.hidden = !params?.length
-    if (params !== currentParameters) buildControls(params)
+    if (params !== currentParameters && JSON.stringify(params) !== JSON.stringify(currentParameters))
+      buildControls(params)
     if (chosen && params?.length) {
       const config = widgetConfig(chosen, active.spec.widgets) as Record<string, unknown>
-      for (const set of setters) set(config)
+      for (const set of setters) set(blueprint?.values ?? config)
       if (ext?.summary) byId('atelier-id').textContent += '　' + ext.summary(config)
     }
     byId('atelier-scope').textContent =
-      '仅读取' + row.labels.zh + '的' + fields.map(label).join('、') + '。切换部件或关闭面板后失效。'
+      '仅读取' +
+      row.labels.zh +
+      '的' +
+      fields.map(fieldName).join('、') +
+      '。切换部件或关闭面板后失效。'
     byId<HTMLDetailsElement>('atelier-sheet').hidden = !fields.includes('widthMm')
     showReading()
     if (focusedId !== rootId) {
@@ -258,16 +285,19 @@ export function atelierPanel(
     if (!owner || owner !== current() || !selected() || panel.hidden) return
     try {
       const id = object.value
-      editHabitat(owner, (draft) => {
-        const w = draft.widgets?.find((o) => o.id === id)
-        if (!w || !plugins.widgets.get(w.type)?.parameters?.some((p) => p.key === key))
-          throw Error('参数已失效')
-        const local = w.config ?? {}
-        if (typeof local !== 'object' || Array.isArray(local) || key === w.shared?.field)
-          throw Error('参数不可编辑')
-        w.config = { ...local, [key]: value }
-        widgetConfig(w, draft.widgets)
-      })
+      if (active && assemblyTarget(active.spec, id) && typeof value === 'number')
+        editAssembly(owner, id, { values: { [key]: value } })
+      else
+        editHabitat(owner, (draft) => {
+          const w = draft.widgets?.find((o) => o.id === id)
+          if (!w || !plugins.widgets.get(w.type)?.parameters?.some((p) => p.key === key))
+            throw Error('参数已失效')
+          const local = w.config ?? {}
+          if (typeof local !== 'object' || Array.isArray(local) || key === w.shared?.field)
+            throw Error('参数不可编辑')
+          w.config = { ...local, [key]: value }
+          widgetConfig(w, draft.widgets)
+        })
       const focused = document.activeElement
       refresh()
       if (focused instanceof HTMLElement && panel.contains(focused))
@@ -361,13 +391,30 @@ export function atelierPanel(
     else access.grant(consumer, target, fields)
     showReading()
   }
-  object.onchange = part.onchange = draw
+  object.onchange = () => {
+    syncAssembly()
+    draw()
+  }
+  part.onchange = draw
+  function syncAssembly() {
+    const first = active?.spec.widgets?.find((w) => plugins.widgets.get(w.type)?.assembly)
+    const selectedModel =
+      first &&
+      active &&
+      (assemblyTarget(active.spec, object.value) ?? assemblyTarget(active.spec, first.id))
+    assembly.sync(selectedModel)
+    shots.forEach((b, i) => {
+      b.textContent = selectedModel ? ['围桌', '俯看', '细节', '夜景'][i] : viewLabels[i]
+    })
+    return selectedModel
+  }
   function shot(name: string, initial = false) {
     const s = stage()
     if (!s || !active) return
     const leavingNight = preset === 'night' && name !== 'night'
     preset = name
     const narrow = byId('scene').clientWidth < 750
+    const model = syncAssembly()
     const [x, , z] = graph.entities.find((e) => e.id === selected()?.id)?.position ?? [
       desk.x,
       desk.top,
@@ -376,7 +423,7 @@ export function atelierPanel(
     const corner = name === 'corner',
       lounge = name === 'lounge'
     const close = corner || lounge
-    const zoom = corner ? 3.35 : lounge ? 2.85 : 1.48
+    const zoom = model ? (corner ? 1.91 : lounge ? 3.12 : 1.44) : corner ? 3.35 : lounge ? 2.85 : 1.48
     s.outdoor({
       ...(name === 'night' ? { minutes: 1218 } : initial || leavingNight ? { minutes: 565 } : {}),
       breeze: false,
@@ -384,10 +431,14 @@ export function atelierPanel(
       deskShadows: true,
     })
     s.frameAt(
-      [close ? x : desk.x - 0.115, desk.top + (close ? 0.3 : 0.4), (close ? z : desk.z) + 0.1],
-      corner ? -0.49 : lounge ? 0.17 : 0.13,
-      lounge ? 0.084 : corner ? 0.24 : 0.19,
-      zoom * (narrow ? 0.87 : 1),
+      [
+        close ? x : desk.x - 0.115,
+        desk.top + (model && !close ? 0.34 : close ? 0.3 : 0.4),
+        (close ? z : desk.z) + 0.1,
+      ],
+      model ? (corner ? 0.5 : lounge ? -0.36 : 0.14) : corner ? -0.49 : lounge ? 0.17 : 0.13,
+      model ? (corner ? 0.84 : lounge ? 0.18 : 0.27) : lounge ? 0.084 : corner ? 0.24 : 0.19,
+      zoom * (narrow ? (model ? 1.08 : 0.87) : 1),
     )
     for (const b of shots) b.setAttribute('aria-pressed', String(b.dataset.atelierView === name))
   }
@@ -434,7 +485,10 @@ export function atelierPanel(
       if (owner) show(false)
       owner = undefined
       active = undefined
-      if (!enabled) return
+      if (!enabled) {
+        assembly.sync()
+        return
+      }
     }
     const first = !owner
     if (!bench && stage()?.outdoor()?.deskShadows) stage()?.outdoor({ deskShadows: false })
@@ -451,11 +505,13 @@ export function atelierPanel(
     )
     if ([...object.options].some((o) => o.value === retained)) object.value = retained
     if (first && bench) shot('desk', true)
+    else syncAssembly()
     draw()
   }
   function pick(id: string, name: string) {
     if (!active || root.hidden || !graph.entities.some((e) => e.id === id + '--' + name)) return false
     object.value = id
+    syncAssembly()
     show(true)
     part.value = name
     draw()

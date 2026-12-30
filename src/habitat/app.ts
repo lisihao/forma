@@ -43,6 +43,8 @@ import { memoryKey, publicHomeCharacter, retainHomeLook, shareHome } from './hom
 import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
 import seasideAtelier from '../../examples/habitat/seaside-atelier.world.json'
+import seasideResidence from '../../examples/habitat/seaside-residence.world.json'
+import seasideSpeaker from '../../examples/habitat/seaside-speaker.world.json'
 import { atelierPanel } from './atelier'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
@@ -225,6 +227,7 @@ function presentTransfer(animation: Snapshot, pane?: number) {
 }
 const board = projectPanel(current, () => stage, refresh, presentTransfer)
 const mechanics = physicsPanel(current, () => stage, refresh)
+const studios = [seasideResidence, seasideSpeaker, seasideAtelier]
 const atelier = atelierPanel(current, () => stage, refresh)
 const parts = partPanel(
   current,
@@ -922,8 +925,8 @@ function chooseDomain() {
       el('strong', v.spec.meta.title),
       el(
         'span',
-        v.spec.meta.id === seasideAtelier.world.id
-          ? '对照两扇窗，检查构件与材质'
+        studios.some((s) => s.world.id === v.spec.meta.id)
+          ? v.spec.character.greeting
           : v.spec.meta.id === workshop.world.id
             ? '开门暖杯，拉开抽屉收纳茶器'
             : v.projects
@@ -950,12 +953,13 @@ function chooseDomain() {
     item.append(el('strong', workshop.world.title), el('span', '开门暖杯，拉开抽屉收纳茶器'))
     list.prepend(item)
   }
-  if (!embedded && !worlds.some((w) => w.worldIR?.world.id === seasideAtelier.world.id)) {
+  for (const studio of studios) {
+    if (embedded || worlds.some((w) => w.worldIR?.world.id === studio.world.id)) continue
     const item = button('', async () => {
       close()
       const owner = current(),
         revision = owner.revision
-      const { ir, spec } = await assembleAssets(parseWorldIR(seasideAtelier))
+      const { ir, spec } = await assembleAssets(parseWorldIR(studio))
       if (owner !== current() || owner.revision !== revision || future || owner.status !== 'idle')
         return
       const opened = openHabitat(spec)
@@ -963,8 +967,8 @@ function chooseDomain() {
         worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin }) - 1,
       )
     })
-    item.dataset.world = seasideAtelier.world.id
-    item.append(el('strong', seasideAtelier.world.title), el('span', '对照两扇窗，检查构件与材质'))
+    item.dataset.world = studio.world.id
+    item.append(el('strong', studio.world.title), el('span', studio.world.character.greeting))
     list.append(item)
   }
   const enter = button('拖入或粘贴新表格', () => {
@@ -1556,7 +1560,7 @@ async function start() {
     : new Map<string, unknown>([
         ['#island-beacon', island],
         ['#project-island', projectIsland],
-        ['#seaside-atelier', seasideAtelier],
+        ...studios.map((s) => ['#' + s.world.id, s] as [string, unknown]),
         ['#living-mechanics', workshop],
         ['#co-built-home', homeWorld],
       ]).get(location.hash)

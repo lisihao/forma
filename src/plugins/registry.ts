@@ -77,6 +77,7 @@ const contracts = {
     inspector: callable.optional(),
     editor: callable.optional(),
     describe: callable.optional(),
+    assembly: z.strictObject({ read: callable, edit: callable }).optional(),
     programs: z
       .array(
         z.strictObject({

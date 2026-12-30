@@ -353,7 +353,9 @@ export function intentPanel(
     if (components.enabled()) {
       const managing = state.phase === 'skills'
       title.textContent = managing ? '技能与规则' : panel.getAttribute('aria-label')
-      promptLabel.textContent = '希望物件如何响应现场变化？'
+      promptLabel.textContent = components.model()
+        ? '想改哪些尺寸或搭建进度？'
+        : '希望物件如何响应现场变化？'
       manage.hidden = busy() || managing
       back.hidden = library.panel.hidden = !managing
       capabilityDev.root.hidden = mode.hidden = true

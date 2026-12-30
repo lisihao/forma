@@ -47,6 +47,126 @@ body:has(#room[data-atelier]) #jump {
   padding: 4px;
   gap: 4px;
 }
+#assembly-tray {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  padding: 4px;
+  border-radius: var(--round);
+  box-shadow: var(--tag);
+  background: var(--flag);
+  overflow: hidden;
+}
+#assembly-tray::after {
+  content: '';
+  background: var(--accent);
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--assembled);
+  height: 3px;
+}
+.assembly-current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+#assembly-amount {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+#atelier #assembly-step {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+#atelier #assembly-tray button {
+  padding-inline: 8px;
+}
+#atelier #assembly-tray #assembly-toggle {
+  background: var(--accent);
+  color: var(--light);
+  padding-inline: 14px;
+}
+#room[data-assembly] #hint {
+  bottom: 143px;
+}
+#room[data-assembly] #atelier-panel {
+  max-height: calc(100% - 217px);
+}
+#room[data-assembly]:has(#atelier-panel:not([hidden])) #assembly-tray {
+  display: none;
+}
+@media (min-width: 920px) {
+  #room[data-assembly] .atelier-bar {
+    width: max-content;
+    max-width: calc(100% - 28px);
+  }
+  #assembly-tray {
+    position: relative;
+    inset: auto;
+    width: 359px;
+    padding: 0 6px 0 0;
+    margin-right: 4px;
+    border-radius: 0;
+    border-right: 1px solid var(--edge);
+    box-shadow: none;
+    background: transparent;
+    overflow: visible;
+  }
+  #assembly-tray::after {
+    bottom: -4px;
+  }
+  #room[data-assembly] #hint {
+    bottom: 84px;
+  }
+  #room[data-assembly] #atelier-panel {
+    max-height: calc(100% - 166px);
+  }
+  #room[data-assembly] #atelier .atelier-bar > button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 850px) {
+  #room[data-assembly] #atelier-panel {
+    max-height: 42%;
+  }
+  #room[data-assembly] #atelier .atelier-bar {
+    width: min(96%, 440px);
+    justify-content: space-between;
+  }
+  #atelier #assembly-tray #assembly-toggle {
+    padding-inline: 8px;
+  }
+  #atelier #assembly-step {
+    font-size: 14px;
+  }
+  #room[data-assembly] #atelier #assembly-toggle {
+    padding-inline: 9px;
+  }
+  #assembly-amount {
+    font-size: 11px;
+  }
+}
+@media (max-width: 365px) {
+  #assembly-amount {
+    display: none;
+  }
+  #assembly-toggle svg {
+    display: none;
+  }
+}
 #atelier button,
 #atelier select {
   min-height: 44px;

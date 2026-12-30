@@ -17,12 +17,14 @@ import {
   type ComponentOffer,
 } from '../world-planner/components'
 import type { IntentContext } from './intent-panel'
+import { assemblyTarget, previewAssembly, type AssemblyTarget } from '../world-planner/assembly'
 
 type Review = Awaited<ReturnType<typeof previewComponent>>
 type Step =
   | { phase: 'idle' }
   | { phase: 'planning'; controller: AbortController }
   | { phase: 'preview'; grant: ComponentGrant; review: Review }
+  | { phase: 'editing'; review: ReturnType<typeof previewAssembly> }
 
 const errors: Record<string, string> = {
   infeasible: '没有符合下限的方案。降低下限后可重新试算。',
@@ -63,37 +65,45 @@ export function componentIntent(ctx: IntentContext) {
   tools.append(target, clock, release)
   result.before(tools)
   let devices: ComponentOffer[] = []
+  let models: AssemblyTarget[] = []
   let owner: StudioSession | undefined, events: ReturnType<typeof componentEvents> | undefined
   let state: Step = { phase: 'idle' }
   let last: ComponentResult | undefined,
     note = '',
     revision = 0
   const chosen = () => devices[Number(target.value)]
+  const model = () => models[Number(target.value) - devices.length]
   const time = () => ctx.stage()?.outdoor()?.minutes ?? -1
   const enabled = () => !!owner
   const busy = () => state.phase !== 'idle'
   function discard() {
     if (state.phase === 'planning') state.controller.abort()
-    if (state.phase === 'preview') state.review.cancel()
+    if (state.phase === 'preview' || state.phase === 'editing') state.review.cancel()
     state = { phase: 'idle' }
     last = undefined
     note = ''
   }
   function sync(view: HabitatView | undefined) {
     const next = view ? componentOffers(view.spec) : []
-    if (!next.length || owner !== ctx.current()) {
+    const nextModels = view
+      ? (view.spec.widgets ?? []).flatMap((w) => assemblyTarget(view.spec, w.id) ?? [])
+      : []
+    const available = next.length + nextModels.length > 0
+    if (!available || owner !== ctx.current()) {
       discard()
       events?.revoke()
       events = undefined
       owner = undefined
       tools.hidden = true
     }
-    if (!next.length) {
+    if (!available) {
       devices = []
+      models = []
       return false
     }
-    const prev = chosen()?.target
+    const prev = chosen()?.target ?? model()?.id
     devices = next
+    models = nextModels
     owner = ctx.current()
     events ??= componentEvents(owner)
     const changed = events.reconcile()
@@ -105,27 +115,39 @@ export function componentIntent(ctx: IntentContext) {
     }
     target.replaceChildren(
       ...devices.map((d, i) => new Option(d.name + ' · ' + d.entry.title, String(i))),
+      ...models.map((m, i) => new Option(m.title, String(i + devices.length))),
     )
     target.selectedIndex = Math.max(
       0,
-      devices.findIndex((d) => d.target === prev),
+      [...devices.map((d) => d.target), ...models.map((m) => m.id)].indexOf(prev ?? ''),
     )
     return true
   }
   function frame() {
     const d = chosen(),
       stage = ctx.stage()
-    if (!d || !owner || !stage) return
+    const id = d?.owner ?? model()?.id
+    if (!id || !owner || !stage) return
     const row = componentWorld(readHabitat(owner.current).spec, time()).entities.find(
-      (e) => e.id === d.owner,
+      (e) => e.id === id,
     )
     if (!row) return
     const [x, , z] = row.position
     const canvas = byId('scene')
     const scale = Math.min(2.72, Math.max(1.18, canvas.clientHeight / 193))
-    stage.frameAt([x, desk.top + 0.32, z + 0.11], -0.32, 0.18, scale)
+    if (model()) stage.frameAt([x, desk.top + 0.31, z], 0.22, 0.32, Math.min(scale, 1.77))
+    else stage.frameAt([x, desk.top + 0.32, z + 0.11], -0.32, 0.18, scale)
   }
   function suggest() {
+    const m = model()
+    if (m) {
+      const p = m.parameters[0]
+      input.value = ''
+      input.placeholder = p
+        ? '把' + p.label + '改成 ' + (m.values[p.key] === p.max ? p.min : p.max) + ' ' + p.unit
+        : '搭建到第 1 步'
+      return
+    }
     const d = chosen()
     if (!d || !owner) return
     const minimum = savedMinimum(readHabitat(owner.current).spec, d)
@@ -135,34 +157,71 @@ export function componentIntent(ctx: IntentContext) {
   }
   function open() {
     const selected = byId<HTMLSelectElement>('atelier-object').value
-    const i = devices.findIndex((d) => d.owner === selected)
+    const i = [...devices.map((d) => d.owner), ...models.map((m) => m.id)].indexOf(selected)
     if (i >= 0) target.selectedIndex = i
     suggest()
     frame()
   }
   function draw() {
     const d = chosen()
-    if (!d || !owner || panel.hidden) return
+    const m = model()
+    if ((!d && !m) || !owner || panel.hidden) return
     const running = state.phase === 'planning',
-      reviewing = state.phase === 'preview'
-    const installed = bindingOf(readHabitat(owner.current).spec, d)
-    panel.dataset.phase = state.phase
-    panel.dataset.authorized = String(!!events?.has(d.target))
-    tools.hidden = false
+      reviewing = state.phase === 'preview' || state.phase === 'editing'
+    panel.dataset.phase = reviewing ? 'preview' : state.phase
+    panel.dataset.authorized = String(!!d && !!events?.has(d.target))
+    tools.hidden = !!m && target.options.length === 1
+    clock.hidden = !!m
     clock.value = [Math.floor(time() / 60), time() % 60]
       .map((n) => String(n).padStart(2, '0'))
       .join(':')
     input.readOnly = target.disabled = clock.disabled = busy()
     plan.hidden = busy()
     plan.disabled = false
-    plan.textContent = installed ? '授权并复验' : '授权试算'
+    const installed = d && bindingOf(readHabitat(owner.current).spec, d)
+    plan.textContent = m ? '预览修改' : installed ? '授权并复验' : '授权试算'
     accept.hidden = !reviewing
-    accept.lastChild!.textContent = '采纳并启用'
+    accept.lastChild!.textContent = m ? '采纳修改' : '采纳并启用'
     cancel.hidden = !busy()
-    release.hidden = busy() || !events?.has(d.target)
+    release.hidden = busy() || !!m || !events?.has(d.target)
     btn('intent-undo').disabled = busy() || !owner.canUndo
     btn('intent-redo').disabled = busy() || !owner.canRedo
     result.replaceChildren()
+    if (m) {
+      const preview = state.phase === 'editing' ? state.review : undefined
+      result.append(
+        el(
+          'h3',
+          note ||
+            (preview
+              ? '预览 · ' + m.title
+              : m.title + ' · ' + m.progress + ' / ' + m.steps.length + ' 步'),
+        ),
+      )
+      if (preview) {
+        for (const row of preview.diff)
+          result.append(
+            el('p', row.name + '　' + row.from + ' → ' + row.to + ' ' + row.unit, 'intent-change'),
+          )
+      } else {
+        for (const p of m.parameters) {
+          const row = el('div', undefined, 'intent-fact')
+          row.append(
+            el('span', p.label + '　' + p.min + ' – ' + p.max),
+            el('strong', m.values[p.key] + ' ' + p.unit),
+          )
+          result.append(row)
+        }
+        const sample = button(input.placeholder, () => {
+          input.value = input.placeholder
+          input.focus()
+        })
+        result.append(sample)
+      }
+      panel.querySelector<HTMLElement>('.intent-meter')!.textContent =
+        '本地参数解析 · 0 Token　多项修改可用逗号分开。'
+      return
+    }
     const status =
       note ||
       (running
@@ -231,6 +290,19 @@ export function componentIntent(ctx: IntentContext) {
   }
   async function submit() {
     if (!owner || busy()) return
+    const m = model()
+    if (m) {
+      note = ''
+      try {
+        state = { phase: 'editing', review: previewAssembly(owner, m.id, input.value) }
+        ctx.refresh()
+        frame()
+      } catch (e) {
+        note = errorText(e)
+        draw()
+      }
+      return
+    }
     const session = owner,
       controller = new AbortController()
     state = { phase: 'planning', controller }
@@ -281,6 +353,20 @@ export function componentIntent(ctx: IntentContext) {
     }
   }
   function adopt() {
+    if (state.phase === 'editing' && owner) {
+      try {
+        state.review.accept()
+        state = { phase: 'idle' }
+        revision = owner.revision
+        note = '已采纳，可撤销本次修改。'
+        suggest()
+      } catch (e) {
+        discard()
+        note = errorText(e)
+      }
+      ctx.refresh()
+      return
+    }
     if (state.phase !== 'preview' || !owner || !events) return
     try {
       state.review.accept()
@@ -303,7 +389,7 @@ export function componentIntent(ctx: IntentContext) {
       const applied = await events.dispatch(from, to)
       if (event !== change || current !== owner || !applied.length) return
       revision = owner.revision
-      last = applied.find((a) => a.device.target === chosen().target)?.result
+      last = applied.find((a) => a.device.target === chosen()?.target)?.result
       note = last ? '已按现场变化重算。' : ''
       ctx.refresh()
     } catch (e) {
@@ -314,5 +400,5 @@ export function componentIntent(ctx: IntentContext) {
     }
   }
   const authorized = (id: string) => !!events?.authorized(id)
-  return { sync, enabled, busy, open, submit, adopt, discard, draw, changed, authorized }
+  return { sync, enabled, busy, open, submit, adopt, discard, draw, changed, authorized, model }
 }

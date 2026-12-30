@@ -158,6 +158,15 @@
           <section id="part-panel" aria-label="拆件与部件直改" hidden></section>
           <div id="atelier" hidden>
             <div class="atelier-bar" role="group" aria-label="工作台机位">
+              <div id="assembly-tray" role="group" aria-label="装配进度" hidden>
+                <button type="button" id="assembly-back" aria-label="上一步"></button>
+                <div class="assembly-current">
+                  <output id="assembly-amount" aria-live="polite"></output>
+                  <select id="assembly-step" aria-label="选择装配步骤"></select>
+                </div>
+                <button type="button" id="assembly-next" aria-label="下一步"></button>
+                <button type="button" id="assembly-toggle"></button>
+              </div>
               <button type="button" data-atelier-view="desk">围桌</button>
               <button type="button" data-atelier-view="corner">窗角</button>
               <button type="button" data-atelier-view="lounge">坐席</button>

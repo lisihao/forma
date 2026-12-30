@@ -64,6 +64,19 @@ export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   diagnostics?(): unknown
 }
 export type WidgetSelection<T> = { id: string; config: T } | undefined
+/** Optional, data-only editing contract. The editor never owns the geometry,
+ * the running timer, or a mutable reference to the persisted declaration. */
+export type AssemblyEdit = { progress?: number; values?: Record<string, number> }
+export type AssemblyPlan = {
+  progress: number
+  steps: { id: string; title: string }[]
+  parameters: Extract<WidgetParameter, { kind: 'range' }>[]
+  values: Record<string, number>
+}
+export type AssemblyEditor<T> = {
+  read(config: T): AssemblyPlan
+  edit(config: T, change: AssemblyEdit): T
+}
 /** Publish candidate measurements for one scalar actuator. The adapter
  * receives only approved fields. It cannot pick, persist or apply the result. */
 export type ComponentProgram = {
@@ -116,6 +129,7 @@ export type WidgetExtension<T = unknown> = Extension &
     hint?: string
     /** Only explicit semantic fields are eligible for object-level queries. */
     describe?(config: T): WidgetDescription
+    assembly?: AssemblyEditor<T>
     programs?: readonly ComponentProgram[]
     parameters?: readonly WidgetParameter[]
     summary?(config: T, facts?: Readonly<HabitatView['facts']>): string
