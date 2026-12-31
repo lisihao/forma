@@ -11,6 +11,7 @@ import {
 } from './world-resources'
 import { openHabitat, saveHabitat } from './habitat-session'
 import { readHabitat } from './habitat'
+import { assertAuthorExportAllowed, customerSnapshot, viewerRuntime } from './customer-delivery'
 
 const marker = '<script type="application/json" id="portable">null</script>'
 const resourceMarker = '<script type="application/json" id="forma-world-resources">null</script>'
@@ -46,6 +47,7 @@ export function packageApplication(
   runtimeHtml: string,
   resources: Readonly<Record<string, Uint8Array>> = {},
 ) {
+  assertAuthorExportAllowed(runtimeHtml)
   const archive = SpatialApplication.open(value).save()
   const required = requiredWorldResources(archive)
   return embed(archive, runtimeHtml, required, resources)
@@ -104,6 +106,7 @@ export function packageHabitat(
   runtimeHtml: string,
   resources: Readonly<Record<string, Uint8Array>>,
 ) {
+  assertAuthorExportAllowed(runtimeHtml)
   const { archive, paths } = prepareHabitatPackage(value, runtimeHtml)
   return embed(archive, runtimeHtml, paths, resources)
 }
@@ -128,6 +131,16 @@ export async function packageHabitatWithResources(
   runtimeHtml: string,
   asset?: ResourceFile,
 ) {
+  assertAuthorExportAllowed(runtimeHtml)
+  return packageHabitatResources(value, runtimeHtml, asset)
+}
+/** Caller supplies an already privacy-reviewed public snapshot. */
+export async function packageCustomerViewerWithResources(value: unknown, runtimeHtml: string, asset?: ResourceFile) {
+  if (typeof document !== 'undefined' && document.querySelector('meta[name="forma-delivery"][content="viewer/1"]'))
+    throw Error('客户查看版不能重新导出')
+  return packageHabitatResources(customerSnapshot(value), viewerRuntime(runtimeHtml), asset)
+}
+async function packageHabitatResources(value: unknown, runtimeHtml: string, asset?: ResourceFile) {
   if (asset?.remote) throw Error('远程伴侣不能作为内嵌模型。')
   const { archive, paths, pins } = prepareHabitatPackage(value, runtimeHtml)
   const resources = await collectResources(
@@ -198,6 +211,7 @@ export async function packageApplicationWithResources(
   value: unknown,
   runtimeHtml: string,
 ): Promise<string> {
+  assertAuthorExportAllowed(runtimeHtml)
   const paths = requiredWorldResources(value)
   return packageApplication(value, runtimeHtml, await collectResources(paths))
 }

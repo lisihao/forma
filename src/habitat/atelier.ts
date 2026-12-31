@@ -11,6 +11,9 @@ import { createReadAccess } from '../world-query/read-access'
 import type { HabitatStage } from './stage'
 import { assemblyTarget, editAssembly } from '../world-planner/assembly'
 import { assemblyControls } from './assembly-controls'
+import { assemblySchema } from '../composer/assembly'
+import { createInteriorVisitApp } from './interior-visit-app'
+import { isCustomerViewer } from '../composer/customer-delivery'
 
 const fieldLabels: Record<string, string> = {
   widthMm: '宽度',
@@ -74,6 +77,159 @@ export function atelierPanel(
   const lookup = btn('inspect-objects')
   const dock = root.querySelector<HTMLElement>('.atelier-bar')!
   const assembly = assemblyControls(current, refresh)
+  const visitButton = document.createElement('button')
+  visitButton.type = 'button'
+  visitButton.className = 'interior-visit-button'
+  visitButton.textContent = '进入室内'
+  visitButton.hidden = true
+  const visitMessage = document.createElement('span')
+  visitMessage.className = 'interior-visit-message'
+  visitMessage.setAttribute('role', 'status')
+  dock.append(visitButton, visitMessage)
+  const visitPause = document.createElement('button')
+  visitPause.type = 'button'
+  visitPause.className = 'interior-visit-extra'
+  const visitSave = document.createElement('button')
+  visitSave.type = 'button'
+  visitSave.className = 'interior-visit-extra'
+  visitSave.textContent = '保存视角'
+  const visitReopen = document.createElement('button')
+  visitReopen.type = 'button'
+  visitReopen.className = 'interior-visit-extra'
+  visitReopen.textContent = '打开已保存视角'
+  dock.append(visitPause, visitSave, visitReopen)
+  const customerVisit = isCustomerViewer()
+  const visitApp = createInteriorVisitApp({
+    current(id) {
+      const widget = active?.spec.widgets?.find((w) => w.id === id)
+      const parsed =
+        widget && active && assemblySchema.safeParse(widgetConfig(widget, active.spec.widgets))
+      return parsed && parsed.success ? parsed.data : undefined
+    },
+    enter: (config, pose) => stage()?.enterInterior(config, pose) ?? false,
+    exit: () => stage()?.exitInterior(),
+    pose: () => stage()?.interiorPose(),
+  })
+  let visitTarget: string | undefined
+  function hasViewpoint(id: string) {
+    if (customerVisit) return visitApp.hasSaved
+    try {
+      return localStorage.getItem(visitStorageKey(id)) !== null
+    } catch {
+      return false
+    }
+  }
+  function visitControls() {
+    const phase = visitApp.phase
+    visitButton.textContent = phase === 'closed' ? '进入室内' : '退出室内'
+    visitPause.hidden = phase === 'closed'
+    visitPause.textContent = phase === 'active' ? '暂停参观' : '恢复参观'
+    visitSave.hidden = phase === 'closed'
+    visitReopen.hidden = phase !== 'closed' || !visitTarget || !hasViewpoint(visitTarget)
+  }
+  function closeVisit() {
+    visitApp.close()
+    visitControls()
+    visitMessage.textContent = ''
+  }
+  function visitAction(action: () => void, success: string) {
+    try {
+      action()
+      visitControls()
+      visitMessage.textContent = success
+    } catch (error) {
+      visitControls()
+      visitMessage.textContent = error instanceof Error ? error.message : '无法完成室内操作。'
+    }
+  }
+  visitButton.onclick = () => {
+    if (!stage() || !active) return
+    if (visitApp.phase !== 'closed') {
+      closeVisit()
+      return
+    }
+    const model = syncAssembly()
+    const widget = active.spec.widgets?.find((w) => w.id === model?.id)
+    const parsed = widget && assemblySchema.safeParse(widgetConfig(widget, active.spec.widgets))
+    if (!parsed || !parsed.success || !model) {
+      visitMessage.textContent = '当前模型没有可进入的室内空间。'
+      return
+    }
+    visitAction(() => {
+      visitApp.open(model.id, parsed.data)
+      visitButton.blur()
+    }, '拖动环顾，使用 W A S D 移动。')
+  }
+  visitPause.onclick = () => {
+    if (visitApp.phase === 'active') visitAction(() => visitApp.pause(), '参观已暂停，操控已交还。')
+    else
+      visitAction(() => {
+        visitApp.resume()
+        visitPause.blur()
+      }, '已恢复参观。')
+  }
+  const visitStorageKey = (objectId: string) => {
+    if (!active?.spec.meta.id) throw Error('当前场景没有可保存的标识。')
+    return (
+      'forma.interior-visit.v1/' +
+      encodeURIComponent(active.spec.meta.id) +
+      '/' +
+      encodeURIComponent(objectId)
+    )
+  }
+  visitSave.onclick = () =>
+    visitAction(
+      () => {
+        const record = visitApp.save()
+        if (!customerVisit)
+          localStorage.setItem(
+            visitStorageKey(record.objectId),
+            JSON.stringify({
+              version: 1,
+              worldId: active?.spec.meta.id,
+              objectId: record.objectId,
+              record,
+            }),
+          )
+      },
+      customerVisit ? '视角已保存在本次会话中。' : '视角已保存到此浏览器。',
+    )
+  visitReopen.onclick = () =>
+    visitAction(() => {
+      if (customerVisit) {
+        visitApp.reopen()
+        return
+      }
+      const model = syncAssembly()
+      if (!model) throw Error('请选择需要恢复的物件。')
+      const text = localStorage.getItem(visitStorageKey(model.id))
+      if (!text) throw Error('当前场景和物件没有保存的视角。')
+      if (text.length > 1_000_000) throw Error('室内记录无效。')
+      let entry: unknown
+      try {
+        entry = JSON.parse(text)
+      } catch {
+        throw Error('室内记录无效。')
+      }
+      if (!entry || typeof entry !== 'object') throw Error('室内记录无效。')
+      const saved = entry as {
+        version?: unknown
+        worldId?: unknown
+        objectId?: unknown
+        record?: unknown
+      }
+      if (
+        saved.version !== 1 ||
+        saved.worldId !== active?.spec.meta.id ||
+        saved.objectId !== model.id ||
+        !saved.record ||
+        typeof saved.record !== 'object' ||
+        (saved.record as { objectId?: unknown }).objectId !== model.id
+      )
+        throw Error('室内记录与场景或物件不匹配。')
+      visitApp.reopen(saved.record)
+    }, '记录已打开，选择恢复参观进入。')
+  visitControls()
   const viewLabels = [...dock.querySelectorAll<HTMLButtonElement>('[data-atelier-view]')].map(
     (b) => b.textContent,
   )
@@ -403,6 +559,17 @@ export function atelierPanel(
       active &&
       (assemblyTarget(active.spec, object.value) ?? assemblyTarget(active.spec, first.id))
     assembly.sync(selectedModel)
+    const entry = active && selectedModel && active.spec.widgets?.find((w) => w.id === selectedModel.id)
+    const def = entry && active && assemblySchema.safeParse(widgetConfig(entry, active.spec.widgets))
+    visitTarget =
+      def?.success &&
+      def.data.design.enterable &&
+      selectedModel?.progress === selectedModel?.steps.length
+        ? selectedModel?.id
+        : undefined
+    visitButton.hidden = !visitTarget && visitApp.phase === 'closed'
+    visitControls()
+    if (!stage()?.visitingInterior() && visitApp.phase === 'active') closeVisit()
     shots.forEach((b, i) => {
       b.textContent = selectedModel ? ['围桌', '俯看', '细节', '夜景'][i] : viewLabels[i]
     })
@@ -490,6 +657,9 @@ export function atelierPanel(
     dock.hidden = !bench
     byId('room').toggleAttribute('data-atelier', enabled && bench)
     if (!enabled || owner !== current()) {
+      closeVisit()
+      visitApp.clearSaved()
+      visitControls()
       if (owner) show(false)
       owner = undefined
       active = undefined

@@ -1,0 +1,46 @@
+{
+  "id": "snap-to-module",
+  "title": "按加工模数向上取整",
+  "verbs": [
+    "按模数取整"
+  ],
+  "entityKind": "assembly",
+  "source": "if (n != 2) { invalid; } let length = in[0]; let step = in[1]; if (length < 0 || length > 1000000 || step <= 0 || step > 1000000) { invalid; } let extra = length % step; if (extra == 0) { emit(length); } emit(length + step - extra);",
+  "cases": [
+    {
+      "input": [
+        11,
+        4
+      ],
+      "expected": 12
+    },
+    {
+      "input": [
+        16,
+        4
+      ],
+      "expected": 16
+    },
+    {
+      "input": [
+        0,
+        5
+      ],
+      "expected": 0
+    },
+    {
+      "input": [
+        13,
+        0
+      ],
+      "expected": "invalid_input"
+    },
+    {
+      "input": [
+        -7,
+        6
+      ],
+      "expected": "invalid_input"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { createGmailSource, type GmailRunner } from './gmail'
 import { analyzePhoto, availability } from './inference'
+import { analyzeBrief, reviseBrief } from './brief'
 
 const command = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('status') }),
@@ -15,6 +16,8 @@ const command = z.discriminatedUnion('op', [
   }),
   z.strictObject({ op: z.literal('forget') }),
   z.strictObject({ op: z.literal('design'), input: z.unknown() }),
+  z.strictObject({ op: z.literal('brief'), input: z.unknown() }),
+  z.strictObject({ op: z.literal('revise-brief'), input: z.unknown() }),
 ])
 type Lease = { source: ReturnType<typeof createGmailSource>; expires: number; abort: AbortController }
 type Dependencies = { mail?: GmailRunner; analyze?: typeof analyzePhoto }
@@ -86,11 +89,17 @@ export function designMiddleware(options: Dependencies = {}) {
         forget(id)
         return reply({ ok: true })
       }
-      if (body.op === 'design') {
+      if (body.op === 'revise-brief') return reply(reviseBrief(body.input))
+      if (body.op === 'design' || body.op === 'brief') {
         if (active >= 2) return reply({ error: '设计模型正忙，请稍后再试。' }, 429)
         active++
         try {
-          return reply(await (options.analyze ?? analyzePhoto)(body.input, signal))
+          return reply(
+            await (body.op === 'brief' ? analyzeBrief : (options.analyze ?? analyzePhoto))(
+              body.input,
+              signal,
+            ),
+          )
         } finally {
           active--
         }

@@ -29,7 +29,9 @@ async function setup(raw: unknown = villa) {
 test('dimensional commands preview real changes, combine edits and reject incompatible units without publishing', async () => {
   const { session, current, shown, ask, id, world } = await setup()
   const base = current()
-  assert.equal(world().entities.length, base.steps.length + 1)
+  const identity = (steps: number, components: string[]) =>
+    [id, ...base.steps.slice(0, steps).map(s=>id+'--'+s.id), ...components.map(c=>id+'--'+c)]
+  assert.deepEqual(world().entities.map(e=>e.id), identity(base.steps.length,['window','door','sofa']))
   const request = '把宅邸宽度改为 1200 厘米，首层层高调到 3.6 米，搭建到第 4 步'
   const review = ask(request)
   assert.deepEqual(current(), base)
@@ -40,7 +42,7 @@ test('dimensional commands preview real changes, combine edits and reject incomp
   assert.equal(session.canUndo, false)
   const approved = ask(request)
   approved.accept()
-  assert.equal(world().entities.length, 5)
+  assert.deepEqual(world().entities.map(e=>e.id), identity(4,['door']))
   assert.equal(current().values.height, 3.6)
   assert.equal(world().entities.find((e) => e.id === id)?.state.width, 12)
   assert.throws(approved.accept)

@@ -18,6 +18,10 @@ import {
 } from '../world-planner/components'
 import type { IntentContext } from './intent-panel'
 import { assemblyTarget, previewAssembly, type AssemblyTarget } from '../world-planner/assembly'
+import { authorizeParameter } from '../world-capabilities/authorized-binding'
+import { packageFor } from '../world-capabilities/schema'
+import { readArchive } from '../world-capabilities/targets'
+import { capabilityPackageSchema, type CapabilityPackage } from '../world-capabilities/package-schema'
 
 type Review = Awaited<ReturnType<typeof previewComponent>>
 type Step =
@@ -25,6 +29,11 @@ type Step =
   | { phase: 'planning'; controller: AbortController }
   | { phase: 'preview'; grant: ComponentGrant; review: Review }
   | { phase: 'editing'; review: ReturnType<typeof previewAssembly> }
+  | {
+      phase: 'parameter'
+      review: Awaited<ReturnType<Awaited<ReturnType<typeof authorizeParameter>>['preview']>>
+      grant: Awaited<ReturnType<typeof authorizeParameter>>
+    }
 
 const errors: Record<string, string> = {
   infeasible: '没有符合下限的方案。降低下限后可重新试算。',
@@ -64,6 +73,12 @@ export function componentIntent(ctx: IntentContext) {
   release.id = 'intent-revoke'
   tools.append(target, clock, release)
   result.before(tools)
+  let imported: CapabilityPackage | undefined
+  let packageChoice = '',
+    partChoice = '',
+    parameterChoice = '',
+    scaleChoice = '1',
+    inputChoice = 'value'
   let devices: ComponentOffer[] = []
   let models: AssemblyTarget[] = []
   let owner: StudioSession | undefined, events: ReturnType<typeof componentEvents> | undefined
@@ -78,7 +93,8 @@ export function componentIntent(ctx: IntentContext) {
   const busy = () => state.phase !== 'idle'
   function discard() {
     if (state.phase === 'planning') state.controller.abort()
-    if (state.phase === 'preview' || state.phase === 'editing') state.review.cancel()
+    if (state.phase === 'preview' || state.phase === 'editing' || state.phase === 'parameter')
+      state.review.cancel()
     state = { phase: 'idle' }
     last = undefined
     note = ''
@@ -167,7 +183,7 @@ export function componentIntent(ctx: IntentContext) {
     const m = model()
     if ((!d && !m) || !owner || panel.hidden) return
     const running = state.phase === 'planning',
-      reviewing = state.phase === 'preview' || state.phase === 'editing'
+      reviewing = state.phase === 'preview' || state.phase === 'editing' || state.phase === 'parameter'
     panel.dataset.phase = reviewing ? 'preview' : state.phase
     panel.dataset.authorized = String(!!d && !!events?.has(d.target))
     tools.hidden = !!m && target.options.length === 1
@@ -218,6 +234,7 @@ export function componentIntent(ctx: IntentContext) {
         })
         result.append(sample)
       }
+      renderParameterTools(m)
       panel.querySelector<HTMLElement>('.intent-meter')!.textContent =
         '本地参数解析 · 0 Token　多项修改可用逗号分开。'
       return
@@ -273,6 +290,209 @@ export function componentIntent(ctx: IntentContext) {
             ' B',
         ),
       )
+    }
+  }
+  function renderParameterTools(m: AssemblyTarget) {
+    if (!owner) return
+    const saved = (readArchive(readHabitat(owner.current).spec)?.items ?? [])
+      .map(packageFor)
+      .filter((p): p is CapabilityPackage => !!p)
+    const packages = [...saved, ...(imported ? [imported] : [])].filter(
+      (p, i, all) => all.findIndex((q) => q.definition.digest === p.definition.digest) === i,
+    )
+    const area = el('details')
+    area.id = 'parameter-binding'
+    area.open = true
+    area.append(el('summary', '将已验证能力用于参数'))
+    const file = el('input')
+    file.type = 'file'
+    file.accept = '.json,application/json'
+    file.id = 'parameter-package-file'
+    file.setAttribute('aria-label', '导入能力包 JSON')
+    file.disabled = busy()
+    file.onchange = async () => {
+      try {
+        const f = file.files?.[0]
+        if (!f || f.size > 200000) throw Error('能力包文件过大或为空')
+        imported = capabilityPackageSchema.parse(JSON.parse(await f.text()))
+        packageChoice = imported.definition.digest
+        note = '已读取能力包，授权试算前将由隔离 Worker 复验。'
+      } catch (e) {
+        imported = undefined
+        note = errorText(e)
+      }
+      draw()
+    }
+    const select = el('select')
+    select.id = 'parameter-package'
+    select.setAttribute('aria-label', '能力包')
+    select.add(new Option('选择能力包', ''))
+    for (const p of packages)
+      select.add(
+        new Option(
+          p.definition.title.zh + ' · ' + p.definition.digest.slice(0, 12),
+          p.definition.digest,
+        ),
+      )
+    select.value = packageChoice
+    select.disabled = busy()
+    select.onchange = () => {
+      packageChoice = select.value
+      draw()
+    }
+    const graph = componentWorld(readHabitat(owner.current).spec, time())
+    const entities = graph.entities.filter(
+      (e) =>
+        (e.id === m.id || e.relations.some((r) => r.kind === 'partOf' && r.targetId === m.id)) &&
+        e.capabilities.includes('set_parameter'),
+    )
+    const part = el('select')
+    part.id = 'parameter-part'
+    part.setAttribute('aria-label', '授权部件')
+    part.disabled = busy()
+    for (const e of entities)
+      part.add(new Option(e.labels.zh, e.id === m.id ? '' : e.id.slice(m.id.length + 2)))
+    if (!entities.some((e) => (e.id === m.id ? '' : e.id.slice(m.id.length + 2)) === partChoice))
+      partChoice = part.options[0]?.value ?? ''
+    part.value = partChoice
+    part.onchange = () => {
+      partChoice = part.value
+      parameterChoice = ''
+      draw()
+    }
+    const entity = entities.find((e) => e.id === (partChoice ? m.id + '--' + partChoice : m.id))
+    const params = m.parameters.filter((p) => typeof entity?.state[p.key] === 'number')
+    const field = el('select')
+    field.id = 'parameter-field'
+    field.setAttribute('aria-label', '允许修改的参数')
+    field.disabled = busy()
+    for (const p of params) field.add(new Option(p.label + ' (' + p.unit + ')', p.key))
+    if (!params.some((p) => p.key === parameterChoice)) parameterChoice = params[0]?.key ?? ''
+    field.value = parameterChoice
+    field.onchange = () => {
+      parameterChoice = field.value
+    }
+    const scale = el('input')
+    scale.id = 'parameter-scale'
+    scale.type = 'number'
+    scale.min = '1'
+    scale.max = '1000000'
+    scale.value = scaleChoice
+    scale.disabled = busy()
+    scale.setAttribute('aria-label', '整数换算倍数')
+    scale.oninput = () => {
+      scaleChoice = scale.value
+    }
+    const vector = el('input')
+    vector.id = 'parameter-input'
+    vector.value = inputChoice
+    vector.disabled = busy()
+    vector.setAttribute('aria-label', '输入数组映射')
+    vector.oninput = () => {
+      inputChoice = vector.value
+    }
+    const run = button('授权并试算', () => void previewParameter())
+    run.id = 'parameter-preview'
+    run.disabled = busy() || !packages.length || !params.length
+    const label = (text: string, control: HTMLElement) => {
+      const row = el('label', text, 'cap-dev-field')
+      row.append(control)
+      return row
+    }
+    const selected = packages.find((p) => p.definition.digest === packageChoice)
+    area.append(
+      el('p', '选择已保存或导入的能力包。授权仅作用于本次试算。'),
+      label('导入能力包', file),
+      label('能力', select),
+    )
+    if (selected)
+      area.append(
+        el(
+          'p',
+          '输入约定：' +
+            selected.definition.io.inputFormat +
+            ' · 来源：' +
+            {
+              real_model: '模型生成',
+              human_supplied: '人工供稿',
+              fixed_replay: '固定回放',
+              local_rule: '本地规则',
+            }[selected.verification.provenance.source],
+        ),
+      )
+    area.append(
+      label('授权目标', part),
+      label('允许修改的参数', field),
+      label('整数换算倍数', scale),
+      label('输入数组映射', vector),
+      el('p', 'value 表示所选参数乘以换算倍数，其余为逗号分隔的整数常量；输出除以同一倍数。'),
+      run,
+    )
+    if (state.phase === 'parameter') {
+      area.append(
+        el(
+          'p',
+          '预览：' +
+            (params.find((p) => p.key === parameterChoice)?.label ?? parameterChoice) +
+            ' → ' +
+            state.review.value,
+        ),
+      )
+      const revoke = button('撤销授权并取消预览', () => {
+        discard()
+        note = '授权已撤销。'
+        draw()
+      })
+      revoke.id = 'parameter-revoke'
+      area.append(revoke)
+    }
+    result.append(area)
+  }
+  async function previewParameter() {
+    const m = model(),
+      session = owner
+    if (!m || !session || busy()) return
+    const packages = (readArchive(readHabitat(session.current).spec)?.items ?? []).map(packageFor)
+    const source = [...packages, imported].find((p) => p?.definition.digest === packageChoice)
+    if (!source) {
+      note = '请先选择能力包。'
+      draw()
+      return
+    }
+    const input = inputChoice
+      .split(',')
+      .map((v) => v.trim())
+      .map((v) => (v === 'value' ? ('value' as const) : /^-?\d+$/.test(v) ? Number(v) : NaN))
+    const controller = new AbortController()
+    state = { phase: 'planning', controller }
+    note = ''
+    draw()
+    let grant: Awaited<ReturnType<typeof authorizeParameter>> | undefined
+    try {
+      grant = await authorizeParameter(
+        session,
+        source,
+        m.id,
+        partChoice || undefined,
+        parameterChoice,
+        Number(scaleChoice),
+        input,
+        controller.signal,
+      )
+      const review = await grant.preview()
+      if (controller.signal.aborted || session !== owner) {
+        review.cancel()
+        return
+      }
+      state = { phase: 'parameter', review, grant }
+      note = '试算完成，请核对预览后手动采纳。'
+      ctx.refresh()
+    } catch (e) {
+      grant?.revoke()
+      if (controller.signal.aborted) return
+      state = { phase: 'idle' }
+      note = errorText(e)
+      draw()
     }
   }
   target.onchange = () => {
@@ -353,6 +573,20 @@ export function componentIntent(ctx: IntentContext) {
     }
   }
   function adopt() {
+    if (state.phase === 'parameter' && owner) {
+      try {
+        state.review.accept()
+        state.grant.revoke()
+        state = { phase: 'idle' }
+        revision = owner.revision
+        note = '已采纳，可撤销本次修改。'
+      } catch (e) {
+        discard()
+        note = errorText(e)
+      }
+      ctx.refresh()
+      return
+    }
     if (state.phase === 'editing' && owner) {
       try {
         state.review.accept()

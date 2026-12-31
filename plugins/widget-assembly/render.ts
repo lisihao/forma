@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { compileAssembly, type AssemblyConfig, type AssemblyPiece } from '../../src/composer/assembly'
 import type { WidgetContext, WidgetInstance, WidgetState } from '../../src/plugins/types'
 import { architecturalFinish, type ArchitecturalKey } from '../material-matsynth/architectural'
+import { addContactAmbient, ambientOccluders } from './contact-ambient'
 
 type Batch = { key: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material> }
 type Stage = { id: string; signature: string; group: THREE.Group; batches: Batch[]; triangles: number }
@@ -51,7 +52,30 @@ function shape(piece: AssemblyPiece) {
     geometry =
       radius > 0
         ? new RoundedBoxGeometry(width, height, depth, 3, radius)
-        : new THREE.BoxGeometry(width, height, depth)
+        : new THREE.BoxGeometry(
+            width,
+            height,
+            depth,
+            Math.min(12, Math.max(1, Math.ceil(width / 0.55))),
+            Math.min(12, Math.max(1, Math.ceil(height / 0.55))),
+            Math.min(12, Math.max(1, Math.ceil(depth / 0.55))),
+          )
+  } else if (piece.shape === 'prism') {
+    const profile = new THREE.Shape()
+    profile.moveTo(-width / 2, -height / 2)
+    profile.lineTo(width / 2, -height / 2)
+    profile.lineTo(0, height / 2)
+    profile.closePath()
+    geometry = new THREE.ExtrudeGeometry(profile, { depth, bevelEnabled: false })
+    geometry.translate(0, 0, -depth / 2)
+  } else if (piece.shape === 'pyramid') {
+    // Four-sided solid, with the base aligned to the local X/Z axes.
+    const indexed = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1)
+    geometry = indexed.toNonIndexed()
+    indexed.dispose()
+    geometry.rotateY(Math.PI / 4)
+    geometry.scale(width, height, depth)
+    geometry.computeVertexNormals()
   } else if (piece.shape === 'cylinder') {
     geometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 32, 1)
     geometry.scale(width, height, depth)
@@ -133,6 +157,8 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
           : new THREE.MeshStandardMaterial({ color: hex(piece.tint) ?? 0xd9d2c4, roughness: 0.9 })
       release = () => material.dispose()
     }
+    // Vertex colors carry static, per-step contact occlusion without extra draw calls.
+    if ('vertexColors' in material) material.vertexColors = true
     material.name = 'Forma assembly/' + key
     materials.set(key, { material, references: 1, dispose: release })
     return material
@@ -190,6 +216,7 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
     const bucket = new Map<string, { piece: AssemblyPiece; geometry: THREE.BufferGeometry[] }>()
     const batches: Batch[] = []
     try {
+      const occluders = ambientOccluders(pieces)
       for (const piece of pieces) {
         if (piece.light) {
           // Preserve inverse-square illumination when model metres are scaled to desk metres.
@@ -203,7 +230,9 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
         }
         const key = keyFor(piece)
         const entry = bucket.get(key) ?? { piece, geometry: [] }
-        entry.geometry.push(shape(piece))
+        const geometry = shape(piece)
+        addContactAmbient(geometry, piece, occluders)
+        entry.geometry.push(geometry)
         bucket.set(key, entry)
       }
       let triangles = 0

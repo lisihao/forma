@@ -1,6 +1,8 @@
 import { homeConfig } from '../../plugins/world-co-built-home/config'
 import type { HabitatView } from '../composer/habitat'
 import { roomRegistry } from '../habitat/home-room'
+import { componentSnapshot } from '../world-query'
+import { readArchive } from './targets'
 import {
   publicState,
   worldProjectionRequestSchema,
@@ -23,9 +25,9 @@ export function buildWorldProjection(
   options: WorldProjectionOptions = {},
 ): WorldProjection {
   const parsedRequest = worldProjectionRequestSchema.parse(request)
-  const registry = roomRegistry(view)
-  const snapshot = registry.snapshot()
-  const archive = homeConfig(view.spec)?.capabilities
+  const registry = homeConfig(view.spec) ? roomRegistry(view) : undefined
+  const snapshot = registry ? registry.snapshot() : componentSnapshot(view.spec)
+  const archive = readArchive(view.spec)
   const entities = snapshot.entities.map((row) => ({
     id: row.id,
     kind: row.kind,
@@ -47,8 +49,8 @@ export function buildWorldProjection(
   return worldProjectionSchema.parse({
     format: 'forma.world-projection/1',
     worldId: view.spec.meta.id,
-    worldRevision: options.worldRevision ?? registry.revision,
-    entityRevision: registry.revision,
+    worldRevision: options.worldRevision ?? registry?.revision ?? 0,
+    entityRevision: registry?.revision ?? options.worldRevision ?? 0,
     capturedAt: options.capturedAt ?? '1970-01-01T00:00:00.000Z',
     target:
       selected && publicSelected

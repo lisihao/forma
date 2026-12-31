@@ -2,9 +2,15 @@ import * as THREE from 'three'
 import { desk } from '../spatial/desk'
 import type { WorldNavigation } from '../plugins/types'
 import type { Viewpoint } from './viewpoint'
+import type { InteriorVisit } from './interior-visit'
 
 export type NavigationMode = 'orbit' | 'walk' | 'bird'
 type Pose = { position: THREE.Vector3; quaternion: THREE.Quaternion; zoom: number; fov: number }
+export type InteriorPose = {
+  position: [number, number, number]
+  quaternion: [number, number, number, number]
+  zoom: number
+}
 type Transition = { from: Pose; to: Pose; start: number; duration: number }
 type Rect = WorldNavigation['bounds']
 const floor: Rect = [0.18, 6.22, 0.18, 5.76]
@@ -21,6 +27,8 @@ export function createNavigation(
   orbitPose: () => void,
 ) {
   let mode: NavigationMode = 'orbit'
+  let visit: InteriorVisit | undefined
+  let visitBefore: { pose: Pose; mode: NavigationMode; near: number } | undefined
   let config: WorldNavigation | undefined
   let transition: Transition | undefined
   let route: THREE.Vector3[] = []
@@ -69,6 +77,7 @@ export function createNavigation(
     return new THREE.Vector3(px, THREE.MathUtils.clamp(y, Math.min(54, height(px, pz) + 0.2), 54), pz)
   }
   function allowed(x: number, z: number) {
+    if (visit) return visit.allowed(x, z)
     return (
       areas.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1) &&
       (Math.abs(x - desk.x) >= halfWidth || Math.abs(z - desk.z) >= halfDepth)
@@ -114,7 +123,10 @@ export function createNavigation(
     return []
   }
   function advance(dx: number, dz: number) {
-    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.05))
+    const n = Math.max(
+      1,
+      Math.ceil(Math.hypot(dx, dz) / (visit ? Math.max(0.0001, visit.speed / 42) : 0.05)),
+    )
     let changed = false
     for (let i = 0; i < n; i++) {
       const x = camera.position.x,
@@ -349,7 +361,7 @@ export function createNavigation(
         .set(side, lift, -forward)
         .clampLength(0, 1)
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
-        .multiplyScalar(mode === 'bird' ? 5 : 2.1)
+        .multiplyScalar(mode === 'bird' ? 5 : (visit?.speed ?? 2.1))
     } else if (destination) {
       desired.subVectors(destination, camera.position).setY(0)
       if (desired.length() < 0.035) {
@@ -391,12 +403,14 @@ export function createNavigation(
         route = []
         blocked = true
       }
-      if (mode === 'walk') camera.position.y = height(camera.position.x, camera.position.z) + 1.65
+      if (mode === 'walk')
+        camera.position.y = visit?.height ?? height(camera.position.x, camera.position.z) + 1.65
       camera.updateMatrixWorld()
     }
     if (!moving()) last = undefined
   }
   function ground(ray: THREE.Ray) {
+    if (visit) return false
     // Find the first crossing against the sampled height field, then refine it.
     let point: THREE.Vector3 | null = null
     if (config?.groundHeight) {
@@ -444,8 +458,70 @@ export function createNavigation(
     request()
     return true
   }
+  function exitVisit() {
+    if (!visitBefore) return
+    stop()
+    const before = visitBefore
+    visit = undefined
+    visitBefore = undefined
+    mode = before.mode
+    camera.near = before.near
+    apply(before.pose)
+    angles()
+    modeChanged(mode)
+    request()
+  }
   return {
+    enterVisit(value: InteriorVisit, saved?: InteriorPose) {
+      if (
+        saved &&
+        (!Array.isArray(saved.position) ||
+          saved.position.length !== 3 ||
+          !saved.position.every(Number.isFinite) ||
+          !Array.isArray(saved.quaternion) ||
+          saved.quaternion.length !== 4 ||
+          !saved.quaternion.every(Number.isFinite) ||
+          !Number.isFinite(saved.zoom) ||
+          saved.zoom < 0.65 ||
+          saved.zoom > 3 ||
+          Math.abs(saved.position[1] - value.height) > 1e-6 ||
+          !value.allowed(saved.position[0], saved.position[2]) ||
+          Math.abs(new THREE.Quaternion(...saved.quaternion).length() - 1) > 1e-5)
+      )
+        return false
+      if (visitBefore) exitVisit()
+      stop()
+      visitBefore = { pose: capture(), mode, near: camera.near }
+      visit = value
+      mode = 'walk'
+      camera.position.copy(value.eye)
+      camera.lookAt(value.target)
+      camera.zoom = 1
+      if (saved) {
+        camera.position.fromArray(saved.position)
+        camera.quaternion.fromArray(saved.quaternion)
+        camera.zoom = saved.zoom
+      }
+      camera.fov = fieldOfView(mode)
+      camera.near = Math.min(camera.near, Math.max(0.0001, value.speed * 0.002))
+      camera.updateProjectionMatrix()
+      angles()
+      modeChanged(mode)
+      request()
+      return true
+    },
+    visitPose(): InteriorPose | undefined {
+      if (!visit) return undefined
+      return {
+        position: camera.position.toArray(),
+        quaternion: camera.quaternion.toArray(),
+        zoom: camera.zoom,
+      }
+    },
+    exitVisit,
+    visiting: () => !!visit,
     configure(value: WorldNavigation | undefined) {
+      exitVisit()
       stop()
       config = value
       areas = value ? [value.bounds, ...(value.paths ?? [])] : [floor]
@@ -547,6 +623,7 @@ export function createNavigation(
       }
     },
     reset() {
+      exitVisit()
       stop()
       if (mode !== 'orbit') {
         mode = 'orbit'
@@ -554,6 +631,7 @@ export function createNavigation(
       }
     },
     dispose() {
+      exitVisit()
       stop()
       controller.abort()
     },

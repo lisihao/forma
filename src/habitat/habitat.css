@@ -1572,3 +1572,50 @@ dialog::backdrop {
     overflow: visible;
   }
 }
+
+/* The portable customer edition keeps navigation and interior visits visible. */
+.customer-view-label {
+  color: var(--ink);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.customer-share-note {
+  color: #746b5d;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.customer-view #choose-domain,
+.customer-view #jump,
+.customer-view header .modes,
+.customer-view #assets-open,
+.customer-view #undo,
+.customer-view #redo,
+.customer-view #export,
+.customer-view #inspect,
+.customer-view #world-open,
+.customer-view #design-tools,
+.customer-view #shape-open,
+.customer-view #camera,
+.customer-view #skin,
+.customer-view #tour,
+.customer-view #assembly-tray,
+.customer-view #atelier-open,
+.customer-view #atelier-panel,
+.customer-view #part-panel,
+.customer-view #physics-panel,
+.customer-view #home-time,
+.customer-view #home-styles,
+.customer-view #home-shots,
+.customer-view #intent-open,
+.customer-view #companion-panel,
+.customer-view #field-aux,
+.customer-view #project-panel,
+.customer-view #normal,
+.customer-view #outdoor-lens,
+.customer-view #share-view {
+  display: none !important;
+}
+#room[data-interior-visit] #outdoor {
+  display: none !important;
+}

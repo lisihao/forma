@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { Euler, Vector3 } from 'three'
 import { compileExpression } from '../engine/expression'
 import { assertPlainData } from '../modeling/plain-data'
 import { entityState } from '../world-query/schema'
@@ -28,7 +29,7 @@ const bounded = z.number().finite().min(-100000).max(100000)
 const expression = z.union([bounded, z.string().trim().min(1).max(256)])
 const vector = z.tuple([expression, expression, expression])
 const finish = z.enum(['oak', 'metal', 'stone', 'plaster', 'water', 'glass', 'matte', 'glow'])
-const shape = z.enum(['box', 'cylinder', 'ellipsoid', 'cone'])
+const shape = z.enum(['box', 'cylinder', 'ellipsoid', 'cone', 'prism', 'pyramid'])
 
 const parameter = z.strictObject({
   key: parameterKey,
@@ -44,10 +45,12 @@ const parameter = z.strictObject({
   initial: bounded,
 })
 const piece = z.strictObject({
+  component: key.optional(),
   shape: shape.optional(),
   size: vector,
   at: vector,
   rotate: vector.optional(),
+  pivot: vector.optional(),
   finish,
   tint: z
     .string()
@@ -75,13 +78,19 @@ const coreSchema = z.strictObject({
   progress: z.number().int().nonnegative().max(28).optional(),
   values: z.record(parameterKey, bounded).default({}),
   design: z.strictObject({
+    enterable: z.boolean().optional(),
     parameters: z.array(parameter).max(20),
+    components: z
+      .array(z.strictObject({ id: key, title: text, parameters: z.array(parameterKey).max(20) }))
+      .max(64)
+      .optional(),
     steps: z.array(step).min(1).max(28),
   }),
 })
 type Parsed = z.infer<typeof coreSchema>
 
 export type AssemblyPiece = {
+  component?: string
   shape: z.infer<typeof shape>
   size: [number, number, number]
   at: [number, number, number]
@@ -132,7 +141,42 @@ function makeCompilation(c: Parsed): Compilation {
     if (!Object.hasOwn(values, name)) throw Error('未知参数 ' + name)
   if (c.progress !== undefined && c.progress > c.design.steps.length) throw Error('进度超过步骤数')
 
+  const components = new Map((c.design.components ?? []).map((part) => [part.id, part]))
+  if (components.size !== (c.design.components ?? []).length) throw Error('重复部件 ID')
+  const bindings = new Map<string, string>()
+  for (const part of components.values()) {
+    if (new Set(part.parameters).size !== part.parameters.length) throw Error('重复部件参数 ' + part.id)
+    for (const name of part.parameters) {
+      if (!Object.hasOwn(values, name)) throw Error('未知部件参数 ' + name)
+      if (bindings.has(name)) throw Error('参数不能属于多个部件 ' + name)
+      bindings.set(name, part.id)
+    }
+  }
   const steps = new Map(c.design.steps.map((s) => [s.id, s]))
+  for (const id of components.keys()) if (steps.has(id)) throw Error('部件与步骤 ID 重复 ' + id)
+  const usedComponents = new Set<string>()
+  for (const s of c.design.steps)
+    for (const p of s.pieces) {
+      if (p.component && !components.has(p.component)) throw Error('未知部件 ' + p.component)
+      if (p.component) usedComponents.add(p.component)
+      const expressions = [
+        ...p.size,
+        ...p.at,
+        ...(p.rotate ?? []),
+        ...(p.pivot ?? []),
+        ...(p.offset ?? []),
+        p.repeat,
+        p.radius,
+      ]
+      for (const e of expressions)
+        if (typeof e === 'string') {
+          for (const name of programFor(e).names) {
+            const owner = bindings.get(name)
+            if (owner && owner !== p.component) throw Error('部件参数用于其他构件 ' + name)
+          }
+        }
+    }
+  for (const id of components.keys()) if (!usedComponents.has(id)) throw Error('部件没有构件 ' + id)
   if (steps.size !== c.design.steps.length) throw Error('重复步骤 ID')
   if (c.design.steps.reduce((n, s) => n + s.pieces.length, 0) > 512) throw Error('构件模板超过上限')
   for (const s of c.design.steps) {
@@ -177,6 +221,10 @@ function makeCompilation(c: Parsed): Compilation {
       if (size.some((v) => v <= 0)) throw Error('构件尺寸必须为正数')
       const at = vec(p.at),
         rotate = p.rotate ? vec(p.rotate) : ([0, 0, 0] as [number, number, number])
+      const pivot = p.pivot ? vec(p.pivot) : ([0, 0, 0] as [number, number, number])
+      const rotatedPivot = new Vector3(...pivot).applyEuler(
+        new Euler(...(rotate.map((v) => (v * Math.PI) / 180) as [number, number, number])),
+      )
       const offset = p.offset ? vec(p.offset) : ([0, 0, 0] as [number, number, number])
       const radius = p.radius === undefined ? 0 : number(p.radius)
       if (radius < 0) throw Error('圆角半径不能为负数')
@@ -191,7 +239,9 @@ function makeCompilation(c: Parsed): Compilation {
       }
       if (expanded > 1536) throw Error('展开构件超过上限')
       for (let i = 0; i < repeat; i++) {
-        const position = at.map((v, axis) => v + i * offset[axis]) as [number, number, number]
+        const position = at.map(
+          (v, axis) => v + i * offset[axis] + pivot[axis] - rotatedPivot.getComponent(axis),
+        ) as [number, number, number]
         if (position.some((v) => !Number.isFinite(v) || Math.abs(v) > 100000))
           throw Error('构件位置超出范围')
         const yaw = (c.angle * Math.PI) / 180
@@ -201,6 +251,7 @@ function makeCompilation(c: Parsed): Compilation {
         const extent = (c.scale * Math.hypot(...size)) / 2
         if ([x, y, z].some((v) => Math.abs(v) + extent > 10000)) throw Error('世界空间构件超出范围')
         pieces.push({
+          ...(p.component ? { component: p.component } : {}),
           shape: p.shape ?? 'box',
           size: [...size],
           at: position,

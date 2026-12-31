@@ -57,7 +57,8 @@ function describe(config: AssemblyConfig): WidgetDescription {
     .makeRotationY(config.angle * radians)
     .scale(new Vector3().setScalar(config.scale))
   const occupied = new Box3()
-  const parts = steps.slice(0, progress).map(({ id, title, pieces }, i) => {
+  const visible = steps.slice(0, progress)
+  const parts: NonNullable<WidgetDescription['parts']> = visible.map(({ id, title, pieces }, i) => {
     const box = partBox(pieces, model)
     occupied.union(box)
     return {
@@ -68,13 +69,30 @@ function describe(config: AssemblyConfig): WidgetDescription {
       state: { sequence: i + 1, pieces: pieces.length },
     }
   })
+  for (const part of config.design.components ?? []) {
+    const pieces = visible.flatMap((step) => step.pieces.filter((piece) => piece.component === part.id))
+    if (!pieces.length) continue
+    const box = partBox(pieces, model)
+    parts.push({
+      key: part.id,
+      title: part.title,
+      offset: box.getCenter(new Vector3()).toArray(),
+      bounds: box.getSize(new Vector3()).toArray(),
+      state: Object.fromEntries(part.parameters.map((key) => [key, values[key]])),
+      capabilities: part.parameters.length ? ['set_parameter'] : [],
+    })
+  }
   // The declaration remains addressable even before its first part exists.
   return {
     position: config.position,
     bounds: occupied.isEmpty() ? undefined : occupied.getSize(new Vector3()).toArray(),
     state: { ...values, progress, total: steps.length },
     parts,
-    capabilities: ['assemble', ...(config.design.parameters.length ? ['set_parameter'] : [])],
+    capabilities: [
+      'assemble',
+      ...(config.design.enterable ? ['enter'] : []),
+      ...(config.design.parameters.length ? ['set_parameter'] : []),
+    ],
   }
 }
 

@@ -50,9 +50,8 @@ export function capability(view: HabitatView, id: CapabilityId) {
 }
 
 export function compatibleTargets(view: HabitatView, def: CapabilityDefinition) {
-  return roomRegistry(view)
-    .snapshot()
-    .entities.filter((entity) => applicable(def, entity))
+  const snapshot = homeConfig(view.spec) ? roomRegistry(view).snapshot() : componentSnapshot(view.spec)
+  return snapshot.entities.filter((entity) => applicable(def, entity))
 }
 
 function install(
@@ -62,7 +61,7 @@ function install(
   pkg?: CapabilityPackage,
 ) {
   const view = current(session)
-  const archive: CapabilityArchive = homeConfig(view.spec)?.capabilities ?? {
+  const archive: CapabilityArchive = readArchive(view.spec) ?? {
     version: 1,
     items: [],
     targets: [],
@@ -70,9 +69,11 @@ function install(
   if (archive.items.some((row) => row.definition.id === def.id)) throw Error('此能力已经安装')
   if (archive.items.length >= maxCapabilities) throw Error('已达到 16 项能力上限')
   if (!plugins.compute.get(def.runtime)) throw Error('计算插件已停用')
-  const registry = roomRegistry(view)
-  if (registry.get(def.id)) throw Error('已有同名房间动作')
-  const entity = registry.snapshot().entities.find((e) => e.id === targetId)
+  const registry = homeConfig(view.spec) ? roomRegistry(view) : undefined
+  if (registry?.get(def.id)) throw Error('已有同名房间动作')
+  const entity = (registry?.snapshot() ?? componentSnapshot(view.spec)).entities.find(
+    (e) => e.id === targetId,
+  )
   if (!entity || !applicable(def, entity)) throw Error('找不到适用的原物件')
   const target = archive.targets.find((row) => row.id === targetId)
   if (target && !target.present) throw Error('绑定对象已移除')

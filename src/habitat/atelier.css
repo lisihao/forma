@@ -408,3 +408,20 @@ body:has(#room[data-atelier]) #jump {
     display: none;
   }
 }
+
+.interior-visit-message {
+  max-width: 18rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+#room[data-roaming][data-interior-visit] #atelier {
+  display: block;
+}
+#room[data-interior-visit]
+  #atelier
+  .atelier-bar
+  > :not(.interior-visit-button):not(.interior-visit-message):not(.interior-visit-extra),
+#room[data-interior-visit] #atelier-panel {
+  display: none;
+}

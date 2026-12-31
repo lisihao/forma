@@ -86,6 +86,7 @@ import { widgetSurface } from './widget-surface'
 import { pluginPanel } from './plugin-panel'
 import {
   packageHabitatWithResources,
+  packageCustomerViewerWithResources,
   estimateHabitatBytes,
   habitatRuntimeBytes,
   pilotResourceBytes,
@@ -113,8 +114,16 @@ import { PortalPair } from './portals'
 import { createLawDialog } from './law'
 import { installTour } from './guide'
 import type { StudioSession } from '../composer/studio'
+import { isCustomerViewer } from '../composer/customer-delivery'
 
 const embedded = document.getElementById('portable')
+const customerView = isCustomerViewer()
+if (customerView) {
+  document.body.classList.add('customer-view')
+  const notice = el('span', '客户查看版', 'customer-view-label')
+  notice.title = '可漫游和查看模型；此版本不支持编辑或导出。'
+  document.querySelector('header .tools')?.prepend(notice)
+}
 function embeddedTemplate() {
   // Capture the trusted player before it acquires any user text or transient controls.
   const root = document.documentElement.cloneNode(true) as HTMLElement
@@ -174,6 +183,7 @@ let worlds: WorldTab[] = examples.map((v, i) => {
   }
 })
 if (slot < 0) worlds.push({ ...initial, firstSkin: initial.skin, defaultSkin: initialMeta.skin })
+if (customerView) for (const candidate of worlds) candidate.session.lockForViewing()
 let domain = slot < 0 ? worlds.length - 1 : slot
 let future: PortalPair | undefined
 const world = () => worlds[domain]
@@ -243,6 +253,7 @@ const parts = partPanel(
 function widgetAction(id: string, action: string, pane?: number) {
   const session = pane === undefined ? current() : future?.fork.branches[pane]?.session
   if (!session || session.status !== 'idle') return false
+  if (customerView && action !== 'inspect' && !action.startsWith('part/')) return false
   try {
     const shown = pane === undefined ? view : future?.views[pane]
     if (pane === undefined && action === 'inspect') {
@@ -344,6 +355,23 @@ const renderDesign = designTools({
   frame(preset) {
     const narrow = canvas.clientWidth < 750
     const overview = preset === 'desk'
+    const assembly = view.spec.widgets?.find(w=>plugins.widgets.get(w.type)?.assembly)
+    if (assembly) {
+      // Fit the assembled object's published world-space bounds. Reserve the
+      // side of the canvas covered by the review sheet, including on phones.
+      const model=plugins.widgets.get(assembly.type)?.describe?.(widgetConfig(assembly,view.spec.widgets))
+      if(model?.bounds){
+        const [width,height,depth]=model.bounds
+        const yaw=preset==='right'?Math.PI/2:preset==='back'?Math.PI:overview?0.16:0
+        const pitch=preset==='top'?1.43:overview?0.20:0.055
+        const radius=Math.max(1, Math.hypot(width,depth)*0.64,height*1.1)
+        const reviewing=!!document.querySelector('#sheet[open] .design-study')
+        const shift=reviewing&&!narrow?radius*0.46:0
+        stage?.frameAt([desk.x+model.position[0]+Math.cos(yaw)*shift,desk.top+height*0.49,desk.z+model.position[1]-Math.sin(yaw)*shift],
+        yaw,pitch,Math.max(.67,Math.min(1.6,(reviewing?(narrow?1:1.33):1.09)/radius)))
+        return
+      }
+    }
     const yaw = preset === 'right' ? Math.PI / 2 : preset === 'back' ? Math.PI : overview ? 0.22 : 0
     stage?.frameAt(
       [desk.x - (overview && !narrow ? 0.09 : 0), desk.top + (overview ? 0.33 : 0.25), desk.z],
@@ -725,7 +753,7 @@ function renderView(adopted?: number) {
     table(view)
   }
   mechanics.render(view, space && !future && !parts.active())
-  renderDesign(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
+  if (!customerView) renderDesign(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
   atelier.render(
     view,
     space &&
@@ -887,14 +915,14 @@ function refresh(adopted?: number) {
   audioScene()
   renderFutures()
   renderView(adopted)
-  companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
-  home.render(
+  if (!customerView) companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
+  if (!customerView) home.render(
     view,
     mode === 'space' && !future && skin === 'co-built-home',
     mode === 'space' && !future && !parts.active(),
   )
-  capabilities.render(view)
-  inspector.render(view)
+  if (!customerView) capabilities.render(view)
+  if (!customerView) inspector.render(view)
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile())
     estimateExport()
@@ -913,9 +941,9 @@ function showMode(next: typeof mode) {
   companion.close()
   if (parts.active()) parts.exit()
   mode = next
-  companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
+  if (!customerView) companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
   renderView()
-  home.render(
+  if (!customerView) home.render(
     view,
     mode === 'space' && !future && skinInView() === 'co-built-home',
     mode === 'space' && !future && !parts.active(),
@@ -1132,6 +1160,13 @@ async function estimateExport() {
   }
 }
 function shareSettings() {
+  if (customerView) throw Error('客户查看版不能导出。')
+  const customer = button('下载客户查看版', async () => {
+    close()
+    await exportApp(true, true, false, false, true)
+  }, Download)
+  customer.id = 'share-customer'
+  const customerNote = el('p', '客户版可离线查看与进入室内，不含账目、待办与私人能力输入；请另行检查名称、文字和模型。浏览器查看版不提供防复制保护。', 'customer-share-note')
   const localModels = view.spec.widgets?.some((w) => w.type === SIMREADY_WIDGET)
   const source = !!sourceForView()
   if (isHome()) {
@@ -1153,6 +1188,8 @@ function shareSettings() {
       el('p', '保留房间、卡带、已挂上的物件和规则' + (source ? '，附可编辑的 World IR 蓝图。' : '。')),
       el('p', '使用内置赛璐璐形象。收藏记录、伴侣记忆、衣橱、个人绑定、外部伴侣和提案设置都留在本机。'),
       save,
+      customerNote,
+      customer,
     )
     return
   }
@@ -1243,6 +1280,8 @@ function shareSettings() {
     ...(publicImports ? [publicImports.row] : []),
     summary,
     save,
+    customerNote,
+    customer,
   )
 }
 async function exportApp(
@@ -1250,7 +1289,9 @@ async function exportApp(
   stripBusiness = false,
   includeSplat = false,
   publicImports = false,
+  customer = false,
 ) {
+  if (customerView) throw Error('客户查看版不能导出。')
   const s = current(),
     rev = s.revision,
     skin = skinInView(),
@@ -1261,6 +1302,7 @@ async function exportApp(
   target.setAttribute('aria-busy', 'true')
   try {
     const asset = isHome() ? undefined : activeFile()
+    if (customer && asset?.remote) throw Error('客户查看版需要内嵌伴侣，请先更换本地角色。')
     const template = await templateHtml(includeSplat)
     const runtime =
       publicImports && !asset?.remote
@@ -1270,7 +1312,11 @@ async function exportApp(
       asset?.id === 'vrm' && !asset.remote
         ? withStockVrm(runtime, await readWorldResource(asset.resource))
         : runtime
-    const html = asset?.remote
+    const html = customer
+      ? asset?.splat && !asset.remote
+        ? await packageCustomerViewerWithResources(snapshot, await (await import('./splat-package')).embedSplat(player, asset))
+        : await packageCustomerViewerWithResources(snapshot, player, asset && !asset.remote ? asset : undefined)
+      : asset?.remote
       ? await packageHabitatWithResources(
           snapshot,
           (await import('./remote-companion')).embedRemote(runtime, asset.remote),
@@ -1292,7 +1338,7 @@ async function exportApp(
     const a = el('a'),
       blob = new Blob([html], { type: 'text/html;charset=utf-8' })
     a.href = URL.createObjectURL(blob)
-    a.download = name + '.html'
+    a.download = name + (customer ? '-客户查看版' : '') + '.html'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1500)
     feedback(
@@ -1667,7 +1713,7 @@ async function start() {
       else report('3DGS 伴侣未载入，当前为自检体。' + message(error))
     }
   }
-  const reconnect = await openLibrary()
+  const reconnect = customerView ? undefined : await openLibrary()
   bind()
   refresh()
   stage = await mountHabitat(canvas, {
@@ -1707,7 +1753,7 @@ async function start() {
     orient: audio.orient,
     hover,
     drop,
-    canEdit: () => current().status === 'idle',
+    canEdit: () => !customerView && current().status === 'idle',
     gestureOwner() {
       const owner = current(),
         revision = owner.revision

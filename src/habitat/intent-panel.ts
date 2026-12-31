@@ -352,15 +352,23 @@ export function intentPanel(
     if (!owner) return
     if (components.enabled()) {
       const managing = state.phase === 'skills'
-      title.textContent = managing ? '技能与规则' : panel.getAttribute('aria-label')
+      const developing = capabilityDev.isOpen()
+      title.textContent = developing
+        ? '开发新能力'
+        : managing
+          ? '技能与规则'
+          : panel.getAttribute('aria-label')
       promptLabel.textContent = components.model()
         ? '想改哪些尺寸或搭建进度？'
         : '希望物件如何响应现场变化？'
-      manage.hidden = busy() || managing
-      back.hidden = library.panel.hidden = !managing
-      capabilityDev.root.hidden = mode.hidden = true
+      manage.hidden = busy() || managing || developing
+      back.hidden = !managing && !developing
+      library.panel.hidden = !managing || developing
+      capabilityDev.root.hidden = !developing
+      mode.hidden = true
       for (const area of [input, output, actions, meter, byId('intent-observations')])
-        area.hidden = managing
+        area.hidden = managing || developing
+      if (developing) return
       if (managing) {
         undo.disabled = !owner.canUndo
         redo.disabled = !owner.canRedo
@@ -375,7 +383,13 @@ export function intentPanel(
           components.authorized,
         )
       }
-      return components.draw()
+      components.draw()
+      const develop = button('开发新能力', () =>
+        capabilityDev.open(prompt.value, components.model()?.id, true),
+      )
+      develop.id = 'component-cap-dev-open'
+      output.append(develop)
+      return
     }
     promptLabel.textContent = '想让' + companion + '帮你做什么？'
     prompt.placeholder = originalPlaceholder

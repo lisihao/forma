@@ -41,6 +41,18 @@ export class StudioSession {
   private world: SpatialApplication
   private stage: Stage = { status: 'idle' }
   private epoch = 0
+  private viewingOnly = false
+  /** Irreversible within this session; browsing must not become authoring. */
+  lockForViewing() {
+    this.close()
+    this.viewingOnly = true
+  }
+  get readOnly() {
+    return this.viewingOnly
+  }
+  private requireEditing() {
+    if (this.viewingOnly) throw Error('客户查看版不支持编辑或导出作者版')
+  }
   private timeline: Timeline = newTimeline()
   private prior: History[] = []
   private next: History[] = []
@@ -70,10 +82,10 @@ export class StudioSession {
     return this.stage.status === 'preview' ? this.stage.app : this.world
   }
   get canUndo() {
-    return this.prior.length > 0
+    return !this.viewingOnly && this.prior.length > 0
   }
   get canRedo() {
-    return this.next.length > 0
+    return !this.viewingOnly && this.next.length > 0
   }
   get approval() {
     return this.stage.status === 'preview' ? this.stage.approval : undefined
@@ -88,6 +100,7 @@ export class StudioSession {
     if (this.status !== 'idle') throw Error('请先完成或取消预览')
     const session = new StudioSession(this.world.project)
     session.world = this.world.fork()
+    if (this.viewingOnly) session.lockForViewing()
     return session
   }
   previewValue(id: string, key: string, value: number): ApplicationView {
@@ -105,6 +118,7 @@ export class StudioSession {
     return true
   }
   begin(): Turn {
+    this.requireEditing()
     this.close()
     const abort = new AbortController()
     const turn = Object.freeze({ revision: this.epoch, signal: abort.signal })
@@ -144,6 +158,7 @@ export class StudioSession {
   }
   /** Amendments are separate proposals. Invalid edits cannot replace the current preview. */
   amend(prior: Approval, project: unknown, pending: readonly PendingConfirmation[] = []) {
+    this.requireEditing()
     if (
       this.stage.status !== 'preview' ||
       this.stage.approval !== prior ||
@@ -297,6 +312,7 @@ export class StudioSession {
     }
   }
   adopt(approval: Approval, confirmed = false, group?: string) {
+    this.requireEditing()
     if (
       this.stage.status !== 'preview' ||
       this.stage.approval !== approval ||
@@ -321,6 +337,7 @@ export class StudioSession {
     this.close()
   }
   apply(action: ProjectAction) {
+    this.requireEditing()
     if (this.status === 'preview') throw Error('先采用或取消当前预览')
     const prior = this.world.save(),
       v = this.world.revision
@@ -334,6 +351,7 @@ export class StudioSession {
   /** Timer events are deterministic archive data, not user undo entries.
    * Neither a pending request nor its preview may be superseded by a timer. */
   advance(elapsedSec: number) {
+    if (this.viewingOnly) return false
     if (this.stage.status !== 'idle' || !this.world.state.tools.some((t) => t.def.event === 'tick'))
       return false
     // Keep only the ticks needed by a reachable undo/redo snapshot. The limit
@@ -354,6 +372,7 @@ export class StudioSession {
     return true
   }
   private step(from: History[], to: History[]) {
+    this.requireEditing()
     const last = from.at(-1)
     if (!last) return false
     const next = SpatialApplication.open(last.archive)

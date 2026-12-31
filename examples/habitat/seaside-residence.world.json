@@ -31,11 +31,20 @@
         "scale": 0.087,
         "values": {},
         "design": {
+          "enterable": true,
           "parameters": [
             { "key": "width", "label": "宅邸宽度", "min": 12, "max": 16, "step": 0.5, "unit": "m", "initial": 14 },
             { "key": "height", "label": "首层层高", "min": 2.8, "max": 3.6, "step": 0.1, "unit": "m", "initial": 3.2 },
             { "key": "overhang", "label": "屋檐挑出", "min": 0.4, "max": 1.2, "step": 0.1, "unit": "m", "initial": 0.7 },
-            { "key": "fins", "label": "木格栅数量", "min": 6, "max": 14, "step": 1, "unit": "片", "initial": 9 }
+            { "key": "fins", "label": "木格栅数量", "min": 6, "max": 14, "step": 1, "unit": "片", "initial": 9 },
+            { "key": "window_width", "label": "书房窗宽", "min": 6, "max": 9, "step": 0.1, "unit": "m", "initial": 7.9 },
+            { "key": "door_angle", "label": "门开启角度", "min": 0, "max": 90, "step": 5, "unit": "°", "initial": 0 },
+            { "key": "sofa_width", "label": "沙发宽度", "min": 2, "max": 4, "step": 0.05, "unit": "m", "initial": 3.25 }
+          ],
+          "components": [
+            { "id": "window", "title": "书房窗", "parameters": ["window_width"] },
+            { "id": "door", "title": "入口门", "parameters": ["door_angle"] },
+            { "id": "sofa", "title": "沙发", "parameters": ["sofa_width"] }
           ],
           "steps": [
             {
@@ -78,7 +87,11 @@
             {
               "id": "ground_glass", "title": "落地玻璃与窗框", "after": ["ground_shell"],
               "pieces": [
-                { "size": ["width-4.30", "height-0.20", 0.035], "at": [-0.05, "0.58+height/2", 2.42], "finish": "glass" },
+                { "component": "door", "size": [1.0, 2.15, 0.08], "at": [2.9, 1.625, 2.42], "pivot": [-0.5, 0, 0], "rotate": [0, "door_angle", 0], "finish": "oak", "tint": "#a67854" },
+                { "component": "door", "shape": "ellipsoid", "size": [0.10, 0.10, 0.10], "at": [3.20, 1.55, 2.48], "pivot": [-0.80, 0, -0.06], "rotate": [0, "door_angle", 0], "finish": "metal", "tint": "#e3c17e" },
+                { "size": ["width/2+0.3", "height-0.20", 0.035], "at": ["2.25-width/4", "0.58+height/2", 2.42], "finish": "glass" },
+                { "size": ["width/2-5.60", "height-0.20", 0.035], "at": ["width/4+0.60", "0.58+height/2", 2.42], "finish": "glass" },
+                { "size": [1.0, "height-2.25", 0.035], "at": [2.9, "1.575+height/2", 2.42], "finish": "glass" },
                 { "size": ["width-4.22", 0.065, 0.12], "at": [-0.05, 0.61, 2.43], "finish": "metal", "tint": "#373d3a" },
                 { "size": ["width-4.22", 0.065, 0.12], "at": [-0.05, "0.49+height", 2.43], "finish": "metal", "tint": "#373d3a" },
                 { "size": [0.065, "height-0.10", 0.12], "at": ["-width/2+2.12", "0.55+height/2", 2.43], "finish": "metal", "tint": "#373d3a" },
@@ -92,10 +105,10 @@
             {
               "id": "interior", "title": "客厅与暖光", "after": ["ground_glass"],
               "pieces": [
-                { "size": [3.25, 0.16, 1.50], "at": [-2.40, 0.65, 0.05], "finish": "matte", "tint": "#dfd5c4", "radius": 0.06 },
-                { "size": [3.25, 0.62, 0.25], "at": [-2.40, 1.04, -0.55], "finish": "matte", "tint": "#dfd5c4", "radius": 0.06 },
-                { "size": [0.24, 0.40, 1.45], "at": [-3.90, 0.91, 0.02], "finish": "matte", "tint": "#dfd5c4", "radius": 0.045 },
-                { "size": [0.24, 0.40, 1.45], "at": [-0.90, 0.91, 0.02], "finish": "matte", "tint": "#dfd5c4", "radius": 0.045 },
+                { "component": "sofa", "size": ["sofa_width", 0.16, 1.50], "at": [-2.40, 0.65, 0.05], "finish": "matte", "tint": "#dfd5c4", "radius": 0.06 },
+                { "component": "sofa", "size": ["sofa_width", 0.62, 0.25], "at": [-2.40, 1.04, -0.55], "finish": "matte", "tint": "#dfd5c4", "radius": 0.06 },
+                { "component": "sofa", "size": [0.24, 0.40, 1.45], "at": ["-2.28-sofa_width/2", 0.91, 0.02], "finish": "matte", "tint": "#dfd5c4", "radius": 0.045 },
+                { "component": "sofa", "size": [0.24, 0.40, 1.45], "at": ["-2.52+sofa_width/2", 0.91, 0.02], "finish": "matte", "tint": "#dfd5c4", "radius": 0.045 },
                 { "size": [3.90, 0.025, 2.35], "at": [-2.35, 0.565, 0.42], "finish": "matte", "tint": "#b8aa93" },
                 { "shape": "cylinder", "size": [0.90, 0.10, 0.90], "at": [-2.20, 1.00, 1.20], "finish": "oak", "tint": "#a67854" },
                 { "shape": "cylinder", "size": [0.08, 0.39, 0.08], "at": [-2.20, 0.77, 1.20], "finish": "metal", "tint": "#514b43" },
@@ -148,10 +161,10 @@
             {
               "id": "upper_glass", "title": "书房玻璃与格栅", "after": ["upper_shell"],
               "pieces": [
-                { "size": ["width-6.10", 2.58, 0.035], "at": [0.90, "2.25+height", 1.07], "finish": "glass" },
-                { "size": ["width-6.04", 0.07, 0.12], "at": [0.90, "0.96+height", 1.08], "finish": "metal", "tint": "#373d3a" },
-                { "size": ["width-6.04", 0.07, 0.12], "at": [0.90, "3.54+height", 1.08], "finish": "metal", "tint": "#373d3a" },
-                { "size": [0.065, 2.58, 0.12], "at": ["-width/2+3.95", "2.25+height", 1.08], "finish": "metal", "tint": "#373d3a", "repeat": 4, "offset": ["(width-6.10)/3", 0, 0] },
+                { "component": "window", "size": ["window_width", 2.58, 0.035], "at": [0.90, "2.25+height", 1.07], "finish": "glass" },
+                { "component": "window", "size": ["window_width+0.06", 0.07, 0.12], "at": [0.90, "0.96+height", 1.08], "finish": "metal", "tint": "#373d3a" },
+                { "component": "window", "size": ["window_width+0.06", 0.07, 0.12], "at": [0.90, "3.54+height", 1.08], "finish": "metal", "tint": "#373d3a" },
+                { "component": "window", "size": [0.065, 2.58, 0.12], "at": ["0.90-window_width/2", "2.25+height", 1.08], "finish": "metal", "tint": "#373d3a", "repeat": 4, "offset": ["window_width/3", 0, 0] },
                 { "size": [0.055, 2.52, 0.18], "at": ["width/2-3.55", "2.25+height", 1.22], "finish": "oak", "tint": "#b1845e", "repeat": "fins", "offset": ["1.35/fins", 0, 0] },
                 { "size": ["width-3.50", 0.07, 0.07], "at": [0.35, "1.98+height", 1.75], "finish": "metal", "tint": "#373d3a" },
                 { "size": [0.045, 1.02, 0.045], "at": ["-width/2+2.10", "1.47+height", 1.75], "finish": "metal", "tint": "#373d3a", "repeat": 5, "offset": ["(width-4.2)/4", 0, 0] },

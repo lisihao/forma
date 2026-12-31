@@ -6,6 +6,8 @@ import { plugins } from '../plugins/catalog'
 import type { AssemblyEdit, AssemblyPlan } from '../plugins/types'
 import { AffordanceRegistry, componentSnapshot, executeAction } from '../world-query'
 import { parsePlan } from './schema'
+import { assemblySchema } from '../composer/assembly'
+import { componentId } from '../world-query/components'
 
 export type AssemblyTarget = AssemblyPlan & { id: string; title: string; type: string }
 export function assemblyTarget(spec: HabitatSpec, id: string): AssemblyTarget | undefined {
@@ -81,6 +83,61 @@ export function reviseAssembly(draft: HabitatSpec, id: string, change: AssemblyE
   w.config = z.json().parse(editor.edit(widgetConfig(w, draft.widgets), checked))
   widgetConfig(w, draft.widgets)
   return plan
+}
+
+/** Address an explicitly declared component through the same validated command path as root edits. */
+export function reviseAssemblyComponent(
+  draft: HabitatSpec,
+  ownerId: string,
+  partId: string,
+  values: Record<string, number>,
+) {
+  const w = draft.widgets?.find((row) => row.id === ownerId)
+  if (!w || w.type !== 'assembly' || w.shared) throw Error('当前物件不能修改部件。')
+  const config = assemblySchema.parse(widgetConfig(w, draft.widgets))
+  const part = config.design.components?.find((row) => row.id === partId)
+  if (
+    !part ||
+    !Object.keys(values).length ||
+    Object.keys(values).some((key) => !part.parameters.includes(key))
+  )
+    throw Error('部件没有公开该参数。')
+  const registry = new AffordanceRegistry(componentSnapshot(draft))
+  registry.register({
+    id: 'set_parameter',
+    title: '修改部件参数',
+    reach: false,
+    params: z.strictObject({ key: z.string(), value: z.number().finite() }),
+    effect: ({ target }, { key, value }) => {
+      if (!part.parameters.includes(key)) throw Error('部件没有公开该参数。')
+      return { changes: [{ id: target.id, state: { ...target.state, [key]: value } }] }
+    },
+  })
+  for (const [key, value] of Object.entries(values)) {
+    const result = executeAction(registry, {
+      target: componentId(ownerId, partId),
+      action: 'set_parameter',
+      params: { key, value },
+    })
+    if (result.status !== 'ok') throw Error(result.reason)
+  }
+  return reviseAssembly(draft, ownerId, { values })
+}
+
+export function editAssemblyComponent(
+  session: StudioSession,
+  ownerId: string,
+  partId: string,
+  values: Record<string, number>,
+  group?: string,
+) {
+  editHabitat(
+    session,
+    (draft) => {
+      reviseAssemblyComponent(draft, ownerId, partId, values)
+    },
+    group,
+  )
 }
 
 const units: Record<string, number> = { m: 1, 米: 1, cm: 0.01, 厘米: 0.01, mm: 0.001, 毫米: 0.001 }

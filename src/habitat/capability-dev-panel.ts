@@ -1,3 +1,5 @@
+import { homeConfig } from '../../plugins/world-co-built-home/config'
+import { componentSnapshot } from '../world-query'
 import { Check, Sparkles } from 'lucide'
 import { readHabitat } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
@@ -120,8 +122,20 @@ function defaultForm(targetId: string, prompt: string, isBook: boolean): DraftBr
     inputFormat: '有界整数数组（用逗号分隔）',
     trigger: isBook ? 'book-open' : 'manual',
     cases: [
-      { name: '正向样例', input: '', expectedStatus: 'ok', expectedCost: '', origin: 'author_supplied' },
-      { name: '拒绝反例', input: '', expectedStatus: 'infeasible', expectedCost: '', origin: 'author_supplied' },
+      {
+        name: '正向样例',
+        input: '',
+        expectedStatus: 'ok',
+        expectedCost: '',
+        origin: 'author_supplied',
+      },
+      {
+        name: '拒绝反例',
+        input: '',
+        expectedStatus: 'infeasible',
+        expectedCost: '',
+        origin: 'author_supplied',
+      },
     ],
     hiddenCases: [],
   }
@@ -191,7 +205,8 @@ export function capabilityDevPanel(
   async function refreshStatus() {
     if (ctx.portable) {
       serverStatus = undefined
-      statusError = '当前为离线成品，新建程序需要本机开发服务（npm run dev）。已安装能力仍可离线 0 请求运行。'
+      statusError =
+        '当前为离线成品，新建程序需要本机开发服务（npm run dev）。已安装能力仍可离线 0 请求运行。'
       render()
       return
     }
@@ -202,7 +217,8 @@ export function capabilityDevPanel(
         serverStatus.providers.length &&
         !serverStatus.providers.some((p) => p.id === selectedProvider)
       ) {
-        selectedProvider = serverStatus.providers.find((p) => p.id === 'apple')?.id ?? serverStatus.providers[0].id
+        selectedProvider =
+          serverStatus.providers.find((p) => p.id === 'apple')?.id ?? serverStatus.providers[0].id
         selectedModel = ''
       }
     } catch (error) {
@@ -210,6 +226,16 @@ export function capabilityDevPanel(
       statusError = '未连接到本机开发服务：' + message(error)
     }
     render()
+  }
+
+  function devSnapshot(session: StudioSession) {
+    const view = readHabitat(session.current)
+    if (homeConfig(view.spec)) return roomRegistry(view).snapshot()
+    const snapshot = componentSnapshot(view.spec)
+    return {
+      ...snapshot,
+      entities: snapshot.entities.filter((e) => !e.relations.some((r) => r.kind === 'partOf')),
+    }
   }
 
   function latestProjection(session: StudioSession, targetId: string, prompt: string) {
@@ -234,7 +260,7 @@ export function capabilityDevPanel(
       state.phase === 'cancelled' ||
       (fresh && (state.phase === 'failed' || state.phase === 'stale'))
     ) {
-      const world = roomRegistry(readHabitat(owner.current)).snapshot()
+      const world = devSnapshot(owner)
       const chosen =
         targetId && world.entities.some((e) => e.id === targetId)
           ? targetId
@@ -276,7 +302,7 @@ export function capabilityDevPanel(
       state = { phase: 'editing', error: '请先写下希望实现的功能需求。' }
       return notify()
     }
-    const world = roomRegistry(readHabitat(owner.current)).snapshot()
+    const world = devSnapshot(owner)
     const target = world.entities.find((e) => e.id === form.targetId)
     if (!target) {
       state = { phase: 'editing', error: '找不到目标物件。' }
@@ -368,7 +394,8 @@ export function capabilityDevPanel(
     const parseRows = (rows: CaseRow[], label: string): TestCase[] => {
       const out: TestCase[] = []
       for (const row of rows) {
-        const name = row.name.trim() || (row.expectedStatus === 'ok' ? `${label}正向例` : `${label}反例`)
+        const name =
+          row.name.trim() || (row.expectedStatus === 'ok' ? `${label}正向例` : `${label}反例`)
         const vec = parseVector(row.input)
         if (vec === null) throw Error(`${label}「${name}」只能包含用逗号分隔的 32 位整数。`)
         if (row.expectedStatus === 'ok') {
@@ -376,7 +403,13 @@ export function capabilityDevPanel(
           if (!row.expectedCost.trim() || !Number.isInteger(expected))
             throw Error(`${label}正向样例「${name}」需要填写预期整数结果。`)
           if (!vec.length) throw Error(`${label}正向样例「${name}」输入不能为空。`)
-          out.push({ name, input: vec, expectedStatus: 'ok', expectedCost: expected, origin: row.origin })
+          out.push({
+            name,
+            input: vec,
+            expectedStatus: 'ok',
+            expectedCost: expected,
+            origin: row.origin,
+          })
         } else {
           out.push({ name, input: vec, expectedStatus: row.expectedStatus, origin: row.origin })
         }
@@ -387,20 +420,17 @@ export function capabilityDevPanel(
     const parsedCases = parseRows(form.cases, '公开样例')
     const parsedHidden = parseRows(form.hiddenCases, '隐藏复验样例')
     const okCases = parsedCases.filter((c) => c.expectedStatus === 'ok')
-    const failCases = parsedCases.filter((c) => c.expectedStatus !== 'ok' && c.input && c.input.length > 0)
+    const failCases = parsedCases.filter(
+      (c) => c.expectedStatus !== 'ok' && c.input && c.input.length > 0,
+    )
     if (!okCases.length) throw Error('至少需要 1 个正向（ok）样例。')
     if (!failCases.length) throw Error('至少需要 1 个带输入向量的拒绝/反例样例。')
     const seenInputs = new Map<string, TestCase>()
     for (const c of parsedCases) {
       const key = JSON.stringify(c.input)
       const prev = seenInputs.get(key)
-      if (
-        prev &&
-        (prev.expectedStatus !== c.expectedStatus || prev.expectedCost !== c.expectedCost)
-      ) {
-        throw Error(
-          `样例「${prev.name}」与「${c.name}」输入完全相同但预期冲突，请先核正后再授权。`,
-        )
+      if (prev && (prev.expectedStatus !== c.expectedStatus || prev.expectedCost !== c.expectedCost)) {
+        throw Error(`样例「${prev.name}」与「${c.name}」输入完全相同但预期冲突，请先核正后再授权。`)
       }
       seenInputs.set(key, c)
     }
@@ -422,7 +452,7 @@ export function capabilityDevPanel(
       seenHidden.set(key, h)
     }
 
-    const world = roomRegistry(readHabitat(ctx.current().current)).snapshot()
+    const world = devSnapshot(ctx.current())
     const target = world.entities.find((e) => e.id === form.targetId)
     if (!target) throw Error('找不到目标物件。')
     const idBase = slugify(form.titleEn || form.titleZh, `custom-${Date.now().toString(36)}`)
@@ -452,7 +482,10 @@ export function capabilityDevPanel(
         io: {
           inputFormat: inputFormat.slice(0, 160),
           outputFormat: 'i32[result,...]',
-          metricLabel: { zh: metricZh.slice(0, 24), en: (form.metricEn.trim() || 'Value').slice(0, 32) },
+          metricLabel: {
+            zh: metricZh.slice(0, 24),
+            en: (form.metricEn.trim() || 'Value').slice(0, 32),
+          },
           outputRule: { kind: 'cost-scalars', minLength: 1, maxLength: 16 },
         },
         triggers: form.trigger === 'book-open' ? ['book-open', 'manual'] : ['manual'],
@@ -580,9 +613,7 @@ export function capabilityDevPanel(
         return notify()
       }
       state = { phase: 'preview', candidate: finalCandidate, adoption: latestAdoption }
-      const entity = roomRegistry(readHabitat(session.current))
-        .snapshot()
-        .entities.find((e) => e.id === finalCandidate.target.id)
+      const entity = devSnapshot(session).entities.find((e) => e.id === finalCandidate.target.id)
       const stage = ctx.stage()
       if (stage && entity) frameEntity(stage, entity)
       notify()
@@ -662,7 +693,12 @@ export function capabilityDevPanel(
       p.usage.inputTokens === null
         ? '用量未报告'
         : `输入 ${p.usage.inputTokens} / 输出 ${p.usage.outputTokens} token`
-    const costText = p.estimatedCostUsd === 0 ? '$0（本机）' : p.estimatedCostUsd === null ? '按服务方计费 / 未知' : `$${p.estimatedCostUsd}`
+    const costText =
+      p.estimatedCostUsd === 0
+        ? '$0（本机）'
+        : p.estimatedCostUsd === null
+          ? '按服务方计费 / 未知'
+          : `$${p.estimatedCostUsd}`
     box.append(
       el(
         'span',
@@ -677,9 +713,7 @@ export function capabilityDevPanel(
     if (p.accounting?.draft && (p.accounting.draft.calls > 0 || p.accounting.draft.reverted)) {
       const d = p.accounting.draft
       const dUsage =
-        d.inputTokens === null
-          ? '用量未报告'
-          : `输入 ${d.inputTokens} / 输出 ${d.outputTokens} token`
+        d.inputTokens === null ? '用量未报告' : `输入 ${d.inputTokens} / 输出 ${d.outputTokens} token`
       box.append(
         el(
           'span',
@@ -730,7 +764,7 @@ export function capabilityDevPanel(
       }
       if (draftNotice) root.append(el('p', draftNotice, 'cap-dev-note'))
 
-      const world = roomRegistry(readHabitat(owner.current)).snapshot()
+      const world = devSnapshot(owner)
       const targetWrap = el('label', '绑定原物件', 'cap-dev-field')
       const targetSel = el('select')
       targetSel.id = 'cap-dev-target'
@@ -787,7 +821,8 @@ export function capabilityDevPanel(
       modelIn.id = 'cap-dev-model'
       modelIn.value = selectedModel
       modelIn.placeholder = activeProvider?.model || 'default'
-      modelIn.disabled = busy || ctx.portable || serverStatus?.mode !== 'real_model' || selectedProvider === 'apple'
+      modelIn.disabled =
+        busy || ctx.portable || serverStatus?.mode !== 'real_model' || selectedProvider === 'apple'
       modelIn.oninput = () => (selectedModel = modelIn.value)
       modelWrap.append(modelIn)
 
@@ -806,10 +841,14 @@ export function capabilityDevPanel(
         ),
       )
       if (form.cases.some((c) => c.origin === 'model_drafted')) {
-        disclosure.append(el('span', '提示：存在尚未手动核正的模型起草样例，请确认语义与预期结果无误。'))
+        disclosure.append(
+          el('span', '提示：存在尚未手动核正的模型起草样例，请确认语义与预期结果无误。'),
+        )
       }
       if (!form.hiddenCases.length) {
-        disclosure.append(el('span', '建议至少添加 1–2 个「独立隐藏复验样例」，防止模型硬编码公开样例。'))
+        disclosure.append(
+          el('span', '建议至少添加 1–2 个「独立隐藏复验样例」，防止模型硬编码公开样例。'),
+        )
       }
 
       const appleProvider = serverStatus?.providers.find((p) => p.id === 'apple')
@@ -837,7 +876,13 @@ export function capabilityDevPanel(
         draftRow.append(revertBtn)
       }
 
-      const field = (labelText: string, id: string, value: string, onChange: (v: string) => void, placeholder = '') => {
+      const field = (
+        labelText: string,
+        id: string,
+        value: string,
+        onChange: (v: string) => void,
+        placeholder = '',
+      ) => {
         const wrap = el('label', labelText, 'cap-dev-field')
         const input = el('input')
         input.id = id
@@ -859,12 +904,7 @@ export function capabilityDevPanel(
       trigSel.onchange = () => (form.trigger = trigSel.value as 'book-open' | 'manual')
       trigWrap.append(trigSel)
 
-      const renderCaseRow = (
-        row: CaseRow,
-        idx: number,
-        rows: CaseRow[],
-        kind: 'public' | 'hidden',
-      ) => {
+      const renderCaseRow = (row: CaseRow, idx: number, rows: CaseRow[], kind: 'public' | 'hidden') => {
         const card = el('div', undefined, 'cap-dev-case')
         card.dataset.caseIndex = String(idx)
         card.dataset.caseKind = kind
@@ -960,7 +1000,11 @@ export function capabilityDevPanel(
       hiddenBox.id = 'cap-dev-hidden-cases'
       hiddenBox.append(
         el('strong', '独立隐藏复验样例（编写模型不可见，防硬编码）'),
-        el('p', '仅在本机验算阶段与浏览器隔离 Worker 复验阶段使用；不写入模型提示词或公开回执明细。', 'cap-dev-note'),
+        el(
+          'p',
+          '仅在本机验算阶段与浏览器隔离 Worker 复验阶段使用；不写入模型提示词或公开回执明细。',
+          'cap-dev-note',
+        ),
       )
       form.hiddenCases.forEach((row, idx) =>
         hiddenBox.append(renderCaseRow(row, idx, form.hiddenCases, 'hidden')),
@@ -1000,16 +1044,12 @@ export function capabilityDevPanel(
           : Boolean(serverStatus?.available)
       start.disabled = busy || ctx.portable || !providerReady
 
-      const targetLabel =
-        world.entities.find((e) => e.id === form.targetId)?.labels.zh ?? form.targetId
+      const targetLabel = world.entities.find((e) => e.id === form.targetId)?.labels.zh ?? form.targetId
       const plainSummary = el('div', undefined, 'cap-dev-plain-summary')
       plainSummary.id = 'cap-dev-plain-summary'
       plainSummary.append(
         el('strong', `简报摘要：为「${targetLabel}」新增本地能力`),
-        el(
-          'span',
-          `目标：${(form.titleZh.trim() || form.prompt.trim() || '待填写需求').slice(0, 60)}`,
-        ),
+        el('span', `目标：${(form.titleZh.trim() || form.prompt.trim() || '待填写需求').slice(0, 60)}`),
         el('span', '运行边界：仅处理有界整数数组，64 KiB 隔离 Wasm，仅输出摘要，不读取私人存档。'),
         el(
           'span',
@@ -1030,9 +1070,26 @@ export function capabilityDevPanel(
       const advBody = el('div', undefined, 'cap-dev-advanced-body')
       advBody.append(
         modelWrap,
-        field('触发动词（逗号分隔）', 'cap-dev-verbs', form.verbs, (v) => (form.verbs = v), '安排训练, 训练'),
-        field('输出指标名称', 'cap-dev-metric', form.metricZh, (v) => (form.metricZh = v), '例如：可安排项数'),
-        field('输入数组格式说明', 'cap-dev-input-format', form.inputFormat, (v) => (form.inputFormat = v)),
+        field(
+          '触发动词（逗号分隔）',
+          'cap-dev-verbs',
+          form.verbs,
+          (v) => (form.verbs = v),
+          '安排训练, 训练',
+        ),
+        field(
+          '输出指标名称',
+          'cap-dev-metric',
+          form.metricZh,
+          (v) => (form.metricZh = v),
+          '例如：可安排项数',
+        ),
+        field(
+          '输入数组格式说明',
+          'cap-dev-input-format',
+          form.inputFormat,
+          (v) => (form.inputFormat = v),
+        ),
         trigWrap,
         casesBox,
         hiddenBox,
@@ -1069,7 +1126,10 @@ export function capabilityDevPanel(
       const ver = candidate.package.verification
       root.append(
         el('strong', `已通过独立复验：${def.title.zh}（${candidate.target.id}）`),
-        el('p', `${def.summary} · Wasm ${ver.measuredLimits.wasmBytes} B · SHA-256 ${def.digest.slice(0, 12)}…`),
+        el(
+          'p',
+          `${def.summary} · Wasm ${ver.measuredLimits.wasmBytes} B · SHA-256 ${def.digest.slice(0, 12)}…`,
+        ),
         ...(ver.independentHoldout
           ? [
               el(
@@ -1096,7 +1156,18 @@ export function capabilityDevPanel(
       adopt.id = 'cap-dev-adopt'
       const discard = button('放弃候选', discardCandidate)
       discard.id = 'cap-dev-discard'
-      btns.append(discard, adopt)
+      const exportPackage = button('导出已复验能力包', () => {
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(candidate.package, null, 2)], { type: 'application/json' }),
+        )
+        const link = document.createElement('a')
+        link.href = url
+        link.download = candidate.package.definition.id + '.json'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 0)
+      })
+      exportPackage.id = 'cap-dev-export'
+      btns.append(discard, exportPackage, adopt)
       root.append(btns)
     } else if (state.phase === 'stale') {
       root.append(
@@ -1175,12 +1246,7 @@ export function capabilityDevPanel(
             : state.phase === 'running' || state.phase === 'verifying' || state.phase === 'failed'
               ? (state.job?.provenance.accounting ?? null)
               : null,
-        gap:
-          state.phase === 'failed'
-            ? state.gap
-            : state.phase === 'stale'
-              ? state.reason
-              : null,
+        gap: state.phase === 'failed' ? state.gap : state.phase === 'stale' ? state.reason : null,
       }
     },
     dispose() {

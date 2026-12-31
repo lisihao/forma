@@ -249,3 +249,107 @@ body:has(#sheet[open] .design-review) #room #scene {
     margin: 0;
   }
 }
+
+/* Hallmark · component: architectural review · genre: modern-minimal · theme: Forma workbench */
+.study-review,
+.study-scale {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.study-original {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.study-original img {
+  width: 100%;
+  max-height: 116px;
+  object-fit: contain;
+  border-radius: var(--round);
+}
+.study-grid,
+.study-angles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.study-angles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.study-grid label,
+.study-review label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+}
+.study-grid input {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--rule);
+  padding: 5px 7px;
+  border-radius: var(--round);
+  color: var(--ink);
+  background: var(--flag);
+}
+.study-review summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 14px;
+  padding-block: 8px;
+}
+.study-review p,
+.study-review output,
+.study-scale p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.study-review output:empty {
+  display: none;
+}
+.study-review fieldset {
+  padding-block: 4px;
+}
+.study-angles button {
+  padding-inline: 4px;
+}
+.study-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--flag);
+  padding-block: 6px;
+}
+@media (max-width: 700px) {
+  #sheet:has(.design-study) {
+    margin: auto 0 0;
+    max-height: 55dvh;
+    width: 100%;
+    padding: 12px 16px;
+  }
+  .study-footer button {
+    padding-inline: 5px;
+  }
+}
+
+@media (max-width: 850px) {
+  body:has(#sheet[open] .design-study) #scene {
+    height: min(42dvh, 100%);
+  }
+  #room[data-interior-visit] #atelier .atelier-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #room[data-interior-visit] #atelier .interior-visit-message {
+    order: 1;
+    max-width: 100%;
+    width: 100%;
+    text-align: center;
+  }
+}

@@ -2,7 +2,7 @@ import type { ActorAppearance } from '../composer/appearance'
 import type { ActorSource } from './splat-package'
 import * as THREE from 'three'
 import { glowColors } from '../composer/behavior'
-import { desk, widgetOnly, type HabitatView, type WorldSkinId } from '../composer/habitat'
+import { desk, widgetOnly, widgetConfig, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { plugins } from '../plugins/catalog'
 import type { Mount } from '../plugins/registry'
 import type {
@@ -30,7 +30,9 @@ import { RoomState, ease, type Drag } from './room-state'
 import { pairedViews, paneAt, type Viewport } from '../spatial/viewports'
 import { portalFrame } from './portal-frame'
 import { installGestures } from './touch'
-import { createNavigation, type NavigationMode } from './navigation'
+import { createNavigation, type NavigationMode, type InteriorPose } from './navigation'
+import { interiorVisit } from './interior-visit'
+import { assemblySchema, type AssemblyConfig } from '../composer/assembly'
 import type { PhysicsCommand, PhysicsObservation, PhysicsState } from '../physics/types'
 import type { Snapshot } from '../ecs/transfer'
 
@@ -739,6 +741,12 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       pose()
     }
   }
+  let visitSignature: string | undefined
+  function resetNavigation() {
+    navigation.reset()
+    document.querySelector('#room')?.removeAttribute('data-interior-visit')
+    visitSignature = undefined
+  }
   function show(
     next: HabitatView,
     nextSkin: WorldSkinId,
@@ -746,6 +754,14 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     adopted?: number,
     local?: ActorSource,
   ) {
+    if (visitSignature && !next.spec.widgets?.some((w) => {
+      const parsed = assemblySchema.safeParse(widgetConfig(w, next.spec.widgets))
+      return parsed.success && JSON.stringify(parsed.data) === visitSignature
+    })) {
+      navigation.exitVisit()
+      document.querySelector('#room')?.removeAttribute('data-interior-visit')
+      visitSignature = undefined
+    }
     const file = local?.file
     const style = plugins.worlds.get(nextSkin) ?? plugins.worlds.list()[0]
     const lens =
@@ -754,7 +770,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const switched = skin !== style.id || !world?.active
     if (split && (split.motion.kind === 'closing' || switched)) finishSplit()
     if (pair && (navigation.mode() !== 'orbit' || navigation.moving())) {
-      navigation.reset()
+      resetNavigation()
       pose()
     }
     if (switched) {
@@ -978,7 +994,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   let hoverPane: number | undefined
   function pick(x: number, y: number, press = false) {
-    if (!single || portrait.active() || navigation.mode() === 'bird') return
+    if (!single || portrait.active() || navigation.mode() === 'bird' || navigation.visiting()) return
     const index = indexAt(x, y)
     if (index < 0) return
     // Adoption is already atomic. Until the visual collapse finishes, the
@@ -1018,7 +1034,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     stage.request()
   }
   function orbit(y: number, pitch: number, magnification: number) {
-    navigation.reset()
+    resetNavigation()
     shot = undefined
     yaw = y
     elevation = clamp(pitch, 0.06, 1.21)
@@ -1028,7 +1044,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     stage.request()
   }
   function travel(to: Angle, ms: number) {
-    navigation.reset()
+    resetNavigation()
     if (reduced || !ms) return orbit(...to)
     shot = { kind: 'camera', from: angle(), to, start: performance.now(), ms }
     stage.request()
@@ -1214,6 +1230,23 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
   }
   return {
     show,
+    enterInterior(config: AssemblyConfig, saved?: InteriorPose) {
+      if (split || portrait.active()) return false
+      const space = interiorVisit(config)
+      if (!space) return false
+      shot = undefined
+      if (!navigation.enterVisit(space, saved)) return false
+      document.querySelector('#room')?.setAttribute('data-interior-visit', '')
+      visitSignature = JSON.stringify(config)
+      return true
+    },
+    exitInterior() {
+      navigation.exitVisit()
+      document.querySelector('#room')?.removeAttribute('data-interior-visit')
+      visitSignature = undefined
+    },
+    visitingInterior: navigation.visiting,
+    interiorPose: navigation.visitPose,
     previewAppearance(draft: ActorAppearance | undefined) {
       return (
         actor?.call('previewAppearance', (a) => {
@@ -1230,7 +1263,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     portrait(framing?: Framing, angle?: number) {
       if (framing && split) return
       shot = undefined
-      navigation.reset()
+      resetNavigation()
       portrait.frame(framing, angle, performance.now(), portraitReference(), reduced)
       const next = framing ? portrait.scene : scene
       if (actorRoot && actorRoot.parent !== next) next.add(actorRoot)
@@ -1253,7 +1286,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     },
     suspendWidgets() {
       performanceState.clear()
-      navigation.reset()
+      resetNavigation()
       pose()
       widgets.forEach((layer) => layer.clear())
     },
@@ -1279,6 +1312,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     renderMode: stage.renderMode,
     setMode(value: NavigationMode) {
       if (split) return
+      navigation.exitVisit()
+      document.querySelector('#room')?.removeAttribute('data-interior-visit')
+      visitSignature = undefined
       shot = undefined
       navigation.setMode(value)
     },

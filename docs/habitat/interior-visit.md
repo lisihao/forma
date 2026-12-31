@@ -1,0 +1,13 @@
+# Visiting an assembly interior
+
+The workbench offers “进入室内” for an assembly. It compiles the current visible steps with the same expressions and root transform as the assembly widget; no second model or renderer is created. “退出室内” restores the previous camera pose and navigation mode. Drag to look and use WASD or the arrow keys to move. Changing an assembly while visiting ends the visit; entering again derives the space from the revised geometry.
+
+Entry places the camera just inside the detected opening; it does not animate a continuous approach from the desk. The visitor looks for a horizontal box floor, a standing position with 1.8 m clearance and walls in three directions, and a clear corridor from the floor across the assembly’s outer bounds. Eye height is 1.65 m and the collision margin is 0.2 m, both in assembly metres before the desktop scale is applied. A model without a qualifying space or opening is refused. Collision uses oriented bounding boxes for all primitives, so curved and rounded objects are conservatively approximated. This is a sampled single-floor walking model, not a general building navigation or physics solver; narrow passages, stairs and openings between floors may be refused. A closed door blocks a corridor only where its actual geometry intersects it; another open corridor can still permit entry.
+
+The `ObjectAppController` owns entry and release of user control. Its adapter exits the camera view on pause or close and re-enters on resume; it does not alter the assembly. Camera movement is painted through the existing demand-driven stage and its input listeners are disposed with the stage.
+
+## Pause and save
+
+“暂停参观” records the current position, direction and zoom, then releases camera control and returns to the previous view. “恢复参观” explicitly reclaims control at that recorded view. On the author view, “保存视角” explicitly stores one versioned record per world and object in this browser's local storage. After exiting or reloading, “打开已保存视角” opens the record in the paused state, and a separate “恢复参观” is required to enter. A customer view neither reads nor writes these local records; its save remains in memory for the current page session only and is discarded when that session ends. Records are not embedded in shared material.
+
+Before reopening or resuming, the adapter compares the saved object and complete configuration with the current editable assembly. It rejects malformed records, a different world or object, and changed models. Saved coordinates are also checked against the current walkable geometry before the camera is moved.
