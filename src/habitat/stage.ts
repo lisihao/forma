@@ -387,10 +387,12 @@ export async function mountHabitat(
     return pending
   }
   const readyWorlds = new WeakMap<WorldExtension, DeskAssets | RoomAssets>()
-  function ensureWorld(style: WorldExtension, renderer: THREE.WebGLRenderer) {
+  const prepareLegacyActor = () => Promise.all([loader.character('/guide/lin.fgm'), prepareFigures()])
+  function ensureWorld(style: WorldExtension, renderer: THREE.WebGLRenderer, withRig = false) {
     const plan = worldFurnishingPlan(style)
     return Promise.all([
       plan.kind === 'desk' ? (previewPromise ??= deskPreview()) : roomAssets(),
+      ...(withRig ? [prepareLegacyActor()] : []),
       ...plan.lights.map((id) => lightAssets(renderer, id)),
       ...(style.furnishing?.environment ? [prepareReflection(style.furnishing.environment)] : []),
     ]).then(([assets]) => {
@@ -943,7 +945,12 @@ export async function mountHabitat(
       const existing = pendingWorld
       pendingWorld = { style, args: [next, nextSkin, pair, adopted, local] }
       if (existing?.style !== style) {
-        void ensureWorld(style, renderer).then(
+        // When switching into a cold world, fetch the selected legacy rig
+        // alongside its surfaces. Commit the new room and its shadow casters
+        // together. Initial table renders and streamed actors stay independent.
+        const provider = plugins.actors.get(next.spec.character.actor ?? 'lin')
+        const withRig = !!provider && provider.legacyAssets !== false && !(local?.remote && !file)
+        void ensureWorld(style, renderer, withRig).then(
           () => {
             if (disposed || pendingWorld?.style !== style || plugins.worlds.get(style.id) !== style)
               return
@@ -1148,7 +1155,7 @@ export async function mountHabitat(
         if (definition.legacyAssets === false) bind(undefined as unknown as ActorContext['assets'])
         else {
           actorLoading = true
-          void Promise.all([loader.character('/guide/lin.fgm'), prepareFigures()]).then(
+          void prepareLegacyActor().then(
             ([assets]) => bind(assets),
             (error: unknown) => {
               if (disposed || actorEpoch !== epoch) return
