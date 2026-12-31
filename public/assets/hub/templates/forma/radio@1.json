@@ -1,0 +1,1056 @@
+{
+  "template": {
+    "uri": "asset://forma/radio@1",
+    "source": "ai_generated",
+    "attribution": "Forma · Codex CLI",
+    "license": "LicenseRef-MITNC-1.0",
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 187466,
+      "usage": {
+        "input": 24306,
+        "output": 3618,
+        "cached": 0
+      }
+    },
+    "title": "潮声 FM",
+    "category": "桌面收音机",
+    "style": "1970 年代日式高保真音响",
+    "tags": [
+      "胡桃木",
+      "香槟金",
+      "模拟调谐",
+      "复古工业设计",
+      "桌面音响"
+    ],
+    "slots": [
+      {
+        "key": "depth",
+        "kind": "number",
+        "parameter": "depth"
+      },
+      {
+        "key": "volume",
+        "kind": "number",
+        "parameter": "volume"
+      },
+      {
+        "key": "dial",
+        "kind": "number",
+        "parameter": "dial"
+      },
+      {
+        "key": "feet",
+        "kind": "number",
+        "parameter": "feet"
+      },
+      {
+        "key": "speaker",
+        "kind": "number",
+        "parameter": "speaker"
+      }
+    ],
+    "format": "forma.design-template/1",
+    "assembly": {
+      "scale": 1.90625,
+      "angle": 0,
+      "design": {
+        "enterable": false,
+        "parameters": [
+          {
+            "key": "depth",
+            "label": "机箱深度",
+            "min": 0.22,
+            "max": 0.28,
+            "step": 0.005,
+            "unit": "米",
+            "initial": 0.24
+          },
+          {
+            "key": "volume",
+            "label": "音量旋钮角度",
+            "min": -135,
+            "max": 135,
+            "step": 5,
+            "unit": "度",
+            "initial": -35
+          },
+          {
+            "key": "dial",
+            "label": "调谐指针位置",
+            "min": -0.11,
+            "max": 0.11,
+            "step": 0.005,
+            "unit": "米",
+            "initial": 0.035
+          },
+          {
+            "key": "feet",
+            "label": "脚座高度",
+            "min": 0.018,
+            "max": 0.035,
+            "step": 0.001,
+            "unit": "米",
+            "initial": 0.025
+          },
+          {
+            "key": "speaker",
+            "label": "低音扬声器直径",
+            "min": 0.214,
+            "max": 0.248,
+            "step": 0.002,
+            "unit": "米",
+            "initial": 0.236
+          }
+        ],
+        "components": [
+          {
+            "id": "supports",
+            "title": "黑檀色脚座",
+            "parameters": []
+          },
+          {
+            "id": "cabinet",
+            "title": "圆角胡桃木机箱",
+            "parameters": []
+          },
+          {
+            "id": "fascia",
+            "title": "香槟金拉丝面板",
+            "parameters": []
+          },
+          {
+            "id": "woofer",
+            "title": "黄铜圈低音扬声器",
+            "parameters": [
+              "speaker"
+            ]
+          },
+          {
+            "id": "tuner",
+            "title": "琥珀色调谐窗",
+            "parameters": [
+              "dial"
+            ]
+          },
+          {
+            "id": "controls",
+            "title": "同轴金属旋钮",
+            "parameters": [
+              "volume"
+            ]
+          },
+          {
+            "id": "keys",
+            "title": "象牙白机械琴键",
+            "parameters": []
+          },
+          {
+            "id": "vents",
+            "title": "散热槽与侧壁嵌条",
+            "parameters": []
+          }
+        ],
+        "steps": [
+          {
+            "id": "mount_feet",
+            "title": "安装四枚减震脚座",
+            "pieces": [
+              {
+                "component": "supports",
+                "shape": "cylinder",
+                "size": [
+                  0.027,
+                  "feet",
+                  0.027
+                ],
+                "at": [
+                  -0.265,
+                  "feet/2",
+                  "-depth/2+0.025"
+                ],
+                "finish": "matte",
+                "tint": "#282522",
+                "repeat": 2,
+                "offset": [
+                  0.53,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "supports",
+                "shape": "cylinder",
+                "size": [
+                  0.027,
+                  "feet",
+                  0.027
+                ],
+                "at": [
+                  -0.265,
+                  "feet/2",
+                  "depth/2-0.055"
+                ],
+                "finish": "matte",
+                "tint": "#282522",
+                "repeat": 2,
+                "offset": [
+                  0.53,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "supports",
+                "shape": "cylinder",
+                "size": [
+                  0.032,
+                  0.004,
+                  0.032
+                ],
+                "at": [
+                  -0.265,
+                  "feet-0.002",
+                  "depth/2-0.055"
+                ],
+                "finish": "metal",
+                "tint": "#786348",
+                "repeat": 2,
+                "offset": [
+                  0.53,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "supports",
+                "shape": "cylinder",
+                "size": [
+                  0.032,
+                  0.004,
+                  0.032
+                ],
+                "at": [
+                  -0.265,
+                  "feet-0.002",
+                  "-depth/2+0.025"
+                ],
+                "finish": "metal",
+                "tint": "#786348",
+                "repeat": 2,
+                "offset": [
+                  0.53,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "id": "form_case",
+            "title": "成型圆角木质箱体",
+            "pieces": [
+              {
+                "component": "cabinet",
+                "shape": "box",
+                "size": [
+                  0.64,
+                  0.3,
+                  "depth"
+                ],
+                "at": [
+                  0,
+                  "feet+0.15",
+                  -0.015
+                ],
+                "finish": "oak",
+                "tint": "#70432D",
+                "radius": 0.021
+              },
+              {
+                "component": "cabinet",
+                "shape": "box",
+                "size": [
+                  0.614,
+                  0.274,
+                  0.006
+                ],
+                "at": [
+                  0,
+                  "feet+0.15",
+                  "depth/2-0.014"
+                ],
+                "finish": "matte",
+                "tint": "#382821",
+                "radius": 0.013
+              },
+              {
+                "component": "cabinet",
+                "shape": "box",
+                "size": [
+                  0.606,
+                  0.266,
+                  0.005
+                ],
+                "at": [
+                  0,
+                  "feet+0.15",
+                  "depth/2-0.0105"
+                ],
+                "finish": "metal",
+                "tint": "#9B7950",
+                "radius": 0.011
+              }
+            ]
+          },
+          {
+            "id": "fit_fascia",
+            "title": "嵌装拉丝香槟金前面板",
+            "pieces": [
+              {
+                "component": "fascia",
+                "shape": "box",
+                "size": [
+                  0.599,
+                  0.259,
+                  0.005
+                ],
+                "at": [
+                  0,
+                  "feet+0.15",
+                  "depth/2-0.0075"
+                ],
+                "finish": "metal",
+                "tint": "#D2BD96",
+                "radius": 0.009
+              },
+              {
+                "component": "fascia",
+                "shape": "box",
+                "size": [
+                  0.0015,
+                  0.216,
+                  0.001
+                ],
+                "at": [
+                  -0.012,
+                  "feet+0.15",
+                  "depth/2-0.0045"
+                ],
+                "finish": "metal",
+                "tint": "#A38B67"
+              },
+              {
+                "component": "fascia",
+                "shape": "box",
+                "size": [
+                  0.258,
+                  0.001,
+                  0.001
+                ],
+                "at": [
+                  0.145,
+                  "feet+0.087",
+                  "depth/2-0.0045"
+                ],
+                "finish": "metal",
+                "tint": "#AC956F"
+              }
+            ]
+          },
+          {
+            "id": "build_woofer",
+            "title": "叠装黄铜饰圈、悬边与防尘帽",
+            "pieces": [
+              {
+                "component": "woofer",
+                "shape": "cylinder",
+                "size": [
+                  "speaker",
+                  0.009,
+                  "speaker"
+                ],
+                "at": [
+                  -0.155,
+                  "feet+0.15",
+                  "depth/2-0.001"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#332F29"
+              },
+              {
+                "component": "woofer",
+                "shape": "cylinder",
+                "size": [
+                  "speaker-0.005",
+                  0.004,
+                  "speaker-0.005"
+                ],
+                "at": [
+                  -0.155,
+                  "feet+0.15",
+                  "depth/2+0.005"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#C5A268"
+              },
+              {
+                "component": "woofer",
+                "shape": "cylinder",
+                "size": [
+                  "speaker-0.009",
+                  0.004,
+                  "speaker-0.009"
+                ],
+                "at": [
+                  -0.155,
+                  "feet+0.15",
+                  "depth/2+0.007"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "matte",
+                "tint": "#191A19"
+              },
+              {
+                "component": "woofer",
+                "shape": "cylinder",
+                "size": [
+                  "speaker-0.023",
+                  0.003,
+                  "speaker-0.023"
+                ],
+                "at": [
+                  -0.155,
+                  "feet+0.15",
+                  "depth/2+0.009"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#AD8D57"
+              },
+              {
+                "component": "woofer",
+                "shape": "cylinder",
+                "size": [
+                  "speaker-0.026",
+                  0.004,
+                  "speaker-0.026"
+                ],
+                "at": [
+                  -0.155,
+                  "feet+0.15",
+                  "depth/2+0.01"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "matte",
+                "tint": "#252624"
+              },
+              {
+                "component": "woofer",
+                "shape": "cylinder",
+                "size": [
+                  "speaker*0.78",
+                  0.003,
+                  "speaker*0.78"
+                ],
+                "at": [
+                  -0.155,
+                  "feet+0.15",
+                  "depth/2+0.012"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "matte",
+                "tint": "#121413"
+              },
+              {
+                "component": "woofer",
+                "shape": "cylinder",
+                "size": [
+                  "speaker*0.735",
+                  0.003,
+                  "speaker*0.735"
+                ],
+                "at": [
+                  -0.155,
+                  "feet+0.15",
+                  "depth/2+0.0135"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "matte",
+                "tint": "#30302C"
+              },
+              {
+                "component": "woofer",
+                "shape": "ellipsoid",
+                "size": [
+                  "speaker*0.325",
+                  "speaker*0.325",
+                  0.03
+                ],
+                "at": [
+                  -0.155,
+                  "feet+0.15",
+                  "depth/2+0.015"
+                ],
+                "finish": "matte",
+                "tint": "#181A19"
+              }
+            ]
+          },
+          {
+            "id": "assemble_dial",
+            "title": "装入背光刻度盘与烟色玻璃",
+            "pieces": [
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.271,
+                  0.068,
+                  0.009
+                ],
+                "at": [
+                  0.144,
+                  "feet+0.219",
+                  "depth/2-0.001"
+                ],
+                "finish": "metal",
+                "tint": "#796443",
+                "radius": 0.005
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.265,
+                  0.062,
+                  0.004
+                ],
+                "at": [
+                  0.144,
+                  "feet+0.219",
+                  "depth/2+0.004"
+                ],
+                "finish": "matte",
+                "tint": "#25231F",
+                "radius": 0.003
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.253,
+                  0.003,
+                  0.001
+                ],
+                "at": [
+                  0.144,
+                  "feet+0.207",
+                  "depth/2+0.0065"
+                ],
+                "finish": "glow",
+                "tint": "#F2A044",
+                "light": {
+                  "intensity": 0.12,
+                  "range": 0.095
+                }
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.0008,
+                  0.009,
+                  0.001
+                ],
+                "at": [
+                  0.024,
+                  "feet+0.215",
+                  "depth/2+0.0065"
+                ],
+                "finish": "glow",
+                "tint": "#EDB467",
+                "repeat": 61,
+                "offset": [
+                  0.004,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.0011,
+                  0.009,
+                  0.001
+                ],
+                "at": [
+                  0.024,
+                  "feet+0.224",
+                  "depth/2+0.0065"
+                ],
+                "finish": "glow",
+                "tint": "#FFD28B",
+                "repeat": 13,
+                "offset": [
+                  0.02,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.242,
+                  0.001,
+                  0.001
+                ],
+                "at": [
+                  0.144,
+                  "feet+0.235",
+                  "depth/2+0.0065"
+                ],
+                "finish": "metal",
+                "tint": "#A0875B"
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.002,
+                  0.043,
+                  0.0015
+                ],
+                "at": [
+                  "0.144+dial",
+                  "feet+0.219",
+                  "depth/2+0.00775"
+                ],
+                "finish": "glow",
+                "tint": "#F04423"
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.259,
+                  0.056,
+                  0.002
+                ],
+                "at": [
+                  0.144,
+                  "feet+0.219",
+                  "depth/2+0.0095"
+                ],
+                "finish": "glass",
+                "tint": "#735337",
+                "radius": 0.002
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.265,
+                  0.003,
+                  0.005
+                ],
+                "at": [
+                  0.144,
+                  "feet+0.2485",
+                  "depth/2+0.008"
+                ],
+                "finish": "metal",
+                "tint": "#BBA078",
+                "repeat": 2,
+                "offset": [
+                  0,
+                  -0.059,
+                  0
+                ]
+              },
+              {
+                "component": "tuner",
+                "shape": "box",
+                "size": [
+                  0.003,
+                  0.056,
+                  0.005
+                ],
+                "at": [
+                  0.013,
+                  "feet+0.219",
+                  "depth/2+0.008"
+                ],
+                "finish": "metal",
+                "tint": "#BBA078",
+                "repeat": 2,
+                "offset": [
+                  0.262,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "id": "turn_knobs",
+            "title": "安装双旋钮及音量刻线",
+            "pieces": [
+              {
+                "component": "controls",
+                "shape": "cylinder",
+                "size": [
+                  0.08,
+                  0.006,
+                  0.08
+                ],
+                "at": [
+                  0.08,
+                  "feet+0.134",
+                  "depth/2-0.002"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#665740",
+                "repeat": 2,
+                "offset": [
+                  0.128,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "controls",
+                "shape": "cylinder",
+                "size": [
+                  0.074,
+                  0.008,
+                  0.074
+                ],
+                "at": [
+                  0.08,
+                  "feet+0.134",
+                  "depth/2+0.004"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "matte",
+                "tint": "#292824",
+                "repeat": 2,
+                "offset": [
+                  0.128,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "controls",
+                "shape": "cylinder",
+                "size": [
+                  0.066,
+                  0.018,
+                  0.066
+                ],
+                "at": [
+                  0.08,
+                  "feet+0.134",
+                  "depth/2+0.016"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#A18C6C",
+                "repeat": 2,
+                "offset": [
+                  0.128,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "controls",
+                "shape": "cylinder",
+                "size": [
+                  0.063,
+                  0.004,
+                  0.063
+                ],
+                "at": [
+                  0.08,
+                  "feet+0.134",
+                  "depth/2+0.026"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#E2D1AE",
+                "repeat": 2,
+                "offset": [
+                  0.128,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "controls",
+                "shape": "box",
+                "size": [
+                  0.0016,
+                  0.057,
+                  0.0006
+                ],
+                "at": [
+                  0.08,
+                  "feet+0.134",
+                  "depth/2+0.0283"
+                ],
+                "rotate": [
+                  0,
+                  0,
+                  "volume"
+                ],
+                "finish": "matte",
+                "tint": "#493D2D"
+              },
+              {
+                "component": "controls",
+                "shape": "box",
+                "size": [
+                  0.0016,
+                  0.057,
+                  0.0006
+                ],
+                "at": [
+                  0.208,
+                  "feet+0.134",
+                  "depth/2+0.0283"
+                ],
+                "rotate": [
+                  0,
+                  0,
+                  -55
+                ],
+                "finish": "matte",
+                "tint": "#493D2D"
+              },
+              {
+                "component": "controls",
+                "shape": "cylinder",
+                "size": [
+                  0.046,
+                  0.0014,
+                  0.046
+                ],
+                "at": [
+                  0.08,
+                  "feet+0.134",
+                  "depth/2+0.029"
+                ],
+                "rotate": [
+                  90,
+                  0,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#D7C39F",
+                "repeat": 2,
+                "offset": [
+                  0.128,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "id": "seat_keys",
+            "title": "嵌入四枚奶白色琴键",
+            "pieces": [
+              {
+                "component": "keys",
+                "shape": "box",
+                "size": [
+                  0.212,
+                  0.036,
+                  0.008
+                ],
+                "at": [
+                  0.144,
+                  "feet+0.056",
+                  "depth/2-0.001"
+                ],
+                "finish": "metal",
+                "tint": "#806C4F",
+                "radius": 0.004
+              },
+              {
+                "component": "keys",
+                "shape": "box",
+                "size": [
+                  0.206,
+                  0.03,
+                  0.005
+                ],
+                "at": [
+                  0.144,
+                  "feet+0.056",
+                  "depth/2+0.004"
+                ],
+                "finish": "matte",
+                "tint": "#302B23",
+                "radius": 0.002
+              },
+              {
+                "component": "keys",
+                "shape": "box",
+                "size": [
+                  0.047,
+                  0.023,
+                  0.019
+                ],
+                "at": [
+                  0.069,
+                  "feet+0.056",
+                  "depth/2+0.014"
+                ],
+                "finish": "matte",
+                "tint": "#EFE3C8",
+                "radius": 0.003
+              },
+              {
+                "component": "keys",
+                "shape": "box",
+                "size": [
+                  0.047,
+                  0.023,
+                  0.019
+                ],
+                "at": [
+                  0.119,
+                  "feet+0.056",
+                  "depth/2+0.014"
+                ],
+                "finish": "matte",
+                "tint": "#EFE3C8",
+                "repeat": 3,
+                "offset": [
+                  0.05,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "id": "finish_details",
+            "title": "收整顶部散热格栅与侧面嵌条",
+            "pieces": [
+              {
+                "component": "vents",
+                "shape": "box",
+                "size": [
+                  0.004,
+                  0.0012,
+                  "depth*0.46"
+                ],
+                "at": [
+                  -0.213,
+                  "feet+0.3001",
+                  "-depth*0.08-0.015"
+                ],
+                "finish": "matte",
+                "tint": "#30221B",
+                "repeat": 49,
+                "offset": [
+                  0.0089,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "vents",
+                "shape": "box",
+                "size": [
+                  0.0012,
+                  0.006,
+                  "depth-0.056"
+                ],
+                "at": [
+                  0.3197,
+                  "feet+0.15",
+                  -0.015
+                ],
+                "finish": "oak",
+                "tint": "#43291D"
+              },
+              {
+                "component": "vents",
+                "shape": "box",
+                "size": [
+                  0.0014,
+                  0.0018,
+                  "depth-0.058"
+                ],
+                "at": [
+                  0.3201,
+                  "feet+0.15",
+                  -0.015
+                ],
+                "finish": "metal",
+                "tint": "#B7955F"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "sha256": "ed90b1cd2b9b0a3292739d9e875af5621962d2753f9637c949e40caba7abe658"
+}

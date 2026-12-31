@@ -120,3 +120,30 @@
     padding-inline: 6px;
   }
 }
+
+.template-workbench .template-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.template-workbench .template-chips button {
+  font-size: 13px;
+  padding: 5px 9px;
+  min-height: 38px;
+}
+.template-workbench pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  max-height: 180px;
+  overflow: auto;
+}
+.template-workbench .template-tabs button {
+  padding: 0 3px;
+}
+.template-workbench #template-status {
+  overflow-wrap: anywhere;
+}
+.template-workbench .template-tabs button:only-child {
+  text-align: left;
+}

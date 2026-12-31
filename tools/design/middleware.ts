@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { createGmailSource, type GmailRunner } from './gmail'
 import { analyzePhoto, availability } from './inference'
 import { analyzeBrief, reviseBrief } from './brief'
+import { generateStrongTemplate, proposeRevision } from './strong-template'
 import { generateTemplateDesign } from './template-planner'
 import { captureTemplate, packTemplate } from '../../src/world-ir/design-template'
 
@@ -25,6 +26,12 @@ const command = z.discriminatedUnion('op', [
     style: z.string().trim().min(1).max(40),
     attribution: z.string().trim().min(1).max(160),
   }),
+  z.strictObject({
+    op: z.literal('create-template'),
+    input: z.unknown(),
+    attribution: z.string().trim().min(1).max(160),
+  }),
+  z.strictObject({ op: z.literal('change-template'), input: z.unknown() }),
   z.strictObject({ op: z.literal('revise-brief'), input: z.unknown() }),
 ])
 type Lease = { source: ReturnType<typeof createGmailSource>; expires: number; abort: AbortController }
@@ -98,10 +105,19 @@ export function designMiddleware(options: Dependencies = {}) {
         return reply({ ok: true })
       }
       if (body.op === 'revise-brief') return reply(reviseBrief(body.input))
-      if (body.op === 'design' || body.op === 'brief' || body.op === 'template') {
+      if (
+        body.op === 'design' ||
+        body.op === 'brief' ||
+        body.op === 'template' ||
+        body.op === 'create-template' ||
+        body.op === 'change-template'
+      ) {
         if (active >= 2) return reply({ error: '设计模型正忙，请稍后再试。' }, 429)
         active++
         try {
+          if (body.op === 'create-template')
+            return reply(await generateStrongTemplate(body.input, body.attribution, signal))
+          if (body.op === 'change-template') return reply(await proposeRevision(body.input, signal))
           if (body.op === 'template') {
             const { config, title, category, tags, evidence } = await generateTemplateDesign(
               body.input,

@@ -127,7 +127,7 @@ export type CliInvocationResult = {
   usage?: { input: number; output: number }
 }
 
-export async function invokeCodexCli(options: {
+type CodexRequest = {
   command: string
   model?: string
   secrets: string[]
@@ -135,7 +135,15 @@ export async function invokeCodexCli(options: {
   instruction: string
   signal: AbortSignal
   timeoutMs: number
-}): Promise<CliInvocationResult> {
+}
+export async function invokeCodexCli(options: CodexRequest): Promise<CliInvocationResult> {
+  const result = await invokeCodexJson(options, programOutputSchema)
+  return { source: extractProgramSource(result.data), model: result.model, usage: result.usage }
+}
+
+// Only the host supplies the output schema. Launch outside every project
+// with a restricted environment; never forward API credentials to the CLI.
+export async function invokeCodexJson(options: CodexRequest, schema: object) {
   const explicitModel =
     options.model && !['default', 'auto', 'configured'].includes(options.model.toLowerCase())
       ? options.model.trim()
@@ -145,7 +153,7 @@ export async function invokeCodexCli(options: {
   const combined = AbortSignal.any([options.signal, AbortSignal.timeout(options.timeoutMs)])
   try {
     combined.throwIfAborted()
-    await writeFile(schemaFile, JSON.stringify(programOutputSchema), { mode: 0o600 })
+    await writeFile(schemaFile, JSON.stringify(schema), { mode: 0o600 })
     const args = [
       'exec',
       '--json',
@@ -175,7 +183,19 @@ export async function invokeCodexCli(options: {
       const child = spawn(options.command, args, {
         cwd,
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: { ...process.env },
+        env: Object.fromEntries(
+          [
+            'HOME',
+            'PATH',
+            'LANG',
+            'TMPDIR',
+            'LC_ALL',
+            'USER',
+            'SHELL',
+            'CODEX_HOME',
+            'SYSTEMROOT',
+          ].flatMap((key) => (process.env[key] ? [[key, process.env[key]!]] : [])),
+        ),
         signal: combined,
         killSignal: 'SIGKILL',
       })
@@ -233,6 +253,7 @@ export async function invokeCodexCli(options: {
     let lastAgentText: string | undefined
     let directObject: Record<string, unknown> | undefined
     let servedModel: string | undefined
+    let cached = 0
     let inputTokens = 0
     let outputTokens = 0
     let sawUsage = false
@@ -268,6 +289,11 @@ export async function invokeCodexCli(options: {
           Number.isSafeInteger(out) &&
           out >= 0
         ) {
+          if (
+            Number.isSafeInteger(event.usage.cached_input_tokens) &&
+            Number(event.usage.cached_input_tokens) >= 0
+          )
+            cached += Number(event.usage.cached_input_tokens)
           inputTokens += inp
           outputTokens += out
           sawUsage = true
@@ -308,7 +334,8 @@ export async function invokeCodexCli(options: {
     }
     if (containsSecret(parsed, options.secrets)) throw Error('模型响应包含密钥，已拒绝')
     return {
-      source: extractProgramSource(parsed),
+      data: parsed,
+      cached,
       model: servedModel || explicitModel || 'codex-cli-default',
       ...(sawUsage ? { usage: { input: inputTokens, output: outputTokens } } : {}),
     }

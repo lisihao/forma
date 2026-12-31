@@ -1,0 +1,1126 @@
+{
+  "template": {
+    "uri": "asset://forma/cove@1",
+    "source": "ai_generated",
+    "attribution": "Forma · Codex CLI",
+    "license": "LicenseRef-MITNC-1.0",
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 189978,
+      "usage": {
+        "input": 24448,
+        "output": 3684,
+        "cached": 0
+      }
+    },
+    "title": "潮汐悬庭",
+    "category": "住宅建筑",
+    "style": "当代海岸极简主义",
+    "tags": [
+      "海岸别墅",
+      "悬挑建筑",
+      "错层露台",
+      "木格栅",
+      "镜面水池",
+      "可进入"
+    ],
+    "slots": [
+      {
+        "key": "deck",
+        "kind": "number",
+        "parameter": "deck"
+      },
+      {
+        "key": "fins",
+        "kind": "number",
+        "parameter": "fins"
+      },
+      {
+        "key": "eaves",
+        "kind": "number",
+        "parameter": "eaves"
+      },
+      {
+        "key": "bays",
+        "kind": "number",
+        "parameter": "bays"
+      },
+      {
+        "key": "sofa",
+        "kind": "number",
+        "parameter": "sofa"
+      },
+      {
+        "key": "table",
+        "kind": "number",
+        "parameter": "table"
+      }
+    ],
+    "format": "forma.design-template/1",
+    "assembly": {
+      "scale": 0.0813333333,
+      "angle": 0,
+      "design": {
+        "enterable": true,
+        "parameters": [
+          {
+            "key": "deck",
+            "label": "临海露台伸出",
+            "min": 1.2,
+            "max": 2.4,
+            "step": 0.1,
+            "unit": "米",
+            "initial": 1.8
+          },
+          {
+            "key": "fins",
+            "label": "深木格栅转角",
+            "min": 15,
+            "max": 55,
+            "step": 5,
+            "unit": "度",
+            "initial": 35
+          },
+          {
+            "key": "eaves",
+            "label": "屋顶前挑檐",
+            "min": 0.5,
+            "max": 1.1,
+            "step": 0.1,
+            "unit": "米",
+            "initial": 0.8
+          },
+          {
+            "key": "bays",
+            "label": "上层玻璃窗扇数",
+            "min": 5,
+            "max": 9,
+            "step": 1,
+            "unit": "扇",
+            "initial": 7
+          },
+          {
+            "key": "sofa",
+            "label": "沙发组合长度",
+            "min": 2.8,
+            "max": 3.8,
+            "step": 0.1,
+            "unit": "米",
+            "initial": 3.4
+          },
+          {
+            "key": "table",
+            "label": "圆几直径",
+            "min": 0.7,
+            "max": 1.1,
+            "step": 0.1,
+            "unit": "米",
+            "initial": 0.9
+          }
+        ],
+        "components": [
+          {
+            "id": "shell",
+            "title": "暖白混凝土主体",
+            "parameters": []
+          },
+          {
+            "id": "watercourt",
+            "title": "浅水庭与悬浮踏步",
+            "parameters": []
+          },
+          {
+            "id": "facade",
+            "title": "首层通透幕墙",
+            "parameters": []
+          },
+          {
+            "id": "terrace",
+            "title": "临海悬挑露台",
+            "parameters": [
+              "deck"
+            ]
+          },
+          {
+            "id": "upper",
+            "title": "上层分格长窗",
+            "parameters": [
+              "bays"
+            ]
+          },
+          {
+            "id": "screen",
+            "title": "深木遮阳格栅",
+            "parameters": [
+              "fins"
+            ]
+          },
+          {
+            "id": "roof",
+            "title": "薄檐与木天花",
+            "parameters": [
+              "eaves"
+            ]
+          },
+          {
+            "id": "lounge",
+            "title": "浅沙色起居组合",
+            "parameters": [
+              "sofa",
+              "table"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "id": "foundation",
+            "title": "铺设首层基座与镜面水庭",
+            "pieces": [
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  12,
+                  0.2,
+                  7
+                ],
+                "at": [
+                  -1.5,
+                  0.1,
+                  -1.5
+                ],
+                "finish": "stone",
+                "tint": "#DED8CA"
+              },
+              {
+                "component": "watercourt",
+                "shape": "box",
+                "size": [
+                  5.8,
+                  0.09,
+                  3
+                ],
+                "at": [
+                  -4.6,
+                  0.045,
+                  3.5
+                ],
+                "finish": "stone",
+                "tint": "#B9C5B9"
+              },
+              {
+                "component": "watercourt",
+                "shape": "box",
+                "size": [
+                  5.62,
+                  0.045,
+                  2.82
+                ],
+                "at": [
+                  -4.6,
+                  0.1125,
+                  3.5
+                ],
+                "finish": "water",
+                "tint": "#83C8BF"
+              },
+              {
+                "component": "watercourt",
+                "shape": "box",
+                "size": [
+                  1.12,
+                  0.09,
+                  0.43
+                ],
+                "at": [
+                  -2.55,
+                  0.135,
+                  2.34
+                ],
+                "finish": "stone",
+                "tint": "#F0EBDD",
+                "repeat": 5,
+                "offset": [
+                  0,
+                  0,
+                  0.57
+                ]
+              },
+              {
+                "component": "watercourt",
+                "shape": "box",
+                "size": [
+                  2.8,
+                  0.1,
+                  1.1
+                ],
+                "at": [
+                  0,
+                  0.05,
+                  2.55
+                ],
+                "finish": "stone",
+                "tint": "#D4CDBD"
+              }
+            ]
+          },
+          {
+            "id": "structure",
+            "title": "立起石墙、背墙与檐下细柱",
+            "pieces": [
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  12,
+                  3.15,
+                  0.22
+                ],
+                "at": [
+                  -1.5,
+                  1.775,
+                  -4.89
+                ],
+                "finish": "plaster",
+                "tint": "#E6E0D4"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.22,
+                  3.15,
+                  6.78
+                ],
+                "at": [
+                  -7.39,
+                  1.775,
+                  -1.39
+                ],
+                "finish": "plaster",
+                "tint": "#EAE5D9"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.3,
+                  3.15,
+                  3.38
+                ],
+                "at": [
+                  4.35,
+                  1.775,
+                  -3.09
+                ],
+                "finish": "stone",
+                "tint": "#B5A895"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.18,
+                  3.15,
+                  0.2
+                ],
+                "at": [
+                  4.41,
+                  1.775,
+                  1.9
+                ],
+                "finish": "stone",
+                "tint": "#B5A895"
+              },
+              {
+                "component": "shell",
+                "shape": "cylinder",
+                "size": [
+                  0.12,
+                  3.15,
+                  0.12
+                ],
+                "at": [
+                  -3.95,
+                  1.775,
+                  1.84
+                ],
+                "finish": "metal",
+                "tint": "#514D44",
+                "repeat": 2,
+                "offset": [
+                  7.65,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  12,
+                  0.2,
+                  7
+                ],
+                "at": [
+                  -1.5,
+                  3.45,
+                  -1.5
+                ],
+                "finish": "plaster",
+                "tint": "#F1EDE3"
+              }
+            ]
+          },
+          {
+            "id": "groundglass",
+            "title": "安装落地玻璃并留出中央入口",
+            "pieces": [
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  6.08,
+                  3.03,
+                  0.035
+                ],
+                "at": [
+                  -4.24,
+                  1.775,
+                  1.68
+                ],
+                "finish": "glass",
+                "tint": "#BCD5D3"
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  3.12,
+                  3.03,
+                  0.035
+                ],
+                "at": [
+                  2.76,
+                  1.775,
+                  1.68
+                ],
+                "finish": "glass",
+                "tint": "#BCD5D3"
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  0.045,
+                  3.15,
+                  0.085
+                ],
+                "at": [
+                  -7.28,
+                  1.775,
+                  1.68
+                ],
+                "finish": "metal",
+                "tint": "#343B39",
+                "repeat": 5,
+                "offset": [
+                  1.52,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  0.045,
+                  3.15,
+                  0.085
+                ],
+                "at": [
+                  1.2,
+                  1.775,
+                  1.68
+                ],
+                "finish": "metal",
+                "tint": "#343B39",
+                "repeat": 3,
+                "offset": [
+                  1.56,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  11.6,
+                  0.06,
+                  0.09
+                ],
+                "at": [
+                  -1.48,
+                  3.32,
+                  1.68
+                ],
+                "finish": "metal",
+                "tint": "#343B39"
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  6.08,
+                  0.06,
+                  0.09
+                ],
+                "at": [
+                  -4.24,
+                  0.23,
+                  1.68
+                ],
+                "finish": "metal",
+                "tint": "#343B39"
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  3.12,
+                  0.06,
+                  0.09
+                ],
+                "at": [
+                  2.76,
+                  0.23,
+                  1.68
+                ],
+                "finish": "metal",
+                "tint": "#343B39"
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  0.035,
+                  3.03,
+                  3.2
+                ],
+                "at": [
+                  4.37,
+                  1.775,
+                  0.2
+                ],
+                "finish": "glass",
+                "tint": "#B3CFCC"
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  0.085,
+                  3.15,
+                  0.045
+                ],
+                "at": [
+                  4.37,
+                  1.775,
+                  -1.4
+                ],
+                "finish": "metal",
+                "tint": "#343B39",
+                "repeat": 4,
+                "offset": [
+                  0,
+                  0,
+                  1.06667
+                ]
+              },
+              {
+                "component": "facade",
+                "shape": "box",
+                "size": [
+                  0.09,
+                  0.06,
+                  3.2
+                ],
+                "at": [
+                  4.37,
+                  0.23,
+                  0.2
+                ],
+                "finish": "metal",
+                "tint": "#343B39",
+                "repeat": 2,
+                "offset": [
+                  0,
+                  3.09,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "id": "seadeck",
+            "title": "向海延伸露台与纤细栏杆",
+            "pieces": [
+              {
+                "component": "terrace",
+                "shape": "box",
+                "size": [
+                  3,
+                  0.16,
+                  "4+deck"
+                ],
+                "at": [
+                  6,
+                  0.12,
+                  "deck/2"
+                ],
+                "finish": "stone",
+                "tint": "#E2DCCC"
+              },
+              {
+                "component": "terrace",
+                "shape": "box",
+                "size": [
+                  0.035,
+                  1.02,
+                  0.035
+                ],
+                "at": [
+                  7.43,
+                  0.71,
+                  -1.94
+                ],
+                "finish": "metal",
+                "tint": "#565A54",
+                "repeat": 6,
+                "offset": [
+                  0,
+                  0,
+                  "(3.88+deck)/5"
+                ]
+              },
+              {
+                "component": "terrace",
+                "shape": "box",
+                "size": [
+                  0.045,
+                  0.045,
+                  "3.92+deck"
+                ],
+                "at": [
+                  7.43,
+                  1.22,
+                  "deck/2"
+                ],
+                "finish": "metal",
+                "tint": "#565A54"
+              },
+              {
+                "component": "terrace",
+                "shape": "box",
+                "size": [
+                  0.035,
+                  1.02,
+                  0.035
+                ],
+                "at": [
+                  4.57,
+                  0.71,
+                  "1.94+deck"
+                ],
+                "finish": "metal",
+                "tint": "#565A54",
+                "repeat": 3,
+                "offset": [
+                  0.95333,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "terrace",
+                "shape": "box",
+                "size": [
+                  2.91,
+                  0.045,
+                  0.045
+                ],
+                "at": [
+                  6,
+                  1.22,
+                  "1.94+deck"
+                ],
+                "finish": "metal",
+                "tint": "#565A54"
+              }
+            ]
+          },
+          {
+            "id": "cantilever",
+            "title": "架设错位悬挑楼板及上层围护",
+            "pieces": [
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  12,
+                  0.24,
+                  7.3
+                ],
+                "at": [
+                  1.5,
+                  3.67,
+                  -0.35
+                ],
+                "finish": "plaster",
+                "tint": "#F2EEE5"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  11.64,
+                  0.055,
+                  1.26
+                ],
+                "at": [
+                  1.5,
+                  3.5225,
+                  2.65
+                ],
+                "finish": "oak",
+                "tint": "#A77C54"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.22,
+                  3.01,
+                  7.3
+                ],
+                "at": [
+                  -4.39,
+                  5.295,
+                  -0.35
+                ],
+                "finish": "plaster",
+                "tint": "#F0ECE2"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  11.78,
+                  3.01,
+                  0.22
+                ],
+                "at": [
+                  1.61,
+                  5.295,
+                  -3.89
+                ],
+                "finish": "plaster",
+                "tint": "#E8E2D6"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.32,
+                  3.01,
+                  3.78
+                ],
+                "at": [
+                  7.34,
+                  5.295,
+                  -1.89
+                ],
+                "finish": "stone",
+                "tint": "#B4A590"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.22,
+                  3.01,
+                  0.22
+                ],
+                "at": [
+                  7.39,
+                  5.295,
+                  2.29
+                ],
+                "finish": "stone",
+                "tint": "#C3B6A2"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.045,
+                  2.91,
+                  2.18
+                ],
+                "at": [
+                  7.34,
+                  5.295,
+                  1.09
+                ],
+                "finish": "glass",
+                "tint": "#ACC8C6"
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.09,
+                  3.01,
+                  0.045
+                ],
+                "at": [
+                  7.34,
+                  5.295,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#343B39",
+                "repeat": 4,
+                "offset": [
+                  0,
+                  0,
+                  0.72667
+                ]
+              },
+              {
+                "component": "shell",
+                "shape": "box",
+                "size": [
+                  0.09,
+                  0.05,
+                  2.18
+                ],
+                "at": [
+                  7.34,
+                  3.815,
+                  1.09
+                ],
+                "finish": "metal",
+                "tint": "#343B39",
+                "repeat": 2,
+                "offset": [
+                  0,
+                  2.96,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "id": "panorama",
+            "title": "嵌入全景长窗与转角木格栅",
+            "pieces": [
+              {
+                "component": "upper",
+                "shape": "box",
+                "size": [
+                  "11.56/bays-0.045",
+                  2.91,
+                  0.035
+                ],
+                "at": [
+                  "-4.28+5.78/bays",
+                  5.295,
+                  2.29
+                ],
+                "finish": "glass",
+                "tint": "#B7D0CE",
+                "repeat": "bays",
+                "offset": [
+                  "11.56/bays",
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "upper",
+                "shape": "box",
+                "size": [
+                  0.045,
+                  3.01,
+                  0.095
+                ],
+                "at": [
+                  -4.28,
+                  5.295,
+                  2.29
+                ],
+                "finish": "metal",
+                "tint": "#303A38",
+                "repeat": "bays+1",
+                "offset": [
+                  "11.56/bays",
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "upper",
+                "shape": "box",
+                "size": [
+                  11.56,
+                  0.05,
+                  0.095
+                ],
+                "at": [
+                  1.5,
+                  3.815,
+                  2.29
+                ],
+                "finish": "metal",
+                "tint": "#303A38",
+                "repeat": 2,
+                "offset": [
+                  0,
+                  2.96,
+                  0
+                ]
+              },
+              {
+                "component": "screen",
+                "shape": "box",
+                "size": [
+                  0.075,
+                  3.01,
+                  0.32
+                ],
+                "at": [
+                  4.08,
+                  5.295,
+                  2.97
+                ],
+                "rotate": [
+                  0,
+                  "fins",
+                  0
+                ],
+                "finish": "oak",
+                "tint": "#68452F",
+                "repeat": 14,
+                "offset": [
+                  0.245,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "id": "canopy",
+            "title": "封顶并收齐暖木檐底与薄金属边",
+            "pieces": [
+              {
+                "component": "roof",
+                "shape": "box",
+                "size": [
+                  12,
+                  0.19,
+                  "6.5+eaves"
+                ],
+                "at": [
+                  1.5,
+                  6.895,
+                  "-0.75+eaves/2"
+                ],
+                "finish": "plaster",
+                "tint": "#F4F0E7"
+              },
+              {
+                "component": "roof",
+                "shape": "box",
+                "size": [
+                  11.63,
+                  0.045,
+                  "0.1+eaves"
+                ],
+                "at": [
+                  1.5,
+                  6.7775,
+                  "2.45+eaves/2"
+                ],
+                "finish": "oak",
+                "tint": "#B88A5E"
+              },
+              {
+                "component": "roof",
+                "shape": "box",
+                "size": [
+                  12,
+                  0.045,
+                  "6.5+eaves"
+                ],
+                "at": [
+                  1.5,
+                  7.0125,
+                  "-0.75+eaves/2"
+                ],
+                "finish": "metal",
+                "tint": "#AAA99E"
+              }
+            ]
+          },
+          {
+            "id": "interior",
+            "title": "布置沙色沙发、圆几与暖光落地灯",
+            "pieces": [
+              {
+                "component": "lounge",
+                "shape": "box",
+                "size": [
+                  "sofa",
+                  0.36,
+                  1.03
+                ],
+                "at": [
+                  -4.15,
+                  0.38,
+                  -0.65
+                ],
+                "finish": "matte",
+                "tint": "#D8C6AA",
+                "radius": 0.1
+              },
+              {
+                "component": "lounge",
+                "shape": "box",
+                "size": [
+                  "sofa",
+                  0.56,
+                  0.26
+                ],
+                "at": [
+                  -4.15,
+                  0.76,
+                  -1.035
+                ],
+                "finish": "matte",
+                "tint": "#E2D3BB",
+                "radius": 0.09
+              },
+              {
+                "component": "lounge",
+                "shape": "box",
+                "size": [
+                  0.94,
+                  0.36,
+                  0.87
+                ],
+                "at": [
+                  "-4.15-sofa/2+0.47",
+                  0.38,
+                  0.3
+                ],
+                "finish": "matte",
+                "tint": "#D8C6AA",
+                "radius": 0.09
+              },
+              {
+                "component": "lounge",
+                "shape": "cylinder",
+                "size": [
+                  0.32,
+                  0.29,
+                  0.32
+                ],
+                "at": [
+                  -3.65,
+                  0.345,
+                  0.66
+                ],
+                "finish": "oak",
+                "tint": "#775137"
+              },
+              {
+                "component": "lounge",
+                "shape": "cylinder",
+                "size": [
+                  "table",
+                  0.065,
+                  "table"
+                ],
+                "at": [
+                  -3.65,
+                  0.5225,
+                  0.66
+                ],
+                "finish": "stone",
+                "tint": "#E9E1D1"
+              },
+              {
+                "component": "lounge",
+                "shape": "cylinder",
+                "size": [
+                  0.34,
+                  0.045,
+                  0.34
+                ],
+                "at": [
+                  -6.55,
+                  0.2225,
+                  -0.55
+                ],
+                "finish": "metal",
+                "tint": "#806747"
+              },
+              {
+                "component": "lounge",
+                "shape": "cylinder",
+                "size": [
+                  0.035,
+                  1.48,
+                  0.035
+                ],
+                "at": [
+                  -6.55,
+                  0.985,
+                  -0.55
+                ],
+                "finish": "metal",
+                "tint": "#95764F"
+              },
+              {
+                "component": "lounge",
+                "shape": "ellipsoid",
+                "size": [
+                  0.48,
+                  0.46,
+                  0.48
+                ],
+                "at": [
+                  -6.55,
+                  1.81,
+                  -0.55
+                ],
+                "finish": "glow",
+                "tint": "#FFDB9D",
+                "light": {
+                  "intensity": 2.2,
+                  "range": 4.5
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "sha256": "4cf49d49826a2b63a9a9ad9816a531dbf3bcc5eac616cbf61a5820b5f2b23ee0"
+}

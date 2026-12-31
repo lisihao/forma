@@ -1,0 +1,1491 @@
+{
+  "template": {
+    "uri": "asset://forma/tea@1",
+    "source": "ai_generated",
+    "attribution": "Forma · Codex CLI",
+    "license": "LicenseRef-MITNC-1.0",
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 208693,
+      "usage": {
+        "input": 24385,
+        "output": 4726,
+        "cached": 0
+      }
+    },
+    "title": "雨庭茶寮",
+    "category": "庭院建筑",
+    "style": "日式素木茶室",
+    "tags": [
+      "可进入",
+      "四坡瓦顶",
+      "木格障子",
+      "枯山水",
+      "缘侧",
+      "茶室"
+    ],
+    "slots": [
+      {
+        "key": "eave",
+        "kind": "number",
+        "parameter": "eave"
+      },
+      {
+        "key": "pitch",
+        "kind": "number",
+        "parameter": "pitch"
+      },
+      {
+        "key": "stair_width",
+        "kind": "number",
+        "parameter": "stair_width"
+      },
+      {
+        "key": "stair_run",
+        "kind": "number",
+        "parameter": "stair_run"
+      },
+      {
+        "key": "table_width",
+        "kind": "number",
+        "parameter": "table_width"
+      },
+      {
+        "key": "roof_rise",
+        "kind": "number",
+        "parameter": "roof_rise"
+      }
+    ],
+    "format": "forma.design-template/1",
+    "assembly": {
+      "scale": 0.13556,
+      "angle": 0,
+      "design": {
+        "enterable": true,
+        "parameters": [
+          {
+            "key": "eave",
+            "label": "挑檐深度",
+            "min": 0.7,
+            "max": 1,
+            "step": 0.05,
+            "unit": "米",
+            "initial": 0.9
+          },
+          {
+            "key": "pitch",
+            "label": "障子竖格间距",
+            "min": 0.18,
+            "max": 0.21,
+            "step": 0.01,
+            "unit": "米",
+            "initial": 0.2
+          },
+          {
+            "key": "stair_width",
+            "label": "石阶净宽",
+            "min": 2.2,
+            "max": 3,
+            "step": 0.1,
+            "unit": "米",
+            "initial": 2.6
+          },
+          {
+            "key": "stair_run",
+            "label": "石阶踏面深度",
+            "min": 0.3,
+            "max": 0.4,
+            "step": 0.025,
+            "unit": "米",
+            "initial": 0.35
+          },
+          {
+            "key": "table_width",
+            "label": "茶案宽度",
+            "min": 1.1,
+            "max": 1.5,
+            "step": 0.1,
+            "unit": "米",
+            "initial": 1.3
+          },
+          {
+            "key": "roof_rise",
+            "label": "四坡屋面起脊高度",
+            "min": 1.05,
+            "max": 1.45,
+            "step": 0.05,
+            "unit": "米",
+            "initial": 1.25
+          }
+        ],
+        "components": [
+          {
+            "id": "foundation",
+            "title": "石基与入庭踏步",
+            "parameters": [
+              "stair_width",
+              "stair_run"
+            ]
+          },
+          {
+            "id": "veranda",
+            "title": "悬挑木缘侧",
+            "parameters": []
+          },
+          {
+            "id": "frame",
+            "title": "素木柱梁与天井",
+            "parameters": []
+          },
+          {
+            "id": "screens",
+            "title": "半开障子与落地木窗",
+            "parameters": [
+              "pitch"
+            ]
+          },
+          {
+            "id": "roof",
+            "title": "墨瓦四坡顶与叠檐",
+            "parameters": [
+              "eave",
+              "roof_rise"
+            ]
+          },
+          {
+            "id": "tea",
+            "title": "榻榻米与茶席",
+            "parameters": [
+              "table_width"
+            ]
+          },
+          {
+            "id": "garden",
+            "title": "白砂石庭与石灯笼",
+            "parameters": []
+          },
+          {
+            "id": "lamps",
+            "title": "铜链檐灯",
+            "parameters": []
+          }
+        ],
+        "steps": [
+          {
+            "id": "basework",
+            "title": "铺设石基与三级宽阶",
+            "pieces": [
+              {
+                "component": "foundation",
+                "shape": "box",
+                "size": [
+                  7.1,
+                  0.4,
+                  4.4
+                ],
+                "at": [
+                  0,
+                  0.2,
+                  -0.5
+                ],
+                "finish": "stone",
+                "tint": "#777772"
+              },
+              {
+                "component": "foundation",
+                "shape": "box",
+                "size": [
+                  7.4,
+                  0.2,
+                  4.6
+                ],
+                "at": [
+                  0,
+                  0.5,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#AB8057"
+              },
+              {
+                "component": "foundation",
+                "shape": "box",
+                "size": [
+                  "stair_width+0.32",
+                  0.15,
+                  "stair_run*3"
+                ],
+                "at": [
+                  0,
+                  0.075,
+                  "2.35+stair_run*1.5"
+                ],
+                "finish": "stone",
+                "tint": "#999991"
+              },
+              {
+                "component": "foundation",
+                "shape": "box",
+                "size": [
+                  "stair_width+0.16",
+                  0.15,
+                  "stair_run*2"
+                ],
+                "at": [
+                  0,
+                  0.225,
+                  "2.35+stair_run"
+                ],
+                "finish": "stone",
+                "tint": "#AEADA2"
+              },
+              {
+                "component": "foundation",
+                "shape": "box",
+                "size": [
+                  "stair_width",
+                  0.15,
+                  "stair_run"
+                ],
+                "at": [
+                  0,
+                  0.375,
+                  "2.35+stair_run*0.5"
+                ],
+                "finish": "stone",
+                "tint": "#C2BFB1"
+              }
+            ]
+          },
+          {
+            "id": "engawa",
+            "title": "架设缘侧托梁与分缝木板",
+            "pieces": [
+              {
+                "component": "veranda",
+                "shape": "box",
+                "size": [
+                  0.14,
+                  0.16,
+                  0.84
+                ],
+                "at": [
+                  -3.4,
+                  0.36,
+                  1.91
+                ],
+                "finish": "oak",
+                "tint": "#67452F",
+                "repeat": 9,
+                "offset": [
+                  0.85,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "veranda",
+                "shape": "box",
+                "size": [
+                  7.4,
+                  0.16,
+                  0.1
+                ],
+                "at": [
+                  0,
+                  0.36,
+                  2.24
+                ],
+                "finish": "oak",
+                "tint": "#795039"
+              },
+              {
+                "component": "veranda",
+                "shape": "box",
+                "size": [
+                  7.6,
+                  0.16,
+                  0.132
+                ],
+                "at": [
+                  0,
+                  0.52,
+                  1.87
+                ],
+                "finish": "oak",
+                "tint": "#BC9367",
+                "repeat": 4,
+                "offset": [
+                  0,
+                  0,
+                  0.138
+                ]
+              },
+              {
+                "component": "veranda",
+                "shape": "box",
+                "size": [
+                  0.36,
+                  0.16,
+                  4.6
+                ],
+                "at": [
+                  -3.88,
+                  0.52,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#B58A5D",
+                "repeat": 2,
+                "offset": [
+                  7.76,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "veranda",
+                "shape": "box",
+                "size": [
+                  8.04,
+                  0.13,
+                  0.13
+                ],
+                "at": [
+                  0,
+                  0.375,
+                  -2.52
+                ],
+                "finish": "oak",
+                "tint": "#694832",
+                "repeat": 4,
+                "offset": [
+                  0,
+                  0,
+                  1.35
+                ]
+              }
+            ]
+          },
+          {
+            "id": "timberwork",
+            "title": "立柱、封后墙并安装通长梁",
+            "pieces": [
+              {
+                "component": "frame",
+                "shape": "box",
+                "size": [
+                  7,
+                  2.55,
+                  0.14
+                ],
+                "at": [
+                  0,
+                  1.875,
+                  -2.63
+                ],
+                "finish": "plaster",
+                "tint": "#DDD3BB"
+              },
+              {
+                "component": "frame",
+                "shape": "box",
+                "size": [
+                  0.18,
+                  2.65,
+                  0.18
+                ],
+                "at": [
+                  -3.5,
+                  1.925,
+                  -2.63
+                ],
+                "finish": "oak",
+                "tint": "#68452F",
+                "repeat": 2,
+                "offset": [
+                  7,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "frame",
+                "shape": "box",
+                "size": [
+                  0.18,
+                  2.65,
+                  0.18
+                ],
+                "at": [
+                  -3.5,
+                  1.925,
+                  1.63
+                ],
+                "finish": "oak",
+                "tint": "#704A32",
+                "repeat": 2,
+                "offset": [
+                  7,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "frame",
+                "shape": "box",
+                "size": [
+                  0.15,
+                  2.55,
+                  0.16
+                ],
+                "at": [
+                  -1.05,
+                  1.875,
+                  1.63
+                ],
+                "finish": "oak",
+                "tint": "#795139",
+                "repeat": 2,
+                "offset": [
+                  2.1,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "frame",
+                "shape": "box",
+                "size": [
+                  7.6,
+                  0.2,
+                  0.22
+                ],
+                "at": [
+                  0,
+                  3.15,
+                  -2.63
+                ],
+                "finish": "oak",
+                "tint": "#63412D",
+                "repeat": 2,
+                "offset": [
+                  0,
+                  0,
+                  4.26
+                ]
+              },
+              {
+                "component": "frame",
+                "shape": "box",
+                "size": [
+                  0.2,
+                  0.2,
+                  4.06
+                ],
+                "at": [
+                  -3.5,
+                  3.15,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#68442D",
+                "repeat": 2,
+                "offset": [
+                  7,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "frame",
+                "shape": "box",
+                "size": [
+                  7.18,
+                  0.1,
+                  4.44
+                ],
+                "at": [
+                  0,
+                  3.3,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#AE855C"
+              }
+            ]
+          },
+          {
+            "id": "joinery",
+            "title": "嵌入纸色透光窗与半开木格障子",
+            "pieces": [
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  2.285,
+                  2.35,
+                  0.038
+                ],
+                "at": [
+                  -2.2675,
+                  1.825,
+                  1.61
+                ],
+                "finish": "glass",
+                "tint": "#F2E8CB",
+                "repeat": 2,
+                "offset": [
+                  4.535,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.038,
+                  2.35,
+                  0.068
+                ],
+                "at": [
+                  "-2.2675-pitch*5",
+                  1.825,
+                  1.662
+                ],
+                "finish": "oak",
+                "tint": "#956A43",
+                "repeat": 11,
+                "offset": [
+                  "pitch",
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.038,
+                  2.35,
+                  0.068
+                ],
+                "at": [
+                  "2.2675-pitch*5",
+                  1.825,
+                  1.662
+                ],
+                "finish": "oak",
+                "tint": "#956A43",
+                "repeat": 11,
+                "offset": [
+                  "pitch",
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  2.285,
+                  0.035,
+                  0.045
+                ],
+                "at": [
+                  -2.2675,
+                  0.94,
+                  1.704
+                ],
+                "finish": "oak",
+                "tint": "#9C734D",
+                "repeat": 6,
+                "offset": [
+                  0,
+                  0.35,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  2.285,
+                  0.035,
+                  0.045
+                ],
+                "at": [
+                  2.2675,
+                  0.94,
+                  1.704
+                ],
+                "finish": "oak",
+                "tint": "#9C734D",
+                "repeat": 6,
+                "offset": [
+                  0,
+                  0.35,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  2.285,
+                  0.1,
+                  0.14
+                ],
+                "at": [
+                  -2.2675,
+                  0.65,
+                  1.63
+                ],
+                "finish": "oak",
+                "tint": "#795337",
+                "repeat": 2,
+                "offset": [
+                  4.535,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  2.285,
+                  0.09,
+                  0.14
+                ],
+                "at": [
+                  -2.2675,
+                  3.005,
+                  1.63
+                ],
+                "finish": "oak",
+                "tint": "#795337",
+                "repeat": 2,
+                "offset": [
+                  4.535,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.04,
+                  2.35,
+                  4.08
+                ],
+                "at": [
+                  -3.5,
+                  1.825,
+                  -0.5
+                ],
+                "finish": "glass",
+                "tint": "#E7E3CB",
+                "repeat": 2,
+                "offset": [
+                  7,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.12,
+                  0.1,
+                  4.08
+                ],
+                "at": [
+                  -3.5,
+                  0.65,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#80583B",
+                "repeat": 2,
+                "offset": [
+                  7,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.12,
+                  0.1,
+                  4.08
+                ],
+                "at": [
+                  -3.5,
+                  3,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#80583B",
+                "repeat": 2,
+                "offset": [
+                  7,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.07,
+                  2.35,
+                  0.042
+                ],
+                "at": [
+                  3.55,
+                  1.825,
+                  -2.42
+                ],
+                "finish": "oak",
+                "tint": "#906541",
+                "repeat": 17,
+                "offset": [
+                  0,
+                  0,
+                  0.24
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.07,
+                  2.35,
+                  0.042
+                ],
+                "at": [
+                  -3.55,
+                  1.825,
+                  -2.42
+                ],
+                "finish": "oak",
+                "tint": "#906541",
+                "repeat": 17,
+                "offset": [
+                  0,
+                  0,
+                  0.24
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.045,
+                  0.04,
+                  4.08
+                ],
+                "at": [
+                  3.6,
+                  0.96,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#A07850",
+                "repeat": 6,
+                "offset": [
+                  0,
+                  0.35,
+                  0
+                ]
+              },
+              {
+                "component": "screens",
+                "shape": "box",
+                "size": [
+                  0.045,
+                  0.04,
+                  4.08
+                ],
+                "at": [
+                  -3.6,
+                  0.96,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#A07850",
+                "repeat": 6,
+                "offset": [
+                  0,
+                  0.35,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "id": "teasetting",
+            "title": "在通道左侧布置榻榻米茶席",
+            "pieces": [
+              {
+                "component": "tea",
+                "shape": "box",
+                "size": [
+                  2.16,
+                  0.055,
+                  2.72
+                ],
+                "at": [
+                  -2.22,
+                  0.6275,
+                  -0.22
+                ],
+                "finish": "matte",
+                "tint": "#737554"
+              },
+              {
+                "component": "tea",
+                "shape": "box",
+                "size": [
+                  1.035,
+                  0.018,
+                  2.65
+                ],
+                "at": [
+                  -2.755,
+                  0.664,
+                  -0.22
+                ],
+                "finish": "matte",
+                "tint": "#C7BD8B",
+                "repeat": 2,
+                "offset": [
+                  1.07,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "tea",
+                "shape": "box",
+                "size": [
+                  0.65,
+                  0.105,
+                  0.55
+                ],
+                "at": [
+                  -2.22,
+                  0.7255,
+                  -1.03
+                ],
+                "finish": "matte",
+                "tint": "#63736A",
+                "repeat": 2,
+                "offset": [
+                  0,
+                  0,
+                  1.62
+                ]
+              },
+              {
+                "component": "tea",
+                "shape": "box",
+                "size": [
+                  0.115,
+                  0.25,
+                  0.55
+                ],
+                "at": [
+                  "-2.22-table_width*0.37",
+                  0.798,
+                  -0.22
+                ],
+                "finish": "oak",
+                "tint": "#573725",
+                "repeat": 2,
+                "offset": [
+                  "table_width*0.74",
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "tea",
+                "shape": "box",
+                "size": [
+                  "table_width",
+                  0.075,
+                  0.68
+                ],
+                "at": [
+                  -2.22,
+                  0.9605,
+                  -0.22
+                ],
+                "finish": "oak",
+                "tint": "#805132"
+              },
+              {
+                "component": "tea",
+                "shape": "ellipsoid",
+                "size": [
+                  0.26,
+                  0.19,
+                  0.24
+                ],
+                "at": [
+                  -2.39,
+                  1.086,
+                  -0.22
+                ],
+                "finish": "matte",
+                "tint": "#414E48"
+              },
+              {
+                "component": "tea",
+                "shape": "cylinder",
+                "size": [
+                  0.145,
+                  0.035,
+                  0.145
+                ],
+                "at": [
+                  -2.39,
+                  1.181,
+                  -0.22
+                ],
+                "finish": "metal",
+                "tint": "#75624A"
+              },
+              {
+                "component": "tea",
+                "shape": "cylinder",
+                "size": [
+                  0.12,
+                  0.09,
+                  0.12
+                ],
+                "at": [
+                  -2.02,
+                  1.043,
+                  -0.34
+                ],
+                "finish": "matte",
+                "tint": "#D9D3B8",
+                "repeat": 2,
+                "offset": [
+                  0,
+                  0,
+                  0.25
+                ]
+              }
+            ]
+          },
+          {
+            "id": "eaves",
+            "title": "密排出挑木椽并收叠檐薄边",
+            "pieces": [
+              {
+                "component": "roof",
+                "shape": "box",
+                "size": [
+                  0.075,
+                  0.12,
+                  "4.26+eave*2"
+                ],
+                "at": [
+                  -3.99,
+                  3.4,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#80583B",
+                "repeat": 39,
+                "offset": [
+                  0.21,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "roof",
+                "shape": "box",
+                "size": [
+                  "7+eave*2",
+                  0.095,
+                  "4.26+eave*2"
+                ],
+                "at": [
+                  0,
+                  3.5075,
+                  -0.5
+                ],
+                "finish": "oak",
+                "tint": "#503C30"
+              },
+              {
+                "component": "roof",
+                "shape": "box",
+                "size": [
+                  "7.2+eave*2",
+                  0.065,
+                  "4.46+eave*2"
+                ],
+                "at": [
+                  0,
+                  3.5875,
+                  -0.5
+                ],
+                "finish": "slate",
+                "tint": "#30383A"
+              },
+              {
+                "component": "roof",
+                "shape": "box",
+                "size": [
+                  "7.08+eave*2",
+                  0.045,
+                  "4.34+eave*2"
+                ],
+                "at": [
+                  0,
+                  3.6425,
+                  -0.5
+                ],
+                "finish": "slate",
+                "tint": "#566061"
+              }
+            ]
+          },
+          {
+            "id": "hiptiles",
+            "title": "合拢四坡墨瓦与通长正脊",
+            "pieces": [
+              {
+                "component": "roof",
+                "shape": "pyramid",
+                "size": [
+                  "7.16+eave*2",
+                  "roof_rise",
+                  "4.42+eave*2"
+                ],
+                "at": [
+                  0,
+                  "3.665+roof_rise/2",
+                  -0.5
+                ],
+                "finish": "slate",
+                "tint": "#394447",
+                "ridge": 2.74
+              },
+              {
+                "component": "roof",
+                "shape": "box",
+                "size": [
+                  2.97,
+                  0.12,
+                  0.21
+                ],
+                "at": [
+                  0,
+                  "3.695+roof_rise",
+                  -0.5
+                ],
+                "finish": "slate",
+                "tint": "#252F33"
+              },
+              {
+                "component": "roof",
+                "shape": "cylinder",
+                "size": [
+                  0.16,
+                  3.06,
+                  0.16
+                ],
+                "at": [
+                  0,
+                  "3.775+roof_rise",
+                  -0.5
+                ],
+                "rotate": [
+                  0,
+                  0,
+                  90
+                ],
+                "finish": "slate",
+                "tint": "#465154"
+              }
+            ]
+          },
+          {
+            "id": "courtyard",
+            "title": "铺白砂、置三石与石灯笼",
+            "pieces": [
+              {
+                "component": "garden",
+                "shape": "box",
+                "size": [
+                  2.75,
+                  0.07,
+                  1.22
+                ],
+                "at": [
+                  -2.95,
+                  0.035,
+                  2.94
+                ],
+                "finish": "stone",
+                "tint": "#D8D3C3"
+              },
+              {
+                "component": "garden",
+                "shape": "box",
+                "size": [
+                  2.61,
+                  0.012,
+                  0.022
+                ],
+                "at": [
+                  -2.95,
+                  0.076,
+                  2.43
+                ],
+                "finish": "stone",
+                "tint": "#BEB9A8",
+                "repeat": 12,
+                "offset": [
+                  0,
+                  0,
+                  0.092
+                ]
+              },
+              {
+                "component": "garden",
+                "shape": "ellipsoid",
+                "size": [
+                  0.78,
+                  0.68,
+                  0.64
+                ],
+                "at": [
+                  -3.42,
+                  0.28,
+                  2.85
+                ],
+                "rotate": [
+                  8,
+                  18,
+                  -15
+                ],
+                "finish": "stone",
+                "tint": "#656B64"
+              },
+              {
+                "component": "garden",
+                "shape": "ellipsoid",
+                "size": [
+                  0.63,
+                  0.36,
+                  0.49
+                ],
+                "at": [
+                  -2.87,
+                  0.19,
+                  3.1
+                ],
+                "rotate": [
+                  0,
+                  -23,
+                  8
+                ],
+                "finish": "stone",
+                "tint": "#888B7C"
+              },
+              {
+                "component": "garden",
+                "shape": "ellipsoid",
+                "size": [
+                  0.4,
+                  0.29,
+                  0.35
+                ],
+                "at": [
+                  -2.29,
+                  0.15,
+                  2.78
+                ],
+                "finish": "stone",
+                "tint": "#777E73"
+              },
+              {
+                "component": "garden",
+                "shape": "cylinder",
+                "size": [
+                  0.64,
+                  0.14,
+                  0.64
+                ],
+                "at": [
+                  3.22,
+                  0.07,
+                  2.9
+                ],
+                "finish": "stone",
+                "tint": "#8E9184"
+              },
+              {
+                "component": "garden",
+                "shape": "cylinder",
+                "size": [
+                  0.24,
+                  0.65,
+                  0.24
+                ],
+                "at": [
+                  3.22,
+                  0.465,
+                  2.9
+                ],
+                "finish": "stone",
+                "tint": "#AAA99A"
+              },
+              {
+                "component": "garden",
+                "shape": "box",
+                "size": [
+                  0.54,
+                  0.11,
+                  0.54
+                ],
+                "at": [
+                  3.22,
+                  0.845,
+                  2.9
+                ],
+                "finish": "stone",
+                "tint": "#858A80"
+              },
+              {
+                "component": "garden",
+                "shape": "box",
+                "size": [
+                  0.32,
+                  0.35,
+                  0.32
+                ],
+                "at": [
+                  3.22,
+                  1.075,
+                  2.9
+                ],
+                "finish": "glow",
+                "tint": "#FFDF9D",
+                "light": {
+                  "intensity": 0.35,
+                  "range": 1.6
+                }
+              },
+              {
+                "component": "garden",
+                "shape": "box",
+                "size": [
+                  0.055,
+                  0.35,
+                  0.055
+                ],
+                "at": [
+                  3.04,
+                  1.075,
+                  3.08
+                ],
+                "finish": "stone",
+                "tint": "#797E75",
+                "repeat": 2,
+                "offset": [
+                  0.36,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "garden",
+                "shape": "box",
+                "size": [
+                  0.055,
+                  0.35,
+                  0.055
+                ],
+                "at": [
+                  3.04,
+                  1.075,
+                  2.72
+                ],
+                "finish": "stone",
+                "tint": "#797E75",
+                "repeat": 2,
+                "offset": [
+                  0.36,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "garden",
+                "shape": "pyramid",
+                "size": [
+                  0.76,
+                  0.26,
+                  0.76
+                ],
+                "at": [
+                  3.22,
+                  1.38,
+                  2.9
+                ],
+                "finish": "stone",
+                "tint": "#747C72"
+              },
+              {
+                "component": "garden",
+                "shape": "ellipsoid",
+                "size": [
+                  0.16,
+                  0.19,
+                  0.16
+                ],
+                "at": [
+                  3.22,
+                  1.56,
+                  2.9
+                ],
+                "finish": "stone",
+                "tint": "#93978A"
+              }
+            ]
+          },
+          {
+            "id": "lanterns",
+            "title": "悬挂庭前双盏铜链小灯",
+            "pieces": [
+              {
+                "component": "lamps",
+                "shape": "cylinder",
+                "size": [
+                  0.019,
+                  0.37,
+                  0.019
+                ],
+                "at": [
+                  -1.68,
+                  3.155,
+                  2.16
+                ],
+                "finish": "metal",
+                "tint": "#95613B",
+                "repeat": 2,
+                "offset": [
+                  3.36,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "lamps",
+                "shape": "cylinder",
+                "size": [
+                  0.235,
+                  0.055,
+                  0.235
+                ],
+                "at": [
+                  -1.68,
+                  2.9525,
+                  2.16
+                ],
+                "finish": "metal",
+                "tint": "#714C32",
+                "repeat": 2,
+                "offset": [
+                  3.36,
+                  0,
+                  0
+                ]
+              },
+              {
+                "component": "lamps",
+                "shape": "ellipsoid",
+                "size": [
+                  0.27,
+                  0.36,
+                  0.27
+                ],
+                "at": [
+                  -1.68,
+                  2.765,
+                  2.16
+                ],
+                "finish": "glow",
+                "tint": "#FFE0A5",
+                "light": {
+                  "intensity": 0.55,
+                  "range": 2.3
+                }
+              },
+              {
+                "component": "lamps",
+                "shape": "ellipsoid",
+                "size": [
+                  0.27,
+                  0.36,
+                  0.27
+                ],
+                "at": [
+                  1.68,
+                  2.765,
+                  2.16
+                ],
+                "finish": "glow",
+                "tint": "#FFE0A5",
+                "light": {
+                  "intensity": 0.55,
+                  "range": 2.3
+                }
+              },
+              {
+                "component": "lamps",
+                "shape": "cylinder",
+                "size": [
+                  0.15,
+                  0.045,
+                  0.15
+                ],
+                "at": [
+                  -1.68,
+                  2.59,
+                  2.16
+                ],
+                "finish": "metal",
+                "tint": "#805535",
+                "repeat": 2,
+                "offset": [
+                  3.36,
+                  0,
+                  0
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "sha256": "91969256693c5701ff8af83971e19bf22b8ada12346dcde78e595aac585171a6"
+}

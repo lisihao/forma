@@ -83,6 +83,21 @@ const step = z.strictObject({
   after: z.array(key).max(28).optional(),
   pieces: z.array(piece).min(1).max(512),
 })
+export const assemblyComponent = z.strictObject({
+  id: key,
+  title: text,
+  parameters: z.array(parameterKey).max(20),
+})
+export const assemblyChanges = z.strictObject({
+  format: z.literal('forma.design-change/1'),
+  summary: text,
+  removeSteps: z.array(key).max(28),
+  removeComponents: z.array(key).max(64),
+  removeParameters: z.array(parameterKey).max(20),
+  parameters: z.array(parameter).max(20),
+  components: z.array(assemblyComponent).max(64),
+  steps: z.array(step).max(28),
+})
 const coreSchema = z.strictObject({
   template: templateStamp.optional(),
   position: z
@@ -95,10 +110,7 @@ const coreSchema = z.strictObject({
   design: z.strictObject({
     enterable: z.boolean().optional(),
     parameters: z.array(parameter).max(20),
-    components: z
-      .array(z.strictObject({ id: key, title: text, parameters: z.array(parameterKey).max(20) }))
-      .max(64)
-      .optional(),
+    components: z.array(assemblyComponent).max(64).optional(),
     steps: z.array(step).min(1).max(28),
   }),
 })

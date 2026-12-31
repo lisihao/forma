@@ -13,5 +13,91 @@
       "桌面"
     ],
     "sha256": "4b658e083e2523463bdc465a29dc964a89c64b7c460b883c9b2863e11cd93e3a"
+  },
+  {
+    "uri": "asset://forma/cove@1",
+    "source": "ai_generated",
+    "attribution": "Forma · Codex CLI",
+    "license": "LicenseRef-MITNC-1.0",
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 189978,
+      "usage": {
+        "input": 24448,
+        "output": 3684,
+        "cached": 0
+      }
+    },
+    "title": "潮汐悬庭",
+    "category": "住宅建筑",
+    "style": "当代海岸极简主义",
+    "tags": [
+      "海岸别墅",
+      "悬挑建筑",
+      "错层露台",
+      "木格栅",
+      "镜面水池",
+      "可进入"
+    ],
+    "sha256": "4cf49d49826a2b63a9a9ad9816a531dbf3bcc5eac616cbf61a5820b5f2b23ee0"
+  },
+  {
+    "uri": "asset://forma/tea@1",
+    "source": "ai_generated",
+    "attribution": "Forma · Codex CLI",
+    "license": "LicenseRef-MITNC-1.0",
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 208693,
+      "usage": {
+        "input": 24385,
+        "output": 4726,
+        "cached": 0
+      }
+    },
+    "title": "雨庭茶寮",
+    "category": "庭院建筑",
+    "style": "日式素木茶室",
+    "tags": [
+      "可进入",
+      "四坡瓦顶",
+      "木格障子",
+      "枯山水",
+      "缘侧",
+      "茶室"
+    ],
+    "sha256": "91969256693c5701ff8af83971e19bf22b8ada12346dcde78e595aac585171a6"
+  },
+  {
+    "uri": "asset://forma/radio@1",
+    "source": "ai_generated",
+    "attribution": "Forma · Codex CLI",
+    "license": "LicenseRef-MITNC-1.0",
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 187466,
+      "usage": {
+        "input": 24306,
+        "output": 3618,
+        "cached": 0
+      }
+    },
+    "title": "潮声 FM",
+    "category": "桌面收音机",
+    "style": "1970 年代日式高保真音响",
+    "tags": [
+      "胡桃木",
+      "香槟金",
+      "模拟调谐",
+      "复古工业设计",
+      "桌面音响"
+    ],
+    "sha256": "ed90b1cd2b9b0a3292739d9e875af5621962d2753f9637c949e40caba7abe658"
   }
 ]

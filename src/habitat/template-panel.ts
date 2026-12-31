@@ -10,6 +10,8 @@ import {
   type TemplateStore,
 } from '../assets-hub/template-store'
 import { assemblySchema } from '../composer/assembly'
+import { changedPackage, projection, revisedTemplate } from '../world-ir/design-change'
+import { assemblyTarget, parseAssemblyRequest, reviseAssembly } from '../world-planner/assembly'
 import { habitatProject, readHabitat } from '../composer/habitat'
 import type { Approval } from '../composer/studio'
 import { button, byId, close, download, el, message, sheet } from '../studio/controls'
@@ -94,7 +96,12 @@ type Phase =
   | { kind: 'loading'; job: AbortController }
   | { kind: 'preview'; approval: Approval; draft: Draft }
   | { kind: 'closed' }
-export function openTemplates(host: Host, allowModel: boolean) {
+export type TemplateStart = {
+  mode?: 'library' | 'create' | 'save' | 'change'
+  catalog?: boolean
+  request?: string
+}
+export function openTemplates(host: Host, allowModel: boolean, start: TemplateStart = {}) {
   const session = host.current(),
     revision = session.revision
   const source = host.source()
@@ -157,10 +164,11 @@ export function openTemplates(host: Host, allowModel: boolean) {
   const nav = el('div', undefined, 'template-tabs')
   const pick = action('library', '浏览模板', () => show('library'))
   const create = action('create', 'AI 设计', () => show('create'))
-  const save = action('save', '另存模板', () => show('save'))
+  const save = action('save', '另存', () => show('save'))
+  const change = action('change', '改设计', () => show('change'))
   nav.append(pick)
   if (allowModel && !offline) nav.append(create)
-  nav.append(save)
+  nav.append(change, save)
   zone.append(nav)
   if (targets.length > 1) zone.append(row('替换物件', target))
   zone.append(body)
@@ -181,14 +189,16 @@ export function openTemplates(host: Host, allowModel: boolean) {
     style = input('style')
   const origin = select('origin', { '': '全部来源', ...credits })
   const results = el('div', undefined, 'template-results')
-  function show(mode: 'library' | 'create' | 'save') {
+  if (start.catalog && !offline) store.value = 'forma'
+  function show(mode: 'library' | 'create' | 'save' | 'change') {
     if (phase.kind !== 'browse') return
     body.replaceChildren()
     line.textContent = ''
-    for (const tab of [pick, create, save])
+    for (const tab of [pick, create, change, save])
       tab.setAttribute('aria-pressed', String(tab.id === 'template-' + mode))
     target.onchange = () => show(mode)
     if (mode === 'create') return authorAI()
+    if (mode === 'change') return revise()
     if (mode === 'save') return authorOwn()
     const form = el('form', undefined, 'template-body')
     const filters = el('details')
@@ -232,6 +242,7 @@ export function openTemplates(host: Host, allowModel: boolean) {
     store.onchange = choose
     endpoint.oninput = () => results.replaceChildren()
     choose()
+    if (store.value === 'forma' && start.catalog) void browse()
   }
   function browse() {
     return run('正在读取目录…', async (job) => {
@@ -302,6 +313,7 @@ export function openTemplates(host: Host, allowModel: boolean) {
     item: InstalledTemplate,
     cache: boolean,
     created = false,
+    note?: string,
   ) {
     live(job)
     const draft = await placeTemplate(source!, spec, target.value, item)
@@ -316,6 +328,7 @@ export function openTemplates(host: Host, allowModel: boolean) {
     root.classList.add('design-review', 'design-study')
     zone.replaceChildren()
     const context = el('div', undefined, 'template-context')
+    if (note) context.append(el('strong', note))
     context.append(el('p', caption(entry)), el('p', entry.attribution + ' / ' + entry.license))
     const imported = item.via === 'store_imported' || item.via === 'file_imported'
     if (entry.generation) {
@@ -323,7 +336,13 @@ export function openTemplates(host: Host, allowModel: boolean) {
       context.append(
         el(
           'p',
-          (created ? '本机生成' : imported ? '原作者声明的生成记录' : '原始生成记录') +
+          (created
+            ? g.model.startsWith('Codex CLI')
+              ? '本次生成'
+              : '本机生成'
+            : imported
+              ? '原作者声明的生成记录'
+              : '原始生成记录') +
             '　' +
             g.model +
             '　' +
@@ -430,6 +449,10 @@ export function openTemplates(host: Host, allowModel: boolean) {
     brief.maxLength = 600
     brief.rows = 4
     brief.placeholder = '描述物件、结构、材质和想调整的尺寸'
+    const provider = select('provider', {
+      apple: 'Apple 本机 · 快速草稿',
+      codex: 'Codex CLI · 精细设计',
+    })
     const style = input('ai-style', '自定义'),
       author = input('ai-author', '本机作者', 160)
     const file = input('ai-image')
@@ -438,50 +461,225 @@ export function openTemplates(host: Host, allowModel: boolean) {
     const consent = input('consent')
     consent.type = 'checkbox'
     const grant = el('label', undefined, 'design-grant')
-    grant.append(
-      consent,
-      el('span', '允许 Apple 本机模型读取本次要求和所选图片。通过验证后存入本机库。'),
-    )
+    const disclosure = el('span')
+    grant.append(consent, disclosure)
     const submit = action(
       'generate',
       '生成并试用',
       () =>
-        run('正在本机设计部件和参数…', async (job) => {
-          if (!consent.checked || !brief.value.trim()) throw Error('请填写要求并确认本机处理')
-          const image = await photo(file.files?.[0])
-          live(job)
-          const r = await fetch('/api/design', {
-            method: 'POST',
-            signal: job.signal,
-            headers: { 'Content-Type': 'application/json', 'X-Forma-Selection': crypto.randomUUID() },
-            body: JSON.stringify({
-              op: 'template',
-              input: { approved: true, brief: brief.value, image },
-              style: style.value,
-              attribution: author.value,
-            }),
-          })
-          const raw = await r.json()
-          if (!r.ok) throw Error(raw.error ?? '本机生成未完成')
-          const { pkg } = await verifyTemplatePackage(raw)
-          if (pkg.template.source !== 'ai_generated') throw Error('缺少真实模型回执')
-          await review(job, { pkg, via: 'ai_generated' }, true, true)
-        }),
+        run(
+          provider.value === 'codex'
+            ? 'Codex 正在设计结构，可能需要几分钟。'
+            : '正在本机设计部件和参数…',
+          async (job) => {
+            if (!consent.checked || !brief.value.trim()) throw Error('请填写要求并确认处理范围。')
+            const remote = provider.value === 'codex'
+            const image = remote ? undefined : await photo(file.files?.[0])
+            live(job)
+            const raw = await request(
+              job,
+              remote
+                ? {
+                    op: 'create-template',
+                    input: { provider: 'codex', approved: true, publicBrief: brief.value },
+                    attribution: author.value,
+                  }
+                : {
+                    op: 'template',
+                    input: { approved: true, brief: brief.value, image },
+                    style: style.value,
+                    attribution: author.value,
+                  },
+            )
+            const { pkg } = await verifyTemplatePackage(raw)
+            if (pkg.template.source !== 'ai_generated') throw Error('缺少真实模型回执')
+            await review(job, { pkg, via: 'ai_generated' }, true, true)
+          },
+        ),
       true,
     )
     submit.disabled = true
     consent.onchange = () => {
       submit.disabled = !consent.checked
     }
+    const reference = row('参考图片（可选）', file),
+      styleField = row('风格标签', style)
+    const reset = () => {
+      const remote = provider.value === 'codex'
+      reference.hidden = styleField.hidden = remote
+      consent.checked = false
+      file.value = ''
+      submit.disabled = true
+      disclosure.textContent = remote
+        ? '仅发送上述公开文字要求和声明格式给 Codex，可能消耗账号额度。不会发送图片、署名或仓库文件。'
+        : '允许 Apple 本机模型读取本次要求和所选图片。通过验证后存入本机库。'
+    }
+    provider.onchange = reset
+    brief.oninput = () => {
+      consent.checked = false
+      submit.disabled = true
+    }
+    reset()
     body.append(
+      row('设计方式', provider),
       row('设计要求', brief),
-      row('参考图片（可选）', file),
-      row('风格标签', style),
+      reference,
+      styleField,
       row('署名', author),
       grant,
       submit,
     )
   }
+  async function request(job: AbortController, body: unknown) {
+    live(job)
+    const response = await fetch('/api/design', {
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: job.signal,
+      headers: { 'Content-Type': 'application/json', 'X-Forma-Selection': crypto.randomUUID() },
+      body: JSON.stringify(body),
+    })
+    const raw = await response.json()
+    if (!response.ok) throw Error(raw.error ?? '设计没有完成，当前世界已保留。')
+    live(job)
+    return raw
+  }
+
+  function revise() {
+    const w = current(),
+      original = assemblySchema.parse(w.config)
+    const model = assemblyTarget(spec, w.id)!
+    const first = model.parameters[0]
+    const brief = el('textarea')
+    brief.id = 'template-revise-brief'
+    brief.value = start.request ?? ''
+    brief.rows = 3
+    brief.maxLength = 1200
+    brief.placeholder = first
+      ? '例如，把' +
+        first.label +
+        '改为 ' +
+        (model.values[first.key] === first.max ? first.min : first.max) +
+        ' ' +
+        first.unit
+      : '描述想添加、拆除或替换的部件'
+    const locally = async (job: AbortController, config: typeof original, caption: string) => {
+      const pkg = await packTemplate(
+        revisedTemplate(config, model.title, { source: 'author_supplied', attribution: '本机作者' }),
+      )
+      await review(job, { pkg, via: 'author_supplied' }, false, false, caption)
+    }
+    const runLocal = action('revise-run', '预览参数修改', () =>
+      run('正在试算…', async (job) => {
+        const draft = structuredClone(spec)
+        const edit = parseAssemblyRequest(model, brief.value)
+        if (edit.progress !== undefined) throw Error('请使用桌面的装配进度条切换步骤。')
+        reviseAssembly(draft, w.id, edit)
+        await locally(
+          job,
+          assemblySchema.parse(draft.widgets!.find((o) => o.id === w.id)!.config),
+          '本地参数修改',
+        )
+      }),
+    )
+    const hints = el('div', undefined, 'template-chips')
+    for (const f of model.parameters) {
+      const chip = button(f.label + ' ' + model.values[f.key] + f.unit, () => {
+        brief.value = '把' + f.label + '改为 ' + model.values[f.key] + ' ' + f.unit
+        brief.dispatchEvent(new Event('input'))
+        brief.focus()
+        const i = brief.value.indexOf(String(model.values[f.key]), brief.value.indexOf('改为') + 2)
+        brief.setSelectionRange(i, i + String(model.values[f.key]).length)
+      })
+      hints.append(chip)
+    }
+    body.append(row('说说你想怎么改', brief), hints, runLocal)
+    if (allowModel && !offline) {
+      const consent = input('revise-consent')
+      consent.type = 'checkbox'
+      const grant = el('label', undefined, 'design-grant')
+      grant.append(
+        consent,
+        el(
+          'span',
+          '仅将可公开的修改要求、当前几何与参数发给 Codex CLI，可能消耗账号额度。照片和邮件留在本机。',
+        ),
+      )
+      const shape = projection(original)
+      const details = el('details'),
+        data = el('pre', JSON.stringify(shape, null, 2))
+      details.append(el('summary', '核对将发送的几何数据'), data)
+      const submit = action(
+        'revise-ai',
+        '让 Codex 改结构',
+        () =>
+          run('正在设计局部改动。可以随时取消。', async (job) => {
+            if (!consent.checked || !brief.value.trim()) throw Error('请填写修改要求并确认发送范围。')
+            const delta = await request(job, {
+              op: 'change-template',
+              input: { provider: 'codex', approved: true, publicBrief: brief.value, blueprint: shape },
+            })
+            const { pkg, change } = await changedPackage(original, model.title, delta)
+            await review(job, { pkg, via: 'ai_generated' }, false, true, change.summary)
+          }),
+        true,
+      )
+      submit.disabled = true
+      consent.onchange = () => {
+        submit.disabled = !consent.checked
+      }
+      brief.oninput = () => {
+        consent.checked = false
+        submit.disabled = true
+      }
+      body.append(grant, submit, details)
+    }
+    const surface = el('details')
+    const palette = {
+      oak: '原木',
+      stone: '石材',
+      plaster: '灰泥',
+      metal: '金属',
+      brick: '红砖',
+      slate: '瓦面',
+      matte: '哑光',
+      glass: '玻璃',
+    }
+    const eligible = original.design.steps.filter((s) =>
+      s.pieces.some((p) => Object.hasOwn(palette, p.finish)),
+    )
+    if (!eligible.length) return
+    const step = select('finish-step', Object.fromEntries(eligible.map((s) => [s.id, s.title])))
+    const from = select('finish-from', {}),
+      to = select('finish-to', palette)
+    const sync = () => {
+      from.replaceChildren()
+      const row = eligible.find((s) => s.id === step.value)!
+      for (const key of new Set(row.pieces.map((p) => p.finish)))
+        if (Object.hasOwn(palette, key)) from.add(new Option(palette[key as keyof typeof palette], key))
+      to.value = from.value === 'oak' ? 'stone' : 'oak'
+    }
+    step.onchange = sync
+    sync()
+    const material = action('finish-apply', '预览换材', () =>
+      run('正在更新材质…', async (job) => {
+        if (from.value === to.value) throw Error('请选择另一种材质。')
+        const revised = structuredClone(original)
+        for (const p of revised.design.steps.find((s) => s.id === step.value)!.pieces)
+          if (p.finish === from.value) {
+            p.finish = to.value as keyof typeof palette
+            delete p.tint
+          }
+        await locally(job, revised, '本地材质修改')
+      }),
+    )
+    const pair = el('div', undefined, 'template-pair')
+    pair.append(row('原材质', from), row('换成', to))
+    surface.append(el('summary', '给部件换材质'), row('构件组', step), pair, material)
+    body.append(surface)
+  }
+
   function authorOwn() {
     const selected = current()
     const { template } = assemblySchema.parse(selected.config)
@@ -535,5 +733,5 @@ export function openTemplates(host: Host, allowModel: boolean) {
         ),
       )
   }
-  show('library')
+  show(start.mode ?? 'library')
 }

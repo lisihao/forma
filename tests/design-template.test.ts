@@ -100,7 +100,9 @@ test('non-data, JS, malformed geometry, forged credit, silent parameters and sub
   const { pkg } = await publicLibrary.fetch(listing)
   const t = pkg.template
   assert.equal((await publicLibrary.search({ q: '音箱', style: '其他' })).length, 0)
-  assert.equal((await publicLibrary.search({ source: 'ai_generated' })).length, 0)
+  assert.ok(
+    !(await publicLibrary.search({ source: 'ai_generated' })).some((e) => e.uri === listing.uri),
+  )
   assert.throws(() => instantiateTemplate({ ...t, format: 'forma.design-template/2' }))
   assert.throws(() => instantiateTemplate({ ...t, source: 'ai_generated' }))
   assert.throws(() => instantiateTemplate({ ...t, activate: 'return 1' }))

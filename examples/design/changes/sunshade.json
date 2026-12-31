@@ -1,0 +1,322 @@
+{
+  "base": "c3dc54b0311d80d0ff04a1bcf6adc0a03e94be1c9947b4570a171142bb1bf2a2",
+  "patch": {
+    "format": "forma.design-change/1",
+    "summary": "左侧水庭增设暖木悬挑遮阳廊，以双铜柱承托横梁，浅柚木百叶角度可调，保留中央入口及踏步。",
+    "removeSteps": [],
+    "removeComponents": [],
+    "removeParameters": [],
+    "parameters": [
+      {
+        "key": "louver_tilt",
+        "label": "百叶倾角",
+        "min": 15,
+        "max": 65,
+        "step": 5,
+        "unit": "度",
+        "initial": 35
+      },
+      {
+        "key": "timber_depth",
+        "label": "木梁高度",
+        "min": 0.16,
+        "max": 0.28,
+        "step": 0.02,
+        "unit": "米",
+        "initial": 0.22
+      }
+    ],
+    "components": [
+      {
+        "id": "court_posts",
+        "title": "池畔纤细铜柱",
+        "parameters": []
+      },
+      {
+        "id": "court_frame",
+        "title": "暖木悬挑梁架",
+        "parameters": [
+          "timber_depth"
+        ]
+      },
+      {
+        "id": "court_louvers",
+        "title": "浅柚木旋转百叶",
+        "parameters": [
+          "louver_tilt"
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "id": "court_supports",
+        "title": "池畔铜柱与柱脚",
+        "pieces": [
+          {
+            "component": "court_posts",
+            "shape": "box",
+            "size": [
+              0.24,
+              0.12,
+              0.18
+            ],
+            "at": [
+              -6.94,
+              0.15,
+              4.91
+            ],
+            "finish": "stone",
+            "tint": "#D6CCB9",
+            "repeat": 2,
+            "offset": [
+              4.68,
+              0,
+              0
+            ]
+          },
+          {
+            "component": "court_posts",
+            "shape": "cylinder",
+            "size": [
+              0.145,
+              0.065,
+              0.145
+            ],
+            "at": [
+              -6.94,
+              0.2425,
+              4.91
+            ],
+            "finish": "metal",
+            "tint": "#805138",
+            "repeat": 2,
+            "offset": [
+              4.68,
+              0,
+              0
+            ]
+          },
+          {
+            "component": "court_posts",
+            "shape": "cylinder",
+            "size": [
+              0.085,
+              2.545,
+              0.085
+            ],
+            "at": [
+              -6.94,
+              1.5475,
+              4.91
+            ],
+            "finish": "metal",
+            "tint": "#B47850",
+            "repeat": 2,
+            "offset": [
+              4.68,
+              0,
+              0
+            ]
+          },
+          {
+            "component": "court_posts",
+            "shape": "box",
+            "size": [
+              0.15,
+              0.06,
+              0.15
+            ],
+            "at": [
+              -6.94,
+              2.85,
+              4.91
+            ],
+            "finish": "metal",
+            "tint": "#906044",
+            "repeat": 2,
+            "offset": [
+              4.68,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "court_beams",
+        "title": "连接主楼与架设悬挑横梁",
+        "pieces": [
+          {
+            "component": "court_frame",
+            "shape": "box",
+            "size": [
+              5.72,
+              "timber_depth",
+              0.18
+            ],
+            "at": [
+              -4.6,
+              "2.88+timber_depth/2",
+              4.91
+            ],
+            "finish": "oak",
+            "tint": "#99643F"
+          },
+          {
+            "component": "court_frame",
+            "shape": "box",
+            "size": [
+              5.72,
+              "timber_depth",
+              0.16
+            ],
+            "at": [
+              -4.6,
+              "2.88+timber_depth/2",
+              2.08
+            ],
+            "finish": "oak",
+            "tint": "#99643F"
+          },
+          {
+            "component": "court_frame",
+            "shape": "box",
+            "size": [
+              0.12,
+              "0.47-timber_depth",
+              0.16
+            ],
+            "at": [
+              -7.22,
+              "3.115+timber_depth/2",
+              2.08
+            ],
+            "finish": "metal",
+            "tint": "#956344",
+            "repeat": 4,
+            "offset": [
+              1.74,
+              0,
+              0
+            ]
+          },
+          {
+            "component": "court_frame",
+            "shape": "box",
+            "size": [
+              0.12,
+              0.08,
+              0.32
+            ],
+            "at": [
+              -7.22,
+              3.31,
+              2
+            ],
+            "finish": "metal",
+            "tint": "#956344",
+            "repeat": 4,
+            "offset": [
+              1.74,
+              0,
+              0
+            ]
+          },
+          {
+            "component": "court_frame",
+            "shape": "box",
+            "size": [
+              0.1,
+              "timber_depth",
+              2.66
+            ],
+            "at": [
+              -7.41,
+              "2.88+timber_depth/2",
+              3.49
+            ],
+            "finish": "oak",
+            "tint": "#AB7750",
+            "repeat": 2,
+            "offset": [
+              5.62,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "court_blades",
+        "title": "安装层叠斜转浅柚木百叶",
+        "pieces": [
+          {
+            "component": "court_louvers",
+            "shape": "cylinder",
+            "size": [
+              0.032,
+              2.7,
+              0.032
+            ],
+            "at": [
+              -7.22,
+              2.99,
+              3.49
+            ],
+            "rotate": [
+              90,
+              0,
+              0
+            ],
+            "finish": "metal",
+            "tint": "#946443",
+            "repeat": 23,
+            "offset": [
+              0.238,
+              0,
+              0
+            ]
+          },
+          {
+            "component": "court_louvers",
+            "shape": "box",
+            "size": [
+              0.26,
+              0.038,
+              2.64
+            ],
+            "at": [
+              -7.22,
+              2.99,
+              3.49
+            ],
+            "rotate": [
+              0,
+              0,
+              "louver_tilt"
+            ],
+            "finish": "oak",
+            "tint": "#D9AE79",
+            "repeat": 23,
+            "offset": [
+              0.238,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "generation": {
+    "model": "Codex CLI (default)",
+    "vision": false,
+    "calls": 1,
+    "elapsedMs": 137897,
+    "usage": {
+      "input": 27555,
+      "output": 1100,
+      "cached": 0
+    }
+  }
+}
