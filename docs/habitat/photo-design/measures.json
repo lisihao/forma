@@ -1,0 +1,93 @@
+{
+  "mail": "synthetic",
+  "model": "real_model",
+  "mailCalls": [
+    "search",
+    "get",
+    "attachment"
+  ],
+  "external": 0,
+  "offlineHttp": 0,
+  "errors": [],
+  "chrome": "159.0.8154.113",
+  "design": {
+    "proposer": "apple",
+    "elapsedMs": 3765,
+    "vision": true,
+    "usage": {
+      "cached": 0,
+      "input": 666,
+      "output": 61
+    },
+    "plan": {
+      "angle": 15,
+      "depthPercent": 45,
+      "finish": "oak",
+      "observation": "整体轮廓偏纵向，画面偏暖色。",
+      "stand": "none",
+      "title": "器皿",
+      "tone": "ivory",
+      "uncertainty": "侧背面、材质和实际尺寸需要确认。"
+    },
+    "width": 335,
+    "rows": 392,
+    "inferenceMs": 243.9,
+    "depthMs": 426.06
+  },
+  "accepted": {
+    "height": 32,
+    "depth": 23,
+    "angle": 6,
+    "progress": 3,
+    "stand": "none"
+  },
+  "quiet": {
+    "ms": 1103.8499999046326,
+    "requests": 0,
+    "draws": 0,
+    "frames": 0
+  },
+  "metrics": {
+    "renderer": "WebGL2 · AgX",
+    "drawCalls": 51,
+    "triangles": 2324487,
+    "shadowDraws": 0,
+    "totalCalls": 51,
+    "shadowUpdates": 21,
+    "frames": 346,
+    "idleRedraws": 0,
+    "dpr": 1,
+    "viewport": "1440 × 745",
+    "pixels": "1440 × 745",
+    "probes": 1,
+    "queued": false,
+    "camera": "clean",
+    "ae": {
+      "state": "off",
+      "ev": 0,
+      "target": 0,
+      "samples": 0
+    },
+    "scatterDraws": 0,
+    "meterDraws": 0,
+    "sceneCalls": 51,
+    "sceneTriangles": 2324487,
+    "presence": null
+  },
+  "Sample.glb": 8374496,
+  "Sample.html": 15468340,
+  "offlineQuiet": {
+    "ms": 1103.0999999046326,
+    "requests": 0,
+    "draws": 0,
+    "frames": 0
+  },
+  "Offline.glb": 8374496,
+  "Remix.html": 15467963,
+  "mobileQuiet": {
+    "ms": 1103.4000000953674,
+    "requests": 0,
+    "draws": 0,
+    "frames": 0
+  }
+}

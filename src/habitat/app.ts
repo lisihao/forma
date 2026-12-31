@@ -42,6 +42,11 @@ import { reopenHome } from './home-save'
 import { memoryKey, publicHomeCharacter, retainHomeLook, shareHome } from './home-runtime'
 import { physicsPanel } from './physics-panel'
 import projectIsland from '../../examples/habitat/project-island.world.json'
+import seasideAtelier from '../../examples/habitat/seaside-atelier.world.json'
+import seasideResidence from '../../examples/habitat/seaside-residence.world.json'
+import seasideSpeaker from '../../examples/habitat/seaside-speaker.world.json'
+import { atelierPanel } from './atelier'
+import { designTools, studioAsset } from './design'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
 import { companionPanel } from './companion-panel'
@@ -68,6 +73,7 @@ import {
   saveHabitat,
 } from '../composer/habitat-session'
 import {
+  desk,
   habitatSchema,
   measureOf,
   readHabitat,
@@ -223,6 +229,8 @@ function presentTransfer(animation: Snapshot, pane?: number) {
 }
 const board = projectPanel(current, () => stage, refresh, presentTransfer)
 const mechanics = physicsPanel(current, () => stage, refresh)
+const studios = [seasideResidence, seasideSpeaker, seasideAtelier]
+const atelier = atelierPanel(current, () => stage, refresh)
 const parts = partPanel(
   current,
   () => stage,
@@ -250,6 +258,7 @@ function widgetAction(id: string, action: string, pane?: number) {
     if (pane === undefined) parts.remember(id)
     if (action.startsWith('part/')) {
       if (pane !== undefined) return false
+      if (atelier.pick(id, decodeURIComponent(action.slice(5)))) return true
       const handled = mechanics.pick(id, decodeURIComponent(action.slice(5)))
       if (handled !== undefined) return handled
       action = 'turn'
@@ -328,6 +337,41 @@ const home = homePanel({
   portable: !!embedded,
 })
 const capabilities = capabilitiesPanel(current, refresh, () => stage)
+const renderDesign = designTools({
+  current,
+  source: currentSource,
+  refresh,
+  frame(preset) {
+    const narrow = canvas.clientWidth < 750
+    const overview = preset === 'desk'
+    const yaw = preset === 'right' ? Math.PI / 2 : preset === 'back' ? Math.PI : overview ? 0.22 : 0
+    stage?.frameAt(
+      [desk.x - (overview && !narrow ? 0.09 : 0), desk.top + (overview ? 0.33 : 0.25), desk.z],
+      yaw,
+      preset === 'top' ? 1.47 : overview ? 0.23 : 0.09,
+      overview ? (narrow ? 1.93 : 1.72) : narrow ? 2.48 : 2.75,
+    )
+  },
+  prepare() {
+    atelier.close()
+    atelier.pause()
+    companion.close()
+  },
+  adopt(owner, approval, result, previous) {
+    if (owner !== current() || future || owner.approval !== approval) throw Error('该提案已失效。')
+    const actor = activeFile()
+    const before = owner.clockIdentity
+    const skin = world().skin
+    owner.adopt(approval)
+    creations.set(before, { worldIR: previous, skin, actor })
+    creations.set(owner.clockIdentity, { worldIR: result.ir, skin: result.spec.meta.skin, actor })
+    world().worldIR = result.ir
+    world().skin = result.spec.meta.skin
+    integrity = undefined
+    byId('integrity').textContent = ''
+    refresh()
+  },
+})
 function buildWorld() {
   const owner = current()
   const ir = currentSource()
@@ -337,7 +381,7 @@ function buildWorld() {
     const before = session.clockIdentity
     const previous = { worldIR: ir, skin: skinInView(), actor: activeFile() }
     const next = replace && isHome() ? retainHomeLook(view.spec, result.spec) : result.spec
-    if (replace && isHome()) reconcileTargets(view.spec, next)
+    if (replace) reconcileTargets(view.spec, next)
     applyWorld(session, next)
     const { skin } = next.meta
     const actor = previous.actor?.id === next.character.actor ? previous.actor : undefined
@@ -681,6 +725,15 @@ function renderView(adopted?: number) {
     table(view)
   }
   mechanics.render(view, space && !future && !parts.active())
+  renderDesign(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
+  atelier.render(
+    view,
+    space &&
+      !future &&
+      !parts.active() &&
+      (current().status === 'idle' || byId('room').hasAttribute('data-planning')),
+    skinInView(),
+  )
   outdoors.sync(
     view.spec.meta.camera ?? defaultCamera,
     inspector.open() && space,
@@ -835,7 +888,11 @@ function refresh(adopted?: number) {
   renderFutures()
   renderView(adopted)
   companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
-  home.render(view, mode === 'space' && !future && skin === 'co-built-home')
+  home.render(
+    view,
+    mode === 'space' && !future && skin === 'co-built-home',
+    mode === 'space' && !future && !parts.active(),
+  )
   capabilities.render(view)
   inspector.render(view)
   if (inspector.open()) {
@@ -858,7 +915,11 @@ function showMode(next: typeof mode) {
   mode = next
   companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
   renderView()
-  home.render(view, mode === 'space' && !future && skinInView() === 'co-built-home')
+  home.render(
+    view,
+    mode === 'space' && !future && skinInView() === 'co-built-home',
+    mode === 'space' && !future && !parts.active(),
+  )
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
@@ -902,18 +963,20 @@ function chooseDomain() {
       el('strong', v.spec.meta.title),
       el(
         'span',
-        v.spec.meta.id === workshop.world.id
-          ? '开门暖杯，拉开抽屉收纳茶器'
-          : v.projects
-            ? v.facts.project_count + ' 个项目，' + v.facts.pending + ' 项待办'
-            : labels.amount +
-              ' ' +
-              amountText(v, v.facts.spent) +
-              '，' +
-              labels.tasks +
-              ' ' +
-              v.facts.pending +
-              ' 项',
+        studios.some((s) => s.world.id === v.spec.meta.id)
+          ? v.spec.character.greeting
+          : v.spec.meta.id === workshop.world.id
+            ? '开门暖杯，拉开抽屉收纳茶器'
+            : v.projects
+              ? v.facts.project_count + ' 个项目，' + v.facts.pending + ' 项待办'
+              : labels.amount +
+                ' ' +
+                amountText(v, v.facts.spent) +
+                '，' +
+                labels.tasks +
+                ' ' +
+                v.facts.pending +
+                ' 项',
       ),
     )
     list.append(item)
@@ -927,6 +990,24 @@ function chooseDomain() {
     item.disabled = !!loadingWorkshop
     item.append(el('strong', workshop.world.title), el('span', '开门暖杯，拉开抽屉收纳茶器'))
     list.prepend(item)
+  }
+  for (const studio of studios) {
+    if (embedded || worlds.some((w) => w.worldIR?.world.id === studio.world.id)) continue
+    const item = button('', async () => {
+      close()
+      const owner = current(),
+        revision = owner.revision
+      const { ir, spec } = await assembleAssets(parseWorldIR(studio))
+      if (owner !== current() || owner.revision !== revision || future || owner.status !== 'idle')
+        return
+      const opened = openHabitat(spec)
+      switchDomain(
+        worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin }) - 1,
+      )
+    })
+    item.dataset.world = studio.world.id
+    item.append(el('strong', studio.world.title), el('span', studio.world.character.greeting))
+    list.append(item)
   }
   const enter = button('拖入或粘贴新表格', () => {
     close()
@@ -1319,6 +1400,10 @@ function drop(key: string, point?: boolean | [number, number]) {
 const viewpoints = ['orbit', 'walk', 'bird'] as const
 function indicateViewpoint(value: NavigationMode) {
   outdoors.mode(value)
+  if (value !== 'orbit') {
+    atelier.close()
+    if (stage?.outdoor()?.deskShadows) stage.outdoor({ deskShadows: false })
+  }
   for (const id of viewpoints) btn(id).setAttribute('aria-pressed', String(id === value))
 }
 function bind() {
@@ -1512,7 +1597,9 @@ async function start() {
     ? structuredClone(projectIsland)
     : new Map<string, unknown>([
         ['#island-beacon', island],
+        ['#design', seasideResidence],
         ['#project-island', projectIsland],
+        ...studios.map((s) => ['#' + s.world.id, s] as [string, unknown]),
         ['#living-mechanics', workshop],
         ['#co-built-home', homeWorld],
       ]).get(location.hash)
@@ -1584,6 +1671,7 @@ async function start() {
   bind()
   refresh()
   stage = await mountHabitat(canvas, {
+    clockChanged: home.clockChanged,
     actorReady(source, grip) {
       if (source !== activeFile()) return
       library.update(source, { grip })
@@ -1651,7 +1739,8 @@ async function start() {
     if (shared) stage.outdoor({ minutes: shared.sun })
     if (!shared || !stage.restore(shared)) stage.restore(overlook)
   } else if (stage.physics()) focusMechanics()
-  else if (solo && plugins.widgets.get(solo.type)?.editor) stage.frameWidget(solo.id)
+  else if (solo && !studioAsset(view) && plugins.widgets.get(solo.type)?.editor)
+    stage.frameWidget(solo.id)
   else if (view.projects) stage.focusProject()
   else if (view.spec.ecs?.length) stage.orbit(0, 0.46, 2.1)
   if (new URLSearchParams(location.search).has('diagnostics')) {
@@ -1696,6 +1785,7 @@ async function start() {
     if (location.hash === '#tour') btn('tour').click()
     if (location.hash === '#assets') btn('assets-open').click()
     if (location.hash === '#world') btn('world-open').click()
+    if (location.hash === '#design' && !btn('design-open').hidden) btn('design-open').click()
     if (location.hash === '#shape') btn('shape').click()
     if (location.hash === '#plugins') {
       btn('inspect').click()

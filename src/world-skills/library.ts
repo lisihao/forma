@@ -5,6 +5,10 @@ import type { StudioSession } from '../composer/studio'
 import { compileSkill, type CompiledSkill, type SkillOptions } from './schema'
 
 function editLibrary(spec: HabitatSpec, update: (items: CompiledSkill[]) => void) {
+  if (spec.automation) {
+    update(spec.automation.skills.items)
+    return
+  }
   const widget = spec.widgets?.find((w) => w.id === 'home_console' && w.type === 'home-console')
   const config = homeConfig(spec)
   if (!widget || !config) throw Error('当前世界没有书房')

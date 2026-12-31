@@ -1,0 +1,32 @@
+{
+  "version": "forma.world.v1",
+  "world": {
+    "id": "seaside-atelier",
+    "title": "山海谷工作室",
+    "skin": "coastal-valley",
+    "camera": "clean",
+    "character": {
+      "name": "设计搭档",
+      "role": "建筑设计",
+      "greeting": "点「对话」，把时刻调到 16:00，试试如何挡住西晒，又能从长凳上看到海。",
+      "actor": "anime-code",
+      "pose": { "x": 1.99, "z": 1.68, "yaw": 2.68 },
+      "appearance": { "iris": "#86a4d6", "hair": "#44334f", "highlight": "#734864", "pistol": false },
+      "lines": []
+    }
+  },
+  "domain": { "budget": 100, "ledger": [], "tasks": [] },
+  "laws": [
+    { "id": "daylight", "title": "山谷日光", "metric": "pending", "op": "==", "threshold": 0, "when": "pending == 0", "target": "weather", "value": "1" }
+  ],
+  "objects": [
+    {
+      "kind": "widget", "type": "facade", "id": "west", "title": "西窗",
+      "config": { "position": [-0.42, -0.06], "angle": 7, "width": 2400, "radius": 160, "pitch": 160, "finish": "oak", "detail": true }
+    },
+    {
+      "kind": "widget", "type": "facade", "id": "east", "title": "东窗",
+      "config": { "position": [0.42, -0.06], "angle": -7, "width": 1700, "radius": 320, "pitch": 160, "finish": "metal", "detail": true }
+    }
+  ]
+}

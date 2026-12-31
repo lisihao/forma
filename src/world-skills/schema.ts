@@ -33,7 +33,8 @@ const entityEdge = z.strictObject({
   target: entityId,
   field,
   from: scalar.optional(),
-  to: scalar,
+  // An explicit wildcard subscribes to a change of this field, never to a redraw.
+  to: z.union([scalar, z.literal('*')]),
   actor: eventActor.optional(),
 })
 export const triggerSchema = z

@@ -585,13 +585,13 @@ export function homePanel(ctx: Context) {
                 : '整理完成'
     values.replaceChildren(el('strong', view.spec.character.name), badge, el('span', state.reason))
   }
-  function render(view: HabitatView, visible: boolean) {
+  function render(view: HabitatView, visible: boolean, worldVisible = false) {
     const config = visible && homeConfig(view.spec)
     document.body.toggleAttribute('data-home', !!config)
     if (!config) {
       routineButton.hidden = true
       query.render(undefined, false)
-      intent.render(undefined, false)
+      intent.render(undefined, ctx.current().status === 'idle', worldVisible ? view : undefined)
       hideSeek.render(undefined, false)
       if (active) {
         visit.routine?.dispose()
@@ -713,6 +713,7 @@ export function homePanel(ctx: Context) {
     render,
     launch,
     pickKeepsake: () => hideSeek.pickKeepsake(),
+    clockChanged: intent.clockChanged,
     player: () => hideSeek.opened() || intent.opened() || query.player(),
     get composing() {
       return !!draft && active === ctx.current()

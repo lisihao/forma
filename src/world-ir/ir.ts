@@ -7,7 +7,13 @@ import { interactionDeclaration, entitiesFor } from '../composer/interaction'
 import { assertPlainData } from '../modeling/plain-data'
 import { plugins } from '../plugins/catalog'
 import { extensionId } from '../plugins/registry'
-import { habitatSchema, parseHabitat, declaredRuleDomains, type WidgetSpec } from '../composer/habitat'
+import {
+  automationSchema,
+  habitatSchema,
+  parseHabitat,
+  declaredRuleDomains,
+  type WidgetSpec,
+} from '../composer/habitat'
 import { assertEnvironmentBindings, environmentBindingsSchema } from '../spatial/environment'
 import { forgeProposal, verifyRule } from '../../plugins/forge-sculta/proposal'
 import { schema as forgeWidget } from '../../plugins/forge-sculta/artifact'
@@ -63,6 +69,7 @@ const law = environmentBindingsSchema.element.extend(comparison.shape)
 const document = z.strictObject({
   version: z.literal('forma.world.v1'),
   physics: physicsOptions.optional(),
+  automation: automationSchema.optional(),
   world: z.strictObject({
     id: id.optional(),
     title,
@@ -80,7 +87,7 @@ const document = z.strictObject({
 export type WorldIR = z.infer<typeof document>
 
 export function habitatFor(
-  { world, domain, laws, objects, physics }: WorldIR,
+  { world, domain, laws, objects, physics, automation }: WorldIR,
   widgets: WidgetSpec[],
   declared: readonly string[] = [],
 ) {
@@ -121,6 +128,7 @@ export function habitatFor(
     tasks: complete ? tasks : tasks.map(({ project: _p, risk: _r, ...task }) => task),
     ...(complete && domain.board ? { board: domain.board } : {}),
     widgets,
+    ...(automation ? { automation: structuredClone(automation) } : {}),
     ...(ecs ? { ecs } : {}),
     ...(physics ? { physics } : {}),
     envBindings: complete ? envBindings : [],

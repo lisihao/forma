@@ -10,6 +10,7 @@ import { addGrove } from './grove'
 import { outdoorWeather } from './weather'
 import { addChannel } from './channel'
 import { landmarks } from './pavilion'
+import { coastalInventory } from './inventory'
 
 // One host clock for the entire coast: generated geometry is owned here; furnished objects remain host-owned.
 const plugin: FormaPlugin = {
@@ -20,6 +21,7 @@ const plugin: FormaPlugin = {
       id: 'coastal-valley',
       title: '临海山谷',
       scale: 'world',
+      inventory: (view) => coastalInventory(view, seaLevel),
       exposure: 1.08,
       resources: scans,
       reflection: 0.3,

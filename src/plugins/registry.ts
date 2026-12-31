@@ -49,6 +49,7 @@ const contracts = {
     })
     .refine((a) => !a.file || a.resources?.includes(a.file.resource), 'Undeclared actor file resource'),
   worlds: mountable.extend({
+    inventory: callable.optional(),
     scale: z.enum(['desk', 'room', 'world']),
     navigation: z
       .strictObject({
@@ -75,6 +76,72 @@ const contracts = {
     render2d: callable.optional(),
     inspector: callable.optional(),
     editor: callable.optional(),
+    describe: callable.optional(),
+    assembly: z.strictObject({ read: callable, edit: callable }).optional(),
+    programs: z
+      .array(
+        z.strictObject({
+          recipe: z.strictObject({
+            source: z.string().min(1).max(49152),
+            cases: z
+              .array(
+                z.strictObject({
+                  input: z.array(z.int32()).min(1).max(256),
+                  expected: z.union([z.int32(), z.literal('infeasible'), z.literal('invalid_input')]),
+                }),
+              )
+              .min(2)
+              .max(32),
+          }),
+          id: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+          title: label,
+          verbs: z.array(label).min(1).max(12),
+          example: label,
+          part: extensionId,
+          parameter: label,
+          action: extensionId,
+          stateKey: label,
+          reads: z
+            .array(
+              z.strictObject({
+                part: extensionId.optional(),
+                fields: z.array(label).min(1).max(25),
+                label,
+              }),
+            )
+            .min(1)
+            .max(8),
+          signal: z.strictObject({ target: extensionId, field: label }),
+          objective: label,
+          constraint: z.strictObject({
+            label,
+            aliases: z.array(label).min(1).max(12),
+            minimum: z.int().min(0).max(100),
+          }),
+          measure: callable,
+        }),
+      )
+      .max(8)
+      .optional(),
+    parameters: z
+      .array(
+        z.intersection(
+          z.object({ key: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,39}$/), label }),
+          z.discriminatedUnion('kind', [
+            z.object({
+              kind: z.literal('range'),
+              min: z.number(),
+              max: z.number(),
+              step: z.number().positive(),
+              unit: label,
+            }),
+            z.object({ kind: z.literal('choice'), options: z.record(extensionId, label) }),
+            z.object({ kind: z.literal('switch') }),
+          ]),
+        ),
+      )
+      .max(24)
+      .optional(),
     hint: label.optional(),
     summary: callable.optional(),
     guide: callable.optional(),

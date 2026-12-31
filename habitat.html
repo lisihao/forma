@@ -91,6 +91,10 @@
           <section id="companion-panel" aria-label="伴侣外观" hidden></section>
           <div id="loading" role="status">正在布置房间…</div>
           <button type="button" id="world-open" aria-haspopup="dialog">一句话建世界</button>
+          <div id="design-tools" hidden>
+            <button type="button" id="design-open" aria-haspopup="dialog" hidden>照片造物</button>
+            <button type="button" id="design-glb" hidden>导出 GLB</button>
+          </div>
           <aside id="simready-credit" aria-label="SimReady 物件与来源" hidden></aside>
           <div id="home-shots" role="group" aria-label="房间机位"></div>
           <div id="home-styles" role="group" aria-label="全局影调"></div>
@@ -156,6 +160,52 @@
           </div>
           <section id="physics-panel" aria-label="物理与关节" hidden></section>
           <section id="part-panel" aria-label="拆件与部件直改" hidden></section>
+          <div id="atelier" hidden>
+            <div class="atelier-bar" role="group" aria-label="工作台机位">
+              <div id="assembly-tray" role="group" aria-label="装配进度" hidden>
+                <button type="button" id="assembly-back" aria-label="上一步"></button>
+                <div class="assembly-current">
+                  <output id="assembly-amount" aria-live="polite"></output>
+                  <select id="assembly-step" aria-label="选择装配步骤"></select>
+                </div>
+                <button type="button" id="assembly-next" aria-label="下一步"></button>
+                <button type="button" id="assembly-toggle"></button>
+              </div>
+              <button type="button" data-atelier-view="desk">围桌</button>
+              <button type="button" data-atelier-view="corner">窗角</button>
+              <button type="button" data-atelier-view="lounge">坐席</button>
+              <button type="button" data-atelier-view="night">夜景</button>
+              <button type="button" id="atelier-open" aria-controls="atelier-panel" aria-expanded="false">部件透视</button>
+            </div>
+            <section id="atelier-panel" aria-label="部件透视" hidden>
+              <div class="atelier-heading"><h2>部件透视</h2><button type="button" id="atelier-close" aria-label="关闭部件透视"></button></div>
+              <div class="atelier-pair">
+                <select id="atelier-object" aria-label="选择物件"></select>
+                <select id="atelier-part" aria-label="选择部件"></select>
+              </div>
+              <output id="atelier-id"></output>
+              <details id="atelier-directory">
+                <summary>查找场景物件</summary>
+                <input id="atelier-search" type="search" maxlength="80" placeholder="输入名称、用途或 ID" aria-label="查找名称、用途或 ID" />
+                <div id="atelier-results"></div>
+              </details>
+              <div id="atelier-controls"></div>
+              <div class="atelier-access">
+                <strong>本地读数</strong>
+                <p id="atelier-scope"></p>
+                <output id="atelier-read" aria-live="polite"></output>
+                <button type="button" id="atelier-grant">允许读取</button>
+              </div>
+              <details id="atelier-sheet">
+                <summary>对照本地尺寸表</summary>
+                <p>选择 CSV 或 TSV 中的一列毫米数值。仅在本次工作台使用，不随作品导出。</p>
+                <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" aria-label="选择尺寸表" id="atelier-file" />
+                <select id="atelier-column" aria-label="选取数值列" hidden></select>
+                <button type="button" id="atelier-allow-column" hidden>允许读取本列</button>
+                <output id="atelier-table-result" aria-live="polite"></output>
+              </details>
+            </section>
+          </div>
           <section id="project-panel" aria-label="项目进度" hidden></section>
           <div id="hint" aria-live="polite" aria-atomic="true" hidden></div>
         </div>
@@ -240,6 +290,7 @@
         <section class="inspect-body" id="widget-editor" hidden></section>
         <section class="inspect-body" id="plugin-list" aria-label="插件" hidden></section>
         <div class="inspect-body" id="inspect-data">
+          <button type="button" id="inspect-objects" hidden>查询物件与部件</button>
           <div class="row section-title">
             <h3>实时渲染</h3>
             <span id="renderer"></span>

@@ -45,7 +45,11 @@ export function previewHabitat(session: StudioSession, turn: Turn, input: unknow
     throw e
   }
 }
-export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) => void) {
+export function editHabitat(
+  session: StudioSession,
+  edit: (draft: HabitatSpec) => void,
+  group?: string,
+) {
   if (session.status !== 'idle') throw Error('请先结束当前预览')
   const { spec: next, facts } = readHabitat(session.current)
   const observeReplacements = trackTargetInstances(next)
@@ -64,10 +68,10 @@ export function editHabitat(session: StudioSession, edit: (draft: HabitatSpec) =
       if (!plan) continue
       next.ecs = plan.settled
       review = session.amend(review, habitatProject(next))
-      session.adopt(review)
+      session.adopt(review, false, group)
       return plan.animation
     }
-    session.adopt(review)
+    session.adopt(review, false, group)
   } catch (error) {
     session.cancel()
     throw error

@@ -1,0 +1,410 @@
+/* Forma workbench uses the same ink, paper and selection colors as the host. */
+#room[data-atelier] #hint {
+  bottom: 84px;
+}
+#room[data-atelier] :is(#tour, #shape-open) {
+  display: none;
+}
+#room[data-atelier] #world-open {
+  top: 20px;
+}
+#room[data-atelier] #world-open span {
+  white-space: nowrap;
+}
+#room[data-atelier]:has(#atelier-panel:not([hidden])) #hint {
+  display: none;
+}
+#work:has(#room[data-atelier]) #numbers {
+  font-size: 13px;
+}
+body:has(#room[data-atelier]) #jump {
+  display: none;
+}
+#room[data-roaming] #atelier {
+  display: none;
+}
+#atelier {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+#atelier .atelier-bar,
+#atelier-panel {
+  pointer-events: auto;
+  position: absolute;
+  background: var(--flag);
+  color: var(--ink);
+  border-radius: var(--round);
+  box-shadow: var(--tag);
+}
+.atelier-bar {
+  display: flex;
+  align-items: center;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px;
+  gap: 4px;
+}
+#assembly-tray {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  padding: 4px;
+  border-radius: var(--round);
+  box-shadow: var(--tag);
+  background: var(--flag);
+  overflow: hidden;
+}
+#assembly-tray::after {
+  content: '';
+  background: var(--accent);
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--assembled);
+  height: 3px;
+}
+.assembly-current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+#assembly-amount {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+#atelier #assembly-step {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+#atelier #assembly-tray button {
+  padding-inline: 8px;
+}
+#atelier #assembly-tray #assembly-toggle {
+  background: var(--accent);
+  color: var(--light);
+  padding-inline: 14px;
+}
+#room[data-assembly] #hint {
+  bottom: 143px;
+}
+#room[data-assembly] #atelier-panel {
+  max-height: calc(100% - 217px);
+}
+#room[data-assembly]:has(#atelier-panel:not([hidden])) #assembly-tray {
+  display: none;
+}
+@media (min-width: 920px) {
+  #room[data-assembly] .atelier-bar {
+    width: max-content;
+    max-width: calc(100% - 28px);
+  }
+  #assembly-tray {
+    position: relative;
+    inset: auto;
+    width: 359px;
+    padding: 0 6px 0 0;
+    margin-right: 4px;
+    border-radius: 0;
+    border-right: 1px solid var(--edge);
+    box-shadow: none;
+    background: transparent;
+    overflow: visible;
+  }
+  #assembly-tray::after {
+    bottom: -4px;
+  }
+  #room[data-assembly] #hint {
+    bottom: 84px;
+  }
+  #room[data-assembly] #atelier-panel {
+    max-height: calc(100% - 166px);
+  }
+  #room[data-assembly] #atelier .atelier-bar > button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 850px) {
+  #room[data-assembly] #atelier-panel {
+    max-height: 42%;
+  }
+  #room[data-assembly] #atelier .atelier-bar {
+    width: min(96%, 440px);
+    justify-content: space-between;
+  }
+  #atelier #assembly-tray #assembly-toggle {
+    padding-inline: 8px;
+  }
+  #atelier #assembly-step {
+    font-size: 14px;
+  }
+  #room[data-assembly] #atelier #assembly-toggle {
+    padding-inline: 9px;
+  }
+  #assembly-amount {
+    font-size: 11px;
+  }
+}
+@media (max-width: 365px) {
+  #assembly-amount {
+    display: none;
+  }
+  #assembly-toggle svg {
+    display: none;
+  }
+}
+#atelier button,
+#atelier select {
+  min-height: 44px;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+#atelier .atelier-bar button {
+  border: 0;
+  padding: 0 16px;
+  background: none;
+  min-width: 44px;
+}
+#atelier .atelier-bar button:hover {
+  background: var(--hover);
+}
+#atelier .atelier-bar button[aria-pressed='true'] {
+  background: var(--positive);
+  color: var(--accent);
+  font-weight: 600;
+}
+#atelier .atelier-bar #atelier-open,
+#atelier-grant {
+  background: var(--accent);
+  color: var(--light);
+}
+#atelier button:active {
+  transform: translateY(1px);
+}
+#atelier-panel {
+  right: var(--pad);
+  top: 78px;
+  bottom: auto;
+  max-height: calc(100% - 166px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: min(340px, 94%);
+  padding: 14px 20px 18px;
+  scrollbar-width: thin;
+}
+.atelier-heading,
+.atelier-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#atelier .atelier-heading h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+#atelier-close {
+  padding: 0;
+  min-width: 44px;
+  border: 0;
+  background: none;
+  margin-right: -10px;
+}
+.atelier-pair > * {
+  flex: 1;
+  min-width: 0;
+}
+#atelier select {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  padding: 0 8px;
+  max-width: 100%;
+}
+#atelier-id {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0;
+}
+#atelier-controls > label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+#atelier-controls output {
+  font-weight: 600;
+}
+#atelier-controls input[type='range'] {
+  width: 100%;
+  cursor: pointer;
+  height: 34px;
+  margin: 0 0 4px;
+}
+#atelier-controls input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+#atelier-controls .atelier-pair label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  justify-content: center;
+}
+.atelier-access {
+  margin-top: 16px;
+  padding: 12px;
+  background: var(--pale);
+  border-radius: 6px;
+}
+#atelier-panel p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 4px 0;
+}
+#atelier-read,
+#atelier-table-result {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+}
+#atelier-read[data-status='ok'] {
+  color: var(--accent);
+  font-weight: 550;
+}
+#atelier-grant,
+#atelier-allow-column {
+  width: 100%;
+  margin-top: 8px;
+}
+#atelier-grant[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--accent);
+}
+#atelier-directory summary,
+#atelier-sheet summary {
+  cursor: pointer;
+  line-height: 44px;
+}
+#atelier-directory {
+  margin-bottom: 6px;
+}
+#atelier-directory summary {
+  color: var(--accent);
+  font-weight: 550;
+}
+#atelier-search {
+  min-height: 44px;
+  padding: 8px;
+  width: 100%;
+  font-size: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+}
+#atelier-results {
+  max-height: 175px;
+  overflow-y: auto;
+  margin: 6px 0;
+}
+#atelier-results button {
+  width: 100%;
+  justify-content: flex-start;
+  border: none;
+  background: none;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#atelier-results button:hover {
+  background: var(--pale);
+}
+#atelier-file {
+  max-width: 100%;
+  min-height: 44px;
+}
+#atelier-column {
+  width: 100%;
+}
+@media (max-width: 850px) {
+  #room[data-atelier]:has(#atelier-panel:not([hidden])) .room-tools {
+    display: none;
+  }
+  #room[data-atelier] #world-open {
+    display: none;
+  }
+  #work:has(#room[data-atelier]) #normal .actions :is(#compare, #toggle-view, #law) {
+    display: none;
+  }
+  #work:has(#room[data-atelier]) #normal {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+  #work:has(#room[data-atelier]) #normal .voice {
+    min-width: 0;
+    flex: 1;
+  }
+  #work:has(#room[data-atelier]) #normal .actions {
+    width: auto;
+    flex: none;
+  }
+  body:has(#room[data-atelier]) header #assets-open {
+    display: none;
+  }
+  body:has(#room[data-atelier]) #choose-domain span {
+    white-space: nowrap;
+  }
+  #atelier .atelier-bar {
+    bottom: 10px;
+    gap: 0;
+  }
+  #atelier .atelier-bar button {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  #atelier-panel {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(96%, 480px);
+    top: auto;
+    bottom: 70px;
+    max-height: 44%;
+    padding: 6px 16px 12px;
+  }
+  #atelier select {
+    font-size: 16px;
+  }
+  #atelier .atelier-heading {
+    position: sticky;
+    top: -6px;
+    background: var(--paper);
+    z-index: 1;
+  }
+}
+@media (max-width: 370px) {
+  #atelier .atelier-bar button {
+    padding-inline: 6px;
+  }
+  #atelier-open svg {
+    display: none;
+  }
+}

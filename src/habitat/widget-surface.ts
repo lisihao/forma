@@ -420,9 +420,10 @@ export function widgetSurface(
     },
     pickPart,
     pick(ray: THREE.Raycaster) {
-      if (mechanics) {
+      if (mechanics || currentView?.spec.widgets?.some((w) => plugins.widgets.get(w.type)?.describe)) {
         const hit = pickPart(ray)
-        if (hit) return 'widget:' + hit.id + ':part/' + encodeURIComponent(hit.name)
+        if (hit && (mechanics || plugins.widgets.get(mounted.get(hit.id)!.type)?.describe))
+          return 'widget:' + hit.id + ':part/' + encodeURIComponent(hit.name)
       }
       for (const [id, { instance }] of mounted) {
         const action = instance.call('pick', (widget) => widget.pick?.(ray))

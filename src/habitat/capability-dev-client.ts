@@ -6,23 +6,29 @@ import {
   type Candidate,
   type DevelopmentTask,
   type JobSnapshot,
+  type ProvenanceAccounting,
   type WorldProjection,
 } from '../../tools/capability-dev/contract'
 
 export type CandidateAdoption =
   'eligible' | 'stale_target' | 'already_installed' | 'cancelled' | 'expired' | 'unverified'
 
+export type CapabilityDevProviderInfo = {
+  id: string
+  title: string
+  mode: string
+  model?: string
+  available: boolean
+  external?: boolean
+  estimatedCostUsd: number | null
+  note?: string
+  reason?: string
+}
+
 export type CapabilityDevStatus = {
   available: boolean
   mode: string
-  providers: {
-    id: string
-    title: string
-    mode: string
-    available: boolean
-    estimatedCostUsd: number | null
-    reason?: string
-  }[]
+  providers: CapabilityDevProviderInfo[]
 }
 
 export type DraftBrief = {
@@ -46,6 +52,7 @@ export type DraftResponse = {
   provider: string
   model: string
   usage?: { input: number; output: number; cached?: number }
+  elapsedMs?: number
   estimatedCostUsd: number
 }
 
@@ -155,7 +162,9 @@ export function createCapabilityDevClient(fetcher: typeof fetch = fetch) {
     async submitTask(payload: {
       projection: WorldProjection
       task: DevelopmentTask
-      model?: 'apple'
+      provider?: string
+      model?: string
+      draftAccounting?: ProvenanceAccounting['draft']
     }): Promise<JobSnapshot> {
       const safeProjection = worldProjectionSchema.parse(payload.projection)
       const safeTask = developmentTaskSchema.parse(payload.task)
@@ -166,7 +175,9 @@ export function createCapabilityDevClient(fetcher: typeof fetch = fetch) {
             json({
               projection: safeProjection,
               task: safeTask,
+              ...(payload.provider ? { provider: payload.provider } : {}),
               ...(payload.model ? { model: payload.model } : {}),
+              ...(payload.draftAccounting ? { draftAccounting: payload.draftAccounting } : {}),
             }),
           ),
         ),

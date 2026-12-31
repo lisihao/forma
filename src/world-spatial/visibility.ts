@@ -6,7 +6,15 @@ import {
   validateBox,
   validatePoint,
 } from './geometry'
-import type { Obstacle, Point, SightSample, SpatialTarget, VisibilityResult } from './schema'
+import type { Obstacle, Point, Ray, SightSample, SpatialTarget, VisibilityResult } from './schema'
+
+/** Dense probes use the same R10 intersections as visibility(), without
+ * allocating / sorting a complete list of blockers for every ray. */
+export function visibleSamples(obstacles: readonly Obstacle[], rays: readonly Ray[]) {
+  let clear = 0
+  for (const ray of rays) if (!obstacles.some((box) => segmentHit(ray, box))) clear++
+  return clear
+}
 
 /** Samples the target center and optionally all eight corners. `visible` means at least one sample is clear. */
 export function visibility(

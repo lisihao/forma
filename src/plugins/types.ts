@@ -2,6 +2,8 @@ import type { ComputeRequest, ComputeResult } from '../world-capabilities/contra
 import type * as THREE from 'three'
 import type { ActorAppearance, ActorLook } from '../composer/appearance'
 import type { AffordanceRegistry } from '../world-query/executor'
+import type { WidgetDescription } from '../world-query/components'
+import type { SceneEntity } from '../world-query/schema'
 import type { ZodType } from 'zod'
 import type { HabitatMeasure, HabitatSpec, HabitatView } from '../composer/habitat'
 import type { TableInferenceOptions } from '../composer/table-inference'
@@ -62,6 +64,48 @@ export type WidgetInstance<T = unknown> = Instance<WidgetState<T>> & {
   diagnostics?(): unknown
 }
 export type WidgetSelection<T> = { id: string; config: T } | undefined
+/** Optional, data-only editing contract. The editor never owns the geometry,
+ * the running timer, or a mutable reference to the persisted declaration. */
+export type AssemblyEdit = { progress?: number; values?: Record<string, number> }
+export type AssemblyPlan = {
+  progress: number
+  steps: { id: string; title: string }[]
+  parameters: Extract<WidgetParameter, { kind: 'range' }>[]
+  values: Record<string, number>
+}
+export type AssemblyEditor<T> = {
+  read(config: T): AssemblyPlan
+  edit(config: T, change: AssemblyEdit): T
+}
+/** Publish candidate measurements for one scalar actuator. The adapter
+ * receives only approved fields. It cannot pick, persist or apply the result. */
+export type ComponentProgram = {
+  recipe: Pick<import('../world-capabilities/parametric-package').ActionRecipe, 'source' | 'cases'>
+  id: string
+  title: string
+  verbs: string[]
+  example: string
+  part: string
+  parameter: string
+  action: string
+  stateKey: string
+  reads: { part?: string; fields: string[]; label: string }[]
+  signal: { target: string; field: string }
+  objective: string
+  constraint: { label: string; aliases: string[]; minimum: number }
+  measure(facts: Record<string, Record<string, number | boolean | string>>): {
+    active: boolean
+    fallback: number
+    candidates: { value: number; score: number; retained: number }[]
+  }
+}
+/** A small control surface for published scalar fields. Changes still run
+ * through the owning widget schema and a single Workspace transaction. */
+export type WidgetParameter = { key: string; label: string } & (
+  | { kind: 'range'; min: number; max: number; step: number; unit: string }
+  | { kind: 'choice'; options: Record<string, string> }
+  | { kind: 'switch' }
+)
 export type WidgetEditorContext<T> = {
   root: HTMLElement
   signal: AbortSignal
@@ -83,6 +127,11 @@ export type WidgetExtension<T = unknown> = Extension &
       frame(yaw: number, elevation: number, zoom: number): void
     }): Disposable
     hint?: string
+    /** Only explicit semantic fields are eligible for object-level queries. */
+    describe?(config: T): WidgetDescription
+    assembly?: AssemblyEditor<T>
+    programs?: readonly ComponentProgram[]
+    parameters?: readonly WidgetParameter[]
     summary?(config: T, facts?: Readonly<HabitatView['facts']>): string
     /** Optional, read-only guide text for the current workspace projection. */
     guide?(config: T, facts: Readonly<HabitatView['facts']>): string | undefined
@@ -122,6 +171,8 @@ export type WorldFrame = {
   now: number
 }
 export type OutdoorSettings = {
+  /** Optional tight light frustum while inspecting a desk-scale object. */
+  deskShadows?: boolean
   minutes: number
   breeze: boolean
   lightning: boolean
@@ -154,6 +205,8 @@ export type WorldNavigation = {
 }
 export type WorldExtension = Extension &
   ResourceOwner & {
+    /** Public, named fixtures. Independent of visual batching, pose sampling and LOD. */
+    inventory?(view: HabitatView): SceneEntity[]
     scale: 'desk' | 'room' | 'world'
     navigation?: WorldNavigation
     exposure?: number

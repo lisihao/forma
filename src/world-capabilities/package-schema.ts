@@ -50,10 +50,13 @@ const verificationCase = z.strictObject({
   input: z.array(z.number()).nullable(),
   expectedStatus: status,
   expectedCost: z.number().optional(),
+  origin: z.enum(['author_supplied', 'model_drafted', 'model_drafted_edited']).optional(),
   actualStatus: z.string(),
   actualCost: z.number().optional(),
   passed: z.boolean(),
 })
+const count = z.number().int().nonnegative()
+const elapsed = z.number().nonnegative()
 export const verificationReceiptSchema = z
   .strictObject({
     format: z.literal('forma.capability-verification/1'),
@@ -88,7 +91,41 @@ export const verificationReceiptSchema = z
         verify: z.number(),
       }),
       estimatedCostUsd: z.number().nullable(),
+      accounting: z
+        .strictObject({
+          draft: z.strictObject({
+            source: z.enum(['none', 'real_model', 'human_supplied']),
+            provider: z.string().optional(),
+            model: z.string().optional(),
+            calls: count,
+            inputTokens: count.nullable(),
+            outputTokens: count.nullable(),
+            elapsedMs: elapsed,
+            estimatedCostUsd: elapsed.nullable(),
+            reverted: z.boolean().optional(),
+          }),
+          cases: z.strictObject({
+            publicTotal: count,
+            authorSupplied: count,
+            modelDrafted: count,
+            modelDraftedEdited: count,
+            hiddenIndependent: count,
+          }),
+        })
+        .optional(),
     }),
+    independentHoldout: z
+      .strictObject({
+        total: count,
+        passed: count,
+        okCount: count,
+        refusalCount: count,
+        uniqueInputs: count.optional(),
+        effectiveVerified: count.optional(),
+        revealedToCoder: z.literal(false),
+        casesDigest: digest,
+      })
+      .optional(),
     verifiedAt: z.iso.datetime({ offset: true }),
     passed: z.boolean(),
   })
@@ -107,6 +144,25 @@ export const verificationReceiptSchema = z
       ctx.addIssue({ code: 'custom', path: ['cases'], message: 'A passing ok case is required' })
     if (!receipt.cases.some((c) => c.expectedStatus !== 'ok'))
       ctx.addIssue({ code: 'custom', path: ['cases'], message: 'A refusal case is required' })
+    if (
+      receipt.independentHoldout &&
+      (receipt.independentHoldout.total <= 0 ||
+        receipt.independentHoldout.passed > receipt.independentHoldout.total ||
+        (receipt.independentHoldout.uniqueInputs !== undefined &&
+          (receipt.independentHoldout.uniqueInputs > receipt.independentHoldout.total ||
+            (receipt.passed &&
+              receipt.independentHoldout.uniqueInputs !== receipt.independentHoldout.total))) ||
+        (receipt.independentHoldout.effectiveVerified !== undefined &&
+          (receipt.independentHoldout.effectiveVerified > receipt.independentHoldout.total ||
+            (receipt.passed &&
+              receipt.independentHoldout.effectiveVerified !== receipt.independentHoldout.total))) ||
+        (receipt.passed && receipt.independentHoldout.passed !== receipt.independentHoldout.total))
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['independentHoldout'],
+        message: 'Inconsistent independent holdout summary',
+      })
   })
 export type VerificationReceipt = z.infer<typeof verificationReceiptSchema>
 

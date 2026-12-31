@@ -1,0 +1,7 @@
+{
+  "id": "widget-assembly",
+  "apiVersion": 1,
+  "version": "0.1.0",
+  "title": "参数装配",
+  "description": "Build inspectable parts from dimensions, dependency steps and material declarations."
+}

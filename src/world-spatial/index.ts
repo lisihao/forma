@@ -1,6 +1,6 @@
 export * from './schema'
 export { distanceMeters, intersects, segmentHit } from './geometry'
-export { visibility } from './visibility'
+export { visibility, visibleSamples } from './visibility'
 export * from './reach'
 export * from './occupancy'
 export * from './placement'

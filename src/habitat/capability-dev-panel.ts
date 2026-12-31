@@ -14,8 +14,10 @@ import type { HabitatStage } from './stage'
 import { frameEntity } from './world-query-panel'
 import type {
   Candidate,
+  CaseOrigin,
   DevelopmentTask,
   JobSnapshot,
+  ProvenanceAccounting,
   TestCase,
 } from '../../tools/capability-dev/contract'
 
@@ -24,6 +26,7 @@ type CaseRow = {
   input: string
   expectedStatus: 'ok' | 'infeasible' | 'invalid_input' | 'missing_data'
   expectedCost: string
+  origin: CaseOrigin
 }
 
 type DraftBriefForm = {
@@ -38,6 +41,13 @@ type DraftBriefForm = {
   inputFormat: string
   trigger: 'book-open' | 'manual'
   cases: CaseRow[]
+  hiddenCases: CaseRow[]
+}
+
+const originLabels: Record<CaseOrigin, string> = {
+  author_supplied: '自拟',
+  model_drafted: '模型起草·待核正',
+  model_drafted_edited: '模型起草·已核正',
 }
 
 type DevState =
@@ -86,6 +96,17 @@ function parseVector(text: string): number[] | null {
   return nums
 }
 
+function defaultDraftAccounting(): ProvenanceAccounting['draft'] {
+  return {
+    source: 'none',
+    calls: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    elapsedMs: 0,
+    estimatedCostUsd: 0,
+  }
+}
+
 function defaultForm(targetId: string, prompt: string, isBook: boolean): DraftBriefForm {
   return {
     targetId,
@@ -99,9 +120,10 @@ function defaultForm(targetId: string, prompt: string, isBook: boolean): DraftBr
     inputFormat: '有界整数数组（用逗号分隔）',
     trigger: isBook ? 'book-open' : 'manual',
     cases: [
-      { name: '正向样例', input: '', expectedStatus: 'ok', expectedCost: '' },
-      { name: '拒绝反例', input: '', expectedStatus: 'infeasible', expectedCost: '' },
+      { name: '正向样例', input: '', expectedStatus: 'ok', expectedCost: '', origin: 'author_supplied' },
+      { name: '拒绝反例', input: '', expectedStatus: 'infeasible', expectedCost: '', origin: 'author_supplied' },
     ],
+    hiddenCases: [],
   }
 }
 
@@ -126,8 +148,13 @@ export function capabilityDevPanel(
   let form: DraftBriefForm = defaultForm('desk_book', '', true)
   let serverStatus: CapabilityDevStatus | undefined
   let statusError: string | undefined
+  let selectedProvider = 'apple'
+  let selectedModel = ''
   let draftNotice = ''
   let preDraftForm: DraftBriefForm | undefined
+  let draftAccounting: ProvenanceAccounting['draft'] = defaultDraftAccounting()
+  let activeHiddenCases: TestCase[] = []
+  let advancedOpen = true
   let pollTimer: number | undefined
   let draftAbort: AbortController | undefined
   let verifyAbort: AbortController | undefined
@@ -171,6 +198,13 @@ export function capabilityDevPanel(
     try {
       serverStatus = await client.status()
       statusError = undefined
+      if (
+        serverStatus.providers.length &&
+        !serverStatus.providers.some((p) => p.id === selectedProvider)
+      ) {
+        selectedProvider = serverStatus.providers.find((p) => p.id === 'apple')?.id ?? serverStatus.providers[0].id
+        selectedModel = ''
+      }
     } catch (error) {
       serverStatus = undefined
       statusError = '未连接到本机开发服务：' + message(error)
@@ -211,6 +245,8 @@ export function capabilityDevPanel(
       form = defaultForm(chosen, promptText.trim(), kind === 'book')
       draftNotice = ''
       preDraftForm = undefined
+      draftAccounting = defaultDraftAccounting()
+      activeHiddenCases = []
       state = { phase: 'editing' }
     }
     void refreshStatus()
@@ -229,6 +265,7 @@ export function capabilityDevPanel(
     draftAbort?.abort()
     verifyAbort?.abort()
     activeJobId = undefined
+    activeHiddenCases = []
     state = { phase: 'editing' }
     notify()
   }
@@ -261,6 +298,23 @@ export function capabilityDevPanel(
       )
       if (controller.signal.aborted || owner !== ctx.current()) return
       preDraftForm = snapshot
+      draftAccounting = {
+        source: 'real_model',
+        provider: res.provider,
+        model: res.model,
+        calls: draftAccounting.calls + 1,
+        inputTokens:
+          res.usage && draftAccounting.inputTokens !== null
+            ? draftAccounting.inputTokens + res.usage.input
+            : null,
+        outputTokens:
+          res.usage && draftAccounting.outputTokens !== null
+            ? draftAccounting.outputTokens + res.usage.output
+            : null,
+        elapsedMs: draftAccounting.elapsedMs + (res.elapsedMs ?? 0),
+        estimatedCostUsd: 0,
+        reverted: false,
+      }
       const b = res.brief
       form = {
         ...form,
@@ -277,16 +331,18 @@ export function capabilityDevPanel(
             input: b.okInput.join(', '),
             expectedStatus: 'ok',
             expectedCost: String(b.okExpected),
+            origin: 'model_drafted',
           },
           {
             name: b.failName,
             input: b.failInput.join(', '),
             expectedStatus: b.failStatus,
             expectedCost: '',
+            origin: 'model_drafted',
           },
         ],
       }
-      draftNotice = `本机 ${res.model} 已起草（输入 ${res.usage?.input ?? '?'} / 输出 ${res.usage?.output ?? '?'} token，$0），请核对并可自由修改正反例后再授权开发。`
+      draftNotice = `本机 ${res.model} 已起草（输入 ${res.usage?.input ?? '?'} / 输出 ${res.usage?.output ?? '?'} token，耗时 ${Math.round(res.elapsedMs ?? 0)} ms，$0），请核对并可自由修改正反例后再授权开发。`
       state = { phase: 'editing' }
     } catch (error) {
       if (controller.signal.aborted || owner !== ctx.current()) return
@@ -309,21 +365,27 @@ export function capabilityDevPanel(
     if (!inputFormat) throw Error('请说明输入整数数组的含义。')
     if (form.cases.length < 2) throw Error('请至少保留 1 个正向样例和 1 个反例。')
 
-    const parsedCases: TestCase[] = []
-    for (const row of form.cases) {
-      const name = row.name.trim() || (row.expectedStatus === 'ok' ? '正向样例' : '拒绝反例')
-      const vec = parseVector(row.input)
-      if (vec === null) throw Error(`样例「${name}」只能包含用逗号分隔的 32 位整数。`)
-      if (row.expectedStatus === 'ok') {
-        const expected = Number(row.expectedCost.trim())
-        if (!row.expectedCost.trim() || !Number.isInteger(expected))
-          throw Error(`正向样例「${name}」需要填写预期整数结果。`)
-        if (!vec.length) throw Error(`正向样例「${name}」输入不能为空。`)
-        parsedCases.push({ name, input: vec, expectedStatus: 'ok', expectedCost: expected })
-      } else {
-        parsedCases.push({ name, input: vec, expectedStatus: row.expectedStatus })
+    const parseRows = (rows: CaseRow[], label: string): TestCase[] => {
+      const out: TestCase[] = []
+      for (const row of rows) {
+        const name = row.name.trim() || (row.expectedStatus === 'ok' ? `${label}正向例` : `${label}反例`)
+        const vec = parseVector(row.input)
+        if (vec === null) throw Error(`${label}「${name}」只能包含用逗号分隔的 32 位整数。`)
+        if (row.expectedStatus === 'ok') {
+          const expected = Number(row.expectedCost.trim())
+          if (!row.expectedCost.trim() || !Number.isInteger(expected))
+            throw Error(`${label}正向样例「${name}」需要填写预期整数结果。`)
+          if (!vec.length) throw Error(`${label}正向样例「${name}」输入不能为空。`)
+          out.push({ name, input: vec, expectedStatus: 'ok', expectedCost: expected, origin: row.origin })
+        } else {
+          out.push({ name, input: vec, expectedStatus: row.expectedStatus, origin: row.origin })
+        }
       }
+      return out
     }
+
+    const parsedCases = parseRows(form.cases, '公开样例')
+    const parsedHidden = parseRows(form.hiddenCases, '隐藏复验样例')
     const okCases = parsedCases.filter((c) => c.expectedStatus === 'ok')
     const failCases = parsedCases.filter((c) => c.expectedStatus !== 'ok' && c.input && c.input.length > 0)
     if (!okCases.length) throw Error('至少需要 1 个正向（ok）样例。')
@@ -341,6 +403,23 @@ export function capabilityDevPanel(
         )
       }
       seenInputs.set(key, c)
+    }
+    const seenHidden = new Map<string, TestCase>()
+    for (const h of parsedHidden) {
+      const key = JSON.stringify(h.input)
+      const pub = seenInputs.get(key)
+      if (pub) {
+        throw Error(
+          `隐藏复验样例「${h.name}」与公开样例「${pub.name}」输入重复，请改用模型未见过的新输入。`,
+        )
+      }
+      const prevHidden = seenHidden.get(key)
+      if (prevHidden) {
+        throw Error(
+          `隐藏复验样例「${prevHidden.name}」与「${h.name}」输入重复，每个隐藏样例必须使用不同的输入向量。`,
+        )
+      }
+      seenHidden.set(key, h)
     }
 
     const world = roomRegistry(readHabitat(ctx.current().current)).snapshot()
@@ -383,6 +462,7 @@ export function capabilityDevPanel(
         requires: '有界整数数组输入（<= 256 项），64 KiB 隔离 Wasm，仅显示摘要',
       },
       cases: parsedCases,
+      ...(parsedHidden.length ? { hiddenCases: parsedHidden } : {}),
       counterexample: `${failCases[0].name}: ${failCases[0].expectedStatus}`.slice(0, 160),
     }
   }
@@ -400,13 +480,18 @@ export function capabilityDevPanel(
     }
     clearPoll()
     verifyAbort?.abort()
+    const hiddenSnapshot = task.hiddenCases ? structuredClone(task.hiddenCases) : []
     try {
+      const isReal = serverStatus?.mode === 'real_model'
       const job = await client.submitTask({
         projection,
         task,
-        model: serverStatus?.mode === 'real_model' ? 'apple' : undefined,
+        ...(isReal ? { provider: selectedProvider } : {}),
+        ...(isReal && selectedModel.trim() ? { model: selectedModel.trim() } : {}),
+        draftAccounting: structuredClone(draftAccounting),
       })
       activeJobId = job.jobId
+      activeHiddenCases = hiddenSnapshot
       state = { phase: 'running', job, targetId: form.targetId, titleZh: task.definition.title.zh }
       notify()
       schedulePoll(job.jobId, owner)
@@ -472,7 +557,11 @@ export function capabilityDevPanel(
       }
       verifyAbort?.abort()
       const controller = (verifyAbort = new AbortController())
-      const reverified = await verifyCapabilityPackage(candidate.package, controller.signal)
+      const reverified = await verifyCapabilityPackage(
+        candidate.package,
+        controller.signal,
+        activeHiddenCases.length ? activeHiddenCases : undefined,
+      )
       if (
         controller.signal.aborted ||
         activeJobId !== jobId ||
@@ -511,6 +600,7 @@ export function capabilityDevPanel(
     verifyAbort?.abort()
     const id = activeJobId
     activeJobId = undefined
+    activeHiddenCases = []
     const titleZh =
       state.phase === 'running' || state.phase === 'verifying' ? state.titleZh : form.titleZh
     state = { phase: 'cancelled', titleZh }
@@ -540,7 +630,9 @@ export function capabilityDevPanel(
     try {
       await installCapabilityPackage(session, candidate.package, candidate.target.id)
       activeJobId = undefined
+      activeHiddenCases = []
       preDraftForm = undefined
+      draftAccounting = defaultDraftAccounting()
       state = {
         phase: 'installed',
         titleZh: candidate.package.definition.title.zh,
@@ -558,6 +650,7 @@ export function capabilityDevPanel(
 
   function discardCandidate() {
     activeJobId = undefined
+    activeHiddenCases = []
     state = { phase: 'idle' }
     hide()
     onChanged()
@@ -569,11 +662,11 @@ export function capabilityDevPanel(
       p.usage.inputTokens === null
         ? '用量未报告'
         : `输入 ${p.usage.inputTokens} / 输出 ${p.usage.outputTokens} token`
-    const costText = p.estimatedCostUsd === 0 ? '$0（本机）' : p.estimatedCostUsd === null ? '未知' : `$${p.estimatedCostUsd}`
+    const costText = p.estimatedCostUsd === 0 ? '$0（本机）' : p.estimatedCostUsd === null ? '按服务方计费 / 未知' : `$${p.estimatedCostUsd}`
     box.append(
       el(
         'span',
-        `${sourceLabels[p.source] ?? p.source}${p.model ? ` · ${p.model}` : ''}${p.provider ? ` (${p.provider})` : ''}`,
+        `编程：${sourceLabels[p.source] ?? p.source}${p.model ? ` · ${p.model}` : ''}${p.provider ? ` (${p.provider})` : ''}`,
       ),
       el('span', `调用 ${p.usage.calls} 次 · ${usageText} · 费用 ${costText}`),
       el(
@@ -581,6 +674,28 @@ export function capabilityDevPanel(
         `初稿 ${p.attempts.initial} · 修复 ${p.attempts.repairs}/${p.attempts.maxRepairs} · 模型 ${Math.round(p.timingsMs.model)} ms / 编译 ${Math.round(p.timingsMs.build)} ms / 验算 ${Math.round(p.timingsMs.verify)} ms`,
       ),
     )
+    if (p.accounting?.draft && (p.accounting.draft.calls > 0 || p.accounting.draft.reverted)) {
+      const d = p.accounting.draft
+      const dUsage =
+        d.inputTokens === null
+          ? '用量未报告'
+          : `输入 ${d.inputTokens} / 输出 ${d.outputTokens} token`
+      box.append(
+        el(
+          'span',
+          `起草账目：${d.model ?? d.provider ?? d.source} · ${d.calls} 次 · ${dUsage} · ${Math.round(d.elapsedMs)} ms${d.reverted ? '（已退回重填）' : ''}`,
+        ),
+      )
+    }
+    if (p.accounting?.cases) {
+      const c = p.accounting.cases
+      box.append(
+        el(
+          'span',
+          `算例分账：公开 ${c.publicTotal} 例（自拟 ${c.authorSupplied} / 模型起草待核正 ${c.modelDrafted} / 模型起草已核正 ${c.modelDraftedEdited}）· 独立隐藏复验 ${c.hiddenIndependent} 例`,
+        ),
+      )
+    }
     return box
   }
 
@@ -592,12 +707,9 @@ export function capabilityDevPanel(
       const warn = el('p', statusError, 'cap-dev-warn')
       root.append(warn)
     } else if (serverStatus) {
-      const apple = serverStatus.providers.find((p) => p.id === 'apple')
       const modeText =
         serverStatus.mode === 'real_model'
-          ? apple?.available
-            ? '当前后端：Apple 本机模型 (FoundationModels) · $0 本地推理不外传'
-            : `Apple 本机模型不可用：${apple?.reason ?? '未知'}`
+          ? '选择编程模型（默认本机 Apple $0；强模型仅在主动选择并授权后发送公开信息）'
           : `当前后端：${sourceLabels[serverStatus.mode] ?? serverStatus.mode}`
       root.append(el('p', modeText, 'cap-dev-note'))
     }
@@ -643,13 +755,71 @@ export function capabilityDevPanel(
       promptInput.oninput = () => (form.prompt = promptInput.value)
       promptWrap.append(promptInput)
 
+      const activeProvider = serverStatus?.providers.find((p) => p.id === selectedProvider)
+      const providerWrap = el('label', '编程模型提供方', 'cap-dev-field')
+      const providerSel = el('select')
+      providerSel.id = 'cap-dev-provider'
+      if (serverStatus?.providers.length) {
+        for (const item of serverStatus.providers) {
+          const suffix = item.available
+            ? item.external
+              ? '（主动选择后外发）'
+              : '（本机 $0）'
+            : `（不可用：${item.reason ?? '未配置'}）`
+          const opt = new Option(`${item.title}${suffix}`, item.id)
+          opt.disabled = !item.available
+          providerSel.add(opt)
+        }
+        providerSel.value = selectedProvider
+      } else {
+        providerSel.add(new Option('Apple 本机模型 (FoundationModels)', 'apple'))
+      }
+      providerSel.disabled = busy || ctx.portable || serverStatus?.mode !== 'real_model'
+      providerSel.onchange = () => {
+        selectedProvider = providerSel.value
+        selectedModel = ''
+        render()
+      }
+      providerWrap.append(providerSel)
+
+      const modelWrap = el('label', '指定模型名（可选，留空用默认）', 'cap-dev-field')
+      const modelIn = el('input')
+      modelIn.id = 'cap-dev-model'
+      modelIn.value = selectedModel
+      modelIn.placeholder = activeProvider?.model || 'default'
+      modelIn.disabled = busy || ctx.portable || serverStatus?.mode !== 'real_model' || selectedProvider === 'apple'
+      modelIn.oninput = () => (selectedModel = modelIn.value)
+      modelWrap.append(modelIn)
+
+      const disclosure = el('div', undefined, 'cap-dev-disclosure')
+      disclosure.id = 'cap-dev-disclosure'
+      const providerSummary = activeProvider
+        ? `${activeProvider.title}${selectedModel.trim() ? ` · ${selectedModel.trim()}` : activeProvider.model ? ` · ${activeProvider.model}` : ''}`
+        : selectedProvider
+      disclosure.append(
+        el('strong', `发送披露：${providerSummary}`),
+        el(
+          'span',
+          activeProvider?.external
+            ? '授权后仅将公开需求、公开格式说明与下方「公开样例」发往所选服务（按服务方计费）；不会发送私人存档、凭据或「独立隐藏复验样例」。'
+            : '仅在本机推理（$0，不外传）。「独立隐藏复验样例」不会提供给编程模型。',
+        ),
+      )
+      if (form.cases.some((c) => c.origin === 'model_drafted')) {
+        disclosure.append(el('span', '提示：存在尚未手动核正的模型起草样例，请确认语义与预期结果无误。'))
+      }
+      if (!form.hiddenCases.length) {
+        disclosure.append(el('span', '建议至少添加 1–2 个「独立隐藏复验样例」，防止模型硬编码公开样例。'))
+      }
+
+      const appleProvider = serverStatus?.providers.find((p) => p.id === 'apple')
       const draftBtn = button(
         busy ? '正在起草…' : '让本机模型起草正反例',
         () => void draftWithModel(),
         Sparkles,
       )
       draftBtn.id = 'cap-dev-draft'
-      draftBtn.disabled = busy || ctx.portable || serverStatus?.mode !== 'real_model' || !serverStatus.available
+      draftBtn.disabled = busy || ctx.portable || !appleProvider?.available
       const draftRow = el('div', undefined, 'intent-actions')
       draftRow.append(draftBtn)
       if (preDraftForm) {
@@ -657,7 +827,8 @@ export function capabilityDevPanel(
           if (!preDraftForm) return
           form = preDraftForm
           preDraftForm = undefined
-          draftNotice = ''
+          draftAccounting = { ...draftAccounting, reverted: true }
+          draftNotice = '已退回起草前表单（起草调用与 token 仍如实单列记账）。'
           state = { phase: 'editing' }
           notify()
         })
@@ -688,24 +859,43 @@ export function capabilityDevPanel(
       trigSel.onchange = () => (form.trigger = trigSel.value as 'book-open' | 'manual')
       trigWrap.append(trigSel)
 
-      const casesBox = el('div', undefined, 'cap-dev-cases')
-      casesBox.append(el('strong', '公开正反例（核对无误后再授权）'))
-      form.cases.forEach((row, idx) => {
+      const renderCaseRow = (
+        row: CaseRow,
+        idx: number,
+        rows: CaseRow[],
+        kind: 'public' | 'hidden',
+      ) => {
         const card = el('div', undefined, 'cap-dev-case')
         card.dataset.caseIndex = String(idx)
+        card.dataset.caseKind = kind
+        const markEdited = () => {
+          if (row.origin === 'model_drafted') {
+            row.origin = 'model_drafted_edited'
+            const badge = card.querySelector('.cap-dev-origin')
+            if (badge) badge.textContent = originLabels[row.origin]
+          }
+        }
+        const labelPrefix = kind === 'hidden' ? `隐藏样例 ${idx + 1}` : `样例 ${idx + 1}`
+        const originTag = el('span', originLabels[row.origin], 'cap-dev-origin')
         const nameIn = el('input')
         nameIn.value = row.name
-        nameIn.placeholder = '样例说明'
+        nameIn.placeholder = kind === 'hidden' ? '隐藏复验说明' : '样例说明'
         nameIn.disabled = busy
-        nameIn.oninput = () => (row.name = nameIn.value)
+        nameIn.oninput = () => {
+          row.name = nameIn.value
+          markEdited()
+        }
         const vecIn = el('input')
         vecIn.value = row.input
         vecIn.placeholder = '整数数组，如 120, 30, 45'
-        vecIn.setAttribute('aria-label', `样例 ${idx + 1} 输入数组`)
+        vecIn.setAttribute('aria-label', `${labelPrefix} 输入数组`)
         vecIn.disabled = busy
-        vecIn.oninput = () => (row.input = vecIn.value)
+        vecIn.oninput = () => {
+          row.input = vecIn.value
+          markEdited()
+        }
         const stSel = el('select')
-        stSel.setAttribute('aria-label', `样例 ${idx + 1} 预期状态`)
+        stSel.setAttribute('aria-label', `${labelPrefix} 预期状态`)
         stSel.add(new Option('通过 (ok)', 'ok'))
         stSel.add(new Option('无解 (infeasible)', 'infeasible'))
         stSel.add(new Option('输入无效 (invalid_input)', 'invalid_input'))
@@ -715,29 +905,49 @@ export function capabilityDevPanel(
         const costIn = el('input')
         costIn.value = row.expectedCost
         costIn.placeholder = '预期整数结果'
-        costIn.setAttribute('aria-label', `样例 ${idx + 1} 预期结果`)
+        costIn.setAttribute('aria-label', `${labelPrefix} 预期结果`)
         costIn.hidden = row.expectedStatus !== 'ok'
         costIn.disabled = busy
-        costIn.oninput = () => (row.expectedCost = costIn.value)
+        costIn.oninput = () => {
+          row.expectedCost = costIn.value
+          markEdited()
+        }
         stSel.onchange = () => {
           row.expectedStatus = stSel.value as CaseRow['expectedStatus']
           costIn.hidden = row.expectedStatus !== 'ok'
+          markEdited()
         }
         const rm = button('删除', () => {
-          form.cases.splice(idx, 1)
+          rows.splice(idx, 1)
           render()
         })
-        rm.disabled = busy || form.cases.length <= 2
-        card.append(nameIn, vecIn, stSel, costIn, rm)
-        casesBox.append(card)
-      })
+        rm.disabled = busy || (kind === 'public' && rows.length <= 2)
+        card.append(originTag, nameIn, vecIn, stSel, costIn, rm)
+        return card
+      }
+
+      const casesBox = el('div', undefined, 'cap-dev-cases')
+      casesBox.append(el('strong', '公开正反例（随需求发给所选模型，核对无误后再授权）'))
+      form.cases.forEach((row, idx) => casesBox.append(renderCaseRow(row, idx, form.cases, 'public')))
       const addBtns = el('div', undefined, 'intent-actions')
       const addOk = button('加正向例', () => {
-        form.cases.push({ name: '正向例', input: '', expectedStatus: 'ok', expectedCost: '' })
+        form.cases.push({
+          name: '正向例',
+          input: '',
+          expectedStatus: 'ok',
+          expectedCost: '',
+          origin: 'author_supplied',
+        })
         render()
       })
       const addFail = button('加反例', () => {
-        form.cases.push({ name: '反例', input: '', expectedStatus: 'infeasible', expectedCost: '' })
+        form.cases.push({
+          name: '反例',
+          input: '',
+          expectedStatus: 'infeasible',
+          expectedCost: '',
+          origin: 'author_supplied',
+        })
         render()
       })
       addOk.id = 'cap-dev-add-ok'
@@ -746,20 +956,98 @@ export function capabilityDevPanel(
       addBtns.append(addOk, addFail)
       casesBox.append(addBtns)
 
+      const hiddenBox = el('div', undefined, 'cap-dev-hidden-cases')
+      hiddenBox.id = 'cap-dev-hidden-cases'
+      hiddenBox.append(
+        el('strong', '独立隐藏复验样例（编写模型不可见，防硬编码）'),
+        el('p', '仅在本机验算阶段与浏览器隔离 Worker 复验阶段使用；不写入模型提示词或公开回执明细。', 'cap-dev-note'),
+      )
+      form.hiddenCases.forEach((row, idx) =>
+        hiddenBox.append(renderCaseRow(row, idx, form.hiddenCases, 'hidden')),
+      )
+      const hiddenBtns = el('div', undefined, 'intent-actions')
+      const addHiddenOk = button('加隐藏正向例', () => {
+        form.hiddenCases.push({
+          name: '隐藏正向例',
+          input: '',
+          expectedStatus: 'ok',
+          expectedCost: '',
+          origin: 'author_supplied',
+        })
+        render()
+      })
+      const addHiddenFail = button('加隐藏反例', () => {
+        form.hiddenCases.push({
+          name: '隐藏反例',
+          input: '',
+          expectedStatus: 'infeasible',
+          expectedCost: '',
+          origin: 'author_supplied',
+        })
+        render()
+      })
+      addHiddenOk.id = 'cap-dev-add-hidden-ok'
+      addHiddenFail.id = 'cap-dev-add-hidden-fail'
+      addHiddenOk.disabled = addHiddenFail.disabled = busy
+      hiddenBtns.append(addHiddenOk, addHiddenFail)
+      hiddenBox.append(hiddenBtns)
+
       const start = button('授权后台开发', () => void startJob(), Check, 'primary')
       start.id = 'cap-dev-start'
-      start.disabled = busy || ctx.portable || !serverStatus?.available
+      const providerReady =
+        serverStatus?.mode === 'real_model'
+          ? Boolean(activeProvider?.available)
+          : Boolean(serverStatus?.available)
+      start.disabled = busy || ctx.portable || !providerReady
 
-      root.append(
-        targetWrap,
-        promptWrap,
-        draftRow,
-        field('能力名称', 'cap-dev-title', form.titleZh, (v) => (form.titleZh = v), '例如：训练排程'),
+      const targetLabel =
+        world.entities.find((e) => e.id === form.targetId)?.labels.zh ?? form.targetId
+      const plainSummary = el('div', undefined, 'cap-dev-plain-summary')
+      plainSummary.id = 'cap-dev-plain-summary'
+      plainSummary.append(
+        el('strong', `简报摘要：为「${targetLabel}」新增本地能力`),
+        el(
+          'span',
+          `目标：${(form.titleZh.trim() || form.prompt.trim() || '待填写需求').slice(0, 60)}`,
+        ),
+        el('span', '运行边界：仅处理有界整数数组，64 KiB 隔离 Wasm，仅输出摘要，不读取私人存档。'),
+        el(
+          'span',
+          `当前验证样例：公开 ${form.cases.length} 例 · 独立隐藏复验 ${form.hiddenCases.length} 例（隐藏样例仅本机验算使用）。`,
+        ),
+      )
+
+      const advanced = el('details', undefined, 'cap-dev-advanced')
+      advanced.id = 'cap-dev-advanced'
+      advanced.open = advancedOpen
+      advanced.ontoggle = () => {
+        advancedOpen = advanced.open
+      }
+      const advSummary = el(
+        'summary',
+        `展开开发者参数与算例（${form.cases.length} 公开 / ${form.hiddenCases.length} 隐藏）`,
+      )
+      const advBody = el('div', undefined, 'cap-dev-advanced-body')
+      advBody.append(
+        modelWrap,
         field('触发动词（逗号分隔）', 'cap-dev-verbs', form.verbs, (v) => (form.verbs = v), '安排训练, 训练'),
         field('输出指标名称', 'cap-dev-metric', form.metricZh, (v) => (form.metricZh = v), '例如：可安排项数'),
         field('输入数组格式说明', 'cap-dev-input-format', form.inputFormat, (v) => (form.inputFormat = v)),
         trigWrap,
         casesBox,
+        hiddenBox,
+      )
+      advanced.append(advSummary, advBody)
+
+      root.append(
+        targetWrap,
+        providerWrap,
+        disclosure,
+        promptWrap,
+        draftRow,
+        field('能力名称', 'cap-dev-title', form.titleZh, (v) => (form.titleZh = v), '例如：训练排程'),
+        plainSummary,
+        advanced,
         start,
       )
     } else if (state.phase === 'running' || state.phase === 'verifying') {
@@ -782,6 +1070,15 @@ export function capabilityDevPanel(
       root.append(
         el('strong', `已通过独立复验：${def.title.zh}（${candidate.target.id}）`),
         el('p', `${def.summary} · Wasm ${ver.measuredLimits.wasmBytes} B · SHA-256 ${def.digest.slice(0, 12)}…`),
+        ...(ver.independentHoldout
+          ? [
+              el(
+                'p',
+                `独立隐藏复验：有效核验 ${ver.independentHoldout.effectiveVerified ?? ver.independentHoldout.passed}/${ver.independentHoldout.total} 例（去重输入 ${ver.independentHoldout.uniqueInputs ?? ver.independentHoldout.total} 个，正向 ${ver.independentHoldout.okCount} / 拒绝 ${ver.independentHoldout.refusalCount}，未向编写模型披露，SHA-256 ${ver.independentHoldout.casesDigest.slice(0, 12)}…）`,
+                'cap-dev-note',
+              ),
+            ]
+          : []),
         renderProvenance(ver.provenance),
       )
       const list = el('div', undefined, 'cap-dev-cases')
@@ -843,6 +1140,7 @@ export function capabilityDevPanel(
       draftAbort?.abort()
       verifyAbort?.abort()
       activeJobId = undefined
+      activeHiddenCases = []
       owner = undefined
       formOpen = false
       root.hidden = true
@@ -867,6 +1165,16 @@ export function capabilityDevPanel(
             : state.phase === 'running' || state.phase === 'verifying' || state.phase === 'failed'
               ? (state.job?.provenance ?? null)
               : null,
+        independentHoldout:
+          state.phase === 'preview'
+            ? (state.candidate.package.verification.independentHoldout ?? null)
+            : null,
+        accounting:
+          state.phase === 'preview'
+            ? (state.candidate.package.verification.provenance.accounting ?? null)
+            : state.phase === 'running' || state.phase === 'verifying' || state.phase === 'failed'
+              ? (state.job?.provenance.accounting ?? null)
+              : null,
         gap:
           state.phase === 'failed'
             ? state.gap
@@ -880,6 +1188,7 @@ export function capabilityDevPanel(
       draftAbort?.abort()
       verifyAbort?.abort()
       activeJobId = undefined
+      activeHiddenCases = []
       root.remove()
     },
   }

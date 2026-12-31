@@ -14,6 +14,7 @@ import { SIMREADY_WIDGET } from '../assets-hub/simready-glb'
 import { interactionSnapshot, type SceneEntities } from './interaction'
 import { z } from 'zod'
 import { privateCapabilities, validateState, capabilityArchive } from '../world-capabilities/schema'
+import { skillBookSchema } from '../world-skills/schema'
 import { assertPlainData } from '../modeling/plain-data'
 import { compileExpression } from '../engine/expression'
 import { plugins } from '../plugins/catalog'
@@ -59,6 +60,12 @@ const widget = z.strictObject({
   // Share one immutable field (such as a packed mesh), never the whole
   // configuration. Every instance keeps its own position and actions.
   shared: z.strictObject({ from: id, field: id }).optional(),
+})
+/** Public, portable automation only. Read grants and private input remain
+ * outside this strict data contract. */
+export const automationSchema = z.strictObject({
+  capabilities: capabilityArchive,
+  skills: skillBookSchema,
 })
 export type WorldSkinId = z.infer<typeof skin>
 export const habitatSchema = z
@@ -122,6 +129,7 @@ export const habitatSchema = z
         pose: characterSpecSchema.shape.pose.optional(),
       }),
     widgets: z.array(widget).optional(),
+    automation: automationSchema.optional(),
     capabilityState: privateCapabilities.optional(),
     ecs: interactionSnapshot.optional(),
     physics: physicsOptions.optional(),
@@ -131,6 +139,8 @@ export const habitatSchema = z
   })
   .superRefine((s, ctx) => {
     const issue = (msg: string) => ctx.addIssue({ code: 'custom', message: msg })
+    const homeConsole = s.widgets?.find((w) => w.type === 'home-console' && w.id === 'home_console')
+    if (s.automation && homeConsole) issue('共建家使用自身的能力与技能存档')
     const keys = new Set<string>()
     for (const [i, w] of (s.widgets ?? []).entries()) {
       try {
@@ -153,12 +163,12 @@ export const habitatSchema = z
       }
     }
     if (s.capabilityState) {
-      const console = s.widgets?.find((w) => w.type === 'home-console' && w.id === 'home_console')
-      const config = console?.config
+      const config = homeConsole?.config
       const archive = capabilityArchive.safeParse(
-        config && typeof config === 'object' && 'capabilities' in config
-          ? config.capabilities
-          : undefined,
+        s.automation?.capabilities ??
+          (config && typeof config === 'object' && 'capabilities' in config
+            ? config.capabilities
+            : undefined),
       )
       if (!validateState(archive.data, s.capabilityState)) issue('本地计算状态缺少有效的绑定或制品证据')
     }
@@ -295,7 +305,9 @@ const reference = (meta: HabitatSpec['meta']) =>
 
 export function describeHabitat() {
   return {
-    json: z.toJSONSchema(habitatSchema),
+    // Describe the declaration authors supply. Capability archive validation
+    // normalizes a package on read, which is not a JSON Schema output type.
+    json: z.toJSONSchema(habitatSchema, { io: 'input' }),
     maxObjects: 16,
     dimensions: 'fixed point (0.01, CNY or measure.unit), metres, radians',
     cameras: plugins.lenses.list().map((x) => x.id),

@@ -8,12 +8,14 @@ import { roomSource } from './tools/room-source.mjs'
 import { scultaMiddleware } from './tools/sculta-forge.mjs'
 import { aiForgeMiddleware } from './tools/sculta-ai.mjs'
 import { worldMiddleware } from './tools/world.mjs'
+import { designMiddleware } from './tools/design/middleware'
 import { capabilityDevMiddleware } from './tools/capability-dev/middleware'
 import { createCapabilityDevService } from './tools/capability-dev/service'
 import { playerTemplate } from './tools/player.ts'
 import { protectSimreadyCache, simreadyLocal } from './tools/simready-local.mjs'
 function connect(server: ViteDevServer | PreviewServer) {
   if ('transformRequest' in server) {
+    server.middlewares.use(designMiddleware())
     server.middlewares.use(simreadyLocal())
     server.middlewares.use(
       protectSimreadyCache({ root: server.config.root, publicDir: server.config.publicDir }),
@@ -66,6 +68,8 @@ export default defineConfig({
         '.npmrc',
         '.yarnrc.yml',
         '**/.git/**',
+        '**/test-results/photo-local/**',
+        '**/.local/depth-small.onnx',
         '**/.local/simready-cache/**',
       ],
     },

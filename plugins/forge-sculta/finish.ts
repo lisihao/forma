@@ -120,6 +120,24 @@ export function finishFor(name: string): Finish {
   return finishes.steel
 }
 
+function editedFinish(name: string, base: Finish, binding?: PartFinish, edit?: PartEdit) {
+  let finish = { ...base }
+  if (edit?.matter || edit?.tint)
+    finish = explicitFinish({
+      part: name,
+      matter: edit.matter ?? base.matter,
+      tint: edit.tint ?? binding?.tint ?? 'natural',
+    })
+  if (edit?.roughness !== undefined) finish.roughness = edit.roughness
+  return finish
+}
+
+/** Resolve the same data-only finish choices used by the preview for portable PBR export. */
+export function exportFinishFor(name: string, binding?: PartFinish, edit?: PartEdit) {
+  const finish = editedFinish(name, binding ? explicitFinish(binding) : finishFor(name), binding, edit)
+  return { ...finish, roughness: Math.min(0.54, finish.roughness) }
+}
+
 // Project each triangle along its dominant face normal. Split indexed vertices so
 // adjoining faces can have independent charts without changing their normals.
 function geometryFor(primitive: GlbPrimitive, scale: number) {
@@ -309,17 +327,15 @@ export function buildObject(
       const edit = edits?.find((e) => e.part === part.name)
       // Split only edited finishes. Unedited primitives keep sharing leases.
       const glass = part.name === 'door_glass' && !edit
-      const finish = edit || glass ? { ...base } : base
-      if (edit?.matter || edit?.tint)
-        Object.assign(
-          finish,
-          explicitFinish({
-            part: part.name,
-            matter: edit.matter ?? base.matter,
-            tint: edit.tint ?? bindings?.find((b) => b.part === part.name)?.tint ?? 'natural',
-          }),
-        )
-      if (edit?.roughness) finish.roughness = edit.roughness
+      const finish =
+        edit || glass
+          ? editedFinish(
+              part.name,
+              base,
+              bindings?.find((b) => b.part === part.name),
+              edit,
+            )
+          : base
       let material = materials.get(finish)
       if (!material) {
         material = new THREE.MeshPhysicalMaterial({

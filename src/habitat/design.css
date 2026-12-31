@@ -1,0 +1,251 @@
+/* Hallmark · app component · Forma workbench · the model sits beside its reference */
+/* Critique: keep the actual workpiece visible while the owner reviews scale and uncertainty. */
+#design-tools {
+  position: absolute;
+  top: 76px;
+  left: var(--pad);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#design-tools button,
+.design-flow :is(button, select, input:not([type='checkbox'])) {
+  min-height: 44px;
+}
+#design-tools button {
+  background: var(--flag);
+  color: var(--ink);
+  padding-inline: 14px;
+}
+#design-view {
+  color: var(--ink);
+  background: var(--flag);
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
+  min-height: 44px;
+  font-size: 14px;
+  padding: 0 10px;
+}
+#room[data-design-object] :is(#shape-open, #tour) {
+  display: none;
+}
+@media (max-width: 850px) {
+  #room[data-design-object] #world-open {
+    display: none;
+  }
+  #room[data-design-object] #part-panel {
+    top: auto;
+    bottom: 12px;
+  }
+}
+#design-tools button:hover {
+  background: var(--positive);
+  color: var(--accent);
+}
+#room:is([data-roaming], [data-planning]) #design-tools,
+#room:has(#atelier-panel:not([hidden])) #design-tools {
+  display: none;
+}
+#sheet:has(.design-flow) {
+  width: min(428px, 94%);
+  margin: auto 20px auto auto;
+  padding: 22px;
+  max-height: calc(100dvh - 40px);
+}
+#sheet:has(.design-review)::backdrop {
+  background: transparent;
+}
+body:has(#sheet[open] .design-review) #room > :not(#scene, #feedback) {
+  display: none;
+}
+body:has(#sheet[open] .design-review) #room #scene {
+  min-height: 0;
+}
+.design-flow,
+.design-flow fieldset,
+.design-mailbox,
+.design-notes {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.design-flow input,
+.design-flow textarea,
+.design-flow select {
+  border: 1px solid var(--rule);
+  border-radius: var(--round);
+  min-width: 0;
+  color: var(--ink);
+  background: var(--sheet);
+  font: inherit;
+  padding: 8px 10px;
+}
+.design-flow label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-items: center;
+}
+.design-pair,
+.design-line,
+.design-materials {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.design-pair button,
+.design-materials select,
+.design-line input {
+  flex: 1;
+  min-width: 0;
+}
+.design-flow .design-main {
+  font-weight: 600;
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.design-flow .design-main:disabled {
+  opacity: 0.57;
+}
+.design-flow #design-stop {
+  color: var(--muted);
+  border: 0;
+  background: transparent;
+}
+.design-flow :is(textarea, select) {
+  width: 100%;
+}
+.design-flow textarea {
+  resize: vertical;
+  min-height: 75px;
+  max-height: 130px;
+}
+.design-flow .design-grant {
+  grid-template-columns: auto minmax(0, 1fr);
+  color: var(--muted);
+  font-size: 13px;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.design-grant input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+}
+.design-rows {
+  display: grid;
+  overflow: auto;
+  max-height: 190px;
+}
+.design-rows button {
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 10px 4px;
+  text-align: left;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  justify-content: stretch;
+}
+.design-rows span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.design-reference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--pale);
+  border-radius: var(--round);
+  padding: 8px 12px;
+}
+.design-reference img {
+  max-height: 154px;
+  max-width: 70%;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.design-reference button {
+  background: transparent;
+}
+.design-flow output {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+#design-status:empty {
+  display: none;
+}
+.design-fields {
+  display: grid;
+  gap: 2px;
+}
+.design-fields label {
+  grid-template-columns: 5em minmax(0, 1fr) 56px;
+  display: grid;
+  align-items: center;
+}
+.design-fields output {
+  text-align: right;
+}
+.design-fields input {
+  padding: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.design-materials select {
+  padding: 6px 4px;
+}
+.design-flow summary {
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--muted);
+}
+.design-flow :is(button, summary, select, input, textarea):focus-visible,
+#design-tools button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.design-notes {
+  gap: 4px;
+}
+.design-notes strong {
+  font-size: 17px;
+}
+@media (max-width: 850px) {
+  #design-tools {
+    left: 12px;
+    top: 12px;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #design-tools button {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  #sheet:has(.design-flow) {
+    margin: auto auto 12px;
+    padding: 16px;
+  }
+  #sheet:has(.design-review) {
+    max-height: 52dvh;
+  }
+  .design-flow,
+  .design-flow fieldset {
+    gap: 8px;
+  }
+  .design-flow :is(input, textarea, select) {
+    font-size: 16px;
+  }
+  .design-flow input[type='range'] {
+    margin: 0;
+  }
+}

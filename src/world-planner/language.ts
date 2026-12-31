@@ -20,6 +20,74 @@ function occurrence(text: string, word: string, from = 0) {
 }
 
 type Mention = { word: string; at: number; ids: string[] }
+/** Resolve one parameterized action and optional minimum using the same
+ * mention dictionary and verb index as room intents. The selected object
+ * supplies an implicit subject only when no explicit owner was named. */
+export function componentRequest(
+  request: string,
+  registry: AffordanceRegistry,
+  selected: string,
+  offers: {
+    owner: string
+    target: string
+    action: string
+    constraint: { aliases: string[]; minimum: number }
+  }[],
+) {
+  const text = normalize(request)
+  const world = registry.snapshot()
+  const ids = mentions(world, text).flatMap((hit) => hit.ids)
+  const owners = offers.filter((o) => ids.includes(o.owner) || ids.includes(o.target))
+  const explicit = owners.filter((o) => ids.includes(o.owner))
+  const candidates = explicit.length
+    ? explicit
+    : owners.length === 1
+      ? owners
+      : offers.filter((o) => o.owner === selected)
+  const valid = candidates.filter((o) => {
+    const d = registry.get(o.action)
+    return (
+      d && [d.id, d.title, ...(d.verbs ?? [])].some((word) => occurrence(text, normalize(word)) !== -1)
+    )
+  })
+  if (valid.length !== 1)
+    throw Error(valid.length ? '请指定一个物件和一个动作。' : '未匹配到这个物件的已登记动作。')
+  const offer = valid[0]
+  const percentages = [...text.matchAll(/([+-]?\d+(?:\.\d+)?)\s*%/g)]
+  const minimum = percentages.length ? Number(percentages[0][1]) : offer.constraint.minimum
+  const hasConstraint = offer.constraint.aliases.some((word) => text.includes(normalize(word)))
+  // A preservation clause can be negative. Do not drop a negative command
+  // directed at the action itself.
+  const clauses = text.split(/[,。;!?]/)
+  const negated = clauses.some(
+    (part) =>
+      negative.test(part) &&
+      !(
+        hasConstraint &&
+        /不要(挡住|遮挡|损失|影响|挡着|挡)/.test(part) &&
+        offer.constraint.aliases.some((word) => part.includes(normalize(word)))
+      ),
+  )
+  if (
+    negated ||
+    /最多|至多|不超过|(?<!不)少于/.test(text) ||
+    (percentages.length && !hasConstraint) ||
+    percentages.length > 1 ||
+    minimum < 0 ||
+    minimum > 100 ||
+    !Number.isInteger(minimum)
+  )
+    throw Error('请说明要执行的操作，只设置一个 0 到 100% 的保留下限。')
+  const focus: Focus = {
+    ids: [offer.target],
+    verbs: [offer.action],
+    scopes: [offer.owner, offer.target],
+    attach: false,
+    query: false,
+    taskIntent: true,
+  }
+  return { focus, minimum, offer }
+}
 /** Longest non-overlapping names win. Preserve all IDs sharing a name or tag. */
 function mentions(world: WorldSnapshot, text: string) {
   const dictionary = new Map<string, string[]>()
@@ -84,6 +152,32 @@ function noun(text: string, surfaces: Mention[]) {
     .slice(0, 80)
 }
 
+const physicalCheck =
+  /(?:状态|位置|在哪|哪儿|信息|样子|外观|开着|合着|关着|亮着|熄着|空杯|装满|满着|放着|摆着|有什么|能做什么|能干什么)/u
+const processingVerb = /(?:算一下|算出|计算|统计|汇总|分析|估算|规划|排程|对比)/u
+const instrumentalPrefix = /(?:用|拿|借助|通过|靠|让|使用)[^，。,!?？]{0,12}$/u
+const toolPredicate =
+  /^\s*(?:帮我|帮|给我|去|来|把)?\s*(?:查|看|找|算|计算|统计|分析|汇总|总结|记录|规划|估算|对比|排查|排程|处理|筛|筛选|列|列出|核对|检查|告诉|判断)/u
+const standaloneInstrument =
+  /(?:用|拿|借助|通过|靠|让|使用)[^，。,!?？]{1,12}(?:帮我|帮|给我|去|来|把)?(?:查|看|找|算|计算|统计|分析|汇总|总结|记录|规划|估算|对比|排查|排程|处理|筛|筛选|列|列出|核对|检查|告诉|判断)/u
+const englishInstrument =
+  /\b(?:use|using|with)\b.{1,32}\b(?:to\s+)?(?:check|look|find|list|show|calculate|compute|count|analyze|compare|summarize|filter|track|plan)\b/u
+
+/** Distinguish structural tool/processing requests (which enter capability dev when missing)
+ *  from pure physical inspections such as "看看桌上的杯子", "查看书本", or "看看这本书开着吗". */
+export function isTaskIntent(text: string, objects?: readonly { word: string; at: number }[]): boolean {
+  if (physicalCheck.test(text) && !processingVerb.test(text)) return false
+  if (processingVerb.test(text) || englishInstrument.test(text)) return true
+  if (objects?.length) {
+    return objects.some(
+      (hit) =>
+        instrumentalPrefix.test(text.slice(0, hit.at)) &&
+        toolPredicate.test(text.slice(hit.at + hit.word.length)),
+    )
+  }
+  return standaloneInstrument.test(text)
+}
+
 export type Focus = {
   ids: string[]
   verbs: string[]
@@ -94,6 +188,7 @@ export type Focus = {
   attach: boolean
   desired?: boolean
   query: boolean
+  taskIntent: boolean
   missingDestination?: boolean
 }
 
@@ -258,6 +353,7 @@ export function analyze(request: string, registry: AffordanceRegistry): Focus[] 
         }
       }
     }
+    const taskIntent = isTaskIntent(text, objects)
     const query =
       verbs.includes('inspect') ||
       !!qualifier ||
@@ -273,6 +369,7 @@ export function analyze(request: string, registry: AffordanceRegistry): Focus[] 
       attach,
       desired,
       query,
+      taskIntent,
       missingDestination: moving && !dest && !!ids.length,
     }
   })

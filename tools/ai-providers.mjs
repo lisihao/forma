@@ -371,6 +371,7 @@ export async function resolveProvider(id, settings = {}) {
               maxTokens: options.maxTokens || 8192,
             },
             usage: options.usage,
+            servedModel: options.servedModel,
           },
         )
         return safeResult(result, secrets)

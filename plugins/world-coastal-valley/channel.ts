@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { seaLevel, type AddMesh } from './landscape'
+import { coastalBoats } from './inventory'
 
 /** Cambered sailcloth with reef seams, rigging and a dark gunwale at the waterline. */
 export function addChannel(
@@ -20,10 +21,7 @@ export function addChannel(
     )
     keels.push(span.translate(mid.x, mid.y, mid.z))
   }
-  for (const [x, z, s, heading] of [
-    [9.3, -32.7, 0.86, 0.12],
-    [-1.25, -40.5, 0.64, -0.35],
-  ]) {
+  for (const [x, z, s, heading] of coastalBoats) {
     const point = (a: number, b: number, c: number) =>
       new THREE.Vector3(
         x + s * (Math.cos(heading) * a - Math.sin(heading) * c),

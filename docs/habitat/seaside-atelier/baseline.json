@@ -1,0 +1,196 @@
+{
+  "source": "c671c3758131ae52abc64fb538033ba655f34f3e",
+  "chrome": "159.0.8154.113",
+  "platform": "darwin-arm64",
+  "runtimeSha256": "308d89bd683935a6f7e81cf01779cdec86b4261d5e00bbd53b70ec2a6b395df5",
+  "visuals": "PNG originals captured via tools/atelier-check.mjs; documentation copies encoded as WebP at quality 91.",
+  "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "views": {
+    "desk": {
+      "sourceImageSha256": "f396e532786db13ec0e88d8128dac30e5e5b690316de522200614ae5e61b5a58",
+      "viewport": "1440 × 745",
+      "dpr": 1,
+      "sceneCalls": 84,
+      "triangles": 2039475,
+      "shadowDraws": 41,
+      "allPasses": 125,
+      "position": [
+        3.4898180610773104,
+        1.8205712860252719,
+        5.816423173248056
+      ],
+      "direction": [
+        -0.12730127706833663,
+        -0.18885889497650055,
+        -0.9737179790088225
+      ],
+      "minutes": 565,
+      "actualMatsynthMaps": [
+        "brushed_steel",
+        "drywall",
+        "oak",
+        "stone"
+      ],
+      "gpuTimeMs": null
+    },
+    "corner": {
+      "sourceImageSha256": "c9a3155b578718fa612619ec78011efb8974844ae5b5dab780c04e2476611931",
+      "viewport": "1440 × 745",
+      "dpr": 1,
+      "sceneCalls": 80,
+      "triangles": 2298588,
+      "shadowDraws": 41,
+      "allPasses": 121,
+      "position": [
+        1.326304985129429,
+        1.875894352038288,
+        5.38539805024827
+      ],
+      "direction": [
+        0.4571367971291103,
+        -0.2377026264271346,
+        -0.8570434120277577
+      ],
+      "minutes": 565,
+      "actualMatsynthMaps": [
+        "brushed_steel",
+        "drywall",
+        "oak",
+        "stone"
+      ],
+      "gpuTimeMs": null
+    },
+    "lounge": {
+      "sourceImageSha256": "8a34a3ae3a2a1de4f8dbca6b56d4eaf0cab27eef1029831a7e4f7533fb42d770",
+      "viewport": "1440 × 745",
+      "dpr": 1,
+      "sceneCalls": 80,
+      "triangles": 2094333,
+      "shadowDraws": 41,
+      "allPasses": 121,
+      "position": [
+        3.3161029222904688,
+        1.3868059776875477,
+        5.783108744021222
+      ],
+      "direction": [
+        -0.16858582461964422,
+        -0.08390125084514083,
+        -0.9821096679312019
+      ],
+      "minutes": 565,
+      "actualMatsynthMaps": [
+        "brushed_steel",
+        "drywall",
+        "oak",
+        "stone"
+      ],
+      "gpuTimeMs": null
+    },
+    "night": {
+      "sourceImageSha256": "265b5b0137f5904c9d7ee97a509a1333ba86feaaa15a9e76b751bb987d6c0131",
+      "viewport": "1440 × 745",
+      "dpr": 1,
+      "sceneCalls": 84,
+      "triangles": 2039475,
+      "shadowDraws": 41,
+      "allPasses": 125,
+      "position": [
+        3.4898180610773104,
+        1.8205712860252719,
+        5.816423173248056
+      ],
+      "direction": [
+        -0.12730127706833663,
+        -0.18885889497650055,
+        -0.9737179790088225
+      ],
+      "minutes": 1218,
+      "actualMatsynthMaps": [
+        "brushed_steel",
+        "drywall",
+        "oak",
+        "stone"
+      ],
+      "gpuTimeMs": null
+    },
+    "mobile": {
+      "sourceImageSha256": "96182846ed74baef945666a2a83d8dfd2023de09b758e1cc760885245427fd3b",
+      "viewport": "390 × 642",
+      "dpr": 2,
+      "sceneCalls": 72,
+      "triangles": 1379382,
+      "shadowDraws": 0,
+      "allPasses": 72,
+      "position": [
+        3.153834104678398,
+        1.1778872514952572,
+        5.755316466520998
+      ],
+      "direction": [
+        -0.11755789455295537,
+        -0.18885889497650066,
+        -0.9749422850694964
+      ],
+      "minutes": 565,
+      "actualMatsynthMaps": [
+        "brushed_steel",
+        "drywall",
+        "oak",
+        "stone"
+      ],
+      "gpuTimeMs": null
+    },
+    "selected": {
+      "sourceImageSha256": "e49d884ac4316427e298dc1214d003548a1134129ea925d40a2861c6b469f512",
+      "viewport": "1440 × 745",
+      "dpr": 1,
+      "sceneCalls": 86,
+      "triangles": 2039775,
+      "shadowDraws": 41,
+      "allPasses": 127,
+      "position": [
+        3.4898180610773104,
+        1.8205712860252719,
+        5.816423173248056
+      ],
+      "direction": [
+        -0.12730127706833663,
+        -0.18885889497650055,
+        -0.9737179790088225
+      ],
+      "minutes": 565,
+      "actualMatsynthMaps": [
+        "brushed_steel",
+        "drywall",
+        "oak",
+        "stone"
+      ],
+      "gpuTimeMs": null
+    }
+  },
+  "quiet": {
+    "desktop": {
+      "ms": 1103.2999999523163,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "offline": {
+      "ms": 1101.5,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    },
+    "mobile": {
+      "ms": 1104.1999998092651,
+      "requests": 0,
+      "draws": 0,
+      "frames": 0
+    }
+  },
+  "orbitShadowUpdates": 0,
+  "offlineHTTP": 0,
+  "offlineBytes": 15012680,
+  "worldModelCalls": 0
+}

@@ -1,0 +1,545 @@
+{
+  "source": "6e8dcc29a071675f43c21d59c822901c3261b1d6",
+  "workingTreeDirty": false,
+  "runtimeSha256": "5e43ad018b9e35cd39256dcfcee7aa29334fbb3ca884be4ffbfb35e88e6c01ed",
+  "started": "2026-12-30T10:29:09.716Z",
+  "finished": "2026-12-30T10:29:39.948Z",
+  "platform": "darwin-arm64",
+  "node": "v24.13.0",
+  "chrome": "159.0.8154.113",
+  "outcome": "passed",
+  "errors": [],
+  "provenance": "local_rule",
+  "pages": {
+    "residence": {
+      "offline": false,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulation": false,
+      "httpRequests": 138,
+      "externalRequests": 0,
+      "apiRequests": 0,
+      "devicePixelRatio": 1,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "paused": {
+        "ms": 1102.4000000953674,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    "recipient": {
+      "offline": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulation": false,
+      "httpRequests": 0,
+      "externalRequests": 0,
+      "apiRequests": 0,
+      "devicePixelRatio": 1,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "quiet": {
+        "ms": 1103.6999998092651,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    "mobile": {
+      "offline": true,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "touchEmulation": true,
+      "httpRequests": 0,
+      "externalRequests": 0,
+      "apiRequests": 0,
+      "devicePixelRatio": 2,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "quiet": {
+        "ms": 1102,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    },
+    "speaker": {
+      "offline": false,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulation": false,
+      "httpRequests": 138,
+      "externalRequests": 0,
+      "apiRequests": 0,
+      "devicePixelRatio": 1,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)"
+    },
+    "speakerOffline": {
+      "offline": true,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "touchEmulation": false,
+      "httpRequests": 0,
+      "externalRequests": 0,
+      "apiRequests": 0,
+      "devicePixelRatio": 1,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "quiet": {
+        "ms": 1100.9000000953674,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      }
+    }
+  },
+  "orbitShadowUpdates": 0,
+  "construction": {
+    "start": {
+      "progress": 10,
+      "total": 10,
+      "parts": [
+        "site",
+        "terrace",
+        "ground_shell",
+        "ground_glass",
+        "interior",
+        "upper_floor",
+        "upper_shell",
+        "upper_glass",
+        "roof",
+        "garden"
+      ],
+      "triangles": 30308,
+      "meshes": 46,
+      "generation": 10,
+      "buildMs": 2.5,
+      "totalBuildMs": 18.399999856948853
+    },
+    "paused": {
+      "progress": 3,
+      "total": 10,
+      "parts": [
+        "site",
+        "terrace",
+        "ground_shell"
+      ],
+      "triangles": 2772,
+      "meshes": 11,
+      "generation": 12,
+      "buildMs": 0.10000014305114746,
+      "totalBuildMs": 22.199999809265137
+    },
+    "partial": {
+      "progress": 6,
+      "total": 10,
+      "parts": [
+        "site",
+        "terrace",
+        "ground_shell",
+        "ground_glass",
+        "interior",
+        "upper_floor"
+      ],
+      "triangles": 11672,
+      "meshes": 24,
+      "generation": 6,
+      "buildMs": 0,
+      "totalBuildMs": 12.599999904632568
+    },
+    "finished": {
+      "progress": 10,
+      "total": 10,
+      "parts": [
+        "site",
+        "terrace",
+        "ground_shell",
+        "ground_glass",
+        "interior",
+        "upper_floor",
+        "upper_shell",
+        "upper_glass",
+        "roof",
+        "garden"
+      ],
+      "triangles": 30308,
+      "meshes": 46,
+      "generation": 10,
+      "buildMs": 2.5,
+      "totalBuildMs": 19.09999990463257
+    }
+  },
+  "browserExports": {
+    "partial": {
+      "bytes": 15081037,
+      "sha256": "a5ad8b10455ed01eef5b9ada232bd039219835e90be2143d8f2bc60d2fa9d4b7"
+    },
+    "completed": {
+      "bytes": 15080653,
+      "sha256": "4f7582324a70cf87930e0b4d49427b569d58d483c93070e4672bb2c168bf0996"
+    },
+    "editedSpeaker": {
+      "bytes": 15061995,
+      "sha256": "436e393e9159ead573a28bb01ba19e0a6a54fc3f959a7c05bf72cdaf05cdfcc3"
+    }
+  },
+  "cliExports": {
+    "Residence": {
+      "bytes": 15080965,
+      "sha256": "5134c2aff468b298e009c576277cc0af87e9ebd50eb225b369239f9c95c70da4"
+    },
+    "Speaker": {
+      "bytes": 15061887,
+      "sha256": "073000b7f6a34fac1b884a36cbc51029e9c68d248e27c95ed265b551cbdf688b"
+    }
+  },
+  "views": {
+    "residence": {
+      "calls": 95,
+      "triangles": 2057255,
+      "viewport": "1440 × 745",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "villa": {
+          "progress": 10,
+          "total": 10,
+          "parts": [
+            "site",
+            "terrace",
+            "ground_shell",
+            "ground_glass",
+            "interior",
+            "upper_floor",
+            "upper_shell",
+            "upper_glass",
+            "roof",
+            "garden"
+          ],
+          "triangles": 30308,
+          "meshes": 46,
+          "generation": 10,
+          "buildMs": 2.5,
+          "totalBuildMs": 18.399999856948853
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "skeleton": {
+      "calls": 59,
+      "triangles": 2028503,
+      "viewport": "1440 × 745",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "villa": {
+          "progress": 3,
+          "total": 10,
+          "parts": [
+            "site",
+            "terrace",
+            "ground_shell"
+          ],
+          "triangles": 2772,
+          "meshes": 11,
+          "generation": 12,
+          "buildMs": 0.10000014305114746,
+          "totalBuildMs": 22.199999809265137
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "revision": {
+      "calls": 68,
+      "triangles": 2091597,
+      "viewport": "1022 × 841",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "villa": {
+          "progress": 6,
+          "total": 10,
+          "parts": [
+            "site",
+            "terrace",
+            "ground_shell",
+            "ground_glass",
+            "interior",
+            "upper_floor"
+          ],
+          "triangles": 11672,
+          "meshes": 24,
+          "generation": 37,
+          "buildMs": 0,
+          "totalBuildMs": 41.299999952316284
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "evening": {
+      "calls": 94,
+      "triangles": 2056039,
+      "viewport": "1440 × 745",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "villa": {
+          "progress": 10,
+          "total": 10,
+          "parts": [
+            "site",
+            "terrace",
+            "ground_shell",
+            "ground_glass",
+            "interior",
+            "upper_floor",
+            "upper_shell",
+            "upper_glass",
+            "roof",
+            "garden"
+          ],
+          "triangles": 30308,
+          "meshes": 46,
+          "generation": 14,
+          "buildMs": 2.0999999046325684,
+          "totalBuildMs": 23.899999856948853
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "orbit": {
+      "calls": 106,
+      "triangles": 2578827,
+      "viewport": "1440 × 745",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "villa": {
+          "progress": 10,
+          "total": 10,
+          "parts": [
+            "site",
+            "terrace",
+            "ground_shell",
+            "ground_glass",
+            "interior",
+            "upper_floor",
+            "upper_shell",
+            "upper_glass",
+            "roof",
+            "garden"
+          ],
+          "triangles": 30308,
+          "meshes": 46,
+          "generation": 14,
+          "buildMs": 2.0999999046325684,
+          "totalBuildMs": 23.899999856948853
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "picked": {
+      "calls": 97,
+      "triangles": 2057255,
+      "viewport": "1440 × 745",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "villa": {
+          "progress": 10,
+          "total": 10,
+          "parts": [
+            "site",
+            "terrace",
+            "ground_shell",
+            "ground_glass",
+            "interior",
+            "upper_floor",
+            "upper_shell",
+            "upper_glass",
+            "roof",
+            "garden"
+          ],
+          "triangles": 30308,
+          "meshes": 46,
+          "generation": 14,
+          "buildMs": 2.0999999046325684,
+          "totalBuildMs": 23.899999856948853
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "mobile": {
+      "calls": 101,
+      "triangles": 1499641,
+      "viewport": "390 × 666",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "villa": {
+          "progress": 10,
+          "total": 10,
+          "parts": [
+            "site",
+            "terrace",
+            "ground_shell",
+            "ground_glass",
+            "interior",
+            "upper_floor",
+            "upper_shell",
+            "upper_glass",
+            "roof",
+            "garden"
+          ],
+          "triangles": 30308,
+          "meshes": 46,
+          "generation": 10,
+          "buildMs": 2.6000001430511475,
+          "totalBuildMs": 19.800000190734863
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "mobile-edit": {
+      "calls": 92,
+      "triangles": 1465580,
+      "viewport": "390 × 666",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "villa": {
+          "progress": 10,
+          "total": 10,
+          "parts": [
+            "site",
+            "terrace",
+            "ground_shell",
+            "ground_glass",
+            "interior",
+            "upper_floor",
+            "upper_shell",
+            "upper_glass",
+            "roof",
+            "garden"
+          ],
+          "triangles": 30308,
+          "meshes": 46,
+          "generation": 11,
+          "buildMs": 2.5999999046325684,
+          "totalBuildMs": 22.40000009536743
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "speaker": {
+      "calls": 61,
+      "triangles": 2035935,
+      "viewport": "1440 × 745",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "soundbox": {
+          "progress": 5,
+          "total": 5,
+          "parts": [
+            "cabinet",
+            "woofer",
+            "tweeter",
+            "controls",
+            "grille"
+          ],
+          "triangles": 8988,
+          "meshes": 12,
+          "generation": 5,
+          "buildMs": 3.200000047683716,
+          "totalBuildMs": 6.1000001430511475
+        }
+      },
+      "gpuTimeMs": null
+    },
+    "speaker-reopened": {
+      "calls": 61,
+      "triangles": 2034759,
+      "viewport": "1440 × 745",
+      "renderer": "WebGL2 · AgX",
+      "bill": {
+        "input": 0,
+        "output": 0,
+        "unknown": 0,
+        "calls": 0
+      },
+      "objects": {
+        "soundbox": {
+          "progress": 5,
+          "total": 5,
+          "parts": [
+            "cabinet",
+            "woofer",
+            "tweeter",
+            "controls",
+            "grille"
+          ],
+          "triangles": 7812,
+          "meshes": 12,
+          "generation": 5,
+          "buildMs": 2.4000000953674316,
+          "totalBuildMs": 5.799999952316284
+        }
+      },
+      "gpuTimeMs": null
+    }
+  }
+}

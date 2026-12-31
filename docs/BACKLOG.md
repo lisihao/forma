@@ -6,13 +6,19 @@
 
 ## 下一阶段的四周计划
 
+**开发铁则**　所有功能都用 Forma 开发。缺少的能力先补入可复用框架或插件，应用再用同一条路径完成交付。每次用另一个物件或输入复核并分列推理、资产与运行成本。
+
+当前工作场景为[山海谷工作室](habitat/seaside-atelier.md)。[第二周工作记录](habitat/component-programs.md)覆盖授权动作、能力复用、材质与双后端对照。下方保留既往成果，游戏专项已暂停。
+
+**第三周进展**　[参数化装配与断网续建](habitat/parametric-assembly.md)已在开发分支验证。宅邸与音箱使用作者蓝图。[照片造物](habitat/photo-design.md)默认查找已有三维原件，合成邮件摩卡壶与本机图片小亭分别保留 14 和 89 个部件。单图估深仅用于主动选择的浮雕。`npm run accept` 拦截完整物件被替换为浮雕、丢件及离线改作失效。真实邮箱选信、陌生样品的独立部件识别与多视角重建、搭档操作电脑、外部作者和实体手机尚待验证。
+
 [四周开发计划](development-plan.md)按用户体验排期，[五项验收目标](../README.md#五项验收目标)在首页统一跟踪。A–E 表示这轮产品分工，S0–S9 继续标识技术子系统。下方 Q0–Q5 保留历次交付及当时的测量，R1–R11 保留社区课题。
 
 | 阶段 | 本周交付 | 依赖与并行 |
 | --- | --- | --- |
-| [第一周](development-plan.md#第一周-教会书本一个新用途) | A1 真实模型生成新能力，A2 接入已授权的世界数据 | 先冻结宿主并保留独立复验题。B1 准备伴侣动作与路径。 |
+| [第一周](development-plan.md#第一周-让物件和部件可寻址) | A1 真实模型生成新能力，A2 接入已授权的世界数据 | 先冻结宿主并保留独立复验题。B1 准备伴侣动作与路径。 |
 | [第二周](development-plan.md#第二周-让新能力改变现场) | A3 让计算结果触发授权动作，A4 复用能力与技能 | 沿用第一周的数据接口。B1 完成连续行动，D2 改善角色表现。 |
-| [第三周](development-plan.md#第三周-让另一款应用住进家里) | C1 冻结应用协议，C2 接通电视与第二款游戏 | B2 自主生活、B3 可管理的共同记忆，共用双身份和控制权。 |
+| [第三周](development-plan.md#第三周-让另一款应用住进家里) | C1 物件应用协议，C2 用户选定的 Gmail 设计委托 | B2 自主生活、B3 可管理的共同记忆，共用双身份和控制权。 |
 | [第四周](development-plan.md#第四周-把作品交给另一个家庭) | E1 陌生作者试做，E2 另一家庭接收、改作与再交付 | 在两类实体手机上分别连续操作十分钟，更新演示片。 |
 
 **当前基线**　主线可用 Q4E、D1、P1-A/B/C/D（宿主能力安装、复验与离线运行链路已合入 `main`）、R10 与藏星灯。[P1-D 实施与实测报告](habitat/in-room-capability-dev.md)保留了 Apple 端到端未通过的诚实记录；通用现场编程转入第一周 A1。四周计划不把已有样例算作新题。详见[同题对照](development-plan.md#现场开发的证据)。
@@ -165,7 +171,8 @@
 
 ---
 
-### 🟡 P1-D · 房间内非阻塞后台能力开发闭环（宿主能力安装与运行链路已验收并合入 `main`，Apple 现场开发未通过 · [实施与实测报告](habitat/in-room-capability-dev.md)）
+### 🟡 P1-D · 房间内非阻塞后台能力开发闭环（宿主能力安装与运行链路已验收并合入 `main` `f7660a0`，Apple 现场开发未通过 · [实施与实测报告](habitat/in-room-capability-dev.md)）
+- **A1 / P1-E 强模型可选 + 独立隐藏复验 + 分账（分支 `feat/a1-strong-model-hidden-verify`，待独立出题盲测）**：在 `main@f7660a0` 之上新增 `#cap-dev-provider` / `#cap-dev-model` / `#cap-dev-disclosure`（默认本机 Apple `$0`，主动选择并披露后才调用 `codex` CLI 或已配置强模型 HTTP，`codex` CLI 强制 `--json`/`--ephemeral`/`--ignore-user-config`/`--sandbox read-only`/`--output-schema` 且零静默回退）、双端同步 `hiddenCases`/`independentHoldout`（编写者提示词完全隔离，失败仅返回盲诊断，浏览器 Blob Worker 采纳前复验）、`provenance.accounting` 分账（起草/编程/算例来源 `author_supplied`/`model_drafted`/`model_drafted_edited`/独立隐藏）、围栏 JSON 剥离与 `servedModel` 透传，并修复 `service.ts` `extractInputPositionLabels` 把「只接受」误判为变长的问题。实测：**98/98** 专项单测、`capability-dev-check.mjs`（`leaks: 0`）、`p1d-in-room-dev-check.mjs --ci`（硬编码 `badDraft` 被 2 项 UI 隐藏例拦截并盲修复 `1/2` 通过，离线 `14,994,245 B` `0 HTTP`，静止 `0 rAF / 0 GL`，`390×844` `18/18 ≥ 44 px`）、`mobile-probe-check.mjs`（`0/22`、`0/23`、`0/19`、`0/30`）全绿。单次真实 `codex` CLI Chrome E2E 自测（`TrainingFit`，3 公开 + 3 隐藏，**不计入独立盲测三题**）：`1` 次调用、`0/2` 修复、`23,251 in / 187 out`、`17,248 ms` 模型 / `1.5 ms` 编译 / `74.2 ms` 验算、费用 `null`（服务方计费）、`380 B` Wasm、`independentHoldout 3/3`（`revealedToCoder: false`）、NL 复用 `3`、翻书重算 `2`、离线 `14,994,327 B` `0 HTTP` 未见正向 `2` 与拒绝 `invalid_input`、静止 `0 rAF / 0 GL`、`390×844` `18/18 ≥ 44 px`、`errors: []`。
 - **已打通全链路**：在 `#co-built-home`「房间指令」中完成 `missing_capability → 可编辑自然语言简报（含本机模型起草、一键「退回起草前」与同输入冲突校验）→ 授权非阻塞后台开发（取消丢弃迟到结果、目标变更 `stale_target`、失败/需重查徽章保留诊断）→ 浏览器 Blob Worker 复验 → 原物预览/采纳/撤销 → 自然语言直接复用 → 翻书自动重算 → 断网 `file://` 0 HTTP 重算`；支持旧 JSON AST、通用有界 signed-`i32` DSL `forma-calc/1`（含三元 `?:` 与 `loopLocals` 隔离修复）及宿主托管外壳的 `forma-expr/1`（`direct`/`loop`/`pair`，防注入并双存 `run.expr.json` + `run.calc`），Apple 端拆为 3 阶段聚焦调用并精确累计子调用与 token。
 - **CI `fixed_replay` 全绿**：85/85 专项单测、`capability-dev-check.mjs`（`leaks: 0`、`lateWrites: 0`）、`p1d-in-room-dev-check.mjs --ci`（`TrainingFit`：`adoptUndoRedo`、`reusedViaNL: 3`、`bookOpenAutoRecompute: 2`、离线 `14,989,321 B` `0 HTTP`、在线/离线静止均 `0 rAF / 0 GL / 0 frames`、`390×844` `16/16 ≥ 44 px`、`errors: []`）。
 - **独立冻结复核裁定与诚实边界（`2d37c86` / `e776437`）**：`9ca7789a` 裁定宿主准予按「能力安装与运行链路已验收」收口，Apple 端到端现场开发未通过；**P1-D 不得称产品内真模型现场编程已通**；停止 Apple 新一轮语法/格式试错，不下载权重、不付费、不再调用 Codex/外部模型、不将开封盲题写成专用分支、不扩大合并/上线/派单。`2d37c86` 独立审计中，Apple 盲题起草 `858/215 tok` 改错边数并误判 `[10,20,0] -> 147`，人工核正后 3 次（`4,142/483 tok`、`11.525 s`、`$0`）均返回 `73` 非 `187`，全部拒装且房间未误写（`entries: []`）；复用已留存首稿走 `human_supplied`（未发新请求）编译出 `318 B` 零导入 Wasm，通过 `2/2` 公开与 `8/8` 留题、预览/采纳/撤销/重做、NL `187`、断网翻书 `387`、`0 HTTP`（`14,989,099 B`）。`e776437`（在裁定抵达前已推送，随后即刻停止迭代）中，`TaskA-PackTotal` 3/4 通过（隔离 probe `5.3 s` / `3/3` 未见全过；Chrome `--apple` 含起草与退回、NL `25`、`book-open` `51`、离线 `14,989,099 B` `0 HTTP`），但 `DirectQuota`/`ThresholdCount`/`TrainingFit`/`BoundedSum` `0/4` 失败。后续待单独授权的方向：明确显示来源、仅用户主动选择条件下接入强模型编程，Apple 负责可编辑草稿，已安装能力继续本地离线运行。

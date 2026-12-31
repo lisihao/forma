@@ -8,6 +8,8 @@ import { parseWorldIR, type WorldIR } from './ir'
  * Keep asset references compact. Never copy packed models into source JSON. */
 export function liveWorldIR(source: WorldIR, spec: HabitatSpec, skin: string) {
   const ir = structuredClone(source)
+  if (spec.automation) ir.automation = structuredClone(spec.automation)
+  else delete ir.automation
   liveAssets(ir, spec)
   // Source follows the same revision as the mounted objects, including undo.
   // Only direct comparisons belong to the World IR v1 grammar.

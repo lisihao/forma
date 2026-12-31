@@ -217,7 +217,12 @@ export async function readBounded(stream: ReadableStream<Uint8Array> | null, max
   return new Uint8Array(await new Blob(chunks).arrayBuffer())
 }
 
-async function inspectNative(source: string, response: unknown, saved?: string): Promise<Review> {
+async function inspectNative(
+  source: string,
+  response: unknown,
+  saved?: string,
+  capture?: Capture,
+): Promise<Review> {
   const { glb, quad, lint, ...observation } = native.parse(response)
   const data = decode(glb)
   const image = decode(quad)
@@ -244,12 +249,16 @@ async function inspectNative(source: string, response: unknown, saved?: string):
     )
     design = packed.parse('v1.' + base64(compressed))
   }
-  return review(design, record, asset, image)
+  const verified = await review(design, record, asset, image)
+  capture?.(data)
+  return verified
 }
 
 type Read = typeof readWorldResource
+// Exporters can copy the verified original without re-reading a packed archive.
+type Capture = (glb: Uint8Array) => void
 /** One retained review per active plugin, never a history of GPU objects. */
-export function createLibrary(read: Read = readWorldResource) {
+export function createLibrary(read: Read = readWorldResource, capture?: Capture) {
   let last: Review | undefined
   const listeners = new Set<(value: Review) => void>()
   const loading = new Map<string, Promise<GlbAsset>>()
@@ -259,7 +268,9 @@ export function createLibrary(read: Read = readWorldResource) {
       const load = Promise.all([read(path(id, '.json')), read(path(id, '.glb'))]).then(
         async ([meta, mesh]) => {
           const receipt = receiptSchema.parse(JSON.parse(text.decode(meta)))
-          return { receipt, asset: await checkedAsset(receipt, mesh) }
+          const asset = await checkedAsset(receipt, mesh)
+          capture?.(mesh)
+          return { receipt, asset }
         },
       )
       cached.set(id, load)
@@ -279,7 +290,7 @@ export function createLibrary(read: Read = readWorldResource) {
     const archive = decode(packed.parse(design).slice(3))
     const stream = new Blob([archive]).stream().pipeThrough(new DecompressionStream('gzip'))
     const raw = JSON.parse(text.decode(await readBounded(stream, 30_000_000)))
-    return inspectNative(raw.source, raw.response, design)
+    return inspectNative(raw.source, raw.response, design, capture)
   }
   return {
     inspect,
