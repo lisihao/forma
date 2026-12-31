@@ -384,8 +384,8 @@ let starter: HTMLButtonElement | undefined
 let ended = false
 function loadRoomTools() {
   if (roomTools) return Promise.resolve()
-  return (mounting ??= import('./room-tools')
-    .then(({ roomTools: mount }) => {
+  return (mounting ??= Promise.all([import('./room-tools'), ensureCatalog(['affordances:wasm-local'])])
+    .then(([{ roomTools: mount }]) => {
       if (ended) return
       starter?.remove()
       starter = undefined
@@ -456,20 +456,30 @@ const renderDesign = designTools({
   frame(preset) {
     const narrow = canvas.clientWidth < 750
     const overview = preset === 'desk'
-    const assembly = view.spec.widgets?.find(w=>plugins.widgets.get(w.type)?.assembly)
+    const assembly = view.spec.widgets?.find((w) => plugins.widgets.get(w.type)?.assembly)
     if (assembly) {
       // Fit the assembled object's published world-space bounds. Reserve the
       // side of the canvas covered by the review sheet, including on phones.
-      const model=plugins.widgets.get(assembly.type)?.describe?.(widgetConfig(assembly,view.spec.widgets))
-      if(model?.bounds){
-        const [width,height,depth]=model.bounds
-        const yaw=preset==='right'?Math.PI/2:preset==='back'?Math.PI:overview?0.16:0
-        const pitch=preset==='top'?1.43:overview?0.20:0.055
-        const radius=Math.max(1, Math.hypot(width,depth)*0.64,height*1.1)
-        const reviewing=!!document.querySelector('#sheet[open] .design-study')
-        const shift=reviewing&&!narrow?radius*0.46:0
-        stage?.frameAt([desk.x+model.position[0]+Math.cos(yaw)*shift,desk.top+height*0.49,desk.z+model.position[1]-Math.sin(yaw)*shift],
-        yaw,pitch,Math.max(.67,Math.min(1.6,(reviewing?(narrow?1:1.33):1.09)/radius)))
+      const model = plugins.widgets
+        .get(assembly.type)
+        ?.describe?.(widgetConfig(assembly, view.spec.widgets))
+      if (model?.bounds) {
+        const [width, height, depth] = model.bounds
+        const yaw = preset === 'right' ? Math.PI / 2 : preset === 'back' ? Math.PI : overview ? 0.16 : 0
+        const pitch = preset === 'top' ? 1.43 : overview ? 0.2 : 0.055
+        const radius = Math.max(1, Math.hypot(width, depth) * 0.64, height * 1.1)
+        const reviewing = !!document.querySelector('#sheet[open] .design-study')
+        const shift = reviewing && !narrow ? radius * 0.46 : 0
+        stage?.frameAt(
+          [
+            desk.x + model.position[0] + Math.cos(yaw) * shift,
+            desk.top + height * 0.49,
+            desk.z + model.position[1] - Math.sin(yaw) * shift,
+          ],
+          yaw,
+          pitch,
+          Math.max(0.67, Math.min(1.6, (reviewing ? (narrow ? 1 : 1.33) : 1.09) / radius)),
+        )
         return
       }
     }
@@ -857,7 +867,8 @@ function renderView(adopted?: number) {
     table(view)
   }
   mechanics.render(view, space && !future && !parts.active())
-  if (!customerView) renderDesign(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
+  if (!customerView)
+    renderDesign(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
   atelier.render(
     view,
     space &&
@@ -1027,12 +1038,12 @@ function refresh(adopted?: number) {
   renderFutures()
   renderView(adopted)
   if (!customerView) {
-  companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
-  renderRoomTools(
-    mode === 'space' && !future && skin === 'co-built-home',
-    mode === 'space' && !future && !parts.active(),
-  )
-  inspector.render(view)
+    companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
+    renderRoomTools(
+      mode === 'space' && !future && skin === 'co-built-home',
+      mode === 'space' && !future && !parts.active(),
+    )
+    inspector.render(view)
   }
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile())
@@ -1052,12 +1063,14 @@ function showMode(next: typeof mode) {
   companion.close()
   if (parts.active()) parts.exit()
   mode = next
-  if (!customerView) companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
+  if (!customerView)
+    companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
   renderView()
-  if(!customerView) renderRoomTools(
-    mode === 'space' && !future && skinInView() === 'co-built-home',
-    mode === 'space' && !future && !parts.active(),
-  )
+  if (!customerView)
+    renderRoomTools(
+      mode === 'space' && !future && skinInView() === 'co-built-home',
+      mode === 'space' && !future && !parts.active(),
+    )
   inspector.update()
   if (mode === 'space') canvas.focus({ preventScroll: true })
 }
@@ -1301,12 +1314,20 @@ async function estimateExport() {
 }
 function shareSettings() {
   if (customerView) throw Error('客户查看版不能导出。')
-  const customer = button('下载客户查看版', async () => {
-    close()
-    await exportApp(true, true, false, false, false,true)
-  }, Download)
+  const customer = button(
+    '下载客户查看版',
+    async () => {
+      close()
+      await exportApp(true, true, false, false, false, true)
+    },
+    Download,
+  )
   customer.id = 'share-customer'
-  const customerNote = el('p', '客户版可离线查看与进入室内，不含账目、待办与私人能力输入；请另行检查名称、文字和模型。浏览器查看版不提供防复制保护。', 'customer-share-note')
+  const customerNote = el(
+    'p',
+    '客户版可离线查看与进入室内，不含账目、待办与私人能力输入；请另行检查名称、文字和模型。浏览器查看版不提供防复制保护。',
+    'customer-share-note',
+  )
   const localModels = view.spec.widgets?.some((w) => w.type === SIMREADY_WIDGET)
   const source = !!sourceForView()
   if (isHome()) {
@@ -1450,10 +1471,8 @@ async function exportApp(
   try {
     const asset = isHome() ? undefined : activeFile()
     if (customer && asset?.remote) throw Error('客户查看版需要内嵌伴侣，请先更换本地角色。')
-    const [{ packageHabitatWithResources,packageCustomerViewerWithResources }, base] = await Promise.all([
-      import('../composer/portable'),
-      templateHtml(includeSplat),
-    ])
+    const [{ packageHabitatWithResources, packageCustomerViewerWithResources }, base] =
+      await Promise.all([import('../composer/portable'), templateHtml(includeSplat)])
     const template = withGuide
       ? base.replace('</head>', '<meta name="forma-include-guide" content="1"></head>')
       : base
@@ -1470,19 +1489,26 @@ async function exportApp(
         : runtime
     const html = customer
       ? asset?.splat && !asset.remote
-        ? await packageCustomerViewerWithResources(snapshot, await (await import('./splat-package')).embedSplat(player, asset))
-        : await packageCustomerViewerWithResources(snapshot, player, asset && !asset.remote ? asset : undefined)
+        ? await packageCustomerViewerWithResources(
+            snapshot,
+            await (await import('./splat-package')).embedSplat(player, asset),
+          )
+        : await packageCustomerViewerWithResources(
+            snapshot,
+            player,
+            asset && !asset.remote ? asset : undefined,
+          )
       : asset?.remote
-      ? await packageHabitatWithResources(
-          snapshot,
-          (await import('./remote-companion')).embedRemote(runtime, asset.remote),
-        )
-      : asset?.splat
         ? await packageHabitatWithResources(
             snapshot,
-            await (await import('./splat-package')).embedSplat(runtime, asset),
+            (await import('./remote-companion')).embedRemote(runtime, asset.remote),
           )
-        : await packageHabitatWithResources(snapshot, player, asset)
+        : asset?.splat
+          ? await packageHabitatWithResources(
+              snapshot,
+              await (await import('./splat-package')).embedSplat(runtime, asset),
+            )
+          : await packageHabitatWithResources(snapshot, player, asset)
     if (
       current() !== s ||
       s.revision !== rev ||
@@ -1882,11 +1908,12 @@ async function start() {
   }
   const currentSpec = readHabitat(current().current).spec
   if (
-    !customerView && (embedded ||
-    !route ||
-    homeConfig(currentSpec) ||
-    currentSpec.automation ||
-    currentSpec.widgets?.some((w) => plugins.widgets.get(w.type)?.programs?.length))
+    !customerView &&
+    (embedded ||
+      !route ||
+      homeConfig(currentSpec) ||
+      currentSpec.automation ||
+      currentSpec.widgets?.some((w) => plugins.widgets.get(w.type)?.programs?.length))
   ) {
     await loadRoomTools()
   }

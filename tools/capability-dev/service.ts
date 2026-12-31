@@ -8,12 +8,7 @@ import {
   probeAppleModel,
   type CapabilityBrief,
 } from './apple-model'
-import {
-  compileCapability,
-  formatExprSource,
-  lowerExprToCalc,
-  type FormaExpr,
-} from './compiler'
+import { compileCapability, formatExprSource, lowerExprToCalc, type FormaExpr } from './compiler'
 import {
   availableRuntime,
   capabilityPackageSchema,
@@ -86,9 +81,13 @@ const draftAccountingSchema = z.strictObject({
 const dynamicSubmissionSchema = z.strictObject({
   projection: z.unknown(),
   task: z.unknown(),
-  provider: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional(),
+  provider: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,39}$/)
+    .optional(),
   model: z.string().min(1).max(256).optional(),
   draftAccounting: draftAccountingSchema.optional(),
+  fixedInputCount: z.int().min(1).max(6).optional(),
 })
 
 const draftRequestSchema = z.strictObject({
@@ -114,6 +113,7 @@ type Job = {
   meter: Provenance
   done: Promise<void>
   timer?: NodeJS.Timeout
+  fixedInputCount?: number
   workspace?: Awaited<ReturnType<typeof createWorkspace>>
 }
 
@@ -257,7 +257,10 @@ async function askAppleModel(
     : ''
   const publicCases = task.cases.map((c) => {
     const arr = c.input ?? []
-    const bindings = arr.slice(0, 6).map((v, i) => `v${i}=${v}`).join(', ')
+    const bindings = arr
+      .slice(0, 6)
+      .map((v, i) => `v${i}=${v}`)
+      .join(', ')
     const pos = arr.length ? `n=${arr.length}, ${bindings} ` : 'n=0 '
     return `- ${c.name}: ${pos}(input=${JSON.stringify(c.input)}) -> expect status=${c.expectedStatus}${c.expectedCost !== undefined ? `, output=${c.expectedCost}` : ''}`
   })
@@ -280,7 +283,12 @@ async function askAppleModel(
     lines.push('Fix all defects and return a complete working forma-expr/1 specification.')
   }
   try {
-    const result = await generateCapabilityCode(lines.join('\n'), job.controller.signal)
+    const result = await generateCapabilityCode(
+      lines.join('\n'),
+      job.controller.signal,
+      undefined,
+      job.fixedInputCount,
+    )
     usage.calls += result.usage?.calls ?? 1
     if (result.usage) {
       reported = true
@@ -414,7 +422,9 @@ async function develop(
       binary = compileCapability(source)
     } catch (error) {
       const detail =
-        error instanceof Error && error.message ? error.message.slice(0, 240) : 'Invalid capability source'
+        error instanceof Error && error.message
+          ? error.message.slice(0, 240)
+          : 'Invalid capability source'
       gap = `Compilation failed: ${detail}`
       prior = source
       await workspace.record(round, { passed: false, gap })
@@ -467,7 +477,12 @@ async function develop(
       | undefined
     if (task.hiddenCases?.length) {
       const hiddenStart = performance.now()
-      const hiddenResult = await verifyCases(definition, binary, task.hiddenCases, job.controller.signal)
+      const hiddenResult = await verifyCases(
+        definition,
+        binary,
+        task.hiddenCases,
+        job.controller.signal,
+      )
       timingsMs.verify += performance.now() - hiddenStart
       checkLive(job)
       maxElapsedMs = Math.max(maxElapsedMs, hiddenResult.measuredLimits.maxElapsedMs)
@@ -578,8 +593,7 @@ async function develop(
 
 export function createCapabilityDevService(options: ServiceOptions = {}) {
   const defaultGenerator = generatorSchema.parse(options.generator ?? { source: 'local_rule' })
-  if (options.task && !options.generator)
-    throw Error('Custom tasks require an explicit generator')
+  if (options.task && !options.generator) throw Error('Custom tasks require an explicit generator')
   const defaultTask = developmentTaskSchema.parse(options.task ?? demoTask())
   const jobs = new Map<string, Job>()
   const lookup = (id: string) => {
@@ -624,6 +638,7 @@ export function createCapabilityDevService(options: ServiceOptions = {}) {
     let generator = defaultGenerator
     let isDynamic = false
     let draftAccounting: ProvenanceAccounting['draft'] | undefined
+    let fixedInputCount: number | undefined
     if (raw && typeof raw === 'object' && !Array.isArray(raw) && 'task' in raw && 'projection' in raw) {
       if (hasPrivateText(raw)) throw Error('Request contains private or credential-like fields')
       const sub = dynamicSubmissionSchema.parse(raw)
@@ -634,6 +649,14 @@ export function createCapabilityDevService(options: ServiceOptions = {}) {
       task = parsedTask.data
       generator = selectDynamicGenerator(sub.provider, sub.model)
       draftAccounting = sub.draftAccounting
+      fixedInputCount = sub.fixedInputCount
+      if (fixedInputCount !== undefined) {
+        if (generator.source !== 'real_model' || generator.provider !== 'apple')
+          throw Error('固定输入声明目前只支持本机 Apple 模型')
+        for (const c of [...task.cases, ...(task.hiddenCases ?? [])])
+          if (c.expectedStatus === 'ok' && c.input?.length !== fixedInputCount)
+            throw Error('正向样例输入数量与固定输入声明不符')
+      }
       isDynamic = true
     }
     const projection = validateRequest(projectionRaw, task, generator, isDynamic)
@@ -644,7 +667,8 @@ export function createCapabilityDevService(options: ServiceOptions = {}) {
       if (!old) throw Object.assign(Error('Job capacity reached'), { status: 429 })
       jobs.delete(old.id)
     }
-    const accounting = isDynamic || task.hiddenCases?.length ? buildAccounting(task, draftAccounting) : undefined
+    const accounting =
+      isDynamic || task.hiddenCases?.length ? buildAccounting(task, draftAccounting) : undefined
     const job: Job = {
       id: randomUUID(),
       state: { status: 'queued' },
@@ -652,6 +676,7 @@ export function createCapabilityDevService(options: ServiceOptions = {}) {
       deadline: Date.now() + projection.budget.timeoutMs,
       controller: new AbortController(),
       meter: metering(generator.source, projection.budget.maxRepairs, accounting),
+      fixedInputCount,
       done: Promise.resolve(),
     }
     jobs.set(job.id, job)

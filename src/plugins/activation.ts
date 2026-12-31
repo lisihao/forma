@@ -1,4 +1,4 @@
-import { requestedEntries, type ExtensionEntry } from './selection'
+import { dependencyClosure, requestedEntries, type ExtensionEntry } from './selection'
 import { plugins } from './runtime'
 import type { FormaPlugin } from './types'
 import { presetFor } from '../habitat/presets'
@@ -28,14 +28,19 @@ export async function browserExtensions(entries: ReviewedEntry[]) {
 export function needsCatalog() {
   return pending.length > 0
 }
-export function ensureCatalog() {
-  if (!pending.length) return Promise.resolve()
-  return (acquiring ??= Promise.all(pending.map(async (e) => (await e.load()).default))
+// Opening the parameter editor needs the local compute port, not the full
+// asset/actor catalog. Serialize installs if two tools open concurrently.
+export async function ensureCatalog(ports?: readonly string[]) {
+  while (acquiring) await acquiring
+  const subset = ports ? dependencyClosure(pending, ports) : pending
+  if (!subset.length) return
+  acquiring = Promise.all(subset.map(async (e) => (await e.load()).default))
     .then((extensions) => {
       for (const extension of extensions) plugins.install(extension)
-      pending = []
+      pending = pending.filter((entry) => !subset.includes(entry))
     })
     .finally(() => {
       acquiring = undefined
-    }))
+    })
+  return acquiring
 }

@@ -131,7 +131,9 @@ export function createCapabilityDevClient(fetcher: typeof fetch = fetch) {
         else if (typeof body.error === 'string') detail = body.error
       } catch {}
       throw Error(
-        detail ? `capability_dev_http_${response.status}: ${detail}` : `capability_dev_http_${response.status}`,
+        detail
+          ? `capability_dev_http_${response.status}: ${detail}`
+          : `capability_dev_http_${response.status}`,
       )
     }
     return response.json()
@@ -165,6 +167,7 @@ export function createCapabilityDevClient(fetcher: typeof fetch = fetch) {
       provider?: string
       model?: string
       draftAccounting?: ProvenanceAccounting['draft']
+      fixedInputCount?: number
     }): Promise<JobSnapshot> {
       const safeProjection = worldProjectionSchema.parse(payload.projection)
       const safeTask = developmentTaskSchema.parse(payload.task)
@@ -176,6 +179,9 @@ export function createCapabilityDevClient(fetcher: typeof fetch = fetch) {
               projection: safeProjection,
               task: safeTask,
               ...(payload.provider ? { provider: payload.provider } : {}),
+              ...(payload.fixedInputCount === undefined
+                ? {}
+                : { fixedInputCount: payload.fixedInputCount }),
               ...(payload.model ? { model: payload.model } : {}),
               ...(payload.draftAccounting ? { draftAccounting: payload.draftAccounting } : {}),
             }),

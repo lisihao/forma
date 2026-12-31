@@ -29,6 +29,9 @@ test('customer snapshot removes business data and retains a playable world', () 
 
 test('viewer mode survives HTML creation and rejects normal author-export path', () => {
   const runtime = '<head><meta name="forma-runtime" content="1"></head>'
+  const withScript =
+    runtime + `<script>const example='<meta name="forma-delivery" content="viewer/1">'</script>`
+  assert.doesNotThrow(() => assertAuthorExportAllowed(withScript))
   const viewer = viewerRuntime(runtime)
   assert.match(viewer, /name="forma-delivery" content="viewer\/1"/)
   assert.equal(viewerRuntime(viewer), viewer)

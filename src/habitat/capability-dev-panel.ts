@@ -41,6 +41,7 @@ type DraftBriefForm = {
   metricZh: string
   metricEn: string
   inputFormat: string
+  fixedInputCount: number | undefined
   trigger: 'book-open' | 'manual'
   cases: CaseRow[]
   hiddenCases: CaseRow[]
@@ -120,6 +121,7 @@ function defaultForm(targetId: string, prompt: string, isBook: boolean): DraftBr
     metricZh: '结果值',
     metricEn: 'Result',
     inputFormat: '有界整数数组（用逗号分隔）',
+    fixedInputCount: undefined,
     trigger: isBook ? 'book-open' : 'manual',
     cases: [
       {
@@ -403,6 +405,8 @@ export function capabilityDevPanel(
           if (!row.expectedCost.trim() || !Number.isInteger(expected))
             throw Error(`${label}正向样例「${name}」需要填写预期整数结果。`)
           if (!vec.length) throw Error(`${label}正向样例「${name}」输入不能为空。`)
+          if (form.fixedInputCount !== undefined && vec.length !== form.fixedInputCount)
+            throw Error(`${label}正向样例「${name}」须有 ${form.fixedInputCount} 项。`)
           out.push({
             name,
             input: vec,
@@ -522,6 +526,7 @@ export function capabilityDevPanel(
         ...(isReal ? { provider: selectedProvider } : {}),
         ...(isReal && selectedModel.trim() ? { model: selectedModel.trim() } : {}),
         draftAccounting: structuredClone(draftAccounting),
+        ...(form.fixedInputCount === undefined ? {} : { fixedInputCount: form.fixedInputCount }),
       })
       activeJobId = job.jobId
       activeHiddenCases = hiddenSnapshot
@@ -811,6 +816,7 @@ export function capabilityDevPanel(
       providerSel.disabled = busy || ctx.portable || serverStatus?.mode !== 'real_model'
       providerSel.onchange = () => {
         selectedProvider = providerSel.value
+        if (selectedProvider !== 'apple') form.fixedInputCount = undefined
         selectedModel = ''
         render()
       }
@@ -893,6 +899,21 @@ export function capabilityDevPanel(
         wrap.append(input)
         return wrap
       }
+
+      const countWrap = el('label', '固定输入个数', 'cap-dev-field')
+      const countSel = el('select')
+      countSel.id = 'cap-dev-fixed-input-count'
+      countSel.add(new Option('自动判断（默认）', ''))
+      for (let count = 1; count <= 6; count++) countSel.add(new Option(String(count), String(count)))
+      countSel.value = form.fixedInputCount === undefined ? '' : String(form.fixedInputCount)
+      countSel.disabled = busy || selectedProvider !== 'apple' || serverStatus?.mode !== 'real_model'
+      countSel.onchange = () => {
+        form.fixedInputCount = countSel.value ? Number(countSel.value) : undefined
+      }
+      countWrap.append(
+        countSel,
+        el('span', '选择固定个数后，本机 Apple 模型跳过布局判断；正向样例须匹配该个数。'),
+      )
 
       const trigWrap = el('label', '触发方式', 'cap-dev-field')
       const trigSel = el('select')
@@ -1103,6 +1124,7 @@ export function capabilityDevPanel(
         promptWrap,
         draftRow,
         field('能力名称', 'cap-dev-title', form.titleZh, (v) => (form.titleZh = v), '例如：训练排程'),
+        countWrap,
         plainSummary,
         advanced,
         start,

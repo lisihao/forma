@@ -14,6 +14,7 @@ struct Input: Decodable {
   let mode: String
   let prompt: String?
   let repair: String?
+  let fixedInputCount: Int?
   let left: Double?
   let right: Double?
   let variables: [Variable]?
@@ -113,14 +114,30 @@ func output(_ value: [String: Any]) {
           return obj
         }
 
-        let cls = try await callStage(CapabilitySchema.classifyInstructions, prompt, CapabilitySchema.classifyCode(), 200)
-        guard let englishSpec = cls["englishSpec"] as? String,
-          let note = cls["note"] as? String,
-          let layout = cls["layout"] as? String,
-          ["fixed_args", "all_items", "v0_header_then_items", "v0_v1_headers_then_items"].contains(layout),
-          let isPairs = cls["isPairs"] as? String,
-          ["no", "yes"].contains(isPairs)
-        else { throw Invalid(reason: "模型分类结果无效") }
+        let englishSpec: String
+        let note: String
+        let layout: String
+        let isPairs: String
+        if let count = input.fixedInputCount {
+          guard (1...6).contains(count) else { throw Invalid(reason: "固定输入个数必须为 1–6") }
+          englishSpec = prompt
+          note = "User-declared fixed input count: \(count)"
+          layout = "fixed_args"
+          isPairs = "no"
+        } else {
+          let cls = try await callStage(CapabilitySchema.classifyInstructions, prompt, CapabilitySchema.classifyCode(), 200)
+          guard let parsedSpec = cls["englishSpec"] as? String,
+            let parsedNote = cls["note"] as? String,
+            let parsedLayout = cls["layout"] as? String,
+            ["fixed_args", "all_items", "v0_header_then_items", "v0_v1_headers_then_items"].contains(parsedLayout),
+            let parsedPairs = cls["isPairs"] as? String,
+            ["no", "yes"].contains(parsedPairs)
+          else { throw Invalid(reason: "模型分类结果无效") }
+          englishSpec = parsedSpec
+          note = parsedNote
+          layout = parsedLayout
+          isPairs = parsedPairs
+        }
 
         let stride = isPairs == "yes" ? 2 : 1
         let mode: String
@@ -130,7 +147,7 @@ func output(_ value: [String: Any]) {
         case "fixed_args":
           mode = "direct"
           start = "0"
-          minLen = 0
+          minLen = input.fixedInputCount ?? 0
         case "all_items":
           mode = isPairs == "yes" ? "pair" : "loop"
           start = "0"

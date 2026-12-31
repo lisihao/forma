@@ -212,8 +212,15 @@ export async function packageHabitatWithResources(
   return packageHabitatResources(value, runtimeHtml, asset)
 }
 /** Caller supplies an already privacy-reviewed public snapshot. */
-export async function packageCustomerViewerWithResources(value: unknown, runtimeHtml: string, asset?: ResourceFile) {
-  if (typeof document !== 'undefined' && document.querySelector('meta[name="forma-delivery"][content="viewer/1"]'))
+export async function packageCustomerViewerWithResources(
+  value: unknown,
+  runtimeHtml: string,
+  asset?: ResourceFile,
+) {
+  if (
+    typeof document !== 'undefined' &&
+    document.querySelector('meta[name="forma-delivery"][content="viewer/1"]')
+  )
     throw Error('客户查看版不能重新导出')
   return packageHabitatResources(customerSnapshot(value), viewerRuntime(runtimeHtml), asset)
 }

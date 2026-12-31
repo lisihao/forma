@@ -883,10 +883,13 @@ export async function mountHabitat(
     adopted?: number,
     local?: ActorSource,
   ) {
-    if (visitSignature && !next.spec.widgets?.some((w) => {
-      const parsed = assemblySchema.safeParse(widgetConfig(w, next.spec.widgets))
-      return parsed.success && JSON.stringify(parsed.data) === visitSignature
-    })) {
+    if (
+      visitSignature &&
+      !next.spec.widgets?.some((w) => {
+        const parsed = assemblySchema.safeParse(widgetConfig(w, next.spec.widgets))
+        return parsed.success && JSON.stringify(parsed.data) === visitSignature
+      })
+    ) {
       navigation.exitVisit()
       document.querySelector('#room')?.removeAttribute('data-interior-visit')
       visitSignature = undefined

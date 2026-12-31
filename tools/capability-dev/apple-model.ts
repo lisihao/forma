@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import type { FormaExpr } from './compiler'
 
-const defaultPlanner = fileURLToPath(new URL('../../.local/model-planner', import.meta.url))
+const defaultPlanner =
+  process.env.FORMA_CAPABILITY_PLANNER_PATH ??
+  fileURLToPath(new URL('../../.local/model-planner', import.meta.url))
 const usageSchema = z.strictObject({
   input: z.int().nonnegative(),
   output: z.int().nonnegative(),
@@ -94,7 +96,10 @@ export async function probeAppleModel(signal?: AbortSignal, plannerPath = defaul
     const { raw } = await invokePlanner({ mode: 'status' }, signal, plannerPath)
     return raw.available === true
       ? { available: true as const, model: 'Apple FoundationModels' }
-      : { available: false as const, reason: typeof raw.error === 'string' ? raw.error : '本机模型不可用' }
+      : {
+          available: false as const,
+          reason: typeof raw.error === 'string' ? raw.error : '本机模型不可用',
+        }
   } catch (error) {
     return {
       available: false as const,
@@ -108,11 +113,7 @@ export async function draftCapabilityBrief(
   signal?: AbortSignal,
   plannerPath = defaultPlanner,
 ): Promise<{ brief: CapabilityBrief; usage?: AppleUsage }> {
-  const { raw, usage } = await invokePlanner(
-    { mode: 'capability-spec', prompt },
-    signal,
-    plannerPath,
-  )
+  const { raw, usage } = await invokePlanner({ mode: 'capability-spec', prompt }, signal, plannerPath)
   if (raw.available !== true || raw.error)
     throw Error(typeof raw.error === 'string' ? raw.error : 'Apple 本机模型未返回需求草案')
   return { brief: capabilityBriefSchema.parse(raw.capability), usage }
@@ -122,21 +123,39 @@ export async function generateCapabilityCode(
   prompt: string,
   signal?: AbortSignal,
   plannerPath = defaultPlanner,
+  fixedInputCount?: number,
 ): Promise<{ code: string; note?: string; usage?: AppleUsage }> {
+  if (
+    fixedInputCount !== undefined &&
+    (!Number.isInteger(fixedInputCount) || fixedInputCount < 1 || fixedInputCount > 6)
+  )
+    throw Error('固定输入个数必须为 1–6')
   const { raw, usage } = await invokePlanner(
-    { mode: 'capability-code', prompt },
+    { mode: 'capability-code', prompt, ...(fixedInputCount === undefined ? {} : { fixedInputCount }) },
     signal,
     plannerPath,
   )
   if (raw.available !== true || raw.error)
     throw Error(typeof raw.error === 'string' ? raw.error : 'Apple 本机模型未返回程序源码')
   const parsed = capabilityCodeSchema.parse(raw.capability)
+  if (
+    fixedInputCount !== undefined &&
+    (!Number.isInteger(fixedInputCount) ||
+      fixedInputCount < 1 ||
+      fixedInputCount > 6 ||
+      parsed.mode !== 'direct' ||
+      parsed.minLen !== fixedInputCount)
+  )
+    throw Error('固定输入数量与模型结果不符')
   const expr: FormaExpr = {
     format: 'forma-expr/1',
     mode: parsed.mode,
     minLen: parsed.minLen,
     start: Number(parsed.start),
-    valid: parsed.valid,
+    valid:
+      fixedInputCount === undefined
+        ? parsed.valid
+        : `n == ${fixedInputCount} && (${parsed.valid || '1'})`,
     itemValid: parsed.itemValid,
     initAcc: parsed.initAcc,
     take: parsed.take,

@@ -18,6 +18,11 @@ export function requestedEntries<E extends ExtensionEntry>(entries: E[], input?:
   if (input.physics)
     for (const e of entries) for (const p of e.ports) if (p.startsWith('physics:')) needed.add(p)
   for (const o of objects) if (o.type) needed.add('widgets:' + o.type)
+  return dependencyClosure(entries, needed)
+}
+
+export function dependencyClosure<E extends ExtensionEntry>(entries: E[], request: Iterable<string>) {
+  const needed = new Set(request)
   for (let size = 0; size !== needed.size;) {
     size = needed.size
     for (const e of entries)

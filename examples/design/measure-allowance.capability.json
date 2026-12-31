@@ -1,0 +1,184 @@
+{
+  "format": "forma.capability-package/1",
+  "definition": {
+    "id": "measure-allowance",
+    "version": "1.0.0",
+    "title": {
+      "zh": "带留量的总尺寸",
+      "en": "Length with allowance"
+    },
+    "summary": "计算构件的总尺寸",
+    "verbs": [
+      "算总尺寸"
+    ],
+    "digest": "8cf8e6dd18e07006aed4ee3e2b8426242a5182cd9629e804b3eabf0c080aaa9b",
+    "runtime": "wasm-local",
+    "applicability": {
+      "entityKinds": [
+        "assembly"
+      ]
+    },
+    "io": {
+      "inputFormat": "段数, 每段长度, 留量",
+      "outputFormat": "i32 value",
+      "metricLabel": {
+        "zh": "总尺寸",
+        "en": "Length"
+      },
+      "outputRule": {
+        "kind": "cost-scalars",
+        "minLength": 1,
+        "maxLength": 1
+      }
+    },
+    "triggers": [
+      "manual"
+    ],
+    "allowedEffects": [
+      "show-summary"
+    ],
+    "budget": {
+      "maxMemoryBytes": 65536,
+      "timeoutMs": 2000,
+      "maxOutputBytes": 1024
+    },
+    "samples": [
+      {
+        "key": "sample",
+        "label": "示例",
+        "values": [
+          2,
+          10,
+          5
+        ]
+      }
+    ],
+    "requires": "User-approved target and input fields"
+  },
+  "artifact": {
+    "encoding": "wasm-base64",
+    "wasmBase64": "AGFzbQEAAAABCAFgA39/fwF/AwIBAAUEAQEBAQcQAgZtZW1vcnkCAANydW4AAAqJAgGGAgEJfyABQQBGBEBBfg8LIAFBA0gEQEF/DwtBACEIIAhBAEggCCABTnIEQEF/DwsgACAIQQJ0aigCACEDQQEhCCAIQQBIIAggAU5yBEBBfw8LIAAgCEECdGooAgAhBEECIQggCEEASCAIIAFOcgRAQX8PCyAAIAhBAnRqKAIAIQVBACEIIAFBA0YEQEEAIQkgA0EATgRAIARBAE5BAEchCQtBACEKIAkEQCAFQQBOQQBHIQoLQQAhCyAKBEAgAyAEbCAFakEATkEARyELCyALQQBHIQgLIAhBAEYEQEF/DwsgAyAEbCAFaiEGQQAhByAGIQggAkEBNgIAIAJBBGogCDYCAEECDws="
+  },
+  "source": {
+    "language": "ts-encoder",
+    "files": [
+      {
+        "path": "run.expr.json",
+        "content": "{\"format\":\"forma-expr/1\",\"mode\":\"direct\",\"minLen\":3,\"start\":0,\"valid\":\"n == 3 && (v0 >= 0 && v1 >= 0 && v2 >= 0 && (v0 * v1) + v2 >= 0)\",\"itemValid\":\"1\",\"initAcc\":\"(v0 * v1) + v2\",\"take\":\"1\",\"nextAcc\":\"acc\",\"feasible\":\"1\",\"output\":\"acc\"}"
+      },
+      {
+        "path": "run.calc",
+        "content": "if (n == 0) { missing; }\nif (n < 3) { invalid; }\nlet v0 = in[0];\nlet v1 = in[1];\nlet v2 = in[2];\nif (!(n == 3 && (v0 >= 0 && v1 >= 0 && v2 >= 0 && (v0 * v1) + v2 >= 0))) { invalid; }\nlet acc = (v0 * v1) + v2;\nlet count = 0;\nemit(acc);"
+      }
+    ]
+  },
+  "verification": {
+    "format": "forma.capability-verification/1",
+    "capabilityId": "measure-allowance",
+    "version": "1.0.0",
+    "digest": "8cf8e6dd18e07006aed4ee3e2b8426242a5182cd9629e804b3eabf0c080aaa9b",
+    "hostVersion": "forma.habitat/1 + compute/1",
+    "testVersion": "world-capabilities/2",
+    "cases": [
+      {
+        "name": "两段",
+        "input": [
+          2,
+          10,
+          5
+        ],
+        "expectedStatus": "ok",
+        "expectedCost": 25,
+        "origin": "author_supplied",
+        "actualStatus": "ok",
+        "actualCost": 25,
+        "passed": true
+      },
+      {
+        "name": "无留量",
+        "input": [
+          3,
+          6,
+          0
+        ],
+        "expectedStatus": "ok",
+        "expectedCost": 18,
+        "origin": "author_supplied",
+        "actualStatus": "ok",
+        "actualCost": 18,
+        "passed": true
+      },
+      {
+        "name": "长度非法",
+        "input": [
+          3,
+          -2,
+          1
+        ],
+        "expectedStatus": "invalid_input",
+        "origin": "author_supplied",
+        "actualStatus": "invalid_input",
+        "passed": true
+      }
+    ],
+    "counterexample": "任何输入为负数时均无效。",
+    "measuredLimits": {
+      "wasmBytes": 314,
+      "memoryBytes": 65536,
+      "maxElapsedMs": 12.353249999999207,
+      "sampleOutputBytes": 8
+    },
+    "provenance": {
+      "source": "real_model",
+      "attempts": {
+        "initial": 1,
+        "repairs": 0,
+        "maxRepairs": 2
+      },
+      "usage": {
+        "calls": 2,
+        "inputTokens": 1604,
+        "outputTokens": 62,
+        "unknownUsageCalls": 0
+      },
+      "timingsMs": {
+        "total": 3929.0182919999997,
+        "model": 3844.603792,
+        "build": 1.047790999999961,
+        "verify": 81.27741700000024
+      },
+      "estimatedCostUsd": 0,
+      "accounting": {
+        "draft": {
+          "source": "none",
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "elapsedMs": 0,
+          "estimatedCostUsd": 0
+        },
+        "cases": {
+          "publicTotal": 3,
+          "authorSupplied": 3,
+          "modelDrafted": 0,
+          "modelDraftedEdited": 0,
+          "hiddenIndependent": 4
+        }
+      },
+      "provider": "apple",
+      "model": "Apple FoundationModels"
+    },
+    "independentHoldout": {
+      "total": 4,
+      "passed": 4,
+      "okCount": 2,
+      "refusalCount": 2,
+      "uniqueInputs": 4,
+      "effectiveVerified": 4,
+      "revealedToCoder": false,
+      "casesDigest": "dd2a685d3dca0da0d2a36776c5499f9a7597018a0824cd1d937c0985f9bc8836"
+    },
+    "verifiedAt": "2026-12-31T03:29:52.920Z",
+    "passed": true
+  }
+}
