@@ -1,4 +1,5 @@
-import { decodeBase64, decodeResource, resourceLimit } from './resource-encoding'
+import { pendingActor } from '../plugins/activation'
+import { decodeBase64, decodeResource, resourceLimit } from './resource-decoding'
 import { siteResource } from '../site-url'
 import { plugins } from '../plugins/runtime'
 import { habitatLights, worldFurnishingPlan } from '../habitat/stage-resources'
@@ -111,10 +112,11 @@ export function actorResourcePaths(actor: string, omitActor?: string) {
   const visit = (id: string) => {
     if (visited.has(id) || id === omitActor) return
     visited.add(id)
-    const feature = features.find((item) => item.port === 'actors' && item.id === id)
+    const deferred = pendingActor(id)
+    const feature = features.find((item) => item.port === 'actors' && item.id === id) ?? deferred
     if (!feature) throw Error('未知角色资源：' + id)
     for (const path of feature.resources ?? []) result.add(path)
-    const entry = plugins.actors.get(id)
+    const entry = plugins.actors.get(id) ?? deferred
     if (!entry || entry.legacyAssets !== false) for (const path of legacyFigure) result.add(path)
     // Disabled plugin metadata predating fallback declarations is not
     // sufficient to identify a transitive fallback. Preserve every installed

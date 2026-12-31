@@ -75,7 +75,11 @@ const shape = {
 const palette = { iris: '#227f88', hair: '#563d59', highlight: '#d6a77a', outfit: 'maple' }
 const names = ['海岬长风衣', '星屑短外套']
 const noCalls = { calls: 0, input: 0, output: 0, unknown: 0 }
-const click = (page, selector) => page.locator(selector).click()
+const click = async (page, selector) => {
+  await page.locator(selector).click()
+  if (selector === '#companion')
+    await page.waitForSelector('#companion-close', { state: 'visible', timeout: 30_000 })
+}
 const snapshot = (page) =>
   page.evaluate(() => {
     const { spec, home, stage, revision, bill, facts, pluginErrors } = window.__habitat
@@ -359,6 +363,7 @@ async function chooseColors(p) {
 }
 async function fitting(p) {
   await click(p, '#companion')
+  await p.waitForSelector('#look-nav-sculpt', { state: 'visible', timeout: 30_000 })
   await waitForHabitat(p)
   const base = await snapshot(p)
   assert.deepEqual(base.guide.garments, original)
@@ -1012,6 +1017,7 @@ async function lifetime() {
 async function mobile() {
   const p = await pageFor('touch', home, true)
   await p.tap('#companion')
+  await p.waitForSelector('#companion-close', { state: 'visible', timeout: 30_000 })
   await waitForHabitat(p)
   await shot(p, 'phone')
   await p.tap('#look-nav-wardrobe')

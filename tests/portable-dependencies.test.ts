@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import sample from '../examples/habitat/seaside-residence.world.json'
+import speaker from '../examples/habitat/seaside-speaker.world.json'
 import personal from '../examples/habitat/personal-study.json'
 import '../src/plugins/catalog'
-import { parseWorldIR } from '../src/world-ir/ir'
+import { compileWidgetWorld, parseWorldIR } from '../src/world-ir/ir'
 import { assembleAssets } from '../src/world-ir/compiler'
 import { openHabitat, saveHabitat } from '../src/composer/habitat-session'
 import {
@@ -157,5 +158,24 @@ test('baked rooms keep their Basis decoder and paired lightmaps, including a for
     assert.equal(paths.filter((p) => p === '/habitat/basis.wasm.gzip').length, 1)
     for (const lightmap of ['jiangnan-study', 'modern-studio'])
       assert.ok(paths.includes('/habitat/' + lightmap + '.ktx2'))
+  }
+})
+
+test('an explicitly selected splat player includes the switchable actor in its resource closure', async () => {
+  const { habitatPlayerPaths } = await import('../src/composer/portable')
+  const selection = { skin: 'night-atelier', widgets: [] }
+  const optional = '/plugins/actor-splat-gnm/selfcheck.spz'
+  const standard = '<meta name="forma-resource-scope" content="1">'
+  const splat = standard + '<script type="application/json" id="forma-splat-companion">null</script>'
+  assert.ok(!habitatPlayerPaths(standard, 'lin', selection).includes(optional))
+  assert.ok(habitatPlayerPaths(splat, 'lin', selection).includes(optional))
+})
+
+test('direct widget-only startup agrees with the full World IR compiler', async () => {
+  for (const raw of [sample, speaker]) {
+    const ir = parseWorldIR(raw)
+    const before = structuredClone(ir)
+    assert.deepEqual(compileWidgetWorld(ir), (await assembleAssets(ir)).spec)
+    assert.deepEqual(ir, before)
   }
 })

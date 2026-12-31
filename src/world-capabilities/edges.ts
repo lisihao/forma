@@ -5,18 +5,16 @@ import { roomRegistry } from '../habitat/home-room'
 import { dispatchComputation } from './runtime'
 import { sameData } from './schema'
 
-// Private provenance of a detached action draft. JSON import, history, camera
-// changes and a programmatic inverse can never manufacture this marker.
-const actions = new WeakSet<object>()
+import { registerRoomEdge } from './pending-edge'
+
 export function markRoomAction(spec: HabitatSpec) {
-  actions.add(spec)
+  registerRoomEdge(spec, settleRoomPreview)
 }
 
 /** Native actions, the planner and saved skills all publish their prepared
  * room in the same synchronous turn. A rule may amend it before adoption.
  * Observe the settled edge only after that turn, never the speculative draft. */
-export function afterRoomPreview(session: StudioSession, before: HabitatSpec, input: unknown) {
-  if (!input || typeof input !== 'object' || !actions.delete(input)) return
+function settleRoomPreview(session: StudioSession, before: HabitatSpec) {
   const prior = homeConfig(before)
   const watched = prior?.capabilities?.items.filter((i) => i.binding.trigger !== 'manual')
   if (!prior || !watched?.length) return

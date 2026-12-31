@@ -24,7 +24,7 @@ export function installTour(host: Host) {
     caption = byId('tour-caption'),
     dialog = byId<HTMLDialogElement>('sheet'),
     meter = byId('tour-meter')
-  play.prepend(icon(Play, 16))
+  if (!play.querySelector('svg')) play.prepend(icon(Play, 16))
   replay.prepend(icon(RotateCcw, 16))
   exit.prepend(icon(X, 16))
   pause.prepend(icon(Pause, 16))

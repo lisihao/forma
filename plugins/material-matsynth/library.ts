@@ -1,3 +1,4 @@
+import { initialTileSettings } from './kernel'
 import { parameters, type Matter } from './kernel'
 import { synthesize, type Bake, type Finish, type Settings } from './worker'
 
@@ -14,7 +15,7 @@ export class MaterialLibrary {
   private readonly listeners = new Set<() => void>()
   private readonly tiles = new Map<Matter, Finish>()
   private readonly bake: Bake
-  private settings: Settings = { seed: 7, size: 512 }
+  private settings: Settings = { ...initialTileSettings }
   private state: Phase = { phase: 'disabled' }
   constructor(bake: Bake = synthesize) {
     this.bake = bake

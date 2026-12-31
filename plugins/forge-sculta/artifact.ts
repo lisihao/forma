@@ -1,7 +1,7 @@
 import { partEdits } from './parts'
 import { z } from 'zod'
 import { readWorldResource } from '../../src/composer/world-resources'
-import { importGlb, type GlbAsset } from '../../src/spatial/glb'
+import type { GlbAsset } from '../../src/spatial/glb'
 import {
   applicationSchema,
   forgeProposal,
@@ -148,7 +148,9 @@ async function sha(input: Uint8Array) {
 }
 
 async function checkedAsset(record: Receipt, glb: Uint8Array) {
-  const model = await importGlb(glb, { identityMode: 'file-only' })
+  const model = await (
+    await import('../../src/spatial/glb')
+  ).importGlb(glb, { identityMode: 'file-only' })
   const parts = model.parts.map((p) => p.name)
   const triangles = model.parts
     .flatMap((p) => p.primitives)

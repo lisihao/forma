@@ -2,23 +2,14 @@
 /* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V3 · weakest: V, give the work surface to the room and pair the guide with its actual balance. */
 @import '@fontsource-variable/geist/index.css';
 @import '../table/tokens.css';
-@import './shape-dialog.css';
-@import '../../plugins/index.css';
 @import './portals.css';
 @import './tour.css';
-@import './project-panel.css';
-@import './companion-panel.css';
-@import './part-panel.css';
-@import './physics-panel.css';
 @import './outdoor.css';
 @import './atelier.css';
 @import './design.css';
-@import '../world-ir/panel.css';
-@import '../assets-hub/panel.css';
-@import './home-panel.css';
-@import './hide-seek-panel.css';
-@import './world-query-panel.css';
-@import './ferry.css';
+html[data-preparing] {
+  --face: 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+}
 :root {
   --pale: #f1f3f1;
   --edge: #b7bfba;

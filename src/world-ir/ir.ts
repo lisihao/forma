@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { assetArticulation, boxSize, physicsOptions } from '../physics/schema'
-import { assetUri } from '../assets-hub/uri'
-import { SIMREADY_WIDGET } from '../assets-hub/simready-glb'
+import { assetUri, SIMREADY_WIDGET } from '../assets-hub/uri'
 import { checkComparison, type Comparison } from '../composer/behavior'
 import { interactionDeclaration, entitiesFor } from '../composer/interaction'
 import { assertPlainData } from '../modeling/plain-data'
@@ -230,4 +229,15 @@ export function parseWorldIR(raw: unknown): WorldIR {
     throw Error('World IR · ' + summary)
   }
   return parsed.data
+}
+
+/** Runtime lowering for a validated World IR made entirely of registered
+ * widgets. No store, geometry compiler or external resolver may be needed. */
+export function compileWidgetWorld(input: WorldIR) {
+  if (!input.objects.every((object) => object.kind === 'widget')) return undefined
+  if (input.objects.filter((o) => !o.ecs?.container).length > 4)
+    throw Error('普通物件最多 4 件，另可添加交互容器')
+  const domains = worldRuleDomains(input)
+  for (const law of input.laws) verifyRule(law, domains)
+  return habitatFor(structuredClone(input), input.objects.map(widgetSpec))
 }

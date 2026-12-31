@@ -118,6 +118,8 @@ export type WidgetEditorContext<T> = {
 export type WidgetExtension<T = unknown> = Extension &
   ResourceOwner & {
     schema: ZodType<T>
+    /** Optional deterministic material recipes needed by this initial instance. */
+    initialMaterials?(config: T): readonly string[]
     /** Additional registered ports used during interaction, even if the
      * component is absent from the initial room (e.g. an earned item). */
     requires?: readonly { port: Port; id: string }[]

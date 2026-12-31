@@ -34,3 +34,21 @@ source archive, unpack, enter the directory containing Cargo.toml and run
 downloaded. `cargo test --locked --offline` checks opposing boundaries for
 all solids. In Forma, `node tools/verify-matsynth.mjs` checks the committed
 source and artifact digests without Rust. Compiler changes may change bytes.
+
+## Optional architectural tile subset
+
+`architecture/` is a separate MPL-2.0 crate used only to prewarm the five
+common architectural finishes: oak (1), drywall (6), brick (7), brushed steel
+(19) and stone (25). The IDs and 10-byte-per-pixel output match the full module.
+Other IDs return zero; callers must use `matsynth.wasm` for all other solids.
+The standalone crate retains a copy of the upstream solid implementation with
+only its dispatch narrowed; it imports the same fittings, worn and WGSL sources.
+For baking, the adapter constructs `At` with zero burn and wetness, so its
+restricted tile path skips the identity weather operation. It is not a replacement
+for the original `look` API or the full module. The full crate, its output and its
+MPL terms remain available.
+
+From the source bundle run `sh architecture/build.sh` to rebuild the subset;
+`sh build.sh` still builds the full module. `sh tools/matsynth.sh` in Forma builds
+and tests both, updates the source archive and hashes, and compares actual pixel
+bytes against the full module using `node tools/verify-matsynth.mjs`.

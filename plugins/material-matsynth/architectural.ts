@@ -328,3 +328,8 @@ export function architecturalFinish(
   if (ctx.signal.aborted) dispose()
   return { material, dispose }
 }
+
+/** Derive warm-up from the same surface profiles as the mounted meshes. */
+export function surfaceMatter(key: string) {
+  return Object.hasOwn(solids, key) ? solids[key as keyof typeof solids].matter : undefined
+}

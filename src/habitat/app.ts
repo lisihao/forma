@@ -1,11 +1,12 @@
 import type { ActorSource, SplatOptions } from './splat-package'
 import { CompanionStore } from './companion-store'
 import { CompanionLibrary, libraryDatabase } from './companion-library'
-import { prepareActor, prepareSaved, prepareBatch } from './companion-source'
 import type { vrmExportSizes } from './portable-vrm'
 import { hasMechanism } from '../composer/mechanics'
 import {
   ArrowLeftRight,
+  Play,
+  Shirt,
   Library,
   Orbit,
   Plus,
@@ -27,20 +28,16 @@ import {
 } from 'lucide'
 import { presetFor, studios, workshop, homeId } from './presets'
 import { ensureCatalog, needsCatalog } from '../plugins/activation'
-import { preloadSimreadyIndex } from '../assets-hub/simready'
+const preloadSimreadyIndex = async () => (await import('../assets-hub/simready')).preloadSimreadyIndex()
 import { homeConfig } from '../../plugins/world-co-built-home/config'
 import { MessageSquareText } from 'lucide'
 // The portable builder inlines the CSS bundle of the first entry point.
 import './habitat.css'
-import './capabilities-panel.css'
 import { reconcileTargets } from '../world-capabilities/targets'
-import { worldKey, memoryKey, publicHomeCharacter, retainHomeLook, shareHome } from './home-archive'
-import { physicsPanel } from './physics-panel'
+import { worldKey, memoryKey, publicHomeCharacter, retainHomeLook } from './home-profile'
 import { atelierPanel } from './atelier'
 import { designTools, studioAsset } from './design'
-import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
-import { companionPanel } from './companion-panel'
 import {
   btn,
   button,
@@ -70,9 +67,8 @@ import {
   widgetConfig,
   type HabitatView,
 } from '../composer/habitat'
-import { plugins } from '../plugins/catalog'
+import { plugins, ensureAuthoringPlugins } from '../plugins/catalog'
 import { widgetSurface } from './widget-surface'
-import { pluginPanel } from './plugin-panel'
 import {
   habitatRecordings,
   readWorldResource,
@@ -89,20 +85,16 @@ import { parseViewpoint } from './viewpoint'
 import { outdoorControls, overlook } from './outdoor'
 import type { Snapshot } from '../ecs/transfer'
 import { installShapeDialog } from './shape-dialog'
-import { createTable } from './table'
-import { showSimreadyCredits } from '../assets-hub/simready-panel'
-import { SIMREADY_WIDGET } from '../assets-hub/simready-glb'
-import { liveWorldIR } from '../world-ir/source'
-import { applyWorld, assembleAssets } from '../world-ir/compiler'
-import { parseWorldIR, type WorldIR } from '../world-ir/ir'
+import { SIMREADY_WIDGET } from '../assets-hub/uri'
+import { parseWorldIR, type WorldIR, compileWidgetWorld } from '../world-ir/ir'
 import { createInspector } from './inspector'
-import { PortalPair } from './portals'
-import { createLawDialog } from './law'
-import { installTour } from './guide'
+import type { PortalPair } from './portals'
 import type { StudioSession } from '../composer/studio'
 import { isCustomerViewer } from '../composer/customer-delivery'
 
 const embedded = document.getElementById('portable')
+// The original offline file identity is read before any resource replacement.
+const portableFitting = embedded ? await import('./companion-panel') : undefined
 const customerView = isCustomerViewer()
 if (customerView) {
   document.body.classList.add('customer-view')
@@ -165,13 +157,21 @@ function tab(opened: Opened): WorldTab {
 }
 async function initialWorld(): Promise<Opened> {
   if (embedded) {
+    await ensureAuthoringPlugins()
     const source = embedded.textContent ?? 'null'
     if (source.includes('asset://nvidia-simready/')) await preloadSimreadyIndex()
     return openHabitat(JSON.parse(source))
   }
-  if (!route) return openHabitat(example || examples[0])
+  if (!route) {
+    await ensureAuthoringPlugins()
+    return openHabitat(example || examples[0])
+  }
   const preset = (await route.load()).default
   if (JSON.stringify(preset).includes('asset://nvidia-simready/')) await preloadSimreadyIndex()
+  // An authored project with imported assets or a physics scene may need
+  // additional registered ports before the first validation.
+  if ('physics' in preset || preset.objects.some((o) => o.kind !== 'widget'))
+    await ensureAuthoringPlugins()
   const input = parseWorldIR(preset)
   if (meadow) {
     input.world.id = 'golden-meadow'
@@ -192,7 +192,15 @@ async function initialWorld(): Promise<Opened> {
       feedback('未能读取上次的房间。' + message(e), true)
     }
   }
-  const opened = restored ?? openHabitat((await assembleAssets(input)).spec)
+  let opened = restored
+  if (!opened) {
+    const published = compileWidgetWorld(input)
+    if (published) opened = openHabitat(published)
+    else {
+      const { assembleAssets } = await import('../world-ir/compiler')
+      opened = openHabitat((await assembleAssets(input)).spec)
+    }
+  }
   return { ...opened, worldIR: opened.worldIR ?? input }
 }
 const initial = await initialWorld().catch((error) => {
@@ -257,7 +265,41 @@ const outdoors = outdoorControls(
     refresh()
   },
 )
-const table = createTable(current, refresh)
+// Optional tools own no startup state. Keep one instance per player and
+// install them before the originating action is replayed.
+type Workbench = typeof import('./editing-tools')
+let editors: Workbench | undefined
+let table: ReturnType<Workbench['createTable']> | undefined
+let inventory: ReturnType<Workbench['pluginPanel']> | undefined
+let mechanics: ReturnType<Workbench['physicsPanel']> | undefined
+let partTools: ReturnType<Workbench['partPanel']> | undefined
+const parts = {
+  active: () => partTools?.active() ?? false,
+  exit: () => partTools?.exit(),
+  remember: (id: string) => partTools?.remember(id),
+  pick: (id: string, part: string) => partTools?.pick(id, part),
+}
+async function prepareEditing() {
+  if (editors) return
+  const [loaded] = await Promise.all([
+    import('./editing-tools'),
+    ensureAuthoringPlugins(),
+    mountFitting(),
+  ])
+  if (editors || ended) return
+  table = loaded.createTable(current, refresh)
+  inventory = makeInventory(loaded.pluginPanel)
+  partTools = makeParts(loaded.partPanel)
+  mechanics = loaded.physicsPanel(current, () => stage, refresh)
+  law = loaded.createLawDialog(refresh)
+  tour = makeTour(loaded.installTour)
+  editors = loaded
+}
+function editing() {
+  if (!editors) throw Error('编辑工具还未就绪')
+  return editors
+}
+
 let serving: { label: HTMLElement; settled: string; pane?: number } | undefined
 function presentTransfer(animation: Snapshot, pane?: number) {
   if (mode !== 'space') return
@@ -273,17 +315,17 @@ function presentTransfer(animation: Snapshot, pane?: number) {
     (target?.title ? '　' + target.title : '')
 }
 const board = projectPanel(current, () => stage, refresh, presentTransfer)
-const mechanics = physicsPanel(current, () => stage, refresh)
 const atelier = atelierPanel(current, () => stage, refresh)
-const parts = partPanel(
-  current,
-  () => stage,
-  refresh,
-  (angle) => {
-    if (view.projects && board.selected()) stage?.focusProject(board.selected())
-    else stage?.orbit(...angle)
-  },
-)
+const makeParts = (partPanel: Workbench['partPanel']) =>
+  partPanel(
+    current,
+    () => stage,
+    refresh,
+    (angle) => {
+      if (view.projects && board.selected()) stage?.focusProject(board.selected())
+      else stage?.orbit(...angle)
+    },
+  )
 function widgetAction(id: string, action: string, pane?: number) {
   const session = pane === undefined ? current() : future?.fork.branches[pane]?.session
   if (!session || session.status !== 'idle') return false
@@ -306,7 +348,7 @@ function widgetAction(id: string, action: string, pane?: number) {
     if (action.startsWith('part/')) {
       if (pane !== undefined) return false
       if (atelier.pick(id, decodeURIComponent(action.slice(5)))) return true
-      const handled = mechanics.pick(id, decodeURIComponent(action.slice(5)))
+      const handled = mechanics?.pick(id, decodeURIComponent(action.slice(5)))
       if (handled !== undefined) return handled
       action = 'turn'
     }
@@ -372,7 +414,7 @@ function sourceForView() {
 function currentSource() {
   const source = sourceForView()
   if (!source) return
-  const ir = liveWorldIR(source, view.spec, skinInView())
+  const ir = editing().liveWorldIR(source, view.spec, skinInView())
   if (isHome()) ir.world.character = publicHomeCharacter(ir.world.character)
   return ir
 }
@@ -384,7 +426,10 @@ let starter: HTMLButtonElement | undefined
 let ended = false
 function loadRoomTools() {
   if (roomTools) return Promise.resolve()
-  return (mounting ??= Promise.all([import('./room-tools'), ensureCatalog(['affordances:wasm-local'])])
+  return (mounting ??= Promise.all([
+    import('./room-tools'),
+    ensureCatalog(['affordances:wasm-local', 'models:openai-compat']),
+  ])
     .then(([{ roomTools: mount }]) => {
       if (ended) return
       starter?.remove()
@@ -522,7 +567,7 @@ async function buildWorld() {
     const previous = { worldIR: ir, skin: skinInView(), actor: activeFile() }
     const next = replace && isHome() ? retainHomeLook(view.spec, result.spec) : result.spec
     if (replace) reconcileTargets(view.spec, next)
-    applyWorld(session, next)
+    editing().applyWorld(session, next)
     const { skin } = next.meta
     const actor = previous.actor?.id === next.character.actor ? previous.actor : undefined
     creations.set(before, previous)
@@ -592,13 +637,23 @@ async function chooseActor(choice: Choice, parent?: AbortSignal) {
     active.throwIfAborted()
     if (choice.kind === 'saved') {
       const record = await library.read(choice.key)
-      const source = await prepareSaved(record, active, choice.progress)
+      const source = await (
+        await import('./companion-source')
+      ).prepareSaved(record, active, choice.progress)
       if (!library.items.has(choice.key)) return
       entries = [{ source }]
     } else if (choice.kind === 'batch') {
-      entries = await prepareBatch(choice.files, active, choice.high)
+      entries = await (
+        await import('./companion-source')
+      ).prepareBatch(choice.files, active, choice.high)
     } else if (choice.file) {
-      entries = [{ source: await prepareActor(choice.id, choice.file, active, choice.options) }]
+      entries = [
+        {
+          source: await (
+            await import('./companion-source')
+          ).prepareActor(choice.id, choice.file, active, choice.options),
+        },
+      ]
     }
   } catch (error) {
     if (active.aborted) return
@@ -653,45 +708,66 @@ async function removeSaved(key: string) {
   }
 }
 
-const companion = companionPanel(
-  current,
-  () => stage,
-  refresh,
-  useActor,
-  () => choosing?.abort(),
-  { library, choose: chooseSaved, remove: removeSaved, importFiles: importCompanions },
-)
-const inventory = pluginPanel(
-  refresh,
-  changeSkin,
-  (id) => {
-    editHabitat(current(), (d) => {
-      d.meta.camera = id
-    })
-    refresh()
+type Fitting = typeof import('./companion-panel')
+const createFitting = (companionPanel: Fitting['companionPanel']) =>
+  companionPanel(
+    current,
+    () => stage,
+    refresh,
+    useActor,
+    () => choosing?.abort(),
+    { library, choose: chooseSaved, remove: removeSaved, importFiles: importCompanions },
+  )
+let fitting = portableFitting && createFitting(portableFitting.companionPanel)
+async function mountFitting() {
+  if (fitting || customerView) return
+  const { companionPanel } = await import('./companion-panel')
+  if (!ended) fitting ??= createFitting(companionPanel)
+}
+const companion = {
+  close: () => fitting?.close(),
+  showPedestal: () => fitting?.showPedestal(),
+  render(v: HabitatView, enabled: boolean, file?: ActorSource) {
+    if (fitting) return fitting.render(v, enabled, file)
+    const launch = btn('companion')
+    if (!launch.querySelector('svg')) launch.prepend(icon(Shirt))
+    launch.title = '伴侣外观'
+    launch.disabled = !enabled || !stage
   },
-  (type) => {
-    editHabitat(current(), (d) => {
-      const widgets = (d.widgets ??= [])
-      let i = 1
-      while (widgets.some((w) => w.id === 'widget' + i)) i++
-      widgets.push({ type, id: 'widget' + i })
-    })
-    refresh()
-  },
-  useActor,
-  (yaw, elevation, zoom) => {
-    if (mode !== 'space') showMode('space')
-    stage?.orbit(yaw, elevation, zoom)
-  },
-  current,
-  (id) => {
-    if (mode !== 'space') showMode('space')
-    stage?.frameWidget(id)
-  },
-)
+}
+const makeInventory = (pluginPanel: Workbench['pluginPanel']) =>
+  pluginPanel(
+    refresh,
+    changeSkin,
+    (id) => {
+      editHabitat(current(), (d) => {
+        d.meta.camera = id
+      })
+      refresh()
+    },
+    (type) => {
+      editHabitat(current(), (d) => {
+        const widgets = (d.widgets ??= [])
+        let i = 1
+        while (widgets.some((w) => w.id === 'widget' + i)) i++
+        widgets.push({ type, id: 'widget' + i })
+      })
+      refresh()
+    },
+    useActor,
+    (yaw, elevation, zoom) => {
+      if (mode !== 'space') showMode('space')
+      stage?.orbit(yaw, elevation, zoom)
+    },
+    current,
+    (id) => {
+      if (mode !== 'space') showMode('space')
+      stage?.frameWidget(id)
+    },
+  )
 const inspector = createInspector(current, refresh, () => stage?.metrics())
-const law = createLawDialog(refresh)
+let law: ReturnType<Workbench['createLawDialog']> | undefined
+let tour: ReturnType<Workbench['installTour']> | undefined
 type ReturnPoint = {
   worlds: typeof worlds
   domain: number
@@ -718,52 +794,53 @@ function clearDemo() {
   hover()
   feedback('', false, 0)
 }
-const tour = installTour({
-  stage: () => stage!,
-  drop,
-  select: selectPortal,
-  law: () => law.open(current(), true),
-  dismiss: dismissSheet,
-  begin() {
-    // Keep the user's StudioSessions (including redo history) alive. Even a
-    // custom file or an already edited Sprint must replay the same example.
-    returnPoint ??= {
-      worlds,
-      domain,
-      mode,
-      sound,
-      angle: stage!.angle(),
-      integrity,
-      note: byId('integrity').textContent ?? '',
-    }
-    clearDemo()
-    worlds = examples.map((v) => {
-      const opened = openHabitat(v)
-      return { ...opened, firstSkin: opened.skin, defaultSkin: opened.skin }
-    })
-    domain = 0
-    integrity = undefined
-    byId('integrity').textContent = ''
-    mode = 'table'
-    refresh()
-    byId('ledger').scrollTop = 0
-    if (!sound) void toggleAudio().catch(report)
-  },
-  restore() {
-    if (!returnPoint) return
-    clearDemo()
-    const point = returnPoint
-    returnPoint = undefined
-    worlds = point.worlds
-    domain = point.domain
-    mode = point.mode
-    integrity = point.integrity
-    byId('integrity').textContent = point.note
-    if (sound !== point.sound) void toggleAudio().catch(report)
-    refresh()
-    stage!.orbit(...point.angle)
-  },
-})
+const makeTour = (installTour: Workbench['installTour']) =>
+  installTour({
+    stage: () => stage!,
+    drop,
+    select: selectPortal,
+    law: () => law?.open(current(), true),
+    dismiss: dismissSheet,
+    begin() {
+      // Keep the user's StudioSessions (including redo history) alive. Even a
+      // custom file or an already edited Sprint must replay the same example.
+      returnPoint ??= {
+        worlds,
+        domain,
+        mode,
+        sound,
+        angle: stage!.angle(),
+        integrity,
+        note: byId('integrity').textContent ?? '',
+      }
+      clearDemo()
+      worlds = examples.map((v) => {
+        const opened = openHabitat(v)
+        return { ...opened, firstSkin: opened.skin, defaultSkin: opened.skin }
+      })
+      domain = 0
+      integrity = undefined
+      byId('integrity').textContent = ''
+      mode = 'table'
+      refresh()
+      byId('ledger').scrollTop = 0
+      if (!sound) void toggleAudio().catch(report)
+    },
+    restore() {
+      if (!returnPoint) return
+      clearDemo()
+      const point = returnPoint
+      returnPoint = undefined
+      worlds = point.worlds
+      domain = point.domain
+      mode = point.mode
+      integrity = point.integrity
+      byId('integrity').textContent = point.note
+      if (sound !== point.sound) void toggleAudio().catch(report)
+      refresh()
+      stage!.orbit(...point.angle)
+    },
+  })
 
 function on(id: string, run: () => unknown) {
   btn(id).onclick = () => {
@@ -848,8 +925,8 @@ function renderView(adopted?: number) {
   byId('ledger').hidden = space
   byId('room').hidden = !space
   btn('toggle-view').hidden = !space
-  showSimreadyCredits(byId('simready-credit'), view.spec, (id) => widgetAction(id, 'inspect'))
-  parts.render(view, space && !future)
+  editors?.showSimreadyCredits(byId('simready-credit'), view.spec, (id) => widgetAction(id, 'inspect'))
+  partTools?.render(view, space && !future)
   board.render(view, space && !future)
   if (space) {
     widgetPanel.clear()
@@ -864,9 +941,9 @@ function renderView(adopted?: number) {
     stage?.suspendWidgets()
     if (view.projects) widgetPanel.clear()
     else widgetPanel.sync(view, current())
-    table(view)
+    table?.(view)
   }
-  mechanics.render(view, space && !future && !parts.active())
+  mechanics?.render(view, space && !future && !parts.active())
   if (!customerView)
     renderDesign(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
   atelier.render(
@@ -1046,9 +1123,9 @@ function refresh(adopted?: number) {
     inspector.render(view)
   }
   if (inspector.open()) {
-    inventory.render(view, skin, ready && !future, activeFile())
+    inventory?.render(view, skin, ready && !future, activeFile())
     estimateExport()
-  } else inventory.clear()
+  } else inventory?.clear()
   if (
     previous &&
     !view.projects &&
@@ -1086,14 +1163,14 @@ async function enterWorkshop() {
     revision = owner.revision
   btn('mechanics-open').disabled = true
   try {
-    loadingWorkshop = assembleAssets(parseWorldIR((await workshop.load()).default)).then(
-      ({ ir, spec }) => {
+    loadingWorkshop = editing()
+      .assembleAssets(parseWorldIR((await workshop.load()).default))
+      .then(({ ir, spec }) => {
         const opened = openHabitat(spec)
         return (
           worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin }) - 1
         )
-      },
-    )
+      })
     const index = await loadingWorkshop
     if (owner === current() && owner.revision === revision) switchDomain(index)
   } finally {
@@ -1155,7 +1232,7 @@ async function chooseDomain() {
       close()
       const owner = current(),
         revision = owner.revision
-      const { ir, spec } = await assembleAssets(parseWorldIR(studio))
+      const { ir, spec } = await editing().assembleAssets(parseWorldIR(studio))
       if (owner !== current() || owner.revision !== revision || future || owner.status !== 'idle')
         return
       const opened = openHabitat(spec)
@@ -1241,7 +1318,7 @@ function isHome() {
 function archive(embed = true, stripBusiness = false) {
   const source = embed ? currentSource() : undefined
   return isHome()
-    ? shareHome(current(), skinInView(), source)
+    ? editing().shareHome(current(), skinInView(), source)
     : saveHabitat(current(), skinInView(), { worldIR: source, stripBusiness })
 }
 // A selected file is an immutable snapshot. Do not recompress it on every
@@ -1642,6 +1719,10 @@ function bind() {
     'inspect',
     'shape',
     'shape-open',
+    'table',
+    'toggle-view',
+    'law',
+    'compare',
     'assets-open',
     'world-open',
     'skin',
@@ -1660,12 +1741,12 @@ function bind() {
       if (!target || !id || !(extras.has(id) || browse.has(id))) return
       const ticket = ++intent
       const needExamples = browse.has(id) && !examples.length
-      if (!needsCatalog() && !needExamples) return
+      if (!needsCatalog() && !needExamples && editors) return
       e.preventDefault()
       e.stopImmediatePropagation()
       const owner = current(),
         revision = owner.revision
-      void ensureCatalog()
+      void Promise.all([ensureCatalog(), prepareEditing()])
         .then(async () => {
           if (needExamples) await includeExamples()
           if (browse.has(id) || id === 'world-open' || id === 'inspect') await loadRoomTools()
@@ -1703,6 +1784,7 @@ function bind() {
     'toggle-view': Table2,
     enter: Box,
   }
+  if (!btn('tour').querySelector('svg')) btn('tour').prepend(icon(Play, 16))
   for (const [id, symbol] of Object.entries(symbols)) btn(id).prepend(icon(symbol))
   btn('choose-domain').append(icon(ChevronsUpDown, 15))
   on('choose-domain', chooseDomain)
@@ -1786,13 +1868,13 @@ function bind() {
   on('speak', () => stage?.speak())
   on('law', () => {
     if (inspector.open()) btn('hide').click()
-    law.open(current())
+    law?.open(current())
   })
   on('compare', () => {
     if (inspector.open()) btn('hide').click()
     if (parts.active()) parts.exit()
     if (view.projects) board.focus()
-    future = new PortalPair(current())
+    future = new (editing().PortalPair)(current())
     mode = 'space'
     refresh()
   })
@@ -1857,7 +1939,9 @@ async function openLibrary() {
           JSON.stringify({ format: 'forma.remote-companion.v1', ...remote }),
           actor,
         )
-      : await prepareSaved(entry, new AbortController().signal, () => {})
+      : await (
+          await import('./companion-source')
+        ).prepareSaved(entry, new AbortController().signal, () => {})
     if (setActor(current(), actor)) world().session = current().fork()
     library.bind(source, key)
     rememberFile(current(), source)
@@ -1877,7 +1961,12 @@ async function start() {
       readHabitat(current().current).spec.character.actor !== 'vrm'
     )
       throw Error('离线伴侣与 VRM 资源不符。')
-    rememberFile(current(), await prepareActor('vrm', portableVrm, new AbortController().signal))
+    rememberFile(
+      current(),
+      await (
+        await import('./companion-source')
+      ).prepareActor('vrm', portableVrm, new AbortController().signal),
+    )
     portableVrm = undefined
   } else if (embedded && remote && remote !== 'null') {
     const { openRemote } = await import('./remote-companion')
@@ -1915,9 +2004,37 @@ async function start() {
       currentSpec.automation ||
       currentSpec.widgets?.some((w) => plugins.widgets.get(w.type)?.programs?.length))
   ) {
+    await prepareEditing()
     await loadRoomTools()
   }
+  if (
+    embedded ||
+    !route ||
+    entry ||
+    import.meta.env?.DEV ||
+    currentSpec.automation ||
+    currentSpec.widgets?.some(
+      (w) => w.type === 'forge' || w.type === SIMREADY_WIDGET || hasMechanism(w),
+    ) ||
+    currentSpec.physics ||
+    homeConfig(currentSpec) ||
+    currentSpec.board
+  )
+    await prepareEditing()
   const reconnect = customerView ? undefined : await openLibrary()
+  if (!customerView && !fitting) {
+    const actor = currentSpec.character.actor ?? 'lin'
+    const key = JSON.stringify([currentSpec.meta.id, currentSpec.character.name])
+    try {
+      if (
+        library.selected ||
+        localStorage.getItem(['forma.looks.v1/web', key, actor, 'aiCompanion'].join('/'))
+      )
+        await mountFitting()
+    } catch {
+      await mountFitting()
+    }
+  }
   bind()
   refresh()
   stage = await mountHabitat(
@@ -1925,6 +2042,7 @@ async function start() {
     {
       clockChanged: (from, to) => roomTools?.home.clockChanged(from, to),
       actorReady(source, grip) {
+        delete document.documentElement.dataset.preparing
         if (source !== activeFile()) return
         library.update(source, { grip })
         const visible = library.get(source)?.pedestal
@@ -1941,9 +2059,9 @@ async function start() {
         const line = stage?.cueLine() ?? view.line
         if (caption.textContent !== line) caption.textContent = line
         byId('loading').hidden = true
-        mechanics.update()
+        mechanics?.update()
         inspector.update()
-        tour.updateMeter()
+        tour?.updateMeter()
       },
       error: report,
       mode: indicateViewpoint,
@@ -1990,6 +2108,8 @@ async function start() {
     view.spec.widgets?.length === 1 && !view.spec.ledger.length && !view.spec.tasks.length
       ? view.spec.widgets[0]
       : undefined
+  // The font uses the same background phase as the full surface maps.
+  if (!stage.outdoor()) delete document.documentElement.dataset.preparing
   if (stage.outdoor() && (view.spec.meta.id === 'golden-meadow' || shared)) {
     if (shared) stage.outdoor({ minutes: shared.sun })
     if (!shared || !stage.restore(shared)) stage.restore(overlook)
@@ -2018,9 +2138,9 @@ async function start() {
           line: live.line,
           links: live.links,
           environment: live.environment,
-          tour: tour.read(),
+          tour: tour?.read(),
           audio: audio.diagnostics(),
-          ...law.diagnostics(),
+          ...law?.diagnostics(),
           stage: stage?.diagnostics(),
           futures: future?.fork.inspect(),
           workspace: s.workspaceSnapshot(),
@@ -2035,7 +2155,7 @@ async function start() {
   if (!embedded) {
     if (entry) {
       btn('inspect').click()
-      inventory.openEditor(entry)
+      inventory?.openEditor(entry)
     }
     if (location.hash === '#tour') btn('tour').click()
     if (location.hash === '#assets') btn('assets-open').click()
@@ -2054,7 +2174,7 @@ async function start() {
       starter?.remove()
       roomTools?.capabilities.dispose()
       roomTools?.home.dispose()
-      tour.interrupt()
+      tour?.interrupt()
       widgetPanel.clear()
       stage?.dispose()
       plugins.dispose()

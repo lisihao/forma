@@ -149,8 +149,12 @@ export function habitatPlayerPaths(
     // Keep the optional stock actor swappable when the author explicitly
     // includes it. A standard export carries only the current actor graph.
     if (runtime.includes('<meta name="forma-include-guide" content="1">'))
-      return [...new Set([...paths, ...actorResourcePaths('lin', omitted)])]
-    return paths
+      paths.push(...actorResourcePaths('lin', omitted))
+    // Selecting the enhanced player explicitly opts into switching to its
+    // companion offline, even when the current actor uses another renderer.
+    if (!omitted && runtime.includes('<script type="application/json" id="forma-splat-companion">'))
+      paths.push(...actorResourcePaths('splat-gnm'))
+    return [...new Set(paths)]
   }
   return habitatResourcePaths(omitted, actor)
 }

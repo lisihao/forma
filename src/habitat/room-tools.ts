@@ -1,3 +1,4 @@
+import './editing.css'
 import { homePanel } from './home-panel'
 import { capabilitiesPanel } from './capabilities-panel'
 

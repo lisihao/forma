@@ -3,7 +3,9 @@ import { plugins } from './runtime'
 import type { FormaPlugin } from './types'
 import { presetFor } from '../habitat/presets'
 
+type ActorAssets = { id: string; resources?: string[]; fallback?: string[]; legacyAssets?: boolean }
 export type ReviewedEntry = ExtensionEntry & {
+  actors?: ActorAssets[]
   load: () => Promise<{ default: FormaPlugin }>
 }
 let pending: ReviewedEntry[] = []
@@ -25,6 +27,10 @@ export async function browserExtensions(entries: ReviewedEntry[]) {
   return Promise.all(active.map(async (e) => (await e.load()).default))
 }
 
+// A declared fallback contributes metadata without fetching its implementation.
+export function pendingActor(id: string) {
+  return pending.flatMap((e) => e.actors ?? []).find((actor) => actor.id === id)
+}
 export function needsCatalog() {
   return pending.length > 0
 }

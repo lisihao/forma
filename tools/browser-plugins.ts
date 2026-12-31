@@ -15,6 +15,7 @@ export function browserPlugins(): Plugin[] {
       apply: 'build',
       enforce: 'pre',
       async load(id) {
+        if (id === resolve('src/plugins/authoring-plugins.ts')) return 'export default []'
         if (id !== resolve('plugins/index.ts')) return
         const { plugins } = (await tsImport(
           '../src/plugins/catalog.ts',
@@ -29,9 +30,8 @@ export function browserPlugins(): Plugin[] {
             if (e.port === 'widgets')
               for (const dep of plugins.widgets.get(e.id)?.requires ?? [])
                 requires.add(dep.port + ':' + dep.id)
-            if (e.port === 'actors')
-              for (const fallback of plugins.actors.get(e.id)?.fallback ?? [])
-                requires.add('actors:' + fallback)
+            // Actor fallback ports are optional. A failed mount acquires its own
+            // substitute. Portable exports still traverse the full fallback graph.
             if (e.port === 'widgets' && e.resources?.some((path) => path.endsWith('/matsynth.wasm')))
               requires.add('widgets:matsynth-swatch')
             if (e.port === 'widgets' && plugins.widgets.get(e.id)?.programs?.length)
@@ -45,6 +45,20 @@ export function browserPlugins(): Plugin[] {
             JSON.stringify(ports) +
             ',requires:' +
             JSON.stringify([...requires]) +
+            ',actors:' +
+            JSON.stringify(
+              p.extensions
+                .filter((e) => e.port === 'actors')
+                .map((e) => {
+                  const actor = plugins.actors.get(e.id)
+                  return {
+                    id: e.id,
+                    resources: e.resources,
+                    fallback: actor?.fallback,
+                    legacyAssets: actor?.legacyAssets,
+                  }
+                }),
+            ) +
             ',load:()=>import(' +
             JSON.stringify('./' + p.id + '/index.ts') +
             ')}'
@@ -103,6 +117,11 @@ export function habitatChunks() {
           }
           if (groups.has(id)) return groups.get(id)
         },
+      },
+      {
+        name: 'surfaces',
+        priority: 2,
+        test: /\/plugins\/material-matsynth\/(?:architectural|finish|library|index|worker|kernel)\.ts$/,
       },
       { name: 'mesh-readers', priority: 1, test: /\/(?:GLTFLoader\.js|meshopt_decoder\.mjs)$/ },
     ],

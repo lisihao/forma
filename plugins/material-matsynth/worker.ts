@@ -9,7 +9,7 @@ export type Bake = (materials: Matter[], settings: Settings, signal: AbortSignal
 // this short transport in the reviewed bundle, never in user-provided assets.
 // A worker announces readiness before receiving any work, then processes one
 // tile at a time. Its arena can be reused after transferring each copy.
-const source = `
+export const materialWorker = `
 let wasm
 onmessage = async ({data}) => {
   try {
@@ -42,13 +42,29 @@ export const synthesize: Bake = async (materials, settings, signal) => {
   const args = materials.map((material) => parameters({ material, ...settings }))
   if (!args.length) return []
   signal.throwIfAborted()
+  const startup = (
+    globalThis as typeof globalThis & {
+      __formaWarmTiles?: (keys: string[]) => Promise<{ buffer: ArrayBuffer; ms: number }[] | undefined>
+    }
+  ).__formaWarmTiles
+  if (startup) {
+    const tiles = await startup(args.map((row) => row.join(',')))
+    signal.throwIfAborted()
+    if (tiles)
+      return tiles.map((tile, i) => ({
+        material: materials[i],
+        ...settings,
+        ms: tile.ms,
+        ...planes(tile.buffer, settings.size),
+      }))
+  }
   warm ??= compile().catch((error) => {
     warm = undefined
     throw error
   })
   const { module, bytes } = await warm
   signal.throwIfAborted()
-  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+  const url = URL.createObjectURL(new Blob([materialWorker], { type: 'text/javascript' }))
   let worker: Worker
   try {
     worker = new Worker(url, { name: 'Matsynth' })

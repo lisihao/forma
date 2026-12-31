@@ -1,26 +1,27 @@
 import extensions from '../../plugins'
-import { simreadyWidget } from '../assets-hub/simready-widget'
 import { desktopItems } from './builtin-widgets'
 import { lin } from './builtin-actors'
 import { builtinWorlds } from './builtin-worlds'
-import { builtinImporters } from './builtin-importers'
+import eagerTools from './authoring-plugins'
 import { builtinLenses } from './builtin-lenses'
-import { builtinModels } from './builtin-models'
 import { plugins } from './runtime'
-import { builtinPhysics } from './builtin-physics'
 
 export { plugins }
 export { computeRegistration, PluginRuntime } from './runtime'
 export type { ComputeExtension } from './types'
-for (const plugin of [
-  ...builtinWorlds,
-  ...builtinLenses,
-  ...builtinImporters,
-  ...builtinModels,
-  desktopItems,
-  simreadyWidget,
-  lin,
-  builtinPhysics,
-])
+for (const plugin of [...builtinWorlds, ...builtinLenses, ...eagerTools, desktopItems, lin])
   plugins.install(plugin, { builtin: true })
 for (const plugin of extensions) plugins.install(plugin)
+
+let activation: Promise<void> | undefined
+export function ensureAuthoringPlugins() {
+  if (eagerTools.length) return Promise.resolve()
+  return (activation ??= import('./authoring-entries')
+    .then(({ default: entries }) => {
+      for (const plugin of entries) plugins.install(plugin, { builtin: true })
+    })
+    .catch((error) => {
+      activation = undefined
+      throw error
+    }))
+}

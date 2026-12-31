@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { ensureCatalog } from '../../src/plugins/activation'
 import type { Mount as ActorLease } from '../../src/plugins/registry'
 import { plugins } from '../../src/plugins/runtime'
 import type { ActorAppearance } from '../../src/composer/appearance'
@@ -78,8 +79,16 @@ export function mountPilot(
         frame(performance.now() / 1000)
         ctx.request({ shadow: true })
       })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
         if (state.phase === 'disposed') return
+        if (!plugins.actors.get('turntable')) {
+          try {
+            await ensureCatalog(['actors:turntable'])
+          } catch (fallbackError) {
+            if (!ctx.signal.aborted) ctx.error(String(fallbackError))
+          }
+          if (ctx.signal.aborted || (state as Mount).phase === 'disposed') return
+        }
         body()?.dispose()
         // A broken or omitted Pilot must not replace the person's identity,
         // alter the archive or leave an empty fitting room with live sliders.

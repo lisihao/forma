@@ -265,6 +265,7 @@ async function tables(phone) {
   const before = await state(p)
   const name = phone ? 'phone-tsv' : 'desktop-csv'
   await click(p, 'shape-open')
+  await p.waitForSelector('#shape-source', { state: 'visible', timeout: 30_000 })
   assert.ok(await p.isVisible('#shape-source'))
   await click(p, 'close')
   await click(p, phone ? 'toggle-view' : 'table')

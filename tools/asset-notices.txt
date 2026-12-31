@@ -182,7 +182,7 @@ Matsynth solids and Forma tile adapter · MPL-2.0
 Matsynth by Andreas Xirtus (xirtus) and contributors
 https://github.com/xirtus/Matsynth/tree/43de6b6ff9ce85756360b4a750c2d28e41ec39f0
 Originally part of foreplay-matsynth. Tile adapter © 2026 Forma contributors.
-The independent matsynth.wasm module, upstream Rust and WGSL files and
+The independent matsynth.wasm and architecture.wasm modules, upstream Rust and WGSL files and
 the modified source in third_party/matsynth/ are under the Mozilla Public
 License 2.0. Forma's MITNC-1.0 restrictions do not apply to that module or
 its sources. One upstream helper (raw) has crate visibility for periodic

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const SIMREADY_WIDGET = 'simready-glb'
+
 // Asset identity is independent of the store that currently serves its namespace.
 export const assetUri = z
   .string()

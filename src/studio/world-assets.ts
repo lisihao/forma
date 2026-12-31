@@ -1,6 +1,6 @@
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { Color, Matrix3, Matrix4, Vector3 } from 'three'
-import { importGlb, type GlbAsset, type GlbPrimitive } from '../spatial/glb'
+import type { GlbAsset, GlbPrimitive } from '../spatial/glb'
 import { pieceMatrix } from '../spatial/piece-matrix'
 import type { ViewAsset } from '../spatial/asset-view'
 import type { Assembly } from '../spatial/upholstery'
@@ -212,7 +212,7 @@ export function createWorldAssetLoader(
     let value = cache.get(path)
     if (!value) {
       value = read(path)
-        .then((bytes) => importGlb(bytes))
+        .then(async (bytes) => (await import('../spatial/glb')).importGlb(bytes))
         .catch((error: unknown) => {
           cache.delete(path)
           throw error

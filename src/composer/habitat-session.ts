@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { reconcileTargets, trackTargetInstances } from '../world-capabilities/targets'
-import { afterRoomPreview } from '../world-capabilities/edges'
+import { afterRoomPreview } from '../world-capabilities/pending-edge'
 import { assetUri, restoreModels, separateModels } from '../assets-hub/uri'
 import { parseWorldIR, worldIRSchema, type WorldIR } from '../world-ir/ir'
 import { planPhysics } from './mechanics'
@@ -9,7 +9,7 @@ import { planTransfer } from './interaction'
 import { compileExpression } from '../engine/expression'
 import { environmentCondition } from '../spatial/environment'
 import { plugins } from '../plugins/catalog'
-import { StudioSession, type Turn } from './studio'
+import { StudioSession, type Turn } from './studio-core'
 import {
   desk,
   skin,

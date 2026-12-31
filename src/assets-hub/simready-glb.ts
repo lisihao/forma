@@ -9,7 +9,8 @@ import { offlinePlayer, preloadSimreadyIndex, simreadyEntry } from './simready'
 
 // Only this small, content-pinned receipt crosses the Workspace/World IR boundary.
 // Binary data belongs to the disk cache, IndexedDB, or the portable resource table.
-export const SIMREADY_WIDGET = 'simready-glb'
+import { SIMREADY_WIDGET } from './uri'
+export { SIMREADY_WIDGET }
 export class MissingSimreadyModel extends Error {}
 const maxBytes = 256 * 1024 * 1024
 const digest = z.string().regex(/^[0-9a-f]{64}$/)

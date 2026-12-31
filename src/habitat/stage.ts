@@ -356,6 +356,17 @@ export async function mountHabitat(
     return pending
   }
   const environmentMaps = new Map<string, THREE.CubeTexture>()
+  const previewEnvironments = new Map<string, THREE.CubeTexture>()
+  async function prepareReflection(path: string) {
+    if (environmentMaps.has(path) || previewEnvironments.has(path)) return
+    const packed = (
+      window as Window & { __formaResource?: (k: string) => Promise<Uint8Array> | undefined }
+    ).__formaResource?.(path + '#preview')
+    if (!packed) return environmentAsset(path)
+    const texture = await decodeProbeAsset(await packed)
+    if (disposed || previewEnvironments.has(path)) texture.dispose()
+    else previewEnvironments.set(path, texture)
+  }
   const environmentPromises = new Map<string, Promise<void>>()
   function environmentAsset(path: string) {
     if (environmentMaps.has(path)) return Promise.resolve()
@@ -380,7 +391,7 @@ export async function mountHabitat(
     return Promise.all([
       plan.kind === 'desk' ? (previewPromise ??= deskPreview()) : roomAssets(),
       ...plan.lights.map((id) => lightAssets(renderer, id)),
-      ...(style.furnishing?.environment ? [environmentAsset(style.furnishing.environment)] : []),
+      ...(style.furnishing?.environment ? [prepareReflection(style.furnishing.environment)] : []),
     ]).then(([assets]) => {
       if (!disposed) readyWorlds.set(style, assets)
       return assets
@@ -421,6 +432,7 @@ export async function mountHabitat(
     )
     for (const map of maps.values()) map.dispose()
     for (const texture of environmentMaps.values()) texture.dispose()
+    for (const texture of previewEnvironments.values()) texture.dispose()
     throw error
   }
   const stage = rendererView
@@ -986,8 +998,9 @@ export async function mountHabitat(
                 tree.group.position.set(4.34, -0.22, -1.51)
                 scene.add(tree.group)
               }
+              const probe = style.furnishing?.environment
               const environment =
-                style.furnishing?.environment && environmentMaps.get(style.furnishing.environment)
+                probe && (environmentMaps.get(probe) ?? previewEnvironments.get(probe))
               if (environment) stage.setEnvironment(environment)
               else stage.setupEnvironment(kit.room.group, room.w, room.d)
               if (!kit.room.group.parent) kit.group.add(kit.room.group)
@@ -996,11 +1009,13 @@ export async function mountHabitat(
                 const previewKit = kit
                 requestAnimationFrame(() => {
                   if (disposed || kit !== previewKit) return
-                  void deskAssets().then(
-                    (full) => {
+                  void Promise.all([deskAssets(), probe && environmentAsset(probe)]).then(
+                    ([full]) => {
                       if (disposed) return
                       readyWorlds.set(style, full)
                       if (kit !== previewKit || !world?.active) return
+                      if (probe) stage.setEnvironment(environmentMaps.get(probe)!)
+                      delete document.documentElement.dataset.preparing
                       previewKit.upgrade(full)
                       // The latest view may have arrived since the last frame. Let
                       // paint() recompute poses before submitting its new items.
@@ -1676,6 +1691,7 @@ export async function mountHabitat(
       world?.dispose()
       for (const map of maps.values()) map.dispose()
       for (const texture of environmentMaps.values()) texture.dispose()
+      for (const texture of previewEnvironments.values()) texture.dispose()
       tree?.dispose()
       loader.dispose()
       exterior?.dispose()

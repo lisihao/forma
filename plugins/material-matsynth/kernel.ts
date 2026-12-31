@@ -1,4 +1,5 @@
 /** Public, DOM-free adapter. This is the order of Matter::ALL in the pinned crate. */
+export const initialTileSettings = { seed: 7, size: 512 } as const
 export const materials = [
   'pine',
   'oak',

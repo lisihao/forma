@@ -87,6 +87,7 @@ const contracts = {
       'Undeclared world environment resource',
     ),
   widgets: mountable.extend({
+    initialMaterials: callable.optional(),
     requires: z
       .array(z.strictObject({ port: extensionId, id: extensionId }))
       .max(32)

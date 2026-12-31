@@ -1,0 +1,13 @@
+// Only full Studio and SDK entries install these non-Habitat project kinds.
+export { compileBlueprint, parseBlueprint, arrangement, locations, slot } from './scene'
+export { cleanRequest, draftScene, editScene } from './intent'
+export { compileLanes, draftLanes, moveLane } from './lanes'
+export { readExperimentIntent, evidenceExperiment } from '../modeling/experiment-intent'
+export { checkInstruments, instrumentsSchema, readInstruments } from './instruments'
+export { solveExperiment, verifyExperiment } from '../modeling/experiment-plan'
+export { evaluateExperiment, checkExperiment } from '../modeling/experiment-evidence'
+export { authorModelFirst, isModelFirstDraft } from './model-first'
+export { readSpatialModel, previewTuning, readModelFrame, solveSpatialModel } from './spatial-model'
+export { checkFormulaExamples } from '../modeling/formula-examples'
+export { goalOptions } from './goal-choice'
+export { modelProgramSchema } from '../modeling/model-proof'

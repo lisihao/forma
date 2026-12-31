@@ -10,6 +10,7 @@ import type { WidgetDescription } from '../../src/world-query/components'
 import { sourcePath, wasmPath } from '../material-matsynth/kernel'
 import manifest from './plugin.json'
 import { mountAssembly } from './render'
+import { surfaceMatter } from '../material-matsynth/architectural'
 
 const editor: AssemblyEditor<AssemblyConfig> = {
   read(config) {
@@ -105,6 +106,16 @@ export default {
       title: '参数装配',
       resources: [wasmPath, sourcePath],
       schema: assemblySchema,
+      initialMaterials(config) {
+        const { steps, progress } = compileAssembly(config)
+        return [
+          ...new Set(
+            steps
+              .slice(0, progress)
+              .flatMap((step) => step.pieces.flatMap((piece) => surfaceMatter(piece.finish) ?? [])),
+          ),
+        ]
+      },
       assembly: editor,
       describe,
       mount: mountAssembly,
