@@ -1,9 +1,11 @@
 import './template-panel.css'
 import { assets, httpStore } from '../assets-hub/store'
+import { siteResource } from '../site-url'
 import { assetIdentity } from '../assets-hub/uri'
 import { offlinePlayer } from '../assets-hub/simready'
 import {
   describeTemplate,
+  publicTemplatePath,
   type InstalledTemplate,
   type TemplateDescriptor,
   type TemplateFilter,
@@ -17,7 +19,12 @@ import type { Approval } from '../composer/studio'
 import { button, byId, close, download, el, message, sheet } from '../studio/controls'
 import { authorVariation, originalPackage } from '../world-ir/template-author'
 import { facadeTemplate } from '../world-ir/design-inference'
-import { packTemplate, templateByteLimit, verifyTemplatePackage } from '../world-ir/design-template'
+import {
+  packTemplate,
+  templateByteLimit,
+  verifyTemplatePackage,
+  templateHash,
+} from '../world-ir/design-template'
 import { placeTemplate, revisePlacement } from '../world-ir/template-placement'
 import type { Host } from './design-dialog'
 
@@ -100,6 +107,9 @@ export type TemplateStart = {
   mode?: 'library' | 'create' | 'save' | 'change'
   catalog?: boolean
   request?: string
+  target?: string
+  build?: boolean
+  reference?: { mime: string; data: string }
 }
 export function openTemplates(host: Host, allowModel: boolean, start: TemplateStart = {}) {
   const session = host.current(),
@@ -120,14 +130,20 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
   const zone = el('fieldset'),
     body = el('div', undefined, 'template-body')
   const target = select('target', Object.fromEntries(targets.map((w) => [w.id, w.title ?? w.id])))
+  if (start.target && targets.some((w) => w.id === start.target)) target.value = start.target
   const current = () => targets.find((w) => w.id === target.value)!
   let phase: Phase = { kind: 'browse' }
+  const motion = crypto.randomUUID()
+  const signalMotion = (status: 'cancelled' | 'working' | 'completed', partName?: string) =>
+    host.workTask?.({ id: motion, targetId: target.value, phase: status, partName })
   const anchored = () =>
     dialog.open && root.isConnected && session === host.current() && session.revision === revision
   function abandoned() {
     const prior = phase
     phase = { kind: 'closed' }
+    if (prior.kind === 'closed') return
     if (prior.kind === 'loading') prior.job.abort()
+    signalMotion('cancelled')
     if (prior.kind === 'preview' && session.approval === prior.approval) {
       session.cancel()
       if (session === host.current()) {
@@ -273,6 +289,9 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
         : route === 'local'
           ? '本机库没有匹配的模板。可导入文件，或从当前物件另存。'
           : '没有匹配的模板，请调整筛选条件。'
+      results.classList.toggle('template-gallery', route === 'forma')
+      if (route === 'forma' && start.catalog)
+        rows.sort((a, b) => Number(b.source === 'ai_generated') - Number(a.source === 'ai_generated'))
       for (const entry of rows) {
         const item = el('article')
         const label = el('div')
@@ -289,6 +308,17 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
           el('p', caption(entry)),
           el('p', entry.attribution + ' / v' + assetIdentity(entry.uri).version),
         )
+        if (route === 'forma') {
+          const cover = el('img')
+          cover.alt = entry.title + ' · Forma 实机渲染'
+          cover.onerror = () => cover.remove()
+          cover.src = siteResource(publicTemplatePath(entry.uri).replace(/\.json$/, '.jpg'))
+          get.textContent = '放到桌上'
+          const preview = button('', () => get.click())
+          preview.className = 'template-cover'
+          preview.append(cover)
+          item.append(preview)
+        }
         item.append(label, get)
         if (route === 'local') {
           const remove = button('卸载', () => {
@@ -320,7 +350,14 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
     live(job)
     if (cache) await local.register!(item, job.signal)
     live(job)
-    const approval = session.preview(session.begin(), habitatProject(draft.spec))
+    const assemble = start.build && !note && draft.geometry.steps > 1
+    const subject = assemblyTarget(draft.spec, target.value)!
+    const atStep = (n: number) => {
+      const staged = structuredClone(draft.spec)
+      reviseAssembly(staged, target.value, { progress: n })
+      return habitatProject(staged)
+    }
+    const approval = session.preview(session.begin(), assemble ? atStep(1) : habitatProject(draft.spec))
     phase = { kind: 'preview', approval, draft }
     const title = item.pkg.template.title
     const entry = describeTemplate(item.pkg)
@@ -377,6 +414,7 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
       () => {
         if (phase.kind !== 'preview' || session.approval !== phase.approval || !anchored())
           throw Error('草案已失效')
+        signalMotion('completed')
         host.adopt(session, phase.approval, phase.draft, source!)
         phase = { kind: 'closed' }
         close()
@@ -436,10 +474,61 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
     line.textContent = cache
       ? '模板已存入本机。采纳前可试改参数。'
       : '试改不影响原作，采纳后可另存你的版本。'
+    const compare = action('compare', '看修改前', () => {
+      if (phase.kind !== 'preview' || !anchored() || session.approval !== phase.approval) return
+      const previous = compare.getAttribute('aria-pressed') !== 'true'
+      const before = phase
+      const next = session.amend(before.approval, habitatProject(previous ? spec : before.draft.spec))
+      phase = { ...before, approval: next }
+      compare.setAttribute('aria-pressed', String(previous))
+      compare.textContent = previous ? '回到修改后' : '看修改前'
+      accept.disabled = previous || !!fields.querySelector('[aria-invalid=true]')
+      for (const input of fields.querySelectorAll('input')) input.disabled = previous
+      host.refresh()
+    })
+    if (note) context.prepend(compare)
     zone.append(actions, context, fields, exportBase)
     done.hidden = true
     dialog.scrollTop = 0
     host.refresh()
+    host.frame('desk')
+    const before = assemblySchema.safeParse(current().config)
+    const after = assemblySchema.parse(draft.spec.widgets!.find((w) => w.id === target.value)!.config)
+    const changedStep = subject.steps.find((s) => {
+      if (!before.success) return true
+      const step = before.data.design.steps.find((r) => r.id === s.id)
+      return (
+        !step || JSON.stringify(step) !== JSON.stringify(after.design.steps.find((d) => d.id === s.id))
+      )
+    })
+    if (!assemble) {
+      signalMotion('working', changedStep?.id ?? subject.steps.at(-1)?.id)
+      return
+    }
+    const doneText = line.textContent
+    zone.disabled = false
+    accept.disabled = true
+    fields.hidden = context.hidden = exportBase.hidden = true
+    const meter = el('progress')
+    meter.max = subject.steps.length
+    zone.prepend(meter)
+    for (const [i, step] of subject.steps.entries()) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, 475))
+      if (phase.kind !== 'preview' || session.approval !== phase.approval || !anchored()) return
+      if (i > 0) {
+        phase.approval = session.amend(
+          phase.approval,
+          i === subject.steps.length - 1 ? habitatProject(draft.spec) : atStep(i + 1),
+        )
+        host.refresh()
+      }
+      signalMotion('working', step.id)
+      meter.value = i + 1
+      line.textContent = i + 1 + ' / ' + meter.max + '　' + step.title
+    }
+    meter.remove()
+    accept.disabled = fields.hidden = context.hidden = exportBase.hidden = false
+    line.textContent = doneText
     host.frame('desk')
   }
   function authorAI() {
@@ -474,7 +563,7 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
           async (job) => {
             if (!consent.checked || !brief.value.trim()) throw Error('请填写要求并确认处理范围。')
             const remote = provider.value === 'codex'
-            const image = remote ? undefined : await photo(file.files?.[0])
+            const image = remote ? undefined : ((await photo(file.files?.[0])) ?? start.reference?.data)
             live(job)
             const raw = await request(
               job,
@@ -502,7 +591,7 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
     consent.onchange = () => {
       submit.disabled = !consent.checked
     }
-    const reference = row('参考图片（可选）', file),
+    const reference = row(start.reference ? '使用委托附件，也可另选' : '参考图片（可选）', file),
       styleField = row('风格标签', style)
     const reset = () => {
       const remote = provider.value === 'codex'
@@ -595,6 +684,37 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
       hints.append(chip)
     }
     body.append(row('说说你想怎么改', brief), hints, runLocal)
+    // Offer a published edit only for its verified geometry. Never infer a
+    // match from words in the brief or treat reuse as live generation.
+    const variants = el('div', undefined, 'studio-variations')
+    body.prepend(variants)
+    if (original.template)
+      void Promise.all([
+        templateHash(projection(original)),
+        import('../../examples/design/changes/catalog.json'),
+      ])
+        .then(([hash, library]) => {
+          if (!variants.isConnected) return
+          for (const entry of library.default) {
+            if (entry.base !== hash || (entry.original && original.template?.uri !== entry.original))
+              continue
+            const load = button('对照作者改稿', () =>
+              run('正在本机复验改稿…', async (job) => {
+                const { pkg, change } = await changedPackage(original, model.title, entry)
+                await review(job, { pkg, via: 'store_imported' }, false, false, change.summary)
+              }),
+            )
+            load.dataset.sharedChange = entry.base
+            variants.append(
+              el('small', '已发布的 AI 改稿 · 本地复用'),
+              el('p', entry.patch.summary),
+              load,
+            )
+          }
+        })
+        .catch(() => {
+          variants.remove()
+        })
     if (allowModel && !offline) {
       const consent = input('revise-consent')
       consent.type = 'checkbox'

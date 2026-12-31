@@ -1,0 +1,91 @@
+/* Hallmark · app workspace · a quiet commission sheet beside the live drawing table. */
+.studio-flow {
+  --studio-green: var(--accent);
+  color: var(--ink);
+  font-size: 15px;
+  gap: 14px;
+}
+.studio-flow .studio-mail {
+  display: grid;
+  gap: 12px;
+}
+.studio-flow :is(small, output) {
+  font-size: 13px;
+  color: var(--muted);
+}
+.studio-flow .studio-mail strong {
+  font-weight: 630;
+  font-size: 20px;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+}
+.studio-flow p {
+  margin: 0;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.studio-flow img {
+  width: 100%;
+  max-height: min(28dvh, 240px);
+  object-fit: contain;
+  background: #d7d8d5;
+  display: block;
+  border-radius: var(--round);
+}
+.studio-flow .studio-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.studio-flow .studio-actions button {
+  flex: 1;
+  padding-inline: 9px;
+  white-space: nowrap;
+}
+.studio-flow .studio-tip {
+  color: var(--ink);
+  padding-block: 4px;
+}
+.studio-flow .studio-tip strong {
+  font-weight: 650;
+  color: var(--accent);
+  margin-inline-end: 10px;
+}
+.studio-flow output:empty,
+.studio-flow .studio-actions:empty {
+  display: none;
+}
+#studio-pick {
+  border-style: dashed;
+  background: transparent;
+}
+#studio-stop {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+}
+.studio-flow .design-main {
+  min-height: 48px;
+}
+@media (max-width: 850px) {
+  .studio-flow {
+    font-size: 14px;
+    gap: 10px;
+  }
+  .studio-flow img {
+    max-height: 20dvh;
+  }
+  .studio-flow .studio-mail strong {
+    font-size: 18px;
+  }
+  .studio-flow .studio-actions button {
+    font-size: 13px;
+  }
+  .studio-flow.design-reading img {
+    display: none;
+  }
+}
+
+#sheet .studio-flow .design-main, #sheet .studio-flow .design-main:hover{
+ color:var(--paper);background:var(--accent);border-color:var(--accent)
+}

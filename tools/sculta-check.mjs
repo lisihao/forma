@@ -599,7 +599,10 @@ try {
   )
   // forged-desk uses night-atelier, which has no baked lightmap. Both the
   // textures and the Basis decoder must be absent from this offline fixture.
-  assert.deepEqual(Object.keys(files).filter((key) => key.endsWith('.ktx2')), [])
+  assert.deepEqual(
+    Object.keys(files).filter((key) => key.endsWith('.ktx2')),
+    [],
+  )
   assert.deepEqual(executableAssets.sort(), [
     '/plugins/material-matsynth/matsynth.wasm',
     '/plugins/material-matsynth/source.zip',
@@ -618,7 +621,10 @@ try {
     'node:child_process',
     'sculta-mcp',
   ]) {
-    assert.ok(!encoded.includes(marker) && !streams.some((data) => data.includes(marker)), marker + ' leaked into the player')
+    assert.ok(
+      !encoded.includes(marker) && !streams.some((data) => data.includes(marker)),
+      marker + ' leaked into the player',
+    )
   }
   const appDigest = native
     ? report.runs.find((r) => r.mode === 'native').edits.at(-1).digest

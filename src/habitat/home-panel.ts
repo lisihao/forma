@@ -60,6 +60,7 @@ type Context = {
   stage(): HabitatStage | undefined
   refresh(): void
   source(): WorldIR | undefined
+  reviseDesign?(request: string, target: string): Promise<void>
   portable: boolean
 }
 const shots = ['全景', '书桌', '窗边', '近颜', '背面'] as const

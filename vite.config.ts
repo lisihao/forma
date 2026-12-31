@@ -12,6 +12,7 @@ import { worldMiddleware } from './tools/world.mjs'
 import { designMiddleware } from './tools/design/middleware'
 import { capabilityDevMiddleware } from './tools/capability-dev/middleware'
 import { createCapabilityDevService } from './tools/capability-dev/service'
+import { compactRuntime } from './tools/design/compact-runtime'
 import { playerTemplate } from './tools/player.ts'
 import { protectSimreadyCache, simreadyLocal } from './tools/simready-local.mjs'
 function connect(server: ViteDevServer | PreviewServer) {
@@ -28,6 +29,13 @@ function connect(server: ViteDevServer | PreviewServer) {
   if ('transformRequest' in server)
     server.middlewares.use((req, res, next) => {
       const path = req.url?.split('?')[0]
+      if (path === '/forma-assembly-runtime.html') {
+        compactRuntime().then((body) => {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.end(body)
+        }, next)
+        return
+      }
       const splat = path === '/forma-habitat-splat-runtime.html'
       if (!splat && path !== '/forma-runtime.html' && path !== '/forma-habitat-runtime.html')
         return next()
@@ -112,6 +120,11 @@ export default defineConfig({
           'docs/habitat/anime-pilot-actor.md',
         ])
           this.emitFile({ type: 'asset', fileName, source: readFileSync(fileName) })
+        this.emitFile({
+          type: 'asset',
+          fileName: 'forma-assembly-runtime.html',
+          source: await compactRuntime(),
+        })
         this.emitFile({ type: 'asset', fileName: 'forma-runtime.html', source: await playerTemplate() })
         this.emitFile({
           type: 'asset',

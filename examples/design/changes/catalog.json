@@ -1,0 +1,819 @@
+[
+  {
+    "base": "c3dc54b0311d80d0ff04a1bcf6adc0a03e94be1c9947b4570a171142bb1bf2a2",
+    "patch": {
+      "format": "forma.design-change/1",
+      "summary": "左侧水庭增设暖木悬挑遮阳廊，以双铜柱承托横梁，浅柚木百叶角度可调，保留中央入口及踏步。",
+      "removeSteps": [],
+      "removeComponents": [],
+      "removeParameters": [],
+      "parameters": [
+        {
+          "key": "louver_tilt",
+          "label": "百叶倾角",
+          "min": 15,
+          "max": 65,
+          "step": 5,
+          "unit": "度",
+          "initial": 35
+        },
+        {
+          "key": "timber_depth",
+          "label": "木梁高度",
+          "min": 0.16,
+          "max": 0.28,
+          "step": 0.02,
+          "unit": "米",
+          "initial": 0.22
+        }
+      ],
+      "components": [
+        {
+          "id": "court_posts",
+          "title": "池畔纤细铜柱",
+          "parameters": []
+        },
+        {
+          "id": "court_frame",
+          "title": "暖木悬挑梁架",
+          "parameters": [
+            "timber_depth"
+          ]
+        },
+        {
+          "id": "court_louvers",
+          "title": "浅柚木旋转百叶",
+          "parameters": [
+            "louver_tilt"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "court_supports",
+          "title": "池畔铜柱与柱脚",
+          "pieces": [
+            {
+              "component": "court_posts",
+              "shape": "box",
+              "size": [
+                0.24,
+                0.12,
+                0.18
+              ],
+              "at": [
+                -6.94,
+                0.15,
+                4.91
+              ],
+              "finish": "stone",
+              "tint": "#D6CCB9",
+              "repeat": 2,
+              "offset": [
+                4.68,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "court_posts",
+              "shape": "cylinder",
+              "size": [
+                0.145,
+                0.065,
+                0.145
+              ],
+              "at": [
+                -6.94,
+                0.2425,
+                4.91
+              ],
+              "finish": "metal",
+              "tint": "#805138",
+              "repeat": 2,
+              "offset": [
+                4.68,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "court_posts",
+              "shape": "cylinder",
+              "size": [
+                0.085,
+                2.545,
+                0.085
+              ],
+              "at": [
+                -6.94,
+                1.5475,
+                4.91
+              ],
+              "finish": "metal",
+              "tint": "#B47850",
+              "repeat": 2,
+              "offset": [
+                4.68,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "court_posts",
+              "shape": "box",
+              "size": [
+                0.15,
+                0.06,
+                0.15
+              ],
+              "at": [
+                -6.94,
+                2.85,
+                4.91
+              ],
+              "finish": "metal",
+              "tint": "#906044",
+              "repeat": 2,
+              "offset": [
+                4.68,
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "court_beams",
+          "title": "连接主楼与架设悬挑横梁",
+          "pieces": [
+            {
+              "component": "court_frame",
+              "shape": "box",
+              "size": [
+                5.72,
+                "timber_depth",
+                0.18
+              ],
+              "at": [
+                -4.6,
+                "2.88+timber_depth/2",
+                4.91
+              ],
+              "finish": "oak",
+              "tint": "#99643F"
+            },
+            {
+              "component": "court_frame",
+              "shape": "box",
+              "size": [
+                5.72,
+                "timber_depth",
+                0.16
+              ],
+              "at": [
+                -4.6,
+                "2.88+timber_depth/2",
+                2.08
+              ],
+              "finish": "oak",
+              "tint": "#99643F"
+            },
+            {
+              "component": "court_frame",
+              "shape": "box",
+              "size": [
+                0.12,
+                "0.47-timber_depth",
+                0.16
+              ],
+              "at": [
+                -7.22,
+                "3.115+timber_depth/2",
+                2.08
+              ],
+              "finish": "metal",
+              "tint": "#956344",
+              "repeat": 4,
+              "offset": [
+                1.74,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "court_frame",
+              "shape": "box",
+              "size": [
+                0.12,
+                0.08,
+                0.32
+              ],
+              "at": [
+                -7.22,
+                3.31,
+                2
+              ],
+              "finish": "metal",
+              "tint": "#956344",
+              "repeat": 4,
+              "offset": [
+                1.74,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "court_frame",
+              "shape": "box",
+              "size": [
+                0.1,
+                "timber_depth",
+                2.66
+              ],
+              "at": [
+                -7.41,
+                "2.88+timber_depth/2",
+                3.49
+              ],
+              "finish": "oak",
+              "tint": "#AB7750",
+              "repeat": 2,
+              "offset": [
+                5.62,
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "court_blades",
+          "title": "安装层叠斜转浅柚木百叶",
+          "pieces": [
+            {
+              "component": "court_louvers",
+              "shape": "cylinder",
+              "size": [
+                0.032,
+                2.7,
+                0.032
+              ],
+              "at": [
+                -7.22,
+                2.99,
+                3.49
+              ],
+              "rotate": [
+                90,
+                0,
+                0
+              ],
+              "finish": "metal",
+              "tint": "#946443",
+              "repeat": 23,
+              "offset": [
+                0.238,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "court_louvers",
+              "shape": "box",
+              "size": [
+                0.26,
+                0.038,
+                2.64
+              ],
+              "at": [
+                -7.22,
+                2.99,
+                3.49
+              ],
+              "rotate": [
+                0,
+                0,
+                "louver_tilt"
+              ],
+              "finish": "oak",
+              "tint": "#D9AE79",
+              "repeat": 23,
+              "offset": [
+                0.238,
+                0,
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 137897,
+      "usage": {
+        "input": 27555,
+        "output": 1100,
+        "cached": 0
+      }
+    },
+    "original": "asset://forma/cove@1"
+  },
+  {
+    "base": "b74df784811e4a23cf9e529b10aa856818d370c8f2410a0f42c6451e3c506d5d",
+    "patch": {
+      "format": "forma.design-change/1",
+      "summary": "保留原机箱与正面，新增黄铜铰座、焦糖色圆角提手及红球分节银色天线，两项尺寸独立可调。",
+      "removeSteps": [],
+      "removeComponents": [],
+      "removeParameters": [],
+      "parameters": [
+        {
+          "key": "handle_height",
+          "label": "提手高度",
+          "min": 0.08,
+          "max": 0.16,
+          "step": 0.005,
+          "unit": "米",
+          "initial": 0.115
+        },
+        {
+          "key": "antenna_length",
+          "label": "天线长度",
+          "min": 0.16,
+          "max": 0.44,
+          "step": 0.01,
+          "unit": "米",
+          "initial": 0.32
+        }
+      ],
+      "components": [
+        {
+          "id": "hinges",
+          "title": "黄铜铰座",
+          "parameters": []
+        },
+        {
+          "id": "handle",
+          "title": "焦糖色圆角提手",
+          "parameters": [
+            "handle_height"
+          ]
+        },
+        {
+          "id": "antenna",
+          "title": "银色伸缩天线",
+          "parameters": [
+            "antenna_length"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "mount_hinges",
+          "title": "固定两侧黄铜铰座",
+          "pieces": [
+            {
+              "component": "hinges",
+              "shape": "box",
+              "size": [
+                0.052,
+                0.005,
+                0.052
+              ],
+              "at": [
+                -0.248,
+                "feet+0.3025",
+                -0.015
+              ],
+              "finish": "metal",
+              "tint": "#896337",
+              "repeat": 2,
+              "offset": [
+                0.496,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "hinges",
+              "shape": "box",
+              "size": [
+                0.044,
+                0.006,
+                0.045
+              ],
+              "at": [
+                -0.248,
+                "feet+0.308",
+                -0.015
+              ],
+              "finish": "metal",
+              "tint": "#C6A064",
+              "repeat": 2,
+              "offset": [
+                0.496,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "hinges",
+              "shape": "box",
+              "size": [
+                0.035,
+                0.023,
+                0.005
+              ],
+              "at": [
+                -0.248,
+                "feet+0.321",
+                -0.034
+              ],
+              "finish": "metal",
+              "tint": "#B68A4D",
+              "repeat": 2,
+              "offset": [
+                0.496,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "hinges",
+              "shape": "box",
+              "size": [
+                0.035,
+                0.023,
+                0.005
+              ],
+              "at": [
+                -0.248,
+                "feet+0.321",
+                0.004
+              ],
+              "finish": "metal",
+              "tint": "#C59B59",
+              "repeat": 2,
+              "offset": [
+                0.496,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "hinges",
+              "shape": "cylinder",
+              "size": [
+                0.035,
+                0.044,
+                0.035
+              ],
+              "at": [
+                -0.248,
+                "feet+0.33",
+                -0.015
+              ],
+              "rotate": [
+                90,
+                0,
+                0
+              ],
+              "finish": "metal",
+              "tint": "#C9A262",
+              "repeat": 2,
+              "offset": [
+                0.496,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "hinges",
+              "shape": "cylinder",
+              "size": [
+                0.019,
+                0.003,
+                0.019
+              ],
+              "at": [
+                -0.248,
+                "feet+0.33",
+                0.0085
+              ],
+              "rotate": [
+                90,
+                0,
+                0
+              ],
+              "finish": "metal",
+              "tint": "#73512F",
+              "repeat": 2,
+              "offset": [
+                0.496,
+                0,
+                0
+              ]
+            },
+            {
+              "component": "hinges",
+              "shape": "cylinder",
+              "size": [
+                0.012,
+                0.002,
+                0.012
+              ],
+              "at": [
+                -0.248,
+                "feet+0.33",
+                0.011
+              ],
+              "rotate": [
+                90,
+                0,
+                0
+              ],
+              "finish": "metal",
+              "tint": "#E1BF80",
+              "repeat": 2,
+              "offset": [
+                0.496,
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fit_handle",
+          "title": "装配圆角弓形提手",
+          "pieces": [
+            {
+              "component": "handle",
+              "shape": "box",
+              "size": [
+                0.03,
+                "handle_height-0.044",
+                0.032
+              ],
+              "at": [
+                -0.248,
+                "feet+0.33+(handle_height-0.044)/2",
+                -0.015
+              ],
+              "finish": "matte",
+              "tint": "#A65B2C",
+              "radius": 0.009
+            },
+            {
+              "component": "handle",
+              "shape": "box",
+              "size": [
+                0.03,
+                "handle_height-0.044",
+                0.032
+              ],
+              "at": [
+                0.248,
+                "feet+0.33+(handle_height-0.044)/2",
+                -0.015
+              ],
+              "finish": "matte",
+              "tint": "#A65B2C",
+              "radius": 0.009
+            },
+            {
+              "component": "handle",
+              "shape": "box",
+              "size": [
+                0.526,
+                0.032,
+                0.034
+              ],
+              "at": [
+                0,
+                "feet+0.284+handle_height",
+                -0.015
+              ],
+              "finish": "matte",
+              "tint": "#AD622F",
+              "radius": 0.015
+            },
+            {
+              "component": "handle",
+              "shape": "box",
+              "size": [
+                0.032,
+                0.009,
+                0.034
+              ],
+              "at": [
+                -0.248,
+                "feet+0.35",
+                -0.015
+              ],
+              "finish": "metal",
+              "tint": "#C19A5B",
+              "repeat": 2,
+              "offset": [
+                0.496,
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "install_antenna",
+          "title": "安装斜伸分节天线与红色球头",
+          "pieces": [
+            {
+              "component": "antenna",
+              "shape": "cylinder",
+              "size": [
+                0.035,
+                0.005,
+                0.035
+              ],
+              "at": [
+                -0.286,
+                "feet+0.3025",
+                -0.078
+              ],
+              "finish": "metal",
+              "tint": "#806443"
+            },
+            {
+              "component": "antenna",
+              "shape": "cylinder",
+              "size": [
+                0.028,
+                0.011,
+                0.028
+              ],
+              "at": [
+                -0.286,
+                "feet+0.3105",
+                -0.078
+              ],
+              "finish": "metal",
+              "tint": "#B8B9B4"
+            },
+            {
+              "component": "antenna",
+              "shape": "ellipsoid",
+              "size": [
+                0.024,
+                0.024,
+                0.024
+              ],
+              "at": [
+                -0.286,
+                "feet+0.318",
+                -0.078
+              ],
+              "finish": "metal",
+              "tint": "#858B8C"
+            },
+            {
+              "component": "antenna",
+              "shape": "cylinder",
+              "size": [
+                0.011,
+                "antenna_length*0.4",
+                0.011
+              ],
+              "at": [
+                "-0.286-antenna_length*0.1",
+                "feet+0.318+antenna_length*0.173205",
+                -0.078
+              ],
+              "rotate": [
+                0,
+                0,
+                30
+              ],
+              "finish": "metal",
+              "tint": "#B9C2C6"
+            },
+            {
+              "component": "antenna",
+              "shape": "cylinder",
+              "size": [
+                0.008,
+                "antenna_length*0.35",
+                0.008
+              ],
+              "at": [
+                "-0.286-antenna_length*0.2875",
+                "feet+0.318+antenna_length*0.497965",
+                -0.078
+              ],
+              "rotate": [
+                0,
+                0,
+                30
+              ],
+              "finish": "metal",
+              "tint": "#D4DCDF"
+            },
+            {
+              "component": "antenna",
+              "shape": "cylinder",
+              "size": [
+                0.0055,
+                "antenna_length*0.25",
+                0.0055
+              ],
+              "at": [
+                "-0.286-antenna_length*0.4375",
+                "feet+0.318+antenna_length*0.757772",
+                -0.078
+              ],
+              "rotate": [
+                0,
+                0,
+                30
+              ],
+              "finish": "metal",
+              "tint": "#E1E6E8"
+            },
+            {
+              "component": "antenna",
+              "shape": "cylinder",
+              "size": [
+                0.013,
+                0.008,
+                0.013
+              ],
+              "at": [
+                "-0.286-antenna_length*0.2",
+                "feet+0.318+antenna_length*0.34641",
+                -0.078
+              ],
+              "rotate": [
+                0,
+                0,
+                30
+              ],
+              "finish": "metal",
+              "tint": "#919B9F"
+            },
+            {
+              "component": "antenna",
+              "shape": "cylinder",
+              "size": [
+                0.01,
+                0.007,
+                0.01
+              ],
+              "at": [
+                "-0.286-antenna_length*0.375",
+                "feet+0.318+antenna_length*0.649519",
+                -0.078
+              ],
+              "rotate": [
+                0,
+                0,
+                30
+              ],
+              "finish": "metal",
+              "tint": "#A0AAAE"
+            },
+            {
+              "component": "antenna",
+              "shape": "ellipsoid",
+              "size": [
+                0.019,
+                0.019,
+                0.019
+              ],
+              "at": [
+                "-0.286-antenna_length*0.5",
+                "feet+0.318+antenna_length*0.866025",
+                -0.078
+              ],
+              "finish": "matte",
+              "tint": "#C43127"
+            }
+          ]
+        }
+      ]
+    },
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 149696,
+      "usage": {
+        "input": 27557,
+        "output": 1719,
+        "cached": 0
+      }
+    },
+    "original": "asset://forma/radio@1"
+  }
+]

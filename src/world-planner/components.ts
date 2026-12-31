@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { widgetConfig, type HabitatSpec } from '../composer/habitat'
+import { componentPrograms } from '../plugins/registry'
+import type { ComponentProgram } from '../plugins/types'
 import { plugins } from '../plugins/catalog'
 import { AffordanceRegistry, componentId, componentSnapshot, executeAction } from '../world-query'
 import { componentRequest } from './language'
@@ -27,9 +29,14 @@ export function componentWorld(spec: HabitatSpec, minutes: number) {
 export function componentOffers(spec: HabitatSpec) {
   return (spec.widgets ?? []).flatMap((w) => {
     const ext = plugins.widgets.get(w.type)
-    if (!ext?.programs) return []
-    return ext.programs.flatMap((entry) => {
-      const param = ext.parameters?.find((p) => p.key === entry.parameter)
+    if (!ext?.programs && !ext?.programsFor) return []
+    const config = ext.programsFor ? widgetConfig(w, spec.widgets) : undefined
+    const extra = ext.programsFor
+      ? (componentPrograms.parse(ext.programsFor(config)) as ComponentProgram[])
+      : []
+    const params = extra.length && ext.assembly ? ext.assembly.read(config).parameters : ext.parameters
+    return [...(ext.programs ?? []), ...extra].flatMap((entry) => {
+      const param = params?.find((p) => p.key === entry.parameter)
       if (param?.kind !== 'range' || param.key === w.shared?.field) return []
       return [
         {
@@ -97,7 +104,13 @@ export function projectComponentAction(
   minutes: number,
 ) {
   const { registry, offers } = componentRegistry(spec, minutes)
-  const live = offers.find((o) => o.target === device.target && o.entry === device.entry)
+  const live = offers.find(
+    (o) =>
+      o.target === device.target &&
+      o.entry.id === device.entry.id &&
+      o.entry.parameter === device.entry.parameter &&
+      o.action === device.action,
+  )
   if (!live) throw Error('stale_target')
   const result = executeAction(registry, {
     target: live.target,
@@ -108,6 +121,16 @@ export function projectComponentAction(
   const widget = spec.widgets!.find((w) => w.id === live.owner)!
   const data = widget.config ?? {}
   if (typeof data !== 'object' || Array.isArray(data)) throw Error('invalid_input')
-  widget.config = { ...data, [live.param.key]: result.entity.state[live.entry.stateKey] }
+  const editor = plugins.widgets.get(widget.type)?.assembly
+  const next = result.entity.state[live.entry.stateKey]
+  widget.config = editor
+    ? z
+        .json()
+        .parse(
+          editor.edit(widgetConfig(widget, spec.widgets), {
+            values: { [live.param.key]: Number(next) },
+          }),
+        )
+    : { ...data, [live.param.key]: next }
   widgetConfig(widget, spec.widgets)
 }

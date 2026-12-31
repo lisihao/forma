@@ -368,3 +368,16 @@ body:has(#sheet[open] :is(.design-review, .design-reading)) #room #scene {
     display: none;
   }
 }
+
+#design-tools #studio-brief {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+  font-weight: 650;
+}
+#design-tools #studio-brief:hover {
+  background: var(--ink);
+}
+#room[data-interior-visit] #design-tools {
+  display: none;
+}

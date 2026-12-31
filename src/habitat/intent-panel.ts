@@ -22,6 +22,7 @@ export type IntentContext = {
   stage(): HabitatStage | undefined
   refresh(): void
   source(): WorldIR | undefined
+  reviseDesign?(request: string, target: string): Promise<void>
   portable: boolean
 }
 type Configure = (
@@ -390,6 +391,16 @@ export function intentPanel(
         )
       }
       components.draw()
+      const assembly = components.editable()
+      if (assembly && !components.busy() && ctx.reviseDesign && ctx.source()) {
+        const edit = button('用这句话改结构或材质', () => {
+          const text = prompt.value
+          close(false)
+          return ctx.reviseDesign?.(text, assembly)
+        })
+        edit.id = 'intent-revise-design'
+        output.prepend(edit)
+      }
       const develop = button('开发新能力', () =>
         capabilityDev.open(prompt.value, components.model()?.id, true),
       )

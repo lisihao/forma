@@ -147,3 +147,63 @@
 .template-workbench .template-tabs button:only-child {
   text-align: left;
 }
+
+.template-workbench .template-gallery {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+.template-workbench .template-gallery article {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.template-workbench .template-gallery p {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.template-workbench .template-gallery strong {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.template-workbench .template-gallery p + p {
+  display: none;
+}
+.template-workbench .template-cover {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+}
+.template-workbench .template-cover img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+}
+.template-workbench progress {
+  accent-color: var(--accent);
+  height: 7px;
+  width: 100%;
+}
+
+.studio-variations:empty {
+  display: none;
+}
+.studio-variations {
+  display: grid;
+  gap: 6px;
+  background: var(--positive);
+  padding: 12px;
+  border-radius: var(--round);
+}
+.studio-variations small {
+  color: var(--accent);
+  font-weight: 600;
+}
+.studio-variations button {
+  background: var(--sheet);
+}

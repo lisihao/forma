@@ -439,6 +439,7 @@ function loadRoomTools() {
         stage: () => stage,
         refresh,
         source: sourceForView,
+        reviseDesign: design.change,
         portable: !!embedded,
       })
     })
@@ -494,7 +495,24 @@ function renderRoomTools(visible: boolean, worldVisible: boolean) {
     starter.disabled = !stage || current().status !== 'idle'
   } else if (starter) starter.hidden = true
 }
-const renderDesign = designTools({
+const design = designTools({
+  light: (minutes) => stage?.outdoor(minutes === undefined ? undefined : { minutes })?.minutes,
+  async studioAction(action) {
+    if (customerView || current().status !== 'idle' || future) return
+    if (action === 'glb') return atelier.downloadModel()
+    if (action === 'viewer' || action === 'author')
+      return exportApp(true, action === 'viewer', false, false, false, action === 'viewer')
+    if (action === 'enter') return atelier.enterOrLeave()
+    if (action === 'day' || action === 'night')
+      return atelier.shot(action === 'night' ? 'night' : 'desk')
+    const owner = current(),
+      revision = owner.revision
+    await loadRoomTools()
+    if (current() === owner && owner.revision === revision) {
+      refresh()
+      btn('intent-open').click()
+    }
+  },
   workTask: (task, surface) => stage?.workTask(task, surface),
   current,
   source: currentSource,
@@ -958,7 +976,7 @@ function renderView(adopted?: number) {
   }
   mechanics?.render(view, space && !future && !parts.active())
   if (!customerView)
-    renderDesign(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
+    design.render(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
   atelier.render(
     view,
     space &&
@@ -974,6 +992,26 @@ function renderView(adopted?: number) {
   )
 }
 let shownSession: StudioSession | undefined
+function partnerLine(fallback: string) {
+  const cue = stage?.cueLine()
+  if (cue || customerView || !view?.spec.widgets) return cue ?? fallback
+  const subject = view.spec.widgets.find((w) => w.type === 'assembly' && !w.shared && !w.asset)
+  if (!subject || byId('room').hasAttribute('data-planning')) return fallback
+  if (stage?.visitingInterior()) return '沿入口走进去，拖动查看采光和陈设。看好后，退出室内就能交付。'
+  const data = subject.config as {
+    template?: object
+    design?: { steps?: { title: string }[]; enterable?: boolean }
+    progress?: number
+  }
+  if (!data?.design?.steps) return fallback
+  if (data.progress && data.progress < data.design.steps.length)
+    return '正在搭建' + data.design.steps[data.progress - 1].title + '，随时可以叫停。'
+  if (data.template)
+    return data.design.enterable
+      ? '我们可以进屋检查采光，或打开「设计搭档」改稿、交付。'
+      : '想改哪里？打开「设计搭档」，可以换材质、调整结构或交付。'
+  return '打开「设计委托」一起看图。也可以直接把参考图拖到桌上。'
+}
 function refresh(adopted?: number) {
   // Replacing the panel also ends any file choice owned by its previous
   // inputs. Returning to the same session and revision cannot revive it.
@@ -1052,7 +1090,7 @@ function refresh(adopted?: number) {
   )
   btn('speak').textContent = guide.name
   btn('speak').title = guide.role ?? guide.name
-  byId('line').textContent = stage?.cueLine() ?? line
+  byId('line').textContent = partnerLine(line)
   const labels = measureOf(spec)
   const summary = [
     el('span', labels.amount + ' ' + amountText(view, facts.spent)),
@@ -1528,8 +1566,25 @@ function shareSettings() {
     'primary',
   )
   save.id = 'share-download'
+  const model = view.spec.widgets?.find((w) => w.type === 'assembly' && !w.shared)
+  const lite = button(
+    '下载模型轻览版',
+    async () => {
+      if (!model || customerView) return
+      lite.disabled = true
+      try {
+        await (await import('./compact-download')).downloadCompact(model)
+        close()
+      } finally {
+        lite.disabled = false
+      }
+    },
+    Download,
+  )
+  lite.id = 'share-lite'
   sheet(
     '分享「' + view.spec.meta.title + '」',
+    ...(model && !embedded ? [lite] : []),
     embed.row,
     strip.row,
     ...(include ? [include.row] : []),
@@ -1741,6 +1796,7 @@ function bind() {
     'skin',
     'design-open',
     'design-templates',
+    'studio-brief',
     'mechanics-open',
     'export',
     'pack',
@@ -2075,7 +2131,7 @@ async function start() {
           serving = undefined
         }
         const caption = byId('line')
-        const line = stage?.cueLine() ?? view.line
+        const line = partnerLine(view.line)
         if (caption.textContent !== line) caption.textContent = line
         byId('loading').hidden = true
         mechanics?.update()

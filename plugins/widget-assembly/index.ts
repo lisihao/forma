@@ -8,6 +8,7 @@ import {
 import type { AssemblyEditor, FormaPlugin } from '../../src/plugins/types'
 import type { WidgetDescription } from '../../src/world-query/components'
 import { sourcePath, wasmPath } from '../material-matsynth/kernel'
+import { activeScreen, assemblyPrograms } from './screen'
 import manifest from './plugin.json'
 import { mountAssembly } from './render'
 import { surfaceMatter } from '../material-matsynth/architectural'
@@ -70,6 +71,7 @@ function describe(config: AssemblyConfig): WidgetDescription {
       state: { sequence: i + 1, pieces: pieces.length },
     }
   })
+  const bank = activeScreen(config, { progress, steps, values })
   for (const part of config.design.components ?? []) {
     const pieces = visible.flatMap((step) => step.pieces.filter((piece) => piece.component === part.id))
     if (!pieces.length) continue
@@ -79,8 +81,16 @@ function describe(config: AssemblyConfig): WidgetDescription {
       title: part.title,
       offset: box.getCenter(new Vector3()).toArray(),
       bounds: box.getSize(new Vector3()).toArray(),
-      state: Object.fromEntries(part.parameters.map((key) => [key, values[key]])),
-      capabilities: part.parameters.length ? ['set_parameter'] : [],
+      state: {
+        ...Object.fromEntries(part.parameters.map((key) => [key, values[key]])),
+        ...(bank?.part === part.id ? bank.state : {}),
+      },
+      capabilities:
+        bank?.part === part.id
+          ? ['set_parameter', 'orient-blades']
+          : part.parameters.length
+            ? ['set_parameter']
+            : [],
     })
   }
   // The declaration remains addressable even before its first part exists.
@@ -106,6 +116,7 @@ export default {
       title: '参数装配',
       resources: [wasmPath, sourcePath],
       schema: assemblySchema,
+      programsFor: assemblyPrograms,
       initialMaterials(config) {
         const { steps, progress } = compileAssembly(config)
         return [

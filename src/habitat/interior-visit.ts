@@ -211,8 +211,47 @@ export function interiorVisit(config: AssemblyConfig): InteriorVisit | undefined
           }
         }
         if (!entry) continue
-        const eye = new THREE.Vector3(entry.x, y + 1.65, entry.z).applyMatrix4(root)
-        const target = new THREE.Vector3(p.x, y + 1.65, p.z).applyMatrix4(root)
+        // Start just inside the verified passage. Prefer a low, visible
+        // furnishing over facing a blank wall, without bookmarking any room.
+        const start = entry.clone().lerp(p, Math.min(0.55, 1.2 / entry.distanceTo(p)))
+        const inside = safe(start.x, start.z) ? start : entry
+        const eye = new THREE.Vector3(inside.x, y + 1.65, inside.z)
+        const focus = pieces
+          .filter((piece) => {
+            const [width, h, depth] = piece.size
+            const [x, cy, z] = piece.at
+            if (
+              cy < y + 0.18 ||
+              cy > y + 1.15 ||
+              h > 1.2 ||
+              Math.min(width, depth) < 0.3 ||
+              Math.max(width, depth) > 4
+            )
+              return false
+            const at = new THREE.Vector3(x, y + 0.01, z).applyMatrix4(floorSolid.inverse)
+            if (
+              Math.abs(at.x) > floor.size[0] / 2 ||
+              Math.abs(at.z) > floor.size[2] / 2 ||
+              eye.distanceTo(new THREE.Vector3(x, cy, z)) < 1.5
+            )
+              return false
+            for (let i = 1; i <= 6; i++) {
+              const q = eye.clone().lerp(new THREE.Vector3(x, cy, z), i / 8)
+              if (
+                nearby(q.x, q.z).some(
+                  (s) => s.piece !== piece && s.piece.finish !== 'glass' && contains(s, q),
+                )
+              )
+                return false
+            }
+            return true
+          })
+          .sort((a, b) => b.size[0] * b.size[2] - a.size[0] * a.size[2])[0]
+        const target = focus
+          ? new THREE.Vector3(focus.at[0], y + 0.98, focus.at[2])
+          : new THREE.Vector3(p.x, y + 1.5, p.z)
+        eye.applyMatrix4(root)
+        target.applyMatrix4(root)
         return {
           eye,
           target,

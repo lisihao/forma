@@ -23,6 +23,10 @@ import type { WorldResult } from '../world-ir/compiler'
 import { reviseAssembly } from '../world-planner/assembly'
 
 export type Host = {
+  light?(minutes?: number): number | undefined
+  studioAction?(
+    action: 'author' | 'viewer' | 'glb' | 'enter' | 'day' | 'night' | 'plan',
+  ): void | Promise<void>
   workTask?(task: StageWorkTask, surface?: SurfaceFactory): void
   frame(view: string): void
   current(): StudioSession
@@ -77,7 +81,7 @@ function pause(ms: number, signal: AbortSignal) {
   })
 }
 
-export function openBrief(host: Host, source: WorldIR) {
+export function openBrief(host: Host, source: WorldIR, seed?: ImageInput) {
   const owner = host.current(),
     revision = owner.revision
   if (owner.status !== 'idle') return
@@ -717,6 +721,10 @@ export function openBrief(host: Host, source: WorldIR) {
   modal.addEventListener('close', abandon, { once: true })
   window.addEventListener('pagehide', abandon, { signal: lifetime.signal })
   sheet('从样品照片开始', flow)
+  if (seed) {
+    planner.value = 'building'
+    select(seed)
+  }
   chooseRoute()
   void request<Status>({ op: 'status' }, lifetime.signal)
     .then((info) => {

@@ -202,3 +202,36 @@ test('a foreign S0 inspection lamp uses the same planner, package, event, grant 
     plugins.uninstall(id)
   }
 })
+
+test('an imported parametric assembly publishes a real shade actuator through the usual grant and clock lifecycle', async () => {
+  const { instantiateTemplate, verifyTemplatePackage } = await import('../src/world-ir/design-template')
+  const { componentOffers } = await import('../src/world-planner/components')
+  const { assemblySchema } = await import('../src/composer/assembly')
+  const imported = (await import('../public/assets/hub/templates/forma/cove@1.json')).default
+  const { pkg } = await verifyTemplatePackage(imported)
+  const { config } = instantiateTemplate(pkg.template)
+  const source = structuredClone(
+    (await import('../examples/habitat/seaside-residence.world.json')).default,
+  )
+  const candidate = { ...source, objects: [{ ...source.objects[0], id: 'borrowed', config }] }
+  const { state, session, events, change, propose } = await setup(candidate)
+  const [offer] = componentOffers(state())
+  assert.equal(offer.owner, 'borrowed')
+  const old = state()
+  const review = await propose(offer.entry.example, 'borrowed')
+  assert.deepEqual(state(), old)
+  assert.ok(review.result.active && review.result.retained >= 20)
+  review.accept()
+  events.enable(review.grant)
+  assert.equal(state().automation!.capabilities.items[0].verification?.provenance.usage.calls, 0)
+  const angle = () => assemblySchema.parse(state().widgets![0].config).values[offer.param.key]
+  assert.equal(angle(), review.result.value)
+  await change(1065)
+  assert.notEqual(angle(), review.result.value)
+  assert.equal(state().automation!.skills.items.length, 1)
+  events.revoke()
+  const last = angle()
+  await change(620)
+  assert.equal(angle(), last)
+  session.undo()
+})

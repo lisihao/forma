@@ -1,0 +1,679 @@
+{
+  "template": {
+    "uri": "asset://forma/lamp@1",
+    "source": "ai_generated",
+    "attribution": "Forma · Codex CLI",
+    "license": "LicenseRef-MITNC-1.0",
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 177379,
+      "usage": {
+        "input": 24433,
+        "output": 2985,
+        "cached": 0
+      }
+    },
+    "title": "琥珀折光",
+    "category": "雕塑台灯",
+    "style": "中古现代主义",
+    "tags": [
+      "焦糖橙烤漆",
+      "墨绿石材",
+      "拉丝黄铜",
+      "乳白玻璃",
+      "层叠碟罩"
+    ],
+    "slots": [
+      {
+        "key": "shade_width",
+        "kind": "number",
+        "parameter": "shade_width"
+      },
+      {
+        "key": "stem_height",
+        "kind": "number",
+        "parameter": "stem_height"
+      },
+      {
+        "key": "dish_gap",
+        "kind": "number",
+        "parameter": "dish_gap"
+      },
+      {
+        "key": "base_diameter",
+        "kind": "number",
+        "parameter": "base_diameter"
+      },
+      {
+        "key": "stem_diameter",
+        "kind": "number",
+        "parameter": "stem_diameter"
+      },
+      {
+        "key": "core_width",
+        "kind": "number",
+        "parameter": "core_width"
+      }
+    ],
+    "format": "forma.design-template/1",
+    "assembly": {
+      "scale": 1.5,
+      "angle": 0,
+      "design": {
+        "enterable": false,
+        "parameters": [
+          {
+            "key": "shade_width",
+            "label": "灯罩最大直径",
+            "min": 0.46,
+            "max": 0.54,
+            "step": 0.01,
+            "unit": "m",
+            "initial": 0.5
+          },
+          {
+            "key": "stem_height",
+            "label": "灯柱高度",
+            "min": 0.19,
+            "max": 0.25,
+            "step": 0.005,
+            "unit": "m",
+            "initial": 0.22
+          },
+          {
+            "key": "dish_gap",
+            "label": "碟片中心间距",
+            "min": 0.06,
+            "max": 0.074,
+            "step": 0.002,
+            "unit": "m",
+            "initial": 0.066
+          },
+          {
+            "key": "base_diameter",
+            "label": "石材底座直径",
+            "min": 0.22,
+            "max": 0.28,
+            "step": 0.01,
+            "unit": "m",
+            "initial": 0.25
+          },
+          {
+            "key": "stem_diameter",
+            "label": "黄铜柱直径",
+            "min": 0.016,
+            "max": 0.024,
+            "step": 0.002,
+            "unit": "m",
+            "initial": 0.02
+          },
+          {
+            "key": "core_width",
+            "label": "乳白灯芯直径",
+            "min": 0.088,
+            "max": 0.124,
+            "step": 0.004,
+            "unit": "m",
+            "initial": 0.104
+          }
+        ],
+        "components": [
+          {
+            "id": "foot",
+            "title": "墨绿石盘与同心收口",
+            "parameters": [
+              "base_diameter"
+            ]
+          },
+          {
+            "id": "switch",
+            "title": "黄铜按压开关",
+            "parameters": []
+          },
+          {
+            "id": "shaft",
+            "title": "拉丝黄铜灯柱",
+            "parameters": [
+              "stem_diameter"
+            ]
+          },
+          {
+            "id": "neck",
+            "title": "细纹颈圈与承托盘",
+            "parameters": []
+          },
+          {
+            "id": "diffuser",
+            "title": "乳白玻璃发光芯",
+            "parameters": [
+              "core_width"
+            ]
+          },
+          {
+            "id": "shades",
+            "title": "三层琥珀碟罩与柔光下缘",
+            "parameters": [
+              "shade_width"
+            ]
+          },
+          {
+            "id": "finial",
+            "title": "顶部黄铜钮",
+            "parameters": []
+          }
+        ],
+        "steps": [
+          {
+            "id": "foundation",
+            "title": "铺设石盘与黄铜底边",
+            "pieces": [
+              {
+                "component": "foot",
+                "shape": "cylinder",
+                "size": [
+                  "base_diameter-0.024",
+                  0.005,
+                  "base_diameter-0.024"
+                ],
+                "at": [
+                  0,
+                  0.0025,
+                  0
+                ],
+                "finish": "matte",
+                "tint": "#202C27"
+              },
+              {
+                "component": "foot",
+                "shape": "cylinder",
+                "size": [
+                  "base_diameter-0.006",
+                  0.004,
+                  "base_diameter-0.006"
+                ],
+                "at": [
+                  0,
+                  0.007,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#A77A42"
+              },
+              {
+                "component": "foot",
+                "shape": "cylinder",
+                "size": [
+                  "base_diameter",
+                  0.035,
+                  "base_diameter"
+                ],
+                "at": [
+                  0,
+                  0.0265,
+                  0
+                ],
+                "finish": "stone",
+                "tint": "#183D34"
+              },
+              {
+                "component": "foot",
+                "shape": "cylinder",
+                "size": [
+                  "base_diameter-0.006",
+                  0.003,
+                  "base_diameter-0.006"
+                ],
+                "at": [
+                  0,
+                  0.0455,
+                  0
+                ],
+                "finish": "stone",
+                "tint": "#24483C"
+              },
+              {
+                "component": "foot",
+                "shape": "cylinder",
+                "size": [
+                  0.083,
+                  0.003,
+                  0.083
+                ],
+                "at": [
+                  0,
+                  0.0485,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#BE9357"
+              }
+            ]
+          },
+          {
+            "id": "controls",
+            "title": "安装右前侧按压开关",
+            "pieces": [
+              {
+                "component": "switch",
+                "shape": "cylinder",
+                "size": [
+                  0.032,
+                  0.003,
+                  0.032
+                ],
+                "at": [
+                  0.062,
+                  0.0485,
+                  0.059
+                ],
+                "finish": "metal",
+                "tint": "#946A37"
+              },
+              {
+                "component": "switch",
+                "shape": "cylinder",
+                "size": [
+                  0.025,
+                  0.002,
+                  0.025
+                ],
+                "at": [
+                  0.062,
+                  0.051,
+                  0.059
+                ],
+                "finish": "matte",
+                "tint": "#25332B"
+              },
+              {
+                "component": "switch",
+                "shape": "cylinder",
+                "size": [
+                  0.021,
+                  0.008,
+                  0.021
+                ],
+                "at": [
+                  0.062,
+                  0.056,
+                  0.059
+                ],
+                "finish": "metal",
+                "tint": "#D9B276"
+              },
+              {
+                "component": "switch",
+                "shape": "ellipsoid",
+                "size": [
+                  0.021,
+                  0.004,
+                  0.021
+                ],
+                "at": [
+                  0.062,
+                  0.06,
+                  0.059
+                ],
+                "finish": "metal",
+                "tint": "#E2BF85"
+              }
+            ]
+          },
+          {
+            "id": "upright",
+            "title": "锁紧同心柱脚与细黄铜柱",
+            "pieces": [
+              {
+                "component": "shaft",
+                "shape": "cylinder",
+                "size": [
+                  0.059,
+                  0.005,
+                  0.059
+                ],
+                "at": [
+                  0,
+                  0.0525,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#906432"
+              },
+              {
+                "component": "shaft",
+                "shape": "cylinder",
+                "size": [
+                  0.044,
+                  0.012,
+                  0.044
+                ],
+                "at": [
+                  0,
+                  0.061,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#C69A5B"
+              },
+              {
+                "component": "shaft",
+                "shape": "cylinder",
+                "size": [
+                  "stem_diameter+0.009",
+                  0.006,
+                  "stem_diameter+0.009"
+                ],
+                "at": [
+                  0,
+                  0.07,
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#E0BB7C"
+              },
+              {
+                "component": "shaft",
+                "shape": "cylinder",
+                "size": [
+                  "stem_diameter",
+                  "stem_height-0.023",
+                  "stem_diameter"
+                ],
+                "at": [
+                  0,
+                  "0.0615+stem_height/2",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#C99E60"
+              }
+            ]
+          },
+          {
+            "id": "socket",
+            "title": "装配细密环纹颈圈与托盘",
+            "pieces": [
+              {
+                "component": "neck",
+                "shape": "cylinder",
+                "size": [
+                  0.036,
+                  0.025,
+                  0.036
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.0625",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#A67A43"
+              },
+              {
+                "component": "neck",
+                "shape": "cylinder",
+                "size": [
+                  0.038,
+                  0.001,
+                  0.038
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.052",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#D6AD70",
+                "repeat": 11,
+                "offset": [
+                  0,
+                  0.002,
+                  0
+                ]
+              },
+              {
+                "component": "neck",
+                "shape": "cylinder",
+                "size": [
+                  0.063,
+                  0.005,
+                  0.063
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.0775",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#D1A466"
+              },
+              {
+                "component": "neck",
+                "shape": "cylinder",
+                "size": [
+                  0.086,
+                  0.004,
+                  0.086
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.082",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#A9763D"
+              }
+            ]
+          },
+          {
+            "id": "opal",
+            "title": "嵌入贯穿三层的暖白灯芯",
+            "pieces": [
+              {
+                "component": "diffuser",
+                "shape": "cylinder",
+                "size": [
+                  "core_width",
+                  "dish_gap*2+0.036",
+                  "core_width"
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.102+dish_gap",
+                  0
+                ],
+                "finish": "glow",
+                "tint": "#FFE4AF"
+              },
+              {
+                "component": "diffuser",
+                "shape": "cylinder",
+                "size": [
+                  "core_width+0.004",
+                  "dish_gap*2+0.032",
+                  "core_width+0.004"
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.102+dish_gap",
+                  0
+                ],
+                "finish": "glass",
+                "tint": "#FFF1D6"
+              }
+            ]
+          },
+          {
+            "id": "lower_dish",
+            "title": "安装下层焦糖碟罩与局部照明",
+            "pieces": [
+              {
+                "component": "shades",
+                "shape": "ellipsoid",
+                "size": [
+                  "shade_width*0.711",
+                  0.052,
+                  "shade_width*0.711"
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.106",
+                  0
+                ],
+                "finish": "glow",
+                "tint": "#FFE3AE",
+                "light": {
+                  "intensity": 0.85,
+                  "range": 0.85
+                }
+              },
+              {
+                "component": "shades",
+                "shape": "ellipsoid",
+                "size": [
+                  "shade_width*0.74",
+                  0.059,
+                  "shade_width*0.74"
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.12",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#B7471B"
+              }
+            ]
+          },
+          {
+            "id": "upper_dishes",
+            "title": "叠装中层与宽幅顶层碟罩",
+            "pieces": [
+              {
+                "component": "shades",
+                "shape": "ellipsoid",
+                "size": [
+                  "shade_width*0.839",
+                  0.055,
+                  "shade_width*0.839"
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.106+dish_gap",
+                  0
+                ],
+                "finish": "glow",
+                "tint": "#FFE8BC"
+              },
+              {
+                "component": "shades",
+                "shape": "ellipsoid",
+                "size": [
+                  "shade_width*0.87",
+                  0.062,
+                  "shade_width*0.87"
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.12+dish_gap",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#C65320"
+              },
+              {
+                "component": "shades",
+                "shape": "ellipsoid",
+                "size": [
+                  "shade_width*0.967",
+                  0.058,
+                  "shade_width*0.967"
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.106+dish_gap*2",
+                  0
+                ],
+                "finish": "glow",
+                "tint": "#FFEBC7"
+              },
+              {
+                "component": "shades",
+                "shape": "ellipsoid",
+                "size": [
+                  "shade_width",
+                  0.068,
+                  "shade_width"
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.12+dish_gap*2",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#D46227"
+              }
+            ]
+          },
+          {
+            "id": "crown",
+            "title": "旋紧黄铜顶钮",
+            "pieces": [
+              {
+                "component": "finial",
+                "shape": "cylinder",
+                "size": [
+                  0.044,
+                  0.003,
+                  0.044
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.1545+dish_gap*2",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#986432"
+              },
+              {
+                "component": "finial",
+                "shape": "cylinder",
+                "size": [
+                  0.027,
+                  0.009,
+                  0.027
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.1605+dish_gap*2",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#D2A565"
+              },
+              {
+                "component": "finial",
+                "shape": "ellipsoid",
+                "size": [
+                  0.027,
+                  0.006,
+                  0.027
+                ],
+                "at": [
+                  0,
+                  "stem_height+0.165+dish_gap*2",
+                  0
+                ],
+                "finish": "metal",
+                "tint": "#E2BC80"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "sha256": "87e47d7b928fb822af4f6cea6eebffbbaa6307ac51841ae55c6e1dfe2acf4b1e"
+}

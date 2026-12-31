@@ -118,15 +118,12 @@ test('a delta can add and remove independent editable geometry, without clobberi
 })
 
 test('recorded CLI edits can be validated offline and applied to exactly their public base', async () => {
-  const fixtures = [
-    ['cove', 'sunshade'],
-    ['radio', 'travel'],
-  ]
-  for (const [key, file] of fixtures) {
-    const source = (await published()).find((t) => t.uri === 'asset://forma/' + key + '@1')!
+  const fixtures = JSON.parse(readFileSync('examples/design/changes/catalog.json', 'utf8'))
+  assert.equal(fixtures.length, 2)
+  for (const recorded of fixtures) {
+    const source = (await published()).find((t) => t.uri === recorded.original)!
     const { pkg } = await library.fetch(source)
     const { config } = instantiateTemplate(pkg.template)
-    const recorded = JSON.parse(readFileSync('examples/design/changes/' + file + '.json', 'utf8'))
     const result = await changedPackage(config, source.title, recorded)
     const revised = instantiateTemplate(result.pkg.template)
     assert.equal(revised.config.design.steps.length, 11)

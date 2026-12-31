@@ -1,9 +1,10 @@
 import workspace from '../../examples/design/coastal.json'
 import { plugins } from '../plugins/catalog'
-import { ImagePlus, Download } from 'lucide'
+import { ImagePlus, Download, MailOpen, PanelsTopLeft } from 'lucide'
 import { btn, byId, el, icon, report } from '../studio/controls'
 import type { HabitatView } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
+import type { TemplateStart } from './template-panel'
 import type { Host } from './design-dialog'
 const local = () =>
   location.protocol === 'http:' &&
@@ -50,6 +51,7 @@ export function designTools(host: Host) {
   const tools = byId('design-tools'),
     open = btn('design-open'),
     templates = btn('design-templates'),
+    studio = btn('studio-brief'),
     glb = btn('design-glb')
   open.prepend(icon(ImagePlus, 17))
   glb.prepend(icon(Download, 16))
@@ -62,15 +64,39 @@ export function designTools(host: Host) {
   views.onchange = () => host.frame(views.value)
   tools.append(views)
   let activeWorld: StudioSession | undefined
-  templates.prepend(icon(Download, 16))
-  templates.onclick = async () => {
+  templates.prepend(icon(PanelsTopLeft, 16))
+  const deskIcon = icon(MailOpen, 17)
+  studio.prepend(deskIcon)
+  async function enterStudio(file?: File) {
+    if (studio.hidden || tools.hidden || byId('sheet').hasAttribute('open')) return
+    host.prepare()
+    const owner = host.current(),
+      revision = owner.revision
+    try {
+      const { openStudio } = await import('./design-studio')
+      if (owner === host.current() && owner.status === 'idle' && owner.revision === revision)
+        openStudio(host, !!local(), file)
+    } catch (error) {
+      report(error)
+    }
+  }
+  studio.onclick = () => void enterStudio()
+  for (const event of ['dragover', 'drop'])
+    byId('room').addEventListener(event, (e) => {
+      const drag = e as DragEvent
+      if (studio.hidden || tools.hidden || !drag.dataTransfer?.types.includes('Files')) return
+      e.preventDefault()
+      if (event === 'drop' && drag.dataTransfer.files[0]) void enterStudio(drag.dataTransfer.files[0])
+    })
+  templates.onclick = () => void browse()
+  async function browse(start: TemplateStart = {}) {
     const owner = host.current()
     const revision = owner.revision
     try {
       host.prepare()
       const { openTemplates } = await import('./template-panel')
       if (owner === host.current() && owner.status === 'idle' && revision === owner.revision)
-        openTemplates(host, !!local())
+        openTemplates(host, !!local(), start)
     } catch (e) {
       report(e)
     }
@@ -100,7 +126,7 @@ export function designTools(host: Host) {
       glb.disabled = false
     }
   }
-  return (view: HabitatView, ready: boolean) => {
+  function render(view: HabitatView, ready: boolean) {
     shown = view
     const matched = studioAsset(view)
     views.hidden = !matched
@@ -121,6 +147,17 @@ export function designTools(host: Host) {
         )) ||
       !host.source()
     templates.hidden = !view.spec.widgets?.some((w) => w.type === 'assembly' && !w.shared && !w.asset)
+    studio.hidden = templates.hidden
+    const designed = view.spec.widgets?.some(
+      (w) => w.type === 'assembly' && !!(w.config as { template?: object })?.template,
+    )
+    const caption = designed ? '设计搭档' : '设计委托'
+    if (studio.lastChild?.textContent !== caption)
+      studio.replaceChildren(deskIcon, document.createTextNode(caption))
     tools.hidden = !ready || (glb.hidden && open.hidden && templates.hidden)
+  }
+  return {
+    render,
+    change: (request: string, target: string) => browse({ mode: 'change', request, target }),
   }
 }

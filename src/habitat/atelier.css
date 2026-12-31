@@ -425,3 +425,18 @@ body:has(#room[data-atelier]) #jump {
 #room[data-interior-visit] #atelier-panel {
   display: none;
 }
+
+/* Put viewpoint and object actions on separate lines before their text
+   starts overlapping. The construction meter stays anchored above both. */
+@media (max-width: 540px) {
+  #room[data-assembly]:not([data-interior-visit]) #atelier .atelier-bar {
+    gap: 3px;
+    flex-wrap: wrap;
+    width: min(96%, 440px);
+  }
+  #room[data-assembly]:not([data-interior-visit]) #atelier .atelier-bar > button {
+    flex: 1 0 22%;
+    min-width: max-content;
+    padding-inline: 6px;
+  }
+}

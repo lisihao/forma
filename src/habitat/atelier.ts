@@ -106,7 +106,7 @@ export function atelierPanel(
   exportButton.hidden = true
   let exportingAssembly = false
   controls.before(exportButton)
-  exportButton.onclick = async () => {
+  const downloadModel = async () => {
     if (isCustomerViewer() || !active || exportingAssembly) return
     const model = syncAssembly()
     const widget = active.spec.widgets?.find((row) => row.id === model?.id)
@@ -132,6 +132,7 @@ export function atelierPanel(
       exportButton.disabled = false
     }
   }
+  exportButton.onclick = downloadModel
   const visitApp = createInteriorVisitApp({
     current(id) {
       const widget = active?.spec.widgets?.find((w) => w.id === id)
@@ -218,7 +219,7 @@ export function atelierPanel(
       visitMessage.textContent = error instanceof Error ? error.message : '无法完成室内操作。'
     }
   }
-  visitButton.onclick = () => {
+  function enterOrLeave() {
     if (!stage() || !active) return
     if (reviewApp?.phase === 'active') return
     if (visitApp.phase !== 'closed') {
@@ -237,6 +238,7 @@ export function atelierPanel(
       visitButton.blur()
     }, '拖动环顾，使用 W A S D 移动。')
   }
+  visitButton.onclick = enterOrLeave
   visitPause.onclick = () => {
     if (reviewApp?.phase === 'active') return
     if (visitApp.phase === 'active') visitAction(() => visitApp.pause(), '参观已暂停，操控已交还。')
@@ -779,5 +781,5 @@ export function atelierPanel(
     draw()
     return true
   }
-  return { render, pick, close, pause: assembly.stop }
+  return { render, pick, close, pause: assembly.stop, enterOrLeave, downloadModel, shot }
 }

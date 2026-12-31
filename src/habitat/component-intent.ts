@@ -829,6 +829,8 @@ export function componentIntent(
     draw,
     changed,
     authorized,
+    editable: () =>
+      models.find((m) => m.type === 'assembly' && m.id === (model()?.id ?? chosen()?.owner))?.id,
     model,
     previewGenerated,
   }

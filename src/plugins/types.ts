@@ -136,6 +136,8 @@ export type WidgetExtension<T = unknown> = Extension &
     describe?(config: T): WidgetDescription
     assembly?: AssemblyEditor<T>
     programs?: readonly ComponentProgram[]
+    /** A trusted S0 adapter may publish actions inferred from this instance's declared geometry. */
+    programsFor?(config: T): readonly ComponentProgram[]
     parameters?: readonly WidgetParameter[]
     summary?(config: T, facts?: Readonly<HabitatView['facts']>): string
     /** Optional, read-only guide text for the current workspace projection. */

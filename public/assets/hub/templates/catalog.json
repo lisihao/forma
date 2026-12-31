@@ -99,5 +99,33 @@
       "桌面音响"
     ],
     "sha256": "ed90b1cd2b9b0a3292739d9e875af5621962d2753f9637c949e40caba7abe658"
+  },
+  {
+    "uri": "asset://forma/lamp@1",
+    "source": "ai_generated",
+    "attribution": "Forma · Codex CLI",
+    "license": "LicenseRef-MITNC-1.0",
+    "generation": {
+      "model": "Codex CLI (default)",
+      "vision": false,
+      "calls": 1,
+      "elapsedMs": 177379,
+      "usage": {
+        "input": 24433,
+        "output": 2985,
+        "cached": 0
+      }
+    },
+    "title": "琥珀折光",
+    "category": "雕塑台灯",
+    "style": "中古现代主义",
+    "tags": [
+      "焦糖橙烤漆",
+      "墨绿石材",
+      "拉丝黄铜",
+      "乳白玻璃",
+      "层叠碟罩"
+    ],
+    "sha256": "87e47d7b928fb822af4f6cea6eebffbbaa6307ac51841ae55c6e1dfe2acf4b1e"
   }
 ]
