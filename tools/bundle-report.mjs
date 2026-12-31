@@ -259,7 +259,11 @@ export function report(buffer, { gzipTrial = false } = {}) {
         container: true,
       })
     } else if (!/\btype="application\/json"/.test(attrs)) {
-      for (const chunk of body.matchAll(/atob\('([A-Za-z0-9+/=]+)'\)/g)) {
+      // Legacy players inline atob(JS). Current players unpack compressed
+      // CSS and JS together. Account for the stylesheet separately, and
+      // still require an actual gzip JavaScript payload.
+      const styleAt = body.indexOf("Promise.all([unpack('")
+      for (const chunk of body.matchAll(/(?:atob|unpack)\('([A-Za-z0-9+/=]+)'\)/g)) {
         const bytes = decode64(chunk[1], 'player module')
         if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) continue
         let expanded
@@ -268,7 +272,11 @@ export function report(buffer, { gzipTrial = false } = {}) {
         } catch {
           throw Error('Invalid gzip player module')
         }
-        const pos = start + chunk.index + "atob('".length
+        const pos = start + chunk.index + chunk[0].indexOf("'") + 1
+        if (styleAt >= 0 && chunk.index === styleAt + 'Promise.all(['.length) {
+          add(pos, pos + chunk[1].length, 'styles', 'gzip stylesheet')
+          continue
+        }
         modules.push({
           name: `gzip-module-${modules.length + 1}`,
           storedBytes: chunk[1].length,

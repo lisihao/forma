@@ -2,6 +2,18 @@
 
 [返回双线计划](../BACKLOG.md#当前双线计划) · [世界蓝图](world-ir.md) · [冷启动实测](world-startup.md)
 
+## 设计模板与商城复用
+
+在山海谷「设计模板」里可以预览内置住宅、从 Forma 公共库下载作者模板、导入本地文件，或主动填写商城地址并查询。改参后采纳只生成一次撤销记录。卸载清理本机库，已经装配的实例仍保留。作者版支持断网改参和另存新模板，客户查看版支持环绕、缩放和适用建筑的室内查看。
+
+本机运行 `npm run dev` 后可使用「AI 设计」。输入需求，可选本地参考图，明确同意后由 Apple FoundationModels 生成装配声明。模型决定部件、材质、尺寸比例与相邻关系，Forma 校验参数和几何并编译到同一套 World IR 与 S0 装配插件。当前适合简单组合物件，仍需目视确认比例和推断。浏览器离线重开无需模型。
+
+- `forma.design-template/1` 用版本化资产 URI、署名、授权、类别、风格、标签、观测槽和声明式装配定义模板。生成来源为 `builtin_rule`、`author_supplied` 或 `ai_generated`。商城和文件的获取方式单列为 `store_imported`、`file_imported`。导入包中的模型用量是原作者声明。
+- `AssetStoreProvider.templates` 复用本地、公共及 HTTP 资产源。手动连接的商城提供 `GET templates/search?q=…&category=…&style=…&source=…` 和 `GET templates/fetch?uri=…`，分别返回描述符数组和 `{template, sha256}`。可参考[公共目录](../../public/assets/hub/templates/catalog.json)和[装配包](../../public/assets/hub/templates/forma/walnut-monitor@1.json)。下载后校验目录摘要、声明、几何与参数有效性，不执行外部脚本。摘要验证内容一致性，作者身份仍需另行确认。
+- 构建后运行 `node --import tsx tools/design/verify-templates.mjs [下载的模板文件]`，以全新 Chrome 环境通过回环商城复验。省略文件时使用公共作者样例。接收端始终不调用模型。
+
+冻结运行时 `9ee5c95` 后，在 Apple M4 上从中文描述首次生成石座、金属柱和玻璃顶件。实测一次本机调用，8.964 秒，输入 901、输出 235 token。首版顶球偏扁。把同一包交给另一个世界，经过商城筛选、安装、取消重选、改参、撤销重做和卸载，验证了独立 GLB、断网作者版再编辑和客户查看版。规则住宅与商城样例的四份完整 HTML 为 7,681,517–7,733,744 字节。两组各三个静置窗口均无新增绘制，退出后十类 WebGL 句柄归零。
+
 ## 在浏览器里直接看模型
 
 客户只需转动和放大物件时，用下列命令从当前导出的 HTML 生成一份离线模型轻览版。可选第三个参数指定装配物件 ID。输出文件需要使用新路径。
