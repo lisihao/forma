@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { parseWorldIR } from './ir'
+import { sideElevation } from './side-elevation'
 import { generateInterior } from './interior-layout'
 
 // Model output is evidence, not executable geometry. This closed schema prevents
@@ -261,29 +262,36 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
             ...casing,
           })
         trims.push({ size: [1.23, 0.16, 0.22], at: [center, 2.18, `${front}+0.08`], ...casing })
-        if (hasPorch) {
-          extras.push({
-            component: 'porch',
-            size: [1.8, 0.16, 'porch_projection'],
-            at: [center, 2.48, `${front}+porch_projection/2`],
-            finish: 'stone',
-            tint: roofTint,
-          })
-          for (const sign of [-1, 1])
-            extras.push({
-              component: 'porch',
-              size: [0.1, 2.4, 0.1],
-              at: [`${center}+${sign}*0.82`, 1.2, `${front}+porch_projection-0.08`],
-              finish: 'stone',
-              tint: '#ded5c8',
-            })
-          extras.push({
-            component: 'porch',
-            size: [1.8, 0.14, 'porch_projection'],
-            at: [center, 0.03, `${front}+porch_projection/2`],
-            finish: 'stone',
-            tint: '#aaa39a',
-          })
+        if (hasPorch && col === firstDoor) {
+          // Shared portico across adjacent entrances; columns clear both
+          // the outer jambs and the neighbouring projecting bays.
+          const hall = '-width/2+width*' + (firstDoor + doorCount / 2) / cols
+          const half =
+            '(width/' + cols + '*' + (doorCount - 1) / 2 + '+0.59+(width/' + cols + '-1.2)*0.34)'
+          const span = half + '*2'
+          const porch = (
+            size: (number | string)[],
+            at: (number | string)[],
+            finish: string,
+            tint: string,
+          ) => extras.push({ component: 'porch', size, at, finish, tint })
+          const centreZ = front + '+porch_projection/2'
+          const outside = front + '+porch_projection'
+          const canopy = '(' + story + '*0.1+2.07)'
+          porch([span, 0.11, 'porch_projection'], [hall, canopy + '+0.055', centreZ], 'slate', roofTint)
+          porch([span, 0.1, 0.13], [hall, canopy + '-0.05', outside + '-0.065'], 'oak', '#765945')
+          porch([span, 0.14, 'porch_projection'], [hall, 0.03, centreZ], 'stone', '#b5a994')
+          for (const sign of [-1, 1]) {
+            const x = hall + '+' + sign + '*(' + half + '-0.086)'
+            porch(
+              [0.118, canopy + '-0.2', 0.118],
+              [x, canopy + '/2', outside + '-0.11'],
+              'oak',
+              '#846752',
+            )
+            for (const y of [0.19, canopy + '-0.19'])
+              porch([0.164, 0.18, 0.164], [x, y, outside + '-0.11'], 'stone', '#ded5c8')
+          }
         }
         doors.push({
           component: 'door',
@@ -316,31 +324,32 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
           tint: '#75909c',
         })
         // Recessed frame, mullion and projecting sill remain sized from the opening.
+        const frame = { finish: 'metal', tint: '#423e38' }
         for (const sign of [-1, 1])
           windows.push({
             component: windowPart,
             size: [0.09, windowH, 0.12],
             at: [`${center}+${sign}*(${opening}/2-0.045)`, windowY, `${front}+0.06`],
-            ...casing,
+            ...frame,
           })
         for (const sign of [-1, 1])
           windows.push({
             component: windowPart,
             size: [opening, 0.09, 0.12],
             at: [center, `${windowY}+${sign}*(${windowH}/2-0.045)`, `${front}+0.06`],
-            ...casing,
+            ...frame,
           })
         windows.push({
           component: windowPart,
-          size: [0.065, windowH, 0.13],
+          size: [0.045, windowH, 0.13],
           at: [center, windowY, `${front}+0.07`],
-          ...casing,
+          ...frame,
         })
         windows.push({
           component: windowPart,
-          size: [opening, 0.065, 0.13],
-          at: [center, windowY, `${front}+0.07`],
-          ...casing,
+          size: [opening, 0.045, 0.13],
+          at: [center, `${windowY}+${windowH}*0.22`, `${front}+0.07`],
+          ...frame,
         })
         windows.push({
           component: windowPart,
@@ -383,7 +392,7 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
         size: [`${span}*0.559017+0.35`, 0.18, 'wing_projection+0.5'],
         at: [`${center}+${sign}*${span}/4`, `height+${span}*0.125`, 'depth/2+wing_projection/2'],
         rotate: [0, 0, -sign * 26.565051],
-        finish: 'stone',
+        finish: 'slate',
         tint: roofTint,
       })
     wingPieces.push({
@@ -402,16 +411,29 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
       tint: roofTint,
     })
   }
-  // Simple pitched roof planes are generic conjecture, not a matched roof mesh.
-  const roof =
+  // Parametric roof framing and eaves are conjectural, including ridge length.
+  const roof: Record<string, unknown>[] =
     o.roof === 'hip'
       ? [
           {
             shape: 'pyramid',
+            ridge: 'width*ridge_ratio',
             size: ['width+0.7', 'depth*0.25', 'depth+0.7'],
             at: [0, 'height+depth*0.125', 0],
+            finish: 'slate',
+            tint: roofTint,
+          },
+          {
+            size: ['width*ridge_ratio+0.16', 0.14, 0.22],
+            at: [0, 'height+depth*0.25+0.04', 0],
             finish: 'stone',
             tint: roofTint,
+          },
+          {
+            size: ['width+0.7', 0.16, 'depth+0.7'],
+            at: [0, 'height-0.08', 0],
+            finish: 'oak',
+            tint: '#675843',
           },
         ]
       : o.roof === 'gable'
@@ -420,14 +442,14 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
               size: ['width+0.7', 0.24, 'depth*0.559017+0.5'],
               at: [0, 'height+depth*0.125', '-depth*0.25'],
               rotate: [-26.565051, 0, 0],
-              finish: 'stone',
+              finish: 'slate',
               tint: roofTint,
             },
             {
               size: ['width+0.7', 0.24, 'depth*0.559017+0.5'],
               at: [0, 'height+depth*0.125', 'depth*0.25'],
               rotate: [26.565051, 0, 0],
-              finish: 'stone',
+              finish: 'slate',
               tint: roofTint,
             },
             {
@@ -455,7 +477,39 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
               tint: '#555552',
             },
           ]
-  const interior = generateInterior({ storeys: o.storeys, windows: o.windows, doors: doorCount })
+  if (o.roof === 'gable' || o.roof === 'hip') {
+    // Edge shadow, fascia and rainwater leader follow the roof overhang.
+    const gable = o.roof === 'gable'
+    for (const sign of [-1, 1]) {
+      const eave = sign + '*(depth/2+' + (gable ? '0.25' : '0.35') + ')'
+      roof.push({
+        size: ['width+0.72', 0.14, 0.12],
+        at: [0, gable ? 'height-0.17' : 'height-0.065', eave],
+        finish: 'metal',
+        tint: '#423f39',
+      })
+      roof.push({
+        shape: 'cylinder',
+        size: [0.096, 'height-0.34', 0.096],
+        at: [sign + '*(width/2+0.15)', 'height/2-0.08', '-depth/2+0.16'],
+        finish: 'metal',
+        tint: '#62554a',
+      })
+      roof.push({
+        size: [0.1, 0.1, gable ? 0.54 : 0.64],
+        at: [sign + '*(width/2+0.15)', 'height-0.20', gable ? '-depth/2-0.07' : '-depth/2-0.11'],
+        finish: 'metal',
+        tint: '#62554a',
+      })
+    }
+  }
+  const sideOpenings = o.windows > 0
+  const interior = generateInterior({
+    storeys: o.storeys,
+    windows: o.windows,
+    doors: doorCount,
+    sideOpenings,
+  })
   // Fit the rotated facade and eaves within the tabletop's horizontal envelope.
   const yaw = (12 * Math.PI) / 180
   const frontExtension = Math.max(hasWing ? 1.2 : 0, hasPorch ? 1.1 : 0, hasTerrace ? 1.2 : 0)
@@ -475,6 +529,32 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
         param('width', '宽度', w, minWidth, 30),
         param('height', '墙体高度', h, minHeight, 18),
         param('depth', '深度', d, 2, 30),
+        ...(sideOpenings
+          ? [
+              {
+                key: 'side_glazing',
+                unit: '',
+                label: '侧窗高度占层高比例',
+                min: 0.32,
+                max: 0.64,
+                step: 0.01,
+                initial: 0.5,
+              },
+            ]
+          : []),
+        ...(o.roof === 'hip'
+          ? [
+              {
+                key: 'ridge_ratio',
+                unit: '',
+                label: '屋脊长度占面宽比例',
+                min: 0.15,
+                max: 0.8,
+                step: 0.01,
+                initial: 0.47,
+              },
+            ]
+          : []),
         { key: 'door_angle', label: '门开启角度', min: 0, max: 90, step: 5, unit: '°', initial: 90 },
         ...(hasWing
           ? [
@@ -519,6 +599,9 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
       ],
       components: [
         { id: 'door', title: '入口门', parameters: ['door_angle'] },
+        ...(sideOpenings
+          ? [{ id: 'side_windows', title: '推断侧窗', parameters: ['side_glazing'] }]
+          : []),
         ...(windows.some((piece) => piece.component === 'windows')
           ? [{ id: 'windows', title: '窗户', parameters: [] }]
           : []),
@@ -538,18 +621,7 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
               finish: 'stone',
               tint: '#b5aea2',
             },
-            {
-              size: [0.18, 'height', 'depth'],
-              at: ['-width/2', 'height/2', 0],
-              finish: wallFinish,
-              tint: colour,
-            },
-            {
-              size: [0.18, 'height', 'depth'],
-              at: ['width/2', 'height/2', 0],
-              finish: wallFinish,
-              tint: colour,
-            },
+            ...sideElevation(o.storeys, sideOpenings, wallFinish, colour),
             {
               size: ['width', 'height', 0.18],
               at: [0, 'height/2', '-depth/2'],

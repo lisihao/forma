@@ -8,12 +8,14 @@ export function generateInterior({
   windows,
   doors,
   floorY = 0.1,
+  sideOpenings = false,
 }: {
   storeys: number
   windows: number
   doors: number
   /** Elevation of the host floor top, in assembly metres. */
   floorY?: number
+  sideOpenings?: boolean
 }) {
   if (
     !Number.isInteger(storeys) ||
@@ -64,20 +66,24 @@ export function generateInterior({
       finish: 'matte',
       tint: '#e0dcd2',
     },
-    {
-      component: 'interior_walls',
-      size: [0.02, `height/${storeys}-(${floorY})`, 'depth-0.20'],
-      at: ['-width/2+0.105', `(height/${storeys}-(${floorY}))/2`, 0],
-      finish: 'matte',
-      tint: '#e0dcd2',
-    },
-    {
-      component: 'interior_walls',
-      size: [0.02, `height/${storeys}-(${floorY})`, 'depth-0.20'],
-      at: ['width/2-0.105', `(height/${storeys}-(${floorY}))/2`, 0],
-      finish: 'matte',
-      tint: '#e0dcd2',
-    },
+    ...(sideOpenings
+      ? []
+      : [
+          {
+            component: 'interior_walls',
+            size: [0.02, `height/${storeys}-(${floorY})`, 'depth-0.20'],
+            at: ['-width/2+0.105', `(height/${storeys}-(${floorY}))/2`, 0],
+            finish: 'matte',
+            tint: '#e0dcd2',
+          },
+          {
+            component: 'interior_walls',
+            size: [0.02, `height/${storeys}-(${floorY})`, 'depth-0.20'],
+            at: ['width/2-0.105', `(height/${storeys}-(${floorY}))/2`, 0],
+            finish: 'matte',
+            tint: '#e0dcd2',
+          },
+        ]),
     // Skirting follows the actual wall extents; the entry wall stays open.
     {
       component: 'interior_trim',

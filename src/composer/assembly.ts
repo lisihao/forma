@@ -28,7 +28,18 @@ const text = z
 const bounded = z.number().finite().min(-100000).max(100000)
 const expression = z.union([bounded, z.string().trim().min(1).max(256)])
 const vector = z.tuple([expression, expression, expression])
-const finish = z.enum(['oak', 'metal', 'stone', 'plaster', 'brick', 'water', 'glass', 'matte', 'glow'])
+const finish = z.enum([
+  'oak',
+  'metal',
+  'stone',
+  'plaster',
+  'brick',
+  'slate',
+  'water',
+  'glass',
+  'matte',
+  'glow',
+])
 const shape = z.enum(['box', 'cylinder', 'ellipsoid', 'cone', 'prism', 'pyramid'])
 
 const parameter = z.strictObject({
@@ -57,6 +68,8 @@ const piece = z.strictObject({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
   radius: expression.optional(),
+  /** Optional upper edge of a four-sided pyramid, along its local X axis. */
+  ridge: expression.optional(),
   light: z
     .strictObject({ intensity: z.number().positive().max(100), range: z.number().positive().max(30) })
     .optional(),
@@ -99,6 +112,7 @@ export type AssemblyPiece = {
   tint?: string
   light?: { intensity: number; range: number }
   radius: number
+  ridge?: number
 }
 type Compilation = {
   progress: number
@@ -166,6 +180,7 @@ function makeCompilation(c: Parsed): Compilation {
         ...(p.pivot ?? []),
         ...(p.offset ?? []),
         p.repeat,
+        p.ridge,
         p.radius,
       ]
       for (const e of expressions)
@@ -228,6 +243,9 @@ function makeCompilation(c: Parsed): Compilation {
       const offset = p.offset ? vec(p.offset) : ([0, 0, 0] as [number, number, number])
       const radius = p.radius === undefined ? 0 : number(p.radius)
       if (radius < 0) throw Error('圆角半径不能为负数')
+      const ridge = p.ridge === undefined ? undefined : number(p.ridge)
+      if (ridge !== undefined && (p.shape !== 'pyramid' || ridge <= 0 || ridge >= size[0]))
+        throw Error('棱锥顶部棱长须在零与底面宽度之间')
       const repeat = p.repeat === undefined ? 1 : number(p.repeat)
       if (!Number.isSafeInteger(repeat) || repeat < 1 || repeat > 1536)
         throw Error('重复数必须为正整数')
@@ -260,6 +278,7 @@ function makeCompilation(c: Parsed): Compilation {
           ...(p.tint === undefined ? {} : { tint: p.tint }),
           ...(p.light ? { light: { ...p.light } } : {}),
           radius,
+          ...(ridge === undefined ? {} : { ridge }),
         })
       }
     }

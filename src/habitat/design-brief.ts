@@ -55,7 +55,7 @@ export function createDesignBrief(
       },
       uncertainties: [
         observation.uncertainty,
-        '模型判断可能有误。门窗的位置与尺寸由规则假设，窗门开口、屋顶、侧背面及室内家具是概念设计，不是实测复原。',
+        '模型判断可能有误。正面门窗的位置与尺寸待确认。侧窗、屋脊、背面及室内陈设均为概念设计。',
         ...(observation.doors === 0 ? ['图片未确认入口；为可进入的概念方案增加了一个推断入口。'] : []),
       ],
     },

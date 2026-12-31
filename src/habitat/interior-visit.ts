@@ -15,7 +15,10 @@ export function visitPrimitiveLocalContains(piece: AssemblyPiece, q: THREE.Vecto
   const [x, y, z] = piece.size
   if (Math.abs(q.y) >= y / 2) return false
   const taper = 0.5 - q.y / y
-  const halfWidth = piece.shape === 'prism' || piece.shape === 'pyramid' ? (x / 2) * taper : x / 2
+  const halfWidth =
+    piece.shape === 'prism' || piece.shape === 'pyramid'
+      ? (x * taper + (piece.ridge ?? 0) * (1 - taper)) / 2
+      : x / 2
   const halfDepth = piece.shape === 'pyramid' ? (z / 2) * taper : z / 2
   return Math.abs(q.x) < halfWidth + margin && Math.abs(q.z) < halfDepth + margin
 }

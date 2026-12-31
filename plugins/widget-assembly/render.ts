@@ -3,7 +3,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { compileAssembly, type AssemblyConfig, type AssemblyPiece } from '../../src/composer/assembly'
 import type { WidgetContext, WidgetInstance, WidgetState } from '../../src/plugins/types'
-import { architecturalFinish, type ArchitecturalKey } from '../material-matsynth/architectural'
+import {
+  architecturalKeys,
+  architecturalFinish,
+  type ArchitecturalKey,
+} from '../material-matsynth/architectural'
 import { addContactAmbient, ambientOccluders } from './contact-ambient'
 import { addApertureDaylight, daylightBlockers, daylightReceiver } from './aperture-daylight'
 
@@ -11,7 +15,7 @@ type Batch = { key: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Materia
 type Stage = { id: string; signature: string; group: THREE.Group; batches: Batch[]; triangles: number }
 type MaterialLease = { material: THREE.Material; references: number; dispose(): void }
 
-const ordinary = new Set<string>(['oak', 'metal', 'stone', 'plaster', 'brick', 'water', 'glass'])
+const ordinary = new Set<string>(architecturalKeys)
 
 /** Geometry UVs are projected in local metres before a piece is transformed. */
 function metreUV(geometry: THREE.BufferGeometry) {
@@ -75,6 +79,37 @@ function shape(piece: AssemblyPiece) {
     profile.closePath()
     geometry = new THREE.ExtrudeGeometry(profile, { depth, bevelEnabled: false })
     geometry.translate(0, 0, -depth / 2)
+  } else if (piece.shape === 'pyramid' && piece.ridge) {
+    // A closed hip with a true line ridge. Independent facet UVs measure
+    // distance along the eave and up the inclined plane, including the hips.
+    const x = width / 2,
+      z = depth / 2,
+      h = height / 2,
+      r = piece.ridge / 2
+    const vertices = [
+      [-x, -h, z],
+      [x, -h, z],
+      [x, -h, -z],
+      [-x, -h, -z],
+      [-r, h, 0],
+      [r, h, 0],
+    ]
+    const points: number[] = [],
+      uv: number[] = []
+    for (const [indices, axis, rise] of [
+      [[0, 1, 5, 0, 5, 4], 0, Math.hypot(z, height)],
+      [[2, 3, 4, 2, 4, 5], 0, Math.hypot(z, height)],
+      [[1, 2, 5, 3, 0, 4], 2, Math.hypot(x - r, height)],
+      [[0, 3, 2, 0, 2, 1], 0, 0],
+    ] as const)
+      for (const i of indices) {
+        points.push(...vertices[i])
+        uv.push(vertices[i][axis], rise === 0 ? vertices[i][2] : i >= 4 ? rise : 0)
+      }
+    geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    geometry.computeVertexNormals()
   } else if (piece.shape === 'pyramid') {
     // Four-sided solid, with the base aligned to the local X/Z axes.
     const indexed = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1)
@@ -93,7 +128,7 @@ function shape(piece: AssemblyPiece) {
     geometry = new THREE.SphereGeometry(0.5, 32, 20)
     geometry.scale(width, height, depth)
   }
-  if (piece.finish !== 'brick') metreUV(geometry)
+  if (piece.finish !== 'brick' && !piece.ridge) metreUV(geometry)
   const [rx, ry, rz] = piece.rotate.map(THREE.MathUtils.degToRad)
   const transform = new THREE.Matrix4().compose(
     new THREE.Vector3(...piece.at),

@@ -211,3 +211,68 @@ test('a terrace has floor-level access, three rail runs and editable cantilever 
     }
   }
 })
+
+test('side lights cut through the wall, rescale with the footprint and remain opt-in conjecture', () => {
+  for (const storeys of [1, 2, 4]) {
+    const result = createDesignBrief(
+      {
+        ...facade,
+        windows: 12,
+        doors: 4,
+        storeys,
+        roof: 'hip',
+        massing: 'right',
+        terrace: 'present',
+        porch: 'present',
+      },
+      { width: 24 },
+    )
+    const base = result.blueprint.objects[0]
+    if (base.kind !== 'widget') throw Error()
+    for (const depth of [2, 8.65, 30]) {
+      const config = assemblySchema.parse({
+        ...(base.config as object),
+        values: { depth, side_glazing: 0.6, ridge_ratio: 0.65 },
+      })
+      const parts = compileAssembly(config).steps.flatMap((s) => s.pieces)
+      const side = parts.filter((p) => p.component === 'side_windows' && p.finish === 'glass')
+      assert.equal(side.length, 4 * storeys)
+      for (const p of side) {
+        assert.equal(Math.abs(p.at[2]), depth / 4)
+        assert.ok(Math.abs(p.size[1] - 1.8) < 1e-6)
+        // Look along the wall normal away from the centre mullion. Include room liners.
+        const [, y, z] = p.at
+        const opaque = parts.filter(
+          (q) =>
+            q.finish !== 'glass' &&
+            q.rotate.every((v) => v === 0) &&
+            Math.abs(q.at[0] - p.at[0]) < 0.18 &&
+            Math.abs(q.at[1] - y) < q.size[1] / 2 &&
+            Math.abs(q.at[2] - z - p.size[2] * 0.22) < q.size[2] / 2,
+        )
+        assert.deepEqual(opaque, [])
+      }
+      const hip = parts.find((p) => p.shape === 'pyramid')!
+      assert.equal(hip.ridge, 24 * 0.65)
+      assert.equal(hip.finish, 'slate')
+    }
+  }
+  const blind = createDesignBrief({ ...facade, windows: 0 }).blueprint.objects[0]
+  if (blind.kind !== 'widget') throw Error()
+  assert.equal(
+    compileAssembly(assemblySchema.parse(blind.config))
+      .steps.flatMap((s) => s.pieces)
+      .filter((p) => p.component === 'side_windows').length,
+    0,
+  )
+})
+
+test('ridged solids reject incompatible shapes and out-of-bounds ridge lengths', () => {
+  const base = createDesignBrief({ ...facade, roof: 'hip' }).blueprint.objects[0]
+  if (base.kind !== 'widget') throw Error()
+  for (const patch of [{ ridge: -1 }, { ridge: 'width+1' }, { shape: 'box' }]) {
+    const config = assemblySchema.parse(base.config)
+    Object.assign(config.design.steps.find((s) => s.id === 'roof')!.pieces[0], patch)
+    assert.throws(() => assemblySchema.parse(config), /棱长/)
+  }
+})

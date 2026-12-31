@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { MountContext } from '../../src/plugins/types'
 import { bindFinish } from './finish'
+import { slatePattern } from './slate-pattern'
 import { brickPattern, previewBrick } from './brick-pattern'
 import type { Matter } from './kernel'
 import { finishes, type MaterialLibrary } from './library'
@@ -13,6 +14,7 @@ export const architecturalKeys = [
   'glass',
   'water',
   'brick',
+  'slate',
 ] as const
 export type ArchitecturalKey = (typeof architecturalKeys)[number]
 
@@ -65,6 +67,15 @@ const solids: Record<Exclude<ArchitecturalKey, 'glass' | 'water'>, SolidProfile>
     metalness: 0,
     repeatPerMetre: 1,
     relief: 0.22,
+  },
+  slate: {
+    matter: 'stone',
+    fallback: 0x50565c,
+    tint: 0x515860,
+    roughness: 0.74,
+    metalness: 0,
+    repeatPerMetre: 1,
+    relief: 0.19,
   },
   stone: {
     matter: 'stone',
@@ -299,10 +310,15 @@ export function architecturalFinish(
   if (profile && options.vertical) rotateTextureCoordinates(material)
   let release = () => {}
   const optics: Array<ReturnType<typeof acquireOpticalTexture>> = []
+  const patternFor = key === 'brick' ? brickPattern : key === 'slate' ? slatePattern : undefined
   const preview =
-    key === 'brick' && options.detail !== false
-      ? previewBrick(options.tint ?? solids.brick.tint)
-      : undefined
+    options.detail === false
+      ? undefined
+      : key === 'brick'
+        ? previewBrick(options.tint ?? solids.brick.tint)
+        : key === 'slate'
+          ? slatePattern(undefined, options.tint ?? solids.slate.tint)
+          : undefined
   if (preview) {
     material.map = preview
     material.color.setHex(0xffffff)
@@ -314,11 +330,11 @@ export function architecturalFinish(
         material,
         profile.matter,
         {
-          color: key === 'brick' ? 0xffffff : (options.tint ?? profile.tint),
-          ...(key === 'brick'
+          color: patternFor ? 0xffffff : (options.tint ?? profile.tint),
+          ...(patternFor
             ? {
                 overlay: (target: THREE.MeshStandardMaterial, source: THREE.DataTexture) => {
-                  const pattern = brickPattern(source, options.tint ?? profile.tint)
+                  const pattern = patternFor(source, options.tint ?? profile.tint)
                   target.map = pattern
                   return () => {
                     if (target.map === pattern) target.map = null

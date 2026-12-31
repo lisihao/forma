@@ -81,7 +81,7 @@ function open() {
   controls.minDistance = radius * 0.45
   controls.maxDistance = radius * 9
   controls.addEventListener('change', view.request)
-  function frame(angle = 0.31, elevation = 0.29) {
+  function frame(angle = 0.58, elevation = 0.29) {
     // Fit the real silhouette, including cantilevers, at any aspect ratio.
     const ray = new THREE.Vector3().setFromSphericalCoords(
       1,
@@ -114,7 +114,7 @@ function open() {
   const listener = new ResizeObserver(resize)
   listener.observe(canvas)
   const presets: Record<string, number[]> = {
-    home: [0.49, 0.27],
+    home: [0.58, 0.29],
     front: [0, 0.035],
     side: [Math.PI / 2, 0.07],
     back: [Math.PI, 0.1],
