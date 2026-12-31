@@ -1,5 +1,7 @@
 import {
   cadence,
+  continueWheelSampling,
+  wheelWindow,
   scenes,
   targets,
   viewport,
@@ -189,19 +191,35 @@ export async function measure(
     clock.stamps.length = 0
     let start = performance.now(),
       events = 0,
-      input = 'scripted-wheel'
+      input = 'scripted-wheel',
+      initialWindow: NonNullable<Measurement['interaction']>['initialWindow']
     if (mode === 'wheel') {
       show('wheel', '自动缩放中，请勿触碰')
       // The parent uses timers. Only the production window requests frames.
+      let continueSampling = true
+      let sampledStamps = -1,
+        rendered = 0
       do {
         const deltaY = events % 16 < 8 ? -8 : 8
         canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }))
         events++
         await delay(16)
-      } while (
-        performance.now() - start < 1600 ||
-        (clock.stamps.length < 8 && performance.now() - start < 12_000)
-      )
+        const elapsed = performance.now() - start
+        if (
+          !initialWindow &&
+          elapsed >= 12_000 &&
+          (clock.stamps.length < 8 || stage().metrics.frames - frames < 6)
+        ) {
+          initialWindow = wheelWindow(elapsed, events, stage().metrics.frames - frames, clock.stamps)
+        }
+        // Reading __habitat constructs an archive. Only inspect frame counts
+        // once enough rAF timestamps exist to possibly finish the sample.
+        if (elapsed >= 1600 && clock.stamps.length >= 8 && sampledStamps !== clock.stamps.length) {
+          sampledStamps = clock.stamps.length
+          rendered = stage().metrics.frames - frames
+        }
+        continueSampling = continueWheelSampling(elapsed, clock.stamps.length, rendered)
+      } while (continueSampling)
     } else {
       const gesture = trackDrag(canvas, clock.stamps)
       show('drag', '在画面空白处连续拖动约 2 秒后松手')
@@ -225,6 +243,7 @@ export async function measure(
       durationMs: Math.round(performance.now() - start),
       ...cadence(clock.stamps),
       renderedFrames: stage().metrics.frames - frames,
+      ...(initialWindow ? { initialWindow } : {}),
     }
     show('settling', '等待动画结束…')
     const stable = await settle()

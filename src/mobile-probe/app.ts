@@ -111,6 +111,16 @@ function render(current?: Scene) {
         line(
           '采集 ' + interaction.samples + ' 个帧间隔，实际渲染 ' + interaction.renderedFrames + ' 帧',
         )
+      if (interaction?.initialWindow)
+        line(
+          '原始 ' +
+            interaction.initialWindow.durationMs +
+            ' ms：' +
+            interaction.initialWindow.samples +
+            ' 个间隔、' +
+            interaction.initialWindow.renderedFrames +
+            ' 帧；已继续采样',
+        )
       if (idle)
         line(
           '静止 ' +

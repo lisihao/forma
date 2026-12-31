@@ -37,6 +37,21 @@ export function cadence(timestamps: number[]) {
   }
 }
 
+// Retain the original 12 s observation and collect more real frames only if
+// needed. A slow renderer remains slow in both the first and extended result.
+export function continueWheelSampling(elapsedMs: number, stamps: number, renderedFrames: number) {
+  return elapsedMs < 1600 || (elapsedMs < 30_000 && (stamps < 8 || renderedFrames < 6))
+}
+
+export function wheelWindow(
+  elapsedMs: number,
+  events: number,
+  renderedFrames: number,
+  stamps: number[],
+) {
+  return { durationMs: Math.round(elapsedMs), events, renderedFrames, ...cadence(stamps) }
+}
+
 export function device() {
   const nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile?: boolean } }
   return {
@@ -121,6 +136,7 @@ export type Measurement = {
     events: number
     durationMs: number
     renderedFrames: number
+    initialWindow?: ReturnType<typeof wheelWindow>
   }
   idle?: {
     durationMs: number
@@ -262,6 +278,18 @@ export function markdown(report: Report) {
           ' 个间隔，渲染 ' +
           i.renderedFrames +
           ' 帧',
+      )
+    if (i?.initialWindow)
+      lines.push(
+        '- 原始窗口 ' +
+          i.initialWindow.durationMs +
+          ' ms，' +
+          i.initialWindow.samples +
+          ' 个间隔，渲染 ' +
+          i.initialWindow.renderedFrames +
+          ' 帧，FPS P50 ' +
+          (i.initialWindow.fps?.p50 ?? '未测') +
+          '；其后继续采样',
       )
     if (idle)
       lines.push(

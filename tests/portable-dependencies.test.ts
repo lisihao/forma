@@ -150,3 +150,12 @@ test('a room declaring no baked lightmap does not carry a decoder or unused ligh
   assert.ok(!paths.includes('/habitat/basis.wasm.gzip'))
   assert.ok(!paths.some((path) => path.endsWith('.ktx2')))
 })
+
+test('baked rooms keep their Basis decoder and paired lightmaps, including a forged widget', () => {
+  for (const skin of ['jiangnan-study', 'modern-studio']) {
+    const paths = scopedHabitatResources({ skin, actor: 'anime-code', widgets: ['forge'] })
+    assert.equal(paths.filter((p) => p === '/habitat/basis.wasm.gzip').length, 1)
+    for (const lightmap of ['jiangnan-study', 'modern-studio'])
+      assert.ok(paths.includes('/habitat/' + lightmap + '.ktx2'))
+  }
+})

@@ -237,6 +237,15 @@ async function check(browser, site, mobile) {
       assert.ok(!m.webgl.contextLost && m.webgl.lostEvents === 0)
       const { interaction, idle, targets } = m
       assert.equal(interaction.input, mobile ? 'touch' : 'scripted-wheel')
+      if (interaction.initialWindow)
+        console.log(
+          source,
+          m.scene,
+          'extended wheel sampling; first window',
+          JSON.stringify(interaction.initialWindow),
+          'total',
+          JSON.stringify(interaction),
+        )
       assert.ok(
         interaction.samples >= 5 && interaction.renderedFrames >= 6,
         JSON.stringify(interaction),

@@ -597,8 +597,10 @@ try {
   const executableAssets = Object.keys(files).filter((k) =>
     /\.(?:wasm(?:\.gzip)?|zip|tar(?:\.gz)?|exe|dylib|so|dll)$/i.test(k),
   )
+  // forged-desk uses night-atelier, which has no baked lightmap. Both the
+  // textures and the Basis decoder must be absent from this offline fixture.
+  assert.deepEqual(Object.keys(files).filter((key) => key.endsWith('.ktx2')), [])
   assert.deepEqual(executableAssets.sort(), [
-    '/habitat/basis.wasm.gzip',
     '/plugins/material-matsynth/matsynth.wasm',
     '/plugins/material-matsynth/source.zip',
   ])

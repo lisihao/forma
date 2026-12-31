@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   cadence,
+  continueWheelSampling,
+  wheelWindow,
   issues,
   markdown,
   values,
@@ -71,6 +73,25 @@ test('probe computes nearest-rank FPS and interval percentiles separately and ne
   const variable = cadence([0, 10, 30, 60])
   assert.deepEqual(variable.intervalMs, { p50: 20, p95: 30 })
   assert.deepEqual(variable.fps, { p50: 50, p95: 100 })
+})
+
+test('slow wheel sampling preserves the minimum and stops at the hard deadline', () => {
+  assert.equal(continueWheelSampling(1599, 8, 8), true)
+  assert.equal(continueWheelSampling(1600, 8, 6), false)
+  assert.equal(continueWheelSampling(12_001, 5, 5), true)
+  assert.equal(continueWheelSampling(29_999, 7, 6), true)
+  assert.equal(continueWheelSampling(30_000, 7, 5), false)
+  const stamps = [0, 2500, 5000, 7500, 10000]
+  const original = wheelWindow(12_009, 573, 5, stamps)
+  stamps.push(12500, 15000, 17500)
+  assert.deepEqual(original, {
+    durationMs: 12_009,
+    events: 573,
+    renderedFrames: 5,
+    samples: 4,
+    fps: { p50: 0.4, p95: 0.4 },
+    intervalMs: { p50: 2500, p95: 2500 },
+  })
 })
 
 const row: Measurement = {
