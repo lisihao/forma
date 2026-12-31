@@ -12,6 +12,7 @@ import {
   scopedHabitatResources,
   type HabitatResourceSelection,
 } from './world-resources'
+import { compactAssemblyConfigs } from './assembly-archive'
 import { openHabitat, saveHabitat } from './habitat-session'
 import { readHabitat } from './habitat'
 import { assertAuthorExportAllowed, customerSnapshot, viewerRuntime } from './customer-delivery'
@@ -108,7 +109,7 @@ export function estimateScopedHabitatBytes(
     throw Error('播放器缺少资源大小信息')
   const index: unknown = JSON.parse(atob(encoded))
   if (!index || typeof index !== 'object' || Array.isArray(index)) throw Error('播放器资源索引无效')
-  const { paths, pins } = prepareHabitatPackage(snapshot, runtime)
+  const { paths, pins, archive } = prepareHabitatPackage(snapshot, runtime)
   let count = 0,
     baseCount = 0,
     total = 2,
@@ -125,7 +126,7 @@ export function estimateScopedHabitatBytes(
   if (replacement && !paths.includes(replacement.path)) throw Error('本地资源不属于当前作品')
   return (
     bytes(runtime) +
-    bytes(json(snapshot)) +
+    bytes(json(archive)) +
     total -
     8 +
     String(base).length -
@@ -163,8 +164,11 @@ function prepareHabitatPackage(value: unknown, runtimeHtml: string) {
   if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
   const { spec } = readHabitat(session.current)
   const pins = simreadyResources(spec)
+  const archive = saveHabitat(session, skin, { worldIR })
+  if (runtimeHtml.includes('<meta name="forma-assembly-ref" content="1">'))
+    compactAssemblyConfigs(archive.app, archive.worldIR)
   return {
-    archive: saveHabitat(session, skin, { worldIR }),
+    archive,
     paths: [
       ...habitatPlayerPaths(runtimeHtml, spec.character.actor, {
         skin,

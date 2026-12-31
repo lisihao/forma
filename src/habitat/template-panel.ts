@@ -1,0 +1,539 @@
+import './template-panel.css'
+import { assets, httpStore } from '../assets-hub/store'
+import { assetIdentity } from '../assets-hub/uri'
+import { offlinePlayer } from '../assets-hub/simready'
+import {
+  describeTemplate,
+  type InstalledTemplate,
+  type TemplateDescriptor,
+  type TemplateFilter,
+  type TemplateStore,
+} from '../assets-hub/template-store'
+import { assemblySchema } from '../composer/assembly'
+import { habitatProject, readHabitat } from '../composer/habitat'
+import type { Approval } from '../composer/studio'
+import { button, byId, close, download, el, message, sheet } from '../studio/controls'
+import { authorVariation, originalPackage } from '../world-ir/template-author'
+import { facadeTemplate } from '../world-ir/design-inference'
+import { packTemplate, templateByteLimit, verifyTemplatePackage } from '../world-ir/design-template'
+import { placeTemplate, revisePlacement } from '../world-ir/template-placement'
+import type { Host } from './design-dialog'
+
+const credits = { builtin_rule: '内置规则', ai_generated: 'AI 生成', author_supplied: '作者编写' }
+function input(id: string, initial = '', limit = 40) {
+  const field = el('input')
+  field.id = 'template-' + id
+  field.value = initial
+  field.maxLength = limit
+  return field
+}
+function select(id: string, entries: Record<string, string>) {
+  const field = el('select')
+  field.id = 'template-' + id
+  for (const [k, label] of Object.entries(entries)) field.add(new Option(label, k))
+  return field
+}
+function row(label: string, control: HTMLElement) {
+  const wrap = el('label', label)
+  wrap.append(control)
+  return wrap
+}
+function action(id: string, title: string, fn: () => unknown, primary = false) {
+  const item = button(title, fn)
+  item.id = 'template-' + id
+  if (primary) item.className = 'design-main'
+  return item
+}
+function caption(entry: TemplateDescriptor) {
+  return credits[entry.source] + ' / ' + entry.category + ' / ' + entry.style
+}
+// A rule example uses the same author as a photo review. Only the declarative
+// result is visible to the loader, and its SHA-256 can be inspected or shared.
+async function builtIn() {
+  const template = facadeTemplate(
+    {
+      description: '带门廊和露台的两层住宅',
+      roof: 'hip',
+      storeys: 2,
+      windows: 8,
+      doors: 2,
+      widthRatio: 2,
+      wallColour: 'white',
+      wallMaterial: 'plaster',
+      roofTone: 'red',
+      porch: 'present',
+      terrace: 'present',
+      uncertainty: '概念示例，实际尺度未知',
+    },
+    { width: 12, depth: 8.65 },
+  )
+  return packTemplate({
+    ...template,
+    title: '双层露台住宅',
+    uri: 'asset://forma/terrace-house@1',
+    style: '度假',
+    tags: ['四坡顶', '露台', '门廊'],
+  })
+}
+
+async function photo(file?: File) {
+  if (!file) return
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024)
+    throw Error('请选用不超过 8 MiB 的 PNG、JPEG 或 WebP')
+  return new Promise<string>((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1])
+    r.onerror = () => reject(Error('本机图片读取失败'))
+    r.readAsDataURL(file)
+  })
+}
+
+type Draft = Awaited<ReturnType<typeof placeTemplate>>
+type Phase =
+  | { kind: 'browse' }
+  | { kind: 'loading'; job: AbortController }
+  | { kind: 'preview'; approval: Approval; draft: Draft }
+  | { kind: 'closed' }
+export function openTemplates(host: Host, allowModel: boolean) {
+  const session = host.current(),
+    revision = session.revision
+  const source = host.source()
+  if (!source) throw Error('需要包含 World IR 的作者版蓝图')
+  if (session.status !== 'idle' || session.readOnly) return
+  const spec = readHabitat(session.current).spec
+  const targets = spec.widgets?.filter((w) => w.type === 'assembly' && !w.asset && !w.shared) ?? []
+  if (!targets.length) throw Error('当前世界没有独立装配物件')
+  const local = assets.stores.find((s) => s.id === 'local')!.templates!
+  const offline = offlinePlayer()
+  const dialog = byId<HTMLDialogElement>('sheet')
+  const root = el('div', undefined, 'design-flow template-workbench')
+  const line = el('output')
+  line.id = 'template-status'
+  line.setAttribute('role', 'status')
+  const zone = el('fieldset'),
+    body = el('div', undefined, 'template-body')
+  const target = select('target', Object.fromEntries(targets.map((w) => [w.id, w.title ?? w.id])))
+  const current = () => targets.find((w) => w.id === target.value)!
+  let phase: Phase = { kind: 'browse' }
+  const anchored = () =>
+    dialog.open && root.isConnected && session === host.current() && session.revision === revision
+  function abandoned() {
+    const prior = phase
+    phase = { kind: 'closed' }
+    if (prior.kind === 'loading') prior.job.abort()
+    if (prior.kind === 'preview' && session.approval === prior.approval) {
+      session.cancel()
+      if (session === host.current()) {
+        host.refresh()
+        host.frame('desk')
+      }
+    }
+  }
+  dialog.addEventListener('close', abandoned, { once: true })
+  function live(job: AbortController) {
+    job.signal.throwIfAborted()
+    if (phase.kind !== 'loading' || phase.job !== job || !anchored() || session.status !== 'idle')
+      throw Error('工作台已变化，请重新打开')
+  }
+  async function run(status: string, fn: (job: AbortController) => Promise<void>) {
+    if (phase.kind !== 'browse' || !anchored() || session.status !== 'idle') return
+    const job = new AbortController()
+    phase = { kind: 'loading', job }
+    line.textContent = status
+    zone.disabled = true
+    try {
+      await fn(job)
+    } catch (e) {
+      if (anchored() && !job.signal.aborted) line.textContent = message(e)
+    } finally {
+      if (phase.kind === 'loading' && phase.job === job) phase = { kind: 'browse' }
+      zone.disabled = false
+    }
+  }
+  const done = action('close', '关闭', () => {
+    abandoned()
+    close()
+  })
+  const nav = el('div', undefined, 'template-tabs')
+  const pick = action('library', '浏览模板', () => show('library'))
+  const create = action('create', 'AI 设计', () => show('create'))
+  const save = action('save', '另存模板', () => show('save'))
+  nav.append(pick)
+  if (allowModel && !offline) nav.append(create)
+  nav.append(save)
+  zone.append(nav)
+  if (targets.length > 1) zone.append(row('替换物件', target))
+  zone.append(body)
+  root.append(zone, line, done)
+  sheet('设计模板', root)
+  const endpoint = input('endpoint', '', 512)
+  endpoint.type = 'url'
+  endpoint.placeholder = 'https://…'
+  const store = select('store', {
+    builtin: '内置规则',
+    local: '本机库',
+    ...(offline ? {} : { forma: 'Forma 公共库', remote: '连接商城' }),
+  })
+  const keyword = input('query', '', 120)
+  keyword.type = 'search'
+  keyword.placeholder = '名称、标签或作者'
+  const category = input('category'),
+    style = input('style')
+  const origin = select('origin', { '': '全部来源', ...credits })
+  const results = el('div', undefined, 'template-results')
+  function show(mode: 'library' | 'create' | 'save') {
+    if (phase.kind !== 'browse') return
+    body.replaceChildren()
+    line.textContent = ''
+    for (const tab of [pick, create, save])
+      tab.setAttribute('aria-pressed', String(tab.id === 'template-' + mode))
+    target.onchange = () => show(mode)
+    if (mode === 'create') return authorAI()
+    if (mode === 'save') return authorOwn()
+    const form = el('form', undefined, 'template-body')
+    const filters = el('details')
+    const fields = el('div', undefined, 'template-pair')
+    fields.append(row('类别', category), row('风格', style))
+    filters.append(el('summary', '筛选类别、风格和来源'), fields, row('创作来源', origin))
+    const search = el('button', '查询')
+    search.type = 'submit'
+    search.id = 'template-search'
+    const bar = el('div', undefined, 'template-search')
+    bar.append(keyword, search)
+    keyword.setAttribute('aria-label', '搜索设计模板')
+    const connect = row('商城地址', endpoint)
+    const localFile = input('file')
+    localFile.type = 'file'
+    localFile.accept = '.json,application/json'
+    localFile.onchange = () =>
+      run('正在校验模板包…', async (job) => {
+        const file = localFile.files?.[0]
+        localFile.value = ''
+        if (!file || file.size > templateByteLimit) throw Error('请选用不超过 1 MB 的模板包')
+        const { pkg } = await verifyTemplatePackage(JSON.parse(await file.text()))
+        await review(job, { pkg, via: 'file_imported' }, true)
+      })
+    form.append(row('模板库', store), connect, bar, filters)
+    body.append(form, results, row('导入模板包并存到本机', localFile))
+    const choose = () => {
+      connect.hidden = store.value !== 'remote'
+      results.replaceChildren()
+      line.textContent = ''
+      if (store.value === 'remote' || store.value === 'forma') {
+        line.textContent = '点击查询时只提交搜索条件。下载后保存在本机。'
+        return
+      }
+      void browse()
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      void browse()
+    }
+    store.onchange = choose
+    endpoint.oninput = () => results.replaceChildren()
+    choose()
+  }
+  function browse() {
+    return run('正在读取目录…', async (job) => {
+      results.replaceChildren()
+      const filter: TemplateFilter = {
+        q: keyword.value.trim(),
+        category: category.value.trim(),
+        style: style.value.trim(),
+        ...(origin.value ? { source: origin.value as TemplateFilter['source'] } : {}),
+      }
+      let provider: TemplateStore
+      const route = store.value
+      if (route === 'builtin') {
+        const { templateStore } = await import('../assets-hub/template-store')
+        const pkg = await builtIn()
+        provider = templateStore(
+          async () => [describeTemplate(pkg)],
+          async () => pkg,
+        )
+      } else if (route === 'remote') {
+        if (!endpoint.value.trim()) throw Error('请先填写商城地址')
+        provider = httpStore('selected', '所选商城', endpoint.value.trim()).templates!
+      } else provider = assets.stores.find((s) => s.id === route)!.templates!
+      const rows = await provider.search(filter, job.signal)
+      live(job)
+      line.textContent = rows.length
+        ? ''
+        : route === 'local'
+          ? '本机库没有匹配的模板。可导入文件，或从当前物件另存。'
+          : '没有匹配的模板，请调整筛选条件。'
+      for (const entry of rows) {
+        const item = el('article')
+        const label = el('div')
+        const get = button(route === 'remote' || route === 'forma' ? '下载并试用' : '试用', () =>
+          run('正在核验声明与几何…', async (transfer) => {
+            const selected = await provider.fetch(entry, transfer.signal)
+            if (route === 'builtin') selected.via = 'builtin_rule'
+            await review(transfer, selected, route === 'remote' || route === 'forma')
+          }),
+        )
+        get.dataset.template = entry.uri
+        label.append(
+          el('strong', entry.title),
+          el('p', caption(entry)),
+          el('p', entry.attribution + ' / v' + assetIdentity(entry.uri).version),
+        )
+        item.append(label, get)
+        if (route === 'local') {
+          const remove = button('卸载', () => {
+            if (phase.kind !== 'browse' || !anchored()) return
+            try {
+              local.remove!(entry)
+              item.remove()
+              line.textContent = '已从本机库卸载。世界中的实例保留。'
+            } catch (e) {
+              line.textContent = message(e)
+            }
+          })
+          remove.dataset.remove = entry.uri
+          item.append(remove)
+        }
+        results.append(item)
+      }
+    })
+  }
+  async function review(
+    job: AbortController,
+    item: InstalledTemplate,
+    cache: boolean,
+    created = false,
+  ) {
+    live(job)
+    const draft = await placeTemplate(source!, spec, target.value, item)
+    live(job)
+    if (cache) await local.register!(item, job.signal)
+    live(job)
+    const approval = session.preview(session.begin(), habitatProject(draft.spec))
+    phase = { kind: 'preview', approval, draft }
+    const title = item.pkg.template.title
+    const entry = describeTemplate(item.pkg)
+    byId('dialogTitle').textContent = title
+    root.classList.add('design-review', 'design-study')
+    zone.replaceChildren()
+    const context = el('div', undefined, 'template-context')
+    context.append(el('p', caption(entry)), el('p', entry.attribution + ' / ' + entry.license))
+    const imported = item.via === 'store_imported' || item.via === 'file_imported'
+    if (entry.generation) {
+      const g = entry.generation
+      context.append(
+        el(
+          'p',
+          (created ? '本机生成' : imported ? '原作者声明的生成记录' : '原始生成记录') +
+            '　' +
+            g.model +
+            '　' +
+            g.calls +
+            ' 次调用，输入 ' +
+            g.usage.input +
+            '，输出 ' +
+            g.usage.output +
+            ' tokens，' +
+            (g.elapsedMs / 1000).toFixed(2) +
+            ' 秒',
+        ),
+      )
+    }
+    if (entry.basedOn)
+      context.append(
+        el('p', '改自 ' + entry.basedOn.attribution + ' 的' + credits[entry.basedOn.source] + '模板'),
+      )
+    if (!created)
+      context.append(el('p', (imported ? '导入复用' : '本地复用') + '，本次 0 模型调用、0 token'))
+    const totals = (v: typeof draft) => v.geometry.steps + ' 个步骤，' + v.geometry.pieces + ' 个构件'
+    const summary = el('p', totals(draft))
+    context.append(summary)
+    const actions = el('div', undefined, 'template-pair')
+    const back = action('discard', '取消预览', () => {
+      abandoned()
+      close()
+    })
+    const accept = action(
+      'accept',
+      '采纳到工作台',
+      () => {
+        if (phase.kind !== 'preview' || session.approval !== phase.approval || !anchored())
+          throw Error('草案已失效')
+        host.adopt(session, phase.approval, phase.draft, source!)
+        phase = { kind: 'closed' }
+        close()
+        host.frame('desk')
+      },
+      true,
+    )
+    actions.append(back, accept)
+    const fields = el('div', undefined, 'template-pair')
+    for (const param of item.pkg.template.assembly.design.parameters) {
+      const value = input('value-' + param.key, String(param.initial))
+      value.type = 'number'
+      value.required = true
+      value.min = String(param.min)
+      value.max = String(param.max)
+      value.step = String(param.step)
+      let pending = false
+      value.oninput = () => {
+        pending = true
+        accept.disabled = true
+        line.textContent = '按回车或离开输入框更新模型。'
+      }
+      value.onblur = () => {
+        if (!pending) return
+        pending = false
+        if (phase.kind !== 'preview' || !anchored() || session.approval !== phase.approval) return
+        try {
+          if (!value.checkValidity()) throw Error('请按范围和步长设置参数')
+          const next = revisePlacement(phase.draft, target.value, { [param.key]: value.valueAsNumber })
+          const revised = session.amend(phase.approval, habitatProject(next.spec))
+          phase = { kind: 'preview', approval: revised, draft: next }
+          summary.textContent = totals(next)
+          value.removeAttribute('aria-invalid')
+          accept.disabled = !!fields.querySelector('[aria-invalid=true]')
+          host.refresh()
+          host.frame('desk')
+          line.textContent = '已在桌上更新。采纳后可一步撤销。'
+        } catch (e) {
+          value.setAttribute('aria-invalid', 'true')
+          accept.disabled = true
+          line.textContent = message(e)
+        }
+      }
+      value.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          value.blur()
+        }
+      }
+      const label = row(param.label + (param.unit ? ' (' + param.unit + ')' : ''), value)
+      label.append(el('small', param.min + ' – ' + param.max + '，步长 ' + param.step))
+      fields.append(label)
+    }
+    const exportBase = action('download', '下载原模板', () =>
+      download(title + '.forma-template', item.pkg),
+    )
+    line.textContent = cache
+      ? '模板已存入本机。采纳前可试改参数。'
+      : '试改不影响原作，采纳后可另存你的版本。'
+    zone.append(actions, context, fields, exportBase)
+    done.hidden = true
+    dialog.scrollTop = 0
+    host.refresh()
+    host.frame('desk')
+  }
+  function authorAI() {
+    const brief = el('textarea')
+    brief.id = 'template-brief'
+    brief.required = true
+    brief.maxLength = 600
+    brief.rows = 4
+    brief.placeholder = '描述物件、结构、材质和想调整的尺寸'
+    const style = input('ai-style', '自定义'),
+      author = input('ai-author', '本机作者', 160)
+    const file = input('ai-image')
+    file.type = 'file'
+    file.accept = 'image/jpeg,image/webp,image/png'
+    const consent = input('consent')
+    consent.type = 'checkbox'
+    const grant = el('label', undefined, 'design-grant')
+    grant.append(
+      consent,
+      el('span', '允许 Apple 本机模型读取本次要求和所选图片。通过验证后存入本机库。'),
+    )
+    const submit = action(
+      'generate',
+      '生成并试用',
+      () =>
+        run('正在本机设计部件和参数…', async (job) => {
+          if (!consent.checked || !brief.value.trim()) throw Error('请填写要求并确认本机处理')
+          const image = await photo(file.files?.[0])
+          live(job)
+          const r = await fetch('/api/design', {
+            method: 'POST',
+            signal: job.signal,
+            headers: { 'Content-Type': 'application/json', 'X-Forma-Selection': crypto.randomUUID() },
+            body: JSON.stringify({
+              op: 'template',
+              input: { approved: true, brief: brief.value, image },
+              style: style.value,
+              attribution: author.value,
+            }),
+          })
+          const raw = await r.json()
+          if (!r.ok) throw Error(raw.error ?? '本机生成未完成')
+          const { pkg } = await verifyTemplatePackage(raw)
+          if (pkg.template.source !== 'ai_generated') throw Error('缺少真实模型回执')
+          await review(job, { pkg, via: 'ai_generated' }, true, true)
+        }),
+      true,
+    )
+    submit.disabled = true
+    consent.onchange = () => {
+      submit.disabled = !consent.checked
+    }
+    body.append(
+      row('设计要求', brief),
+      row('参考图片（可选）', file),
+      row('风格标签', style),
+      row('署名', author),
+      grant,
+      submit,
+    )
+  }
+  function authorOwn() {
+    const selected = current()
+    const { template } = assemblySchema.parse(selected.config)
+    const name = input('name', selected.title ?? '我的设计', 48),
+      attribution = input('author', '本机作者', 160)
+    const category = input('family', template?.category ?? '物件'),
+      style = input('look', template?.style ?? '自定义')
+    const license = input('license', template?.license ?? '未指定授权', 100)
+    const save = action(
+      'publish',
+      '保存并下载新版本',
+      () =>
+        run('正在核验改作…', async (job) => {
+          const variation = authorVariation(selected.config, {
+            title: name.value,
+            category: category.value,
+            style: style.value,
+            tags: template?.tags ?? [],
+            attribution: attribution.value,
+            license: license.value,
+          })
+          const pkg = await packTemplate(variation)
+          live(job)
+          await local.register!({ pkg, via: 'author_supplied' }, job.signal)
+          live(job)
+          download(variation.title + '.forma-template', pkg)
+          line.textContent = '已保存为独立模板，当前世界不变。'
+        }),
+      true,
+    )
+    const pair = el('div', undefined, 'template-pair')
+    pair.append(row('类别', category), row('风格', style))
+    body.append(
+      row('模板名称', name),
+      pair,
+      row('署名', attribution),
+      row('授权说明', license),
+      el('p', '以当前参数另存，不包含工作台上的其他物件、图片或邮件。'),
+      save,
+    )
+    if (template?.sha256)
+      body.append(
+        action('original', '下载原模板', () =>
+          run('正在核验原模板…', async (job) => {
+            const original = await originalPackage(selected.config)
+            live(job)
+            if (!original) throw Error('没有原模板记录')
+            download(original.template.title + '.forma-template', original)
+            line.textContent = '原模板已下载，未包含当前改动。'
+          }),
+        ),
+      )
+  }
+  show('library')
+}

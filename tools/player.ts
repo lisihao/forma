@@ -12,17 +12,38 @@ import {
 /** The code is a build-time literal, independent of the user's resource or
  * workspace JSON. Remove the transient module before the app saves its own
  * template. The same inline CSP is sufficient on a second file:// export. */
-function compressedModule(js: string) {
+function compressedModule(js: string, css: string) {
   const payload = gzipSync(js, { level: 9 }).toString('base64')
+  const styles = gzipSync(css, { level: 9 }).toString('base64')
   return `try {
-    const bytes = Uint8Array.from(atob('${payload}'), ch => ch.charCodeAt(0))
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+    const unpack = async (payload) => {
+      const bytes = Uint8Array.from(atob(payload), ch => ch.charCodeAt(0))
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+      return new Response(stream).text()
+    }
+    const [css, code] = await Promise.all([unpack('${styles}'), unpack('${payload}')])
+    const gate = document.getElementById('forma-style-gate')
+    if ('adoptedStyleSheets' in document && typeof CSSStyleSheet !== 'undefined' && typeof CSSStyleSheet.prototype.replaceSync === 'function') {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(css)
+      const visible = new CSSStyleSheet()
+      visible.replaceSync('html{visibility:visible}')
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet, visible]
+    } else {
+      // Keep the original rule text intact. Serializing individual CSSOM
+      // rules can discard shorthand declarations containing var(). The
+      // unconditional media group is not serialized when the DOM is cloned.
+      gate.sheet.insertRule('@media all{' + css + '}', gate.sheet.cssRules.length)
+      gate.sheet.insertRule('html{visibility:visible}', gate.sheet.cssRules.length)
+    }
     const script = document.createElement('script')
     script.id = 'forma-running-module'
     script.type = 'module'
-    script.textContent = 'document.getElementById("forma-running-module").remove();' + await new Response(stream).text()
+    script.textContent = 'document.getElementById("forma-running-module").remove();' + code
     document.body.append(script)
   } catch (error) {
+    const gate = document.getElementById('forma-style-gate')
+    if (gate) gate.textContent = ''
     document.getElementById('loading').textContent = '无法解压离线播放器。' + error.message
   }`
 }
@@ -63,6 +84,10 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
   // script state and eats the real closing tag. Preserve the JS string value.
   const inline = js.replaceAll('<!--', '\\x3c!--').replace(/<\/script/gi, '<\\/script')
   const css = result.outputFiles.find((f) => f.path.endsWith('.css'))!.text
+  // The CSSOM fallback places the complete stylesheet inside @media all.
+  // These rules cannot be nested and must never be silently discarded.
+  if (surface === 'habitat' && /(^|[;}])\s*@(charset|import|namespace)\b/i.test(css))
+    throw Error('离线样式包含无法安全嵌套的规则')
   const logo = 'data:image/svg+xml;base64,' + readFileSync('public/forma.svg').toString('base64')
   const wasm = surface === 'habitat' ? " 'wasm-unsafe-eval'" : ''
   const policy =
@@ -101,6 +126,7 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
   const sizeTag = habitatPaths.length
     ? resourceEncodingTag +
       '<meta name="forma-resource-scope" content="1">' +
+      '<meta name="forma-assembly-ref" content="1">' +
       '<meta name="forma-resource-sizes" content="' +
       Buffer.from(JSON.stringify(resourceSizes)).toString('base64') +
       '">' +
@@ -132,7 +158,11 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
         (omitted ? '<meta name="forma-omitted-actor" content="' + omitted + '">' : '') +
         sizeTag,
     )
-    .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
+    .replace(/<link rel="stylesheet"[^>]*>/, () =>
+      surface === 'habitat'
+        ? '<style id="forma-style-gate">html{visibility:hidden}</style>'
+        : '<style>' + css + '</style>',
+    )
     .replaceAll('./forma.svg', logo)
     .replace('href="./" class="logo"', 'class="logo"')
     .replace(
@@ -146,7 +176,7 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
         '<script type="application/json" id="portable">null</script>\n<script type="application/json" id="forma-world-resources">null</script>\n<script type="application/json" id="credits">' +
         notice +
         '</script>\n<script type="module">' +
-        (surface === 'habitat' ? compressedModule(js) : inline) +
+        (surface === 'habitat' ? compressedModule(js, css) : inline) +
         '</script>',
     )
   if (

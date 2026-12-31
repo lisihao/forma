@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
+import { restoreAssemblyConfigs } from '../../src/composer/assembly-archive.ts'
 import { assemblySchema, compileAssembly } from '../../src/composer/assembly.ts'
 import { sourcePath, wasmPath } from '../../plugins/material-matsynth/kernel.ts'
 
@@ -13,6 +14,7 @@ if (!input || !output || resolve(input) === resolve(output))
 const html = await readFile(input, 'utf8')
 const data = JSON.parse(html.match(/<script\b[^>]*\bid="portable">([^<]+)<\/script>/)?.[1] ?? 'null')
 if (data?.format !== 'forma.habitat/1') throw Error('请使用当前 Forma 导出的离线文件')
+restoreAssemblyConfigs(data.app, data.worldIR)
 const objects = data.app?.project?.plan?.habitat?.widgets?.filter(
   (w) => w.type === 'assembly' && (!selected || w.id === selected),
 )

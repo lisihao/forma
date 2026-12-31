@@ -1,0 +1,122 @@
+/* Hallmark · shape: app component · genre: builder · theme: Forma · signature: a live workpiece beside its editable parameters · v2.0.0 */
+/* Critique: keep one decision and the scene visible, disclose origin next to the work. */
+#sheet:has(.template-workbench) {
+  width: min(445px, 94%);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.template-workbench {
+  min-width: 0;
+}
+.template-workbench :is(p, small) {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.52;
+  font-size: 14px;
+}
+.template-workbench .template-body,
+.template-workbench .template-results,
+.template-workbench .template-context {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.template-workbench .template-context {
+  gap: 4px;
+}
+.template-workbench .template-pair,
+.template-workbench .template-search,
+.template-workbench .template-tabs {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.template-workbench .template-search {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.template-workbench .template-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.template-workbench .template-tabs button {
+  flex: 1;
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  white-space: nowrap;
+  padding-inline: 5px;
+  color: var(--muted);
+}
+.template-workbench .template-tabs [aria-pressed='true'] {
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink);
+}
+.template-workbench .template-results article {
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block-start: 12px;
+}
+.template-workbench .template-results article > div {
+  flex: 1;
+  min-width: 0;
+}
+.template-workbench .template-results button {
+  padding-inline: 12px;
+}
+.template-workbench .template-results strong {
+  display: block;
+  overflow-wrap: break-word;
+  margin-block-end: 4px;
+  color: var(--ink);
+}
+.template-workbench .template-pair small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.template-workbench input[type='number'] {
+  font-variant-numeric: tabular-nums;
+}
+.template-workbench input[type='file'] {
+  max-width: 100%;
+  font-size: 14px;
+}
+.template-workbench .design-main {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.template-workbench details {
+  border-top: 1px solid var(--rule);
+  padding-top: 4px;
+}
+.template-workbench details[open] > * + * {
+  margin-block: 6px;
+}
+.template-workbench summary {
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
+}
+.template-workbench output:empty {
+  display: none;
+}
+.template-workbench :is(button, summary, input, textarea, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  #sheet:has(.template-workbench) {
+    margin: auto auto 10px;
+    max-height: 76dvh;
+    padding: 16px;
+  }
+  #sheet:has(.template-workbench.design-review) {
+    max-height: 52dvh;
+  }
+  .template-workbench .template-pair button {
+    padding-inline: 6px;
+  }
+}

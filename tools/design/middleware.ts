@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { createGmailSource, type GmailRunner } from './gmail'
 import { analyzePhoto, availability } from './inference'
 import { analyzeBrief, reviseBrief } from './brief'
+import { generateTemplateDesign } from './template-planner'
+import { captureTemplate, packTemplate } from '../../src/world-ir/design-template'
 
 const command = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('status') }),
@@ -17,6 +19,12 @@ const command = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('forget') }),
   z.strictObject({ op: z.literal('design'), input: z.unknown() }),
   z.strictObject({ op: z.literal('brief'), input: z.unknown() }),
+  z.strictObject({
+    op: z.literal('template'),
+    input: z.unknown(),
+    style: z.string().trim().min(1).max(40),
+    attribution: z.string().trim().min(1).max(160),
+  }),
   z.strictObject({ op: z.literal('revise-brief'), input: z.unknown() }),
 ])
 type Lease = { source: ReturnType<typeof createGmailSource>; expires: number; abort: AbortController }
@@ -90,10 +98,37 @@ export function designMiddleware(options: Dependencies = {}) {
         return reply({ ok: true })
       }
       if (body.op === 'revise-brief') return reply(reviseBrief(body.input))
-      if (body.op === 'design' || body.op === 'brief') {
+      if (body.op === 'design' || body.op === 'brief' || body.op === 'template') {
         if (active >= 2) return reply({ error: '设计模型正忙，请稍后再试。' }, 429)
         active++
         try {
+          if (body.op === 'template') {
+            const { config, title, category, tags, evidence } = await generateTemplateDesign(
+              body.input,
+              signal,
+            )
+            signal.throwIfAborted()
+            const template = captureTemplate(
+              {
+                uri: 'asset://local/design-' + crypto.randomUUID() + '@1',
+                source: 'ai_generated',
+                title,
+                category,
+                tags,
+                style: body.style,
+                attribution: body.attribution,
+                license: '未指定授权',
+                generation: evidence,
+                slots: config.design.parameters.map(({ key }) => ({
+                  kind: 'number',
+                  key,
+                  parameter: key,
+                })),
+              },
+              config,
+            )
+            return reply(await packTemplate(template))
+          }
           return reply(
             await (body.op === 'brief' ? analyzeBrief : (options.analyze ?? analyzePhoto))(
               body.input,

@@ -28,7 +28,12 @@ export type Host = {
   current(): StudioSession
   source(): WorldIR | undefined
   refresh(): void
-  adopt(owner: StudioSession, approval: Approval, result: WorldResult, previous: WorldIR): void
+  adopt(
+    owner: StudioSession,
+    approval: Approval,
+    result: Pick<WorldResult, 'spec' | 'ir'>,
+    previous: WorldIR,
+  ): void
   prepare(): void
 }
 type Page =

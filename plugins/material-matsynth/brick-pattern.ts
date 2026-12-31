@@ -14,16 +14,24 @@ export function brickPattern(source: THREE.DataTexture, tint: number) {
       const rowPosition = ((y / height) * 2) % 1
       const row = Math.floor((y / height) * 2)
       const colPosition = ((x / width) * 2 + row * 0.5) % 1
-      // 10 mm recessed mortar in both directions.
-      const mortar =
-        Math.min(rowPosition, 1 - rowPosition) < 0.067 || Math.min(colPosition, 1 - colPosition) < 0.023
+      // Feather the edge of each joint while retaining its contrast after
+      // mipmap averaging at small display sizes.
+      const joint = Math.min(Math.min(rowPosition, 1 - rowPosition) / 0.067,
+        Math.min(colPosition, 1 - colPosition) / 0.023)
+      const mortar = joint < 1
       const brick = Math.floor((x / width) * 2 + row * 0.5) % 2
       const variation = 0.93 + ((brick * 17 + row * 29) % 13) / 100
       const i = (y * width + x) * 4
-      for (let c = 0; c < 3; c++)
-        out[i + c] = mortar
-          ? [194, 184, 171][c]
-          : Math.min(255, Math.round(((data[i + c] * rgb[c]) / 255) * variation * 1.35))
+      for (let c = 0; c < 3; c++) {
+        const clay = 95 + data[i + c] * 0.45
+        const body = Math.min(232, Math.round((clay * rgb[c] / 255) * variation * 1.28))
+        if (!mortar) out[i + c] = body
+        else {
+          const edge = Math.max(0, Math.min(1, (joint - 0.95) / 0.05))
+          const shade = 1 - 0.01 * joint
+          out[i + c] = Math.round(([194, 184, 171][c] * shade) * (1 - edge) + body * edge)
+        }
+      }
       out[i + 3] = 255
     }
   const result = new THREE.DataTexture(out, width, height, THREE.RGBAFormat)

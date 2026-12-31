@@ -10,6 +10,12 @@ export const assetUri = z
     '资产需使用带版本的 asset://来源/名称@版本',
   )
 
+export function assetIdentity(input: string) {
+  const [namespace, versioned] = assetUri.parse(input).slice('asset://'.length).split('/')
+  const [name, revision] = versioned.split('@')
+  return { namespace, name, version: Number(revision) }
+}
+
 const object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v)
 

@@ -61,7 +61,16 @@ function widgetIdentity(spec: HabitatSpec, id: string) {
     typeof widget.config.source === 'string'
       ? widget.config.source
       : undefined
-  return JSON.stringify([widget.type, widget.asset ?? null, source ?? null])
+  const info =
+    widget.type === 'assembly' &&
+    widget.config &&
+    typeof widget.config === 'object' &&
+    !Array.isArray(widget.config)
+      ? widget.config.template
+      : undefined
+  const template =
+    info && typeof info === 'object' && !Array.isArray(info) ? [info.uri, info.sha256] : undefined
+  return JSON.stringify([widget.type, widget.asset ?? null, source ?? null, template ?? null])
 }
 
 /** Observe actual removals, including an absent revision followed by the same

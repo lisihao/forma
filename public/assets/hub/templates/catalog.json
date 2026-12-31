@@ -1,0 +1,17 @@
+[
+  {
+    "uri": "asset://forma/walnut-monitor@1",
+    "source": "author_supplied",
+    "attribution": "Forma Contributors",
+    "license": "LicenseRef-MITNC-1.0",
+    "title": "胡桃木桌面音箱",
+    "category": "音响",
+    "style": "胡桃木",
+    "tags": [
+      "音箱",
+      "木格栅",
+      "桌面"
+    ],
+    "sha256": "4b658e083e2523463bdc465a29dc964a89c64b7c460b883c9b2863e11cd93e3a"
+  }
+]

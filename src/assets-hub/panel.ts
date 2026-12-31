@@ -142,6 +142,7 @@ export function openAssetHub(
   current: () => StudioSession,
   installed: (entry: AssetEntry) => void,
   replaceLoading = false,
+  templates?: () => void,
 ) {
   const dialog = byId<HTMLDialogElement>('sheet')
   const owner = current(),
@@ -172,7 +173,7 @@ export function openAssetHub(
         dialog.removeEventListener('close', onClose)
         // Keep the same dialog open. close() dispatches its close event later,
         // which would otherwise dispose the newly mounted hub.
-        openAssetHub(current, installed, true)
+        openAssetHub(current, installed, true, templates)
       })
       .catch((error: unknown) => {
         if (!cancelled && dialog.open && loading.isConnected) {
@@ -446,6 +447,21 @@ export function openAssetHub(
     })
     b.dataset.type = id
     filters.append(b)
+  }
+  if (templates) {
+    const enter = button('设计模板', () => {
+      checkBase()
+      dialog.addEventListener(
+        'close',
+        () => {
+          if (current() === owner && owner.revision === revision) templates()
+        },
+        { once: true },
+      )
+      close()
+    })
+    enter.id = 'asset-templates'
+    filters.append(enter)
   }
   input.oninput = category.onchange = () => browse()
   source.onchange = () => {

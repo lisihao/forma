@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { reconcileTargets, trackTargetInstances } from '../world-capabilities/targets'
 import { afterRoomPreview } from '../world-capabilities/pending-edge'
 import { assetUri, restoreModels, separateModels } from '../assets-hub/uri'
+import { restoreAssemblyConfigs } from './assembly-archive'
 import { parseWorldIR, worldIRSchema, type WorldIR } from '../world-ir/ir'
 import { planPhysics } from './mechanics'
 import type { PhysicsCommand } from '../physics/types'
@@ -422,6 +423,7 @@ export function openHabitat(input: unknown) {
         .parse(app)
       restoreModels(archived.project.plan.habitat, models)
     }
+    restoreAssemblyConfigs(app, worldIR)
     const session = StudioSession.reopen(app)
     const { spec } = readHabitat(session.current)
     if (worldIR && (worldIR.world.id ?? 'forma-world') !== spec.meta.id)

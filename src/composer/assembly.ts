@@ -1,3 +1,4 @@
+import { templateStamp } from './template-info'
 import { z } from 'zod'
 import { Euler, Vector3 } from 'three'
 import { compileExpression } from '../engine/expression'
@@ -83,6 +84,7 @@ const step = z.strictObject({
   pieces: z.array(piece).min(1).max(512),
 })
 const coreSchema = z.strictObject({
+  template: templateStamp.optional(),
   position: z
     .tuple([z.number().finite().min(-10000).max(10000), z.number().finite().min(-10000).max(10000)])
     .default([0, 0]),
@@ -100,6 +102,9 @@ const coreSchema = z.strictObject({
     steps: z.array(step).min(1).max(28),
   }),
 })
+// Transfers contain the parameter schema and pure blueprint, never a
+// placement, in-progress playback, unrelated workspace state or a second stamp.
+export const templateBlueprint = coreSchema.pick({ scale: true, angle: true, design: true })
 type Parsed = z.infer<typeof coreSchema>
 
 export type AssemblyPiece = {

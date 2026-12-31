@@ -1740,6 +1740,7 @@ function bind() {
     'world-open',
     'skin',
     'design-open',
+    'design-templates',
     'mechanics-open',
     'export',
     'pack',
@@ -1804,12 +1805,17 @@ function bind() {
   on('mechanics-open', enterWorkshop)
   on('world-open', buildWorld)
   on('assets-open', async () =>
-    (await import('../assets-hub/panel')).openAssetHub(current, (entry) => {
-      if (entry.type === 'world') world().skin = entry.extension!
-      mode = 'space'
-      refresh()
-      canvas.focus({ preventScroll: true })
-    }),
+    (await import('../assets-hub/panel')).openAssetHub(
+      current,
+      (entry) => {
+        if (entry.type === 'world') world().skin = entry.extension!
+        mode = 'space'
+        refresh()
+        canvas.focus({ preventScroll: true })
+      },
+      false,
+      !btn('design-templates').hidden ? () => btn('design-templates').click() : undefined,
+    ),
   )
   on('shape-open', () => btn('shape').click())
   for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]'))

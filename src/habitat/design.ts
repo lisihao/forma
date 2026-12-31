@@ -49,6 +49,7 @@ async function exportCurrent(view: HabitatView) {
 export function designTools(host: Host) {
   const tools = byId('design-tools'),
     open = btn('design-open'),
+    templates = btn('design-templates'),
     glb = btn('design-glb')
   open.prepend(icon(ImagePlus, 17))
   glb.prepend(icon(Download, 16))
@@ -61,6 +62,19 @@ export function designTools(host: Host) {
   views.onchange = () => host.frame(views.value)
   tools.append(views)
   let activeWorld: StudioSession | undefined
+  templates.prepend(icon(Download, 16))
+  templates.onclick = async () => {
+    const owner = host.current()
+    const revision = owner.revision
+    try {
+      host.prepare()
+      const { openTemplates } = await import('./template-panel')
+      if (owner === host.current() && owner.status === 'idle' && revision === owner.revision)
+        openTemplates(host, !!local())
+    } catch (e) {
+      report(e)
+    }
+  }
   open.onclick = () => {
     const source = host.source()
     if (source && local()) {
@@ -106,6 +120,7 @@ export function designTools(host: Host) {
           (w) => plugins.widgets.get(w.type)?.assembly || plugins.widgets.get(w.type)?.programs?.length,
         )) ||
       !host.source()
-    tools.hidden = !ready || (glb.hidden && open.hidden)
+    templates.hidden = !view.spec.widgets?.some((w) => w.type === 'assembly' && !w.shared && !w.asset)
+    tools.hidden = !ready || (glb.hidden && open.hidden && templates.hidden)
   }
 }

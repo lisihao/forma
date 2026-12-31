@@ -6,7 +6,8 @@ import { assertPlainData } from '../modeling/plain-data'
 import { extensionId } from '../plugins/registry'
 import { siteResource } from '../site-url'
 import { assetArticulation } from '../physics/schema'
-import { assetUri } from './uri'
+import { assetUri, assetIdentity } from './uri'
+import { localTemplates, publicTemplatePath, templateStore, type TemplateStore } from './template-store'
 import type { ReadSimready } from './simready-glb'
 import { canPreviewSimready, offlinePlayer, simready, simreadyDescriptor } from './simready'
 import { SIMREADY_ATTRIBUTION, SIMREADY_LICENSE } from './simready-index'
@@ -69,6 +70,7 @@ export interface AssetStoreProvider {
   search(query: string): Promise<AssetEntry[]>
   resolve(uri: string): Promise<AssetEntry | undefined>
   fetch(uri: string, signal?: AbortSignal): Promise<AssetEntry>
+  templates?: TemplateStore
   readSimready?: ReadSimready
   register?(entry: AssetEntry): Promise<void>
 }
@@ -91,9 +93,14 @@ export function matchesAsset(entry: AssetEntry, query: string) {
 }
 
 export type ReadCatalog = (path: string) => Promise<unknown>
-async function readJSON(url: string) {
+async function readJSON(url: string, signal?: AbortSignal) {
   if (offlinePlayer()) throw Error('离线作品只能使用已打包的资源和本地库')
-  const response = await fetch(url, { redirect: 'error', credentials: 'omit' })
+  const response = await fetch(url, {
+    redirect: 'error',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    signal,
+  })
   if (!response.ok) throw Error('读取资产失败，HTTP ' + response.status)
   return JSON.parse(
     new TextDecoder('utf-8', { fatal: true }).decode(await readBounded(response.body, 4_000_000)),
@@ -139,6 +146,10 @@ export function githubStore(
   return {
     id: 'forma',
     title: 'Forma 公共库',
+    templates: templateStore(
+      () => file('/assets/hub/templates/catalog.json'),
+      (uri) => file(publicTemplatePath(uri)),
+    ),
     async search(query) {
       return (await catalog()).filter((e) => matchesAsset(e, query)).map(describe)
     },
@@ -178,6 +189,7 @@ export function localStore(
   return {
     id: 'local',
     title: '我的本地库',
+    templates: localTemplates(storage),
     resolve,
     async search(query) {
       const db = storage()
@@ -206,15 +218,33 @@ export function localStore(
 
 export function httpStore(id: string, title: string, endpoint: string): AssetStoreProvider {
   const root = new URL(endpoint.endsWith('/') ? endpoint : endpoint + '/')
-  if (root.protocol !== 'https:' || root.username || root.password) throw Error('资产服务需使用 HTTPS')
-  function request(method: string, params: Record<string, string>) {
+  const loopback =
+    root.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(root.hostname)
+  if (
+    (root.protocol !== 'https:' && !loopback) ||
+    root.username ||
+    root.password ||
+    root.search ||
+    root.hash
+  )
+    throw Error('资产服务需使用 HTTPS 或本机回环地址，且不能包含凭据和查询参数')
+  function request(method: string, params: Record<string, string>, signal?: AbortSignal) {
     const url = new URL(method, root)
     url.search = new URLSearchParams(params).toString()
-    return readJSON(url.href)
+    return readJSON(url.href, signal)
   }
   return {
     id,
     title,
+    templates: templateStore(
+      (query, signal) =>
+        request(
+          'templates/search',
+          Object.fromEntries(Object.entries(query).filter(([, s]) => !!s)),
+          signal,
+        ),
+      (uri, signal) => request('templates/fetch', { uri }, signal),
+    ),
     async search(q) {
       return z.array(assetEntry).parse(await request('search', { q }))
     },
@@ -241,7 +271,7 @@ export class AssetHub {
     return [...new Set(this.routes.values())]
   }
   provider(uri: string) {
-    const namespace = assetUri.parse(uri).split('/')[2]
+    const { namespace } = assetIdentity(uri)
     const store = this.routes.get(namespace)
     if (!store) throw Error('未接入资产源 ' + namespace)
     return store
