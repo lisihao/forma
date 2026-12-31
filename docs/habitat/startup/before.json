@@ -1,0 +1,1861 @@
+{
+  "source": "9ceebfc896f33f3a3018feaeccd5c2015152756f",
+  "browser": "159.0.8154.113",
+  "platform": "darwin-arm64",
+  "profile": {
+    "downloadBytesPerSecond": 65000,
+    "uploadBytesPerSecond": 65000,
+    "latencyMs": 200,
+    "viewport": [
+      1440,
+      900
+    ],
+    "dpr": 1,
+    "cacheDisabled": true,
+    "encoding": "gzip level 6 when smaller"
+  },
+  "methodology": "Fresh context per world. Navigation start to first correct, visible assembly and rendered frame. Verify a step mutation and undo. Actor/full world means anime-code guide.ready and coastal mapped. Bytes are completed response bodies before first UI, actor/full world, and after network drain; wire includes CDP header bytes. First UI is a readiness upper bound, not a proof of the browser critical path.",
+  "unloadProtocol": "Fresh context and zero initial GL handles per world. Wait for all assembly steps, anime actor and mapped ground, warm identical edit and undo, then dispatch non-persisted pagehide through the application handler. Wait for promise-based disposals; compare 10 tracked WebGL2 handle classes to initial zero.",
+  "cases": [
+    {
+      "world": "seaside-residence",
+      "firstCorrectRenderMs": 88998,
+      "firstActionUndoMs": 89151,
+      "actorReadyMs": 139184,
+      "actorAndGroundReadyMs": 139184,
+      "networkDrainedMs": 139190,
+      "requestsInitiatedAtFirst": 93,
+      "bodyBytesCompletedAtFirst": 5257909,
+      "requestsTotal": 93,
+      "bodyBytesTotal": 8815426,
+      "offlineBytes": 15118490,
+      "idle": {
+        "ms": 1102.7000000476837,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "offline": {
+        "http": 0,
+        "errors": [],
+        "idle": {
+          "ms": 1105.2999999523163,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        },
+        "undo": true
+      },
+      "lifetime": {
+        "world": "seaside-residence",
+        "initial": {
+          "Texture": 0,
+          "Buffer": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0,
+          "VertexArray": 0,
+          "Program": 0,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "before": {
+          "Texture": 48,
+          "Buffer": 355,
+          "Framebuffer": 43,
+          "Renderbuffer": 2,
+          "VertexArray": 241,
+          "Program": 38,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "after": {
+          "Texture": 4,
+          "Buffer": 0,
+          "Framebuffer": 3,
+          "Renderbuffer": 0,
+          "VertexArray": 0,
+          "Program": 4,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "leaks": {
+          "Texture": 4,
+          "Framebuffer": 3,
+          "Program": 4
+        },
+        "idle": {
+          "ms": 1102.4000000953674,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        },
+        "errors": []
+      },
+      "requests": [
+        {
+          "path": "/forma/habitat.html",
+          "status": 200,
+          "body": 6277,
+          "wire": 6524,
+          "compressed": true,
+          "startMs": 5,
+          "doneMs": 326
+        },
+        {
+          "path": "/forma/assets/habitat-p00Gr-GS.js",
+          "status": 200,
+          "body": 214847,
+          "wire": 215087,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 12888
+        },
+        {
+          "path": "/forma/assets/modulepreload-polyfill-BonPLR5H.js",
+          "status": 200,
+          "body": 383,
+          "wire": 620,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 487
+        },
+        {
+          "path": "/forma/assets/fflate.module-V3eG3KCA.js",
+          "status": 200,
+          "body": 5202,
+          "wire": 5440,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 813
+        },
+        {
+          "path": "/forma/assets/schemas-CINDakzz.js",
+          "status": 200,
+          "body": 27412,
+          "wire": 27651,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 2657
+        },
+        {
+          "path": "/forma/assets/site-url-RXrL04ke.js",
+          "status": 200,
+          "body": 182,
+          "wire": 419,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 580
+        },
+        {
+          "path": "/forma/assets/world-resources-Bsb9nALY.js",
+          "status": 200,
+          "body": 5811,
+          "wire": 6049,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 1270
+        },
+        {
+          "path": "/forma/assets/setup-0lPNrbcI.js",
+          "status": 200,
+          "body": 600,
+          "wire": 837,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 905
+        },
+        {
+          "path": "/forma/assets/expression-BEfrCaex.js",
+          "status": 200,
+          "body": 1632,
+          "wire": 1870,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 1251
+        },
+        {
+          "path": "/forma/assets/three.core-DQnKpNZ0.js",
+          "status": 200,
+          "body": 75777,
+          "wire": 76016,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 7369
+        },
+        {
+          "path": "/forma/assets/three.module-B9NREt0_.js",
+          "status": 200,
+          "body": 83351,
+          "wire": 83590,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 8038
+        },
+        {
+          "path": "/forma/assets/symbolic-unit-D8SYfVKi.js",
+          "status": 200,
+          "body": 391,
+          "wire": 628,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 1597
+        },
+        {
+          "path": "/forma/assets/induce-CXF6cOEc.js",
+          "status": 200,
+          "body": 12757,
+          "wire": 12996,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 2910
+        },
+        {
+          "path": "/forma/assets/preload-helper-R788qrqa.js",
+          "status": 200,
+          "body": 883,
+          "wire": 1120,
+          "compressed": true,
+          "startMs": 260,
+          "doneMs": 2726
+        },
+        {
+          "path": "/forma/assets/workspace-CtyYQxh_.js",
+          "status": 200,
+          "body": 24172,
+          "wire": 24411,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 5128
+        },
+        {
+          "path": "/forma/assets/motion-DwxSbOCy.js",
+          "status": 200,
+          "body": 11947,
+          "wire": 12186,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 4342
+        },
+        {
+          "path": "/forma/assets/script-Ci-uSi6p.js",
+          "status": 200,
+          "body": 1208,
+          "wire": 1446,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 4665
+        },
+        {
+          "path": "/forma/assets/world-skins-1P-X98Of.js",
+          "status": 200,
+          "body": 1023,
+          "wire": 1261,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 4986
+        },
+        {
+          "path": "/forma/assets/BufferGeometryUtils-4L6oipmr.js",
+          "status": 200,
+          "body": 1462,
+          "wire": 1700,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 5400
+        },
+        {
+          "path": "/forma/assets/arm-ik-CYyogDnc.js",
+          "status": 200,
+          "body": 2433,
+          "wire": 2671,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 5539
+        },
+        {
+          "path": "/forma/assets/actor-expression-CjEI2RHg.js",
+          "status": 200,
+          "body": 524,
+          "wire": 761,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 5657
+        },
+        {
+          "path": "/forma/assets/asset-view-BCnl5-j_.js",
+          "status": 200,
+          "body": 21271,
+          "wire": 21510,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 7341
+        },
+        {
+          "path": "/forma/assets/RoundedBoxGeometry-3rXeOJss.js",
+          "status": 200,
+          "body": 804,
+          "wire": 1041,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 5840
+        },
+        {
+          "path": "/forma/assets/spoken-gZF3PZqS.js",
+          "status": 200,
+          "body": 2431,
+          "wire": 2669,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 6073
+        },
+        {
+          "path": "/forma/assets/actor-vrm-cgAUAdeR.js",
+          "status": 200,
+          "body": 2077,
+          "wire": 2315,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 6277
+        },
+        {
+          "path": "/forma/assets/resources-Db2PQWPH.js",
+          "status": 200,
+          "body": 484,
+          "wire": 721,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 6397
+        },
+        {
+          "path": "/forma/assets/embedded-glb-BLYUf5en.js",
+          "status": 200,
+          "body": 1253,
+          "wire": 1491,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 6581
+        },
+        {
+          "path": "/forma/assets/portable-r6-vqnmP.js",
+          "status": 200,
+          "body": 308556,
+          "wire": 308796,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 15513
+        },
+        {
+          "path": "/forma/assets/arrow-left-right-BlHUGl0C.js",
+          "status": 200,
+          "body": 102,
+          "wire": 339,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 6903
+        },
+        {
+          "path": "/forma/assets/library-Cy5XyjIw.js",
+          "status": 200,
+          "body": 97,
+          "wire": 333,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 7227
+        },
+        {
+          "path": "/forma/assets/undo-2-Dnqj6_QY.js",
+          "status": 200,
+          "body": 244,
+          "wire": 481,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 7504
+        },
+        {
+          "path": "/forma/assets/chevron-down-C6ODF0Mg.js",
+          "status": 200,
+          "body": 166,
+          "wire": 403,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 7619
+        },
+        {
+          "path": "/forma/assets/timer-DRhPQaV0.js",
+          "status": 200,
+          "body": 199,
+          "wire": 436,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 7666
+        },
+        {
+          "path": "/forma/assets/download-DGaAaIh0.js",
+          "status": 200,
+          "body": 115,
+          "wire": 352,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 7781
+        },
+        {
+          "path": "/forma/assets/sun-j54tF12a.js",
+          "status": 200,
+          "body": 776,
+          "wire": 1013,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 7896
+        },
+        {
+          "path": "/forma/assets/x-DFJUKK3B.js",
+          "status": 200,
+          "body": 350,
+          "wire": 587,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 7965
+        },
+        {
+          "path": "/forma/assets/check-BSYQwjAk.js",
+          "status": 200,
+          "body": 54,
+          "wire": 266,
+          "compressed": false,
+          "startMs": 261,
+          "doneMs": 8057
+        },
+        {
+          "path": "/forma/assets/trash-CdG900xD.js",
+          "status": 200,
+          "body": 252,
+          "wire": 489,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 8149
+        },
+        {
+          "path": "/forma/assets/controls-DIGjGYKl.js",
+          "status": 200,
+          "body": 2398,
+          "wire": 2636,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 8288
+        },
+        {
+          "path": "/forma/assets/armchair-snjOFuKC.js",
+          "status": 200,
+          "body": 150,
+          "wire": 387,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 8311
+        },
+        {
+          "path": "/forma/assets/import-BoMlW3Jr.js",
+          "status": 200,
+          "body": 9545,
+          "wire": 9783,
+          "compressed": true,
+          "startMs": 261,
+          "doneMs": 8956
+        },
+        {
+          "path": "/forma/assets/rotate-ccw-C7BbQh5X.js",
+          "status": 200,
+          "body": 141,
+          "wire": 378,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 8427
+        },
+        {
+          "path": "/forma/assets/assets-BG6X1WIk.js",
+          "status": 200,
+          "body": 137,
+          "wire": 374,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 8565
+        },
+        {
+          "path": "/forma/assets/solid-DQ3woodB.js",
+          "status": 200,
+          "body": 233,
+          "wire": 470,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 8612
+        },
+        {
+          "path": "/forma/assets/render-Dyz398nk.js",
+          "status": 200,
+          "body": 11908,
+          "wire": 12147,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 9511
+        },
+        {
+          "path": "/forma/assets/assets-BHAjaWZX.js",
+          "status": 200,
+          "body": 3718,
+          "wire": 3956,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 9096
+        },
+        {
+          "path": "/forma/assets/chevron-left-n_0hU_Tv.js",
+          "status": 200,
+          "body": 53,
+          "wire": 265,
+          "compressed": false,
+          "startMs": 263,
+          "doneMs": 8931
+        },
+        {
+          "path": "/forma/assets/chevron-right-C9isejyZ.js",
+          "status": 200,
+          "body": 52,
+          "wire": 264,
+          "compressed": false,
+          "startMs": 263,
+          "doneMs": 9212
+        },
+        {
+          "path": "/forma/assets/maximize-CDaBMu9g.js",
+          "status": 200,
+          "body": 212,
+          "wire": 449,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 9256
+        },
+        {
+          "path": "/forma/assets/upload-DErc19r_.js",
+          "status": 200,
+          "body": 114,
+          "wire": 351,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 9373
+        },
+        {
+          "path": "/forma/assets/Pass-COP_hygY.js",
+          "status": 200,
+          "body": 287,
+          "wire": 524,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 9488
+        },
+        {
+          "path": "/forma/assets/habitat-audio-BiiDN2z_.js",
+          "status": 200,
+          "body": 17473,
+          "wire": 17712,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 10501
+        },
+        {
+          "path": "/forma/assets/meshopt_decoder-DJFPZKxS.js",
+          "status": 200,
+          "body": 7267,
+          "wire": 7505,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 10156
+        },
+        {
+          "path": "/forma/assets/wand-sparkles-Du6kJcYF.js",
+          "status": 200,
+          "body": 179,
+          "wire": 416,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 9787
+        },
+        {
+          "path": "/forma/assets/habitat-Dvc4hVUv.css",
+          "status": 200,
+          "body": 22866,
+          "wire": 23098,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 2406
+        },
+        {
+          "path": "/forma/forma.svg",
+          "status": 200,
+          "body": 191,
+          "wire": 426,
+          "compressed": true,
+          "startMs": 263,
+          "doneMs": 9834
+        },
+        {
+          "path": "/forma/assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+          "status": 200,
+          "body": 29400,
+          "wire": 29610,
+          "compressed": false,
+          "startMs": 2422,
+          "doneMs": 5380
+        },
+        {
+          "path": "/forma/assets/companion-store-DyJ-fKfr.js",
+          "status": 200,
+          "body": 2014,
+          "wire": 2252,
+          "compressed": true,
+          "startMs": 15578,
+          "doneMs": 15903
+        },
+        {
+          "path": "/forma/assets/remote-assets-fuITN-17.js",
+          "status": 200,
+          "body": 3143,
+          "wire": 3381,
+          "compressed": true,
+          "startMs": 15578,
+          "doneMs": 15927
+        },
+        {
+          "path": "/forma/assets/splat-rig-name-BLkWUKI6.js",
+          "status": 200,
+          "body": 131,
+          "wire": 368,
+          "compressed": true,
+          "startMs": 15578,
+          "doneMs": 15783
+        },
+        {
+          "path": "/forma/forma.svg",
+          "status": 200,
+          "body": 191,
+          "wire": 426,
+          "compressed": true,
+          "startMs": 15579,
+          "doneMs": 15858
+        },
+        {
+          "path": "/forma/habitat/oak.webp",
+          "status": 200,
+          "body": 109634,
+          "wire": 109845,
+          "compressed": false,
+          "startMs": 15959,
+          "doneMs": 26077
+        },
+        {
+          "path": "/forma/habitat/art.webp",
+          "status": 200,
+          "body": 38708,
+          "wire": 38918,
+          "compressed": false,
+          "startMs": 15959,
+          "doneMs": 19593
+        },
+        {
+          "path": "/forma/habitat/vase.fgp",
+          "status": 200,
+          "body": 82952,
+          "wire": 83176,
+          "compressed": false,
+          "startMs": 15959,
+          "doneMs": 23725
+        },
+        {
+          "path": "/forma/objects/vase.jpg",
+          "status": 200,
+          "body": 181367,
+          "wire": 181602,
+          "compressed": true,
+          "startMs": 15959,
+          "doneMs": 32588
+        },
+        {
+          "path": "/forma/objects/vase-normal.jpg",
+          "status": 200,
+          "body": 21852,
+          "wire": 22086,
+          "compressed": true,
+          "startMs": 15959,
+          "doneMs": 18188
+        },
+        {
+          "path": "/forma/habitat/walnut.webp",
+          "status": 200,
+          "body": 62390,
+          "wire": 62600,
+          "compressed": false,
+          "startMs": 15959,
+          "doneMs": 21830
+        },
+        {
+          "path": "/forma/habitat/polish.webp",
+          "status": 200,
+          "body": 15376,
+          "wire": 15586,
+          "compressed": false,
+          "startMs": 15959,
+          "doneMs": 19847
+        },
+        {
+          "path": "/forma/habitat/polish-normal.webp",
+          "status": 200,
+          "body": 14614,
+          "wire": 14824,
+          "compressed": false,
+          "startMs": 15959,
+          "doneMs": 21118
+        },
+        {
+          "path": "/forma/habitat/court-finish.webp",
+          "status": 200,
+          "body": 204092,
+          "wire": 204303,
+          "compressed": false,
+          "startMs": 15959,
+          "doneMs": 36968
+        },
+        {
+          "path": "/forma/habitat/courtyard.webp",
+          "status": 200,
+          "body": 306828,
+          "wire": 307063,
+          "compressed": true,
+          "startMs": 15960,
+          "doneMs": 41469
+        },
+        {
+          "path": "/forma/habitat/studio-court.webp",
+          "status": 200,
+          "body": 49207,
+          "wire": 49441,
+          "compressed": true,
+          "startMs": 15960,
+          "doneMs": 26517
+        },
+        {
+          "path": "/forma/habitat/bark.webp",
+          "status": 200,
+          "body": 31634,
+          "wire": 31844,
+          "compressed": false,
+          "startMs": 15960,
+          "doneMs": 26839
+        },
+        {
+          "path": "/forma/habitat/linen.webp",
+          "status": 200,
+          "body": 2152,
+          "wire": 2361,
+          "compressed": false,
+          "startMs": 15960,
+          "doneMs": 26536
+        },
+        {
+          "path": "/forma/habitat/lin.fgp",
+          "status": 200,
+          "body": 804177,
+          "wire": 804426,
+          "compressed": true,
+          "startMs": 15960,
+          "doneMs": 50078
+        },
+        {
+          "path": "/forma/habitat/lin.webp",
+          "status": 200,
+          "body": 189244,
+          "wire": 189455,
+          "compressed": false,
+          "startMs": 15960,
+          "doneMs": 39739
+        },
+        {
+          "path": "/forma/habitat/wardrobe.webp",
+          "status": 200,
+          "body": 74932,
+          "wire": 75142,
+          "compressed": false,
+          "startMs": 15960,
+          "doneMs": 33855
+        },
+        {
+          "path": "/forma/habitat/basis.wasm.gzip",
+          "status": 200,
+          "body": 242965,
+          "wire": 243214,
+          "compressed": true,
+          "startMs": 50122,
+          "doneMs": 61557
+        },
+        {
+          "path": "/forma/habitat/jiangnan-study.ktx2",
+          "status": 200,
+          "body": 1019496,
+          "wire": 1019732,
+          "compressed": true,
+          "startMs": 50124,
+          "doneMs": 81577
+        },
+        {
+          "path": "/forma/habitat/modern-studio.ktx2",
+          "status": 200,
+          "body": 767339,
+          "wire": 767574,
+          "compressed": true,
+          "startMs": 50124,
+          "doneMs": 77685
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/withered_grass.webp",
+          "status": 200,
+          "body": 265422,
+          "wire": 265633,
+          "compressed": false,
+          "startMs": 82133,
+          "doneMs": 102321
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/withered_grass-disp.webp",
+          "status": 200,
+          "body": 98350,
+          "wire": 98560,
+          "compressed": false,
+          "startMs": 82133,
+          "doneMs": 91181
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/dry_ground_01.webp",
+          "status": 200,
+          "body": 133006,
+          "wire": 133217,
+          "compressed": false,
+          "startMs": 82133,
+          "doneMs": 94012
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/dry_ground_01-disp.webp",
+          "status": 200,
+          "body": 14508,
+          "wire": 14718,
+          "compressed": false,
+          "startMs": 82133,
+          "doneMs": 83558
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/rock_face_03.webp",
+          "status": 200,
+          "body": 114354,
+          "wire": 114565,
+          "compressed": false,
+          "startMs": 82133,
+          "doneMs": 92698
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/rock_face_03-disp.webp",
+          "status": 200,
+          "body": 15582,
+          "wire": 15792,
+          "compressed": false,
+          "startMs": 82133,
+          "doneMs": 83721
+        },
+        {
+          "path": "/forma/assets/runtime-BVNVmqkE.js",
+          "status": 200,
+          "body": 34231,
+          "wire": 34470,
+          "compressed": true,
+          "startMs": 82133,
+          "doneMs": 86842
+        },
+        {
+          "path": "/forma/assets/GLTFLoader-yLSzoAqO.js",
+          "status": 200,
+          "body": 13261,
+          "wire": 13500,
+          "compressed": true,
+          "startMs": 82133,
+          "doneMs": 85287
+        },
+        {
+          "path": "/forma/plugins/material-matsynth/matsynth.wasm",
+          "status": 200,
+          "body": 32060,
+          "wire": 32300,
+          "compressed": true,
+          "startMs": 82133,
+          "doneMs": 88477
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/pilot.glb",
+          "status": 200,
+          "body": 2505228,
+          "wire": 2505471,
+          "compressed": true,
+          "startMs": 86845,
+          "doneMs": 138882
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/coat.png",
+          "status": 200,
+          "body": 267773,
+          "wire": 268007,
+          "compressed": true,
+          "startMs": 86845,
+          "doneMs": 104721
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/legs.png",
+          "status": 200,
+          "body": 173299,
+          "wire": 173533,
+          "compressed": true,
+          "startMs": 86845,
+          "doneMs": 102690
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/clear.png",
+          "status": 200,
+          "body": 85,
+          "wire": 291,
+          "compressed": false,
+          "startMs": 86845,
+          "doneMs": 93021
+        }
+      ]
+    },
+    {
+      "world": "seaside-speaker",
+      "firstCorrectRenderMs": 88576,
+      "firstActionUndoMs": 88647,
+      "actorReadyMs": 138788,
+      "actorAndGroundReadyMs": 138788,
+      "networkDrainedMs": 139221,
+      "requestsInitiatedAtFirst": 93,
+      "bodyBytesCompletedAtFirst": 5257909,
+      "requestsTotal": 93,
+      "bodyBytesTotal": 8815426,
+      "offlineBytes": 15099412,
+      "idle": {
+        "ms": 1102.6999998092651,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "offline": {
+        "http": 0,
+        "errors": [],
+        "idle": {
+          "ms": 1103.4000000953674,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        },
+        "undo": true
+      },
+      "lifetime": {
+        "world": "seaside-speaker",
+        "initial": {
+          "Texture": 0,
+          "Buffer": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0,
+          "VertexArray": 0,
+          "Program": 0,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "before": {
+          "Texture": 39,
+          "Buffer": 253,
+          "Framebuffer": 43,
+          "Renderbuffer": 2,
+          "VertexArray": 127,
+          "Program": 36,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "after": {
+          "Texture": 4,
+          "Buffer": 0,
+          "Framebuffer": 3,
+          "Renderbuffer": 0,
+          "VertexArray": 0,
+          "Program": 4,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "leaks": {
+          "Texture": 4,
+          "Framebuffer": 3,
+          "Program": 4
+        },
+        "idle": {
+          "ms": 1101.2999999523163,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        },
+        "errors": []
+      },
+      "requests": [
+        {
+          "path": "/forma/habitat.html",
+          "status": 200,
+          "body": 6277,
+          "wire": 6524,
+          "compressed": true,
+          "startMs": 2,
+          "doneMs": 304
+        },
+        {
+          "path": "/forma/assets/habitat-p00Gr-GS.js",
+          "status": 200,
+          "body": 214847,
+          "wire": 215087,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 12837
+        },
+        {
+          "path": "/forma/assets/modulepreload-polyfill-BonPLR5H.js",
+          "status": 200,
+          "body": 383,
+          "wire": 620,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 467
+        },
+        {
+          "path": "/forma/assets/fflate.module-V3eG3KCA.js",
+          "status": 200,
+          "body": 5202,
+          "wire": 5440,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 789
+        },
+        {
+          "path": "/forma/assets/schemas-CINDakzz.js",
+          "status": 200,
+          "body": 27412,
+          "wire": 27651,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 2637
+        },
+        {
+          "path": "/forma/assets/site-url-RXrL04ke.js",
+          "status": 200,
+          "body": 182,
+          "wire": 419,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 534
+        },
+        {
+          "path": "/forma/assets/world-resources-Bsb9nALY.js",
+          "status": 200,
+          "body": 5811,
+          "wire": 6049,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 1249
+        },
+        {
+          "path": "/forma/assets/setup-0lPNrbcI.js",
+          "status": 200,
+          "body": 600,
+          "wire": 837,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 858
+        },
+        {
+          "path": "/forma/assets/expression-BEfrCaex.js",
+          "status": 200,
+          "body": 1632,
+          "wire": 1870,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 1227
+        },
+        {
+          "path": "/forma/assets/three.core-DQnKpNZ0.js",
+          "status": 200,
+          "body": 75777,
+          "wire": 76016,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7252
+        },
+        {
+          "path": "/forma/assets/three.module-B9NREt0_.js",
+          "status": 200,
+          "body": 83351,
+          "wire": 83590,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7992
+        },
+        {
+          "path": "/forma/assets/symbolic-unit-D8SYfVKi.js",
+          "status": 200,
+          "body": 391,
+          "wire": 628,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 1573
+        },
+        {
+          "path": "/forma/assets/induce-CXF6cOEc.js",
+          "status": 200,
+          "body": 12757,
+          "wire": 12996,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 2890
+        },
+        {
+          "path": "/forma/assets/preload-helper-R788qrqa.js",
+          "status": 200,
+          "body": 883,
+          "wire": 1120,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 2704
+        },
+        {
+          "path": "/forma/assets/workspace-CtyYQxh_.js",
+          "status": 200,
+          "body": 24172,
+          "wire": 24411,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 5106
+        },
+        {
+          "path": "/forma/assets/motion-DwxSbOCy.js",
+          "status": 200,
+          "body": 11947,
+          "wire": 12186,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 4322
+        },
+        {
+          "path": "/forma/assets/script-Ci-uSi6p.js",
+          "status": 200,
+          "body": 1208,
+          "wire": 1446,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 4642
+        },
+        {
+          "path": "/forma/assets/world-skins-1P-X98Of.js",
+          "status": 200,
+          "body": 1023,
+          "wire": 1261,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 4965
+        },
+        {
+          "path": "/forma/assets/BufferGeometryUtils-4L6oipmr.js",
+          "status": 200,
+          "body": 1462,
+          "wire": 1700,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 5382
+        },
+        {
+          "path": "/forma/assets/arm-ik-CYyogDnc.js",
+          "status": 200,
+          "body": 2433,
+          "wire": 2671,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 5521
+        },
+        {
+          "path": "/forma/assets/actor-expression-CjEI2RHg.js",
+          "status": 200,
+          "body": 524,
+          "wire": 761,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 5635
+        },
+        {
+          "path": "/forma/assets/asset-view-BCnl5-j_.js",
+          "status": 200,
+          "body": 21271,
+          "wire": 21510,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7317
+        },
+        {
+          "path": "/forma/assets/RoundedBoxGeometry-3rXeOJss.js",
+          "status": 200,
+          "body": 804,
+          "wire": 1041,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 5819
+        },
+        {
+          "path": "/forma/assets/spoken-gZF3PZqS.js",
+          "status": 200,
+          "body": 2431,
+          "wire": 2669,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 6051
+        },
+        {
+          "path": "/forma/assets/actor-vrm-cgAUAdeR.js",
+          "status": 200,
+          "body": 2077,
+          "wire": 2315,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 6255
+        },
+        {
+          "path": "/forma/assets/resources-Db2PQWPH.js",
+          "status": 200,
+          "body": 484,
+          "wire": 721,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 6372
+        },
+        {
+          "path": "/forma/assets/embedded-glb-BLYUf5en.js",
+          "status": 200,
+          "body": 1253,
+          "wire": 1491,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 6556
+        },
+        {
+          "path": "/forma/assets/portable-r6-vqnmP.js",
+          "status": 200,
+          "body": 308556,
+          "wire": 308796,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 15477
+        },
+        {
+          "path": "/forma/assets/arrow-left-right-BlHUGl0C.js",
+          "status": 200,
+          "body": 102,
+          "wire": 339,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 6882
+        },
+        {
+          "path": "/forma/assets/library-Cy5XyjIw.js",
+          "status": 200,
+          "body": 97,
+          "wire": 333,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7204
+        },
+        {
+          "path": "/forma/assets/undo-2-Dnqj6_QY.js",
+          "status": 200,
+          "body": 244,
+          "wire": 481,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7483
+        },
+        {
+          "path": "/forma/assets/chevron-down-C6ODF0Mg.js",
+          "status": 200,
+          "body": 166,
+          "wire": 403,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7552
+        },
+        {
+          "path": "/forma/assets/timer-DRhPQaV0.js",
+          "status": 200,
+          "body": 199,
+          "wire": 436,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7619
+        },
+        {
+          "path": "/forma/assets/download-DGaAaIh0.js",
+          "status": 200,
+          "body": 115,
+          "wire": 352,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7758
+        },
+        {
+          "path": "/forma/assets/sun-j54tF12a.js",
+          "status": 200,
+          "body": 776,
+          "wire": 1013,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7852
+        },
+        {
+          "path": "/forma/assets/x-DFJUKK3B.js",
+          "status": 200,
+          "body": 350,
+          "wire": 587,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 7921
+        },
+        {
+          "path": "/forma/assets/check-BSYQwjAk.js",
+          "status": 200,
+          "body": 54,
+          "wire": 266,
+          "compressed": false,
+          "startMs": 235,
+          "doneMs": 8035
+        },
+        {
+          "path": "/forma/assets/trash-CdG900xD.js",
+          "status": 200,
+          "body": 252,
+          "wire": 489,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 8102
+        },
+        {
+          "path": "/forma/assets/controls-DIGjGYKl.js",
+          "status": 200,
+          "body": 2398,
+          "wire": 2636,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 8240
+        },
+        {
+          "path": "/forma/assets/armchair-snjOFuKC.js",
+          "status": 200,
+          "body": 150,
+          "wire": 387,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 8267
+        },
+        {
+          "path": "/forma/assets/import-BoMlW3Jr.js",
+          "status": 200,
+          "body": 9545,
+          "wire": 9783,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 8934
+        },
+        {
+          "path": "/forma/assets/rotate-ccw-C7BbQh5X.js",
+          "status": 200,
+          "body": 141,
+          "wire": 378,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 8382
+        },
+        {
+          "path": "/forma/assets/assets-BG6X1WIk.js",
+          "status": 200,
+          "body": 137,
+          "wire": 374,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 8521
+        },
+        {
+          "path": "/forma/assets/solid-DQ3woodB.js",
+          "status": 200,
+          "body": 233,
+          "wire": 470,
+          "compressed": true,
+          "startMs": 235,
+          "doneMs": 8564
+        },
+        {
+          "path": "/forma/assets/render-Dyz398nk.js",
+          "status": 200,
+          "body": 11908,
+          "wire": 12147,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 9467
+        },
+        {
+          "path": "/forma/assets/assets-BHAjaWZX.js",
+          "status": 200,
+          "body": 3718,
+          "wire": 3956,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 9050
+        },
+        {
+          "path": "/forma/assets/chevron-left-n_0hU_Tv.js",
+          "status": 200,
+          "body": 53,
+          "wire": 265,
+          "compressed": false,
+          "startMs": 236,
+          "doneMs": 8890
+        },
+        {
+          "path": "/forma/assets/chevron-right-C9isejyZ.js",
+          "status": 200,
+          "body": 52,
+          "wire": 264,
+          "compressed": false,
+          "startMs": 236,
+          "doneMs": 9165
+        },
+        {
+          "path": "/forma/assets/maximize-CDaBMu9g.js",
+          "status": 200,
+          "body": 212,
+          "wire": 449,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 9235
+        },
+        {
+          "path": "/forma/assets/upload-DErc19r_.js",
+          "status": 200,
+          "body": 114,
+          "wire": 351,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 9329
+        },
+        {
+          "path": "/forma/assets/Pass-COP_hygY.js",
+          "status": 200,
+          "body": 287,
+          "wire": 524,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 9440
+        },
+        {
+          "path": "/forma/assets/habitat-audio-BiiDN2z_.js",
+          "status": 200,
+          "body": 17473,
+          "wire": 17712,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 10483
+        },
+        {
+          "path": "/forma/assets/meshopt_decoder-DJFPZKxS.js",
+          "status": 200,
+          "body": 7267,
+          "wire": 7505,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 10110
+        },
+        {
+          "path": "/forma/assets/wand-sparkles-Du6kJcYF.js",
+          "status": 200,
+          "body": 179,
+          "wire": 416,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 9744
+        },
+        {
+          "path": "/forma/assets/habitat-Dvc4hVUv.css",
+          "status": 200,
+          "body": 22866,
+          "wire": 23098,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 2382
+        },
+        {
+          "path": "/forma/forma.svg",
+          "status": 200,
+          "body": 191,
+          "wire": 426,
+          "compressed": true,
+          "startMs": 236,
+          "doneMs": 9790
+        },
+        {
+          "path": "/forma/assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+          "status": 200,
+          "body": 29400,
+          "wire": 29610,
+          "compressed": false,
+          "startMs": 2399,
+          "doneMs": 5362
+        },
+        {
+          "path": "/forma/assets/companion-store-DyJ-fKfr.js",
+          "status": 200,
+          "body": 2014,
+          "wire": 2252,
+          "compressed": true,
+          "startMs": 15548,
+          "doneMs": 15859
+        },
+        {
+          "path": "/forma/assets/remote-assets-fuITN-17.js",
+          "status": 200,
+          "body": 3143,
+          "wire": 3381,
+          "compressed": true,
+          "startMs": 15548,
+          "doneMs": 15905
+        },
+        {
+          "path": "/forma/assets/splat-rig-name-BLkWUKI6.js",
+          "status": 200,
+          "body": 131,
+          "wire": 368,
+          "compressed": true,
+          "startMs": 15548,
+          "doneMs": 15810
+        },
+        {
+          "path": "/forma/forma.svg",
+          "status": 200,
+          "body": 191,
+          "wire": 426,
+          "compressed": true,
+          "startMs": 15549,
+          "doneMs": 15838
+        },
+        {
+          "path": "/forma/habitat/oak.webp",
+          "status": 200,
+          "body": 109634,
+          "wire": 109845,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 26057
+        },
+        {
+          "path": "/forma/habitat/art.webp",
+          "status": 200,
+          "body": 38708,
+          "wire": 38918,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 19596
+        },
+        {
+          "path": "/forma/habitat/vase.fgp",
+          "status": 200,
+          "body": 82952,
+          "wire": 83176,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 23636
+        },
+        {
+          "path": "/forma/objects/vase.jpg",
+          "status": 200,
+          "body": 181367,
+          "wire": 181602,
+          "compressed": true,
+          "startMs": 15935,
+          "doneMs": 32588
+        },
+        {
+          "path": "/forma/objects/vase-normal.jpg",
+          "status": 200,
+          "body": 21852,
+          "wire": 22086,
+          "compressed": true,
+          "startMs": 15935,
+          "doneMs": 18190
+        },
+        {
+          "path": "/forma/habitat/walnut.webp",
+          "status": 200,
+          "body": 62390,
+          "wire": 62600,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 21812
+        },
+        {
+          "path": "/forma/habitat/polish.webp",
+          "status": 200,
+          "body": 15376,
+          "wire": 15586,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 19849
+        },
+        {
+          "path": "/forma/habitat/polish-normal.webp",
+          "status": 200,
+          "body": 14614,
+          "wire": 14824,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 21121
+        },
+        {
+          "path": "/forma/habitat/court-finish.webp",
+          "status": 200,
+          "body": 204092,
+          "wire": 204303,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 36949
+        },
+        {
+          "path": "/forma/habitat/courtyard.webp",
+          "status": 200,
+          "body": 306828,
+          "wire": 307063,
+          "compressed": true,
+          "startMs": 15935,
+          "doneMs": 41471
+        },
+        {
+          "path": "/forma/habitat/studio-court.webp",
+          "status": 200,
+          "body": 49207,
+          "wire": 49441,
+          "compressed": true,
+          "startMs": 15935,
+          "doneMs": 26471
+        },
+        {
+          "path": "/forma/habitat/bark.webp",
+          "status": 200,
+          "body": 31634,
+          "wire": 31844,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 26747
+        },
+        {
+          "path": "/forma/habitat/linen.webp",
+          "status": 200,
+          "body": 2152,
+          "wire": 2361,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 26517
+        },
+        {
+          "path": "/forma/habitat/lin.fgp",
+          "status": 200,
+          "body": 804177,
+          "wire": 804426,
+          "compressed": true,
+          "startMs": 15935,
+          "doneMs": 50058
+        },
+        {
+          "path": "/forma/habitat/lin.webp",
+          "status": 200,
+          "body": 189244,
+          "wire": 189455,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 39717
+        },
+        {
+          "path": "/forma/habitat/wardrobe.webp",
+          "status": 200,
+          "body": 74932,
+          "wire": 75142,
+          "compressed": false,
+          "startMs": 15935,
+          "doneMs": 33763
+        },
+        {
+          "path": "/forma/habitat/basis.wasm.gzip",
+          "status": 200,
+          "body": 242965,
+          "wire": 243214,
+          "compressed": true,
+          "startMs": 50101,
+          "doneMs": 61526
+        },
+        {
+          "path": "/forma/habitat/jiangnan-study.ktx2",
+          "status": 200,
+          "body": 1019496,
+          "wire": 1019732,
+          "compressed": true,
+          "startMs": 50101,
+          "doneMs": 81554
+        },
+        {
+          "path": "/forma/habitat/modern-studio.ktx2",
+          "status": 200,
+          "body": 767339,
+          "wire": 767574,
+          "compressed": true,
+          "startMs": 50101,
+          "doneMs": 77677
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/withered_grass.webp",
+          "status": 200,
+          "body": 265422,
+          "wire": 265633,
+          "compressed": false,
+          "startMs": 81918,
+          "doneMs": 102092
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/withered_grass-disp.webp",
+          "status": 200,
+          "body": 98350,
+          "wire": 98560,
+          "compressed": false,
+          "startMs": 81919,
+          "doneMs": 90948
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/dry_ground_01.webp",
+          "status": 200,
+          "body": 133006,
+          "wire": 133217,
+          "compressed": false,
+          "startMs": 81919,
+          "doneMs": 93877
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/dry_ground_01-disp.webp",
+          "status": 200,
+          "body": 14508,
+          "wire": 14718,
+          "compressed": false,
+          "startMs": 81919,
+          "doneMs": 83423
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/rock_face_03.webp",
+          "status": 200,
+          "body": 114354,
+          "wire": 114565,
+          "compressed": false,
+          "startMs": 81919,
+          "doneMs": 92539
+        },
+        {
+          "path": "/forma/plugins/world-coastal-valley/rock_face_03-disp.webp",
+          "status": 200,
+          "body": 15582,
+          "wire": 15792,
+          "compressed": false,
+          "startMs": 81919,
+          "doneMs": 83585
+        },
+        {
+          "path": "/forma/assets/runtime-BVNVmqkE.js",
+          "status": 200,
+          "body": 34231,
+          "wire": 34470,
+          "compressed": true,
+          "startMs": 81919,
+          "doneMs": 86700
+        },
+        {
+          "path": "/forma/assets/GLTFLoader-yLSzoAqO.js",
+          "status": 200,
+          "body": 13261,
+          "wire": 13500,
+          "compressed": true,
+          "startMs": 81919,
+          "doneMs": 85150
+        },
+        {
+          "path": "/forma/plugins/material-matsynth/matsynth.wasm",
+          "status": 200,
+          "body": 32060,
+          "wire": 32300,
+          "compressed": true,
+          "startMs": 81919,
+          "doneMs": 88339
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/pilot.glb",
+          "status": 200,
+          "body": 2505228,
+          "wire": 2505471,
+          "compressed": true,
+          "startMs": 86701,
+          "doneMs": 138702
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/coat.png",
+          "status": 200,
+          "body": 267773,
+          "wire": 268007,
+          "compressed": true,
+          "startMs": 86701,
+          "doneMs": 104539
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/legs.png",
+          "status": 200,
+          "body": 173299,
+          "wire": 173533,
+          "compressed": true,
+          "startMs": 86701,
+          "doneMs": 102508
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/clear.png",
+          "status": 200,
+          "body": 85,
+          "wire": 291,
+          "compressed": false,
+          "startMs": 86701,
+          "doneMs": 92862
+        }
+      ]
+    }
+  ]
+}
