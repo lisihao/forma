@@ -93,10 +93,6 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
   const casing = { finish: 'stone', tint: '#e8dfcf' }
   const story = `height/${o.storeys}`
   let remaining = o.windows
-  const terraceColumn =
-    Array.from({ length: cols }, (_, i) => i).find(
-      (i) => i !== wingColumn && i >= Math.floor(cols / 2),
-    ) ?? 0
   for (let row = 0; row < o.storeys; row++) {
     const rowWindows = Math.min(remaining, Math.ceil(o.windows / o.storeys))
     remaining -= rowWindows
@@ -112,6 +108,20 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
         (_, i) => available[Math.floor(((i + 0.5) * available.length) / rowWindows)],
       ),
     )
+    // A terrace needs an access bay. Prefer unused wall near the centre
+    // and keep a projecting wing clear. A glazed door replaces a window
+    // only when there is no spare bay.
+    const midpoint = (cols - 1) / 2
+    const terraceColumn =
+      hasTerrace && row === 1
+        ? available
+            .filter((c) => c !== wingColumn)
+            .sort(
+              (a, b) =>
+                Number(windowCols.has(a)) - Number(windowCols.has(b)) ||
+                Math.abs(a - midpoint) - Math.abs(b - midpoint),
+            )[0]
+        : undefined
     for (let col = 0; col < cols; col++) {
       const center = `-width/2+width*${(col + 0.5) / cols}`
       const y = `${row}*${story}`
@@ -121,33 +131,88 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
       const wingPart = col === wingColumn ? { component: 'wing' } : {}
       const windowPart = col === wingColumn ? 'wing' : 'windows'
       const common = { ...wingPart, finish: wallFinish, tint: colour }
-      if (hasTerrace && row === 1 && col === terraceColumn) {
-        extras.push({
-          component: 'terrace',
-          size: [`width/${cols}*0.9`, 0.14, 'terrace_projection'],
-          at: [center, `${y}+0.06`, `${front}+terrace_projection/2`],
-          finish: 'stone',
-          tint: '#c5baaa',
-        })
-        extras.push({
-          component: 'terrace',
-          size: [`width/${cols}*0.9`, 0.07, 0.07],
-          at: [center, `${y}+0.98`, `${front}+terrace_projection-0.06`],
-          finish: 'metal',
-          tint: '#5c5954',
-        })
-        for (const sign of [-1, 1])
-          extras.push({
-            component: 'terrace',
-            size: [0.06, 0.9, 0.06],
-            at: [
-              `${center}+${sign}*width/${cols}*0.43`,
-              `${y}+0.52`,
-              `${front}+terrace_projection-0.06`,
-            ],
-            finish: 'metal',
-            tint: '#5c5954',
+      if (col === terraceColumn) {
+        const bay = `width/${cols}`
+        const half = `${bay}*${col > 0 && col < cols - 1 && Math.abs(col - wingColumn) > 1 ? 0.78 : 0.47}`
+        const span = `${half}*2`
+        const reach = 'terrace_projection'
+        const edge = `${front}+${reach}`
+        const rail = { component: 'terrace', finish: 'metal', tint: '#403b35' }
+        // Give the door its own lintel and jambs. Its sill meets the deck.
+        for (const side of [-1, 1]) {
+          wall.push({
+            ...common,
+            size: [`${bay}*0.14`, story, 0.18],
+            at: [`${center}+${side}*${bay}*0.43`, `${y}+${story}/2`, front],
           })
+        }
+        wall.push({
+          ...common,
+          size: [`${bay}*0.72`, `${story}-2.2`, 0.18],
+          at: [center, `${y}+2.2+(${story}-2.2)/2`, front],
+        })
+        const frame = { ...casing, component: 'terrace' }
+        windows.push({
+          component: 'terrace',
+          size: [`${bay}*0.72`, 2.1, 0.04],
+          at: [center, `${y}+1.15`, front],
+          finish: 'glass',
+          tint: '#728d99',
+        })
+        for (const side of [-1, 0, 1])
+          windows.push({
+            ...frame,
+            size: [0.085, 2.15, 0.13],
+            at: [`${center}+${side}*(${bay}*0.36-0.04)`, `${y}+1.145`, `${front}+0.06`],
+          })
+        windows.push({
+          ...frame,
+          size: [`${bay}*0.72+0.13`, 0.13, 0.19],
+          at: [center, `${y}+2.19`, `${front}+0.07`],
+        })
+        extras.push({
+          ...frame,
+          size: [span, 0.16, `${reach}+0.1`],
+          at: [center, `${y}+0.02`, `${front}+${reach}/2-0.05`],
+        })
+        extras.push({
+          component: 'terrace',
+          size: [span, 0.04, reach],
+          at: [center, `${y}+0.12`, `${front}+${reach}/2`],
+          finish: 'oak',
+          tint: '#ad8055',
+        })
+        // Front and both return rails follow the same parametric deck edges.
+        for (const level of [0.25, 1.14]) {
+          extras.push({
+            ...rail,
+            size: [span, 0.065, 0.065],
+            at: [center, `${y}+${level}`, `${edge}-0.04`],
+          })
+          for (const side of [-1, 1])
+            extras.push({
+              ...rail,
+              size: [0.065, 0.065, reach],
+              at: [`${center}+${side}*(${half}-0.04)`, `${y}+${level}`, `${front}+${reach}/2`],
+            })
+        }
+        const bars = Math.max(5, Math.ceil(w / cols / 0.2))
+        extras.push({
+          ...rail,
+          size: [0.037, 1, 0.04],
+          at: [`${center}-(${half}-0.04)`, `${y}+0.64`, `${edge}-0.04`],
+          repeat: bars + 1,
+          offset: [`(${span}-0.08)/${bars}`, 0, 0],
+        })
+        for (const side of [-1, 1])
+          extras.push({
+            ...rail,
+            size: [0.04, 1, 0.04],
+            at: [`${center}+${side}*(${half}-0.04)`, `${y}+0.64`, `${front}+0.1`],
+            repeat: 4,
+            offset: [0, 0, `(${reach}-0.14)/4`],
+          })
+        continue
       }
       // Keep plinth interrupted at entrances so the walkway remains open.
       if (row === 0 && !isDoor)
@@ -393,7 +458,7 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
   const interior = generateInterior({ storeys: o.storeys, windows: o.windows, doors: doorCount })
   // Fit the rotated facade and eaves within the tabletop's horizontal envelope.
   const yaw = (12 * Math.PI) / 180
-  const frontExtension = Math.max(hasWing ? 1.2 : 0, hasPorch ? 1.1 : 0, hasTerrace ? 0.9 : 0)
+  const frontExtension = Math.max(hasWing ? 1.2 : 0, hasPorch ? 1.1 : 0, hasTerrace ? 1.2 : 0)
   const roofDepth = d + Math.max(0.7, frontExtension + 0.4)
   const envelope = Math.max(
     (w + 0.74) * Math.cos(yaw) + roofDepth * Math.sin(yaw),
@@ -446,7 +511,7 @@ export function facadeBlueprint(raw: unknown, rawDimensions: unknown = {}) {
                 max: 1.5,
                 step: 0.1,
                 unit: 'm',
-                initial: 0.9,
+                initial: 1.2,
               },
             ]
           : []),

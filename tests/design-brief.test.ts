@@ -181,3 +181,33 @@ test('wing component can be revised through Forma and terrace works without wind
   if (allDoorObj.kind !== 'widget') throw Error()
   assert.ok(assemblySchema.parse(allDoorObj.config).design.components?.some((c) => c.id === 'wing'))
 })
+
+test('a terrace has floor-level access, three rail runs and editable cantilever depth', () => {
+  for (const massing of ['single', 'right', 'center', 'left']) {
+    const result = createDesignBrief(
+      { ...facade, massing, terrace: 'present', windows: massing === 'left' ? 0 : 8, doors: 2 },
+      { width: 12, depth: 8, height: 6 },
+    )
+    const object = result.blueprint.objects[0]
+    if (object.kind !== 'widget') throw Error()
+    for (const depth of [0.5, 1.2, 1.5]) {
+      const config = assemblySchema.parse({
+        ...(object.config as object),
+        values: { terrace_projection: depth },
+      })
+      const parts = compileAssembly(config)
+        .steps.flatMap((s) => s.pieces)
+        .filter((p) => p.component === 'terrace')
+      const deck = parts.find((p) => p.finish === 'oak')!
+      const opening = parts.find((p) => p.finish === 'glass')!
+      assert.equal(deck.size[2], depth)
+      assert.equal(deck.at[0], opening.at[0])
+      assert.ok(Math.abs(opening.at[1] - opening.size[1] / 2 - (deck.at[1] - deck.size[1] / 2)) < 1e-6)
+      const upper = parts.filter((p) => p.finish === 'metal' && p.at[1] > 4)
+      assert.equal(upper.length, 3)
+      assert.equal(upper.filter((p) => p.size[2] === depth).length, 2)
+      assert.ok(Math.abs(upper[0].at[2] - (4 + depth - 0.04)) < 1e-6)
+      assert.ok(parts.filter((p) => p.finish === 'metal' && p.size[1] > 0.8).length >= 10)
+    }
+  }
+})

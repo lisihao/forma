@@ -51,12 +51,19 @@ test('brick uses running bond and metre-scale repeats with disposable GLB-compat
     { tint: 0xcc8877 },
     library,
   )
+  const preview = lease.material.map!
+  assert.ok(preview instanceof THREE.DataTexture)
+  assert.deepEqual(preview.repeat.toArray(), pattern.repeat.toArray())
+  let previewDisposals = 0
+  preview.addEventListener('dispose', () => previewDisposals++)
   await new Promise((resolve) => setImmediate(resolve))
+  assert.notEqual(lease.material.map, preview)
   assert.equal(lease.material.map?.name, 'Forma running-bond brick (0.22 × 0.075 m)')
   assert.ok(lease.material.map instanceof THREE.DataTexture)
   let disposed = 0
   lease.material.map!.addEventListener('dispose', () => disposed++)
   lease.dispose()
   assert.equal(disposed, 1)
+  assert.equal(previewDisposals, 1)
   ctrl.abort()
 })

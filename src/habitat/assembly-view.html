@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="以 Forma 本地打开三维装配模型，旋转、缩放和检查细节。"><title>Forma 模型查看器</title>
+<style>
+/* Hallmark · shape: app screen · genre: architectural model review · theme: custom Forma · signature: a single working model · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V3 · preserve all five viewing directions at narrow widths */
+:root{--paper:#ebe9e1;--ink:#252d28;--surface:#faf9f5;--accent:#1f5c49;--quiet:#515851;--edge:#d6d5cb;--face:system-ui,-apple-system,"PingFang SC",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;overflow-x:clip;color:var(--ink);background:var(--paper);font:15px/1.5 var(--face)}
+body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{padding:8px clamp(12px,3vw,40px);background:var(--surface)}
+h1{text-wrap:balance;font-size:16px;font-weight:580;margin:0;min-width:0;overflow-wrap:break-word}
+strong{font-size:22px;letter-spacing:-.05em;color:var(--accent)}
+main{position:relative;min-height:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+button{font:inherit;min-width:44px;min-height:44px;cursor:pointer;color:inherit;border:0;background:var(--surface);border-radius:6px;padding:0 12px}
+button:hover{background:var(--paper)}button:active{background:var(--edge)}button:disabled{color:var(--quiet);cursor:default;opacity:0.6}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+nav{gap:4px;flex-wrap:wrap;justify-content:center}
+.zoom{position:absolute;right:16px;bottom:16px;background:var(--surface);border-radius:9px;font-size:22px;display:grid}
+output{position:absolute;left:14px;bottom:16px;color:var(--quiet);background:var(--surface);max-width:70%;pointer-events:none}
+footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}footer span{color:var(--quiet);font-size:14px}
+dialog{max-width:min(91%,620px);border:1px solid var(--edge);border-radius:12px;padding:16px}pre{font:13px/1.5 var(--face);white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:660px){footer{flex-direction:column-reverse;gap:2px}nav{width:100%;justify-content:space-between}button{padding-inline:8px}footer span{font-size:13px}}
+</style></head>
+<body><header><strong>Forma</strong><h1>模型轻览</h1><button id="about">说明</button></header>
+<main><canvas aria-label="拖动旋转模型，滚轮或双指缩放"></canvas><output>载入三维模型…</output><div class="zoom"><button data-view="in" aria-label="放大">＋</button><button data-view="out" aria-label="缩小">−</button></div></main>
+<footer><span>拖动环绕，滚轮或双指缩放</span><nav aria-label="视角"><button data-view="home">全景</button><button data-view="front">正面</button><button data-view="side">侧面</button><button data-view="back">背面</button><button data-view="top">俯看</button></nav></footer>
+<dialog><form method="dialog"><button>关闭</button></form><p>模型轻览版，使用 Forma 的原始装配与程序材质。进入室内或与伴侣互动请打开完整场景。修改设计请使用作者版。</p><a id="source" download="matsynth-source.zip">Matsynth 源码</a><pre></pre></dialog>
+<script id="assembly" type="application/json">@@assembly@@</script>
+<script id="forma-world-resources" type="application/json">@@resources@@</script>
+<script id="notices" type="application/json">@@notices@@</script>
+<script>
+document.querySelector('#about').onclick=()=>{
+ const read=id=>JSON.parse(document.getElementById(id).textContent)
+ document.querySelector('#source').href='data:application/zip;base64,'+read('forma-world-resources')['@@source@@']
+ document.querySelector('pre').textContent=read('notices').join('\n\n')
+ document.querySelector('dialog').showModal()
+}
+;(async()=>{
+const js=Uint8Array.from(atob('@@runtime@@'),c=>c.charCodeAt(0))
+const stream=new Blob([js]).stream().pipeThrough(new DecompressionStream('gzip'))
+const url=URL.createObjectURL(new Blob([await new Response(stream).arrayBuffer()],{type:'text/javascript'}))
+const script=document.createElement('script')
+script.src=url
+script.onload=()=>URL.revokeObjectURL(url)
+script.onerror=()=>{URL.revokeObjectURL(url);document.querySelector('output').textContent='浏览器无法启动查看器，请用新版 Chrome 或 Safari 打开。'}
+document.body.append(script)
+})().catch(e=>document.querySelector('output').textContent='查看器加载失败。'+e.message)
+</script></body></html>

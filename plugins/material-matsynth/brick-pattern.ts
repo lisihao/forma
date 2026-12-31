@@ -17,7 +17,7 @@ export function brickPattern(source: THREE.DataTexture, tint: number) {
       // 10 mm recessed mortar in both directions.
       const mortar =
         Math.min(rowPosition, 1 - rowPosition) < 0.067 || Math.min(colPosition, 1 - colPosition) < 0.023
-      const brick = Math.floor((x / width) * 2 + row * 0.5)
+      const brick = Math.floor((x / width) * 2 + row * 0.5) % 2
       const variation = 0.93 + ((brick * 17 + row * 29) % 13) / 100
       const i = (y * width + x) * 4
       for (let c = 0; c < 3; c++)
@@ -38,4 +38,16 @@ export function brickPattern(source: THREE.DataTexture, tint: number) {
   result.anisotropy = 8
   result.needsUpdate = true
   return result
+}
+
+/** A cold mount already shows the declared courses. The PBR lease replaces
+ * this neutral clay tile when ready and restores it if the plugin detaches. */
+export function previewBrick(tint: number) {
+  const size = 128
+  const clay = new THREE.DataTexture(new Uint8Array(size * size * 4).fill(175), size, size)
+  try {
+    return brickPattern(clay, tint)
+  } finally {
+    clay.dispose()
+  }
 }

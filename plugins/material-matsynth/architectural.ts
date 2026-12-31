@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { MountContext } from '../../src/plugins/types'
 import { bindFinish } from './finish'
-import { brickPattern } from './brick-pattern'
+import { brickPattern, previewBrick } from './brick-pattern'
 import type { Matter } from './kernel'
 import { finishes, type MaterialLibrary } from './library'
 
@@ -299,6 +299,14 @@ export function architecturalFinish(
   if (profile && options.vertical) rotateTextureCoordinates(material)
   let release = () => {}
   const optics: Array<ReturnType<typeof acquireOpticalTexture>> = []
+  const preview =
+    key === 'brick' && options.detail !== false
+      ? previewBrick(options.tint ?? solids.brick.tint)
+      : undefined
+  if (preview) {
+    material.map = preview
+    material.color.setHex(0xffffff)
+  }
   try {
     if (profile && options.detail !== false)
       release = bindFinish(
@@ -340,6 +348,7 @@ export function architecturalFinish(
     }
   } catch (error) {
     release()
+    preview?.dispose()
     for (const tile of optics) tile.dispose()
     material.dispose()
     throw error
@@ -350,6 +359,7 @@ export function architecturalFinish(
     disposed = true
     ctx.signal.removeEventListener('abort', dispose)
     release()
+    preview?.dispose()
     for (const tile of optics) tile.dispose()
     material.dispose()
   }
