@@ -1,5 +1,8 @@
 import { Vector3 } from 'three'
-import { WorldFigures } from '../spatial/world-figure'
+let figuresClass: typeof import('../spatial/world-figure').WorldFigures | undefined
+export async function prepareFigures() {
+  figuresClass ??= (await import('../spatial/world-figure')).WorldFigures
+}
 import type { FormaPlugin } from './types'
 
 export const lin: FormaPlugin = {
@@ -11,10 +14,12 @@ export const lin: FormaPlugin = {
   register(host) {
     host.actors.register({
       id: 'lin',
+      legacyAssets: true,
       title: '林岚（GNM 内置）',
       resources: ['/habitat/lin.fgp', '/habitat/lin.webp', '/habitat/wardrobe.webp'],
       mount({ root, camera, assets, daylight, error, signal }) {
-        const figures = new WorldFigures(root, error, daylight)
+        if (!figuresClass) throw Error('引导员尚未准备完成')
+        const figures = new figuresClass(root, error, daylight)
         let last = ''
         let seconds = performance.now() / 1000
         return {

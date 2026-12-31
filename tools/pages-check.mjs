@@ -32,8 +32,18 @@ const name = 'With-VRM.html',
   file = resolve(scratch, name)
 const state = (p) => p.evaluate(() => window.__habitat)
 const devices = [
-  { viewport: { width: 1440, height: 900 }, deviceScaleFactor: software ? 0.5 : 1, isMobile: false, hasTouch: false },
-  { viewport: { width: 390, height: 844 }, deviceScaleFactor: software ? 1 : 3, isMobile: true, hasTouch: true },
+  {
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: software ? 0.5 : 1,
+    isMobile: false,
+    hasTouch: false,
+  },
+  {
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: software ? 1 : 3,
+    isMobile: true,
+    hasTouch: true,
+  },
 ]
 const report = {
   started: new Date().toISOString(),
@@ -72,7 +82,10 @@ const mock = await visionServer(new URL(site.url).origin)
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
-  args: ['--mute-audio', ...(software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
+  args: [
+    '--mute-audio',
+    ...(software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+  ],
 })
 report.chrome = browser.version()
 
@@ -297,7 +310,20 @@ async function save(p, path) {
   assert.equal(bytes.length, estimate)
   assert.ok(!bytes.includes(mockKey) && !bytes.includes(mock.url))
   assert.ok(bytes.includes('Copyright (c) 2019-2026 pixiv Inc.'))
-  return bytes
+  // The standard download must not carry the unused GNM companion. Exercise
+  // that optional second actor in a separate explicit two-actor delivery.
+  const resources = (data) =>
+    JSON.parse(data.toString('utf8').match(/id="forma-world-resources">([^<]+)</)[1])
+  assert.ok(!Object.hasOwn(resources(bytes), '/habitat/lin.fgp'))
+  await p.click('#export')
+  await p.check('#share-guide')
+  const [pair] = await Promise.all([p.waitForEvent('download'), p.click('#share-download')])
+  await pair.saveAs(path)
+  const expanded = await readFile(path)
+  assert.ok(expanded.length > bytes.length)
+  assert.ok(Object.hasOwn(resources(expanded), '/habitat/lin.fgp'))
+  assert.ok(!expanded.includes(mockKey) && !expanded.includes(mock.url))
+  return expanded
 }
 async function staticRun(p, mobile) {
   console.log('Checking static entries', p.viewportSize())

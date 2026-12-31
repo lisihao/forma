@@ -1,3 +1,8 @@
+import {
+  actorResourcePaths,
+  supportsFurnishing,
+  supportsWorldResource,
+} from '../composer/world-resources'
 import { defaultCamera } from '../spatial/camera-profile'
 import type { ActorSource } from './splat-package'
 import { plugins } from '../plugins/catalog'
@@ -167,7 +172,8 @@ export function pluginPanel(
         const current = actor.id === actorId
         const select = button(actor.title, () => useActor(actor.id))
         select.dataset.use = actor.id
-        select.disabled = !ready
+        select.disabled =
+          !ready || (offline && !actorResourcePaths(actor.id).every(supportsWorldResource))
         select.setAttribute('aria-pressed', String(current))
         buttons.append(select)
         const source = actor.file
@@ -250,7 +256,12 @@ export function pluginPanel(
           row.append(toggle)
         }
         let action: HTMLButtonElement | undefined
-        if (plugin.enabled && feature?.port === 'worlds' && skin !== feature.id)
+        if (
+          plugin.enabled &&
+          feature?.port === 'worlds' &&
+          skin !== feature.id &&
+          supportsFurnishing(feature.id)
+        )
           action = button('换世', () => useWorld(feature.id))
         if (
           plugin.enabled &&

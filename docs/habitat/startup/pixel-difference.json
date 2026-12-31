@@ -1,0 +1,44 @@
+{
+  "seaside-residence": {
+    "full_image": {
+      "mae_rgb_0_to_255": 1.0062543724279835,
+      "p95_channel_difference": 3.0,
+      "p99_channel_difference": 6.0,
+      "pixels_changed_gt_1_channel": 0.39335416666666667
+    },
+    "scene_without_ui": {
+      "mae_rgb_0_to_255": 1.2153787596321153,
+      "p95_channel_difference": 3.0,
+      "p99_channel_difference": 7.0,
+      "pixels_changed_gt_1_channel": 0.47516032811334824
+    },
+    "actor_region": {
+      "mae_rgb_0_to_255": 0.4520972972972973,
+      "p95_channel_difference": 2.0,
+      "p99_channel_difference": 3.0,
+      "pixels_changed_gt_1_channel": 0.18587027027027028
+    },
+    "note": "Identical viewport and camera. Pixel differences also include scene timing and UI state; inspect images before attributing them to asset degradation."
+  },
+  "seaside-speaker": {
+    "full_image": {
+      "mae_rgb_0_to_255": 0.9382258230452675,
+      "p95_channel_difference": 3.0,
+      "p99_channel_difference": 4.0,
+      "pixels_changed_gt_1_channel": 0.37866743827160493
+    },
+    "scene_without_ui": {
+      "mae_rgb_0_to_255": 1.1331966194382301,
+      "p95_channel_difference": 3.0,
+      "p99_channel_difference": 5.0,
+      "pixels_changed_gt_1_channel": 0.4574179716629381
+    },
+    "actor_region": {
+      "mae_rgb_0_to_255": 0.42757837837837837,
+      "p95_channel_difference": 2.0,
+      "p99_channel_difference": 3.0,
+      "pixels_changed_gt_1_channel": 0.17172972972972972
+    },
+    "note": "Identical viewport and camera. Pixel differences also include scene timing and UI state; inspect images before attributing them to asset degradation."
+  }
+}

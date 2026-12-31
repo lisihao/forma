@@ -4,6 +4,7 @@ import projectIsland from '../../examples/habitat/project-island.world.json'
 import island from '../../examples/habitat/island-beacon.world.json'
 import { readBounded } from '../../plugins/forge-sculta/artifact'
 import { hasLocalBackend } from '../site-url'
+import { preloadSimreadyIndex } from '../assets-hub/simready'
 import { plugins } from '../plugins/catalog'
 import {
   btn,
@@ -297,8 +298,8 @@ export function openWorldPanel(
   compile.id = 'world-compile'
   const save = button(
     '下载蓝图',
-    () => {
-      const ir = readIR()
+    async () => {
+      const ir = await readReadyIR()
       download(ir.world.title + '.world', ir)
     },
     Download,
@@ -307,7 +308,7 @@ export function openWorldPanel(
   const copy = button(
     '复制蓝图',
     async () => {
-      const text = formatIR(readIR())
+      const text = formatIR(await readReadyIR())
       try {
         await navigator.clipboard.writeText(text)
         if (valid()) status.textContent = '已复制 World IR 蓝图。'
@@ -368,6 +369,20 @@ export function openWorldPanel(
       if (e instanceof SyntaxError) throw Error('请检查蓝图 JSON 语法。' + e.message)
       throw e
     }
+  }
+  async function readReadyIR() {
+    const text = code.value
+    let needsIndex = false
+    try {
+      needsIndex = JSON.stringify(JSON.parse(text)).includes('asset://nvidia-simready/')
+    } catch {
+      return readIR()
+    }
+    if (needsIndex) {
+      await preloadSimreadyIndex()
+      if (!valid() || code.value !== text) throw Error('蓝图已更改，请重新操作。')
+    }
+    return readIR()
   }
   function render() {
     const running = state.phase === 'running',
@@ -440,9 +455,10 @@ export function openWorldPanel(
   }
   async function run(route: 'generate' | 'compile') {
     if (state.phase === 'running' || !valid()) return
+    change({ phase: 'running', route })
     try {
-      const currentIR = code.value.trim() ? readIR() : undefined
-      change({ phase: 'running', route })
+      const currentIR = code.value.trim() ? await readReadyIR() : undefined
+      if (!valid()) return
       const images = new Map<string, string>()
       const thumbnail = (id: string, png: string) => images.set(id, png)
       const result =

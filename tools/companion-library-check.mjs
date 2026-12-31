@@ -272,7 +272,7 @@ async function catalog() {
     assert.deepEqual(decodeResource(vrmSlot(pilot), vrmKey), originalVrm)
     assert.ok(!pilot.includes('id="forma-stock-vrm">'))
     const included = pilotFiles(pilot)
-    assert.deepEqual(included, ['clear.png', 'coat.png', 'legs.png', 'pilot.glb'])
+    assert.deepEqual(included, ['clear.png', 'coat.webp', 'legs.png', 'pilot.glb', 'pistol.glb'])
     for (const file of [files.rigged, files.bare, files.vrm]) {
       assert.ok(!pilot.includes(file.buffer.toString('base64')))
       assert.ok(!pilot.includes(file.name))

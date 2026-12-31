@@ -12,7 +12,7 @@ import {
   type AssetEntry,
   type AssetHub,
 } from '../assets-hub/store'
-import { offlinePlayer, simreadyEntry } from '../assets-hub/simready'
+import { offlinePlayer, preloadSimreadyIndex, simreadyEntry } from '../assets-hub/simready'
 import {
   glbReceipt,
   MissingSimreadyModel,
@@ -32,6 +32,7 @@ async function load(
   source: AssetCandidate['source'],
   hub: AssetHub,
 ): Promise<LoadedAsset> {
+  if (source === 'simready') await preloadSimreadyIndex()
   if (source === 'simready' && typeof document !== 'undefined') {
     const node = document.getElementById('forma-world-resources')
     if (node?.textContent) {
@@ -142,6 +143,12 @@ export async function assembleCandidate(
   id: string,
   hub: AssetHub = assets,
 ): Promise<HabitatSpec> {
+  if (
+    candidate.source === 'simready' ||
+    JSON.stringify(spec).includes('asset://nvidia-simready/') ||
+    JSON.stringify(source).includes('asset://nvidia-simready/')
+  )
+    await preloadSimreadyIndex()
   const original = parseHabitat(spec)
   const ir = parseWorldIR(source)
   if (

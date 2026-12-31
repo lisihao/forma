@@ -1,7 +1,8 @@
 import type { ActorSource, SplatOptions } from './splat-package'
+import { CompanionStore } from './companion-store'
 import { CompanionLibrary, libraryDatabase } from './companion-library'
 import { prepareActor, prepareSaved, prepareBatch } from './companion-source'
-import { recoverPortableVrm, withStockVrm, vrmExportSizes } from './portable-vrm'
+import type { vrmExportSizes } from './portable-vrm'
 import { hasMechanism } from '../composer/mechanics'
 import {
   ArrowLeftRight,
@@ -24,33 +25,22 @@ import {
   Sun,
   ChevronsUpDown,
 } from 'lucide'
-import { optionalExamples } from '../../examples/habitat/optional'
-import personal from '../../examples/habitat/personal-study.json'
-import sprint from '../../examples/habitat/sprint-board.json'
-import cafe from '../../examples/habitat/cafe-day.json'
-import studio from '../../examples/habitat/studio-ops.json'
-import workshop from '../../examples/habitat/living-mechanics.world.json'
-import homeWorld from '../../examples/habitat/co-built-home.world.json'
+import { presetFor, studios, workshop, homeId } from './presets'
+import { ensureCatalog, needsCatalog } from '../plugins/activation'
+import { preloadSimreadyIndex } from '../assets-hub/simready'
 import { homeConfig } from '../../plugins/world-co-built-home/config'
-import { homePanel } from './home-panel'
-import { capabilitiesPanel } from './capabilities-panel'
+import { MessageSquareText } from 'lucide'
 // The portable builder inlines the CSS bundle of the first entry point.
 import './habitat.css'
 import './capabilities-panel.css'
 import { reconcileTargets } from '../world-capabilities/targets'
-import { reopenHome } from './home-save'
-import { memoryKey, publicHomeCharacter, retainHomeLook, shareHome } from './home-runtime'
+import { worldKey, memoryKey, publicHomeCharacter, retainHomeLook, shareHome } from './home-archive'
 import { physicsPanel } from './physics-panel'
-import projectIsland from '../../examples/habitat/project-island.world.json'
-import seasideAtelier from '../../examples/habitat/seaside-atelier.world.json'
-import seasideResidence from '../../examples/habitat/seaside-residence.world.json'
-import seasideSpeaker from '../../examples/habitat/seaside-speaker.world.json'
 import { atelierPanel } from './atelier'
 import { designTools, studioAsset } from './design'
 import { partPanel } from './part-panel'
 import { projectPanel } from './project-panel'
 import { companionPanel } from './companion-panel'
-import island from '../../examples/habitat/island-beacon.world.json'
 import {
   btn,
   button,
@@ -74,7 +64,6 @@ import {
 } from '../composer/habitat-session'
 import {
   desk,
-  habitatSchema,
   measureOf,
   readHabitat,
   widgetOnly,
@@ -85,13 +74,12 @@ import { plugins } from '../plugins/catalog'
 import { widgetSurface } from './widget-surface'
 import { pluginPanel } from './plugin-panel'
 import {
-  packageHabitatWithResources,
-  packageCustomerViewerWithResources,
-  estimateHabitatBytes,
-  habitatRuntimeBytes,
-  pilotResourceBytes,
-} from '../composer/portable'
-import { habitatRecordings, readWorldResource } from '../composer/world-resources'
+  habitatRecordings,
+  readWorldResource,
+  supportsFurnishing,
+  actorResourcePaths,
+  supportsWorldResource,
+} from '../composer/world-resources'
 import { createHabitatAudio } from '../spatial/habitat-audio'
 import { defaultCamera } from '../spatial/camera-profile'
 import { amountText } from './layout'
@@ -102,11 +90,9 @@ import { outdoorControls, overlook } from './outdoor'
 import type { Snapshot } from '../ecs/transfer'
 import { installShapeDialog } from './shape-dialog'
 import { createTable } from './table'
-import { openAssetHub } from '../assets-hub/panel'
 import { showSimreadyCredits } from '../assets-hub/simready-panel'
 import { SIMREADY_WIDGET } from '../assets-hub/simready-glb'
 import { liveWorldIR } from '../world-ir/source'
-import { openWorldPanel } from '../world-ir/panel'
 import { applyWorld, assembleAssets } from '../world-ir/compiler'
 import { parseWorldIR, type WorldIR } from '../world-ir/ir'
 import { createInspector } from './inspector'
@@ -149,42 +135,85 @@ function embeddedTemplate() {
 let portableVrm: File | undefined
 if (embedded) {
   try {
-    portableVrm = await recoverPortableVrm(document, '/plugins/actor-vrm/atelier.vrm')
+    portableVrm = await (
+      await import('./portable-vrm')
+    ).recoverPortableVrm(document, '/plugins/actor-vrm/atelier.vrm')
   } catch (error) {
     byId('loading').textContent = '无法恢复离线伴侣。' + message(error)
     throw error
   }
 }
 const offline = embedded ? embeddedTemplate() : undefined
-const examples = [
-  personal,
-  studio,
-  sprint,
-  cafe,
-  ...optionalExamples.filter((spec) => habitatSchema.safeParse(spec).success),
-]
-// A reviewed widget editor can link directly to its optional example. Hash
-// input never imports code or displaces an embedded application.
+const shared = parseViewpoint(location.hash)
+const meadow = shared || location.hash === '#golden-meadow'
+const route = !embedded ? presetFor(location.hash) : undefined
+const presets = async () => (await import('./classics')).classics()
+const examples = route ? [] : await presets()
+const tabs = ['domain', 'example', 'sprint', 'cafe']
 const entry =
   !embedded && plugins.widgets.get(location.hash.slice(1))?.editor ? location.hash.slice(1) : undefined
 const example =
   entry && examples.find((s) => 'widgets' in s && s.widgets?.some((w) => w.type === entry))
-const initial = openHabitat(embedded ? JSON.parse(embedded.textContent ?? 'null') : example || personal)
-const tabs = ['domain', 'example', 'sprint', 'cafe']
-const initialMeta = readHabitat(initial.session.current).spec.meta
-const slot = examples.findIndex((e) => e.meta.id === initialMeta.id)
-type WorldTab = typeof initial & { firstSkin: string; defaultSkin: string }
-let worlds: WorldTab[] = examples.map((v, i) => {
-  const opened = i === slot ? initial : openHabitat(v)
+type Opened = ReturnType<typeof openHabitat>
+type WorldTab = Opened & { firstSkin: string; defaultSkin: string }
+function tab(opened: Opened): WorldTab {
   return {
     ...opened,
     firstSkin: opened.skin,
     defaultSkin: readHabitat(opened.session.current).spec.meta.skin,
   }
+}
+async function initialWorld(): Promise<Opened> {
+  if (embedded) {
+    const source = embedded.textContent ?? 'null'
+    if (source.includes('asset://nvidia-simready/')) await preloadSimreadyIndex()
+    return openHabitat(JSON.parse(source))
+  }
+  if (!route) return openHabitat(example || examples[0])
+  const preset = (await route.load()).default
+  if (JSON.stringify(preset).includes('asset://nvidia-simready/')) await preloadSimreadyIndex()
+  const input = parseWorldIR(preset)
+  if (meadow) {
+    input.world.id = 'golden-meadow'
+    input.world.title = '黄金草坡'
+    input.world.camera = 'cinema'
+    for (const task of input.domain.tasks) delete task.risk
+  }
+  let restored: Opened | undefined
+  if (input.world.id === homeId) {
+    try {
+      const saved = localStorage.getItem(worldKey)
+      if (saved) {
+        await ensureCatalog()
+        if (saved.includes('asset://nvidia-simready/')) await preloadSimreadyIndex()
+        restored = (await import('./home-save')).reopenHome()
+      }
+    } catch (e) {
+      feedback('未能读取上次的房间。' + message(e), true)
+    }
+  }
+  const opened = restored ?? openHabitat((await assembleAssets(input)).spec)
+  return { ...opened, worldIR: opened.worldIR ?? input }
+}
+const initial = await initialWorld().catch((error) => {
+  byId('loading').textContent = '无法打开世界。' + message(error)
+  throw error
 })
-if (slot < 0) worlds.push({ ...initial, firstSkin: initial.skin, defaultSkin: initialMeta.skin })
+const initialMeta = readHabitat(initial.session.current).spec.meta
+const slot = examples.findIndex((e) => e.meta.id === initialMeta.id)
+let worlds: WorldTab[] = examples.map((v, i) => tab(i === slot ? initial : openHabitat(v)))
+if (slot < 0) worlds.push(tab(initial))
 if (customerView) for (const candidate of worlds) candidate.session.lockForViewing()
 let domain = slot < 0 ? worlds.length - 1 : slot
+async function includeExamples() {
+  if (examples.length) return
+  const extra = await presets()
+  if (examples.length) return
+  const added = extra.map((v) => tab(openHabitat(v)))
+  examples.push(...extra)
+  worlds.unshift(...added)
+  domain += added.length
+}
 let future: PortalPair | undefined
 const world = () => worlds[domain]
 const current = () => future?.session ?? world().session
@@ -194,8 +223,14 @@ function skinInView() {
 }
 function nextWorld() {
   const first = world().firstSkin
-  const choices = plugins.worlds.list().sort((a, b) => Number(b.id === first) - Number(a.id === first))
-  return choices[(choices.findIndex((w) => w.id === skinInView()) + 1) % choices.length]
+  const choices = plugins.worlds
+    .list()
+    .filter((w) => !embedded || supportsFurnishing(w.id))
+    .sort((a, b) => Number(b.id === first) - Number(a.id === first))
+  return (
+    choices[(choices.findIndex((w) => w.id === skinInView()) + 1) % choices.length] ??
+    plugins.worlds.get(skinInView())!
+  )
 }
 const audio = createHabitatAudio({
   async recordings() {
@@ -239,7 +274,6 @@ function presentTransfer(animation: Snapshot, pane?: number) {
 }
 const board = projectPanel(current, () => stage, refresh, presentTransfer)
 const mechanics = physicsPanel(current, () => stage, refresh)
-const studios = [seasideResidence, seasideSpeaker, seasideAtelier]
 const atelier = atelierPanel(current, () => stage, refresh)
 const parts = partPanel(
   current,
@@ -264,8 +298,10 @@ function widgetAction(id: string, action: string, pane?: number) {
         return true
       }
     }
-    if (pane === undefined && id === 'home_console' && action === 'play') return home.launch()
-    if (pane === undefined && id === 'window_hook' && action === 'find') return home.pickKeepsake()
+    if (pane === undefined && id === 'home_console' && action === 'play')
+      return roomTools?.home.launch() ?? false
+    if (pane === undefined && id === 'window_hook' && action === 'find')
+      return roomTools?.home.pickKeepsake() ?? false
     if (pane === undefined) parts.remember(id)
     if (action.startsWith('part/')) {
       if (pane !== undefined) return false
@@ -340,14 +376,79 @@ function currentSource() {
   if (isHome()) ir.world.character = publicHomeCharacter(ir.world.character)
   return ir
 }
-const home = homePanel({
-  current,
-  stage: () => stage,
-  refresh,
-  source: sourceForView,
-  portable: !!embedded,
-})
-const capabilities = capabilitiesPanel(current, refresh, () => stage)
+// Saved automations and book listeners mount before the first edit. A scene
+// with only assembly controls can wait for the user to open the conversation.
+type RoomTools = ReturnType<typeof import('./room-tools').roomTools>
+let roomTools: RoomTools | undefined, mounting: Promise<void> | undefined
+let starter: HTMLButtonElement | undefined
+let ended = false
+function loadRoomTools() {
+  if (roomTools) return Promise.resolve()
+  return (mounting ??= import('./room-tools')
+    .then(({ roomTools: mount }) => {
+      if (ended) return
+      starter?.remove()
+      starter = undefined
+      roomTools = mount({
+        current,
+        stage: () => stage,
+        refresh,
+        source: sourceForView,
+        portable: !!embedded,
+      })
+    })
+    .finally(() => {
+      mounting = undefined
+    }))
+}
+function renderRoomTools(visible: boolean, worldVisible: boolean) {
+  if (roomTools) {
+    roomTools.home.render(view, visible, worldVisible)
+    roomTools.capabilities.render(view)
+    return
+  }
+  const widgets = view.spec.widgets ?? []
+  if (
+    visible ||
+    view.spec.automation ||
+    widgets.some((w) => plugins.widgets.get(w.type)?.programs?.length)
+  ) {
+    void loadRoomTools()
+      .then(() => {
+        if (!ended) refresh()
+      })
+      .catch(report)
+  }
+  if (worldVisible && widgets.some((w) => plugins.widgets.get(w.type)?.assembly)) {
+    if (!starter) {
+      const b = button(
+        '对话',
+        () => {
+          const owner = current(),
+            revision = owner.revision
+          b.disabled = true
+          void loadRoomTools()
+            .then(() => {
+              if (ended) return
+              refresh()
+              if (owner === current() && revision === owner.revision) btn('intent-open').click()
+            })
+            .catch((e) => {
+              b.disabled = false
+              report(e)
+            })
+        },
+        MessageSquareText,
+      )
+      b.id = 'intent-open'
+      b.setAttribute('aria-expanded', 'false')
+      byId('atelier').querySelector('.atelier-bar')!.append(b)
+      starter = b
+    }
+    starter.hidden = false
+    starter.disabled = !stage || current().status !== 'idle'
+  } else if (starter) starter.hidden = true
+}
 const renderDesign = designTools({
   current,
   source: currentSource,
@@ -400,7 +501,8 @@ const renderDesign = designTools({
     refresh()
   },
 })
-function buildWorld() {
+async function buildWorld() {
+  const { openWorldPanel } = await import('../world-ir/panel')
   const owner = current()
   const ir = currentSource()
   openWorldPanel(current, ir, (result, revise) => {
@@ -425,7 +527,7 @@ function buildWorld() {
     byId('integrity').textContent = ''
     stage?.home()
     refresh()
-    if (homeConfig(result.spec)) home.reframe()
+    if (homeConfig(result.spec)) roomTools?.home.reframe()
     else if (result.spec.widgets?.some(hasMechanism)) focusMechanics()
     else if (result.spec.board) board.focus()
     else if (result.spec.ecs?.length) stage?.orbit(0, 0.46, 2.1)
@@ -516,6 +618,8 @@ async function chooseActor(choice: Choice, parent?: AbortSignal) {
 }
 
 function useActor(id: string, file?: File | null, options?: SplatOptions) {
+  if (embedded && !file && !actorResourcePaths(id).every(supportsWorldResource))
+    return Promise.reject(Error('此离线文件未包含所选角色。'))
   return chooseActor({ kind: 'plugin', id, file, options }, options?.signal)
 }
 function chooseSaved(key: string, signal: AbortSignal, progress: (s: string) => void) {
@@ -775,7 +879,7 @@ function refresh(adopted?: number) {
   choosing?.abort()
   choosing = undefined
   const session = current(),
-    ready = session.status === 'idle' && !home.composing
+    ready = session.status === 'idle' && !roomTools?.home.composing
   const previous = shownSession === session ? view : undefined
   if (!previous || future) {
     companion.close()
@@ -811,28 +915,35 @@ function refresh(adopted?: number) {
   for (const [index, id] of tabs.entries()) {
     const tab = btn(id)
     tab.disabled = !ready || !!future
-    tab.setAttribute('aria-pressed', String(index === domain))
-    tab.title = examples[index].meta.title
+    tab.setAttribute('aria-pressed', String(!!examples.length && index === domain))
+    if (examples[index]) tab.title = examples[index].meta.title
+    if (embedded && !tabAvailable(worlds[index])) tab.disabled = true
   }
-  if (domain === 1) btn('example').title = '返回' + personal.meta.title
+  if (domain === 1 && examples.length) btn('example').title = '返回' + examples[0].meta.title
   btn('world-open').disabled = btn('shape-open').disabled = btn('shape').disabled = !ready || !!future
   for (const jump of document.querySelectorAll<HTMLButtonElement>('[data-topic]')) {
     const target = btn(jump.dataset.topic!)
     jump.hidden = target.getAttribute('aria-pressed') === 'true'
     jump.disabled = target.disabled
   }
-  btn('mechanics-open').hidden = !!embedded || spec.meta.id === workshop.world.id
+  btn('mechanics-open').hidden = !!embedded || spec.meta.id === workshop.id
   btn('mechanics-open').disabled = !ready || !!future || !!loadingWorkshop
   btn('undo').disabled = !ready || !session.canUndo
   btn('redo').disabled = !ready || !session.canRedo
   for (const id of ['choose-domain', 'law', 'compare', 'export', 'assets-open'])
     btn(id).disabled = !ready || !!future
-  btn('inspect').disabled = !!future || home.composing
-  btn('tour').disabled = !stage || !ready || !!future
+  btn('inspect').disabled = !!future || !!roomTools?.home.composing
+  btn('tour').disabled =
+    !stage ||
+    !ready ||
+    !!future ||
+    (!!embedded && !worlds.slice(0, examples.length).every(tabAvailable))
   for (const id of ['skin', 'table', 'space', 'enter', 'toggle-view'])
     btn(id).disabled = !ready || !!future
   byId('ledger').inert = !ready
-  btn('skin').title = '换世到' + nextWorld().title
+  const fixedSkin = !!embedded && nextWorld().id === skinInView()
+  if (fixedSkin) btn('skin').disabled = true
+  btn('skin').title = fixedSkin ? '此文件只打包了当前世界' : '换世到' + nextWorld().title
   btn('skin').replaceChildren(
     icon(environment.weather ? Sun : CloudRain, 17),
     el('span', name),
@@ -863,7 +974,7 @@ function refresh(adopted?: number) {
       el('span', '已完成任务 ' + facts.completed + ' / ' + facts.totalTasks),
       el('span', '风险项目 ' + facts.project_risks, facts.project_risks ? 'negative' : ''),
     )
-  } else if (spec.meta.id === workshop.world.id && spec.widgets?.some(hasMechanism)) {
+  } else if (spec.meta.id === workshop.id && spec.widgets?.some(hasMechanism)) {
     summary.length = 0
     summary.push(
       el('span', facts.oven_slot_closed ? '暖杯中' : facts.oven_slot ? '等待关门' : '烤箱待机'),
@@ -915,14 +1026,14 @@ function refresh(adopted?: number) {
   audioScene()
   renderFutures()
   renderView(adopted)
-  if (!customerView) companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
-  if (!customerView) home.render(
-    view,
+  if (!customerView) {
+  companion.render(view, ready && !future && mode === 'space' && !inspector.open(), activeFile())
+  renderRoomTools(
     mode === 'space' && !future && skin === 'co-built-home',
     mode === 'space' && !future && !parts.active(),
   )
-  if (!customerView) capabilities.render(view)
-  if (!customerView) inspector.render(view)
+  inspector.render(view)
+  }
   if (inspector.open()) {
     inventory.render(view, skin, ready && !future, activeFile())
     estimateExport()
@@ -943,8 +1054,7 @@ function showMode(next: typeof mode) {
   mode = next
   if (!customerView) companion.render(view, !future && mode === 'space' && !inspector.open(), activeFile())
   renderView()
-  if (!customerView) home.render(
-    view,
+  if(!customerView) renderRoomTools(
     mode === 'space' && !future && skinInView() === 'co-built-home',
     mode === 'space' && !future && !parts.active(),
   )
@@ -956,19 +1066,21 @@ function focusMechanics() {
 }
 let loadingWorkshop: Promise<number> | undefined
 async function enterWorkshop() {
-  const found = worlds.findIndex((w) => w.worldIR?.world.id === workshop.world.id)
+  const found = worlds.findIndex((w) => w.worldIR?.world.id === workshop.id)
   if (found >= 0) return switchDomain(found)
   if (embedded || loadingWorkshop) return
   const owner = current(),
     revision = owner.revision
   btn('mechanics-open').disabled = true
   try {
-    loadingWorkshop = assembleAssets(parseWorldIR(workshop)).then(({ ir, spec }) => {
-      const opened = openHabitat(spec)
-      return (
-        worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin }) - 1
-      )
-    })
+    loadingWorkshop = assembleAssets(parseWorldIR((await workshop.load()).default)).then(
+      ({ ir, spec }) => {
+        const opened = openHabitat(spec)
+        return (
+          worlds.push({ ...opened, worldIR: ir, firstSkin: opened.skin, defaultSkin: opened.skin }) - 1
+        )
+      },
+    )
     const index = await loadingWorkshop
     if (owner === current() && owner.revision === revision) switchDomain(index)
   } finally {
@@ -976,7 +1088,7 @@ async function enterWorkshop() {
     btn('mechanics-open').disabled = !!future || current().status !== 'idle'
   }
 }
-function chooseDomain() {
+async function chooseDomain() {
   const list = el('div', undefined, 'domain-list')
   for (const [index, candidate] of worlds.entries()) {
     const v = readHabitat(candidate.session.current)
@@ -986,14 +1098,15 @@ function chooseDomain() {
       switchDomain(index)
     })
     item.dataset.world = v.spec.meta.id
+    if (!tabAvailable(candidate)) item.disabled = true
     item.setAttribute('aria-pressed', String(index === domain))
     item.append(
       el('strong', v.spec.meta.title),
       el(
         'span',
-        studios.some((s) => s.world.id === v.spec.meta.id)
+        studios.some((s) => s.id === v.spec.meta.id)
           ? v.spec.character.greeting
-          : v.spec.meta.id === workshop.world.id
+          : v.spec.meta.id === workshop.id
             ? '开门暖杯，拉开抽屉收纳茶器'
             : v.projects
               ? v.facts.project_count + ' 个项目，' + v.facts.pending + ' 项待办'
@@ -1009,18 +1122,22 @@ function chooseDomain() {
     )
     list.append(item)
   }
-  if (!embedded && !worlds.some((w) => w.worldIR?.world.id === workshop.world.id)) {
+  if (!embedded && !worlds.some((w) => w.worldIR?.world.id === workshop.id)) {
     const item = button('', () => {
       close()
       return enterWorkshop()
     })
-    item.dataset.world = workshop.world.id
+    item.dataset.world = workshop.id
     item.disabled = !!loadingWorkshop
-    item.append(el('strong', workshop.world.title), el('span', '开门暖杯，拉开抽屉收纳茶器'))
+    item.append(
+      el('strong', (await workshop.load()).default.world.title),
+      el('span', '开门暖杯，拉开抽屉收纳茶器'),
+    )
     list.prepend(item)
   }
-  for (const studio of studios) {
-    if (embedded || worlds.some((w) => w.worldIR?.world.id === studio.world.id)) continue
+  for (const proposal of studios) {
+    if (embedded || worlds.some((w) => w.worldIR?.world.id === proposal.id)) continue
+    const studio = (await proposal.load()).default
     const item = button('', async () => {
       close()
       const owner = current(),
@@ -1043,7 +1160,17 @@ function chooseDomain() {
   })
   sheet('选择应用', list, enter)
 }
+function tabAvailable(tab: WorldTab) {
+  if (!embedded) return true
+  const spec = readHabitat(tab.session.current).spec
+  return (
+    supportsFurnishing(tab.skin) &&
+    actorResourcePaths(spec.character.actor ?? 'lin').every(supportsWorldResource)
+  )
+}
 function switchDomain(index: number) {
+  if (!worlds[index] || !tabAvailable(worlds[index]))
+    return feedback('离线文件未包含该示例的完整素材。', true)
   if (future || current().status !== 'idle' || index === domain) return
   domain = index
   stage?.home()
@@ -1053,6 +1180,7 @@ function switchDomain(index: number) {
   if (view.spec.widgets?.some(hasMechanism)) focusMechanics()
 }
 function changeSkin(target = nextWorld().id) {
+  if (embedded && !supportsFurnishing(target)) return feedback('此离线文件未包含所选世界。', true)
   const session = current()
   const before = JSON.stringify(session.workspaceSnapshot())
   const app = JSON.stringify(session.save())
@@ -1095,7 +1223,7 @@ async function templateHtml(includeSplat = false) {
 function isHome() {
   // Removing or renaming the console in the editor must not turn sharing a
   // home into permission to package the current personal companion.
-  return view.spec.meta.id === homeWorld.world.id || !!homeConfig(view.spec)
+  return view.spec.meta.id === homeId || !!homeConfig(view.spec)
 }
 function archive(embed = true, stripBusiness = false) {
   const source = embed ? currentSource() : undefined
@@ -1122,7 +1250,11 @@ async function estimateExport() {
     const asset = isHome() ? undefined : activeFile()
     const pilot = isHome() || view.spec.character.actor === 'anime-code'
     const splat = !isHome() && view.spec.character.actor === 'splat-gnm'
-    const template = await templateHtml()
+    const [
+      { estimateScopedHabitatBytes, estimateHabitatBytes, habitatRuntimeBytes, pilotResourceBytes },
+      { vrmExportSizes },
+      template,
+    ] = await Promise.all([import('../composer/portable'), import('./portable-vrm'), templateHtml()])
     // Optional sheets and geometry add bytes without replacing a stock file.
     let vrm
     if (asset?.id === 'vrm' && !asset.remote) {
@@ -1151,7 +1283,15 @@ async function estimateExport() {
           : habitatRuntimeBytes(template, delta)
     playerBytes = { delta, bytes, splat, separate }
     const stock = vrm?.stock ?? 0
-    const size = estimateHabitatBytes(bytes + stock, archive())
+    const snapshot = archive()
+    const size =
+      (!splat && !asset?.remote
+        ? estimateScopedHabitatBytes(
+            template,
+            snapshot,
+            vrm && asset ? { path: asset.resource, delta: vrm.delta, stock: vrm.stock } : undefined,
+          )
+        : undefined) ?? estimateHabitatBytes(bytes + stock, snapshot)
     output.dataset.bytes = String(size)
     output.textContent = (size / 1_000_000).toFixed(2) + ' MB'
     output.title = size.toLocaleString('en-US') + ' B'
@@ -1163,7 +1303,7 @@ function shareSettings() {
   if (customerView) throw Error('客户查看版不能导出。')
   const customer = button('下载客户查看版', async () => {
     close()
-    await exportApp(true, true, false, false, true)
+    await exportApp(true, true, false, false, false,true)
   }, Download)
   customer.id = 'share-customer'
   const customerNote = el('p', '客户版可离线查看与进入室内，不含账目、待办与私人能力输入；请另行检查名称、文字和模型。浏览器查看版不提供防复制保护。', 'customer-share-note')
@@ -1217,6 +1357,10 @@ function shareSettings() {
     '分享前剥离个人业务数据',
     '清空账目与待办明细，保留造型、物件和规则。不会更改你的原作。',
   )
+  const alternate =
+    !embedded && (view.spec.character.actor ?? 'lin') !== 'lin'
+      ? option('share-guide', '附带内置向导', '接收者可以在断网时切换到内置向导，会增大文件。')
+      : undefined
   // Optional for other actors. An exported player can switch and import
   // models offline only if the matching decoder is already in the file.
   const include =
@@ -1266,6 +1410,7 @@ function shareSettings() {
         strip.box.checked,
         include?.box.checked,
         !!publicImports && !publicImports.row.hidden && publicImports.box.checked,
+        alternate?.box.checked,
       )
     },
     Download,
@@ -1277,6 +1422,7 @@ function shareSettings() {
     embed.row,
     strip.row,
     ...(include ? [include.row] : []),
+    ...(alternate ? [alternate.row] : []),
     ...(publicImports ? [publicImports.row] : []),
     summary,
     save,
@@ -1289,6 +1435,7 @@ async function exportApp(
   stripBusiness = false,
   includeSplat = false,
   publicImports = false,
+  withGuide = false,
   customer = false,
 ) {
   if (customerView) throw Error('客户查看版不能导出。')
@@ -1303,14 +1450,23 @@ async function exportApp(
   try {
     const asset = isHome() ? undefined : activeFile()
     if (customer && asset?.remote) throw Error('客户查看版需要内嵌伴侣，请先更换本地角色。')
-    const template = await templateHtml(includeSplat)
+    const [{ packageHabitatWithResources,packageCustomerViewerWithResources }, base] = await Promise.all([
+      import('../composer/portable'),
+      templateHtml(includeSplat),
+    ])
+    const template = withGuide
+      ? base.replace('</head>', '<meta name="forma-include-guide" content="1"></head>')
+      : base
     const runtime =
       publicImports && !asset?.remote
         ? (await import('./remote-companion')).enablePublicImports(template)
         : template
     const player =
       asset?.id === 'vrm' && !asset.remote
-        ? withStockVrm(runtime, await readWorldResource(asset.resource))
+        ? (await import('./portable-vrm')).withStockVrm(
+            runtime,
+            await readWorldResource(asset.resource),
+          )
         : runtime
     const html = customer
       ? asset?.splat && !asset.remote
@@ -1428,7 +1584,7 @@ function hover(key?: string, mode?: 'focus' | 'peek', pane?: number) {
 function drop(key: string, point?: boolean | [number, number]) {
   hover()
   if (key === 'player') {
-    if (home.player()) return
+    if (roomTools?.home.player()) return
     void toggleAudio().catch(report)
     return
   }
@@ -1453,6 +1609,55 @@ function indicateViewpoint(value: NavigationMode) {
   for (const id of viewpoints) btn(id).setAttribute('aria-pressed', String(id === value))
 }
 function bind() {
+  // The initial project does not need the editor's complete extension catalog.
+  // Bind replay to the originating session and discard stale late actions.
+  const extras = new Set([
+    'companion',
+    'inspect',
+    'shape',
+    'shape-open',
+    'assets-open',
+    'world-open',
+    'skin',
+    'design-open',
+    'mechanics-open',
+    'export',
+    'pack',
+  ])
+  const browse = new Set(['choose-domain', 'tour', ...tabs])
+  let intent = 0
+  document.addEventListener(
+    'click',
+    (e) => {
+      const target = e.target instanceof Element ? e.target.closest('button') : null
+      const id = target?.id
+      if (!target || !id || !(extras.has(id) || browse.has(id))) return
+      const ticket = ++intent
+      const needExamples = browse.has(id) && !examples.length
+      if (!needsCatalog() && !needExamples) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      const owner = current(),
+        revision = owner.revision
+      void ensureCatalog()
+        .then(async () => {
+          if (needExamples) await includeExamples()
+          if (browse.has(id) || id === 'world-open' || id === 'inspect') await loadRoomTools()
+          if (
+            ticket !== intent ||
+            owner !== current() ||
+            revision !== owner.revision ||
+            !target.isConnected
+          )
+            return
+          refresh()
+          target.click()
+        })
+        .catch(report)
+    },
+    true,
+  )
+
   const symbols = {
     undo: Undo2,
     redo: Redo2,
@@ -1477,8 +1682,8 @@ function bind() {
   on('choose-domain', chooseDomain)
   on('mechanics-open', enterWorkshop)
   on('world-open', buildWorld)
-  on('assets-open', () =>
-    openAssetHub(current, (entry) => {
+  on('assets-open', async () =>
+    (await import('../assets-hub/panel')).openAssetHub(current, (entry) => {
       if (entry.type === 'world') world().skin = entry.extension!
       mode = 'space'
       refresh()
@@ -1588,7 +1793,8 @@ function bind() {
   on('pack', exportApp)
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return
-    if (e.key === 'Escape' && !e.isComposing && home.composing) return btn('home-cancel').click()
+    if (e.key === 'Escape' && !e.isComposing && roomTools?.home.composing)
+      return btn('home-cancel').click()
     if (e.key === 'Escape' && parts.active()) return parts.exit()
     if (e.key === 'Escape' && future) leavePortals()
     if (e.key === 'Escape' && inspector.open()) btn('hide').click()
@@ -1609,9 +1815,8 @@ async function openLibrary() {
     const { spec } = readHabitat(current().current)
     const config = homeConfig(spec)
     let name = await libraryDatabase(embedded?.textContent ?? undefined, initialAsset)
-    if (embedded) home.scope(name)
+    if (embedded) roomTools?.home.scope(name)
     if (config) name += '/' + memoryKey(spec.meta.id, config)
-    const { CompanionStore } = await import('./companion-store')
     return new CompanionStore(name)
   })
   const key = library.selected
@@ -1619,6 +1824,7 @@ async function openLibrary() {
   try {
     const entry = await library.read(key)
     const { actor, remote } = entry.info
+    if (!plugins.actors.get(actor)) await ensureCatalog()
     if (!plugins.actors.get(actor)) throw Error('此播放器未包含对应的伴侣插件。')
     const source = remote
       ? (await import('./remote-companion')).openRemote(
@@ -1636,45 +1842,6 @@ async function openLibrary() {
   }
 }
 async function start() {
-  // Resolve the linked world before mounting the room. A file always wins over its URL.
-  const shared = parseViewpoint(location.hash)
-  const meadow = shared || location.hash === '#golden-meadow'
-  const preset = meadow
-    ? structuredClone(projectIsland)
-    : new Map<string, unknown>([
-        ['#island-beacon', island],
-        ['#design', seasideResidence],
-        ['#project-island', projectIsland],
-        ...studios.map((s) => ['#' + s.world.id, s] as [string, unknown]),
-        ['#living-mechanics', workshop],
-        ['#co-built-home', homeWorld],
-      ]).get(location.hash)
-  if (!embedded && preset) {
-    // Same editable island and laws, in a separate example with no initial blockers.
-    const input = parseWorldIR(preset)
-    if (meadow) {
-      input.world.id = 'golden-meadow'
-      input.world.title = '黄金草坡'
-      input.world.camera = 'cinema'
-      for (const task of input.domain.tasks) delete task.risk
-    }
-    let restored: ReturnType<typeof openHabitat> | undefined
-    if (input.world.id === homeWorld.world.id) {
-      try {
-        restored = reopenHome()
-      } catch (e) {
-        feedback('未能读取上次的房间。' + message(e), true)
-      }
-    }
-    const opened = restored ?? openHabitat((await assembleAssets(input)).spec)
-    domain = worlds.length
-    worlds.push({
-      ...opened,
-      worldIR: opened.worldIR ?? input,
-      firstSkin: opened.skin,
-      defaultSkin: opened.skin,
-    })
-  }
   const payload = document.getElementById('forma-splat-companion')?.textContent
   const remote = document.getElementById('forma-remote-companion')?.textContent
   if (portableVrm) {
@@ -1713,60 +1880,75 @@ async function start() {
       else report('3DGS 伴侣未载入，当前为自检体。' + message(error))
     }
   }
+  const currentSpec = readHabitat(current().current).spec
+  if (
+    !customerView && (embedded ||
+    !route ||
+    homeConfig(currentSpec) ||
+    currentSpec.automation ||
+    currentSpec.widgets?.some((w) => plugins.widgets.get(w.type)?.programs?.length))
+  ) {
+    await loadRoomTools()
+  }
   const reconnect = customerView ? undefined : await openLibrary()
   bind()
   refresh()
-  stage = await mountHabitat(canvas, {
-    clockChanged: home.clockChanged,
-    actorReady(source, grip) {
-      if (source !== activeFile()) return
-      library.update(source, { grip })
-      const visible = library.get(source)?.pedestal
-      if (visible !== undefined) stage?.setPedestal(visible)
-      companion.showPedestal()
+  stage = await mountHabitat(
+    canvas,
+    {
+      clockChanged: (from, to) => roomTools?.home.clockChanged(from, to),
+      actorReady(source, grip) {
+        if (source !== activeFile()) return
+        library.update(source, { grip })
+        const visible = library.get(source)?.pedestal
+        if (visible !== undefined) stage?.setPedestal(visible)
+        companion.showPedestal()
+      },
+      frame: () => {
+        byId('room').toggleAttribute('data-operating', !!stage?.manipulating())
+        if (serving && !stage?.interactionBusy(serving.pane)) {
+          serving.label.textContent = serving.settled
+          serving = undefined
+        }
+        const caption = byId('line')
+        const line = stage?.cueLine() ?? view.line
+        if (caption.textContent !== line) caption.textContent = line
+        byId('loading').hidden = true
+        mechanics.update()
+        inspector.update()
+        tour.updateMeter()
+      },
+      error: report,
+      mode: indicateViewpoint,
+      editingParts: parts.active,
+      part: parts.pick,
+      signal: () => board.signal(view),
+      attend: (id) => {
+        if (!future && view.projects && id !== board.selected()) board.attend(view, id)
+      },
+      widget: widgetAction,
+      owner: (pane) =>
+        pane === undefined ? current() : (future?.fork.branches[pane].session ?? current()),
+      orient: audio.orient,
+      hover,
+      drop,
+      canEdit: () => !customerView && current().status === 'idle',
+      gestureOwner() {
+        const owner = current(),
+          revision = owner.revision
+        return () => mode === 'space' && current() === owner && owner.revision === revision
+      },
+      select: selectPortal,
+      transfer,
+      dragging(to) {
+        const layer = byId('portal-ui')
+        if (to === undefined) delete layer.dataset.target
+        else layer.dataset.target = String(to)
+      },
     },
-    frame: () => {
-      byId('room').toggleAttribute('data-operating', !!stage?.manipulating())
-      if (serving && !stage?.interactionBusy(serving.pane)) {
-        serving.label.textContent = serving.settled
-        serving = undefined
-      }
-      const caption = byId('line')
-      const line = stage?.cueLine() ?? view.line
-      if (caption.textContent !== line) caption.textContent = line
-      byId('loading').hidden = true
-      mechanics.update()
-      inspector.update()
-      tour.updateMeter()
-    },
-    error: report,
-    mode: indicateViewpoint,
-    editingParts: parts.active,
-    part: parts.pick,
-    signal: () => board.signal(view),
-    attend: (id) => {
-      if (!future && view.projects && id !== board.selected()) board.attend(view, id)
-    },
-    widget: widgetAction,
-    owner: (pane) =>
-      pane === undefined ? current() : (future?.fork.branches[pane].session ?? current()),
-    orient: audio.orient,
-    hover,
-    drop,
-    canEdit: () => !customerView && current().status === 'idle',
-    gestureOwner() {
-      const owner = current(),
-        revision = owner.revision
-      return () => mode === 'space' && current() === owner && owner.revision === revision
-    },
-    select: selectPortal,
-    transfer,
-    dragging(to) {
-      const layer = byId('portal-ui')
-      if (to === undefined) delete layer.dataset.target
-      else layer.dataset.target = String(to)
-    },
-  })
+    skinInView(),
+    view.spec.character.actor ?? 'lin',
+  )
   refresh()
   if (reconnect) {
     void chooseSaved(reconnect, new AbortController().signal, () => {}).catch((error) => {
@@ -1801,7 +1983,7 @@ async function start() {
           domain,
           integrity,
           status: s.status,
-          home: home.diagnostics(),
+          home: roomTools?.home.diagnostics(),
           revision: s.revision,
           shown: view.spec,
           spec: live.spec,
@@ -1841,8 +2023,10 @@ async function start() {
   window.addEventListener('pagehide', (e) => {
     if (!e.persisted) {
       choosing?.abort()
-      capabilities.dispose()
-      home.dispose()
+      ended = true
+      starter?.remove()
+      roomTools?.capabilities.dispose()
+      roomTools?.home.dispose()
       tour.interrupt()
       widgetPanel.clear()
       stage?.dispose()

@@ -4,28 +4,28 @@ import * as THREE from 'three'
 import { glowColors } from '../composer/behavior'
 import { desk, widgetOnly, widgetConfig, type HabitatView, type WorldSkinId } from '../composer/habitat'
 import { plugins } from '../plugins/catalog'
+import { decodeProbeAsset } from '../spatial/probe-asset'
+import { prepareFigures } from '../plugins/builtin-actors'
 import type { Mount } from '../plugins/registry'
 import type {
   ActorInstance,
+  ActorContext,
   ActorLighting,
   WorldInstance,
   OutdoorSettings,
   WorldContext,
+  WorldExtension,
 } from '../plugins/types'
 import { presence, riskCue } from './presence'
 import { portraitCamera, type Framing } from './portrait'
 import { widgetSurface } from './widget-surface'
-import { habitatLights, readWorldResource } from '../composer/world-resources'
+import { readWorldResource } from '../composer/world-resources'
 import { createWorldAssetLoader, decodeImage, loadImageBatch } from '../studio/world-assets'
-import { unpackGeometry } from '../spatial/packed-geometry'
-import { createHabitatInterior } from './interior'
-import { createBasisDecoder } from '../spatial/basis-texture'
+import { createDeskInterior } from './desk-interior'
+import { habitatLights, worldFurnishingPlan } from './stage-resources'
 import { defaultCamera, displayScale, lensScale } from '../spatial/camera-profile'
 import { demandView } from '../spatial/demand-view'
 import { createWeather } from '../spatial/sky-weather'
-import { decodeVessel } from '../spatial/window-bay'
-import { createCourtyard } from '../spatial/courtyard'
-import { createPersimmonTree } from '../spatial/orchard'
 import { RoomState, ease, type Drag } from './room-state'
 import { pairedViews, paneAt, type Viewport } from '../spatial/viewports'
 import { portalFrame } from './portal-frame'
@@ -59,37 +59,56 @@ type Hooks = {
 }
 function furnish(
   view: HabitatView,
-  assets: Awaited<ReturnType<typeof finishes>>,
+  assets: DeskAssets | RoomAssets,
   modern: boolean,
   request: () => void,
   light?: THREE.Texture,
+  deskOnly = false,
 ) {
-  const interior = createHabitatInterior(view.projection.room, assets, modern)
-  const garden = createCourtyard(modern, {
-      surfaces: assets.masonry,
-      lighting: light ? (modern ? assets.gallery : assets.courtyard) : undefined,
-    }),
+  if (!deskOnly && !('masonry' in assets)) throw Error('Room furnishings unavailable')
+  const roomAssets = assets as RoomAssets
+  const interior = deskOnly
+    ? createDeskInterior(assets, modern)
+    : roomAssets.createInterior(view.projection.room, roomAssets, modern)
+  const garden = deskOnly
+      ? {
+          group: new THREE.Group(),
+          atlas: { size: 0, height: 0 },
+          set(_weather: number) {},
+          dispose() {},
+        }
+      : roomAssets.createCourtyard(modern, {
+          surfaces: roomAssets.masonry,
+          lighting: light ? (modern ? roomAssets.gallery : roomAssets.courtyard) : undefined,
+        }),
     root = new THREE.Group()
-  const items = plugins.widgets.mount(
-    'desk-items',
-    (widget, signal) =>
-      widget.mount({
-        id: 'desk',
-        title: widget.title,
-        root,
-        signal,
-        desk,
-        request,
-        dispatch() {},
-        finish: { modern, scans: { walnut: assets.deskMaps.walnut, linen: assets.linen } },
-      }),
-    () => root.removeFromParent(),
-  )
-  const { group, room, balance, surfaces } = interior
-  if (light) {
+  let currentAssets = assets
+  function mountItems() {
+    return plugins.widgets.mount(
+      'desk-items',
+      (widget, signal) =>
+        widget.mount({
+          id: 'desk',
+          title: widget.title,
+          root,
+          signal,
+          desk,
+          request,
+          dispatch() {},
+          finish: {
+            modern,
+            scans: { walnut: currentAssets.deskMaps.walnut, linen: currentAssets.linen },
+          },
+        }),
+      () => root.removeFromParent(),
+    )
+  }
+  let items = mountItems()
+  const { group, room, balance } = interior
+  if (light && !deskOnly) {
     // The KTX alpha is contact AO. Reuse the lightmap sample for occlusion
     // instead of requesting another sampler or changing the draw graph.
-    for (const { material } of surfaces) {
+    for (const { material } of (interior as ReturnType<RoomAssets['createInterior']>).surfaces) {
       material.lightMap = light
       material.lightMapIntensity = modern ? 2.45 : 5.8
       material.onBeforeCompile = (shader) => {
@@ -124,40 +143,53 @@ function furnish(
     balance,
     table: interior.table,
     garden,
-    items,
+    get items() {
+      return items
+    },
+    upgrade(full: DeskAssets) {
+      const before = [
+        currentAssets.oak,
+        currentAssets.deskMaps.walnut,
+        currentAssets.deskMaps.polish,
+        currentAssets.deskMaps.grain,
+        currentAssets.linen,
+      ]
+      const after = [
+        full.oak,
+        full.deskMaps.walnut,
+        full.deskMaps.polish,
+        full.deskMaps.grain,
+        full.linen,
+      ]
+      const upgraded = new Set<THREE.Texture>()
+      group.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+          for (const value of Object.values(material)) {
+            if (!(value instanceof THREE.Texture)) continue
+            const index = before.indexOf(value.image)
+            if (index >= 0 && !upgraded.has(value)) {
+              upgraded.add(value)
+              // Immutable WebGL storage is allocated for the preview dimensions.
+              // Release that allocation before uploading the full-resolution image.
+              value.dispose()
+              value.image = after[index]
+              value.needsUpdate = true
+            }
+          }
+        }
+      })
+      items?.dispose()
+      currentAssets = full
+      items = mountItems()
+      if (!root.parent) group.add(root)
+    },
     dispose() {
       garden.dispose()
       items?.dispose()
       interior.dispose()
     },
   }
-}
-async function loadLighting(renderer: THREE.WebGLRenderer) {
-  const maps = new Map<WorldSkinId, THREE.Texture>()
-  if (new URLSearchParams(location.search).get('lightmap') === 'off') return maps
-  const names = Object.keys(habitatLights) as (keyof typeof habitatLights)[]
-  const [decode, bytes] = await Promise.all([
-    readWorldResource('/habitat/basis.wasm.gzip').then((wasm) => createBasisDecoder(renderer, wasm)),
-    Promise.all(names.map((name) => readWorldResource(habitatLights[name]))),
-  ])
-  try {
-    for (const [i, skin] of names.entries()) {
-      const map = decode(bytes[i])
-      maps.set(skin, map)
-      if (
-        map.mipmaps?.[0]?.width !== 2048 ||
-        map.mipmaps?.[0]?.height !== 2048 ||
-        map.mipmaps?.length !== 12
-      )
-        throw Error('不支持的光照图尺寸')
-      map.channel = 1
-      map.name = skin
-    }
-  } catch (error) {
-    for (const map of maps.values()) map.dispose()
-    throw error
-  }
-  return maps
 }
 const V = THREE.Vector3
 const image = async (key: string) =>
@@ -167,69 +199,48 @@ const image = async (key: string) =>
     }),
     { colorSpaceConversion: 'none', premultiplyAlpha: 'none' },
   )
-async function finishes() {
-  const [
-    oak,
-    art,
-    vessel,
-    glaze,
-    normal,
-    walnut,
-    polish,
-    grain,
-    masonry,
-    courtyard,
-    gallery,
-    bark,
-    linen,
-  ] = await loadImageBatch([
+async function deskFinishes() {
+  const [oak, walnut, polish, grain, linen] = await loadImageBatch([
     readWorldResource('/habitat/oak.webp').then((b) => decodeImage(b, 1280)),
-    readWorldResource('/habitat/art.webp').then((b) => decodeImage(b, 512)),
-    readWorldResource('/habitat/vase.fgp')
-      .then((b) => unpackGeometry(b, 'mesh'))
-      .then(decodeVessel),
-    image('/objects/vase.jpg'),
-    image('/objects/vase-normal.jpg'),
     image('/habitat/walnut.webp'),
     image('/habitat/polish.webp'),
     image('/habitat/polish-normal.webp'),
-    image('/habitat/court-finish.webp'),
-    image('/habitat/courtyard.webp'),
-    image('/habitat/studio-court.webp'),
-    image('/habitat/bark.webp'),
     image('/habitat/linen.webp'),
   ])
   return {
     oak,
-    art,
-    vessel,
-    glaze,
-    normal,
     deskMaps: { walnut, polish, grain },
-    masonry,
-    courtyard,
-    gallery,
-    bark,
     linen,
     dispose() {
-      for (const bitmap of [
-        oak,
-        art,
-        glaze,
-        normal,
-        walnut,
-        polish,
-        grain,
-        masonry,
-        courtyard,
-        gallery,
-        bark,
-        linen,
-      ])
-        if ('close' in bitmap) bitmap.close()
+      for (const bitmap of [oak, walnut, polish, grain, linen]) if ('close' in bitmap) bitmap.close()
     },
   }
 }
+async function deskPreview() {
+  const atlas = await image('/habitat/desk-preview.webp')
+  try {
+    const [oak, walnut, polish, grain, linen] = await loadImageBatch(
+      Array.from({ length: 5 }, (_, i) =>
+        createImageBitmap(atlas, i * 64, 0, 64, 64, {
+          colorSpaceConversion: 'none',
+          premultiplyAlpha: 'none',
+        }),
+      ),
+    )
+    return {
+      oak,
+      deskMaps: { walnut, polish, grain },
+      linen,
+      dispose() {
+        for (const bitmap of [oak, walnut, polish, grain, linen]) bitmap.close()
+      },
+    }
+  } finally {
+    atlas.close()
+  }
+}
+type DeskAssets = Awaited<ReturnType<typeof deskFinishes>>
+type RoomAssets = Awaited<ReturnType<typeof import('./stage-room').roomFinishes>>
 const clamp = THREE.MathUtils.clamp
 // Incident RGB at chest height. A baked image has no surface normals, so use
 // diffuse sky/ground and broad averages of the two directional lights.
@@ -256,11 +267,19 @@ function incidentLight(
   }
   return [rgb.r, rgb.g, rgb.b]
 }
-export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
+export async function mountHabitat(
+  canvas: HTMLCanvasElement,
+  hooks: Hooks,
+  initialSkin?: WorldSkinId,
+  initialActor?: string,
+) {
   const loader = createWorldAssetLoader(async (path) => {
     switch (path) {
       case '/guide/lin.fgm':
-        return unpackGeometry(await readWorldResource('/habitat/lin.fgp'), 'fgm')
+        return (await import('../spatial/packed-geometry')).unpackGeometry(
+          await readWorldResource('/habitat/lin.fgp'),
+          'fgm',
+        )
       case '/guide/lin.png':
         return readWorldResource('/habitat/lin.webp')
       case '/guide/wardrobe.png':
@@ -270,41 +289,152 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
   })
   let began: number | undefined, settledMs: number | undefined
-  async function prepare() {
-    const textures = finishes()
-    let view: ReturnType<typeof demandView> | undefined
-    try {
-      const [assets, person] = await Promise.all([textures, loader.character('/guide/lin.fgm')])
-      view = demandView(canvas, paint, (settled) => {
-        // Auto-exposure finishes on a cached beauty pass, without paint().
-        // Refresh that image once at lock, only if the actor actually changed.
-        if (settled && !portrait.active() && syncLighting()) stage.request()
-        if (began !== undefined && !settling()) {
-          settledMs = performance.now() - began
-          began = undefined
-        }
-        hooks.frame()
+  let disposed = false
+  let deskPromise: Promise<DeskAssets> | undefined
+  let previewPromise: Promise<DeskAssets> | undefined
+  let roomPromise: Promise<RoomAssets> | undefined
+  const maps = new Map<string, THREE.Texture>()
+  const mapPromises = new Map<string, Promise<void>>()
+  let decoder: Promise<(data: Uint8Array) => THREE.Texture> | undefined
+  function deskAssets() {
+    if (!deskPromise)
+      deskPromise = deskFinishes().catch((error: unknown) => {
+        deskPromise = undefined
+        throw error
       })
-      const maps = await loadLighting(view.renderer)
-      return { assets, person, maps, stage: view }
-    } catch (error) {
-      loader.dispose()
-      view?.dispose()
-      void textures.then(
-        (loaded) => loaded.dispose(),
-        () => {},
-      )
-      throw error
-    }
+    return deskPromise
   }
-  const { assets, person, maps, stage } = await prepare()
+  function roomAssets() {
+    if (!roomPromise)
+      roomPromise = Promise.all([deskAssets(), import('./stage-room')])
+        .then(([desk, room]) => room.roomFinishes(desk))
+        .catch((error: unknown) => {
+          roomPromise = undefined
+          throw error
+        })
+    return roomPromise
+  }
+  // Basis and KTX2 bytes are loaded only for a declared room lightmap.
+  function lightAssets(renderer: THREE.WebGLRenderer, id: string) {
+    if (new URLSearchParams(location.search).get('lightmap') === 'off') return Promise.resolve()
+    const old = mapPromises.get(id)
+    if (old) return old
+    if (!decoder)
+      decoder = Promise.all([
+        import('../spatial/basis-texture'),
+        readWorldResource('/habitat/basis.wasm.gzip'),
+      ])
+        .then(([module, wasm]) => module.createBasisDecoder(renderer, wasm))
+        .catch((error: unknown) => {
+          decoder = undefined
+          throw error
+        })
+    const pending = Promise.all([
+      decoder,
+      readWorldResource(habitatLights[id as keyof typeof habitatLights]),
+    ])
+      .then(([decode, bytes]) => {
+        const map = decode(bytes)
+        if (
+          map.mipmaps?.[0]?.width !== 2048 ||
+          map.mipmaps?.[0]?.height !== 2048 ||
+          map.mipmaps?.length !== 12
+        ) {
+          map.dispose()
+          throw Error('不支持的光照图尺寸')
+        }
+        map.channel = 1
+        map.name = id
+        if (disposed) map.dispose()
+        else maps.set(id, map)
+      })
+      .catch((error: unknown) => {
+        mapPromises.delete(id)
+        throw error
+      })
+    mapPromises.set(id, pending)
+    return pending
+  }
+  const environmentMaps = new Map<string, THREE.CubeTexture>()
+  const environmentPromises = new Map<string, Promise<void>>()
+  function environmentAsset(path: string) {
+    if (environmentMaps.has(path)) return Promise.resolve()
+    const existing = environmentPromises.get(path)
+    if (existing) return existing
+    const pending = readWorldResource(path)
+      .then(async (bytes) => {
+        const texture = await decodeProbeAsset(bytes)
+        if (disposed) texture.dispose()
+        else environmentMaps.set(path, texture)
+      })
+      .catch((error: unknown) => {
+        environmentPromises.delete(path)
+        throw error
+      })
+    environmentPromises.set(path, pending)
+    return pending
+  }
+  const readyWorlds = new WeakMap<WorldExtension, DeskAssets | RoomAssets>()
+  function ensureWorld(style: WorldExtension, renderer: THREE.WebGLRenderer) {
+    const plan = worldFurnishingPlan(style)
+    return Promise.all([
+      plan.kind === 'desk' ? (previewPromise ??= deskPreview()) : roomAssets(),
+      ...plan.lights.map((id) => lightAssets(renderer, id)),
+      ...(style.furnishing?.environment ? [environmentAsset(style.furnishing.environment)] : []),
+    ]).then(([assets]) => {
+      if (!disposed) readyWorlds.set(style, assets)
+      return assets
+    })
+  }
+  let rendererView: ReturnType<typeof demandView> | undefined
+  const initial = plugins.worlds.get(initialSkin ?? '') ?? plugins.worlds.list()[0]
+  if (!initial) throw Error('缺少已登记的世界')
+  try {
+    rendererView = demandView(canvas, paint, (settled) => {
+      if (settled && !portrait.active() && syncLighting()) stage.request()
+      if (began !== undefined && !settling()) {
+        settledMs = performance.now() - began
+        began = undefined
+      }
+      hooks.frame()
+    })
+    // The actor never blocks desk creation. Start its legacy data in parallel
+    // only for a provider that declares it, or for older unannotated providers.
+    if (plugins.actors.get(initialActor ?? 'lin')?.legacyAssets !== false)
+      void loader.character('/guide/lin.fgm').catch(() => {})
+    await ensureWorld(initial, rendererView.renderer)
+  } catch (error) {
+    disposed = true
+    loader.dispose()
+    rendererView?.dispose()
+    void deskPromise?.then(
+      (loaded) => loaded.dispose(),
+      () => {},
+    )
+    void previewPromise?.then(
+      (loaded) => loaded.dispose(),
+      () => {},
+    )
+    void roomPromise?.then(
+      (loaded) => loaded.dispose(),
+      () => {},
+    )
+    for (const map of maps.values()) map.dispose()
+    for (const texture of environmentMaps.values()) texture.dispose()
+    throw error
+  }
+  const stage = rendererView
   const { scene, camera, renderer } = stage
   const portrait = portraitCamera(camera)
   let actorRoot: THREE.Group | undefined
   let exterior: ReturnType<typeof createWeather>
-  const tree = createPersimmonTree(17, assets.bark)
+  let tree: ReturnType<RoomAssets['createTree']> | undefined
   const daylight = { center: new V(), radius: 2 }
   let actor: Mount<ActorInstance> | undefined, actorId: string | undefined, actorFile: File | undefined
+  let actorEpoch = 0,
+    actorLoading = false
+  let actorView: HabitatView | undefined
+  let pendingWorld: { style: WorldExtension; args: Parameters<typeof show> } | undefined
   let indicated: string | undefined
   const performanceState = presence(
     () => performance.now() / 1000,
@@ -335,8 +465,6 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       hooks.error,
     ),
   )
-  tree.group.position.set(4.34, -0.22, -1.51)
-  scene.add(tree.group)
   const ray = new THREE.Raycaster(),
     pointer = new THREE.Vector2()
   const target = new V()
@@ -396,7 +524,8 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     performanceState.active()
   // Waiting for an async render receipt is distinct from requesting the
   // next animation frame. Spark will wake the host on its final sort.
-  const settling = () => moving() || !!actor?.call('pendingFrame', (a) => a.pendingFrame?.())
+  const settling = () =>
+    moving() || !!pendingWorld || !!actor?.call('pendingFrame', (a) => a.pendingFrame?.())
   const selected = () => (split ? split.rooms[split.active] : single)
   // Both comparison panes share one actor and one sorted buffer. Sample only
   // the selected room so the two panes cannot invalidate each other forever.
@@ -612,9 +741,9 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     const frame = room.frame
     kit?.balance.set(frame.scaleTilt, frame.lampGlow)
     placeItems(room)
-    tree.set(frame.fruitCount, frame.weather)
+    tree?.set(frame.fruitCount, frame.weather)
     kit?.garden.set(frame.weather)
-    tree.group.visible = !!kit?.garden.group.visible
+    if (tree) tree.group.visible = !!kit?.garden.group.visible
     exterior.set(frame, modern, room.rainPhase)
     world?.call('update', (w) =>
       w.update(
@@ -703,7 +832,7 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
     if (split) {
       split.rooms.forEach((room, i) => {
-        if (!room.shown.size || room.moving || drag)
+        if (!room.shown.size || room.moving || room.dirtyShadow || drag)
           room.advance(now, kit?.balance, drag?.index === i ? drag : undefined)
       })
     } else if (!single.shown.size || single.moving || drag || single.dirtyShadow || placed !== single) {
@@ -764,6 +893,33 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
     const file = local?.file
     const style = plugins.worlds.get(nextSkin) ?? plugins.worlds.list()[0]
+    if (!style || disposed) return
+    // Keep the old world alive while the requested world's declared assets load.
+    // Only the latest request can install a completed async load.
+    if (!readyWorlds.has(style)) {
+      const existing = pendingWorld
+      pendingWorld = { style, args: [next, nextSkin, pair, adopted, local] }
+      if (existing?.style !== style) {
+        void ensureWorld(style, renderer).then(
+          () => {
+            if (disposed || pendingWorld?.style !== style || plugins.worlds.get(style.id) !== style)
+              return
+            const pending = pendingWorld
+            pendingWorld = undefined
+            show(...pending.args)
+          },
+          (error) => {
+            if (!disposed && pendingWorld?.style === style) {
+              pendingWorld = undefined
+              hooks.error(error instanceof Error ? error.message : String(error))
+            }
+          },
+        )
+      }
+      return
+    }
+    pendingWorld = undefined
+    const assets = readyWorlds.get(style)!
     const lens =
       plugins.lenses.get(next.spec.meta.camera ?? defaultCamera) ?? plugins.lenses.get(defaultCamera)
     if (lens) stage.setCamera(lens.id, lens)
@@ -820,10 +976,40 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
                 modern,
                 stage.request,
                 lightmap ? maps.get(lightmap) : undefined,
+                worldFurnishingPlan(style).kind === 'desk',
               )
-              stage.setupEnvironment(kit.room.group, room.w, room.d)
+              if ('bark' in assets && !tree) {
+                tree = assets.createTree(17, assets.bark)
+                tree.group.position.set(4.34, -0.22, -1.51)
+                scene.add(tree.group)
+              }
+              const environment =
+                style.furnishing?.environment && environmentMaps.get(style.furnishing.environment)
+              if (environment) stage.setEnvironment(environment)
+              else stage.setupEnvironment(kit.room.group, room.w, room.d)
               if (!kit.room.group.parent) kit.group.add(kit.room.group)
               root.add(kit.group)
+              if (worldFurnishingPlan(style).kind === 'desk') {
+                const previewKit = kit
+                requestAnimationFrame(() => {
+                  if (disposed || kit !== previewKit) return
+                  void deskAssets().then(
+                    (full) => {
+                      if (disposed) return
+                      readyWorlds.set(style, full)
+                      if (kit !== previewKit || !world?.active) return
+                      previewKit.upgrade(full)
+                      // The latest view may have arrived since the last frame. Let
+                      // paint() recompute poses before submitting its new items.
+                      placed = undefined
+                      stage.request()
+                    },
+                    (error: unknown) => {
+                      if (!disposed) hooks.error(error instanceof Error ? error.message : String(error))
+                    },
+                  )
+                })
+              }
               return {
                 group: kit.group,
                 room: kit.room.group,
@@ -849,11 +1035,18 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
     world?.call('sync', (w) => w.sync?.(structuredClone(next)))
     const nextActor = next.spec.character.actor ?? 'lin'
     const awaiting = !!local?.remote && !file
+    actorView = next
     const actorChanged =
-      actorId !== nextActor || file !== actorFile || (awaiting ? !!actor : !actor?.active)
+      actorId !== nextActor ||
+      file !== actorFile ||
+      (awaiting ? !!actor || actorLoading : !actor?.active && !actorLoading)
     if (actorChanged) {
       if (performanceState.manipulating()) interrupt()
+      const epoch = ++actorEpoch
+      actorLoading = false
       actor?.dispose()
+      actor = undefined
+      actorRoot?.removeFromParent()
       actorUntil = 0
       actorFile = file
       actorId = nextActor
@@ -861,45 +1054,65 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       actorRoot = awaiting ? undefined : root
       const stageScene = portrait.active() ? portrait.scene : scene
       if (!awaiting) stageScene.add(root)
-      actor = awaiting
-        ? undefined
-        : plugins.actors.mount(
-            nextActor,
-            (definition, signal) =>
-              definition.mount({
-                root,
-                desk,
-                signal,
-                file,
-                splatRig: local?.splat?.rig,
-                splatLimit: local?.splat && local.splat.count > 250000 ? 1000000 : undefined,
-                ready: () => {
-                  if (!signal.aborted) hooks.actorReady?.(local, canManipulate())
-                },
-                request: ({ animate = 0, shadow } = {}) => {
-                  if (signal.aborted) return
-                  if (shadow) {
-                    stage.watchCasters(root)
-                    stage.shadow()
-                  }
-                  if (!performanceState.active() && !reduced && Number.isFinite(animate) && animate > 0)
-                    actorUntil = Math.max(actorUntil, performance.now() + 1000 * animate)
-                  stage.request()
-                },
-                renderer,
-                lighting,
-                assets: person,
-                camera,
-                daylight,
-                error(message) {
-                  if (!signal.aborted) hooks.error(message)
-                },
-              }),
-            () => root.removeFromParent(),
+      const definition = plugins.actors.get(nextActor)
+      const bind = (person: ActorContext['assets']) => {
+        if (disposed || actorEpoch !== epoch || !root.parent || !definition || !actorView) return
+        actorLoading = false
+        actor = plugins.actors.mount(
+          nextActor,
+          (entry, signal) =>
+            entry.mount({
+              root,
+              desk,
+              signal,
+              file,
+              splatRig: local?.splat?.rig,
+              splatLimit: local?.splat && local.splat.count > 250000 ? 1000000 : undefined,
+              ready: () => {
+                if (!signal.aborted) hooks.actorReady?.(local, canManipulate())
+              },
+              request: ({ animate = 0, shadow } = {}) => {
+                if (signal.aborted) return
+                if (shadow) {
+                  stage.watchCasters(root)
+                  stage.shadow()
+                }
+                if (!performanceState.active() && !reduced && Number.isFinite(animate) && animate > 0)
+                  actorUntil = Math.max(actorUntil, performance.now() + 1000 * animate)
+                stage.request()
+              },
+              renderer,
+              lighting,
+              assets: person,
+              camera,
+              daylight,
+              error(message) {
+                if (!signal.aborted) hooks.error(message)
+              },
+            }),
+          () => root.removeFromParent(),
+        )
+        actor?.call('update', (a) => a.update(structuredClone(actorView!)))
+        performanceState.restore()
+        stage.watchCasters(root)
+        stage.shadow()
+        stage.request()
+      }
+      if (!awaiting && definition) {
+        if (definition.legacyAssets === false) bind(undefined as unknown as ActorContext['assets'])
+        else {
+          actorLoading = true
+          void Promise.all([loader.character('/guide/lin.fgm'), prepareFigures()]).then(
+            ([assets]) => bind(assets),
+            (error: unknown) => {
+              if (disposed || actorEpoch !== epoch) return
+              actorLoading = false
+              root.removeFromParent()
+              hooks.error(error instanceof Error ? error.message : String(error))
+            },
           )
-      actor?.call('update', (a) => a.update(structuredClone(next)))
-      performanceState.restore()
-      stage.watchCasters(root)
+        }
+      }
     } else actor?.call('update', (a) => a.update(structuredClone(next)))
     const primary = widgets[0].sync(pair?.views[0] ?? next, hooks.owner(pair ? 0 : undefined))
     if (
@@ -1446,7 +1659,11 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       }
     },
     dispose() {
+      if (disposed) return
       performanceState.clear()
+      disposed = true
+      pendingWorld = undefined
+      actorEpoch++
       observer.disconnect()
       navigation.dispose()
       gestures()
@@ -1455,10 +1672,22 @@ export async function mountHabitat(canvas: HTMLCanvasElement, hooks: Hooks) {
       actor?.dispose()
       world?.dispose()
       for (const map of maps.values()) map.dispose()
-      tree.dispose()
+      for (const texture of environmentMaps.values()) texture.dispose()
+      tree?.dispose()
       loader.dispose()
       exterior?.dispose()
-      assets.dispose()
+      void deskPromise?.then(
+        (loaded) => loaded.dispose(),
+        () => {},
+      )
+      void previewPromise?.then(
+        (loaded) => loaded.dispose(),
+        () => {},
+      )
+      void roomPromise?.then(
+        (loaded) => loaded.dispose(),
+        () => {},
+      )
       stage.dispose()
     },
   }

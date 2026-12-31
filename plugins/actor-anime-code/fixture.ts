@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
 import { desk } from '../../src/spatial/desk'
 import type { ActorContext, ActorPerformance } from '../../src/plugins/types'
-import { decodePilot, dress } from './runtime'
+import { decodePilot, dress, installPistolSlot } from './runtime'
 import { mountPilot } from './index'
 
 export async function pilotFixture(root = new THREE.Group()) {
@@ -12,6 +12,13 @@ export async function pilotFixture(root = new THREE.Group()) {
   )
   const sheets = { coat: new THREE.Texture(), legs: new THREE.Texture(), clear: new THREE.Texture() }
   const gltf = await decodePilot(bytes)
+  const pistolFile = await readFile(
+    new URL('../../public/plugins/actor-anime-code/pistol.glb', import.meta.url),
+  )
+  const pistol = await decodePilot(pistolFile)
+  const part = pistol.scene.getObjectByName('Pistol')
+  if (!(part instanceof THREE.SkinnedMesh)) throw Error('Pilot fixture missing accessory')
+  installPistolSlot(gltf.scene, part.geometry)
   const body = dress(gltf, sheets)
   const camera = new THREE.PerspectiveCamera(21)
   camera.position.set(0, 1.54, 1.2)

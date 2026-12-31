@@ -1,7 +1,7 @@
 /** Real Chrome, built site, user gestures and isolated file: recipients. No model calls or injected rewards. */
 import assert from 'node:assert/strict'
 import { decodeResource } from './bundle-report.mjs'
-import { habitatPlayerPaths } from '../dist/composer.mjs'
+import { requiredHabitatResources } from '../dist/composer.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -356,7 +356,7 @@ async function download(p, id, expected) {
   )
   assert.equal(read('forma-remote-companion'), null)
   assert.ok(!html.includes('id="forma-stock-vrm">'))
-  const paths = habitatPlayerPaths(html, 'anime-code')
+  const paths = requiredHabitatResources(snapshot, html)
   assert.deepEqual(Object.keys(resources).sort(), [...paths].sort())
   for (const key of paths) {
     const original = await readFile('public' + key)
@@ -364,12 +364,9 @@ async function download(p, id, expected) {
     assert.ok(decodeResource(value, key).equals(original), key + ' must match its public bytes')
     if (value.startsWith('gzip:')) assert.ok(value.length < 4 * Math.ceil(original.length / 3), key)
   }
-  for (const key of [
-    '/plugins/actor-anime-code/pilot.glb',
-    '/plugins/actor-vrm/atelier.vrm',
-    '/plugins/actor-turntable/companion.json',
-  ])
+  for (const key of ['/plugins/actor-anime-code/pilot.glb', '/plugins/actor-turntable/companion.json'])
     assert.match(resources[key], /^gzip:/, key)
+  assert.ok(!resources['/plugins/actor-vrm/atelier.vrm'], 'unselected actor is not embedded')
   assert.ok(resources['/plugins/world-co-built-home/lagoon.webp'])
   assert.ok(html.includes('Copyright (c) 2026 Andrew DiZenzo'))
   assert.doesNotMatch(
@@ -387,7 +384,7 @@ async function download(p, id, expected) {
     reward: ir.objects[0].config.cartridges[0].reward,
     mounted: expected,
     privateRecords: false,
-    includesOnlyStockVRM: true,
+    includesPrivateVRM: false,
   }
   return pathToFileURL(path).href + '?diagnostics'
 }

@@ -102,6 +102,7 @@ export default {
   register(host) {
     host.widgets.register<AssemblyConfig>({
       id: 'assembly',
+      requires: [{port:'affordances',id:'wasm-local'}],
       title: '参数装配',
       resources: [wasmPath, sourcePath],
       schema: assemblySchema,

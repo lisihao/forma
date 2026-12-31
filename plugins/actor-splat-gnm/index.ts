@@ -81,6 +81,7 @@ const plugin: FormaPlugin = {
   register(host) {
     const lease = host.actors.register({
       id: 'splat-gnm',
+      legacyAssets: false,
       title: 'Splat 3DGS 伙伴',
       resources: [resource],
       file: { accept: '.spz', resource, validate },

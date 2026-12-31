@@ -27,7 +27,7 @@ const baseline = {
   runtimeSha256: 'e691b1c57bea788b7964115f7c4518fea65553866aa0debb36ef111eaed5e064',
 }
 const pilotFiles = await Promise.all(
-  ['pilot.glb', 'coat.png', 'legs.png', 'clear.png'].map(async (file) => {
+  ['pilot.glb', 'coat.webp', 'legs.png', 'clear.png', 'pistol.glb'].map(async (file) => {
     const bytes = await readFile('public/plugins/actor-anime-code/' + file)
     return { file, bytes: bytes.length, sha256: sha(bytes) }
   }),
@@ -905,7 +905,7 @@ async function publish(p, name, privateId) {
     .sort()
   assert.deepEqual(
     keys.map((k) => k.split('/').pop()),
-    ['clear.png', 'coat.png', 'legs.png', 'pilot.glb'],
+    ['clear.png', 'coat.webp', 'legs.png', 'pilot.glb', 'pistol.glb'],
   )
   report.bytes[name] = { bytes: bytes.length, sha256: sha(bytes), resources: keys }
   return pathToFileURL(file).href + '?diagnostics'

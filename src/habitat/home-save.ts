@@ -6,7 +6,8 @@ import type { WorldIR } from '../world-ir/ir'
 import { liveWorldIR } from '../world-ir/source'
 import { emptyMemories, memories, type Memories } from './home-runtime'
 
-const worldKey = 'forma.home.workspace.v1'
+import { worldKey } from './home-archive'
+export { worldKey }
 /** Only the local sample reopens the last published Workspace. A portable file always
  * starts from its own archive. Neither a pending turn nor a draft can reach storage. */
 export function reopenHome() {

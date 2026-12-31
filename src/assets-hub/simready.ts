@@ -1,5 +1,5 @@
+import initialIndex from './simready-initial'
 import { z } from 'zod'
-import index from '../../public/assets/hub/simready-index.json'
 import { readBounded } from '../../plugins/forge-sculta/artifact'
 import {
   parseSimreadyIndex,
@@ -89,7 +89,30 @@ export function withSimreadyMetadata(
 }
 
 type Category = { category: string; categoryZh: string; count: number }
+// Node consumers retain synchronous catalog operations after module import.
+// A browser only requests the catalog when an indexed asset or the Asset Hub
+// is actually opened. Portable esbuild bundles the dynamic import in one file.
+let index: unknown = initialIndex
+let loading: Promise<void> | undefined
+export function simreadyIndexReady(): boolean {
+  return index !== undefined
+}
+export async function preloadSimreadyIndex(): Promise<void> {
+  if (index !== undefined) return
+  loading ??= import('../../public/assets/hub/simready-index.json')
+    .then((module) => {
+      // Refuse an invalid source before exposing it to synchronous readers.
+      parseSimreadyIndex(module.default)
+      index = module.default
+    })
+    .catch((error: unknown) => {
+      loading = undefined
+      throw error
+    })
+  await loading
+}
 function inventory() {
+  if (index === undefined) throw Error('SimReady 目录尚未载入')
   const categories = new Map<string, Category>()
   const rows = parseSimreadyIndex(index).map((row) => {
     const { category, categoryZh, slug, tags, title } = row
@@ -171,13 +194,16 @@ export function simreadyStore(request: typeof fetch = (...args) => fetch(...args
       }
     },
     async search(query: string) {
+      await preloadSimreadyIndex()
       return matches(query).map(describe)
     },
     async resolve(uri: string) {
+      await preloadSimreadyIndex()
       return simreadyEntry(uri)
     },
     async fetch(uri: string, signal?: AbortSignal) {
       if (!canPreviewSimready()) throw Error('离线模式只能检索 SimReady 索引')
+      await preloadSimreadyIndex()
       const entry = simreadyEntry(uri)
       if (!entry?.simready) throw Error('SimReady 未收录 ' + uri)
       const { resolveBase } = entry.simready

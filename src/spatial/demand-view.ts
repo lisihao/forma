@@ -5,8 +5,9 @@ import type { CameraPreset } from './camera-profile'
 import type { MeterState } from './light-meter'
 import { createRenderInspection, type RenderMode } from './render-inspection'
 import { createRoomLens } from './room-lens'
-import { createAssetRenderer } from './asset-view'
+import { createAssetRenderer } from './asset-renderer'
 import { daylightProbe } from './daylight'
+import { captureRenderer } from './renderer-lifetime'
 import type { Viewport } from './viewports'
 
 // The optional backend runs only for a fully dirty scene, never during the
@@ -65,7 +66,8 @@ export function demandView(
   paint: (now: number) => boolean,
   onRender: (settled: boolean) => void,
 ) {
-  const renderer = createAssetRenderer(canvas)
+  const ownedRenderer = captureRenderer(canvas, () => createAssetRenderer(canvas))
+  const { renderer } = ownedRenderer
   const gl = renderer.getContext()
   const details = gl.getExtension('WEBGL_debug_renderer_info')
   // Software WebGL can expose the same shader limits as a discrete GPU.
@@ -127,7 +129,10 @@ export function demandView(
     passShadowTriangles = 0
   let probe: ReturnType<typeof daylightProbe>
   function setupEnvironment(group: THREE.Group, w: number, d: number) {
-    if (probes) return
+    if (probe) {
+      scene.environment = probe.texture
+      return
+    }
     probe = daylightProbe(renderer, group, w, d)
     if (probe) {
       scene.environment = probe.texture
@@ -268,6 +273,9 @@ export function demandView(
     scene,
     camera,
     setupEnvironment,
+    setEnvironment(texture: THREE.Texture) {
+      scene.environment = texture
+    },
     setRenderMode,
     renderMode: () => renderMode,
     setWorld(next: Mount<WorldInstance> | undefined, landscape = false) {
@@ -318,7 +326,7 @@ export function demandView(
       probe?.dispose()
       secondary?.dispose()
       lens?.dispose()
-      renderer.dispose()
+      ownedRenderer.release()
     },
   }
 }

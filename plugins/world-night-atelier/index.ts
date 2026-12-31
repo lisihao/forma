@@ -16,6 +16,7 @@ const plugin: FormaPlugin = {
       id: 'night-atelier',
       title: '深夜暖灯工坊',
       scale: 'desk',
+      furnishing: { kind: 'room' },
       exposure: 1.05,
       reflection: 0.24,
       audio: { air: 0.24, rain: 0.12, birds: 0, wind: 0.36 },

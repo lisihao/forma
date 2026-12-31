@@ -88,12 +88,13 @@ export async function verifyHtml(bytes) {
   const api = await sdk()
   const bundle = report(bytes)
   const html = bytes.toString('utf8')
-  const { session, worldIR } = api.openHabitat(jsonBlock(html, 'portable').data)
+  const snapshot = jsonBlock(html, 'portable').data
+  const { session, worldIR } = api.openHabitat(snapshot)
   if (!worldIR) throw Error('快照没有可编辑的 World IR')
   const { spec } = api.readHabitat(session.current)
   const ir = api.parseWorldIR(worldIR)
   const files = new Set(bundle.resources.map((item) => item.name))
-  for (const path of api.habitatPlayerPaths(html, spec.character.actor))
+  for (const path of api.requiredHabitatResources(snapshot, html))
     if (!files.has(path)) throw Error('缺少离线资源 ' + path)
   const catalog = jsonBlock(html, 'forma-asset-catalog').data
   if (!Array.isArray(catalog)) throw Error('资产目录格式无效')

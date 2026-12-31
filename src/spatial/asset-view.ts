@@ -1,3 +1,6 @@
+import { pieceMatrix } from './piece-matrix'
+import { createAssetRenderer } from './asset-renderer'
+export { pieceMatrix, createAssetRenderer }
 import * as THREE from 'three'
 import type { GlbAsset } from './glb'
 import type { PbrTexture } from './pbr'
@@ -36,33 +39,6 @@ type MeshInfo = {
   boundEmission?: boolean
 }
 
-/** The same basis as soft-parts.axes: yaw rotates x toward +z. */
-export function pieceMatrix(p: Pick<Piece, 'x' | 'y' | 'z' | 'yaw' | 'tilt' | 'roll'>): THREE.Matrix4 {
-  const c = Math.cos(p.yaw),
-    s = Math.sin(p.yaw),
-    ct = Math.cos(p.tilt),
-    st = Math.sin(p.tilt),
-    cr = Math.cos(p.roll),
-    sr = Math.sin(p.roll)
-  return new THREE.Matrix4().set(
-    c * cr,
-    -c * sr * ct - s * st,
-    c * sr * st - s * ct,
-    p.x,
-    sr,
-    cr * ct,
-    -cr * st,
-    p.y,
-    s * cr,
-    -s * sr * ct + c * st,
-    s * sr * st + c * ct,
-    p.z,
-    0,
-    0,
-    0,
-    1,
-  )
-}
 export function partTransform(
   original: Piece,
   projected: Piece,
@@ -70,19 +46,6 @@ export function partTransform(
 ): THREE.Matrix4 {
   const root = new THREE.Matrix4().makeRotationY(-pose.yaw).setPosition(pose.x, 0, pose.z)
   return root.multiply(pieceMatrix(projected)).multiply(pieceMatrix(original).invert())
-}
-
-/** Share a single depth buffer and opt into shadows by invalidation only. */
-export function createAssetRenderer(canvas: HTMLCanvasElement) {
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
-  if (!context) throw Error('WebGL2 不可用')
-  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: false })
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.shadowMap.autoUpdate = false
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-  return renderer
 }
 
 /** Render and pick exactly the same triangles for both rendering backends. */

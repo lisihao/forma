@@ -118,6 +118,9 @@ export type WidgetEditorContext<T> = {
 export type WidgetExtension<T = unknown> = Extension &
   ResourceOwner & {
     schema: ZodType<T>
+    /** Additional registered ports used during interaction, even if the
+     * component is absent from the initial room (e.g. an earned item). */
+    requires?: readonly { port: Port; id: string }[]
     /** A dedicated review surface can stage work before its first placement. */
     editor?(context: WidgetEditorContext<T>): Instance<WidgetSelection<T>>
     /** Optional page-local tools, separate from the saved widget state. */
@@ -208,6 +211,9 @@ export type WorldExtension = Extension &
     /** Public, named fixtures. Independent of visual batching, pose sampling and LOD. */
     inventory?(view: HabitatView): SceneEntity[]
     scale: 'desk' | 'room' | 'world'
+    /** Host furnishing resources needed by this world. Omitted preserves the
+     * full legacy room, including both switchable interior lightmaps. */
+    furnishing?: { kind: 'desk' | 'room'; lightmap?: string; environment?: string }
     navigation?: WorldNavigation
     exposure?: number
     reflection?: number
@@ -333,6 +339,10 @@ export type ActorInstance = Instance<HabitatView> & {
 export type ActorExtension = Extension &
   ResourceOwner & {
     customize?: ActorCustomizationDescriptor
+    /** Omitted keeps compatibility with extensions consuming legacy GNM data. */
+    legacyAssets?: boolean
+    /** Optional registered actor IDs that this actor may mount as fallbacks. */
+    fallback?: readonly string[]
     /** A user-selected file may replace one of this actor's declared portable assets. */
     file?: {
       accept: string

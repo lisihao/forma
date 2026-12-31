@@ -32,7 +32,11 @@ export function mountPilot(
   load = async () => {
     const { loadPilot } = await import('./runtime')
     ctx.signal.throwIfAborted()
-    return loadPilot(ctx.signal)
+    return loadPilot(
+      ctx.signal,
+      () => ctx.request({ shadow: true }),
+      (message) => ctx.error(message),
+    )
   },
 ): ActorInstance {
   let state: Mount = { phase: 'loading' }
@@ -166,6 +170,8 @@ const plugin: FormaPlugin = {
       id: 'anime-code',
       title: manifest.title,
       resources: pilotResources,
+      legacyAssets: false,
+      fallback: ['turntable'],
       customize,
       mount: mountPilot,
     })

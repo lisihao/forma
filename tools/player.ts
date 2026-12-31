@@ -88,15 +88,22 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
           .habitatResourcePaths(omitted, 'anime-code')
           .filter((path: string) => !habitatPaths.includes(path))
       : []
+  // Resource sizes are metadata only. They let each export choose its own
+  // world/actor/widget closure and still estimate the exact encoded output.
+  const resourceSizes: Record<string, number> = Object.fromEntries(
+    [...new Set([...habitatPaths, ...pilotPaths])].map((key) => [
+      key,
+      resourceStorageBytes(readFileSync('public' + key), true),
+    ]),
+  )
   const entryBytes = (n: number, key: string) =>
-    n +
-    Buffer.byteLength(inlineJson(key)) +
-    4 +
-    resourceStorageBytes(readFileSync('public' + key), true)
-  // Two braces, with no comma before the first entry. Pilot is an optional
-  // continuation, so it always pays one separator per resource.
+    n + Buffer.byteLength(inlineJson(key)) + 4 + resourceSizes[key]
   const sizeTag = habitatPaths.length
     ? resourceEncodingTag +
+      '<meta name="forma-resource-scope" content="1">' +
+      '<meta name="forma-resource-sizes" content="' +
+      Buffer.from(JSON.stringify(resourceSizes)).toString('base64') +
+      '">' +
       '<meta name="forma-resource-bytes" content="' +
       habitatPaths.reduce(entryBytes, 1) +
       '">' +

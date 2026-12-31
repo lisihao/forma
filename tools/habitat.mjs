@@ -57,9 +57,11 @@ async function pack(sdk, { session, skin, worldIR }) {
     splat ? 'forma-habitat-splat-runtime.html' : 'forma-habitat-runtime.html',
     'utf8',
   )
+  const archive = sdk.saveHabitat(session, skin, { worldIR })
   const assets = await Promise.all(
     sdk
-      .habitatPlayerPaths(player, sdk.readHabitat(session.current).spec.character.actor)
+      .requiredHabitatResources(archive, player)
+      .filter((path) => !path.startsWith('asset://'))
       .map(async (path) => [path, await load(path.slice(1))]),
   )
   for (const [key, pin] of sdk.simreadyResources(sdk.readHabitat(session.current).spec)) {
@@ -69,11 +71,7 @@ async function pack(sdk, { session, skin, worldIR }) {
       throw Error('请核对本机模型并运行 node tools/habitat.mjs assets fetch ' + pin.source)
     assets.push([key, file.bytes])
   }
-  return sdk.packageHabitat(
-    sdk.saveHabitat(session, skin, { worldIR }),
-    player,
-    Object.fromEntries(assets),
-  )
+  return sdk.packageHabitat(archive, player, Object.fromEntries(assets))
 }
 async function run([cmd, source, arg, ...extra]) {
   if (cmd === '--help' && !source && !arg && !extra.length) return usage + '\n'

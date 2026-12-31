@@ -319,6 +319,7 @@ const plugin: FormaPlugin = {
   register(host) {
     const registration = host.actors.register({
       id: 'turntable',
+      legacyAssets: false,
       title: '360° 转盘伴侣',
       resources: [resource],
       file: { accept: '.json', resource, validate },

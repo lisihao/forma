@@ -12,7 +12,7 @@ import { plugins } from '../plugins/catalog'
 import { offlinePlayer } from '../assets-hub/simready'
 import { SIMREADY_WIDGET, simreadyResources } from '../assets-hub/simready-glb'
 import { assertArticulationParts, physicsSceneFor } from '../composer/mechanics'
-import { habitatResourcePaths } from '../composer/world-resources'
+import { scopedHabitatResources } from '../composer/world-resources'
 import type { StudioSession } from '../composer/studio'
 import { habitatProject, parseHabitat, widgetConfig, type HabitatSpec } from '../composer/habitat'
 import { createLibrary, schema as forgeWidget, type Review } from '../../plugins/forge-sculta/artifact'
@@ -185,7 +185,11 @@ export async function assembleWorld(
     spec,
     assets: {
       resources: [
-        ...habitatResourcePaths(undefined, spec.character.actor),
+        ...scopedHabitatResources({
+          skin: spec.meta.skin,
+          actor: spec.character.actor,
+          widgets: (spec.widgets ?? []).map((w) => w.type),
+        }),
         ...simreadyResources(spec).keys(),
       ],
       meshes: objects.flatMap((o, i) => (o.asset && !widgets[i].shared ? [o.asset] : [])),
