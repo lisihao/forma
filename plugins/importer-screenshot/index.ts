@@ -3,7 +3,6 @@ import type { FormaPlugin, ImportReviewContext } from '../../src/plugins/types'
 import type { HabitatSpec } from '../../src/composer/habitat'
 import { plugins } from '../../src/plugins/runtime'
 import manifest from './plugin.json'
-import { sampleImages } from './sample-images'
 import {
   analysePixels,
   imageBlob,
@@ -116,8 +115,8 @@ function review(ctx: ImportReviewContext<Draft>) {
         <label class="shot-upload">选择图片<input data-shot-file type="file" accept="image/png,image/jpeg,image/webp"></label>
       </div>
       <div class="shot-examples" aria-label="随包示例">
-        <button type="button" data-shot-example="0"><img src="${sampleImages[0]}" alt="个人消费账单示例"><span>个人消费账单 <small>随包虚构示例</small></span></button>
-        <button type="button" data-shot-example="1"><img src="${sampleImages[1]}" alt="团队任务看板示例"><span>团队任务看板 <small>随包虚构示例</small></span></button>
+        <button type="button" data-shot-example="0" disabled><img alt="个人消费账单示例"><span>个人消费账单 <small>随包虚构示例</small></span></button>
+        <button type="button" data-shot-example="1" disabled><img alt="团队任务看板示例"><span>团队任务看板 <small>随包虚构示例</small></span></button>
       </div>
       <div data-shot-work hidden>
         <div class="shot-analysis">
@@ -155,6 +154,24 @@ function review(ctx: ImportReviewContext<Draft>) {
       </div>
     </div>`
   const el = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!
+  // Keep sample pixels out of the startup graph. In an offline player esbuild
+  // keeps this dynamic import inside the single-file bundle.
+  let samples: readonly string[] | undefined
+  void import('./sample-images')
+    .then(({ sampleImages }) => {
+      if (dead || ctx.signal.aborted) return
+      samples = sampleImages
+      for (const node of root.querySelectorAll<HTMLButtonElement>('[data-shot-example]')) {
+        const src = sampleImages[Number(node.dataset.shotExample)]
+        const img = node.querySelector('img')
+        if (!src || !img) continue
+        img.src = src
+        node.disabled = false
+      }
+    })
+    .catch(() => {
+      if (!dead && !ctx.signal.aborted) ctx.error('随包示例加载失败，请选择本机图片。')
+    })
   const skin = el<HTMLSelectElement>('[data-shot-skin]'),
     camera = el<HTMLSelectElement>('[data-shot-camera]')
   function syncOptions() {
@@ -368,7 +385,7 @@ function review(ctx: ImportReviewContext<Draft>) {
     }
     if (target.dataset.shotExample !== undefined) {
       const i = Number(target.dataset.shotExample)
-      void load(sampleImages[i], i ? '团队任务看板' : '个人消费账单', examples[i])
+      if (samples?.[i]) void load(samples[i], i ? '团队任务看板' : '个人消费账单', examples[i])
       return
     }
     if (dead || !image || ctx.offline || ctx.signal.aborted || controller) return

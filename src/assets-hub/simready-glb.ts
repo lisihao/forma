@@ -5,7 +5,7 @@ import { boxSize } from '../physics/schema'
 import type { HabitatSpec } from '../composer/habitat'
 import { hasLocalBackend } from '../site-url'
 import { inspectGlb } from '../spatial/embedded-glb'
-import { offlinePlayer, simreadyEntry } from './simready'
+import { offlinePlayer, preloadSimreadyIndex, simreadyEntry } from './simready'
 
 // Only this small, content-pinned receipt crosses the Workspace/World IR boundary.
 // Binary data belongs to the disk cache, IndexedDB, or the portable resource table.
@@ -88,6 +88,7 @@ async function devModel(slug: string): Promise<CachedGlb | undefined> {
 }
 
 export async function readSimreadyModel(uri: string, pin?: GlbReceipt, read?: ReadSimready) {
+  await preloadSimreadyIndex()
   const entry = simreadyEntry(uri)
   if (!entry?.simready || (pin && pin.source !== uri)) throw Error('SimReady 未收录或来源不匹配 ' + uri)
   const slug = entry.simready.id.toLowerCase()

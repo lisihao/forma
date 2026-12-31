@@ -15,7 +15,7 @@ import {
 } from '../src/composer/portable'
 import { openHabitat, saveHabitat } from '../src/composer/habitat-session'
 
-const paths = ['pilot.glb', 'coat.png', 'legs.png', 'clear.png'].map(
+const paths = ['pilot.glb', 'coat.webp', 'legs.png', 'clear.png', 'pistol.glb'].map(
   (name) => '/plugins/actor-anime-code/' + name,
 )
 const extract = (html: string) =>
@@ -58,7 +58,7 @@ test('registered pilot only: collect, exact estimate, switch and offline missing
         Buffer.byteLength(html),
       )
       const embedded = extract(html)
-      assert.equal(paths.filter((p) => p in embedded).length, actor === 'anime-code' ? 4 : 0)
+      assert.equal(paths.filter((p) => p in embedded).length, actor === 'anime-code' ? paths.length : 0)
       if (actor === 'anime-code')
         for (const path of paths) assert.deepEqual(Buffer.from(embedded[path], 'base64'), pilot[path])
       const reopened = html
@@ -96,7 +96,7 @@ test('registered pilot only: collect, exact estimate, switch and offline missing
     assert.equal(calls.filter((url) => url.includes('/actor-anime-code/')).length, 0)
     calls.length = 0
     await packageHabitatWithResources(pilotArchive, runtime)
-    assert.equal(calls.filter((url) => url.includes('/actor-anime-code/')).length, 4)
+    assert.equal(calls.filter((url) => url.includes('/actor-anime-code/')).length, paths.length)
     calls.length = 0
     Object.defineProperty(globalThis, 'location', {
       configurable: true,

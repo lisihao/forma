@@ -13,7 +13,7 @@ import { editHabitat } from '../composer/habitat-session'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
 import { button, byId, close, download, el, feedback, icon, message, sheet } from '../studio/controls'
-import { offlinePlayer, simready } from './simready'
+import { offlinePlayer, preloadSimreadyIndex, simready, simreadyIndexReady } from './simready'
 import { simreadyDetail } from './simready-panel'
 import {
   assetLoader,
@@ -138,11 +138,49 @@ function binding(view: HabitatView, entry: AssetEntry, install: HTMLButtonElemen
   return { root, read }
 }
 
-export function openAssetHub(current: () => StudioSession, installed: (entry: AssetEntry) => void) {
+export function openAssetHub(
+  current: () => StudioSession,
+  installed: (entry: AssetEntry) => void,
+  replaceLoading = false,
+) {
   const dialog = byId<HTMLDialogElement>('sheet')
   const owner = current(),
     revision = owner.revision
-  if (dialog.open || owner.status !== 'idle') return
+  if ((dialog.open && !replaceLoading) || owner.status !== 'idle') return
+  if (!simreadyIndexReady()) {
+    const loading = el('div', undefined, 'asset-hub')
+    loading.append(el('p', '正在载入资产目录…'))
+    const cancel = button('取消', close)
+    loading.append(cancel)
+    let cancelled = false
+    const onClose = () => {
+      cancelled = true
+    }
+    dialog.addEventListener('close', onClose, { once: true })
+    sheet('资产库', loading)
+    void preloadSimreadyIndex()
+      .then(() => {
+        if (
+          cancelled ||
+          !dialog.open ||
+          !loading.isConnected ||
+          current() !== owner ||
+          owner.revision !== revision ||
+          owner.status !== 'idle'
+        )
+          return
+        dialog.removeEventListener('close', onClose)
+        // Keep the same dialog open. close() dispatches its close event later,
+        // which would otherwise dispose the newly mounted hub.
+        openAssetHub(current, installed, true)
+      })
+      .catch((error: unknown) => {
+        if (!cancelled && dialog.open && loading.isConnected) {
+          loading.firstElementChild!.textContent = '无法载入资产目录：' + message(error)
+        }
+      })
+    return
+  }
   const view = readHabitat(owner.current)
   const offline = offlinePlayer()
   const stores = assets.stores.filter((s) => !offline || s.id === 'local' || s === simready)

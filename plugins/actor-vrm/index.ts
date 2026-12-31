@@ -190,6 +190,7 @@ const plugin: FormaPlugin = {
   register(host) {
     const registration = host.actors.register({
       id: 'vrm',
+      legacyAssets: false,
       title: 'VRM 开源虚拟人（@pixiv/three-vrm）',
       resources: [resource],
       file: { accept: '.vrm', resource, validate },

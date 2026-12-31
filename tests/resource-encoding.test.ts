@@ -15,11 +15,10 @@ import {
   supportsResourceGzip,
 } from '../src/composer/resource-encoding'
 import {
-  estimateHabitatBytes,
+  estimateScopedHabitatBytes,
+  requiredHabitatResources,
   habitatPlayerPaths,
-  habitatRuntimeBytes,
   packageHabitat,
-  pilotResourceBytes,
 } from '../src/composer/portable'
 import { readWorldResource } from '../src/composer/world-resources'
 import { playerTemplate } from '../tools/player'
@@ -122,11 +121,9 @@ test('real player sizes match the encoded registry with and without the optional
     const { session, skin } = openHabitat({ ...personal, character: { ...personal.character, actor } })
     const archive = saveHabitat(session, skin)
     const html = packageHabitat(archive, template, resources)
-    const base =
-      habitatRuntimeBytes(template) + (actor === 'anime-code' ? pilotResourceBytes(template) : 0)
-    assert.equal(estimateHabitatBytes(base, archive), Buffer.byteLength(html))
+    assert.equal(estimateScopedHabitatBytes(template, archive), Buffer.byteLength(html))
     const entries = JSON.parse(html.match(/id="forma-world-resources">([^<]+)</)![1])
-    const included = habitatPlayerPaths(template, actor)
+    const included = requiredHabitatResources(archive, template)
     assert.deepEqual(Object.keys(entries), included)
     for (const key of included) {
       const value = entries[key]

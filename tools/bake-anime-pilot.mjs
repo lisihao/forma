@@ -10,6 +10,8 @@ import { BufferGeometry, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import { packPilot } from './anime-pilot/glb.mjs'
+import { optimizePilot } from './anime-pilot/optimize.mjs'
+import { splitPilot } from './anime-pilot/split.mjs'
 
 const args = process.argv.slice(2)
 if (args.length && (args.length !== 1 || args[0] !== '--check'))
@@ -155,11 +157,16 @@ root.traverse((o) => {
   o.geometry.normalizeNormals()
 })
 const clips = animations.filter((c) => c.name === 'Idle_Loop' || c.name === 'Walk_Loop')
-const glb = await packPilot(root, clips, revision)
+const packed = await packPilot(root, clips, revision)
+const { bytes: optimized } = await optimizePilot(packed)
+const { pilot: glb, pistol } = splitPilot(optimized)
 // Verify the actual browser decoder before replacing any committed asset.
 const check = await new GLTFLoader()
   .setMeshoptDecoder(MeshoptDecoder)
   .parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '')
+const checkPistol = await new GLTFLoader()
+  .setMeshoptDecoder(MeshoptDecoder)
+  .parseAsync(pistol.buffer.slice(pistol.byteOffset, pistol.byteOffset + pistol.byteLength), '')
 if (check.animations.length !== 2 || check.animations.some((c) => !c.validate()))
   throw Error('Failed animation round trip')
 for (const clip of clips) {
@@ -192,7 +199,7 @@ if (
   throw Error('Changed joint palette or inverse bind matrix')
 for (const name of ['Torso', 'Legs', 'Coat', 'Face', 'Hair', 'Pistol']) {
   const before = root.getObjectByName(name)
-  const after = check.scene.getObjectByName(name)
+  const after = (name === 'Pistol' ? checkPistol.scene : check.scene).getObjectByName(name)
   if (
     !after?.isSkinnedMesh ||
     !after.skeleton.getBoneByName('Head') ||
@@ -210,9 +217,18 @@ for (const name of ['Torso', 'Legs', 'Coat', 'Face', 'Hair', 'Pistol']) {
       throw Error('Precision loss in ' + name + ' ' + key)
   }
 }
-const files = { 'pilot.glb': glb }
+const files = { 'pilot.glb': glb, 'pistol.glb': pistol }
 for (const name of sheets)
   files[name] = optimizePng(await readFile(resolve(source, 'assets/textures', name)))
+for (const name of ['coat'])
+  files[name + '.webp'] = execFileSync(
+    'cwebp',
+    ['-quiet', '-lossless', '-exact', '-o', '-', '--', '-'],
+    {
+      input: files[name + '.png'],
+      maxBuffer: 4 * 1024 * 1024,
+    },
+  )
 await mkdir(output, { recursive: true })
 for (const [name, bytes] of Object.entries(files)) {
   const path = resolve(output, name)

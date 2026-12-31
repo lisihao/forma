@@ -3,11 +3,14 @@ export { simreadyResources } from '../assets-hub/simready-glb'
 import { encodeResource, supportsResourceGzip, inlineJson as json } from './resource-encoding'
 import { SpatialApplication } from './application'
 import {
+  actorResourcePaths,
   assertWorldResource,
   daylightPaths,
   habitatResourcePaths,
   isPilotResource,
   readWorldResource,
+  scopedHabitatResources,
+  type HabitatResourceSelection,
 } from './world-resources'
 import { openHabitat, saveHabitat } from './habitat-session'
 import { readHabitat } from './habitat'
@@ -82,10 +85,71 @@ export function estimateHabitatBytes(base: number, snapshot: ReturnType<typeof s
   }
   return base + bytes(json(snapshot))
 }
+/** Estimate a scoped export without loading and re-encoding its assets.
+ * The build-time index uses the same deterministic encoder as embed(). */
+export function estimateScopedHabitatBytes(
+  runtime: string,
+  snapshot: ReturnType<typeof saveHabitat>,
+  replacement?: { path: string; delta: number; stock: number },
+) {
+  const scope = '<meta name="forma-resource-scope" content="1">'
+  if (!runtime.includes(scope)) return undefined
+  const encoded = runtime.match(/<meta name="forma-resource-sizes" content="([A-Za-z0-9+/=]+)">/)?.[1]
+  const old = Number(runtime.match(/<meta name="forma-resource-bytes" content="(\d+)">/)?.[1])
+  if (
+    !encoded ||
+    !Number.isSafeInteger(old) ||
+    old <= 0 ||
+    !runtime.includes(marker) ||
+    !runtime.includes(resourceMarker)
+  )
+    throw Error('播放器缺少资源大小信息')
+  const index: unknown = JSON.parse(atob(encoded))
+  if (!index || typeof index !== 'object' || Array.isArray(index)) throw Error('播放器资源索引无效')
+  const { paths, pins } = prepareHabitatPackage(snapshot, runtime)
+  let count = 0,
+    baseCount = 0,
+    total = 2,
+    base = 2
+  for (const path of paths) {
+    const size = pins.has(path) ? 4 * Math.ceil(pins.get(path)!.bytes / 3) : Reflect.get(index, path)
+    if (!Number.isSafeInteger(size) || size <= 0) throw Error('播放器缺少资源大小：' + path)
+    const add = bytes(json(path)) + 3 + size + (replacement?.path === path ? replacement.delta : 0)
+    if (add <= 0) throw Error('播放器资源大小无效：' + path)
+    total += add + (count++ ? 1 : 0)
+    if (!isPilotResource(path) && !path.startsWith('asset://nvidia-simready/'))
+      base += add + (baseCount++ ? 1 : 0)
+  }
+  if (replacement && !paths.includes(replacement.path)) throw Error('本地资源不属于当前作品')
+  return (
+    bytes(runtime) +
+    bytes(json(snapshot)) +
+    total -
+    8 +
+    String(base).length -
+    String(old).length +
+    (replacement?.stock ?? 0)
+  )
+}
+
 // A player built without an optional actor should never request, embed or
 // count its placeholder. Older players carry the full public registry.
-export function habitatPlayerPaths(runtime: string, actor?: string) {
+/** New players declare an explicit scoped resource index. Earlier templates
+ * keep their full registry so old exports and caller size contracts remain valid. */
+export function habitatPlayerPaths(
+  runtime: string,
+  actor?: string,
+  selection?: HabitatResourceSelection,
+) {
   const omitted = runtime.match(/<meta name="forma-omitted-actor" content="([a-z0-9-]+)">/)?.[1]
+  if (selection && runtime.includes('<meta name="forma-resource-scope" content="1">')) {
+    const paths = scopedHabitatResources({ ...selection, actor }, omitted)
+    // Keep the optional stock actor swappable when the author explicitly
+    // includes it. A standard export carries only the current actor graph.
+    if (runtime.includes('<meta name="forma-include-guide" content="1">'))
+      return [...new Set([...paths, ...actorResourcePaths('lin', omitted)])]
+    return paths
+  }
   return habitatResourcePaths(omitted, actor)
 }
 function prepareHabitatPackage(value: unknown, runtimeHtml: string) {
@@ -95,10 +159,23 @@ function prepareHabitatPackage(value: unknown, runtimeHtml: string) {
   const pins = simreadyResources(spec)
   return {
     archive: saveHabitat(session, skin, { worldIR }),
-    paths: [...habitatPlayerPaths(runtimeHtml, spec.character.actor), ...pins.keys()],
+    paths: [
+      ...habitatPlayerPaths(runtimeHtml, spec.character.actor, {
+        skin,
+        actor: spec.character.actor,
+        widgets: (spec.widgets ?? []).map((item) => item.type),
+      }),
+      ...pins.keys(),
+    ],
     pins,
   }
 }
+/** Resources chosen by the same packaging path, including pinned models.
+ * CLI callers can collect bytes before invoking packageHabitat. */
+export function requiredHabitatResources(value: unknown, runtime: string) {
+  return prepareHabitatPackage(value, runtime).paths
+}
+
 export function packageHabitat(
   value: unknown,
   runtimeHtml: string,

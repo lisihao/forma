@@ -39,6 +39,8 @@ const contracts = {
   }),
   actors: mountable
     .extend({
+      legacyAssets: z.boolean().optional(),
+      fallback: z.array(extensionId).max(8).optional(),
       file: z
         .strictObject({
           accept: label,
@@ -48,30 +50,47 @@ const contracts = {
         .optional(),
     })
     .refine((a) => !a.file || a.resources?.includes(a.file.resource), 'Undeclared actor file resource'),
-  worlds: mountable.extend({
-    inventory: callable.optional(),
-    scale: z.enum(['desk', 'room', 'world']),
-    navigation: z
-      .strictObject({
-        bird: z.strictObject({ eye: point, target: point }),
-        walk: z.strictObject({ eye: point, target: point }).optional(),
-        groundHeight: callable.optional(),
-        bounds: walkBounds,
-        paths: z.array(walkBounds).max(32).optional(),
-      })
-      .optional(),
-    exposure: z.number().positive().optional(),
-    reflection: z.number().nonnegative().optional(),
-    audio: z
-      .strictObject({
-        rain: gain,
-        birds: gain,
-        wind: gain,
-        air: gain,
-      })
-      .optional(),
-  }),
+  worlds: mountable
+    .extend({
+      inventory: callable.optional(),
+      scale: z.enum(['desk', 'room', 'world']),
+      furnishing: z
+        .strictObject({
+          kind: z.enum(['desk', 'room']),
+          lightmap: extensionId.optional(),
+          environment: z.string().startsWith('/plugins/').optional(),
+        })
+        .optional(),
+      navigation: z
+        .strictObject({
+          bird: z.strictObject({ eye: point, target: point }),
+          walk: z.strictObject({ eye: point, target: point }).optional(),
+          groundHeight: callable.optional(),
+          bounds: walkBounds,
+          paths: z.array(walkBounds).max(32).optional(),
+        })
+        .optional(),
+      exposure: z.number().positive().optional(),
+      reflection: z.number().nonnegative().optional(),
+      audio: z
+        .strictObject({
+          rain: gain,
+          birds: gain,
+          wind: gain,
+          air: gain,
+        })
+        .optional(),
+    })
+    .refine(
+      (world) =>
+        !world.furnishing?.environment || world.resources?.includes(world.furnishing.environment),
+      'Undeclared world environment resource',
+    ),
   widgets: mountable.extend({
+    requires: z
+      .array(z.strictObject({ port: extensionId, id: extensionId }))
+      .max(32)
+      .optional(),
     schema: z.custom<z.ZodType>((value) => value instanceof z.ZodType),
     render2d: callable.optional(),
     inspector: callable.optional(),

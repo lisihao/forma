@@ -1,4 +1,6 @@
-// The registry allowlists exactly these keys for HTTP, /forma/ and file players.
-export const pilotResources = ['pilot.glb', 'coat.png', 'legs.png', 'clear.png'].map(
-  (file) => '/plugins/actor-anime-code/' + file,
-)
+// The offline player keeps the accessory for later outfit changes. The online
+// loader only reads the first four resources during initial actor mounting.
+const path = (file: string) => '/plugins/actor-anime-code/' + file
+export const pilotPistolResource = path('pistol.glb')
+export const pilotRequiredResources = ['pilot.glb', 'coat.webp', 'legs.png', 'clear.png'].map(path)
+export const pilotResources = [...pilotRequiredResources, pilotPistolResource]

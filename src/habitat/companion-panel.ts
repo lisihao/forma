@@ -4,7 +4,7 @@ import { homeConfig } from '../../plugins/world-co-built-home/config'
 import { readLook, type ActorAppearance, type ActorLook } from '../composer/appearance'
 import { CompanionLooks, editableLook, fittingDraft, lookIdentity, lookScope } from './companion-looks'
 import type { HabitatView } from '../composer/habitat'
-import { supportsWorldResource } from '../composer/world-resources'
+import { actorResourcePaths, supportsWorldResource } from '../composer/world-resources'
 import type { StudioSession } from '../composer/studio'
 import { plugins } from '../plugins/catalog'
 import { btn, button, byId, el, icon, message } from '../studio/controls'
@@ -606,7 +606,7 @@ export function companionPanel(
       const key = actor.id
       const label = id === key && staticGlb ? 'GLB 静态' : (actorLabels[key] ?? actor.title)
       const b = button(label, () => useActor(key))
-      if (actor.customize && actor.resources && !actor.resources.every(supportsWorldResource)) {
+      if (!actorResourcePaths(key).every(supportsWorldResource)) {
         b.disabled = true
         b.title = '此离线文件未包含' + label + '模型'
         b.textContent = label + '未打包'

@@ -14,7 +14,7 @@ import {
   type GlbReceipt,
   type ReadSimready,
 } from './simready-glb'
-import { simreadyEntry } from './simready'
+import { preloadSimreadyIndex, simreadyEntry } from './simready'
 
 export type LoadedAsset = { entry: AssetEntry; model?: Review; glb?: GlbReceipt }
 
@@ -28,6 +28,7 @@ export async function inspectAsset(
   if (widget.type === 'desk-items' || !plugins.widgets.get(widget.type))
     throw Error('请选择已启用的桌上资产 · ' + entry.uri)
   if (widget.type === SIMREADY_WIDGET) {
+    await preloadSimreadyIndex()
     const pin = glbReceipt.parse(widget.config)
     await readSimreadyModel(pin.source, pin, read)
     return { entry, glb: pin }

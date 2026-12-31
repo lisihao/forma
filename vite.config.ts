@@ -1,3 +1,4 @@
+import { browserPlugins, habitatChunks } from './tools/browser-plugins'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, type ViteDevServer, type PreviewServer } from 'vite'
@@ -79,6 +80,7 @@ export default defineConfig({
   },
   preview: { headers },
   plugins: [
+    browserPlugins(),
     {
       name: 'forma-simready-index',
       enforce: 'pre',
@@ -88,6 +90,11 @@ export default defineConfig({
         if (id === '../../public/assets/hub/simready-index.json') return '\0forma:simready-index'
       },
       load(id) {
+        if (id === resolve('src/assets-hub/simready-initial.ts')) {
+          // A bundled SDK is usable under Node as well as the browser. Only
+          // Node needs the synchronous reader ready at registration time.
+          return "export default typeof document === 'undefined' ? (await import('../../public/assets/hub/simready-index.json')).default : undefined"
+        }
         if (id !== '\0forma:simready-index') return
         const file = resolve('public/assets/hub/simready-index.json')
         this.addWatchFile(file)
@@ -126,6 +133,13 @@ export default defineConfig({
   ],
   build: {
     target: 'es2022',
+    modulePreload: {
+      polyfill: false,
+      // The SDK is also imported from Node. A JS dynamic-import wrapper must
+      // never walk document.head in the CLI. Browser entries preload their
+      // selected dependency graph from the static delivery manifest.
+      resolveDependencies: (_, deps, ctx) => (ctx.hostType === 'js' ? [] : deps),
+    },
     rolldownOptions: {
       input: {
         index: 'index.html',
@@ -147,8 +161,10 @@ export default defineConfig({
         forma: 'src/places/index.ts',
         zones: 'src/capabilities/zones.ts',
       },
-      preserveEntrySignatures: 'strict',
+      preserveEntrySignatures: 'exports-only',
       output: {
+        strictExecutionOrder: true,
+        codeSplitting: habitatChunks(),
         entryFileNames: (info) =>
           ['forma', 'zones', 'models', 'fields', 'lab-tasks', 'spatial', 'composer'].includes(info.name)
             ? '[name].mjs'

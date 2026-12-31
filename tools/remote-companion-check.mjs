@@ -11,6 +11,7 @@ import { chromium } from 'playwright-core'
 import { servePages } from './pages-static.mjs'
 import { instrumentGL, instrumentLifetime, measureQuiet, waitForHabitat } from './habitat-gpu-check.mjs'
 import { splatFixtures } from './splat-format-fixtures.mjs'
+import { requiredHabitatResources } from '../dist/composer.mjs'
 
 const scratch = resolve('.local/q4c1-tail')
 const out = resolve('deliverables/Habitat-Q4C1-HandsOn')
@@ -227,7 +228,12 @@ async function save(p, name, kind, withRig = false) {
   assert.ok(!html.includes(spz.toString('base64')) && !html.includes(glb.toString('base64')))
   assert.ok(!html.includes(rig.attribution.author))
   const key = '/plugins/actor-vrm/atelier.vrm'
-  assert.deepEqual(decodeResource(fileslot(html, 'forma-world-resources')[key], key), originalVRM)
+  const files = fileslot(html, 'forma-world-resources')
+  const snapshot = fileslot(html, 'portable')
+  const required = requiredHabitatResources(snapshot, html)
+  for (const path of required) assert.ok(files[path], 'missing declared resource ' + path)
+  if (required.includes(key)) assert.deepEqual(decodeResource(files[key], key), originalVRM)
+  else assert.equal(files[key], undefined, 'unselected stock VRM should not be included')
   assert.ok(!html.includes('id="forma-stock-vrm">'))
   return Buffer.byteLength(html)
 }

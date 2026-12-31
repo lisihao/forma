@@ -21,9 +21,10 @@ const plugin: FormaPlugin = {
       id: 'coastal-valley',
       title: '临海山谷',
       scale: 'world',
+      furnishing: { kind: 'desk', environment: '/plugins/world-coastal-valley/reflection-32.f16z' },
       inventory: (view) => coastalInventory(view, seaLevel),
       exposure: 1.08,
-      resources: scans,
+      resources: [...scans, '/plugins/world-coastal-valley/reflection-32.f16z'],
       reflection: 0.3,
       audio: { air: 0.35, rain: 0, birds: 0.38, wind: 0.3 },
       navigation: {

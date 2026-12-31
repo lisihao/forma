@@ -20,6 +20,7 @@ const plugin: FormaPlugin = {
       id: 'co-built-home',
       title: '窗畔书房',
       scale: 'room',
+      furnishing: { kind: 'room' },
       exposure: 1,
       reflection: 0.34,
       resources: ['/plugins/world-co-built-home/lagoon.webp'],
@@ -28,6 +29,10 @@ const plugin: FormaPlugin = {
     host.affordances.register(homeAffordances)
     host.widgets.register<HomeConfig>({
       id: 'home-console',
+      requires: [
+        { port: 'widgets', id: 'keepsake' },
+        { port: 'affordances', id: 'wasm-local' },
+      ],
       title: '游戏机',
       hint: '点电视或手柄，一起去渡口',
       schema: homeSchema,

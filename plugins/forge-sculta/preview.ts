@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { captureRenderer } from '../../src/spatial/renderer-lifetime'
 import type { Review } from './artifact'
 import { buildObject, objectPose } from './finish'
 
@@ -17,6 +18,7 @@ export function createPreview(button: HTMLButtonElement, signal: AbortSignal) {
   edge.position.set(2, 2, -3)
   scene.add(key, edge, new THREE.HemisphereLight(0xfffefc, 0xc9bca1, 2))
   let renderer: THREE.WebGLRenderer | undefined
+  let ownedRenderer: ReturnType<typeof captureRenderer> | undefined
   let frame = 0
   let current: Review | undefined
   const items: { view: Review; object: ReturnType<typeof buildObject>; y: number }[] = []
@@ -71,7 +73,12 @@ export function createPreview(button: HTMLButtonElement, signal: AbortSignal) {
           button.hidden = true
           return
         }
-        renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+        ownedRenderer = captureRenderer(
+          canvas,
+          () => new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true }),
+          { antialias: true, alpha: true },
+        )
+        renderer = ownedRenderer.renderer
         renderer.setSize(960, 480, false)
       }
       current = review
@@ -95,8 +102,7 @@ export function createPreview(button: HTMLButtonElement, signal: AbortSignal) {
     dispose() {
       clear()
       cancelAnimationFrame(frame)
-      renderer?.dispose()
-      renderer?.forceContextLoss()
+      ownedRenderer?.release()
     },
   }
 }
