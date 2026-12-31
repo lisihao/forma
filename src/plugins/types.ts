@@ -316,9 +316,17 @@ export type ActorCustomizationDescriptor = Readonly<{
 }>
 /** Host-driven locomotion in the actor root's world frame. Undefined returns
  * the actor to its declared pose; it does not mutate the saved appearance. */
-export type ActorLocomotion = { position: [number, number, number]; yaw: number; walking: boolean }
+export type ActorTouch = { target: THREE.Vector3; weight: number }
+export type ActorLocomotion = {
+  position: [number, number, number]
+  yaw: number
+  walking: boolean
+  touch?: ActorTouch
+}
 export type ActorInstance = Instance<HabitatView> & {
   locomote?(pose: ActorLocomotion | undefined): void
+  /** Current index tip in world metres. A missing sample never counts as contact. */
+  fingertip?(): THREE.Vector3 | undefined
   /** Ephemeral, including while loading. Undefined returns to the last update. */
   previewAppearance?(draft: ActorAppearance | undefined): void
   capabilities?(): ActorCustomizationCapabilities

@@ -8,7 +8,26 @@ export type StageWorkTask = {
   targetId: string
   partName?: string
 }
+// An optional transient tool, owned by a single live task. The tool cannot
+// submit a design or modify persistent state. Its owner provides only a
+// disposable presentation, never a callback to a business action.
+export type WorkSurface = {
+  standing: THREE.Vector3
+  facing: number
+  target: THREE.Vector3
+  scan(t: number): THREE.Vector3
+  sample(tip: THREE.Vector3): void
+  dispose(): void
+}
+export type SurfaceFactory = (
+  scene: THREE.Scene,
+  table: THREE.Box3,
+  from: THREE.Vector3,
+) => WorkSurface | undefined
 type Environment = {
+  mount?(factory: SurfaceFactory): WorkSurface | undefined
+  fingertip?(): THREE.Vector3 | undefined
+  reframe?(): void
   owner(): object
   actor(): object | undefined
   position(): THREE.Vector3 | undefined
@@ -86,8 +105,47 @@ export function taskMotion(env: Environment) {
     destination: THREE.Vector3 | undefined,
     lastAnchor: THREE.Vector3 | undefined
   let arrived = false
+  let surface: WorkSurface | undefined
+  let reachStarted: number | undefined
+  let nearest = Infinity
+  let touches = 0
+  function closeSurface() {
+    if (!surface) return
+    surface.dispose()
+    surface = undefined
+    if (pose) delete pose.touch
+    reachStarted = undefined
+    nearest = Infinity
+    touches = 0
+    destination = lastAnchor = undefined
+    env.reframe?.()
+  }
+  function reach(now: number) {
+    if (!surface || !pose || reachStarted === undefined) return false
+    const elapsed = now - reachStarted
+    const t = THREE.MathUtils.smoothstep(elapsed, 530, 1450)
+    const weight =
+      THREE.MathUtils.smoothstep(elapsed, 0, 460) *
+      (1 - THREE.MathUtils.smoothstep(elapsed, 1570, 2080))
+    const target = surface.scan(t)
+    pose.touch = { target, weight }
+    env.apply(pose)
+    const tip = env.fingertip?.()
+    if (tip && weight === 1) {
+      const gap = tip.distanceTo(target)
+      nearest = Math.min(nearest, gap)
+      if (gap <= 0.008) {
+        touches++
+        surface.sample(tip)
+      }
+    }
+    if (elapsed < 2080) return true
+    reachStarted = undefined
+    return false
+  }
   function reset() {
     const wasActive = !!task || !!pose
+    closeSurface()
     task = undefined
     owner = actor = lease = undefined
     last = undefined
@@ -100,7 +158,7 @@ export function taskMotion(env: Environment) {
       env.clear()
     }
   }
-  function set(next: StageWorkTask | null) {
+  function set(next: StageWorkTask | null, mount?: SurfaceFactory) {
     if (!next) {
       reset()
       env.request()
@@ -110,6 +168,7 @@ export function taskMotion(env: Environment) {
     const terminal = next.phase === 'cancelled' || next.phase === 'completed'
     if (terminal) {
       if (!task || next.id !== task.id) return
+      closeSurface()
       task = next
       env.clear()
       mode = pose ? 'return' : 'waiting'
@@ -132,7 +191,12 @@ export function taskMotion(env: Environment) {
       destination = lastAnchor = undefined
       arrived = false
     }
+    closeSurface()
     task = { ...next }
+    if (mount && next.phase === 'started') {
+      surface = env.mount?.(mount)
+      if (surface) env.reframe?.()
+    }
     mode = 'approach'
     arrived = false
     last = undefined
@@ -166,20 +230,22 @@ export function taskMotion(env: Environment) {
         reset()
         return false
       }
-      const target = env.target(task.targetId, task.partName)
+      const target = surface?.target ?? env.target(task.targetId, task.partName)
       if (!target || !live) {
         mode = 'waiting'
         last = undefined
         return false
       }
       if (!destination || !lastAnchor || lastAnchor.distanceTo(target) > 0.12) {
-        destination = approachPoint(new THREE.Vector3(...pose.position), target, env.table())
+        destination =
+          surface?.standing.clone() ??
+          approachPoint(new THREE.Vector3(...pose.position), target, env.table())
         lastAnchor = target.clone()
         arrived = false
         mode = 'approach'
       }
       if (mode === 'waiting') mode = 'approach'
-      if (mode === 'observing') return false
+      if (mode === 'observing') return reach(now)
     }
     const at = new THREE.Vector3(...pose.position),
       delta = destination!.clone().sub(at).setY(0)
@@ -202,12 +268,12 @@ export function taskMotion(env: Environment) {
       reset()
       return false
     }
-    const target = env.target(task.targetId, task.partName)
+    const target = surface?.target ?? env.target(task.targetId, task.partName)
     if (!target) return false
     const face = target.clone().sub(at)
     pose = {
       position: at.toArray() as [number, number, number],
-      yaw: Math.atan2(face.x, face.z),
+      yaw: surface?.facing ?? Math.atan2(face.x, face.z),
       walking: false,
     }
     env.apply(pose)
@@ -215,6 +281,10 @@ export function taskMotion(env: Environment) {
     last = undefined
     if (!arrived) {
       arrived = true
+      if (surface) {
+        reachStarted = now
+        return reach(now)
+      }
       env.point(task)
     }
     return false
@@ -222,8 +292,26 @@ export function taskMotion(env: Environment) {
   return {
     set,
     step,
-    active: () => !!task && (mode === 'approach' || mode === 'return'),
-    diagnostics: () => (task ? { ...task, motion: mode, position: pose?.position ?? null } : null),
+    surface: () => surface,
+    active: () => !!task && (mode === 'approach' || mode === 'return' || reachStarted !== undefined),
+    diagnostics: () =>
+      task
+        ? {
+            ...task,
+            motion: mode,
+            position: pose?.position ?? null,
+            ...(surface
+              ? {
+                  surface: {
+                    target: pose?.touch?.target.toArray() ?? surface.target.toArray(),
+                    touches,
+                    nearest: Number.isFinite(nearest) ? nearest : null,
+                    scanning: reachStarted !== undefined,
+                  },
+                }
+              : {}),
+          }
+        : null,
     dispose: reset,
   }
 }

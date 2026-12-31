@@ -88,6 +88,9 @@ try {
     Math.hypot(reached[0] - original[0], reached[2] - original[2]) > 0.2,
     'actor must actually walk',
   )
+  await p.waitForFunction(() => window.__habitat.stage.workTask?.surface?.touches > 0)
+  const sampled = await p.evaluate(() => window.__habitat.stage.workTask.surface)
+  assert.ok(sampled.nearest <= 0.008)
   await p.waitForSelector('#design-accept:enabled')
   await p.waitForFunction(
     () =>
@@ -99,6 +102,7 @@ try {
     cue: window.__habitat.stage.metrics.presence,
     parts: window.__habitat.stage.widgets.building.parts,
   }))
+  assert.equal(pointing.task.surface, undefined)
   assert.equal(pointing.cue.intent, 'point')
   assert.equal(pointing.cue.targetId, pointing.task.targetId)
   assert.equal(pointing.cue.partName, pointing.task.partName)
@@ -136,6 +140,7 @@ try {
     JSON.stringify(
       {
         source: 'synthetic-fixture',
+        sampled,
         walkedMetres: Math.hypot(reached[0] - original[0], reached[2] - original[2]),
         target: pointing.cue.target,
         revisedPart: changed.partName,

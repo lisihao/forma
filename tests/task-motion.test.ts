@@ -145,3 +145,61 @@ test('a requested missing part never falls back to an unrelated whole object', (
   assert.deepEqual(wanted, ['unknown-part'])
   assert.equal(points, 0)
 })
+
+test('only measured fingertip contact moves a task tool, which expires on lease loss', () => {
+  const actor = {},
+    owner = {}
+  let lease = {},
+    releases = 0,
+    samples = 0,
+    error = 0.02,
+    pose: ActorLocomotion | undefined
+  const target = new THREE.Vector3(0, 1, 0.3)
+  const tool = {
+    standing: new THREE.Vector3(),
+    facing: 0,
+    target,
+    scan: () => target.clone(),
+    sample() {
+      samples++
+    },
+    dispose() {
+      releases++
+    },
+  }
+  const machine = taskMotion({
+    owner: () => owner,
+    actor: () => actor,
+    lease: () => lease,
+    position: () => new THREE.Vector3(),
+    home: () => new THREE.Vector3(),
+    target: () => target,
+    table: () => undefined,
+    apply: (value) => {
+      pose = value
+    },
+    point() {
+      assert.fail('transient input must not point at an unrelated design')
+    },
+    clear() {},
+    request() {},
+    mount: () => tool,
+    fingertip: () => pose?.touch?.target.clone().addScalar(error),
+  })
+  const task = { id: 'read', phase: 'started' as const, targetId: 'reference' }
+  machine.set(task, () => tool)
+  machine.step(0)
+  machine.step(800)
+  assert.equal(samples, 0)
+  error = 0.002
+  machine.step(1100)
+  assert.equal(samples, 1)
+  machine.step(2200)
+  assert.equal(machine.active(), false)
+  assert.equal(machine.diagnostics()?.surface?.scanning, false)
+  lease = {}
+  assert.equal(machine.step(2300), false)
+  machine.dispose()
+  assert.equal(releases, 1)
+  assert.equal(pose, undefined)
+})

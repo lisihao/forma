@@ -1,4 +1,4 @@
-import { taskMotion, type StageWorkTask } from './task-motion'
+import { taskMotion, type StageWorkTask, type SurfaceFactory } from './task-motion'
 import type { ActorAppearance } from '../composer/appearance'
 import type { ActorSource } from './splat-package'
 import * as THREE from 'three'
@@ -491,6 +491,19 @@ export async function mountHabitat(
   let world: Mount<WorldInstance> | undefined
   const taskPerformance = taskMotion({
     owner: () => hooks.owner(),
+    reframe: () => {
+      pose()
+      stage.shadow()
+    },
+    fingertip: () => actor?.call('fingertip', (a) => a.fingertip?.()),
+    mount: (factory) => {
+      const top = kit?.table.group
+      const from = actorRoot?.getWorldPosition(new V())
+      if (!top || !from || !actor?.call('fingertip', (a) => !!a.fingertip)) return
+      const bounds = new THREE.Box3().setFromObject(top)
+      bounds.max.y = desk.top
+      return factory(scene, bounds, from)
+    },
     actor: () => (actor?.active && actor.call('locomote', (a) => !!a.locomote) ? actor : undefined),
     position: () => actorRoot?.getWorldPosition(new V()),
     home: () => new V(single.view.guide.pose.x, 0, single.view.guide.pose.z),
@@ -726,6 +739,17 @@ export async function mountHabitat(
       const k = THREE.MathUtils.smoothstep(grip.weight, 0, 1)
       const close = camera.aspect < 0.93 ? 2.42 : grip.stance === 'rear' ? 1.92 : 1.96
       camera.zoom = THREE.MathUtils.lerp(camera.zoom, close, k)
+    }
+    const surface = !pane && taskPerformance.surface()
+    if (surface) {
+      const wide = camera.aspect >= 1
+      target.copy(surface.target)
+      target.y += wide ? 0.148 : 0.0
+      const side = new V(1, 0, 0).applyAxisAngle(new V(0, 1, 0), surface.facing)
+      const sight = new V(-1.54, 0.87, 0.81).applyAxisAngle(new V(0, 1, 0), surface.facing)
+      if (wide) target.addScaledVector(side, 0.23)
+      camera.position.copy(target).add(sight)
+      camera.zoom = wide ? 1.2 : 1.33
     }
     camera.lookAt(target)
     camera.updateProjectionMatrix()
@@ -1539,10 +1563,14 @@ export async function mountHabitat(
       stage.request()
     },
     cue: performanceState.cue,
-    workTask(task: StageWorkTask | null) {
+    workTask(task: StageWorkTask | null, surface?: SurfaceFactory) {
       if (performanceState.manipulating()) return false
-      taskPerformance.set(task)
-      if (task?.phase === 'started' && widgets[0].target(task.targetId, task.partName))
+      taskPerformance.set(task, surface)
+      if (
+        !taskPerformance.surface() &&
+        task?.phase === 'started' &&
+        widgets[0].target(task.targetId, task.partName)
+      )
         performanceState.cue({
           id: 'observe:' + task.id,
           intent: 'look',

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import type { ActorAppearance } from '../../src/composer/appearance'
-import type { ActorContext, ActorPerformance } from '../../src/plugins/types'
+import type { ActorContext, ActorPerformance, ActorTouch } from '../../src/plugins/types'
 import { readWorldResource } from '../../src/composer/world-resources'
 import { paintPilot } from './look'
 import { choreography } from './motion'
@@ -241,8 +241,14 @@ export function dress({ scene: model, animations }: GLTF, textures: Sheets, extr
             })
         }
       },
-      pose(seconds: number, cue: ActorPerformance | null, ctx: ActorContext, walking = false) {
-        const moving = flow.pose(seconds, cue, ctx.root, walking)
+      pose(
+        seconds: number,
+        cue: ActorPerformance | null,
+        ctx: ActorContext,
+        walking = false,
+        touch?: ActorTouch,
+      ) {
+        const moving = flow.pose(seconds, cue, ctx.root, walking, touch)
         syncView(ctx)
         return moving
       },
@@ -254,6 +260,7 @@ export function dress({ scene: model, animations }: GLTF, textures: Sheets, extr
           return ray.intersectObject(m, false).length > 0
         })
       },
+      fingertip: flow.fingertip,
       diagnostics() {
         return {
           ready: true,

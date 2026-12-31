@@ -52,13 +52,13 @@
   padding: 22px;
   max-height: calc(100dvh - 40px);
 }
-#sheet:has(.design-review)::backdrop {
+#sheet:has(.design-review, .design-reading)::backdrop {
   background: transparent;
 }
-body:has(#sheet[open] .design-review) #room > :not(#scene, #feedback) {
+body:has(#sheet[open] :is(.design-review, .design-reading)) #room > :not(#scene, #feedback) {
   display: none;
 }
-body:has(#sheet[open] .design-review) #room #scene {
+body:has(#sheet[open] :is(.design-review, .design-reading)) #room #scene {
   min-height: 0;
 }
 .design-flow,
@@ -235,7 +235,7 @@ body:has(#sheet[open] .design-review) #room #scene {
     margin: auto auto 12px;
     padding: 16px;
   }
-  #sheet:has(.design-review) {
+  #sheet:has(.design-review, .design-reading) {
     max-height: 52dvh;
   }
   .design-flow,
@@ -351,5 +351,20 @@ body:has(#sheet[open] .design-review) #room #scene {
     max-width: 100%;
     width: 100%;
     text-align: center;
+  }
+}
+
+.design-reading fieldset > :not(.design-reference),
+.design-reading .design-reference button {
+  display: none;
+}
+.design-reading .design-reference img {
+  max-height: 238px;
+  width: 100%;
+  object-fit: contain;
+}
+@media (max-width: 850px) {
+  .design-reading fieldset {
+    display: none;
   }
 }

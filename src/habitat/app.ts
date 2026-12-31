@@ -495,7 +495,7 @@ function renderRoomTools(visible: boolean, worldVisible: boolean) {
   } else if (starter) starter.hidden = true
 }
 const renderDesign = designTools({
-  workTask: (task) => stage?.workTask(task),
+  workTask: (task, surface) => stage?.workTask(task, surface),
   current,
   source: currentSource,
   refresh,

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { easeIn, expressionAt } from '../../src/plugins/actor-expression'
 import { activePerformance, targetAngles } from '../../src/plugins/actor-pose'
 import { gripStep, twoBonePoints, validGrip } from '../../src/plugins/arm-ik'
-import type { ActorGrip, ActorPerformance } from '../../src/plugins/types'
+import type { ActorGrip, ActorPerformance, ActorTouch } from '../../src/plugins/types'
 import { createHand } from './hand'
 import { Knees } from './knees'
 import { pilotSprings } from './springs'
@@ -163,7 +163,13 @@ export function choreography(
     })
   }
 
-  function pose(now: number, current: ActorPerformance | null, root: THREE.Group, walking = false) {
+  function pose(
+    now: number,
+    current: ActorPerformance | null,
+    root: THREE.Group,
+    walking = false,
+    touch?: ActorTouch,
+  ) {
     const cue = activePerformance(current, now)
     const elapsedFrame = previous === undefined || now <= previous ? 1 / 60 : now - previous
     // A fresh gesture may follow a long idle pause. During wind-down the
@@ -198,7 +204,7 @@ export function choreography(
     hipBase.copy(hips.position)
     root.updateWorldMatrix(true, true)
 
-    const target = cue?.target?.()
+    const target = touch?.target ?? cue?.target?.()
     const angles = targetAngles(root, () => target, root.localToWorld(new V(0, 1.5, 0)))
     const remaining = grip
       ? grip.phase === 'release'
@@ -243,6 +249,13 @@ export function choreography(
       cue?.intent === 'point' && angles
         ? easeIn(0.295, 0.775, elapsed) * easeIn(0.18, 0.76, remaining)
         : 0
+    if (touch && !grip) {
+      const reach = THREE.MathUtils.clamp(touch.weight, 0, 1)
+      stoop(root, 0.065 * reach)
+      back.rotateX(0.13 * reach)
+      chest.rotateX(0.09 * reach)
+      point = reach
+    }
     if (grip && weight) {
       for (const { bone, rotation } of gripRest) bone.quaternion.slerp(rotation, weight)
       const clearance =
@@ -280,11 +293,15 @@ export function choreography(
         position.y += lift
       } else position.addScaledVector(grip.normal, clearance)
       hand.solve({ ...grip, weight: armWeight, position })
-    } else if (point && target) hand.point(target, point)
+    } else if (point && target) hand.point(target, point, !!touch)
     expression = cue ? expressionAt(cue, now) : undefined
     const nod = cue?.mood === 'happy' ? Math.sin(elapsed * 7.2) * Math.exp(-1.18 * elapsed) * 0.21 : 0
     yaw = (angles?.yaw ?? 0) * turn * 0.75 - twist
     pitch = (angles?.pitch ?? 0) * turn * 0.76 + nod * (expression?.weight ?? 0)
+    if (touch) {
+      yaw = (angles?.yaw ?? 0) * 0.78
+      pitch = (angles?.pitch ?? 0) * (0.88 - point * 0.18)
+    }
     const tilt = pitch - (grip?.stance ? lean * weight * 0.72 : 0)
     neck.rotateY(yaw * 0.32).rotateX(tilt * 0.3)
     head
@@ -304,6 +321,7 @@ export function choreography(
   return {
     pose,
     eyePosition,
+    fingertip: hand.fingertip,
     gaze,
     expression: () => expression,
     diagnostics() {

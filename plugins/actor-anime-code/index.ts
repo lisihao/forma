@@ -61,7 +61,7 @@ export function mountPilot(
     if (!actor) return fallback()?.call('tick', (a) => a.tick?.(seconds))
     sampledAt = seconds
     setBase()
-    if (actor.pose(seconds, cue, ctx, !!locomotion?.walking) && !cue?.grip)
+    if (actor.pose(seconds, cue, ctx, !!locomotion?.walking, locomotion?.touch) && !cue?.grip)
       ctx.request({ animate: 0.035 })
   }
   const dispose = () => {
@@ -126,6 +126,7 @@ export function mountPilot(
         ctx.request({ shadow: true })
       }
     },
+    fingertip: () => body()?.fingertip(),
     locomote(pose) {
       if (state.phase === 'disposed') return
       locomotion = pose

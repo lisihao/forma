@@ -5,7 +5,8 @@ import { button, byId, close, el, feedback, icon, message, report, sheet } from 
 import { matchLocalAsset } from '../assets-hub/visual-match'
 import { assemblyTarget } from '../world-planner/assembly'
 import { habitatProject, readHabitat, type HabitatSpec } from '../composer/habitat'
-import type { StageWorkTask } from './task-motion'
+import { referenceSurface } from './reference-surface'
+import type { StageWorkTask, SurfaceFactory } from './task-motion'
 import { assemblySchema, compileAssembly } from '../composer/assembly'
 import type { Approval, StudioSession } from '../composer/studio'
 import {
@@ -22,7 +23,7 @@ import type { WorldResult } from '../world-ir/compiler'
 import { reviseAssembly } from '../world-planner/assembly'
 
 export type Host = {
-  workTask?(task: StageWorkTask): void
+  workTask?(task: StageWorkTask, surface?: SurfaceFactory): void
   frame(view: string): void
   current(): StudioSession
   source(): WorldIR | undefined
@@ -85,8 +86,9 @@ export function openBrief(host: Host, source: WorldIR) {
   function present(phase: StageWorkTask['phase'], spec?: HabitatSpec, partName?: string) {
     const targetId = spec?.widgets?.find((w) => w.type === 'assembly')?.id ?? work?.targetId
     if (!targetId) return
+    flow.classList.toggle('design-reading', phase === 'started')
     work = { id: key, phase, targetId, partName }
-    host.workTask?.(work)
+    host.workTask?.(work, phase === 'started' ? referenceSurface(preview) : undefined)
     if (phase === 'cancelled' || phase === 'completed') work = undefined
   }
   let hasMail = false
@@ -363,6 +365,8 @@ export function openBrief(host: Host, source: WorldIR) {
     if (!input || !approve.checked) return
     if (planner.value === 'building')
       return busy('正在本机核对立面、门窗和屋顶…', async (signal) => {
+        if (!preview.naturalWidth) await preview.decode()
+        if (signal.aborted || !live()) return
         present('started', readHabitat(owner.current).spec)
         const study = await request<Study>(
           {

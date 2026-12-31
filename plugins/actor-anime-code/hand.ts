@@ -220,7 +220,7 @@ export function createHand(model: THREE.Object3D) {
     )
     curl(kind, t, weight)
   }
-  function point(target: THREE.Vector3, weight: number) {
+  function point(target: THREE.Vector3, weight: number, touch = false) {
     if (
       !(target instanceof V) ||
       ![target.x, target.y, target.z, weight].every(Number.isFinite) ||
@@ -246,18 +246,19 @@ export function createHand(model: THREE.Object3D) {
       objectCenter: target,
     }
     contact = rod
-    reachable = solveGrip(
-      upper,
-      lower,
-      hand,
-      contact,
-      grip,
-      new V(-0.45, -1, -0.45).applyQuaternion(model.getWorldQuaternion(new Q())),
-      palmNormal,
-      undefined,
-      forward,
-      wristControl,
-    )
+    if (!touch)
+      reachable = solveGrip(
+        upper,
+        lower,
+        hand,
+        contact,
+        grip,
+        new V(-0.45, -1, -0.45).applyQuaternion(model.getWorldQuaternion(new Q())),
+        palmNormal,
+        undefined,
+        forward,
+        wristControl,
+      )
     curl('door', 1, weight, true)
     // Straighten the three index phalanges before aiming the actual wrist-tip
     // line. The animation's relaxed index pose is not necessarily straight.
@@ -275,6 +276,25 @@ export function createHand(model: THREE.Object3D) {
       const local = joint.parent!.getWorldQuaternion(new Q()).invert().multiply(world)
       joint.quaternion.slerp(local, THREE.MathUtils.clamp(weight, 0, 1))
       joint.updateWorldMatrix(true, true)
+    }
+    if (touch) {
+      // Use the posed index tip as the effector. Aim the finger toward the
+      // surface before solving the elbow. Pointing and reaching in two
+      // passes can flip the elbow when the target is already near the palm.
+      const effector = hand.worldToLocal(tips[0].getWorldPosition(new V()))
+      reachable = solveGrip(
+        upper,
+        lower,
+        hand,
+        effector,
+        { ...grip, position: target },
+        new V(-0.8, -1, -0.27).applyQuaternion(model.getWorldQuaternion(new Q())),
+        palmNormal,
+        undefined,
+        effector,
+        wristControl,
+      )
+      return
     }
     const from = tips[0].getWorldPosition(new V()).sub(hand.getWorldPosition(new V())).normalize()
     const toward = target.clone().sub(hand.getWorldPosition(new V())).normalize()
@@ -306,5 +326,5 @@ export function createHand(model: THREE.Object3D) {
       reachable,
     }
   }
-  return { solve, point, diagnostics }
+  return { solve, point, diagnostics, fingertip: () => tips[0].getWorldPosition(new V()) }
 }
