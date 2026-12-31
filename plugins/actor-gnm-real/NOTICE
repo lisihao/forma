@@ -1,0 +1,14 @@
+Forma · GNM Real / dressed actor pack (GNR1)
+
+Based on Google GNM Body 4.0, Copyright 2026 Google LLC.
+https://github.com/google/GNM
+https://huggingface.co/google/gnm-v4
+Licensed under the Apache License, Version 2.0. The license is reproduced in
+public/NOTICES.txt (included in portable players) and tools/gnm/LICENSE.
+
+Modified by Forma. The runtime pack retains a subset of the source topology,
+fitted symmetric identity and control-joint deltas, reduced head expressions,
+quantized skinning, eyelid landmarks and baked surface fields. It includes a
+clothed fictional adult with Forma-authored garments. The original parameter
+archive is not distributed. Face albedo uses Forma's existing synthetic adult
+portrait. Hair, eye optics and skin shaders are generated locally by Forma.
