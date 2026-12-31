@@ -608,14 +608,17 @@ try {
     assert.equal(sha(decodeResource(files[key], key)), sha(await readFile('public' + key)))
   const wasm = decodeResource(files['/plugins/material-matsynth/matsynth.wasm'], 'matsynth.wasm')
   assert.equal(wasm.length, 88577)
-  const module = gunzipSync(Buffer.from(encoded.match(/from\(atob\('([^']+)'\)/)[1], 'base64'))
+  const streams = Array.from(encoded.matchAll(/unpack\('([A-Za-z0-9+/=]+)'\)/g), (chunk) =>
+    gunzipSync(Buffer.from(chunk[1], 'base64')),
+  )
+  assert.equal(streams.length, 2, 'expected both the offline stylesheet and player')
   for (const marker of [
     'sculta-macos-aarch64.tar.gz',
     'sculta.wasm',
     'node:child_process',
     'sculta-mcp',
   ]) {
-    assert.ok(!encoded.includes(marker) && !module.includes(marker), marker + ' leaked into the player')
+    assert.ok(!encoded.includes(marker) && !streams.some((data) => data.includes(marker)), marker + ' leaked into the player')
   }
   const appDigest = native
     ? report.runs.find((r) => r.mode === 'native').edits.at(-1).digest
