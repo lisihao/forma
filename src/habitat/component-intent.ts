@@ -85,6 +85,7 @@ export function componentIntent(
   result.before(tools)
   let generated: { package: CapabilityPackage; target: ParameterCreation } | undefined
   let imported: CapabilityPackage | undefined
+  let manualOpen = false
   let packageChoice = '',
     partChoice = '',
     parameterChoice = '',
@@ -215,6 +216,8 @@ export function componentIntent(
     release.hidden = busy() || !!m || !events?.has(d.target)
     btn('intent-undo').disabled = busy() || !owner.canUndo
     btn('intent-redo').disabled = busy() || !owner.canRedo
+    const manual = result.querySelector<HTMLDetailsElement>('#parameter-binding')
+    if (manual) manualOpen = manual.open
     result.replaceChildren()
     if (m) {
       if (state.phase === 'parameter') {
@@ -234,7 +237,7 @@ export function componentIntent(
           note = '授权已撤销。'
           draw()
         })
-        revoke.id = 'parameter-create-revoke'
+        revoke.id = bound ? 'parameter-create-revoke' : 'parameter-revoke'
         result.append(revoke)
         const source = state.source.verification.provenance.source
         const origin = source
@@ -501,7 +504,7 @@ export function componentIntent(
     )
     const area = el('details')
     area.id = 'parameter-binding'
-    area.open = false
+    area.open = manualOpen
     area.append(el('summary', '手动使用已验证能力'))
     const file = el('input')
     file.type = 'file'
@@ -627,24 +630,6 @@ export function componentIntent(
       el('p', 'value 表示所选参数乘以换算倍数，其余为逗号分隔的整数常量；输出除以同一倍数。'),
       run,
     )
-    if (state.phase === 'parameter') {
-      area.append(
-        el(
-          'p',
-          '预览：' +
-            (params.find((p) => p.key === parameterChoice)?.label ?? parameterChoice) +
-            ' → ' +
-            state.review.value,
-        ),
-      )
-      const revoke = button('撤销授权并取消预览', () => {
-        discard()
-        note = '授权已撤销。'
-        draw()
-      })
-      revoke.id = 'parameter-revoke'
-      area.append(revoke)
-    }
     result.append(area)
   }
   async function previewParameter() {

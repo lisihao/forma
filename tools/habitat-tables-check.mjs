@@ -292,8 +292,14 @@ async function tables(phone) {
     await ready(p)
     assert.deepEqual((await state(p)).archive, before.archive)
     await click(p, 'choose-domain')
-    await p.locator('.domain-list button').first().click()
+    // Optional studios precede the built-ins. After undo the imported fork has
+    // the same world ID as its source, but only the fork is active.
+    await p.locator(`.domain-list [data-world="${before.spec.meta.id}"][aria-pressed="false"]`).click()
     await ready(p)
+    const restored = await state(p)
+    assert.equal(restored.domain, before.domain)
+    assert.equal(restored.revision, before.revision)
+    assert.deepEqual(restored.archive, before.archive)
     check('file drop, auto threshold, undo, return to the exact original session')
   } else {
     await click(p, 'choose-domain')

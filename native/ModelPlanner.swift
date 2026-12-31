@@ -120,7 +120,10 @@ func output(_ value: [String: Any]) {
         let isPairs: String
         if let count = input.fixedInputCount {
           guard (1...6).contains(count) else { throw Invalid(reason: "固定输入个数必须为 1–6") }
-          englishSpec = prompt
+          // Fixed-arity requests already have a specification. Do not duplicate
+          // the entire prompt (including examples and repair diagnostics).
+          let args = (0..<count).map { "v\($0)" }.joined(separator: ", ")
+          englishSpec = "Exactly \(count) signed integer inputs. The only available input variables are \(args). The host checks length."
           note = "User-declared fixed input count: \(count)"
           layout = "fixed_args"
           isPairs = "no"
