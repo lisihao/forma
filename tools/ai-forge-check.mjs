@@ -3,7 +3,7 @@
 // --refine runs one short native + loopback creation/refinement/offline demo.
 // --deliver keeps screenshots and the Apple-recorded app, never a fake provider.
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -980,8 +980,15 @@ async function regression() {
     ['file-phone', phone],
   ])
     await visit(mode, device, pathToFileURL(path(app)).href + '?diagnostics', (p) => offline(p, device))
-  const audit = JSON.parse(run('tools/ai-forge-audit.mjs', path(app)))
-  assert.ok(audit.ok)
+  const inventory = spawnSync(process.execPath, ['tools/ai-forge-audit.mjs', path(app)], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  if (inventory.error) throw inventory.error
+  assert.ok(inventory.stdout, inventory.stderr || 'Missing binary inventory')
+  const audit = JSON.parse(inventory.stdout)
+  assert.equal(inventory.status, 0, JSON.stringify(audit.findings))
+  assert.equal(audit.ok, true)
   report.audit = {
     trackedFiles: audit.tracked.count,
     resources: audit.resources.length,

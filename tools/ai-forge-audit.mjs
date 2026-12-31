@@ -11,7 +11,10 @@ const allowed = new Map(
     '2e213399fd37f8dc893484c2fa9b374805f7746139f32a4be6feca5c7b714384': 'Forma renderer WASM',
     '3e5f8a0b726bd769deefb48b6139353c8863a1b804dc93a79df7d4b59eba4b00': 'Basis renderer gzip',
     eb48282eef2f229a73cf70abcb7d4ac6398704b850f71758913b3074247ac9f4: 'Matsynth WASM',
-    a1684de62dd4877257df709bc072ff10ea75afac5f6bfc9cb368176b03fe7271: 'Matsynth source archive',
+    // Pin the audited offline rebuild, independent of any file supplied by the player.
+    '0b25c234195c910294a4da66be4a893508ae2c55bcc0b613cebdea2768eb323d': 'Matsynth architecture WASM',
+    '0b5e2ae4e1759aea5977c094224bfb672129484671fed6862ba7b8ac945894b1': 'Matsynth source archive',
+    a1684de62dd4877257df709bc072ff10ea75afac5f6bfc9cb368176b03fe7271: 'Matsynth source archive (legacy)',
   }),
 )
 const sha = (b) => createHash('sha256').update(b).digest('hex')

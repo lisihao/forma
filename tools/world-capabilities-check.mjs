@@ -234,7 +234,8 @@ async function press(p, selector) {
 }
 async function switchTo(p, id) {
   await press(p, '#choose-domain')
-  await press(p, '[data-world="' + id + '"]')
+  // The closed sheet retains the previous list until the async choices arrive.
+  await press(p, '#sheet[open] .domain-list [data-world="' + id + '"]')
   await p.waitForFunction((name) => window.__habitat.spec.meta.id === name, id, { polling: 100 })
   await waitForHabitat(p)
   return p.evaluate(() => ({ ...window.liveGL }))
