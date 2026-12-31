@@ -99,6 +99,39 @@ export function atelierPanel(
   visitReopen.textContent = '打开已保存视角'
   dock.append(visitPause, visitSave, visitReopen)
   const customerVisit = isCustomerViewer()
+  const exportButton = document.createElement('button')
+  exportButton.type = 'button'
+  exportButton.className = 'atelier-export-glb'
+  exportButton.textContent = '导出 3D 模型（GLB）'
+  exportButton.hidden = true
+  let exportingAssembly = false
+  controls.before(exportButton)
+  exportButton.onclick = async () => {
+    if (isCustomerViewer() || !active || exportingAssembly) return
+    const model = syncAssembly()
+    const widget = active.spec.widgets?.find((row) => row.id === model?.id)
+    if (!model || !widget || widget.type !== 'assembly') return
+    exportingAssembly = true
+    exportButton.disabled = true
+    try {
+      const config = assemblySchema.parse(widgetConfig(widget, active.spec.widgets))
+      const bytes = await (
+        await import('../../plugins/widget-assembly/export')
+      ).exportAssemblyGLB(config, { id: model.id, title: model.title })
+      if (isCustomerViewer()) throw Error('客户查看版不能导出模型。')
+      const href = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }))
+      const link = document.createElement('a')
+      link.href = href
+      link.download = model.id + '.glb'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(href), 15000)
+    } catch (error) {
+      report(error)
+    } finally {
+      exportingAssembly = false
+      exportButton.disabled = false
+    }
+  }
   const visitApp = createInteriorVisitApp({
     current(id) {
       const widget = active?.spec.widgets?.find((w) => w.id === id)
@@ -110,6 +143,49 @@ export function atelierPanel(
     exit: () => stage()?.exitInterior(),
     pose: () => stage()?.interiorPose(),
   })
+  // The review app is loaded only when requested and shares the existing
+  // renderer, assembly data and control boundary with the room visit.
+  let reviewApp: ReturnType<typeof import('./assembly-review').mountAssemblyReview> | undefined
+  let reviewTargetId: string | undefined
+  let loadingReview = false
+  const reviewLoader = document.createElement('button')
+  reviewLoader.type = 'button'
+  reviewLoader.textContent = '部件审阅'
+  reviewLoader.className = 'assembly-review-launch'
+  reviewLoader.hidden = true
+  dock.append(reviewLoader)
+  reviewLoader.onclick = async () => {
+    if (loadingReview || customerVisit) return
+    loadingReview = true
+    reviewLoader.disabled = true
+    const session = current()
+    try {
+      const [{ mountAssemblyReview }] = await Promise.all([
+        import('./assembly-review'),
+        import('./assembly-review.css'),
+      ])
+      if (session !== current() || !active) return
+      reviewApp = mountAssemblyReview({
+        dock,
+        overlay: root,
+        current,
+        stage,
+        selectedObject: () => reviewTargetId,
+        canTakeControl: () => visitApp.phase !== 'active',
+        controlChanged(taken) {
+          visitButton.disabled = visitPause.disabled = visitReopen.disabled = taken
+        },
+      })
+      reviewLoader.hidden = true
+      reviewApp.sync()
+      reviewApp.open()
+    } catch (error) {
+      report(error)
+    } finally {
+      loadingReview = false
+      reviewLoader.disabled = false
+    }
+  }
   let visitTarget: string | undefined
   function hasViewpoint(id: string) {
     if (customerVisit) return visitApp.hasSaved
@@ -144,6 +220,7 @@ export function atelierPanel(
   }
   visitButton.onclick = () => {
     if (!stage() || !active) return
+    if (reviewApp?.phase === 'active') return
     if (visitApp.phase !== 'closed') {
       closeVisit()
       return
@@ -161,6 +238,7 @@ export function atelierPanel(
     }, '拖动环顾，使用 W A S D 移动。')
   }
   visitPause.onclick = () => {
+    if (reviewApp?.phase === 'active') return
     if (visitApp.phase === 'active') visitAction(() => visitApp.pause(), '参观已暂停，操控已交还。')
     else
       visitAction(() => {
@@ -558,7 +636,12 @@ export function atelierPanel(
       first &&
       active &&
       (assemblyTarget(active.spec, object.value) ?? assemblyTarget(active.spec, first.id))
+    reviewTargetId = selectedModel?.type === 'assembly' ? selectedModel.id : undefined
+    reviewLoader.hidden = customerVisit || !!reviewApp || !reviewTargetId
+    reviewApp?.sync()
     assembly.sync(selectedModel)
+    exportButton.hidden = customerVisit || !selectedModel || selectedModel.type !== 'assembly'
+    exportButton.disabled = exportingAssembly
     const entry = active && selectedModel && active.spec.widgets?.find((w) => w.id === selectedModel.id)
     const def = entry && active && assemblySchema.safeParse(widgetConfig(entry, active.spec.widgets))
     visitTarget =
@@ -657,6 +740,7 @@ export function atelierPanel(
     dock.hidden = !bench
     byId('room').toggleAttribute('data-atelier', enabled && bench)
     if (!enabled || owner !== current()) {
+      reviewApp?.reset()
       closeVisit()
       visitApp.clearSaved()
       visitControls()

@@ -1,3 +1,4 @@
+import { taskMotion, type StageWorkTask } from './task-motion'
 import type { ActorAppearance } from '../composer/appearance'
 import type { ActorSource } from './splat-package'
 import * as THREE from 'three'
@@ -486,6 +487,30 @@ export async function mountHabitat(
     skin: WorldSkinId
   let kit: ReturnType<typeof furnish> | undefined, single: RoomState
   let world: Mount<WorldInstance> | undefined
+  const taskPerformance = taskMotion({
+    owner: () => hooks.owner(),
+    actor: () => (actor?.active && actor.call('locomote', (a) => !!a.locomote) ? actor : undefined),
+    position: () => actorRoot?.getWorldPosition(new V()),
+    home: () => new V(single.view.guide.pose.x, 0, single.view.guide.pose.z),
+    target: (id, part) => widgets[0].target(id, part),
+    lease: (id) => widgets[0].anchorLease(id),
+    table: () => (kit?.table.group ? new THREE.Box3().setFromObject(kit.table.group) : undefined),
+    apply: (value) => {
+      actor?.call('locomote', (a) => a.locomote?.(value))
+      stage.shadow()
+    },
+    point: (task) =>
+      performanceState.cue({
+        id: 'work:' + task.id + ':' + (task.partName ?? ''),
+        intent: 'point',
+        targetId: task.targetId,
+        partName: task.partName,
+        mood: 'focused',
+        durationMs: 2600,
+      }),
+    clear: () => performanceState.clear(),
+    request: () => stage.request(),
+  })
   let modern = false,
     lightmap: string | undefined
   let actorUntil = 0,
@@ -533,7 +558,8 @@ export async function mountHabitat(
     (!!split && split.motion.kind !== 'open') ||
     (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
     !!actorUntil ||
-    performanceState.active()
+    performanceState.active() ||
+    taskPerformance.active()
   // Waiting for an async render receipt is distinct from requesting the
   // next animation frame. Spark will wake the host on its final sort.
   const settling = () =>
@@ -858,12 +884,13 @@ export async function mountHabitat(
       !!world?.call('advance', (w) =>
         w.advance?.(now, camera, navigation.mode() === 'walk' && !navigation.transitioning()),
       )
+    const taskMoving = taskPerformance.step(now)
     performanceState.step(now / 1000, widgets[0].moving())
     if (followHand) {
       pose()
       if (!performanceState.manipulating()) followHand = false
     }
-    if (actorUntil || performanceState.active()) {
+    if (actorUntil || performanceState.active() || taskMoving) {
       actor?.call('tick', (a) => a.tick?.(now / 1000))
       if (actorUntil && now >= actorUntil) actorUntil = 0
     }
@@ -875,6 +902,7 @@ export async function mountHabitat(
     return !!actor?.active && !!actor.call('canManipulate', (a) => a.canManipulate?.() && !!a.perform)
   }
   function interrupt() {
+    taskPerformance.set(null)
     if (performanceState.manipulating()) widgets[0].interrupt()
     performanceState.clear()
     if (followHand) {
@@ -1504,6 +1532,20 @@ export async function mountHabitat(
       stage.request()
     },
     cue: performanceState.cue,
+    workTask(task: StageWorkTask | null) {
+      if (performanceState.manipulating()) return false
+      taskPerformance.set(task)
+      if (task?.phase === 'started' && widgets[0].target(task.targetId, task.partName))
+        performanceState.cue({
+          id: 'observe:' + task.id,
+          intent: 'look',
+          targetId: task.targetId,
+          partName: task.partName,
+          mood: 'focused',
+          durationMs: 5000,
+        })
+      return true
+    },
     interrupt,
     manipulating: performanceState.manipulating,
     cueLine: performanceState.line,
@@ -1672,12 +1714,14 @@ export async function mountHabitat(
         zoom,
         settledMs,
         animated: settling(),
+        workTask: taskPerformance.diagnostics(),
         guide: actor?.call('diagnostics', (a) => a.diagnostics?.()),
         tilt: selected().tilt,
       }
     },
     dispose() {
       if (disposed) return
+      taskPerformance.dispose()
       performanceState.clear()
       disposed = true
       pendingWorld = undefined

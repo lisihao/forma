@@ -4,7 +4,9 @@ import { Box, ImagePlus, Mail } from 'lucide'
 import { button, byId, close, el, feedback, icon, message, report, sheet } from '../studio/controls'
 import { matchLocalAsset } from '../assets-hub/visual-match'
 import { assemblyTarget } from '../world-planner/assembly'
-import { habitatProject } from '../composer/habitat'
+import { habitatProject, readHabitat, type HabitatSpec } from '../composer/habitat'
+import type { StageWorkTask } from './task-motion'
+import { assemblySchema, compileAssembly } from '../composer/assembly'
 import type { Approval, StudioSession } from '../composer/studio'
 import {
   compilePhotoDesign,
@@ -20,6 +22,7 @@ import type { WorldResult } from '../world-ir/compiler'
 import { reviseAssembly } from '../world-planner/assembly'
 
 export type Host = {
+  workTask?(task: StageWorkTask): void
   frame(view: string): void
   current(): StudioSession
   source(): WorldIR | undefined
@@ -77,6 +80,15 @@ export function openBrief(host: Host, source: WorldIR) {
   const lifetime = new AbortController(),
     key = crypto.randomUUID()
   let page: Page = { phase: 'select' }
+  // Motion is an observer of the live task. No elapsed-time cue can accept a proposal.
+  let work: StageWorkTask | undefined
+  function present(phase: StageWorkTask['phase'], spec?: HabitatSpec, partName?: string) {
+    const targetId = spec?.widgets?.find((w) => w.type === 'assembly')?.id ?? work?.targetId
+    if (!targetId) return
+    work = { id: key, phase, targetId, partName }
+    host.workTask?.(work)
+    if (phase === 'cancelled' || phase === 'completed') work = undefined
+  }
   let hasMail = false
   let selected: ImageInput | undefined
   let settings: Status | undefined
@@ -104,6 +116,7 @@ export function openBrief(host: Host, source: WorldIR) {
   }
   function abandon() {
     if (page.phase === 'closed') return
+    if (work) present('cancelled')
     if (page.phase === 'busy') page.abort.abort()
     const rollback = page.phase === 'review' && owner.approval === page.approval
     page = { phase: 'closed' }
@@ -280,6 +293,7 @@ export function openBrief(host: Host, source: WorldIR) {
       if (page === op) line.textContent = message(error)
     } finally {
       if (page === op) {
+        if (work) present('cancelled')
         page = { phase: 'select' }
         sync()
       }
@@ -349,6 +363,7 @@ export function openBrief(host: Host, source: WorldIR) {
     if (!input || !approve.checked) return
     if (planner.value === 'building')
       return busy('正在本机核对立面、门窗和屋顶…', async (signal) => {
+        present('started', readHabitat(owner.current).spec)
         const study = await request<Study>(
           {
             op: 'brief',
@@ -424,8 +439,9 @@ export function openBrief(host: Host, source: WorldIR) {
     if (!live() || owner.status !== 'idle') throw Error('原工作台已变化，请重新核对。')
     const draft = structuredClone(result.spec)
     const model = draft.widgets?.find((w) => w.type === 'assembly')
-    const total = model && assemblyTarget(draft, model.id)?.steps.length
-    if (!model || !total) throw Error('没有可装配的建筑模型。')
+    const steps = model && assemblyTarget(draft, model.id)?.steps
+    const total = steps?.length
+    if (!model || !steps || !total) throw Error('没有可装配的建筑模型。')
     const id = model.id
     reviseAssembly(draft, id, { progress: 1 })
     const proposal: Page = {
@@ -439,6 +455,7 @@ export function openBrief(host: Host, source: WorldIR) {
     const accept = action('design-accept', '采纳这版草案', () => {
       if (!active() || !proposal.ready || accept.disabled) return
       host.adopt(owner, proposal.approval, proposal.result, source)
+      present('completed')
       abandon()
       close()
       host.frame('desk')
@@ -472,6 +489,7 @@ export function openBrief(host: Host, source: WorldIR) {
           proposal.approval = owner.amend(proposal.approval, habitatProject(draft))
           host.refresh()
         }
+        present('working', draft, steps[progress - 1].id)
         if (progress === 1) host.frame('desk')
         line.textContent = '正在桌上搭建 ' + progress + ' / ' + total
       }
@@ -483,8 +501,19 @@ export function openBrief(host: Host, source: WorldIR) {
           const next = await assembleAssets(parseWorldIR(ir))
           if (!active()) throw Error('该预览已过期。')
           proposal.approval = owner.amend(proposal.approval, habitatProject(next.spec))
+          const compiledSteps = (spec: HabitatSpec) => {
+            const subject = spec.widgets?.find((w) => w.id === id)
+            const parsed = assemblySchema.safeParse(subject?.config)
+            return parsed.success ? compileAssembly(parsed.data).steps : []
+          }
+          const original = compiledSteps(proposal.result.spec)
+          const changed = compiledSteps(next.spec).find(
+            (entry) =>
+              JSON.stringify(original.find((prior) => prior.id === entry.id)) !== JSON.stringify(entry),
+          )
           proposal.result = next
           host.refresh()
+          present('adopted', next.spec, changed?.id)
           host.frame('desk')
         },
         (changed) => {

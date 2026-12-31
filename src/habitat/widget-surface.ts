@@ -430,6 +430,11 @@ export function widgetSurface(
         if (typeof action === 'string' && action) return 'widget:' + id + ':' + action
       }
     },
+    /** Identity is revoked when the mounted object is replaced, even at the same id. */
+    anchorLease(id: string) {
+      const current = mounted.get(id)
+      return current?.instance.active ? current.instance : undefined
+    },
     target(id: string, part?: string) {
       const group = mounted.get(id)?.group
       if (!group || !mounted.get(id)?.instance.active) return undefined

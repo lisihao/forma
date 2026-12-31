@@ -1,10 +1,19 @@
 import * as THREE from 'three'
 import type { MountContext } from '../../src/plugins/types'
 import { bindFinish } from './finish'
+import { brickPattern } from './brick-pattern'
 import type { Matter } from './kernel'
 import { finishes, type MaterialLibrary } from './library'
 
-export const architecturalKeys = ['oak', 'plaster', 'stone', 'metal', 'glass', 'water'] as const
+export const architecturalKeys = [
+  'oak',
+  'plaster',
+  'stone',
+  'metal',
+  'glass',
+  'water',
+  'brick',
+] as const
 export type ArchitecturalKey = (typeof architecturalKeys)[number]
 
 export type ArchitecturalOptions = {
@@ -47,6 +56,15 @@ const solids: Record<Exclude<ArchitecturalKey, 'glass' | 'water'>, SolidProfile>
     metalness: 0,
     repeatPerMetre: 2,
     relief: 0.13,
+  },
+  brick: {
+    matter: 'brick',
+    fallback: 0xa96c5c,
+    tint: 0xc18570,
+    roughness: 0.94,
+    metalness: 0,
+    repeatPerMetre: 1,
+    relief: 0.22,
   },
   stone: {
     matter: 'stone',
@@ -288,7 +306,19 @@ export function architecturalFinish(
         material,
         profile.matter,
         {
-          color: options.tint ?? profile.tint,
+          color: key === 'brick' ? 0xffffff : (options.tint ?? profile.tint),
+          ...(key === 'brick'
+            ? {
+                overlay: (target: THREE.MeshStandardMaterial, source: THREE.DataTexture) => {
+                  const pattern = brickPattern(source, options.tint ?? profile.tint)
+                  target.map = pattern
+                  return () => {
+                    if (target.map === pattern) target.map = null
+                    pattern.dispose()
+                  }
+                },
+              }
+            : {}),
           metalness: profile.metalness,
           roughness: profile.roughness,
           relief: profile.relief,

@@ -5,12 +5,13 @@ import { compileAssembly, type AssemblyConfig, type AssemblyPiece } from '../../
 import type { WidgetContext, WidgetInstance, WidgetState } from '../../src/plugins/types'
 import { architecturalFinish, type ArchitecturalKey } from '../material-matsynth/architectural'
 import { addContactAmbient, ambientOccluders } from './contact-ambient'
+import { addApertureDaylight, daylightBlockers, daylightReceiver } from './aperture-daylight'
 
 type Batch = { key: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material> }
 type Stage = { id: string; signature: string; group: THREE.Group; batches: Batch[]; triangles: number }
 type MaterialLease = { material: THREE.Material; references: number; dispose(): void }
 
-const ordinary = new Set<string>(['oak', 'metal', 'stone', 'plaster', 'water', 'glass'])
+const ordinary = new Set<string>(['oak', 'metal', 'stone', 'plaster', 'brick', 'water', 'glass'])
 
 /** Geometry UVs are projected in local metres before a piece is transformed. */
 function metreUV(geometry: THREE.BufferGeometry) {
@@ -56,9 +57,15 @@ function shape(piece: AssemblyPiece) {
             width,
             height,
             depth,
-            Math.min(12, Math.max(1, Math.ceil(width / 0.55))),
+            Math.min(
+              daylightReceiver(piece) ? 64 : 12,
+              Math.max(1, Math.ceil(width / (daylightReceiver(piece) ? 0.22 : 0.55))),
+            ),
             Math.min(12, Math.max(1, Math.ceil(height / 0.55))),
-            Math.min(12, Math.max(1, Math.ceil(depth / 0.55))),
+            Math.min(
+              daylightReceiver(piece) ? 64 : 12,
+              Math.max(1, Math.ceil(depth / (daylightReceiver(piece) ? 0.22 : 0.55))),
+            ),
           )
   } else if (piece.shape === 'prism') {
     const profile = new THREE.Shape()
@@ -86,7 +93,7 @@ function shape(piece: AssemblyPiece) {
     geometry = new THREE.SphereGeometry(0.5, 32, 20)
     geometry.scale(width, height, depth)
   }
-  metreUV(geometry)
+  if (piece.finish !== 'brick') metreUV(geometry)
   const [rx, ry, rz] = piece.rotate.map(THREE.MathUtils.degToRad)
   const transform = new THREE.Matrix4().compose(
     new THREE.Vector3(...piece.at),
@@ -94,6 +101,8 @@ function shape(piece: AssemblyPiece) {
     new THREE.Vector3(1, 1, 1),
   )
   geometry.applyMatrix4(transform)
+  // Align mortar courses across adjacent facade fragments in world metres.
+  if (piece.finish === 'brick') metreUV(geometry)
   // Every primitive is converted to the same vertex layout before merging.
   const result = geometry.index ? geometry.toNonIndexed() : geometry
   if (result !== geometry) geometry.dispose()
@@ -208,7 +217,14 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
     stage.group.clear()
   }
 
-  function makeStage(id: string, pieces: AssemblyPiece[], scale: number, signature: string): Stage {
+  function makeStage(
+    id: string,
+    pieces: AssemblyPiece[],
+    scale: number,
+    signature: string,
+    blockers: ReturnType<typeof daylightBlockers>,
+    sun: THREE.Vector3,
+  ): Stage {
     const start = performance.now()
     const group = new THREE.Group()
     group.name = id
@@ -232,6 +248,7 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
         const entry = bucket.get(key) ?? { piece, geometry: [] }
         const geometry = shape(piece)
         addContactAmbient(geometry, piece, occluders)
+        addApertureDaylight(geometry, piece, blockers, sun)
         entry.geometry.push(geometry)
         bucket.set(key, entry)
       }
@@ -280,6 +297,14 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
     const compiled = compileAssembly(config)
     const wanted = compiled.steps.slice(0, compiled.progress)
     const nextIds = wanted.map((item) => item.id)
+    const visiblePieces = wanted.flatMap((item) => item.pieces)
+    const blockers = daylightBlockers(visiblePieces)
+    const sun = new THREE.Vector3(0.24, 0.42, 1)
+      .normalize()
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(config.angle))
+    const lightingSignature = JSON.stringify(
+      visiblePieces.filter((p) => !['glass', 'water', 'glow'].includes(p.finish)),
+    )
     let changed = false
     for (const [id, stage] of stages) {
       if (nextIds.includes(id)) continue
@@ -293,11 +318,12 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
       const signature = JSON.stringify([
         item.pieces.some((p) => p.light) ? config.scale : null,
         item.pieces,
+        item.pieces.some(daylightReceiver) ? [lightingSignature, config.angle] : null,
       ])
       if (!old || old.signature !== signature) {
         // Allocate the replacement before releasing the old leases. If building
         // fails, an already visible previous revision remains available.
-        const next = makeStage(item.id, item.pieces, config.scale, signature)
+        const next = makeStage(item.id, item.pieces, config.scale, signature, blockers, sun)
         if (old) {
           removeOutlines()
           destroy(old)

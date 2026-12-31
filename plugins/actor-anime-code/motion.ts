@@ -163,7 +163,7 @@ export function choreography(
     })
   }
 
-  function pose(now: number, current: ActorPerformance | null, root: THREE.Group) {
+  function pose(now: number, current: ActorPerformance | null, root: THREE.Group, walking = false) {
     const cue = activePerformance(current, now)
     const elapsedFrame = previous === undefined || now <= previous ? 1 / 60 : now - previous
     // A fresh gesture may follow a long idle pause. During wind-down the
@@ -177,8 +177,9 @@ export function choreography(
     const location = world(root)
     // Ease out the walk before the hand enters the grip. A long full-speed
     // passing stride also puts the boot through the trailing coat.
-    const stride =
-      grip && lastPosition
+    const stride = walking
+      ? 0.65
+      : grip && lastPosition
         ? Math.min(0.42, location.distanceTo(lastPosition) / (dt * 1.45)) *
           (1 - easeIn(0.53, 0.76, weight))
         : 0
@@ -191,7 +192,7 @@ export function choreography(
     idle.setEffectiveWeight(1 - stride)
     walk.setEffectiveWeight(stride)
     idle.time = cue ? 0.53 * (1 - Math.cos(elapsed * 1.6)) : 0
-    walk.time = elapsed % walk.getClip().duration
+    walk.time = (walking ? now : elapsed) % walk.getClip().duration
     mixer.update(0)
     for (const { bone, rotation } of animated) rotation.copy(bone.quaternion)
     hipBase.copy(hips.position)

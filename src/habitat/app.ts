@@ -495,6 +495,7 @@ function renderRoomTools(visible: boolean, worldVisible: boolean) {
   } else if (starter) starter.hidden = true
 }
 const renderDesign = designTools({
+  workTask: (task) => stage?.workTask(task),
   current,
   source: currentSource,
   refresh,
@@ -510,11 +511,23 @@ const renderDesign = designTools({
         ?.describe?.(widgetConfig(assembly, view.spec.widgets))
       if (model?.bounds) {
         const [width, height, depth] = model.bounds
-        const yaw = preset === 'right' ? Math.PI / 2 : preset === 'back' ? Math.PI : overview ? 0.16 : 0
+        // Frame the working side of the table. The camera's right axis must
+        // separate a guide behind the model from the centre of the facade.
+        const side = view.spec.character.pose?.x ?? desk.x
+        const yaw =
+          preset === 'right'
+            ? Math.PI / 2
+            : preset === 'back'
+              ? Math.PI
+              : overview
+                ? side < desk.x + model.position[0]
+                  ? -0.42
+                  : 0.42
+                : 0
         const pitch = preset === 'top' ? 1.43 : overview ? 0.2 : 0.055
         const radius = Math.max(1, Math.hypot(width, depth) * 0.64, height * 1.1)
         const reviewing = !!document.querySelector('#sheet[open] .design-study')
-        const shift = reviewing && !narrow ? radius * 0.46 : 0
+        const shift = reviewing && !narrow ? radius * 0.38 : 0
         stage?.frameAt(
           [
             desk.x + model.position[0] + Math.cos(yaw) * shift,
@@ -523,7 +536,7 @@ const renderDesign = designTools({
           ],
           yaw,
           pitch,
-          Math.max(0.67, Math.min(1.6, (reviewing ? (narrow ? 1 : 1.33) : 1.09) / radius)),
+          Math.max(0.67, Math.min(1.6, (reviewing ? (narrow ? 1 : 1.14) : 1.09) / radius)),
         )
         return
       }

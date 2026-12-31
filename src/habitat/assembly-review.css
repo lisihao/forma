@@ -1,0 +1,107 @@
+.assembly-review-launch {
+  white-space: nowrap;
+}
+.assembly-review {
+  pointer-events: auto;
+  position: absolute;
+  z-index: 8;
+  right: 20px;
+  top: 22px;
+  width: min(340px, calc(100vw - 40px));
+  padding: 20px;
+  border: 1px solid #c9c4b8;
+  border-radius: 14px;
+  background: #faf8f3;
+  color: #27302c;
+  box-shadow: 0 16px 42px #171c1838;
+  font-size: 14px;
+}
+.assembly-review[hidden] {
+  display: none;
+}
+.assembly-review h2 {
+  margin: 0 0 5px;
+  font-size: 18px;
+}
+.assembly-review p {
+  margin: 6px 0 12px;
+  line-height: 1.5;
+  color: #59645c;
+}
+.assembly-review label {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+}
+.assembly-review select {
+  width: 100%;
+  min-height: 42px;
+  background: white;
+  color: #27302c;
+}
+.assembly-review output {
+  display: block;
+  margin: 12px 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #ecefe8;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.assembly-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assembly-review-actions button,
+.assembly-review-actions label {
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #a9b6a6;
+  border-radius: 7px;
+  background: #fff;
+  cursor: pointer;
+}
+.assembly-review-actions label {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+}
+.assembly-review-actions input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.assembly-review-actions label:focus-within {
+  outline: 2px solid #52755e;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .assembly-review {
+    right: 12px;
+    top: 12px;
+    width: min(320px, calc(100vw - 24px));
+    padding: 14px;
+    max-height: 68vh;
+    overflow-y: auto;
+  }
+}
+
+.assembly-review-hint {
+  max-width: 180px;
+  color: #7b3e2a;
+  font-size: 12px;
+}
+@media (min-width: 851px) {
+  #atelier:has(#atelier-panel:not([hidden])) .assembly-review {
+    right: 370px;
+  }
+}
+@media (max-width: 850px) {
+  #atelier:has(#atelier-panel:not([hidden])) .assembly-review {
+    max-height: 33vh;
+  }
+}
