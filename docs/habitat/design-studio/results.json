@@ -1,0 +1,196 @@
+{
+  "source": "4cfdab4cc33953e132d3abbf2b732f39685f40a5",
+  "browser": "159.0.8154.113",
+  "platform": "darwin-arm64",
+  "visualRuns": [
+    {
+      "number": 0,
+      "actual": {
+        "width": 11,
+        "height": 6,
+        "depth": 8.65,
+        "door_angle": 90,
+        "interior_desk_h": 0.75
+      },
+      "calls": [
+        "status",
+        "brief"
+      ],
+      "errors": [],
+      "external": [],
+      "evidence": {
+        "model": "Apple FoundationModels",
+        "vision": true,
+        "elapsedMs": 4262,
+        "usage": {
+          "input": 620,
+          "output": 79,
+          "cached": 0
+        },
+        "observation": {
+          "description": "Red brick facade with white trim, multiple windows, and a central doorway.",
+          "roof": "gable",
+          "storeys": 3,
+          "windows": 6,
+          "doors": 1,
+          "widthRatio": 1.8,
+          "wallColour": "red",
+          "uncertainty": "Some vegetation obscures parts of the facade."
+        }
+      },
+      "offlineHttp": 0
+    },
+    {
+      "number": 1,
+      "actual": {
+        "width": 12,
+        "height": 6,
+        "depth": 8.65,
+        "door_angle": 90,
+        "interior_desk_h": 0.75
+      },
+      "calls": [
+        "status",
+        "brief"
+      ],
+      "errors": [],
+      "external": [],
+      "evidence": {
+        "model": "Apple FoundationModels",
+        "vision": true,
+        "elapsedMs": 3130,
+        "usage": {
+          "input": 620,
+          "output": 91,
+          "cached": 0
+        },
+        "observation": {
+          "description": "A two-story building with a red tiled roof, white walls, and multiple windows and doors.",
+          "roof": "hip",
+          "storeys": 2,
+          "windows": 8,
+          "doors": 2,
+          "widthRatio": 1.8,
+          "wallColour": "white",
+          "uncertainty": "The full extent of the facade is not visible due to the angle and partial obstruction by trees."
+        }
+      },
+      "offlineHttp": 0
+    }
+  ],
+  "offlineDelivery": [
+    {
+      "key": "Brick-House",
+      "suffix": "Author",
+      "bytes": 8607898,
+      "requests": 0,
+      "errors": [],
+      "sha256": "3d7a252511151f6153a985c92ab2cea88b1191104d218bc71ec22c167b7357c7"
+    },
+    {
+      "key": "Brick-House",
+      "suffix": "Viewer",
+      "bytes": 8607945,
+      "requests": 0,
+      "errors": [],
+      "sha256": "bb7f9fab162d1f909277a2302ade94af2a80546c921e12d86d20bc4500426ff7"
+    },
+    {
+      "key": "Hillside-Home",
+      "suffix": "Author",
+      "bytes": 8620834,
+      "requests": 0,
+      "errors": [],
+      "sha256": "8eb169a1673dcb31bc47281c7ed4d5486e91e63b8e95897a29829fdfad0141c4"
+    },
+    {
+      "key": "Hillside-Home",
+      "suffix": "Viewer",
+      "bytes": 8620881,
+      "requests": 0,
+      "errors": [],
+      "sha256": "0d8ae1ef36edc57d5d1722faf0d9fb7d87e71ebce1d6a6398673d4e0d953d428"
+    }
+  ],
+  "failedAutomaticLayout": {
+    "source": "real_model",
+    "attempts": {
+      "initial": 1,
+      "repairs": 2,
+      "maxRepairs": 2
+    },
+    "usage": {
+      "calls": 12,
+      "inputTokens": 9693,
+      "outputTokens": 836,
+      "unknownUsageCalls": 0
+    },
+    "timingsMs": {
+      "total": 24655.703041,
+      "model": 24647.473665999998,
+      "build": 6.192623999998432,
+      "verify": 0
+    },
+    "estimatedCostUsd": 0,
+    "accounting": {
+      "draft": {
+        "source": "none",
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "elapsedMs": 0,
+        "estimatedCostUsd": 0
+      },
+      "cases": {
+        "publicTotal": 3,
+        "authorSupplied": 3,
+        "modelDrafted": 0,
+        "modelDraftedEdited": 0,
+        "hiddenIndependent": 4
+      }
+    },
+    "provider": "apple",
+    "model": "Apple FoundationModels",
+    "status": "failed"
+  },
+  "verifiedFixedInputCount": {
+    "source": "real_model",
+    "attempts": {
+      "initial": 1,
+      "repairs": 0,
+      "maxRepairs": 2
+    },
+    "usage": {
+      "calls": 2,
+      "inputTokens": 1604,
+      "outputTokens": 62,
+      "unknownUsageCalls": 0
+    },
+    "timingsMs": {
+      "total": 3929.0182919999997,
+      "model": 3844.603792,
+      "build": 1.047790999999961,
+      "verify": 81.27741700000024
+    },
+    "estimatedCostUsd": 0,
+    "accounting": {
+      "draft": {
+        "source": "none",
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "elapsedMs": 0,
+        "estimatedCostUsd": 0
+      },
+      "cases": {
+        "publicTotal": 3,
+        "authorSupplied": 3,
+        "modelDrafted": 0,
+        "modelDraftedEdited": 0,
+        "hiddenIndependent": 4
+      }
+    },
+    "provider": "apple",
+    "model": "Apple FoundationModels"
+  }
+}

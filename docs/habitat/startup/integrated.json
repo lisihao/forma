@@ -1,0 +1,544 @@
+{
+  "source": "4cfdab4cc33953e132d3abbf2b732f39685f40a5",
+  "browser": "159.0.8154.113",
+  "platform": "darwin-arm64",
+  "profile": {
+    "downloadBytesPerSecond": 65000,
+    "uploadBytesPerSecond": 65000,
+    "latencyMs": 200,
+    "viewport": [
+      1440,
+      900
+    ],
+    "dpr": 1,
+    "cacheDisabled": true,
+    "encoding": "gzip level 6 when smaller"
+  },
+  "methodology": "Fresh context per world. Navigation start to first correct, visible assembly and rendered frame. Verify a step mutation and undo. Actor/full world means anime-code guide.ready and coastal mapped. Bytes are completed response bodies before first UI, actor/full world, and after network drain; wire includes CDP header bytes. First UI is a readiness upper bound, not a proof of the browser critical path.",
+  "fingerprint": {
+    "habitat.html": "39bd90acff016bd2375e6051548a8bced79a1471df3aa02117bbe802925b5f32",
+    "forma-habitat-runtime.html": "bc1d9915e43b14d39de9da375fed6435b65bc581716a6b09e037645039ef1714",
+    "plugins/actor-anime-code/pilot.glb": "00f68b35f8a234f02ed34bb4139e3b4e11d176d79211f84fa0fe15ee1450535b"
+  },
+  "unloadProtocol": "Fresh context and zero initial GL handles per world. Wait for all assembly steps, anime actor and mapped ground, warm identical edit and undo, then dispatch non-persisted pagehide through the application handler. Wait for promise-based disposals; compare 10 tracked WebGL2 handle classes to initial zero.",
+  "cases": [
+    {
+      "world": "seaside-residence",
+      "firstCorrectRenderMs": 12120,
+      "firstActionUndoMs": 12260,
+      "actorReadyMs": 68943,
+      "actorAndGroundReadyMs": 68943,
+      "networkDrainedMs": 69182,
+      "requestsInitiatedAtFirst": 17,
+      "bodyBytesCompletedAtFirst": 684817,
+      "requestsTotal": 20,
+      "bodyBytesTotal": 4388299,
+      "offlineBytes": 8583272,
+      "idle": {
+        "ms": 1103.3999998569489,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "offline": {
+        "http": 0,
+        "errors": [],
+        "idle": {
+          "ms": 1103.5999999046326,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        },
+        "undo": true
+      },
+      "lifetime": {
+        "world": "seaside-residence",
+        "initial": {
+          "Texture": 0,
+          "Buffer": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0,
+          "VertexArray": 0,
+          "Program": 0,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "before": {
+          "Texture": 43,
+          "Buffer": 384,
+          "Framebuffer": 7,
+          "Renderbuffer": 2,
+          "VertexArray": 246,
+          "Program": 33,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "after": {
+          "Texture": 0,
+          "Buffer": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0,
+          "VertexArray": 0,
+          "Program": 0,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "leaks": {},
+        "idle": {
+          "ms": 1104.8000001907349,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        },
+        "errors": []
+      },
+      "requests": [
+        {
+          "path": "/forma/habitat.html",
+          "status": 200,
+          "body": 7464,
+          "wire": 7711,
+          "compressed": true,
+          "startMs": 6,
+          "doneMs": 352
+        },
+        {
+          "path": "/forma/assets/habitat-CqGG3rgQ.js",
+          "status": 200,
+          "body": 16717,
+          "wire": 16956,
+          "compressed": true,
+          "startMs": 259,
+          "doneMs": 1528
+        },
+        {
+          "path": "/forma/assets/rolldown-runtime-BUAztTgF.js",
+          "status": 200,
+          "body": 1170,
+          "wire": 1408,
+          "compressed": true,
+          "startMs": 259,
+          "doneMs": 513
+        },
+        {
+          "path": "/forma/assets/engine-D5ZvBFWr.js",
+          "status": 200,
+          "body": 258793,
+          "wire": 259033,
+          "compressed": true,
+          "startMs": 259,
+          "doneMs": 11061
+        },
+        {
+          "path": "/forma/assets/habitat-core-6BlUqH84.js",
+          "status": 200,
+          "body": 224695,
+          "wire": 224935,
+          "compressed": true,
+          "startMs": 259,
+          "doneMs": 10530
+        },
+        {
+          "path": "/forma/assets/habitat-BDdTPBgh.css",
+          "status": 200,
+          "body": 23425,
+          "wire": 23657,
+          "compressed": true,
+          "startMs": 259,
+          "doneMs": 1827
+        },
+        {
+          "path": "/forma/assets/world-BqkYMkOL.bin",
+          "status": 200,
+          "body": 79951,
+          "wire": 80199,
+          "compressed": true,
+          "startMs": 1830,
+          "doneMs": 6972
+        },
+        {
+          "path": "/forma/assets/seaside-residence.world-CZLoceY4.js",
+          "status": 200,
+          "body": 3602,
+          "wire": 3840,
+          "compressed": true,
+          "startMs": 1830,
+          "doneMs": 2356
+        },
+        {
+          "path": "/forma/assets/material-matsynth-C7fcWATl.js",
+          "status": 200,
+          "body": 2355,
+          "wire": 2593,
+          "compressed": true,
+          "startMs": 1830,
+          "doneMs": 2239
+        },
+        {
+          "path": "/forma/assets/world-coastal-valley-BeMSIQd_.js",
+          "status": 200,
+          "body": 23311,
+          "wire": 23550,
+          "compressed": true,
+          "startMs": 1830,
+          "doneMs": 4067
+        },
+        {
+          "path": "/forma/assets/actor-anime-code-nuNlaUbA.js",
+          "status": 200,
+          "body": 2889,
+          "wire": 3127,
+          "compressed": true,
+          "startMs": 1830,
+          "doneMs": 2956
+        },
+        {
+          "path": "/forma/assets/actor-turntable-CRxV6iwr.js",
+          "status": 200,
+          "body": 5039,
+          "wire": 5277,
+          "compressed": true,
+          "startMs": 1830,
+          "doneMs": 3694
+        },
+        {
+          "path": "/forma/assets/widget-assembly-D0rpCxXg.js",
+          "status": 200,
+          "body": 6006,
+          "wire": 6244,
+          "compressed": true,
+          "startMs": 1830,
+          "doneMs": 4500
+        },
+        {
+          "path": "/forma/assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+          "status": 200,
+          "body": 29400,
+          "wire": 29610,
+          "compressed": false,
+          "startMs": 1846,
+          "doneMs": 4850
+        },
+        {
+          "path": "/forma/assets/world-C-F2nhPO.bin",
+          "status": 200,
+          "body": 641222,
+          "wire": 641447,
+          "compressed": false,
+          "startMs": 11418,
+          "doneMs": 39560
+        },
+        {
+          "path": "/forma/assets/runtime-BnO16KtL.js",
+          "status": 200,
+          "body": 38109,
+          "wire": 38348,
+          "compressed": true,
+          "startMs": 11418,
+          "doneMs": 13296
+        },
+        {
+          "path": "/forma/assets/world-Ct-0v5ai.bin",
+          "status": 200,
+          "body": 204166,
+          "wire": 204391,
+          "compressed": false,
+          "startMs": 11605,
+          "doneMs": 23218
+        },
+        {
+          "path": "/forma/assets/mesh-readers-D43mb-RS.js",
+          "status": 200,
+          "body": 20805,
+          "wire": 21044,
+          "compressed": true,
+          "startMs": 13296,
+          "doneMs": 14518
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/pilot.glb",
+          "status": 200,
+          "body": 2454292,
+          "wire": 2454535,
+          "compressed": true,
+          "startMs": 14521,
+          "doneMs": 68661
+        },
+        {
+          "path": "/forma/assets/world-DrqnWMAT.bin",
+          "status": 200,
+          "body": 344888,
+          "wire": 345137,
+          "compressed": true,
+          "startMs": 14521,
+          "doneMs": 32818
+        }
+      ]
+    },
+    {
+      "world": "seaside-speaker",
+      "firstCorrectRenderMs": 11798,
+      "firstActionUndoMs": 11865,
+      "actorReadyMs": 68722,
+      "actorAndGroundReadyMs": 68722,
+      "networkDrainedMs": 69161,
+      "requestsInitiatedAtFirst": 17,
+      "bodyBytesCompletedAtFirst": 682559,
+      "requestsTotal": 20,
+      "bodyBytesTotal": 4386041,
+      "offlineBytes": 8561690,
+      "idle": {
+        "ms": 1103.2000000476837,
+        "requests": 0,
+        "draws": 0,
+        "frames": 0
+      },
+      "offline": {
+        "http": 0,
+        "errors": [],
+        "idle": {
+          "ms": 1101.7999999523163,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        },
+        "undo": true
+      },
+      "lifetime": {
+        "world": "seaside-speaker",
+        "initial": {
+          "Texture": 0,
+          "Buffer": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0,
+          "VertexArray": 0,
+          "Program": 0,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "before": {
+          "Texture": 34,
+          "Buffer": 240,
+          "Framebuffer": 7,
+          "Renderbuffer": 2,
+          "VertexArray": 122,
+          "Program": 31,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "after": {
+          "Texture": 0,
+          "Buffer": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0,
+          "VertexArray": 0,
+          "Program": 0,
+          "Shader": 0,
+          "Sampler": 0,
+          "Query": 0,
+          "TransformFeedback": 0
+        },
+        "leaks": {},
+        "idle": {
+          "ms": 1103,
+          "requests": 0,
+          "draws": 0,
+          "frames": 0
+        },
+        "errors": []
+      },
+      "requests": [
+        {
+          "path": "/forma/habitat.html",
+          "status": 200,
+          "body": 7464,
+          "wire": 7711,
+          "compressed": true,
+          "startMs": 2,
+          "doneMs": 354
+        },
+        {
+          "path": "/forma/assets/habitat-CqGG3rgQ.js",
+          "status": 200,
+          "body": 16717,
+          "wire": 16956,
+          "compressed": true,
+          "startMs": 265,
+          "doneMs": 1527
+        },
+        {
+          "path": "/forma/assets/rolldown-runtime-BUAztTgF.js",
+          "status": 200,
+          "body": 1170,
+          "wire": 1408,
+          "compressed": true,
+          "startMs": 265,
+          "doneMs": 518
+        },
+        {
+          "path": "/forma/assets/engine-D5ZvBFWr.js",
+          "status": 200,
+          "body": 258793,
+          "wire": 259033,
+          "compressed": true,
+          "startMs": 265,
+          "doneMs": 11041
+        },
+        {
+          "path": "/forma/assets/habitat-core-6BlUqH84.js",
+          "status": 200,
+          "body": 224695,
+          "wire": 224935,
+          "compressed": true,
+          "startMs": 265,
+          "doneMs": 10507
+        },
+        {
+          "path": "/forma/assets/habitat-BDdTPBgh.css",
+          "status": 200,
+          "body": 23425,
+          "wire": 23657,
+          "compressed": true,
+          "startMs": 265,
+          "doneMs": 1853
+        },
+        {
+          "path": "/forma/assets/world-BqkYMkOL.bin",
+          "status": 200,
+          "body": 79951,
+          "wire": 80199,
+          "compressed": true,
+          "startMs": 1854,
+          "doneMs": 6978
+        },
+        {
+          "path": "/forma/assets/seaside-speaker.world-BUiQUjeR.js",
+          "status": 200,
+          "body": 1344,
+          "wire": 1582,
+          "compressed": true,
+          "startMs": 1855,
+          "doneMs": 2311
+        },
+        {
+          "path": "/forma/assets/material-matsynth-C7fcWATl.js",
+          "status": 200,
+          "body": 2355,
+          "wire": 2593,
+          "compressed": true,
+          "startMs": 1855,
+          "doneMs": 2266
+        },
+        {
+          "path": "/forma/assets/world-coastal-valley-BeMSIQd_.js",
+          "status": 200,
+          "body": 23311,
+          "wire": 23550,
+          "compressed": true,
+          "startMs": 1855,
+          "doneMs": 4067
+        },
+        {
+          "path": "/forma/assets/actor-anime-code-nuNlaUbA.js",
+          "status": 200,
+          "body": 2889,
+          "wire": 3127,
+          "compressed": true,
+          "startMs": 1855,
+          "doneMs": 2914
+        },
+        {
+          "path": "/forma/assets/actor-turntable-CRxV6iwr.js",
+          "status": 200,
+          "body": 5039,
+          "wire": 5277,
+          "compressed": true,
+          "startMs": 1855,
+          "doneMs": 3653
+        },
+        {
+          "path": "/forma/assets/widget-assembly-D0rpCxXg.js",
+          "status": 200,
+          "body": 6006,
+          "wire": 6244,
+          "compressed": true,
+          "startMs": 1855,
+          "doneMs": 4463
+        },
+        {
+          "path": "/forma/assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+          "status": 200,
+          "body": 29400,
+          "wire": 29610,
+          "compressed": false,
+          "startMs": 1866,
+          "doneMs": 4872
+        },
+        {
+          "path": "/forma/assets/world-C-F2nhPO.bin",
+          "status": 200,
+          "body": 641222,
+          "wire": 641447,
+          "compressed": false,
+          "startMs": 11363,
+          "doneMs": 39585
+        },
+        {
+          "path": "/forma/assets/runtime-BnO16KtL.js",
+          "status": 200,
+          "body": 38109,
+          "wire": 38348,
+          "compressed": true,
+          "startMs": 11363,
+          "doneMs": 13251
+        },
+        {
+          "path": "/forma/assets/world-Ct-0v5ai.bin",
+          "status": 200,
+          "body": 204166,
+          "wire": 204391,
+          "compressed": false,
+          "startMs": 11491,
+          "doneMs": 23086
+        },
+        {
+          "path": "/forma/assets/mesh-readers-D43mb-RS.js",
+          "status": 200,
+          "body": 20805,
+          "wire": 21044,
+          "compressed": true,
+          "startMs": 13251,
+          "doneMs": 14475
+        },
+        {
+          "path": "/forma/plugins/actor-anime-code/pilot.glb",
+          "status": 200,
+          "body": 2454292,
+          "wire": 2454535,
+          "compressed": true,
+          "startMs": 14477,
+          "doneMs": 68640
+        },
+        {
+          "path": "/forma/assets/world-DrqnWMAT.bin",
+          "status": 200,
+          "body": 344888,
+          "wire": 345137,
+          "compressed": true,
+          "startMs": 14477,
+          "doneMs": 32777
+        }
+      ]
+    }
+  ]
+}
