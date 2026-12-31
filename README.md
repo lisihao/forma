@@ -4,82 +4,47 @@
 >
 > **Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.**<br>*Built by AI once. Verifiable forever. Zero tokens to live in.*
 
-**3D Game is App.** Forma 是一个 3D 空间应用开发框架原型。你和 AI 住在同一个世界，也能一起改造它。点开电视，和林岚去渡口接星。赢来的灯可以带回家，还能变成下一场游戏的道具。
+**3D Game is App.** Forma 是一个 AI 原生的三维应用框架原型。你和 AI 共享一个能动手改造的世界。一扇窗可以计算遮阳角度，一本书可以学会排程，朋友也能接着修改你交给他的作品。
 
-**[进入共建家](https://lisihao.github.io/forma/habitat.html#co-built-home)**　[看五幕实录](docs/habitat/launch-film.md)　[动手改作](docs/stranger-author-kit.md)　[架构图](#世界运行与现场开发)　[四周开发计划](#研发路线图)　[加入共建](#加入共建)
+**[进入山海谷工作室](https://lisihao.github.io/forma/habitat.html#seaside-residence)**　[试算窗边海景](https://lisihao.github.io/forma/habitat.html#seaside-atelier)　[回到共建家](https://lisihao.github.io/forma/habitat.html#co-built-home)　[架构图](#世界运行与现场开发)　[研发路线图](#研发路线图)　[加入共建](#加入共建)
 
-[![共建家实录画面。桌上放着书与茶杯，电视通往星灯渡口，林岚身旁挂着赢来的拾星灯](docs/habitat/launch-film/home.webp)](https://lisihao.github.io/forma/habitat.html#co-built-home)
+[![山海谷实拍。赛璐璐设计搭档站在木桌旁，桌上是一栋可以拆开、改尺寸和继续建造的临海住宅。点击打开工作室](docs/habitat/parametric-assembly/residence.webp)](https://lisihao.github.io/forma/habitat.html#seaside-residence)
 
-**我们想住进怎样的应用？** 你有自己的化身，和你对话的 AI 也有自己的身体。她会在家里收拾书桌，听见你说「一起看电视吧」，便拿起遥控器。电视放大成播放器。切到游戏，你们一起进去，回家后还记得刚才一起做的事。
+## 把盖到一半的房子交给朋友
 
-这是接下来的设计方向。今天可以先试试同一盏灯怎样穿过游戏、房间和朋友的浏览器。
+在[临海宅邸](https://lisihao.github.io/forma/habitat.html#seaside-residence)点「对话」，输入下面这句话。
 
-## 把昨晚赢的星灯挂到窗边
+> 把宅邸宽度改成 15 米，首层层高改为 3.5 米，搭建到第 6 步。
 
-点电视进入[《星灯渡口》](docs/habitat/co-built-home.md)。林岚可以举灯指路，你负责操舟。16 秒里接住八颗星中的六颗，点「带回家」。在「共建窗灯」里预览摆放和规则，点「采纳」，再把房间切到夜晚。
+绕到侧面，看看二层平台从首层挑出了多远。满意就采纳，点「导出」。把这一个 HTML 文件发给朋友，对方断网打开也能从第六步接着盖，撤销一次就回到你交出的进度。
 
-| 渡口，沿着光束接星 | 回家，拾星灯在入夜时亮起 |
+| [第六步，预览新尺寸](docs/habitat/parametric-assembly.md) | [建完二楼，换个角度看](https://lisihao.github.io/forma/habitat.html#seaside-residence) |
 | --- | --- |
-| [![一束光指向左航道，玩家选择航向](docs/habitat/launch-film/ferry.webp)](docs/habitat/co-built-home.md#从电视到窗边) | [![林岚身旁的窗灯亮起](docs/habitat/launch-film/lantern.webp)](docs/habitat/co-built-home.md#谁在行动谁在写入) |
+| [![修改宽度和层高的预览](docs/habitat/parametric-assembly/revision.webp)](docs/habitat/parametric-assembly.md) | [![绕到住宅另一侧](docs/habitat/parametric-assembly/orbit.webp)](https://lisihao.github.io/forma/habitat.html#seaside-residence) |
 
-**试试撤销。** 刚挂好的灯和它的规则会一起从房间撤下，赢来的收藏还在。重做后再导出，朋友能带走这间有灯的家，私人收藏留在你的浏览器。
+换成[桌面音箱](https://lisihao.github.io/forma/habitat.html#seaside-speaker)，试试「箱体宽度改为 80 厘米，格栅数量改为 7 根」。[住宅蓝图](examples/habitat/seaside-residence.world.json)与[音箱蓝图](examples/habitat/seaside-speaker.world.json)由作者编写，复用同一个[参数装配插件](plugins/widget-assembly/)。浏览器按声明解析尺寸、重建相关部件，日常修改无需模型。
 
-### 再请林岚把灯藏起来
+## 挡住西晒，还能看见多少海？
 
-> 坐着看不见，三步内能找到，不重复上次位置。
+打开[独立窗墙实验](https://lisihao.github.io/forma/habitat.html#seaside-atelier)，点「对话」，将模拟时间调到 **16:00**，选西窗。
 
-挂好灯后点「藏星灯」。从阅读椅起身，走到书桌转角，看看电视挡住的那盏灯。直接点它，挂回窗边，夜灯规则还在。这里一步指移到相邻站点，起身也算一步。
+> 西晒时自动调节格栅，从长凳看海，保留至少 80% 的视野。
 
-把上限改成 **1 步**，看系统为什么找不到合适的位置。试试「放宽至 2 步并重试」。再开一局前，把桌上的书移到窗边矮柜，原书位也能成为藏点。[藏灯玩法](docs/habitat/star-lantern-hide-seek.md)用[空间查询](docs/habitat/spatial-query.md)重算遮挡、占用和路线，全程在本地执行。
+[![左右两组窗墙。打开对话可以预览叶片角度，比较挡光与长凳视野](docs/habitat/component-programs/proposal.webp)](https://lisihao.github.io/forma/habitat.html#seaside-atelier)
 
-## 改变同一个家
+点「授权试算」。西窗叶片转到 −65°，按场景几何采样可保留 **85%** 视野。把要求改为 **90%**，西窗无解，东窗却能满足。移动长凳后，原来的方案也要重新检查。
 
-### 给林岚捏脸，试穿两种版型
+[查看计算过程与反例](docs/habitat/component-programs.md)。这里运行的是作者提供的本地 Wasm 程序。把它直接装到上面那栋住宅的窗户上，是下一项工作。
 
-点「伴侣」，调眼形、脸颊、下颌、肩宽和腰身。保持颜色不变，把长风衣换成短外套，再抬臂试穿。两件衣服的衣摆和袖口都有不同的几何轮廓。
+## 收到一张样品照片
 
-| 长风衣 | 短外套 |
+| [在桌上核对原件](docs/habitat/photo-design.md) | [拆开 14 件，只给壶盖换材质](docs/habitat/photo-design.md) |
 | --- | --- |
-| [![长风衣，衣摆垂到小腿](docs/habitat/actor-customize/same-palette-long.webp)](docs/habitat/actor-customize/same-palette-long.webp) | [![同一机位和配色，短外套露出腰带与腿部](docs/habitat/actor-customize/same-palette-cropped.webp)](docs/habitat/actor-customize/same-palette-cropped.webp) |
+| [![工作台上的黄铜摩卡壶](docs/habitat/photo-design/moka-opened.webp)](docs/habitat/photo-design.md) | [![拆开摩卡壶并选中壶盖](docs/habitat/photo-design/moka-parts.webp)](docs/habitat/photo-design.md) |
 
-[试衣间的正面、侧面、背面与动作实拍](docs/habitat/actor-customize.md)记录了两套造型的保存、撤销、倒茶和渡口往返。造型保存在本机，公开分享的共建家从默认形象开始。
+在开发机安装依赖后运行 `npm run dev`，打开 `/habitat.html#design`。选本机图片或手动选择 Gmail 附件。Forma 在本机匹配资产库里的三维原件，供你从各个角度核对、拆件、修改和导出 GLB。没有可靠匹配就停下。单图浮雕需要另选。
 
-### 教她夜里翻书才开灯
-
-> 以后晚上我翻开书，就用这只杯子把灯点亮。
-
-这次控制的是书桌上的灯。先关灯，在「房间指令」里选本地离线解析器，输入上面这句话。核对预览后点「存为事件规则」。切到夜晚，灯仍然关着。**亲自翻开书**，林岚才会用茶杯开灯。撤销一次，书和灯一起复原。
-
-[![保存前的夜读提案，区分给杯子添加的能力和以后开书时才执行的动作](docs/habitat/companion-living/night-plan.webp)](docs/habitat/companion-living.md#教她夜间开书才点灯)
-
-<details>
-<summary>这条规则怎样找到原来的杯子？</summary>
-
-
-- [World Query](docs/habitat/world-query.md) 找到原杯 `desk_cup`。移到窗边矮柜，再按位置查，还是同一个实例。
-- [World Planner](docs/habitat/world-planner.md) 组合已登记的动作，先在草稿上试，再由你采纳。目标有歧义、够不到或能力缺失时会给出原因。
-- [World Skills](docs/habitat/world-skills.md) 保存规则。开书是事件，夜晚是条件，重开存档不会再次点灯。
-- [Companion](docs/habitat/companion-living.md) 区分触发者和执行者。你可以暂停林岚的整理，去玩一局，回家再让她按物品的新位置继续。
-
-</details>
-
-### 让书本做排程，让矮柜选书位
-
-打开「实体与查询」里的「本地计算」，给书安装排程能力。把公开样例从 8 卡改成 6 卡，加权等待由 5 变为 7。改成 1 卡，结果为「无解」。书仍然能翻开，也能保留原来的遥控动作。
-
-| [排程本，按输入重算](docs/habitat/capability-compute.md#换数据再翻书) | [书架，跳过预留格选位](docs/habitat/capability-compute.md) |
-| --- | --- |
-| [![书本旁的排程面板，8 卡样例的加权等待为 5](docs/habitat/capability-compute/schedule-eight.webp)](docs/habitat/capability-compute/schedule-eight.webp) | [![矮柜旁的选位结果，保留第三格和第七格](docs/habitat/capability-compute/shelf-result.webp)](docs/habitat/capability-compute/shelf-result.webp) |
-
-你还可以[导入第三方计算程序](docs/habitat/capability-compute.md#发现能力和导入第三方程序)，绑定到同一本书。宿主在独立的 Worker 里复验 Wasm，再由你决定是否安装。[四段式存档](docs/habitat/capability-compute.md#哪些信息会带到另一个家)把公开能力和本机数据分开。朋友拿到 HTML 可以断网换数据重算。
-
-## 五幕发布会实录
-
-[![第一幕，掠过黄金草坡，远处是海湾和灯塔。点击查看五幕实拍、分镜和本地录制命令](docs/habitat/launch-film/overlook.webp)](docs/habitat/launch-film.md)
-
-[看 21 张成片截图、分镜和本地复现步骤](docs/habitat/launch-film.md)。从黄金草坡飞到项目之岛，走进活体工坊，回到共建家接星，最后用 24 秒演示换装、打断整理、移杯和夜读。
-
-**5 幕，31 个镜头，90 秒，1080p60。** 仓内预览取自解码后的成片，完整 MP4 留在本地。Chrome 使用虚拟时钟逐帧采集，部分镜头加速，成片无音轨。60 fps 是播放规格，不能据此推断手机实时帧率。全片用本地规则完成，没有调用模型。
+[照片造物实测](docs/habitat/photo-design.md)使用合成邮件和已有的摩卡壶、小亭。真实邮箱与陌生样品的完整三维重建仍待验证。静态网页和离线文件不会连接邮箱。
 
 ## 世界运行与现场开发
 
@@ -89,13 +54,13 @@
 
 [放大架构图](docs/visuals/unified-architecture.svg) · [沿着一次操作读源码](docs/architecture.md#一句话怎样改变同一个世界) · [S0 插件](docs/plugins.md) · [World IR 蓝图](docs/habitat/world-ir.md)
 
-**实验进展**　我们试着让书学会装裱报价。画宽 10 厘米、高 20 厘米，每厘米边框 3 元，再加 7 元装配费，四边合计应为 **187 元**。Apple 本机模型的首稿算成了 208 元，宿主拒绝安装。另一次由 Codex CLI 从房间外提供程序，原稿通过 2 个公开算例和 8 个留出输入，断网翻书仍能重算。
+### 给正在使用的应用增加新能力
 
-主线已有[能力包安装](docs/habitat/capability-compute.md)和[本地开发服务](docs/habitat/capability-dev.md)。房间内让 AI 编写新算法的入口在 [P1-D 实验分支](https://github.com/lisihao/forma/blob/aa611a75e2bc0d825dad4981e1cef7aebba2ded9/docs/habitat/in-room-capability-dev.md)。简单算术已有成功记录，通用现场编程仍待验证。[看同题复核与下一步设计](docs/development-plan.md#现场开发的证据)
+在本机打开共建家，提出当前书本不会做的计算。你可以核对需求、公开算例和发送范围，选择编程模型。开发服务在后台编译候选程序。写程序的模型看不到留出算例，浏览器复验通过后，由你决定是否安装。下次翻书时，本地运行时用新输入重新计算。
 
-**下一步怎样分工？** 本机模型帮你整理需求，你决定是否请更强的模型编程。写程序的模型只能看到公开算例，独立复验另用它没见过的输入。通过后由你采纳。打开书、触发规则和再次计算交给本地运行时。
+**冻结宿主后，三道陌生计算题全部通过。** 真实模型共调用 3 次，10 个公开算例、21 个隐藏算例和 18 个新增输入全部吻合。范围限于有界整数计算。生成过程有成本，已安装的程序可以断网运行。[独立复核与失败记录](docs/development-plan.md#现场开发的证据) · [本机开发入口](docs/habitat/in-room-capability-dev.md) · [能力包与复验](docs/habitat/capability-compute.md)
 
-“Zero tokens” 指已打包的交互、规则和本地计算。创作时选用模型可能产生费用。[本地规则、脚本回环与真实推理分别记账](docs/habitat/world-planner.md#调用与字节)。要看真实模型做对了什么、漏掉了什么，可读 [Apple 本机模型的六次造物记录](docs/habitat/ai-forge.md)。
+“Zero tokens” 指已打包的交互、规则和本地计算。创作时选择的模型可能产生费用。[本地规则、回放与真实推理分别记账](docs/habitat/world-planner.md#调用与字节)。
 
 ## FORMA 五大核心要素
 
@@ -111,36 +76,25 @@
 
 ## 研发路线图
 
-**山海谷的设计委托**　桌上的房子搭到第六步，你想把首层挑高 30 厘米。改好尺寸，导出一个 HTML，另一人断网打开就能接着盖二楼。[看实拍，自己试一遍](docs/habitat/parametric-assembly.md)
+**下一步，让桌上这栋房子里的窗也能工作。** 我们希望你选一封客户来信，由设计搭档标出照片里能确认的结构，向你核对缺失尺寸，再逐步搭建方案。你走进客厅，发现窗外的海被挡住了。请她修改那扇窗，退回桌面还能看到同一处改动。
 
-[![山海谷工作台上的临海宅邸](docs/habitat/parametric-assembly/residence.webp)](docs/habitat/parametric-assembly.md)
-
-[临海宅邸](examples/habitat/seaside-residence.world.json)和[桌面音箱](examples/habitat/seaside-speaker.world.json)共用同一个 Forma 装配插件。它们由作者编写蓝图，用本地参数指令修改。另一个[窗墙实验](docs/habitat/component-programs.md)演示了怎样在遮挡西晒的同时保留看海视野。
-
-**收到样品照片后，可以先在桌上试样。** 开发机上的[照片造物](docs/habitat/photo-design.md)先在本机查找已登记的 Sculta 原件。围着黄铜摩卡壶看一圈，拆开 14 个部件，单独给壶盖换材质，再断网打开作品继续改。没有可靠匹配就停下。单图浮雕需另选。当前用合成邮件验证，真实邮箱和陌生物件的多视角重建尚未验证。
-
-这是接下来四周要验证的体验。[完整开发计划](docs/development-plan.md)按实测进度调整。
-
-**A 持续开发　B 伴侣生活　C 世界应用　D 数字人　E 创作者生态**
-
-| 每周主线 | 并行工作 | 本周验收 |
+| 方向 | 今天能试 | 接下来要打通 |
 | --- | --- | --- |
-| **[第一周](docs/development-plan.md#第一周-让物件和部件可寻址)**<br>A1 真实现场开发、A2 世界数据连接 | SDF、材质与画质基准 | 查到真实物件与部件，授权读取现场数据，撤权即停读 |
-| **[第二周](docs/development-plan.md#第二周-让新能力改变现场)**<br>A3 世界行为组合、A4 能力复用 | B1 连续行动、D2 角色表现 | 新能力能通过已授权动作改变房间与伴侣行为 |
-| **[第三周](docs/development-plan.md#第三周-让另一款应用住进家里)**<br>C1 应用协议、C2 Gmail 设计委托 | B2 自主生活、B3 基础记忆 | 从用户选定的附件生成可编辑的桌面方案，允许中断和修改 |
-| **[第四周](docs/development-plan.md#第四周-把作品交给另一个家庭)**<br>E1 外部作者、E2 跨家庭复用 | 实体手机试用、更新演示片 | 陌生作者交付作品，另一人接收并继续改造 |
+| [A　持续开发](docs/development-plan.md#第一周-让物件和部件可寻址) | 按字段授权读数，真实模型开发计算程序 | 让新程序提议动作，由宿主重查权限、预演和提交 |
+| [B　伴侣协作](docs/habitat/companion-living.md) | 整理、暂停、接管和恢复 | 走到电脑前工作，用户修改方案后重读现场 |
+| [C　空间应用](docs/development-plan.md#第三周-让另一款应用住进家里) | 逐步装配、独立窗墙试算、照片查找原件 | 嵌入能独立编程的窗，生成可编辑蓝图，进入室内检查 |
+| [D　数字人](docs/habitat/actor-customize.md) | 赛璐璐角色塑形、换装和配饰 | 让视线与手部动作跟随实际任务进度 |
+| [E　创作者生态](docs/development-plan.md#第四周-把作品交给另一个家庭) | 单文件离线接手、改作、再导出 | 陌生作者独立扩展、真人接力和两台手机实测 |
 
 ### 五项验收目标
 
-以下五项均待验证。每项通过后，按[验收说明](docs/development-plan.md#怎样验收)附上证据再勾选。
+- [x] 冻结宿主后，[真实模型完成三道未预设的计算需求](docs/development-plan.md#现场开发的证据)。
+- [x] [窗墙程序读取现场数据并经授权改变格栅](docs/habitat/component-programs.md)。本项用作者提供的算法验证动作接口，AI 临场编程驱动动作仍待联验。
+- [ ] 外部作者通过公开接口接入一项新应用或物件，零修改 Forma 核心。
+- [ ] 至少三位陌生作者试做，其中至少一项作品完成真人接力。
+- [ ] 实体 iPhone 和 Android 各完成一次持续十分钟的交互记录。
 
-- [ ] 冻结宿主后，完成至少三道非预设需求的真实模型开发。
-- [ ] 至少一道新能力读取真实世界数据，并通过已授权动作改变世界。
-- [ ] 外部作者通过公开接口接入一项新应用或物件，接入时不修改 Forma 核心。
-- [ ] 至少三位陌生作者试做，其中至少一项作品完成真实人员之间的接力。
-- [ ] 实体 iPhone 和 Android 各完成一次持续十分钟的交互体验记录。
-
-[参与试做](docs/stranger-author-kit.md) · [手机探针](docs/habitat/q5-readiness.md) · [现场记录表](docs/q5-field-trials.md) · [技术进展](docs/architecture.md#技术进展) · [历史里程碑与社区课题](docs/BACKLOG.md)
+[四周开发计划](docs/development-plan.md) · [验收说明](docs/development-plan.md#怎样验收) · [现场记录表](docs/q5-field-trials.md) · [历史里程碑与社区课题](docs/BACKLOG.md)
 
 ## 改一个世界
 
@@ -163,9 +117,9 @@ node tools/habitat.mjs serve my-space.json
 
 ## 加入共建
 
-想做新游戏、陪伴动作或可穿戴的角色资产？[按方向找任务](docs/development-plan.md#从哪里参与)，也可以从下面的十分钟练习开始。
+想给住宅加一扇会调光的窗、写一个建模工具，或让搭档指向正在修改的部件？[按方向找任务](docs/development-plan.md#从哪里参与)，也可以从下面的十分钟练习开始。
 
-从[陌生作者上手包](docs/stranger-author-kit.md)选一件小事。给星灯渡口做一件新奖励，写一个能亮的控件，给卡带改名，或让林岚在你合书时关灯。把第二代作品交给第三人，看看对方能否断网重开并验证改动。
+从[陌生作者上手包](docs/stranger-author-kit.md)选一件小事。例如，写一个能亮的控件，或教伴侣在你合书时关灯。把作品交给朋友，看看对方能否断网重开、修改规则并再次导出。
 
 | 你想做什么 | 从这里开始 |
 | --- | --- |
@@ -189,6 +143,87 @@ node tools/habitat.mjs serve my-space.json
 
 </details>
 
+## 以前的世界也能继续玩
+
+[共建家](https://lisihao.github.io/forma/habitat.html#co-built-home)　[山海茶会](https://lisihao.github.io/forma/habitat.html#island-beacon)　[项目之岛](https://lisihao.github.io/forma/habitat.html#project-island)　[五幕实录](docs/habitat/launch-film.md)
+
+<details>
+<summary>在共建家换装、教伴侣点灯，给书本和矮柜增加计算能力</summary>
+
+## 改变同一个家
+
+### 给伴侣捏脸，试穿两种版型
+
+点「伴侣」，调眼形、脸颊、下颌、肩宽和腰身。保持颜色不变，把长风衣换成短外套，再抬臂试穿。两件衣服的衣摆和袖口都有不同的几何轮廓。
+
+| 长风衣 | 短外套 |
+| --- | --- |
+| [![长风衣，衣摆垂到小腿](docs/habitat/actor-customize/same-palette-long.webp)](docs/habitat/actor-customize/same-palette-long.webp) | [![同一机位和配色，短外套露出腰带与腿部](docs/habitat/actor-customize/same-palette-cropped.webp)](docs/habitat/actor-customize/same-palette-cropped.webp) |
+
+[试衣间的正面、侧面、背面与动作实拍](docs/habitat/actor-customize.md)记录了两套造型的保存、撤销、倒茶和渡口往返。造型保存在本机，公开分享的共建家从默认形象开始。
+
+### 教她夜里翻书才开灯
+
+> 以后晚上我翻开书，就用这只杯子把灯点亮。
+
+这次控制的是书桌上的灯。先关灯，在对话面板里选本地离线解析器，输入上面这句话。核对预览后点「存为事件规则」。切到夜晚，灯仍然关着。**亲自翻开书**，她才会用茶杯开灯。撤销一次，书和灯一起复原。
+
+[![保存前的夜读提案，区分给杯子添加的能力和以后开书时才执行的动作](docs/habitat/companion-living/night-plan.webp)](docs/habitat/companion-living.md#教她夜间开书才点灯)
+
+<details>
+<summary>这条规则怎样找到原来的杯子？</summary>
+
+
+- [World Query](docs/habitat/world-query.md) 找到原杯 `desk_cup`。移到窗边矮柜，再按位置查，还是同一个实例。
+- [World Planner](docs/habitat/world-planner.md) 组合已登记的动作，先在草稿上试，再由你采纳。目标有歧义、够不到或能力缺失时会给出原因。
+- [World Skills](docs/habitat/world-skills.md) 保存规则。开书是事件，夜晚是条件，重开存档不会再次点灯。
+- [Companion](docs/habitat/companion-living.md) 区分触发者和执行者。你可以暂停伴侣的整理，去玩一局，回家再让她按物品的新位置继续。
+
+</details>
+
+### 让书本做排程，让矮柜选书位
+
+打开「实体与查询」里的「本地计算」，给书安装排程能力。把公开样例从 8 卡改成 6 卡，加权等待由 5 变为 7。改成 1 卡，结果为「无解」。书仍然能翻开，也能保留原来的遥控动作。
+
+| [排程本，按输入重算](docs/habitat/capability-compute.md#换数据再翻书) | [书架，跳过预留格选位](docs/habitat/capability-compute.md) |
+| --- | --- |
+| [![书本旁的排程面板，8 卡样例的加权等待为 5](docs/habitat/capability-compute/schedule-eight.webp)](docs/habitat/capability-compute/schedule-eight.webp) | [![矮柜旁的选位结果，保留第三格和第七格](docs/habitat/capability-compute/shelf-result.webp)](docs/habitat/capability-compute/shelf-result.webp) |
+
+你还可以[导入第三方计算程序](docs/habitat/capability-compute.md#发现能力和导入第三方程序)，绑定到同一本书。宿主在独立的 Worker 里复验 Wasm，再由你决定是否安装。[四段式存档](docs/habitat/capability-compute.md#哪些信息会带到另一个家)把公开能力和本机数据分开。朋友拿到 HTML 可以断网换数据重算。
+
+</details>
+
+<details>
+<summary>星灯渡口、藏灯玩法与原版 90 秒实录</summary>
+
+## 把昨晚赢的星灯挂到窗边
+
+点电视进入[《星灯渡口》](docs/habitat/co-built-home.md)。伴侣可以举灯指路，你负责操舟。16 秒里接住八颗星中的六颗，点「带回家」。在「共建窗灯」里预览摆放和规则，点「采纳」，再把房间切到夜晚。
+
+| 渡口，沿着光束接星 | 回家，拾星灯在入夜时亮起 |
+| --- | --- |
+| [![一束光指向左航道，玩家选择航向](docs/habitat/launch-film/ferry.webp)](docs/habitat/co-built-home.md#从电视到窗边) | [![伴侣身旁的窗灯亮起](docs/habitat/launch-film/lantern.webp)](docs/habitat/co-built-home.md#谁在行动谁在写入) |
+
+**试试撤销。** 刚挂好的灯和它的规则会一起从房间撤下，赢来的收藏还在。重做后再导出，朋友能带走这间有灯的家，私人收藏留在你的浏览器。
+
+### 再请伴侣把灯藏起来
+
+> 坐着看不见，三步内能找到，不重复上次位置。
+
+挂好灯后点「藏星灯」。从阅读椅起身，走到书桌转角，看看电视挡住的那盏灯。直接点它，挂回窗边，夜灯规则还在。这里一步指移到相邻站点，起身也算一步。
+
+把上限改成 **1 步**，看系统为什么找不到合适的位置。试试「放宽至 2 步并重试」。再开一局前，把桌上的书移到窗边矮柜，原书位也能成为藏点。[藏灯玩法](docs/habitat/star-lantern-hide-seek.md)用[空间查询](docs/habitat/spatial-query.md)重算遮挡、占用和路线，全程在本地执行。
+
+## 五幕发布会实录
+
+[![第一幕，掠过黄金草坡，远处是海湾和灯塔。点击查看五幕实拍、分镜和本地录制命令](docs/habitat/launch-film/overlook.webp)](docs/habitat/launch-film.md)
+
+[看 21 张成片截图、分镜和本地复现步骤](docs/habitat/launch-film.md)。从黄金草坡飞到项目之岛，走进活体工坊，回到共建家接星，最后用 24 秒演示换装、打断整理、移杯和夜读。
+
+**5 幕，31 个镜头，90 秒，1080p60。** 仓内预览取自解码后的成片，完整 MP4 留在本地。Chrome 使用虚拟时钟逐帧采集，部分镜头加速，成片无音轨。60 fps 是播放规格，不能据此推断手机实时帧率。全片用本地规则完成，没有调用模型。
+
+</details>
+
 ## 运行测试
 
 ```sh
@@ -196,10 +231,13 @@ npm run check
 npm run build
 npm test
 npm run test:render
+npm run accept
 ```
 
 <details>
 <summary>更多 CLI 命令与专项检查</summary>
+
+`npm run accept` 用 Chrome 检查完整三维原件、独立部件和两代离线作品，拒绝用单图浮雕替代完整物件。[验收范围](docs/habitat/photo-design.md#完整三维的硬验收)
 
 完整浏览器单测需要启动 Vite、安装 Chrome 并启用相应测试开关，见 [CI 配置](.github/workflows/ci.yml)。
 

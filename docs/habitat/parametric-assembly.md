@@ -8,7 +8,7 @@
 
 ## 亲手试一次
 
-在包含本功能的分支执行 `npm ci` 和 `npm run dev`，用终端打印的本地地址打开 `/habitat.html#seaside-residence`。
+直接[打开临海宅邸](https://lisihao.github.io/forma/habitat.html#seaside-residence)，或在本机运行 `npm ci` 和 `npm run dev`，用终端打印的本地地址打开 `/habitat.html#seaside-residence`。
 
 1. 点「逐步建造」。做完场地、露台和首层石墙后暂停，旋转镜头检查内部。也能直接选「空工作台」或指定步骤。
 2. 点「对话」，输入「把宅邸宽度改成 15 米，首层层高改为 3.5 米，搭建到第 6 步」。在桌上看预览，先取消，再试一次并采纳。输入「宅邸宽度改为 3 米」会因超出声明的 12 到 16 米范围被拒绝。

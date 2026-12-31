@@ -8,9 +8,9 @@ Forma 是可创作、可操作和可分享的世界原型。用户与伴侣在�
 
 [![Forma 统一运行与现场开发架构图](visuals/unified-architecture.svg)](visuals/unified-architecture.svg)
 
-图中实线表示主线可用的运行流程，虚线表示实验中的现场开发流程。两条路径共用物件身份、世界事实和用户的采纳入口。参见[四周计划与验收](development-plan.md)。
+图中实线表示主线可用的运行流程，虚线表示用户选择并授权后才启动的现场开发流程。两条路径共用物件身份、世界事实和用户的采纳入口。参见[四周计划与验收](development-plan.md)。
 
-[返回项目首页](../README.md) · [共建家与星灯渡口](habitat/co-built-home.md) · [源码与里程碑](BACKLOG.md)
+[返回项目首页](../README.md) · [山海谷工作室](habitat/parametric-assembly.md) · [源码与里程碑](BACKLOG.md)
 
 ## FORMA 五个要素
 
@@ -62,19 +62,19 @@ Forma 是可创作、可操作和可分享的世界原型。用户与伴侣在�
 
 **主线已经可以藏星灯。** [空间查询](habitat/spatial-query.md)检查坐姿视线、可达站点和物件占用。[藏灯玩法](habitat/star-lantern-hide-seek.md)移动同一个纪念物。把书从桌上移走后再查，原来被占的书位也能参加选择。这段交互依靠现有算法，重新选位置无需模型。
 
-**现场开发还在实验中。** 主线已能[导入和复验第三方程序](habitat/capability-compute.md#发现能力和导入第三方程序)，也有[本地开发服务](habitat/capability-dev.md)。[P1-D 分支](https://github.com/lisihao/forma/blob/aa611a75e2bc0d825dad4981e1cef7aebba2ded9/docs/habitat/in-room-capability-dev.md)将缺少能力的提示接到可编辑简报、后台生成和候选预览。本机模型在简单算术上有成功记录。更复杂的报价题里，独立验算拦住了错误程序。[复核记录与后续验收](development-plan.md#现场开发的证据)区分房间内真实生成、固定回放和房间外提供的源码。
+**现场开发已接入本机工作台。** 用户可以[导入现有程序](habitat/capability-compute.md#发现能力和导入第三方程序)，或在缺少计算能力时[选择模型起草新程序](habitat/in-room-capability-dev.md)。[独立复核](development-plan.md#现场开发的证据)验证了三个新计算程序在冻结宿主中的生成与离线使用。下面的窗墙程序由作者提供，两条能力仍需联验。
 
 ### 从计算结果到世界动作
 
-下一步用一次渡口提示串起五条研发主线。以下接口变化均为设计目标。
+在山海谷里，住宅的玻璃与窗框由 [assembly](../plugins/widget-assembly/index.ts) 的装配步骤描述。独立窗墙由 [facade](../plugins/widget-facade/index.ts) 注册部件、采样与动作。下一步让前者可以引用后者，保留同一个部件身份、权限和修改历史。
 
-| 边界 | 当前实现 | 下一步 | 谁能决定结果 |
-| --- | --- | --- | --- |
-| A 数据与动作 | [绑定](../src/world-capabilities/schema.ts)读取本机或样例输入，效果限于 `show-summary` | 按授权读取本局事件，返回「请举灯」等动作提案 | 宿主重查对象、控制权和授权。生成的程序不能直接写场景。 |
-| B 伴侣生活 | [整理任务](../src/world-companion/index.ts)可暂停并按现场恢复 | 接到邀请后放下手中物件、走向电视，回来再决定是否续做 | 用户能叫停。伴侣使用自己的站位和可达性。 |
-| C 应用 | [卡带](../plugins/world-co-built-home/config.ts)限定为 `star-ferry` | 独立游戏通过同一协议接收参与者、归还控制权和奖励 | 应用声明可以带回什么，宿主核验后写入。 |
-| D 角色 | [角色接口](../src/plugins/types.ts)支持换装、预览和能力查询 | 在不同造型上复用拿取和举灯动作 | 渲染只表现动作，换衣、切换精度和帧率不得改变判定。 |
-| E 共建 | [离线改作](habitat/q2-remix.md)允许再次导出 | 带着触发条件到另一间家，由接收者选择风铃等兼容物件 | 接收者确认新绑定，私人经历和输入留在原设备。 |
+| 方向 | 已能运行 | 需要联合验证 |
+| --- | --- | --- |
+| A 数据与动作 | [按字段授权](../src/world-query/read-access.ts)后，[组件程序](habitat/component-programs.md)提出参数值，宿主负责提交 | 让现场生成的计算程序提议动作，逐次检查目标、权限和版本 |
+| B 伴侣生活 | [整理任务](../src/world-companion/index.ts)可暂停并按现场恢复 | 在操作电脑中途叫停，改窗宽后恢复时重新读数 |
+| C 应用 | [参数装配](habitat/parametric-assembly.md)支持续建和撤销，[参考图](habitat/photo-design.md)可查找库内三维原件 | 用库外委托创建可编辑的结构，进入室内复查同一扇窗 |
+| D 角色 | [角色接口](../src/plugins/types.ts)支持换装、预览和能力查询 | 让视线和手势跟随目标，保证换装与渲染精度不影响动作判定 |
+| E 共建 | [离线改作](habitat/q2-remix.md)允许再次导出 | 由外部作者复用接口，交给真人接收者修改并导出第二代作品 |
 
 ## 可以亲自查看的成果
 

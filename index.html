@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#e8ebe5" />
     <meta
       name="description"
-      content="在 Forma 里打开一个世界，改规则与物件，再分享能离线运行的单文件 HTML。"
+      content="在 Forma 山海谷工作室搭建临海住宅，试算窗边的遮阳与海景，把可继续修改的作品装进一个离线 HTML。"
     />
     <link rel="icon" type="image/svg+xml" href="./forma.svg" />
     <link
@@ -36,7 +36,7 @@
         }
       }
     </style>
-    <title>Forma：把想法变成可以运行的世界</title>
+    <title>Forma 赋形 · 山海谷工作室</title>
   </head>
   <body>
     <header class="topbar wrap">
@@ -58,29 +58,54 @@
           <p>
             <span class="lead" lang="en">Build worlds. Run software. Make them yours.</span>
             <span class="description"
-              >零安装，打开就能改规则、换物件。导出单文件 HTML，朋友断网也能接着改。</span
+              >在山海谷的大桌上盖一栋临海住宅。盖到一半，把它导出成一个 HTML
+              文件，朋友断网也能接着盖。</span
             >
           </p>
-          <a class="primary-action" href="./habitat.html#island-beacon"
-            >进入山海茶会
+          <a class="primary-action" href="./habitat.html#seaside-residence"
+            >进入山海谷工作室
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
               <path d="M4 2 16 9 4 16Z" fill="currentColor" /></svg
           ></a>
         </div>
-        <a class="visual" href="./habitat.html#island-beacon" aria-label="试玩山海茶会与跨世界航标灯">
+        <a class="visual" href="./habitat.html#seaside-residence" aria-label="打开临海宅邸，逐步建造">
           <img
-            src="./docs/habitat/ecs-world/coastal-valley.webp"
-            alt="Forma 世界中的海岸山谷，群山、海面与岛屿在阳光下延伸"
+            src="./docs/habitat/parametric-assembly/residence.webp"
+            alt="山海谷的木桌上放着一栋两层住宅，设计搭档站在海湾前"
+            fetchpriority="high"
           />
         </a>
       </section>
+      <nav class="workbench wrap" aria-label="工作台上的其他设计">
+        <a href="./habitat.html#seaside-atelier">
+          <span class="study"
+            ><img src="./docs/habitat/component-programs/desk.webp" alt="东西两扇窗与长凳"
+          /></span>
+          <strong>窗边的海景</strong>
+          <span>坐在长凳上，试试怎样挡住西晒又看得见海。</span>
+        </a>
+        <a href="./habitat.html#seaside-speaker">
+          <span class="study"
+            ><img src="./docs/habitat/parametric-assembly/speaker.webp" alt="木质箱体和两个扬声器单元"
+          /></span>
+          <strong>桌面音箱</strong>
+          <span>改箱体宽度，看两个单元怎样移动。</span>
+        </a>
+        <a href="https://github.com/lisihao/forma/blob/main/docs/habitat/photo-design.md">
+          <span class="study"
+            ><img src="./docs/habitat/photo-design/moka-top.webp" alt="俯看摩卡壶的八棱壶身与木把手"
+          /></span>
+          <strong>摩卡壶拆件指南</strong>
+          <span>在本机从照片找原件，只改壶盖的材质。</span>
+        </a>
+      </nav>
       <section class="pathways wrap" aria-label="探索 Forma 的三种方式">
         <article class="pathway" id="play">
           <h2>Play <span>· 玩一玩</span></h2>
-          <p>和林岚接星、换装，教她夜读时点灯。</p>
+          <p>回到共建家，教伴侣在你夜读时点灯。</p>
           <div class="path-links">
             <a href="./habitat.html#co-built-home"
-              ><span>共建家与星灯渡口</span><span aria-hidden="true">↗</span></a
+              ><span>共建家与数字伴侣</span><span aria-hidden="true">↗</span></a
             >
             <a href="./habitat.html#golden-meadow"
               ><span>黄金草坡与风暴海湾</span><span aria-hidden="true">↗</span></a
@@ -101,8 +126,12 @@
         </article>
         <article class="pathway" id="create">
           <h2>Create <span>· 创造</span></h2>
-          <p>试着改一条规则，让第二杯点亮灯罩。</p>
+          <p>从蓝图或已有物件开始，改出自己的作品。</p>
           <div class="path-links">
+            <a
+              href="https://github.com/lisihao/forma/blob/main/examples/habitat/seaside-residence.world.json"
+              ><span>临海宅邸的装配蓝图</span><span aria-hidden="true">↗</span></a
+            >
             <a href="./habitat.html#world"
               ><span>一句话建世界 / World IR 蓝图</span><span aria-hidden="true">↗</span></a
             >
@@ -111,7 +140,7 @@
         </article>
         <article class="pathway" id="build">
           <h2>Build <span>· 共建</span></h2>
-          <p>让 AI 读懂项目，一起贡献第一件作品。</p>
+          <p>和 AI 一起写一个能被别人装进家的物件。</p>
           <div class="path-links">
             <button type="button" id="contribute-copy">
               <span aria-live="polite">复制 AI 共建指令</span

@@ -25,6 +25,18 @@ test(
         './llms.txt',
       )
       const urls = new Set<string>()
+      assert.equal(
+        selectOne<AnyNode, Element>('.primary-action', document)?.attribs.href,
+        './habitat.html#seaside-residence',
+      )
+      assert.deepEqual(
+        selectAll<AnyNode, Element>('.workbench a', document).map((el) => el.attribs.href),
+        [
+          './habitat.html#seaside-atelier',
+          './habitat.html#seaside-speaker',
+          'https://github.com/lisihao/forma/blob/main/docs/habitat/photo-design.md',
+        ],
+      )
       for (const el of selectAll<AnyNode, Element>('[href],[src]', document)) {
         const url = new URL(getAttributeValue(el, 'href') ?? getAttributeValue(el, 'src')!, site.url)
         if (url.origin !== new URL(site.url).origin) continue

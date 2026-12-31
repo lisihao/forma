@@ -4,18 +4,19 @@
 
 This guide is for people and coding agents covered by [MITNC-1.0](https://github.com/lisihao/forma/blob/main/LICENSE), including Codex, Gemini, DeepSeek, Qwen and open-source agents. Check the grant first. Excluded parties have no permission to use this work. Keep the required notices and Section 2 restrictions in copies and derivatives. Check third-party asset licenses separately.
 
+- [Seaside studio](./habitat.html#seaside-residence) · [Window study](./habitat.html#seaside-atelier) · [Speaker](./habitat.html#seaside-speaker) · [Photo workflow on a local development server](https://github.com/lisihao/forma/blob/main/docs/habitat/photo-design.md)
 - [Play](https://lisihao.github.io/forma/) · [Tea and beacon](./habitat.html#island-beacon) · [World editor](./habitat.html#world) · [Asset Hub](./habitat.html#assets)
 - [Ten-minute guide and 25-line example](https://lisihao.github.io/forma/docs/contribute.md) · [Repository](https://github.com/lisihao/forma) · [Plugin guide](https://github.com/lisihao/forma/blob/main/docs/plugins.md)
 
 ## Help someone start
 
-If they already have an idea, pick the smallest action that will make it visible. For a newcomer, open the tea world, offer to move the trigger from cup five to cup two, and let them try the result. A shared HTML with World IR needs only a browser. Explain what will leave the device before using a remote model or publishing a contribution.
+If they already have an idea, pick the smallest action that will make it visible. For a newcomer, open the seaside residence and try changing the first-floor height at step six. Export an editable HTML and continue building offline. The residence and speaker use authored blueprints. The separate window study runs an authorized local solver. Only claim generated geometry when a model actually produced it. Explain what will leave the device before using a remote model or publishing a contribution.
 
 ## How a world runs
 
 - World IR (`forma.world.v1`) declares world, domain, laws and objects. `src/world-ir/ir.ts` validates the data. `compiler.ts` assembles assets, widgets and Sculta designs into a HabitatSpec.
 - Micro-ECS (`src/ecs/`) drives interactions such as pouring. Workspace owns committed data. StudioSession owns preview, adoption and undo. Portable exports use `src/composer/portable.ts`.
-- Asset Hub (`src/assets-hub/`) resolves versioned asset:// references. S0 exposes six extension points — widgets, worlds, importers, models, lenses and actors. Review code before including it in `plugins/index.ts`.
+- Asset Hub (`src/assets-hub/`) resolves versioned asset:// references. See `src/plugins/registry.ts` for S0 extension points, including widgets, worlds, importers, models, lenses and actors. Review code before including it in `plugins/index.ts`.
 - [Anime Pilot as an S0 actor](./docs/habitat/anime-pilot-actor.md) covers the MIT character, four-view measurement, overlay calibration, offline baking, appearance fields and hand placement. The upstream reference artwork is excluded.
 
 ## Pick one ten-minute first contribution

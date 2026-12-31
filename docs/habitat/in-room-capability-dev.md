@@ -2,13 +2,13 @@
 
 P1-D connects the P1-A runtime (`plugins/compute-wasm-local/`), P1-B package discovery (`src/world-capabilities/`), and P1-C background dev service (`tools/capability-dev/`) directly inside `#co-built-home`「房间指令」.
 
-## Close-Out Status (Independent Audit Ruling)
+## P1-D historical close-out (Apple on-device evaluation)
 
 - **Accepted scope**: Independent frozen audit (`9ca7789a` on `2d37c86`) **accepted** the host capability install, verification, preview/adopt/undo, natural-language reuse, and offline runtime pipeline (`宿主准予按「能力安装与运行链路已验收」收口`).
 - **Not passed**: On-device Apple `FoundationModels` end-to-end live programming **did not pass** (`Apple 端到端现场开发未通过`). **P1-D must not be claimed as "in-room real-model live programming solved" (`P1-D 不得称产品内真模型现场编程已通`).**
 - **Stop & compliance**: All further Apple syntax/format retries are halted immediately. Zero weight downloads, zero paid/external API or Codex CLI calls (the auditor's one-time control quota is exhausted), no special branch or fixture for the unsealed blind problem, and no unapproved merge to `main`, Pages deploy, or new dispatches.
 - **Branch state note**: Commit `e776437` (`#cap-dev-revert-draft`, duplicate-input conflict check, and 3-stage `forma-expr/1`) was committed and pushed just before the `2d37c86` ruling arrived; code and prompt iteration stopped immediately afterward.
-- **Recommended next phase (pending explicit authorization only)**: support user-opt-in strong-model coding with explicit provenance, keep Apple `FoundationModels` for editable draft briefs, and run installed capabilities locally offline.
+- **Later A1 integration** added opt-in coding providers and a separate holdout check. The [independent three-task result](../development-plan.md#现场开发的证据) covers bounded computations with Codex CLI. It does not change the Apple result above.
 
 ## User Workflow
 
@@ -63,7 +63,7 @@ Built on merged `main@f7660a0` (P1-D host pipeline) in branch `feat/a1-strong-mo
    - `provenance`: `real_model`, `provider: 'codex'`, `model: 'codex-cli-default'`, `calls: 1`, `inputTokens: 23,251`, `outputTokens: 187`, `unknownUsageCalls: 0`, `attempts: { initial: 1, repairs: 0, maxRepairs: 2 }`, `timingsMs: { total: 17,328.6, model: 17,247.9, build: 1.5, verify: 74.2 }`, `estimatedCostUsd: null` (provider billing unknown).
    - Artifact & holdout: `380 B` Wasm (`sha256: 95d91968a234...` shown in preview screenshot), `independentHoldout: { total: 3, passed: 3, okCount: 1, refusalCount: 2, revealedToCoder: false, casesDigest: "928d68492dbe8f2f9396ad7e6552ac8307a74ccbefded0b69aa508ab7214d6b9" }`, `accounting.draft.calls: 0`, `accounting.cases: { publicTotal: 3, authorSupplied: 3, modelDrafted: 0, modelDraftedEdited: 0, hiddenIndependent: 3 }`.
    - Room lifecycle & offline replay: `cancelZeroMutation: true`, `roomLiveDuringDev: true`, `adoptUndoRedo: true`, `reusedViaNL: "训练排程　可安排项数 3"`, `bookOpenAutoRecompute: "训练排程　可安排项数 2"`, offline HTML `14,994,327 B` (`sha256: c0b564d2f652f20f2addd17fbd03d3e7a8dfedb250226bacce3836400cb9ba7e`), offline `file://` unseen `[60, 25, 25, 25] → 2` + unseen refusal `[40, 0, 10] → invalid_input` (`http: 0`), quiet online `1104.7 ms` & offline `1104.4 ms` both `0 rAF / 0 GL / 0 frames`, `390×844` `18/18 >= 44 px`, `errors: []`.
-   - All 4 screenshots visually inspected. **Honest note**: `TrainingFit` is an implementer self-test; the 3 independent blind Week 1 A1 problems remain reserved for independent audit (`9ca7789a`).
+   - All 4 screenshots visually inspected. **Honest note**: `TrainingFit` is an implementer self-test; the three independent tasks were evaluated separately. See the [aggregate results](../development-plan.md#现场开发的证据).
 
 ## Verification Results (Provenance Strictly Separated)
 

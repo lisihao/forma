@@ -1,5 +1,5 @@
-/* Hallmark · shape: editorial · genre: modern-minimal · theme: Forma · signature: the bay opens onto a working tea table · v2.0.0 */
-/* Critique: crop the captured toolbars, pair the bay with a direct invitation, and keep all three paths visible. */
+/* Hallmark · shape: editorial · genre: modern-minimal · theme: Forma · signature: a house on the studio table · v2.0.0 */
+/* Critique: lead with the working model, then show the window study, speaker and moka pot at the same table. */
 @import '@fontsource-variable/geist/index.css';
 :root {
   --ink: #142e29;
@@ -154,10 +154,41 @@ h1 {
   display: block;
   position: absolute;
   width: 100%;
-  height: 144%;
+  height: 150%;
   top: -20%;
   object-fit: cover;
   object-position: center;
+}
+.workbench {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pad);
+  padding: var(--pad);
+  background: var(--paper);
+}
+.workbench a {
+  display: grid;
+  align-content: start;
+  font-size: 16px;
+  color: var(--muted);
+}
+.workbench strong {
+  margin-block: 16px 4px;
+  font-size: 20px;
+  color: var(--ink);
+}
+.study {
+  display: block;
+  aspect-ratio: 2 / 1;
+  overflow: clip;
+  background: var(--coast);
+}
+.study img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transform: translateY(3%) scale(1.24);
 }
 .pathways {
   display: grid;
@@ -306,6 +337,12 @@ textarea {
   }
 }
 @media (max-width: 600px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workbench strong {
+    margin-top: 12px;
+  }
   .topbar {
     min-height: 64px;
   }

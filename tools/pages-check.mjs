@@ -197,6 +197,18 @@ async function frontDoor(p, mobile) {
   const idleRequests = (await p.evaluate(() => window.frameRequests)) - frames
   assert.equal(idleRequests, 0)
   if (!mobile) await capture(p, 'pages-home')
+  // A valid HTTP response alone would also accept a misspelled hash that opens the default room.
+  for (const [selector, id] of [
+    ['.primary-action', 'seaside-residence'],
+    ['.workbench a[href$="#seaside-atelier"]', 'seaside-atelier'],
+    ['.workbench a[href$="#seaside-speaker"]', 'seaside-speaker'],
+  ]) {
+    await p.locator(selector).click()
+    await p.waitForSelector('#loading[hidden]', { state: 'attached' })
+    assert.equal(p.url(), site.url + 'habitat.html#' + id)
+    assert.ok(await p.isVisible(id === 'seaside-atelier' ? '#atelier-open' : '#assembly-toggle'))
+    await p.goto(site.url)
+  }
   const pages = await p
     .locator('.more-links a:not([href*="#"])')
     .evaluateAll((links) => links.map((a) => a.href))
