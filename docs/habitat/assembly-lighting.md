@@ -1,5 +1,9 @@
 # Assembly contact shading
 
+See [the current studio lighting and Metal exporter](cinematic-render.md) for the multi-scale pass, cross-step overhead spans and the desktop comparison protocol. The measurements below cover the initial vertex-only implementation.
+
+## Original vertex pass
+
 The assembly widget adds a bounded, static per-vertex contact approximation to the existing 3D parts. It uses opaque pieces from the **same visible build step**, in local metres, and stores the result as vertex colors on the same merged geometry. Transparent glass, water and emissive objects neither receive nor cast this approximation. No textures, extra draw calls, animation loop or network resources are added. Geometry and step selection remain unchanged. A changed step is rebuilt with its own contact colors; other steps retain their existing meshes.
 
 This is a small depth cue, not baked light transport or physically accurate ambient occlusion. In particular, contacts **between** different build steps are not evaluated, cylinders and rotated shapes use conservative bounding boxes, and coarse triangulation may blur or miss narrow contacts. This approach does not by itself deliver a photorealistic architectural render.

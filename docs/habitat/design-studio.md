@@ -1,6 +1,6 @@
 # 山海谷工作室 · 从一张照片到可交付的住宅
 
-[返回双线计划](../BACKLOG.md#当前双线计划) · [世界蓝图](world-ir.md) · [冷启动实测](world-startup.md)
+[实时光照与本机路径追踪](cinematic-render.md) · [返回双线计划](../BACKLOG.md#当前双线计划) · [世界蓝图](world-ir.md) · [冷启动实测](world-startup.md)
 
 ## 从委托走到交付
 
