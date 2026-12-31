@@ -28,7 +28,7 @@ const text = z
 const bounded = z.number().finite().min(-100000).max(100000)
 const expression = z.union([bounded, z.string().trim().min(1).max(256)])
 const vector = z.tuple([expression, expression, expression])
-const finish = z.enum(['oak', 'metal', 'stone', 'plaster', 'water', 'glass', 'matte', 'glow'])
+const finish = z.enum(['oak', 'metal', 'stone', 'plaster', 'brick', 'water', 'glass', 'matte', 'glow'])
 const shape = z.enum(['box', 'cylinder', 'ellipsoid', 'cone', 'prism', 'pyramid'])
 
 const parameter = z.strictObject({

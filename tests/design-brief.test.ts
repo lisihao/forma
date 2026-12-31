@@ -109,3 +109,75 @@ test('roof and gables stay joined when the building dimensions change', () => {
       .pieces.some((p) => p.shape === 'pyramid'),
   )
 })
+
+test('facade rhythm uses both sides of the frontage on upper storeys', () => {
+  const result = createDesignBrief(facade, { width: 12, depth: 8 })
+  const obj = result.blueprint.objects[0]
+  if (obj.kind !== 'widget') throw Error()
+  const panes = compileAssembly(assemblySchema.parse(obj.config))
+    .steps.flatMap((s) => s.pieces)
+    .filter((p) => p.component === 'windows' && p.finish === 'glass' && p.at[1] > 3)
+  assert.equal(panes.length, 2)
+  assert.ok(panes.some((p) => p.at[0] < 0) && panes.some((p) => p.at[0] > 0))
+})
+
+test('observed wing, porch, terrace and finish produce editable structural geometry', () => {
+  const result = createDesignBrief(
+    {
+      ...facade,
+      massing: 'right',
+      porch: 'present',
+      terrace: 'present',
+      wallMaterial: 'stone',
+      roofTone: 'red',
+    },
+    { width: 12, depth: 8 },
+  )
+  const obj = result.blueprint.objects[0]
+  if (obj.kind !== 'widget') throw Error()
+  const initial = assemblySchema.parse(obj.config)
+  const edited = assemblySchema.parse({
+    ...initial,
+    values: { wing_projection: 2, porch_projection: 1.5, terrace_projection: 1.2 },
+  })
+  const pieces = (c: typeof initial) => compileAssembly(c).steps.flatMap((s) => s.pieces)
+  assert.deepEqual(initial.design.components?.find((c) => c.id === 'wing')?.parameters, [
+    'wing_projection',
+  ])
+  for (const component of ['wing', 'porch', 'terrace'])
+    assert.ok(pieces(initial).some((p) => p.component === component))
+  const wing = (c: typeof initial) =>
+    pieces(c).find((p) => p.component === 'wing' && p.shape === 'prism')!
+  assert.ok(wing(edited).at[2] > wing(initial).at[2])
+  const upperWindows = pieces(initial).filter(
+    (p) => (p.component === 'windows' || p.component === 'wing') && p.finish === 'glass' && p.at[1] > 3,
+  )
+  assert.ok(upperWindows.some((p) => p.at[2] > 4.5) && upperWindows.some((p) => p.at[2] === 4))
+  const roof = pieces(initial).find((p) => p.finish === 'stone' && p.tint === '#8c4c3a')
+  assert.ok(roof)
+})
+
+test('wing component can be revised through Forma and terrace works without windows', async () => {
+  const { reviseAssemblyComponent } = await import('../src/world-planner/assembly')
+  const result = createDesignBrief(
+    { ...facade, windows: 0, massing: 'right', terrace: 'present' },
+    { width: 12, depth: 8 },
+  )
+  const { spec } = await assembleAssets(result.blueprint)
+  reviseAssemblyComponent(spec, 'building', 'wing', { wing_projection: 2 })
+  const config = assemblySchema.parse(spec.widgets![0].config)
+  assert.equal(config.values.wing_projection, 2)
+  assert.ok(
+    compileAssembly(config)
+      .steps.flatMap((s) => s.pieces)
+      .some((p) => p.component === 'terrace'),
+  )
+  assert.throws(() => reviseAssemblyComponent(spec, 'building', 'wing', { door_angle: 0 }))
+  const allDoor = createDesignBrief(
+    { ...facade, windows: 0, doors: 4, massing: 'right' },
+    { width: 12 },
+  )
+  const allDoorObj = allDoor.blueprint.objects[0]
+  if (allDoorObj.kind !== 'widget') throw Error()
+  assert.ok(assemblySchema.parse(allDoorObj.config).design.components?.some((c) => c.id === 'wing'))
+})

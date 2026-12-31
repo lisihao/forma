@@ -125,6 +125,10 @@ export function intentPanel(
       if (owner === ctx.current()) draw()
     },
     updateLauncher,
+    async (pkg, target) => {
+      capabilityDev.hide()
+      await components.previewGenerated(pkg, target)
+    },
   )
   const prompt = el('textarea')
   prompt.id = 'intent-prompt'
@@ -183,7 +187,9 @@ export function intentPanel(
   const input = el('div', undefined, 'intent-field')
   input.append(promptLabel, prompt)
   panel.append(heading, input, mode, output, actions, meter, library.panel, capabilityDev.root, history)
-  const components = componentIntent(ctx)
+  const components = componentIntent(ctx, (target, request) => {
+    capabilityDev.open(request, target.owner, true, target)
+  })
   const originalPlaceholder = prompt.placeholder
 
   let owner: StudioSession | undefined
@@ -388,6 +394,7 @@ export function intentPanel(
         capabilityDev.open(prompt.value, components.model()?.id, true),
       )
       develop.id = 'component-cap-dev-open'
+      develop.hidden = components.busy()
       output.append(develop)
       return
     }

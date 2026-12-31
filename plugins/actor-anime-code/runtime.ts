@@ -241,8 +241,8 @@ export function dress({ scene: model, animations }: GLTF, textures: Sheets, extr
             })
         }
       },
-      pose(seconds: number, cue: ActorPerformance | null, ctx: ActorContext) {
-        const moving = flow.pose(seconds, cue, ctx.root)
+      pose(seconds: number, cue: ActorPerformance | null, ctx: ActorContext, walking = false) {
+        const moving = flow.pose(seconds, cue, ctx.root, walking)
         syncView(ctx)
         return moving
       },

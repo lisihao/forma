@@ -154,7 +154,19 @@ const revisions = z.strictObject({
   dimensions: dimensionsSchema.optional(),
   measured: dimensionsSchema.optional(),
   corrections: facadeObservation
-    .pick({ roof: true, storeys: true, windows: true, doors: true, widthRatio: true, wallColour: true })
+    .pick({
+      roof: true,
+      storeys: true,
+      windows: true,
+      doors: true,
+      widthRatio: true,
+      wallColour: true,
+      massing: true,
+      porch: true,
+      terrace: true,
+      wallMaterial: true,
+      roofTone: true,
+    })
     .partial()
     .optional(),
 })

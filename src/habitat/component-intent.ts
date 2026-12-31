@@ -18,6 +18,11 @@ import {
 } from '../world-planner/components'
 import type { IntentContext } from './intent-panel'
 import { assemblyTarget, previewAssembly, type AssemblyTarget } from '../world-planner/assembly'
+import {
+  parameterCreation,
+  checkParameterCreation,
+  type ParameterCreation,
+} from '../world-capabilities/parameter-creation'
 import { authorizeParameter } from '../world-capabilities/authorized-binding'
 import { packageFor } from '../world-capabilities/schema'
 import { readArchive } from '../world-capabilities/targets'
@@ -31,6 +36,8 @@ type Step =
   | { phase: 'editing'; review: ReturnType<typeof previewAssembly> }
   | {
       phase: 'parameter'
+      source: CapabilityPackage
+      target?: ParameterCreation
       review: Awaited<ReturnType<Awaited<ReturnType<typeof authorizeParameter>>['preview']>>
       grant: Awaited<ReturnType<typeof authorizeParameter>>
     }
@@ -46,7 +53,10 @@ const errorText = (error: unknown) => errors[message(error)] ?? message(error)
 
 /** A presenter for S0 scalar actions inside the existing intent editor.
  * No scene IDs, device vocabulary, source code or programs live here. */
-export function componentIntent(ctx: IntentContext) {
+export function componentIntent(
+  ctx: IntentContext,
+  developParameter: (target: ParameterCreation, prompt: string) => void,
+) {
   const input = byId<HTMLTextAreaElement>('intent-prompt'),
     result = byId('intent-result')
   const plan = btn('intent-plan'),
@@ -73,6 +83,7 @@ export function componentIntent(ctx: IntentContext) {
   release.id = 'intent-revoke'
   tools.append(target, clock, release)
   result.before(tools)
+  let generated: { package: CapabilityPackage; target: ParameterCreation } | undefined
   let imported: CapabilityPackage | undefined
   let packageChoice = '',
     partChoice = '',
@@ -175,6 +186,8 @@ export function componentIntent(ctx: IntentContext) {
     const selected = byId<HTMLSelectElement>('atelier-object').value
     const i = [...devices.map((d) => d.owner), ...models.map((m) => m.id)].indexOf(selected)
     if (i >= 0) target.selectedIndex = i
+    partChoice = byId<HTMLSelectElement>('atelier-part').value
+    parameterChoice = ''
     suggest()
     frame()
   }
@@ -204,6 +217,38 @@ export function componentIntent(ctx: IntentContext) {
     btn('intent-redo').disabled = busy() || !owner.canRedo
     result.replaceChildren()
     if (m) {
+      if (state.phase === 'parameter') {
+        const bound = state.target
+        result.append(el('h3', '试算完成，请核对后采纳。'))
+        if (bound)
+          result.append(
+            el(
+              'p',
+              `${bound.title} / ${bound.partTitle} / ${bound.label}：${bound.value} → ${state.review.value} ${bound.unit}`,
+              'intent-change',
+            ),
+          )
+        else result.append(el('p', '试算结果：' + state.review.value, 'intent-change'))
+        const revoke = button('撤销授权并取消预览', () => {
+          discard()
+          note = '授权已撤销。'
+          draw()
+        })
+        revoke.id = 'parameter-create-revoke'
+        result.append(revoke)
+        const source = state.source.verification.provenance.source
+        const origin = source
+          ? {
+              real_model: '模型生成',
+              human_supplied: '人工供稿',
+              fixed_replay: '固定回放',
+              local_rule: '本地规则',
+            }[source] + ' · '
+          : ''
+        panel.querySelector<HTMLElement>('.intent-meter')!.textContent =
+          origin + '隔离 Worker 复验 · 仅采纳时修改物件'
+        return
+      }
       const preview = state.phase === 'editing' ? state.review : undefined
       result.append(
         el(
@@ -234,6 +279,7 @@ export function componentIntent(ctx: IntentContext) {
         })
         result.append(sample)
       }
+      renderCreationTools(m)
       renderParameterTools(m)
       panel.querySelector<HTMLElement>('.intent-meter')!.textContent =
         '本地参数解析 · 0 Token　多项修改可用逗号分开。'
@@ -292,6 +338,159 @@ export function componentIntent(ctx: IntentContext) {
       )
     }
   }
+  function renderCreationTools(m: AssemblyTarget) {
+    if (!owner) return
+    const session = owner
+    const graph = componentWorld(readHabitat(session.current).spec, time())
+    const entities = graph.entities.filter(
+      (e) =>
+        (e.id === m.id || e.relations.some((r) => r.kind === 'partOf' && r.targetId === m.id)) &&
+        e.capabilities.includes('set_parameter'),
+    )
+    const section = el('section')
+    section.id = 'parameter-create'
+    section.append(el('h3', '为物件开发计算'))
+    const part = el('select')
+    part.id = 'parameter-create-part'
+    part.setAttribute('aria-label', '选择物件或部件')
+    part.disabled = busy()
+    for (const e of entities)
+      part.add(new Option(e.labels.zh, e.id === m.id ? '' : e.id.slice(m.id.length + 2)))
+    if (!entities.some((e) => (e.id === m.id ? '' : e.id.slice(m.id.length + 2)) === partChoice))
+      partChoice = part.options[0]?.value ?? ''
+    part.value = partChoice
+    const entity = entities.find((e) => e.id === (partChoice ? m.id + '--' + partChoice : m.id))
+    const params = m.parameters.filter((p) => typeof entity?.state[p.key] === 'number')
+    const field = el('select')
+    field.id = 'parameter-create-field'
+    field.setAttribute('aria-label', '选择要修改的参数')
+    field.disabled = busy()
+    for (const p of params) field.add(new Option(p.label + ' (' + p.unit + ')', p.key))
+    if (!params.some((p) => p.key === parameterChoice)) parameterChoice = params[0]?.key ?? ''
+    field.value = parameterChoice
+    part.onchange = () => {
+      partChoice = part.value
+      parameterChoice = ''
+      draw()
+    }
+    field.onchange = () => {
+      parameterChoice = field.value
+      draw()
+    }
+    const selected = params.find((p) => p.key === parameterChoice)
+    const label = (text: string, control: HTMLElement) => {
+      const row = el('label', text, 'cap-dev-field')
+      row.append(control)
+      return row
+    }
+    section.append(label('选择目标', part), label('选择参数', field))
+    if (selected) {
+      const review = state.phase === 'parameter' ? state.review : undefined
+      const reviewed =
+        !!review &&
+        generated?.target.owner === m.id &&
+        generated.target.key === selected.key &&
+        generated.target.part === (partChoice || undefined)
+      section.append(
+        el(
+          'p',
+          reviewed
+            ? '已发布：' +
+                generated!.target.value +
+                ' ' +
+                selected.unit +
+                '；待采纳：' +
+                review!.value +
+                ' ' +
+                selected.unit +
+                '。'
+            : '当前：' + m.values[selected.key] + ' ' + selected.unit + '。计算只读取并修改此参数。',
+        ),
+      )
+    }
+    const start = button('开发并试算', () => {
+      try {
+        developParameter(
+          parameterCreation(session, m.id, partChoice || undefined, parameterChoice),
+          input.value,
+        )
+      } catch (e) {
+        note = errorText(e)
+        draw()
+      }
+    })
+    start.id = 'parameter-create-start'
+    start.disabled = busy() || !selected
+    section.append(start)
+    if (
+      generated &&
+      !busy() &&
+      generated.target.session === session &&
+      generated.target.owner === m.id &&
+      generated.target.part === (partChoice || undefined) &&
+      generated.target.key === parameterChoice &&
+      generated.target.revision === session.revision
+    ) {
+      const again = button(
+        '重新授权并试算',
+        () => void previewGenerated(generated!.package, generated!.target).catch(() => {}),
+      )
+      again.id = 'parameter-create-retry'
+      section.append(again)
+    }
+    if (state.phase === 'parameter') {
+      section.append(el('p', '试算结果：' + state.review.value + ' ' + (selected?.unit ?? '')))
+      const revoke = button('撤销授权并取消预览', () => {
+        discard()
+        note = '授权已撤销。'
+        draw()
+      })
+      revoke.id = 'parameter-create-revoke'
+      section.append(revoke)
+    }
+    result.append(section)
+  }
+  async function previewGenerated(source: CapabilityPackage, target: ParameterCreation) {
+    if (!owner || busy()) throw Error('stale_preview')
+    const session = owner
+    checkParameterCreation(target, session)
+    generated = { package: source, target }
+    if (model()?.id !== target.owner) throw Error('stale_target')
+    const controller = new AbortController()
+    state = { phase: 'planning', controller }
+    note = ''
+    draw()
+    let grant: Awaited<ReturnType<typeof authorizeParameter>> | undefined
+    try {
+      grant = await authorizeParameter(
+        session,
+        source,
+        target.owner,
+        target.part,
+        target.key,
+        target.scale,
+        ['value'],
+        controller.signal,
+      )
+      const review = await grant.preview()
+      if (controller.signal.aborted || session !== owner) {
+        review.cancel()
+        throw Error('stale_preview')
+      }
+      partChoice = target.part ?? ''
+      parameterChoice = target.key
+      state = { phase: 'parameter', review, grant, source, target }
+      note = '试算完成，请核对预览后手动采纳。'
+      ctx.refresh()
+    } catch (e) {
+      grant?.revoke()
+      if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+      state = { phase: 'idle' }
+      note = errorText(e)
+      draw()
+      throw e
+    }
+  }
   function renderParameterTools(m: AssemblyTarget) {
     if (!owner) return
     const saved = (readArchive(readHabitat(owner.current).spec)?.items ?? [])
@@ -302,8 +501,8 @@ export function componentIntent(ctx: IntentContext) {
     )
     const area = el('details')
     area.id = 'parameter-binding'
-    area.open = true
-    area.append(el('summary', '将已验证能力用于参数'))
+    area.open = false
+    area.append(el('summary', '手动使用已验证能力'))
     const file = el('input')
     file.type = 'file'
     file.accept = '.json,application/json'
@@ -484,7 +683,7 @@ export function componentIntent(ctx: IntentContext) {
         review.cancel()
         return
       }
-      state = { phase: 'parameter', review, grant }
+      state = { phase: 'parameter', review, grant, source }
       note = '试算完成，请核对预览后手动采纳。'
       ctx.refresh()
     } catch (e) {
@@ -634,5 +833,18 @@ export function componentIntent(ctx: IntentContext) {
     }
   }
   const authorized = (id: string) => !!events?.authorized(id)
-  return { sync, enabled, busy, open, submit, adopt, discard, draw, changed, authorized, model }
+  return {
+    sync,
+    enabled,
+    busy,
+    open,
+    submit,
+    adopt,
+    discard,
+    draw,
+    changed,
+    authorized,
+    model,
+    previewGenerated,
+  }
 }

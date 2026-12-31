@@ -250,3 +250,19 @@ test('a delayed load cannot resurrect a switched actor or request another frame'
   assert.deepEqual(requests, [])
   assert.deepEqual(errors, [])
 })
+
+test('host locomotion drives real leg animation and returns to the declared rest pose', async (t) => {
+  const { actor, root, mesh, pose, dispose } = await mountedPilot()
+  t.after(dispose)
+  const thigh = mesh.skeleton.getBoneByName('thigh_l')!
+  actor.locomote!({ position: [1, 0, 2], yaw: 0.4, walking: true })
+  pose(1)
+  const first = thigh.quaternion.clone()
+  actor.locomote!({ position: [1.15, 0, 2.2], yaw: 0.4, walking: true })
+  pose(1.25)
+  assert.ok(first.angleTo(thigh.quaternion) > 0.01, 'walk animates the leg bones')
+  assert.deepEqual(root.position.toArray(), [1.15, 0, 2.2])
+  actor.locomote!({ position: [1.15, 0, 2.2], yaw: 0.4, walking: false })
+  actor.locomote!(undefined)
+  assert.deepEqual(root.position.toArray(), [0, 0, 0])
+})

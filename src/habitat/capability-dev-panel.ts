@@ -4,6 +4,11 @@ import { Check, Sparkles } from 'lucide'
 import { readHabitat } from '../composer/habitat'
 import type { StudioSession } from '../composer/studio'
 import { button, el, message } from '../studio/controls'
+import {
+  checkParameterCreation,
+  type ParameterCreation,
+} from '../world-capabilities/parameter-creation'
+import type { CapabilityPackage } from '../world-capabilities/package-schema'
 import { buildWorldProjection } from '../world-capabilities/package-contract'
 import { installCapabilityPackage, verifyCapabilityPackage } from '../world-capabilities/runtime'
 import {
@@ -152,6 +157,7 @@ export function capabilityDevPanel(
   },
   onChanged: () => void,
   onBadge: (text: string | undefined) => void,
+  onParameterReady?: (pkg: CapabilityPackage, target: ParameterCreation) => Promise<void>,
 ) {
   const client = createCapabilityDevClient()
   const root = el('section', undefined, 'cap-dev-panel')
@@ -177,6 +183,7 @@ export function capabilityDevPanel(
   let activeJobId: string | undefined
   let badgeLabel: string | undefined
   let formOpen = false
+  let parameterTarget: ParameterCreation | undefined
 
   function setBadge(text: string | undefined) {
     badgeLabel = text
@@ -216,6 +223,7 @@ export function capabilityDevPanel(
       serverStatus = await client.status()
       statusError = undefined
       if (
+        !parameterTarget &&
         serverStatus.providers.length &&
         !serverStatus.providers.some((p) => p.id === selectedProvider)
       ) {
@@ -252,8 +260,11 @@ export function capabilityDevPanel(
     )
   }
 
-  function open(promptText = '', targetId?: string, fresh = false) {
+  function open(promptText = '', targetId?: string, fresh = false, target?: ParameterCreation) {
+    if (target && !['idle', 'installed', 'cancelled', 'failed', 'stale'].includes(state.phase))
+      throw Error('请先完成或取消当前开发任务。')
     owner = ctx.current()
+    if (target) checkParameterCreation(target, owner)
     formOpen = true
     root.hidden = false
     if (
@@ -262,6 +273,7 @@ export function capabilityDevPanel(
       state.phase === 'cancelled' ||
       (fresh && (state.phase === 'failed' || state.phase === 'stale'))
     ) {
+      parameterTarget = target
       const world = devSnapshot(owner)
       const chosen =
         targetId && world.entities.some((e) => e.id === targetId)
@@ -271,6 +283,13 @@ export function capabilityDevPanel(
             : (world.entities[0]?.id ?? 'desk_book')
       const kind = world.entities.find((e) => e.id === chosen)?.kind ?? 'book'
       form = defaultForm(chosen, promptText.trim(), kind === 'book')
+      if (target) {
+        selectedProvider = 'apple'
+        form.fixedInputCount = 1
+        form.trigger = 'manual'
+        form.metricZh = target.label
+        form.inputFormat = `一个整数，输入和输出均以 ${1 / target.scale} ${target.unit || '单位'} 为一个刻度；程序无需转换单位`
+      }
       draftNotice = ''
       preDraftForm = undefined
       draftAccounting = defaultDraftAccounting()
@@ -352,7 +371,7 @@ export function capabilityDevPanel(
         verbs: b.verbs.join('、'),
         metricZh: b.metricZh,
         metricEn: b.metricEn,
-        inputFormat: b.inputFormat,
+        inputFormat: parameterTarget ? form.inputFormat : b.inputFormat,
         cases: [
           {
             name: b.okName,
@@ -380,6 +399,11 @@ export function capabilityDevPanel(
   }
 
   function buildTask(): DevelopmentTask {
+    if (parameterTarget) {
+      checkParameterCreation(parameterTarget, ctx.current())
+      if (form.targetId !== parameterTarget.owner || form.fixedInputCount !== 1)
+        throw Error('授权目标或输入约定已改变。')
+    }
     const titleZh = form.titleZh.trim()
     if (!titleZh) throw Error('请填写能力名称（例如：训练排程）。')
     const verbs = form.verbs
@@ -520,6 +544,8 @@ export function capabilityDevPanel(
     const hiddenSnapshot = task.hiddenCases ? structuredClone(task.hiddenCases) : []
     try {
       const isReal = serverStatus?.mode === 'real_model'
+      if (parameterTarget && isReal && selectedProvider !== 'apple')
+        throw Error('此参数流程仅支持本机 Apple 模型。')
       const job = await client.submitTask({
         projection,
         task,
@@ -618,6 +644,10 @@ export function capabilityDevPanel(
         return notify()
       }
       state = { phase: 'preview', candidate: finalCandidate, adoption: latestAdoption }
+      if (parameterTarget && formOpen && onParameterReady) {
+        await handoffParameter()
+        return
+      }
       const entity = devSnapshot(session).entities.find((e) => e.id === finalCandidate.target.id)
       const stage = ctx.stage()
       if (stage && entity) frameEntity(stage, entity)
@@ -647,6 +677,41 @@ export function capabilityDevPanel(
       } catch {
         // Local cancellation already blocks late adoption.
       }
+    }
+  }
+
+  async function handoffParameter() {
+    if (state.phase !== 'preview' || !owner || !parameterTarget || !onParameterReady) return
+    const candidate = state.candidate
+    try {
+      checkParameterCreation(parameterTarget, ctx.current())
+      if (
+        candidate.target.id !== parameterTarget.owner ||
+        client.evaluate(candidate, latestProjection(owner, candidate.target.id, form.prompt)) !==
+          'eligible'
+      )
+        throw Error('stale_preview')
+      await onParameterReady(candidate.package, parameterTarget)
+      activeJobId = undefined
+      activeHiddenCases = []
+      parameterTarget = undefined
+      state = { phase: 'idle' }
+      formOpen = false
+      root.hidden = true
+      notify()
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        activeJobId = undefined
+        activeHiddenCases = []
+        parameterTarget = undefined
+        state = { phase: 'cancelled', titleZh: candidate.package.definition.title.zh }
+        notify()
+        return
+      }
+      formOpen = true
+      root.hidden = false
+      state = { phase: 'stale', reason: '试算前复核未通过：' + message(e), candidate }
+      notify()
     }
   }
 
@@ -775,7 +840,7 @@ export function capabilityDevPanel(
       targetSel.id = 'cap-dev-target'
       for (const e of world.entities) targetSel.add(new Option(`${e.labels.zh} (${e.id})`, e.id))
       targetSel.value = form.targetId
-      targetSel.disabled = busy
+      targetSel.disabled = busy || !!parameterTarget
       targetSel.onchange = () => {
         form.targetId = targetSel.value
         const kind = world.entities.find((e) => e.id === form.targetId)?.kind
@@ -813,7 +878,8 @@ export function capabilityDevPanel(
       } else {
         providerSel.add(new Option('Apple 本机模型 (FoundationModels)', 'apple'))
       }
-      providerSel.disabled = busy || ctx.portable || serverStatus?.mode !== 'real_model'
+      providerSel.disabled =
+        busy || !!parameterTarget || ctx.portable || serverStatus?.mode !== 'real_model'
       providerSel.onchange = () => {
         selectedProvider = providerSel.value
         if (selectedProvider !== 'apple') form.fixedInputCount = undefined
@@ -864,7 +930,7 @@ export function capabilityDevPanel(
         Sparkles,
       )
       draftBtn.id = 'cap-dev-draft'
-      draftBtn.disabled = busy || ctx.portable || !appleProvider?.available
+      draftBtn.disabled = busy || !!parameterTarget || ctx.portable || !appleProvider?.available
       const draftRow = el('div', undefined, 'intent-actions')
       draftRow.append(draftBtn)
       if (preDraftForm) {
@@ -894,7 +960,7 @@ export function capabilityDevPanel(
         input.id = id
         input.value = value
         input.placeholder = placeholder
-        input.disabled = busy
+        input.disabled = busy || (!!parameterTarget && id === 'cap-dev-input-format')
         input.oninput = () => onChange(input.value)
         wrap.append(input)
         return wrap
@@ -906,7 +972,8 @@ export function capabilityDevPanel(
       countSel.add(new Option('自动判断（默认）', ''))
       for (let count = 1; count <= 6; count++) countSel.add(new Option(String(count), String(count)))
       countSel.value = form.fixedInputCount === undefined ? '' : String(form.fixedInputCount)
-      countSel.disabled = busy || selectedProvider !== 'apple' || serverStatus?.mode !== 'real_model'
+      countSel.disabled =
+        busy || !!parameterTarget || selectedProvider !== 'apple' || serverStatus?.mode !== 'real_model'
       countSel.onchange = () => {
         form.fixedInputCount = countSel.value ? Number(countSel.value) : undefined
       }
@@ -1117,6 +1184,14 @@ export function capabilityDevPanel(
       )
       advanced.append(advSummary, advBody)
 
+      if (parameterTarget)
+        root.append(
+          el(
+            'p',
+            `授权范围：${parameterTarget.title} / ${parameterTarget.partTitle} / ${parameterTarget.label}，当前 ${parameterTarget.value} ${parameterTarget.unit}。仅在本机读取该参数；每个输入和输出整数对应 ${1 / parameterTarget.scale} ${parameterTarget.unit}。请用公开合成样例验证计算。`,
+            'cap-dev-note',
+          ),
+        )
       root.append(
         targetWrap,
         providerWrap,
@@ -1189,7 +1264,11 @@ export function capabilityDevPanel(
         setTimeout(() => URL.revokeObjectURL(url), 0)
       })
       exportPackage.id = 'cap-dev-export'
-      btns.append(discard, exportPackage, adopt)
+      if (parameterTarget && onParameterReady) {
+        const trial = button('授权并试算所选参数', () => void handoffParameter(), Check, 'primary')
+        trial.id = 'cap-dev-parameter-preview'
+        btns.append(discard, trial)
+      } else btns.append(discard, exportPackage, adopt)
       root.append(btns)
     } else if (state.phase === 'stale') {
       root.append(
@@ -1235,6 +1314,7 @@ export function capabilityDevPanel(
       activeJobId = undefined
       activeHiddenCases = []
       owner = undefined
+      parameterTarget = undefined
       formOpen = false
       root.hidden = true
       state = { phase: 'idle' }

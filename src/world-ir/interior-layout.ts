@@ -37,6 +37,7 @@ export function generateInterior({
   const dd = '(depth*0.6/(1+depth*0.65))'
   const dx = '-width*0.32'
   const dz = '-depth*0.34'
+  const ceiling = storeys > 1 ? `height/${storeys}-0.04` : 'height-0.10'
   const chairZ = `${dz}+${dd}*0.5+0.27`
   const pieces: Record<string, unknown>[] = [
     // Thin floor stays distinctly above the host slab to avoid z-fighting.
@@ -49,10 +50,55 @@ export function generateInterior({
     },
     {
       component: 'interior_floor',
-      size: ['width*0.66', 0.008, 'depth*0.32'],
-      at: [0, 0.028, 'depth*0.06'],
+      size: ['width*0.28', 0.008, 'depth*0.20'],
+      at: ['width*0.30', 0.028, 'depth*0.10'],
       finish: 'matte',
       tint: '#c5b5a0',
+    },
+    // Neutral inner linings are independent of the inferred exterior colour.
+    // The facade is intentionally left open around its real windows and door.
+    {
+      component: 'interior_walls',
+      size: ['width-0.20', `height/${storeys}-(${floorY})`, 0.02],
+      at: [0, `(height/${storeys}-(${floorY}))/2`, '-depth/2+0.105'],
+      finish: 'matte',
+      tint: '#e0dcd2',
+    },
+    {
+      component: 'interior_walls',
+      size: [0.02, `height/${storeys}-(${floorY})`, 'depth-0.20'],
+      at: ['-width/2+0.105', `(height/${storeys}-(${floorY}))/2`, 0],
+      finish: 'matte',
+      tint: '#e0dcd2',
+    },
+    {
+      component: 'interior_walls',
+      size: [0.02, `height/${storeys}-(${floorY})`, 'depth-0.20'],
+      at: ['width/2-0.105', `(height/${storeys}-(${floorY}))/2`, 0],
+      finish: 'matte',
+      tint: '#e0dcd2',
+    },
+    // Skirting follows the actual wall extents; the entry wall stays open.
+    {
+      component: 'interior_trim',
+      size: ['width-0.22', 0.11, 0.035],
+      at: [0, 0.055, '-depth/2+0.115'],
+      finish: 'oak',
+      tint: '#a38b72',
+    },
+    {
+      component: 'interior_trim',
+      size: [0.035, 0.11, 'depth-0.24'],
+      at: ['-width/2+0.115', 0.055, 0],
+      finish: 'oak',
+      tint: '#a38b72',
+    },
+    {
+      component: 'interior_trim',
+      size: [0.035, 0.11, 'depth-0.24'],
+      at: ['width/2-0.115', 0.055, 0],
+      finish: 'oak',
+      tint: '#a38b72',
     },
     // Desk along the back left leaves an open central approach from the door.
     {
@@ -62,6 +108,14 @@ export function generateInterior({
       ...oak,
     },
   ]
+  if (storeys > 1)
+    pieces.push({
+      component: 'interior_ceiling',
+      size: ['width-0.2', 0.08, 'depth-0.2'],
+      at: [0, `height/${storeys}-(${floorY})`, 0],
+      finish: 'matte',
+      tint: '#eeeae2',
+    })
   for (const x of [`${dx}-${dw}*0.43`, `${dx}+${dw}*0.43`])
     for (const z of [`${dz}-${dd}*0.40`, `${dz}+${dd}*0.40`])
       pieces.push({
@@ -217,6 +271,47 @@ export function generateInterior({
       at: ['width*0.02', 1.5, '-depth/2+0.145'],
       ...white,
     },
+    // A low cabinet sits against the back wall, clear of the entrance path.
+    {
+      component: 'interior_cabinet',
+      size: ['width*0.22', 0.66, 0.38],
+      at: [0, 0.33, '-depth/2+0.31'],
+      ...oak,
+    },
+    {
+      component: 'interior_cabinet',
+      size: ['width*0.21', 0.025, 0.4],
+      at: [0, 0.68, '-depth/2+0.31'],
+      finish: 'stone',
+      tint: '#ddd4c6',
+    },
+    {
+      component: 'interior_cabinet',
+      size: [0.24, 0.018, 0.018],
+      at: ['-width*0.055', 0.49, '-depth/2+0.51'],
+      ...dark,
+    },
+    {
+      component: 'interior_cabinet',
+      size: [0.24, 0.018, 0.018],
+      at: ['width*0.055', 0.49, '-depth/2+0.51'],
+      ...dark,
+    },
+    // Framed, restrained graphic remains editable assembly geometry.
+    {
+      component: 'interior_board',
+      size: ['width*0.17', 0.026, 0.008],
+      at: ['width*0.02', 1.52, '-depth/2+0.155'],
+      finish: 'matte',
+      tint: '#a4a99c',
+    },
+    {
+      component: 'interior_board',
+      size: ['width*0.10', 0.026, 0.008],
+      at: ['width*0.005', 1.39, '-depth/2+0.155'],
+      finish: 'matte',
+      tint: '#b9a18e',
+    },
     // Compact warm practical lamp; the light follows the editable assembly.
     {
       component: 'interior_furniture',
@@ -240,14 +335,22 @@ export function generateInterior({
       tint: '#ffe0ad',
       light: { intensity: 4, range: 3 },
     },
+    // Linear fixture is attached to the actual top slab, even in a
+    // multi-storey shell without intermediate floors.
     {
       component: 'interior_lighting',
-      shape: 'cylinder',
-      size: [0.34, 0.045, 0.34],
-      at: [0, `height/${storeys}-0.10`, 0],
+      size: [1.2, 0.05, 0.2],
+      at: [0, `(${ceiling})-0.025-(${floorY})`, 0],
+      finish: 'metal',
+      tint: '#dbd3c5',
+    },
+    {
+      component: 'interior_lighting',
+      size: [1.08, 0.012, 0.12],
+      at: [0, `(${ceiling})-0.056-(${floorY})`, 0],
       finish: 'glow',
-      tint: '#ffe2b8',
-      light: { intensity: 18, range: 12 },
+      tint: '#ffe8c9',
+      light: { intensity: 8, range: 12 },
     },
   )
   // Shift furniture relative to the host floor top; retain editable expressions.
@@ -269,10 +372,14 @@ export function generateInterior({
     ],
     components: [
       { id: 'interior_floor', title: '木地板', parameters: [] },
+      { id: 'interior_trim', title: '踢脚线', parameters: [] },
+      { id: 'interior_walls', title: '室内墙面', parameters: [] },
+      ...(storeys > 1 ? [{ id: 'interior_ceiling', title: '楼板与天花', parameters: [] }] : []),
       { id: 'interior_furniture', title: '设计工作桌', parameters: ['interior_desk_h'] },
       { id: 'interior_shelf', title: '书架与书册', parameters: [] },
       { id: 'interior_seating', title: '阅读座椅', parameters: [] },
       { id: 'interior_board', title: '设计展示板', parameters: [] },
+      { id: 'interior_cabinet', title: '低柜', parameters: [] },
       { id: 'interior_lighting', title: '室内暖灯', parameters: [] },
     ],
     steps: [{ id: 'interior_fitout', title: '推测的设计工作室陈设', after: ['shell'], pieces }],

@@ -10,6 +10,16 @@ const axes = [
   ['height', '总高'],
 ] as const
 const roofNames = { flat: '平顶', gable: '双坡顶', hip: '四坡顶', shed: '单坡顶', unknown: '未确认' }
+const massingNames = {
+  single: '平整立面',
+  left: '左侧前伸',
+  right: '右侧前伸',
+  center: '靠中部前伸',
+  unknown: '待确认',
+}
+const featureNames = { present: '可见', absent: '未见', unknown: '待确认' }
+const materialNames = { brick: '砖', plaster: '灰泥', stone: '石材', timber: '木材', unknown: '待确认' }
+const roofToneNames = { red: '暖红', dark: '深色', light: '浅色', unknown: '待确认' }
 const tones = {
   white: '白',
   beige: '米白',
@@ -75,6 +85,15 @@ export function reviewStudy(
     el('strong', 'AI 对正面的判断'),
     el('p', original.storeys + ' 层，' + original.windows + ' 扇窗，' + original.doors + ' 个门'),
     el('p', tones[original.wallColour] + '墙面，' + roofNames[original.roof]),
+    el(
+      'p',
+      '体量：' +
+        massingNames[original.massing ?? 'unknown'] +
+        '；门廊：' +
+        featureNames[original.porch ?? 'unknown'] +
+        '；露台：' +
+        featureNames[original.terrace ?? 'unknown'],
+    ),
   )
   modelInfo.append(photo, credit)
   const notes = el('details')
@@ -111,6 +130,19 @@ export function reviewStudy(
     wall = select('wall', tones, original.wallColour)
   const finishes = el('div', undefined, 'design-pair')
   finishes.append(row('屋顶', roof), row('外墙', wall))
+  const massing = select('massing', massingNames, original.massing ?? 'unknown')
+  const porch = select('porch', featureNames, original.porch ?? 'unknown')
+  const terrace = select('terrace', featureNames, original.terrace ?? 'unknown')
+  const wallMaterial = select('wall-material', materialNames, original.wallMaterial ?? 'unknown')
+  const roofTone = select('roof-tone', roofToneNames, original.roofTone ?? 'unknown')
+  const architecture = el('div', undefined, 'study-grid')
+  architecture.append(
+    row('立面体量', massing),
+    row('入口门廊', porch),
+    row('露台', terrace),
+    row('墙面材质', wallMaterial),
+    row('屋顶色调', roofTone),
+  )
   const origin = el('p'),
     pending = el('p', '照片没有比例尺。请向客户确认尺寸、侧背面和室内布局。')
   const state = el('output')
@@ -140,6 +172,11 @@ export function reviewStudy(
           doors: doors.valueAsNumber,
           roof: roof.value,
           wallColour: wall.value,
+          massing: massing.value,
+          porch: porch.value,
+          terrace: terrace.value,
+          wallMaterial: wallMaterial.value,
+          roofTone: roofTone.value,
         },
         scale.read(),
       )
@@ -161,7 +198,7 @@ export function reviewStudy(
     revise.disabled = false
     state.textContent = '修改尚未应用。'
   }
-  adjust.append(shape, finishes, scale.root, origin, revise, state)
+  adjust.append(shape, finishes, architecture, scale.root, origin, revise, state)
   root.append(modelInfo, notes, el('strong', '核对外观和尺寸'), adjust, pending)
   return root
 }

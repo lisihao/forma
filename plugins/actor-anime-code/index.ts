@@ -5,6 +5,7 @@ import type { ActorAppearance } from '../../src/composer/appearance'
 import type {
   ActorContext,
   ActorInstance,
+  ActorLocomotion,
   ActorPerformance,
   FormaPlugin,
 } from '../../src/plugins/types'
@@ -46,18 +47,21 @@ export function mountPilot(
   const base = new THREE.Vector3()
   let yaw = 0
   let sampledAt = 0
+  let locomotion: ActorLocomotion | undefined
   const body = () => (state.phase === 'ready' ? state.body : undefined)
   const fallback = () => (state.phase === 'failed' ? state.fallback : undefined)
   const setBase = () => {
-    ctx.root.position.copy(base)
-    ctx.root.rotation.y = yaw
+    if (locomotion) ctx.root.position.fromArray(locomotion.position)
+    else ctx.root.position.copy(base)
+    ctx.root.rotation.y = locomotion?.yaw ?? yaw
   }
   const frame = (seconds: number) => {
     const actor = body()
     if (!actor) return fallback()?.call('tick', (a) => a.tick?.(seconds))
     sampledAt = seconds
     setBase()
-    if (actor.pose(seconds, cue, ctx) && !cue?.grip) ctx.request({ animate: 0.035 })
+    if (actor.pose(seconds, cue, ctx, !!locomotion?.walking) && !cue?.grip)
+      ctx.request({ animate: 0.035 })
   }
   const dispose = () => {
     const current = body() ?? fallback()
@@ -112,6 +116,14 @@ export function mountPilot(
         actor.paint(appearance)
         ctx.request({ shadow: true })
       }
+    },
+    locomote(pose) {
+      if (state.phase === 'disposed') return
+      locomotion = pose
+      setBase()
+      // A settled task does not schedule another frame. Apply the rest pose
+      // synchronously so the last step is not frozen mid-stride.
+      if (!pose?.walking) frame(sampledAt)
     },
     capabilities: () =>
       state.phase === 'failed' || state.phase === 'disposed' ? unavailable : customize.capabilities,

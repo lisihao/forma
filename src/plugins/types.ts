@@ -312,7 +312,11 @@ export type ActorCustomizationDescriptor = Readonly<{
   /** Resolve effective defaults including implicit versus explicit presets. */
   resolve?(look: ActorLook): ActorLook
 }>
+/** Host-driven locomotion in the actor root's world frame. Undefined returns
+ * the actor to its declared pose; it does not mutate the saved appearance. */
+export type ActorLocomotion = { position: [number, number, number]; yaw: number; walking: boolean }
 export type ActorInstance = Instance<HabitatView> & {
+  locomote?(pose: ActorLocomotion | undefined): void
   /** Ephemeral, including while loading. Undefined returns to the last update. */
   previewAppearance?(draft: ActorAppearance | undefined): void
   capabilities?(): ActorCustomizationCapabilities

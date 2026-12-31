@@ -35,9 +35,15 @@ test('interior generates bounded, editable 3D pieces for small and large rooms',
     [30, 30, 18, 4],
   ]) {
     const { interior, pieces } = build(w, d, h, s)
-    assert.equal(pieces.length, 43)
+    assert.equal(pieces.length, s > 1 ? 57 : 56)
     assert.equal(pieces.filter((p) => p.light).length, 2)
-    assert.equal(interior.components.length, 6)
+    assert.equal(interior.components.length, s > 1 ? 10 : 9)
+    const fixture = pieces.find((p) => p.component === 'interior_lighting' && p.finish === 'metal')!
+    assert.ok(
+      Math.abs(fixture.at[1] + fixture.size[1] / 2 - (s > 1 ? h / s - 0.04 : h - 0.1)) < 1e-8,
+      'light is mounted to ceiling slab',
+    )
+    assert.equal(pieces.filter((p) => p.component === 'interior_trim').length, 3)
     const floor = pieces.find((p) => p.component === 'interior_floor')!
     assert.ok(Math.abs(floor.at[1] - floor.size[1] / 2 - 0.101) < 1e-9)
     const floorFurniture = pieces.filter((p) => p.component === 'interior_furniture' && p.at[1] < 1.25)
@@ -57,4 +63,28 @@ test('desk-height edit changes furniture and attached lamp without changing unre
     before.filter((p) => p.component === 'interior_board'),
     after.filter((p) => p.component === 'interior_board'),
   )
+})
+
+test('the furnished two-storey layout keeps an actual entrance walkable for two building sizes', async () => {
+  const { facadeBlueprint } = await import('../src/world-ir/design-inference')
+  const { interiorVisit } = await import('../src/habitat/interior-visit')
+  for (const width of [8, 16]) {
+    const world = facadeBlueprint(
+      {
+        description: 'House',
+        roof: 'gable',
+        storeys: 2,
+        windows: 4,
+        doors: 1,
+        widthRatio: 1.5,
+        wallColour: 'white',
+        uncertainty: 'Unknown interior',
+      },
+      { width },
+    )
+    const model = world.objects.find((o) => o.kind === 'widget' && o.type === 'assembly')
+    assert.ok(model && model.kind === 'widget')
+    const config = assemblySchema.parse(model.config)
+    assert.ok(interiorVisit(config), 'the furnished room has a clear path through the open door')
+  }
 })
