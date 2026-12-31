@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { MountContext } from '../../src/plugins/types'
 import { bindFinish } from './finish'
+import { surfaceDetail } from './surface-detail'
 import { slatePattern } from './slate-pattern'
 import { brickPattern, previewBrick } from './brick-pattern'
 import type { Matter } from './kernel'
@@ -15,6 +16,7 @@ export const architecturalKeys = [
   'water',
   'brick',
   'slate',
+  'concrete',
 ] as const
 export type ArchitecturalKey = (typeof architecturalKeys)[number]
 
@@ -23,6 +25,8 @@ export type ArchitecturalOptions = {
   tint?: number
   /** False skips Matsynth binding and all texture generation. */
   detail?: boolean
+  /** Authored albedo, surface relief and optical coatings for editable models. */
+  studio?: boolean
   /** Rotate the texture coordinates, including tangent-space normals, by 90 degrees. */
   vertical?: boolean
 }
@@ -58,6 +62,15 @@ const solids: Record<Exclude<ArchitecturalKey, 'glass' | 'water'>, SolidProfile>
     metalness: 0,
     repeatPerMetre: 2,
     relief: 0.13,
+  },
+  concrete: {
+    matter: 'concrete',
+    fallback: 0xaba99f,
+    tint: 0xc6c2b7,
+    roughness: 0.84,
+    metalness: 0,
+    repeatPerMetre: 0.85,
+    relief: 0.55,
   },
   brick: {
     matter: 'brick',
@@ -275,8 +288,11 @@ export function architecturalFinish(
     throw new Error('Cannot create an architectural material for an aborted mount')
   checkTint(options.tint)
   const profile = key !== 'glass' && key !== 'water' ? solids[key] : undefined
+  const studio = options.studio === true
+  const coated = studio && (key === 'oak' || key === 'metal')
+  const Solid = coated ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial
   const material = profile
-    ? new THREE.MeshStandardMaterial({
+    ? new Solid({
         color: options.tint ?? profile.fallback,
         roughness: profile.roughness,
         metalness: profile.metalness,
@@ -306,6 +322,36 @@ export function architecturalFinish(
           clearcoat: 0,
           envMapIntensity: 1.05,
         })
+  if (studio && material instanceof THREE.MeshPhysicalMaterial) {
+    if (key === 'glass') {
+      material.opacity = 1
+      material.transmission = 0.91
+      material.thickness = 0.006
+      material.roughness = 0.048
+      material.color.lerp(new THREE.Color(0xffffff), 0.61)
+      material.clearcoat = 0.28
+      material.specularIntensity = 1
+    } else if (key === 'water') {
+      material.roughness = 0.085
+      material.clearcoat = 0.36
+      material.clearcoatRoughness = 0.09
+    } else {
+      material.clearcoat = key === 'oak' ? 0.25 : 0.085
+      material.clearcoatRoughness = key === 'oak' ? 0.35 : 0.28
+    }
+  }
+  if (studio) {
+    // An overhead diffuser contributes less diffuse energy than the specular
+    // strip lights reflected at eye level. Preserve the latter on conductors.
+    const reflect = key === 'metal' ? 1.36 : key === 'glass' || key === 'water' ? 1.62 : 1
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <aomap_fragment>',
+        '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= ' + reflect.toFixed(3) + ';',
+      )
+    }
+    material.customProgramCacheKey = () => 'forma-finish-' + reflect
+  }
   material.name = 'Forma architecture/' + key
   if (profile && options.vertical) rotateTextureCoordinates(material)
   let release = () => {}
@@ -343,9 +389,10 @@ export function architecturalFinish(
                 },
               }
             : {}),
-          metalness: profile.metalness,
-          roughness: profile.roughness,
-          relief: profile.relief,
+          ...(studio && !patternFor ? { prepare: surfaceDetail } : {}),
+          metalness: studio && key === 'metal' ? 0.86 : profile.metalness,
+          roughness: studio && !patternFor ? 1 : profile.roughness,
+          relief: studio && !patternFor ? (key === 'stone' ? 0.49 : 0.84) : profile.relief,
           repeat: [profile.repeatPerMetre, profile.repeatPerMetre],
         },
         library,

@@ -41,6 +41,7 @@ const materials: Record<string, string> = {
   metal: '金属',
   glass: '玻璃',
   plaster: '灰泥',
+  concrete: '清水混凝土',
   water: '水面',
   stone: '石材',
 }

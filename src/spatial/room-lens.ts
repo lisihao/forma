@@ -51,6 +51,7 @@ export function createRoomLens(
     uniforms: {
       cameraMode: mode,
       deepFocus: { value: false },
+      modelLight: { value: false },
       gain,
       distortion,
       finish,
@@ -77,7 +78,7 @@ export function createRoomLens(
       uniform vec2 size;
       uniform float distortion;
       uniform float finish, exposureFactor;
-      uniform bool deepFocus;
+      uniform bool deepFocus, modelLight;
       uniform vec2 clip,frustum,air;
       ${realCameraShader}
       float depthAt(vec2 p) {
@@ -104,6 +105,26 @@ export function createRoomLens(
         }
         return 1.-min(.45,.202*sum);
       }
+      // Integrate two concentric ranges against the depth already available
+      // to the lens. The shortest tangent rejects depth jumps at silhouettes.
+      float studioContact(vec2 uv, vec3 p) {
+        vec2 dx=vec2(1./size.x,0.),dy=vec2(0.,1./size.y);
+        vec3 l=p-atEye(uv-dx,depthAt(uv-dx)),r=atEye(uv+dx,depthAt(uv+dx))-p;
+        vec3 b=p-atEye(uv-dy,depthAt(uv-dy)),t=atEye(uv+dy,depthAt(uv+dy))-p;
+        vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
+        float reach=clamp(-p.z*.05,.006,.14);
+        float sum=0.;
+        vec2 axis=vec2(.925,.38);
+        for(int i=0;i<12;i++){
+          float scale=(float(i)+1.)/12.;
+          vec2 s=uv+axis*reach*(.05+.95*scale*scale)/(-2.*frustum*p.z);
+          vec3 other=atEye(s,depthAt(s))-p;
+          float d=length(other);
+          sum+=max(0.,dot(n,other)/max(.00005,d)-.105)*(1.-smoothstep(reach*.42,reach*1.45,d));
+          axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
+        }
+        return 1.-min(.59,sum*.18);
+      }
       void main(){
         vec2 q=vUv*2.-1.;
         float r2=dot(q,q)*.5;
@@ -119,7 +140,9 @@ export function createRoomLens(
         vec3 light=sampleColor.rgb;
         float depth=depthAt(uv);
         vec3 p=atEye(uv,depth);
-        if(depth<5.5 && (!deepFocus || cameraMode>0.)){
+        if(modelLight && depth<min(6.,clip.y*.995)){
+          light*=studioContact(uv,p);
+        } else if(depth<5.5 && (!deepFocus || cameraMode>0.)){
           // A warped pair of adjacent fragments can straddle the same
           // depth texel. Differentiate in source pixels, not in screen quads.
           vec2 ux=uv+vec2(1./size.x,0.);
@@ -216,6 +239,10 @@ export function createRoomLens(
         gl_FragColor=vec4(light,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        if(modelLight){
+          vec3 code=gl_FragColor.rgb;
+          gl_FragColor.rgb=clamp((code+(code-.44)*.115)*(1.-.19*smoothstep(.12,1.,r2)),0.,1.);
+        }
       }
     `,
   })
@@ -234,6 +261,7 @@ export function createRoomLens(
     },
     render(scene: THREE.Scene, now: number, full: boolean, pane?: Viewport, submit?: () => void) {
       if (full) {
+        material.uniforms.modelLight.value = !!scene.environment?.userData.studioLight
         material.uniforms.clip.value.set(camera.near, camera.far)
         frustum.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5])
         if (pane) {

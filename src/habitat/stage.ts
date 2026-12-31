@@ -1103,12 +1103,15 @@ export async function mountHabitat(
         },
       )
       stage.setWorld(world, style.scale === 'world')
-      scene.environmentIntensity = style.reflection ?? 0.5
       renderer.toneMappingExposure = style.exposure ?? 1
       stage.watchCasters(root)
       single = new RoomState(next)
       pose()
     }
+    const designLight = stage.studioLighting(
+      !!next.spec.widgets?.some((w) => plugins.widgets.get(w.type)?.assembly),
+    )
+    scene.environmentIntensity = designLight ? 0.56 : (style.reflection ?? 0.5)
     world?.call('sync', (w) => w.sync?.(structuredClone(next)))
     const nextActor = next.spec.character.actor ?? 'lin'
     const awaiting = !!local?.remote && !file

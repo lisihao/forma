@@ -34,6 +34,7 @@ const finish = z.enum([
   'metal',
   'stone',
   'plaster',
+  'concrete',
   'brick',
   'slate',
   'water',
@@ -69,6 +70,8 @@ const piece = z.strictObject({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
   radius: expression.optional(),
+  /** Optional edge break in model metres. Zero keeps a precisely sharp edge. */
+  bevel: z.number().finite().min(0).max(0.03).optional(),
   /** Optional upper edge of a four-sided pyramid, along its local X axis. */
   ridge: expression.optional(),
   light: z
@@ -129,6 +132,7 @@ export type AssemblyPiece = {
   tint?: string
   light?: { intensity: number; range: number }
   radius: number
+  bevel?: number
   ridge?: number
 }
 type Compilation = {
@@ -295,6 +299,7 @@ function makeCompilation(c: Parsed): Compilation {
           ...(p.tint === undefined ? {} : { tint: p.tint }),
           ...(p.light ? { light: { ...p.light } } : {}),
           radius,
+          ...(p.bevel === undefined ? {} : { bevel: p.bevel }),
           ...(ridge === undefined ? {} : { ridge }),
         })
       }

@@ -212,7 +212,11 @@ test('thin transparent panels render once per side and are selectable from both 
   const mesh = root.getObjectByName('base')!.children[0] as THREE.Mesh
   const material = mesh.material as THREE.MeshStandardMaterial
   assert.equal(mesh.geometry.getAttribute('position').count, 12)
-  assert.equal(material.opacity, 0.09)
+  // The former flat 9% overlay is now a refracting 91% transmission layer.
+  assert.ok(material instanceof THREE.MeshPhysicalMaterial)
+  assert.equal(material.opacity, 1)
+  assert.equal(material.transmission, 0.91)
+  assert.ok(material.thickness > 0)
   assert.equal(material.transparent, true)
   assert.equal(material.depthWrite, false)
   assert.equal(mesh.castShadow, false)

@@ -7,6 +7,7 @@ import { createRenderInspection, type RenderMode } from './render-inspection'
 import { createRoomLens } from './room-lens'
 import { createAssetRenderer } from './asset-renderer'
 import { daylightProbe } from './daylight'
+import { studioEnvironment } from './studio-environment'
 import { captureRenderer } from './renderer-lifetime'
 import type { Viewport } from './viewports'
 
@@ -128,14 +129,36 @@ export function demandView(
     passShadows = 0,
     passShadowTriangles = 0
   let probe: ReturnType<typeof daylightProbe>
+  // A change of world (or a late arriving panorama) updates the underlying
+  // environment without overwriting the active tabletop lighting.
+  let studio: ReturnType<typeof studioEnvironment>
+  let backdrop: THREE.Texture | null = null
+  function setEnvironment(texture: THREE.Texture) {
+    backdrop = texture
+    if (!studio) scene.environment = texture
+  }
+  function studioLighting(enabled: boolean) {
+    if (enabled && !studio) {
+      studio = studioEnvironment(renderer)
+      if (studio) {
+        scene.environment = studio.texture
+        probes++
+      }
+    } else if (!enabled && studio) {
+      scene.environment = backdrop
+      studio.dispose()
+      studio = undefined
+    }
+    return !!studio
+  }
   function setupEnvironment(group: THREE.Group, w: number, d: number) {
     if (probe) {
-      scene.environment = probe.texture
+      setEnvironment(probe.texture)
       return
     }
     probe = daylightProbe(renderer, group, w, d)
     if (probe) {
-      scene.environment = probe.texture
+      setEnvironment(probe.texture)
       probes++
     }
   }
@@ -273,9 +296,8 @@ export function demandView(
     scene,
     camera,
     setupEnvironment,
-    setEnvironment(texture: THREE.Texture) {
-      scene.environment = texture
-    },
+    setEnvironment,
+    studioLighting,
     setRenderMode,
     renderMode: () => renderMode,
     setWorld(next: Mount<WorldInstance> | undefined, landscape = false) {
@@ -323,6 +345,7 @@ export function demandView(
       disposed = true
       cancelAnimationFrame(raf)
       inspector?.dispose()
+      studio?.dispose()
       probe?.dispose()
       secondary?.dispose()
       lens?.dispose()

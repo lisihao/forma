@@ -5,6 +5,7 @@ import { finishes, type MaterialLibrary } from './library'
 import type { Finish } from './worker'
 
 export type FinishOptions = {
+  prepare?: (tile: Finish) => Finish
   color?: number
   metalness?: number
   roughness?: number
@@ -95,7 +96,7 @@ export function bindFinish(
     }
     const color = target.color.clone()
     const scale = target.normalScale.clone()
-    const { map, normal, surface, free } = acquire(tile, repeat)
+    const { map, normal, surface, free } = acquire(options.prepare?.(tile) ?? tile, repeat)
     let removeOverlay: void | (() => void)
     const restore = () => {
       removeOverlay?.()

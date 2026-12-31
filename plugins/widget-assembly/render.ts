@@ -8,7 +8,7 @@ import {
   architecturalFinish,
   type ArchitecturalKey,
 } from '../material-matsynth/architectural'
-import { addContactAmbient, ambientOccluders } from './contact-ambient'
+import { addContactAmbient, ambientOccluders, overheadSpans, shadeOverhang } from './contact-ambient'
 import { addApertureDaylight, daylightBlockers, daylightReceiver } from './aperture-daylight'
 
 type Batch = { key: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material> }
@@ -34,6 +34,48 @@ function metreUV(geometry: THREE.BufferGeometry) {
   return geometry
 }
 
+// Keep metre-spaced daylight samples on the flat faces. Add just one inset
+// row around each face, project the rim onto a rounded cuboid and share
+// analytic normals across its seams. Unlike a subdivision pass, the cost
+// scales with the edge length and the author still owns the outer envelope.
+export function machinedBox(piece: AssemblyPiece) {
+  const [w, h, d] = piece.size
+  const slab = daylightReceiver(piece)
+  const shortest = Math.min(w, h, d)
+  const edge =
+    piece.finish === 'glass' || piece.finish === 'water' || piece.finish === 'glow'
+      ? 0
+      : Math.min(shortest * 0.18, piece.bevel ?? Math.min(0.014, shortest * 0.073))
+  const cuts = piece.size.map((a, i) => {
+    const sample = slab && i !== 1
+    return (
+      Math.min(sample ? 64 : 12, Math.max(1, Math.ceil(a / (sample ? 0.22 : 0.55)))) + (edge ? 2 : 0)
+    )
+  })
+  const geometry = new THREE.BoxGeometry(w, h, d, cuts[0], cuts[1], cuts[2])
+  if (!edge) return geometry
+  const position = geometry.getAttribute('position'),
+    normal = geometry.getAttribute('normal')
+  const p = new THREE.Vector3(),
+    direction = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    direction.set(0, 0, 0)
+    for (let a = 0; a < 3; a++) {
+      const section = cuts[a],
+        half = piece.size[a] * 0.5
+      const j = Math.round((position.getComponent(i, a) / piece.size[a] + 0.5) * section)
+      if (j === 0 || j === section) direction.setComponent(a, j === 0 ? -1 : 1)
+      const t = Math.max(0, Math.min(1, (j - 1) / (section - 2)))
+      p.setComponent(a, (t * 2 - 1) * (half - edge))
+    }
+    direction.normalize()
+    p.addScaledVector(direction, edge)
+    position.setXYZ(i, p.x, p.y, p.z)
+    normal.setXYZ(i, direction.x, direction.y, direction.z)
+  }
+  return geometry
+}
+
 function shape(piece: AssemblyPiece) {
   const [width, height, depth] = piece.size
   let geometry: THREE.BufferGeometry
@@ -54,23 +96,7 @@ function shape(piece: AssemblyPiece) {
     }
   } else if (piece.shape === 'box') {
     const radius = Math.min(piece.radius, width / 2, height / 2, depth / 2)
-    geometry =
-      radius > 0
-        ? new RoundedBoxGeometry(width, height, depth, 3, radius)
-        : new THREE.BoxGeometry(
-            width,
-            height,
-            depth,
-            Math.min(
-              daylightReceiver(piece) ? 64 : 12,
-              Math.max(1, Math.ceil(width / (daylightReceiver(piece) ? 0.22 : 0.55))),
-            ),
-            Math.min(12, Math.max(1, Math.ceil(height / 0.55))),
-            Math.min(
-              daylightReceiver(piece) ? 64 : 12,
-              Math.max(1, Math.ceil(depth / (daylightReceiver(piece) ? 0.22 : 0.55))),
-            ),
-          )
+    geometry = radius > 0 ? new RoundedBoxGeometry(width, height, depth, 3, radius) : machinedBox(piece)
   } else if (piece.shape === 'prism') {
     const profile = new THREE.Shape()
     profile.moveTo(-width / 2, -height / 2)
@@ -128,7 +154,21 @@ function shape(piece: AssemblyPiece) {
     geometry = new THREE.SphereGeometry(0.5, 32, 20)
     geometry.scale(width, height, depth)
   }
-  if (piece.finish !== 'brick' && !piece.ridge) metreUV(geometry)
+  if (piece.finish !== 'brick' && !piece.ridge) {
+    metreUV(geometry)
+    if (piece.finish === 'oak' || piece.finish === 'metal') {
+      // Carry grain along the member, not across a post. Break repeated
+      // seams between adjacent boards by sampling their real placement.
+      const uv = geometry.getAttribute('uv')
+      const vertical = height > width && height > depth
+      const [x, y, z] = piece.at
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i),
+          v = uv.getY(i)
+        uv.setXY(i, (vertical ? v : u) + x + z * 0.47, (vertical ? -u : v) + y + x * 0.37 + z * 0.83)
+      }
+    }
+  }
   const [rx, ry, rz] = piece.rotate.map(THREE.MathUtils.degToRad)
   const transform = new THREE.Matrix4().compose(
     new THREE.Vector3(...piece.at),
@@ -185,9 +225,9 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
     if (ordinary.has(piece.finish)) {
       const lease = architecturalFinish(ctx, piece.finish as ArchitecturalKey, {
         tint: hex(piece.tint),
+        studio: true,
       })
       material = lease.material
-      if (piece.finish === 'glass') material.opacity = 0.09
       release = lease.dispose
     } else {
       material =
@@ -195,7 +235,7 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
           ? new THREE.MeshStandardMaterial({
               color: hex(piece.tint) ?? 0xffe2b0,
               emissive: hex(piece.tint) ?? 0xffb25c,
-              emissiveIntensity: 1.3,
+              emissiveIntensity: 2.2,
               roughness: 0.58,
             })
           : new THREE.MeshStandardMaterial({ color: hex(piece.tint) ?? 0xd9d2c4, roughness: 0.9 })
@@ -258,6 +298,7 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
     scale: number,
     signature: string,
     blockers: ReturnType<typeof daylightBlockers>,
+    spans: ReturnType<typeof overheadSpans>,
     sun: THREE.Vector3,
   ): Stage {
     const start = performance.now()
@@ -284,6 +325,7 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
         const geometry = shape(piece)
         addContactAmbient(geometry, piece, occluders)
         addApertureDaylight(geometry, piece, blockers, sun)
+        shadeOverhang(geometry, piece, spans)
         entry.geometry.push(geometry)
         bucket.set(key, entry)
       }
@@ -334,6 +376,8 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
     const nextIds = wanted.map((item) => item.id)
     const visiblePieces = wanted.flatMap((item) => item.pieces)
     const blockers = daylightBlockers(visiblePieces)
+    const spans = overheadSpans(visiblePieces)
+    const overhead = JSON.stringify(spans.map(({ p }) => [p.at, p.size, p.rotate]))
     const sun = new THREE.Vector3(0.24, 0.42, 1)
       .normalize()
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(config.angle))
@@ -351,6 +395,7 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
     for (const item of wanted) {
       let old = stages.get(item.id)
       const signature = JSON.stringify([
+        overhead,
         item.pieces.some((p) => p.light) ? config.scale : null,
         item.pieces,
         item.pieces.some(daylightReceiver) ? [lightingSignature, config.angle] : null,
@@ -358,7 +403,7 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
       if (!old || old.signature !== signature) {
         // Allocate the replacement before releasing the old leases. If building
         // fails, an already visible previous revision remains available.
-        const next = makeStage(item.id, item.pieces, config.scale, signature, blockers, sun)
+        const next = makeStage(item.id, item.pieces, config.scale, signature, blockers, spans, sun)
         if (old) {
           removeOutlines()
           destroy(old)
