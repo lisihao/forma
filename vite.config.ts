@@ -78,6 +78,7 @@ export default defineConfig({
         '.yarnrc.yml',
         '**/.git/**',
         '**/test-results/photo-local/**',
+        '**/.local/lumen/**',
         '**/.local/depth-small.onnx',
         '**/.local/simready-cache/**',
       ],

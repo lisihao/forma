@@ -128,6 +128,15 @@ export function openStudio(host: Host, local: boolean, file?: File) {
       buttonWithIcon('glb', '三维模型 GLB', () => dispatch('glb'), Box),
       status,
     )
+    if (import.meta.env?.DEV && allow) {
+      void import('./lumen-delivery')
+        .then(({ attachLumen }) =>
+          attachLumen(status, { id: w.id, title: w.title ?? w.id }, config, controller.signal, live),
+        )
+        .catch(() => {
+          /* An optional native renderer must never block normal delivery. */
+        })
+    }
   }
   function plan() {
     title(w.title ?? '设计工作台')

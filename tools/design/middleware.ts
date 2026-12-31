@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
+import { lumenEndpoint } from '../render/lumen-middleware'
 import { createGmailSource, type GmailRunner } from './gmail'
 import { analyzePhoto, availability } from './inference'
 import { analyzeBrief, reviseBrief } from './brief'
@@ -38,7 +39,7 @@ type Lease = { source: ReturnType<typeof createGmailSource>; expires: number; ab
 type Dependencies = { mail?: GmailRunner; analyze?: typeof analyzePhoto }
 const lifetime = 5 * 60_000
 
-function local(req: IncomingMessage) {
+function local(req: IncomingMessage, binary: boolean) {
   const host = req.headers.host
   return (
     !!host &&
@@ -48,7 +49,9 @@ function local(req: IncomingMessage) {
     req.method === 'POST' &&
     req.headers.origin === 'http://' + host &&
     (!req.headers['sec-fetch-site'] || req.headers['sec-fetch-site'] === 'same-origin') &&
-    /^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '')
+    (binary
+      ? req.headers['content-type'] === 'model/gltf-binary'
+      : /^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? ''))
   )
 }
 async function read(req: IncomingMessage) {
@@ -70,6 +73,7 @@ async function read(req: IncomingMessage) {
 // available to a second tab via a shared "current attachment".
 export function designMiddleware(options: Dependencies = {}) {
   const leases = new Map<string, Lease>()
+  const lumen = lumenEndpoint()
   let active = 0
   function forget(id: string) {
     const lease = leases.get(id)
@@ -77,7 +81,8 @@ export function designMiddleware(options: Dependencies = {}) {
     lease?.abort.abort()
   }
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    if (req.url !== '/api/design') return next()
+    const picture = req.url === '/api/design/lumen'
+    if (!picture && req.url !== '/api/design') return next()
     const reply = (value: unknown, status = 200) => {
       if (res.destroyed || res.writableEnded) return
       res.writeHead(status, {
@@ -89,13 +94,17 @@ export function designMiddleware(options: Dependencies = {}) {
       res.end(JSON.stringify(value))
     }
     const id = req.headers['x-forma-selection']
-    if (!local(req) || typeof id !== 'string' || !z.uuid().safeParse(id).success)
+    if (!local(req, picture) || typeof id !== 'string' || !z.uuid().safeParse(id).success)
       return reply({ error: '仅允许本机工作台发起请求。' }, 403)
     const controller = new AbortController()
     const signal = controller.signal
     res.once('close', () => {
       if (!res.writableEnded) controller.abort()
     })
+    if (picture) {
+      void lumen(req, res, signal).catch(() => reply({ error: '无法连接本机 Lumen。' }, 500))
+      return
+    }
     void (async () => {
       const body = await read(req)
       signal.throwIfAborted()
