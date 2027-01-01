@@ -34,17 +34,18 @@ const capture = {
   network: [],
   quiet: [],
 }
-const page = await browser.newPage({
-  viewport: { width: 1280, height: 800 },
-  deviceScaleFactor: software ? 0.375 : 1,
-})
+const createPage = () =>
+  browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: software ? 0.375 : 1,
+  })
+let page = await createPage()
 const click = (id) => page.click('#' + id)
 const read = () => page.evaluate(() => window.__habitat.stage.motion)
 const shot = async (name) => {
   if (!local) return
-  const data = await page.evaluate(() => document.querySelector('#scene').toDataURL('image/png'))
-  if (data.length < 40000) await page.locator('#scene').screenshot({ path: join(out, name + '.png') })
-  else await writeFile(join(out, name + '.png'), Buffer.from(data.split(',')[1], 'base64'))
+  // Use the browser compositor. WebGL invalidates the back buffer after a swap.
+  await page.locator('#scene').screenshot({ path: join(out, name + '.png') })
 }
 const save = async (name) => {
   const m = await read()
@@ -288,29 +289,47 @@ try {
     await save('detail-' + v)
   }
   capture.quiet.push(await measureQuiet(page))
-  // On software GL even one Playwright round-trip can outlast the entire
-  // release. Observe and press Stop in the same browser frame, on the real UI.
-  const interrupted = await page.evaluate(async () => {
-    const motion = () => window.__habitat.stage.motion
-    const previous = motion().events.at(-1)?.id
-    document.querySelector('#motion-swap').click()
-    const deadline = performance.now() + 15000
-    while (performance.now() < deadline) {
-      await new Promise(requestAnimationFrame)
-      const { pending, frame, events } = motion()
-      if (
-        pending &&
-        pending !== previous &&
-        frame?.requestId === pending &&
-        frame.phase === 'release'
-      ) {
-        document.querySelector('#motion-cancel').click()
-        return pending
-      }
-      if (!pending && events.at(-1)?.id !== previous) break
+  // The second swap is the interruption probe. Software GL can skip all
+  // 840 ms of release between two paints. Pin the page clock for this one
+  // operation, retaining the actual controls, director, solver and rendering.
+  if (software) {
+    const now = Date.now()
+    await page.clock.install({ time: new Date(now) })
+    await page.clock.pauseAt(new Date(now + 4000))
+  }
+  let interrupted
+  try {
+    const previous = await page.evaluate(() => {
+      const id = window.__habitat.stage.motion.events.at(-1)?.id
+      document.querySelector('#motion-swap').click()
+      return id
+    })
+    for (let i = 0; i < 10 && !interrupted; i++) {
+      if (software) await page.clock.fastForward(48)
+      interrupted = await page.evaluate(
+        async ({ previous, software }) => {
+          if (!software) await new Promise(requestAnimationFrame)
+          const { pending, frame, events, report } = window.__habitat.stage.motion
+          if (
+            pending &&
+            pending !== previous &&
+            frame?.requestId === pending &&
+            frame.phase === 'release' &&
+            report?.epoch === frame.epoch &&
+            document.querySelector('#studio-apps').dataset.phase === 'idle'
+          ) {
+            document.querySelector('#motion-cancel').click()
+            return pending
+          }
+          if (!pending && events.at(-1)?.id !== previous) throw Error('The release frame was missed')
+        },
+        { previous, software },
+      )
     }
-    throw Error('Swap did not expose a cancellable release frame')
-  })
+    assert.ok(interrupted, 'Stop must be pressed during release')
+  } finally {
+    if (software) await page.clock.resume()
+  }
   await page.waitForFunction((id) => {
     const m = window.__habitat.stage.motion,
       end = m.events.at(-1)
@@ -340,6 +359,14 @@ try {
   await download.saveAs(file)
   capture.bytes = (await stat(file)).size
   console.log('Saved HTML', capture.bytes)
+  // Reopen in a fresh, disconnected recipient profile. No author clock,
+  // cache, session, service worker or pending operation may carry across.
+  await page.close()
+  page = await createPage()
+  page.setDefaultTimeout(software ? 60_000 : 20_000)
+  await instrumentGL(page)
+  await instrumentLifetime(page)
+  page.on('pageerror', (e) => capture.errors.push(e.message))
   const offline = []
   page.on('request', (r) => {
     if (/^https?:/.test(r.url())) offline.push(r.url())
