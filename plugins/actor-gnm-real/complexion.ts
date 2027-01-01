@@ -310,12 +310,11 @@ export function complexion(
        float fiber=sin(21.*warp+weft*5.5)*.024+sin(72.*weft+sin(warp)*2.)*.009;
        diffuseColor.rgb*=.79+.24*smoothstep(.02,.8,weft)+fiber;
        float aa=max(fwidth(weft),.00015);
-       float borders=min(abs(weft-.016),abs(weft-.031));
-       float stitch=abs(weft-.051-.009*cos(warp*19.));
-       edging=(1.-smoothstep(.00055,.00155+aa,borders))*.85+
-         (1.-smoothstep(.0001,.0013+aa,stitch))*.54;
-       edging*=min(1.,.0028/aa);
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.57,.24),edging*.76);
+       // One tone-on-tone satin facing. Fade subpixel highlights where
+       // the fabric turns away instead of outlining each gathered fold.
+       float depth=1.-smoothstep(.005,.016+aa,weft);
+       edging=(1.-smoothstep(.0009,.003+aa,abs(weft-.009)))*min(1.,.0018/aa);
+       diffuseColor.rgb*=(1.-.15*depth)*(1.+.19*edging);
      }
    `,
         )
@@ -333,7 +332,14 @@ export function complexion(
       float alignment=dot(normalize(vec3(-.53,.37,.77)+V),normal);
       float bloom=pow(max(0.,alignment),12.)*(.78+.22*drape);
       float hemLight=pow(max(0.,1.-abs(dot(normal,V))),2.);
-      outgoingLight+=vec3(.24,.17,.08)*edging;
+      if(vDermis.g>.9) {
+        float selvage=1.-smoothstep(.0,.14,weft);
+        float pressure=1.-vDermis.b;
+        vec3 weave=mix(totalDiffuse,diffuseColor.rgb,.35);
+        outgoingLight=mix(outgoingLight,weave,pressure);
+        outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.06,.34*selvage);
+        outgoingLight+=mix(diffuseColor.rgb,vec3(.81,.66,.43),.25)*.13*edging;
+      }
       outgoingLight += (.102*bloom+.055*hemLight)*mix(vec3(1.,.96,.88),diffuseColor.rgb,.62);
       #include <opaque_fragment>
    `,

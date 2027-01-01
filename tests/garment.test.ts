@@ -11,7 +11,7 @@ import { seating } from '../plugins/world-coastal-valley/seats'
 import { startingLooks } from '../plugins/actor-gnm-real/customize'
 import { createActor } from '../plugins/actor-gnm-real/runtime'
 import { decodePack, projectIdentity } from '../plugins/actor-gnm-real/pack'
-import { bodySections, expandRadially } from '../plugins/actor-gnm-real/sections'
+import { bodySections, columns, expandRadially } from '../plugins/actor-gnm-real/sections'
 import { colliders, gap } from '../plugins/actor-gnm-real/garment-contact'
 import { gnrBinding } from '../plugins/actor-gnm-real/finish'
 import { exposeFinishes } from '../plugins/actor-gnm-real/recipes'
@@ -208,6 +208,23 @@ test('real skinned panels clear the support volumes in standing, seated and both
         const pts = Array.from({ length: geometry.attributes.position.count }, (_, i) =>
           shell.getVertexPosition(i, new T.Vector3()),
         )
+        // Find the turned edge by its weft coordinate. Measure the real
+        // skinned ring so a single overstretched corner cannot hide behind
+        // a collision-free result.
+        const at = pts.findIndex((_, i) => geometry.attributes.uv.getY(i) === 0)
+        assert.ok(at > 0)
+        const hem = pts.slice(at, at + columns)
+        const edges = hem.map((p, i) => new T.Vector3().subVectors(hem[(i + 1) % columns], p))
+        const longestEdgeMm = 1000 * Math.max(...edges.map((e) => e.length()))
+        const turnDeg = Math.max(
+          ...edges.map((e, i) => T.MathUtils.radToDeg(e.angleTo(edges[(i + 1) % columns]))),
+        )
+        if (stack) {
+          assert.ok(
+            longestEdgeMm < 100 && turnDeg < 60,
+            JSON.stringify({ label, pose, id, longestEdgeMm, turnDeg }),
+          )
+        }
         let min = Infinity,
           count = 0
         const sample = (p: T.Vector3) => {
@@ -238,6 +255,7 @@ test('real skinned panels clear the support volumes in standing, seated and both
           pose,
           id,
           measurements: count,
+          hem: { longestEdgeMm, turnDeg },
           renderedCapsuleGapMm: min * 1000,
           ...guide,
         })

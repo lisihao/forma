@@ -47,13 +47,14 @@ function panel() {
   geo.setAttribute('position', pos)
   geo.setAttribute('templatePoint', pos)
   geo.setAttribute('uv', uv)
-  geo.setAttribute('dermis', new T.Uint8BufferAttribute(new Uint8Array(points * 4).fill(255), 4, true))
+  const weave = new T.Uint8BufferAttribute(new Uint8Array(points * 4).fill(255), 4, true)
+  geo.setAttribute('dermis', weave.setUsage(T.DynamicDrawUsage))
   geo.setAttribute('skinIndex', new T.Uint8BufferAttribute(new Uint8Array(points * 4), 4))
   geo.setAttribute('skinWeight', w)
   geo.setIndex(faces)
   geo.addGroup(0, gold, 0)
   geo.addGroup(gold, faces.length - gold, 1)
-  return { geo, pos }
+  return { geo, pos, weave }
 }
 
 export function flowingGown(
@@ -62,7 +63,7 @@ export function flowingGown(
   satin: T.MeshPhysicalMaterial,
   accent: T.Material,
 ) {
-  const { geo, pos } = panel()
+  const { geo, pos, weave } = panel()
   const fabric = satin.clone()
   fabric.onBeforeCompile = satin.onBeforeCompile
   fabric.customProgramCacheKey = satin.customProgramCacheKey
@@ -100,6 +101,7 @@ export function flowingGown(
     layer = new V(),
     wrist = new V()
   const coords = Array.from({ length: points }, () => new V())
+  const eased = Array.from({ length: N }, () => new V())
   const upper = Array.from({ length: upperRows * N }, () => new V())
   const refit = { count: 0 }
   const min = { chest: 0, waist: 0, strap: 0, hip: 0, torso: 0, thigh: 0, calf: 0, seat: 0 }
@@ -291,37 +293,40 @@ export function flowingGown(
           // A seated dress is an apron over the legs, not a tube threaded
           // through the occupied gap between thighs and cushion. Route the
           // rear courses around the hip and fan them out across the seat.
-          const rear = ease(-front, 0, 0.57)
-          const lap = Math.min(hipCenter.y, cy)
-          const drop = ease(u, 0.8, 1) * lengthFactor
+          // Lay the side gusset around the seat, rather than sending one
+          // column straight from the knee to the back of the cushion.
+          const rear = ease(-front, -0.24, 0.95)
+          const arch = ease(front, -0.37, 1.15)
+          const drop = ease(u, 0.78, 1) * lengthFactor
           const lower = hipCenter.y - 0.104
-          const sweep = lerp(0.191 + Math.abs(p.x - q.x) * 0.11, 0.201 + flare * 0.29, u)
+          const sweep = lerp(0.191 + Math.abs(p.x - q.x) * 0.11, 0.196 + flare * 0.23, u)
           const spread = lerp(
             0.137 + Math.abs(q.x - p.x) * 0.41 + 0.037 * u,
             sweep,
             1 - ease(front, 0, 0.69),
           )
-          const fold = (folds + 0.008 * sin(15 * u + phase * 2)) * (1 - 0.6 * rear)
+          const fold = (0.76 * folds + 0.004 * sin(12 * u + phase * 2)) * (1 - 0.8 * rear)
           const x = lerp(cx, hipCenter.x, rear) + side * (spread + fold) + swayX
           const thighTop = cy + Math.abs(rise) + lerp(0.11, 0.065, lapU)
-          const above = lerp(Math.max(lower, lap - 0.056), thighTop, Math.pow(Math.max(0, front), 0.57))
+          const flank = Math.max(lower, Math.min(hipCenter.y, cy) - 0.056)
           const over = lerp(
-            above - (0.13 + 0.035 * side * side) * drop + fold * 0.72,
-            lower + 0.024 * (1 - u) + 0.008 * wave,
+            lerp(flank - 0.092 * drop, thighTop - 0.191 * drop, arch) + fold * 0.64,
+            lower + 0.022 * (1 - u) + 0.002 * wave,
             rear,
           )
           const advance =
             lerp(
               cz + 0.102 * Math.max(0, front) * (1 - u) ** 2,
-              overKnee + 0.015 * drop,
+              overKnee + 0.017 * drop,
               lengthFactor * ease(u, 0.67, 0.89),
             ) +
-            0.015 * wave * u
+            0.007 * wave * u
           const tail = hipCenter.z - 0.119 - 0.046 * u + 0.012 * side + fold * 0.58
-          // Turn over the rounded front of the seat before dropping;
-          // keep adjacent triangles on the same side of the cushion lip.
           const line = lerp(advance, tail, rear)
-          const y = Math.max(over, seatY + 0.011 - 1.28 * Math.max(0, line - set.lip - 0.052))
+          // Round the turn over the cushion lip with a conservative smooth
+          // maximum. The continuous slope avoids a band of grazing normals.
+          const floor = seatY + 0.012 - 0.68 * Math.max(0, line - set.lip - 0.045)
+          const y = Math.max(over, floor) + Math.max(0, 0.065 - Math.abs(over - floor)) ** 2 / 0.26
           pt.lerp(layer.set(x, y, line), sit)
         }
         if (hipT < 1) {
@@ -345,11 +350,33 @@ export function flowingGown(
         // The chord across a bent knee lies inside its endpoint radius.
         // Allow for interpolation across neighbouring panel triangles.
         outside(pt, set, 0.003 + 0.007 * sit)
-        if (j === skirtRows) {
-          hemX += pt.x / N
-          hemZ += pt.z / N
+      }
+      // A symmetric circular stencil shares the fold across neighbours.
+      // Re-project the relaxed points against the same contact margins.
+      const relax = sit * ease(u, 0.18, 0.87)
+      if (relax > 0) {
+        const offset = (upperRows - 1 + j) * N
+        for (let i = 0; i < N; i++) {
+          const at = (delta: number) => coords[offset + ((i + N + delta) % N)]
+          eased[i]
+            .copy(at(0))
+            .multiplyScalar(6)
+            .addScaledVector(at(-1), 4)
+            .addScaledVector(at(1), 4)
+            .add(at(-2))
+            .add(at(2))
+            .multiplyScalar(1 / 16)
+        }
+        for (let i = 0; i < N; i++) {
+          const pt = coords[offset + i].lerp(eased[i], relax)
+          outside(pt, set, 0.003 + 0.007 * sit)
         }
       }
+    }
+    for (let i = 0; i < N; i++) {
+      const hem = coords[(rings - 1) * N + i]
+      hemX += hem.x / N
+      hemZ += hem.z / N
     }
     // Each strip sample follows the exact triangle beneath that column.
     const off = rings * N
@@ -389,8 +416,13 @@ export function flowingGown(
     for (let i = 0; i < rings * N; i++) {
       const pt = coords[i]
       for (const c of set.bodies) min[c.region] = Math.min(min[c.region], gap(pt, c))
-      min.seat = Math.min(min.seat, set.cushion(pt))
+      const clearance = set.cushion(pt)
+      min.seat = Math.min(min.seat, clearance)
+      // Compressed satin scatters at the seat. Store the smooth, geometric
+      // contact weight with the cloth so it follows the hem in every view.
+      weave.setZ(i, 1 - sit * (1 - ease(clearance, 0.018, 0.094)))
     }
+    weave.needsUpdate = true
     minGap = Math.min(...Object.values(min))
     for (let i = 0; i < points; i++) {
       wrist.copy(coords[i]).applyMatrix4(toHip)

@@ -879,6 +879,15 @@ export function studioApps(
     const rack = dresses()
     if (rack.length) {
       const rail = row(...rack.map((g) => action(g.id, g.label, () => run(g.tool, {}), Shirt)))
+      rail.append(
+        action('garment-view', '看全身', () => {
+          if (cameraView) observe()
+          const from = stage.workSurface()?.from
+          if (!from) return
+          const yaw = Math.PI - (person.pose?.yaw ?? Math.PI)
+          stage.frameAt([from.x, from.y + 0.885, from.z], yaw - 0.38, 0.09, 1.03)
+        }),
+      )
       if (stage.outdoor()) {
         const wind = action('breeze', '海风', () => {
           if (cameraView) observe()

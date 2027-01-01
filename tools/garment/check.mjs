@@ -194,9 +194,44 @@ async function wind() {
   assert.ok(metrics.wind.hemTravelMm > 20 && metrics.wind.tipTravelMm > 20)
   metrics.quiet.push(await measureQuiet(page))
 }
+// Set a clear fitting mark with the public World IR editor. This is part
+// of the recipient's scene, not a hidden offset or an erased chair.
+async function fittingMark(p) {
+  await p.click('#world-open')
+  await p.waitForSelector('.world-blueprint')
+  if (!(await p.locator('#world-ir').isVisible())) await p.locator('.world-blueprint > summary').click()
+  const area = p.locator('#world-ir')
+  const ir = JSON.parse(await area.inputValue())
+
+  ir.world.character.pose = { x: 0.8, z: 0.2, yaw: 2.6 }
+  metrics.fittingMark = ir.world.character.pose
+  await area.fill(JSON.stringify(ir, null, 2))
+  await p.click('#world-compile')
+  await p.waitForFunction(
+    () =>
+      document.querySelector('#world-enter:not([hidden]):enabled') ||
+      document.querySelector('#world-status.hot')?.textContent.trim() ||
+      window.__habitat?.spec?.character?.pose?.x === 0.8,
+  )
+  const err = await p
+    .locator('#world-status.hot')
+    .textContent({ timeout: 100 })
+    .catch(() => '')
+  if (err) throw Error(err)
+  if (await p.isVisible('#world-enter')) await p.click('#world-enter')
+  await p.waitForFunction(() => window.__habitat?.spec?.character?.pose?.x === 0.8)
+  if (await p.isVisible('#sheet[open]')) await p.keyboard.press('Escape')
+  await p.waitForSelector('#sheet', { state: 'hidden' })
+  await waitForHabitat(p)
+}
+async function fullView() {
+  await click('apps-garment-view')
+  await wait()
+}
 try {
   await page.goto(site.url + 'habitat.html?diagnostics#seaside-residence')
   await page.waitForFunction(() => window.__habitat?.stage?.guide?.ready)
+  await fittingMark(page)
   await click('companion')
   await click('select-gnm-real')
   await page.waitForFunction(() => window.__habitat.stage.guide?.format === 'GNR1')
@@ -243,42 +278,48 @@ try {
     await click('look-cancel')
     await click('companion-close')
     await click('room-apps-open')
+    await click('apps-mirror')
+    await fullView()
+    await snap('standing')
+    await wind()
   }
   await click('apps-motion')
   await page.waitForSelector('#motion-sit')
-  if (!software) {
-    await move('walk')
-    await click('motion-full')
-    await wait()
-    await page.mouse.move(560, 442)
-    await page.mouse.wheel(0, 78)
-    await wait()
-    await snap('standing')
-    await click('apps-mirror')
-    await wind()
-    await click('apps-motion')
-  }
+  if (!software) await move('walk')
   await move('sit')
   await move('crossL')
   await snap('seated-cross')
   if (!software) {
     await move('swap')
     await snap('swapped')
+    if (photos) {
+      await click('motion-side')
+      await wait()
+      await snap('seated-profile')
+    }
   }
   await move('stand')
+  // Return to the fitting mark via the actual history, keeping the
+  // wardrobe and finishes. The portable file opens away from the chair.
+  await click('apps-hide')
+  for (
+    let i = 0;
+    i < 6 && (await page.evaluate(() => !!window.__habitat.spec.character.posture));
+    i++
+  ) {
+    const rev = await page.evaluate(() => window.__habitat.revision)
+    await click('undo')
+    await page.waitForFunction((last) => window.__habitat.revision !== last, rev)
+    await wait()
+  }
+  assert.ok(!(await page.evaluate(() => window.__habitat.spec.character.posture)))
+  await click('room-apps-open')
   await click('apps-mirror')
+  await fullView()
   await wait()
   if (sample) {
     await dress(sample)
-    if (photos) {
-      await click('apps-motion')
-      await click('motion-full')
-      await wait()
-      await page.mouse.move(560, 442)
-      await page.mouse.wheel(0, 78)
-      await wait()
-      await click('apps-mirror')
-    }
+    await fullView()
     await snap('community-swap')
     await snap('wardrobe', false)
     await click('apps-hide')
@@ -308,14 +349,10 @@ try {
   await click('apps-mirror')
   await page.waitForSelector('#apps-' + garmentId(active))
   if (!software) {
+    await fullView()
+    await snap('offline-replay')
     await click('apps-motion')
     await move('walk')
-    await click('motion-full')
-    await wait()
-    await page.mouse.move(560, 442)
-    await page.mouse.wheel(0, 78)
-    await wait()
-    await snap('offline-replay')
     await click('apps-mirror')
   }
   await click('apps-hide')
