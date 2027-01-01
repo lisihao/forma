@@ -392,32 +392,55 @@ try {
     ['undo', left.posture],
     ['redo', right.posture],
   ]) {
-    await click(action)
-    const restored = await page.waitForFunction(
-      ({ epoch, target }) => {
-        const { stage, spec } = window.__habitat
+    // The release test installs a page clock. Don't use that clock (or
+    // Playwright's in-page polling) to observe a one-shot demand render.
+    // A real enabled button receives exactly one click, never a retry.
+    const revision = await page.evaluate(() => window.__habitat.revision)
+    if (software) {
+      await page.evaluate((id) => {
+        const button = document.getElementById(id)
+        if (!button || button.disabled || !button.getClientRects().length)
+          throw Error('History control unavailable: ' + id)
+        button.click()
+      }, action)
+    } else await click(action)
+    const until = Date.now() + (software ? 60_000 : 20_000)
+    for (;;) {
+      const state = await page.evaluate(() => {
+        const { stage, spec, revision } = window.__habitat
         const m = stage.motion
-        const matches = (p) =>
-          p?.pose === target.pose && p.seat === target.seat && p.hands === target.hands
-        if (
-          !m ||
-          m.active ||
-          m.pending ||
-          !matches(spec.character.posture) ||
-          !matches(m.posture) ||
-          m.frame?.phase !== 'seated' ||
-          m.frame.pose !== target.pose ||
-          m.frame.epoch <= epoch ||
-          m.report?.epoch !== m.frame.epoch
-        )
-          return false
-        return m.frame.epoch
-      },
-      { epoch, target },
-      { polling: 80 },
-    )
-    epoch = await restored.jsonValue()
-    await restored.dispose()
+        return {
+          revision,
+          saved: spec.character.posture,
+          posture: m?.posture,
+          phase: m?.frame?.phase,
+          pose: m?.frame?.pose,
+          epoch: m?.frame?.epoch,
+          rendered: m?.report?.epoch,
+          active: m?.active,
+          pending: m?.pending,
+        }
+      })
+      const matches = (p) =>
+        p?.pose === target.pose && p.seat === target.seat && p.hands === target.hands
+      if (
+        state.revision !== revision &&
+        matches(state.saved) &&
+        matches(state.posture) &&
+        !state.active &&
+        !state.pending &&
+        state.phase === 'seated' &&
+        state.pose === target.pose &&
+        state.epoch > epoch &&
+        state.rendered === state.epoch
+      ) {
+        epoch = state.epoch
+        console.log(action, 'restored', state.pose, 'epoch', epoch)
+        break
+      }
+      if (Date.now() >= until) throw Error(action + ' did not settle: ' + JSON.stringify(state))
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    }
   }
   capture.undoRedo = true
   const file = join(out, 'Forma-Studio.html')
@@ -559,7 +582,10 @@ try {
       window.__habitat?.roomApps?.observation,
     ]),
   )
-  await page.screenshot({ path: join(out, 'problem.png') })
+  // A failing renderer must not mask the first failure with a second timeout.
+  await page
+    .screenshot({ path: join(out, 'problem.png'), timeout: 3000 })
+    .catch((cause) => console.warn('Diagnostic screenshot unavailable:', cause.message.slice(0, 160)))
   process.exitCode = 1
 } finally {
   await writeFile(join(out, 'host.json'), JSON.stringify(capture, null, 2))
