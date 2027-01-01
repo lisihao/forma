@@ -321,7 +321,7 @@ function providerChange(paths, refs) {
 // every changed hunk in each shared file is motion wiring. Mixed edits take
 // the ordinary dependency walk, including unrelated consumers as required.
 const motionPath =
-  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/motion-packs\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/actor-gnm-real\/(?:poise|drape|rig|runtime|index)\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-gnm|-community|-fullbody)?(?:-room)?\.test\.ts$)/
+  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/motion-packs\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/actor-gnm-real\/(?:poise|drape|rig|runtime|index)\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-gnm|-community|-fullbody(?:-pilot)?)?(?:-room)?\.test\.ts$)/
 const fullBodyPath =
   /^(?:public\/plugins\/motion-packs\/|src\/motion\/(?:community|pose\/|contracts)|src\/habitat\/motion-director\.ts|tools\/motion\/(?:ajian-|fullbody-)|tests\/motion-fullbody)/
 const motionPorts = [
@@ -483,6 +483,7 @@ export function plan(paths, full = false, refs = []) {
     if (surfaces.some((p) => fullBodyPath.test(p))) {
       motionTests.add('tests/motion-fullbody.test.ts')
       motionTests.add('tests/motion-fullbody-room.test.ts')
+      motionTests.add('tests/motion-fullbody-pilot-room.test.ts')
     }
     if (surfaces.includes('tools/community/check-pack.mjs'))
       motionTests.add('tests/community-pack.test.ts')
@@ -569,6 +570,7 @@ export function plan(paths, full = false, refs = []) {
       ['tests/motion-room.test.ts', 'motion-pilot'],
       ['tests/motion-gnm-room.test.ts', 'motion-gnm'],
       ['tests/motion-fullbody-room.test.ts', 'motion-fullbody'],
+      ['tests/motion-fullbody-pilot-room.test.ts', 'motion-fullbody-pilot'],
       ['tests/aesthetic-room.test.ts', 'aesthetic-room'],
       ['tests/showcase-room.test.ts', 'showcase-room'],
       ['tests/garment-room.test.ts', 'garment-room'],
@@ -576,7 +578,8 @@ export function plan(paths, full = false, refs = []) {
     for (const [file, name] of rooms) {
       if (!units.includes(file)) continue
       const task = { id: 'browser-units', tests: [file], weight: 420 }
-      lanes.push({ name, tasks: [task], seconds: task.weight })
+      if (lanes.length < 6) lanes.push({ name, tasks: [task], seconds: task.weight })
+      else tasks.push(task) // keep any overflow room a separate, sequential invocation
     }
     const other = units.filter((f) => !rooms.has(f))
     const browser =

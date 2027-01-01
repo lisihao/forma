@@ -14,6 +14,10 @@ import {
 } from '../habitat-gpu-check.mjs'
 
 const software = process.env.FORMA_CI_SWIFTSHADER === '1'
+// A normal invocation still exercises both rigs. In CI the independent
+// Pilot binding gets its own runner. Keep export and receipt in one process.
+const actor = process.argv.find((a) => a.startsWith('--actor='))?.slice(8)
+assert.ok(actor === undefined || actor === 'gnm' || actor === 'pilot', 'Unknown full-body actor')
 const delivery = !software && !process.env.CI && process.argv.includes('--deliver')
 const out = resolve(process.env.OUT || '.local/fullbody')
 await mkdir(out, { recursive: true })
@@ -316,7 +320,7 @@ async function play(p, role, key, shots = []) {
 }
 let p
 try {
-  for (const role of ['gnm', 'pilot']) {
+  for (const role of actor ? [actor] : ['gnm', 'pilot']) {
     p = await open(role)
     await play(p, role, 'wave', [[1.5, 'wave-' + role]])
     await play(p, role, 'jump', [
@@ -339,10 +343,12 @@ try {
       assert.ok(log.bytes > 0)
     }
     await close(p, role)
+    if (role === 'gnm') {
+      p = await open('recipient', true)
+      await play(p, 'recipient', 'jump', [[1.2, 'offline-replay']])
+      await close(p, 'recipient')
+    }
   }
-  p = await open('recipient', true)
-  await play(p, 'recipient', 'jump', [[1.2, 'offline-replay']])
-  await close(p, 'recipient')
   assert.deepEqual(log.errors, [])
   assert.deepEqual(log.offline, [])
   log.passed = true
