@@ -348,16 +348,16 @@ try {
   }
   capture.quiet.push(await measureQuiet(page))
   checkpoint('quiet-online')
-  // The second swap is the interruption probe. Software GL can skip all
-  // 840 ms of release between two paints. Pin the page clock for this one
-  // operation, retaining the actual controls, director, solver and rendering.
+  // Software GL can skip the entire 840 ms release. Keep the clock pinned
+  // through history restore too: resuming on cancellation floods SwiftShader
+  // with virtual rAF draws before the browser can paint the export dialog.
   if (software) {
     const now = Date.now()
     await page.clock.install({ time: new Date(now) })
     await page.clock.pauseAt(new Date(now + 4000))
   }
-  let interrupted
   try {
+    let interrupted
     const previous = await page.evaluate(() => {
       const id = window.__habitat.stage.motion.events.at(-1)?.id
       document.querySelector('#motion-swap').click()
@@ -386,93 +386,107 @@ try {
       )
     }
     assert.ok(interrupted, 'Stop must be pressed during release')
+    if (software) await page.clock.fastForward(48)
+    await page.waitForFunction((id) => {
+      const m = window.__habitat.stage.motion,
+        end = m.events.at(-1)
+      return (
+        end?.id === id &&
+        end.event === 'cancelled' &&
+        m.frame?.epoch === end.epoch &&
+        m.frame.phase === 'seated' &&
+        m.report?.epoch === end.epoch &&
+        !m.active &&
+        !m.pending
+      )
+    }, interrupted)
+    const stopped = await read()
+    assert.deepEqual(stopped.posture, right.posture)
+    capture.cancelled = stopped.events.at(-1)
+    assert.equal(capture.cancelled.reason, 'cancelled')
+    checkpoint('cancel')
+    await click('apps-hide')
+    // History commits the document before the asynchronous seat restore paints.
+    // Do not start the next operation on an old report or require an idle
+    // demand-rendered scene to deliver another animation callback.
+    let epoch = stopped.frame.epoch
+    for (const [action, target] of [
+      ['undo', left.posture],
+      ['redo', right.posture],
+    ]) {
+      // Keep the deadline on Node's wall clock. Each enabled history control
+      // receives exactly one click, never a retry.
+      const revision = await page.evaluate(() => window.__habitat.revision)
+      if (software) {
+        await page.evaluate((id) => {
+          const button = document.getElementById(id)
+          if (!button || button.disabled || !button.getClientRects().length)
+            throw Error('History control unavailable: ' + id)
+          button.click()
+        }, action)
+      } else await click(action)
+      const until = Date.now() + (software ? 60_000 : 20_000)
+      for (;;) {
+        // Restoring a seat also starts a room transition. A pose receipt alone
+        // can leave dozens of virtual rAF draws ahead of the next native click.
+        if (software) await page.clock.fastForward(300)
+        const state = await page.evaluate(() => {
+          const { stage, spec, revision } = window.__habitat
+          const m = stage.motion
+          return {
+            revision,
+            saved: spec.character.posture,
+            posture: m?.posture,
+            phase: m?.frame?.phase,
+            pose: m?.frame?.pose,
+            epoch: m?.frame?.epoch,
+            rendered: m?.report?.epoch,
+            settled: !stage.animated && !stage.metrics.queued,
+            active: m?.active,
+            pending: m?.pending,
+          }
+        })
+        const matches = (p) =>
+          p?.pose === target.pose && p.seat === target.seat && p.hands === target.hands
+        if (
+          state.revision !== revision &&
+          matches(state.saved) &&
+          matches(state.posture) &&
+          !state.active &&
+          !state.pending &&
+          state.phase === 'seated' &&
+          state.pose === target.pose &&
+          state.epoch > epoch &&
+          state.rendered === state.epoch &&
+          (!software || state.settled)
+        ) {
+          epoch = state.epoch
+          console.log(action, 'restored', state.pose, 'epoch', epoch)
+          checkpoint(action)
+          break
+        }
+        if (Date.now() >= until) throw Error(action + ' did not settle: ' + JSON.stringify(state))
+        if (!software) await new Promise((resolve) => setTimeout(resolve, 80))
+      }
+    }
+    capture.undoRedo = true
   } finally {
     if (software) await page.clock.resume()
   }
-  await page.waitForFunction((id) => {
-    const m = window.__habitat.stage.motion,
-      end = m.events.at(-1)
-    return (
-      end?.id === id &&
-      end.event === 'cancelled' &&
-      m.frame?.epoch === end.epoch &&
-      m.frame.phase === 'seated' &&
-      m.report?.epoch === end.epoch &&
-      !m.active &&
-      !m.pending
-    )
-  }, interrupted)
-  const stopped = await read()
-  assert.deepEqual(stopped.posture, right.posture)
-  capture.cancelled = stopped.events.at(-1)
-  assert.equal(capture.cancelled.reason, 'cancelled')
-  checkpoint('cancel')
-  await click('apps-hide')
-  // History commits the document before the asynchronous seat restore paints.
-  // Do not start the next operation on an old report or require an idle
-  // demand-rendered scene to deliver another animation callback.
-  let epoch = stopped.frame.epoch
-  for (const [action, target] of [
-    ['undo', left.posture],
-    ['redo', right.posture],
-  ]) {
-    // The release test installs a page clock. Don't use that clock (or
-    // Playwright's in-page polling) to observe a one-shot demand render.
-    // A real enabled button receives exactly one click, never a retry.
-    const revision = await page.evaluate(() => window.__habitat.revision)
-    if (software) {
-      await page.evaluate((id) => {
-        const button = document.getElementById(id)
-        if (!button || button.disabled || !button.getClientRects().length)
-          throw Error('History control unavailable: ' + id)
-        button.click()
-      }, action)
-    } else await click(action)
-    const until = Date.now() + (software ? 60_000 : 20_000)
-    for (;;) {
-      const state = await page.evaluate(() => {
-        const { stage, spec, revision } = window.__habitat
-        const m = stage.motion
-        return {
-          revision,
-          saved: spec.character.posture,
-          posture: m?.posture,
-          phase: m?.frame?.phase,
-          pose: m?.frame?.pose,
-          epoch: m?.frame?.epoch,
-          rendered: m?.report?.epoch,
-          active: m?.active,
-          pending: m?.pending,
-        }
-      })
-      const matches = (p) =>
-        p?.pose === target.pose && p.seat === target.seat && p.hands === target.hands
-      if (
-        state.revision !== revision &&
-        matches(state.saved) &&
-        matches(state.posture) &&
-        !state.active &&
-        !state.pending &&
-        state.phase === 'seated' &&
-        state.pose === target.pose &&
-        state.epoch > epoch &&
-        state.rendered === state.epoch
-      ) {
-        epoch = state.epoch
-        console.log(action, 'restored', state.pose, 'epoch', epoch)
-        checkpoint(action)
-        break
-      }
-      if (Date.now() >= until) throw Error(action + ' did not settle: ' + JSON.stringify(state))
-      await new Promise((resolve) => setTimeout(resolve, 80))
-    }
-  }
-  capture.undoRedo = true
   const file = join(out, 'Forma-Studio.html')
   await click('export')
-  const [download] = await Promise.all([page.waitForEvent('download'), click('share-download')])
+  // Check native actionability before starting the download timeout. A trial
+  // dispatches no click; arm the listener before the single real activation.
+  const share = page.locator('#sheet[open] #share-download:enabled')
+  await share.click({ trial: true })
+  checkpoint('export-ready')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    share.click().then(() => checkpoint('export-click')),
+  ])
   await download.saveAs(file)
   capture.bytes = (await stat(file)).size
+  assert.ok(capture.bytes > 0, 'Empty portable HTML download')
   console.log('Saved HTML', capture.bytes)
   checkpoint('export')
   // Reopen in a fresh, disconnected recipient profile. No author clock,
@@ -637,6 +651,12 @@ try {
     e,
     await page.evaluate(() => [
       document.querySelector('#apps-status')?.textContent,
+      {
+        shareOpen: document.querySelector('#sheet')?.open,
+        downloadDisabled: document.querySelector('#share-download')?.disabled,
+        packing: document.querySelector('#export')?.hasAttribute('aria-busy'),
+        issue: document.querySelector('#sheet[open] [role=alert], #feedback.issue')?.textContent,
+      },
       window.__habitat?.stage?.motion?.events?.slice(-2),
       window.__habitat?.spec.character.posture,
       window.__habitat?.stage?.motion?.frame,
