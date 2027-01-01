@@ -91,6 +91,12 @@ export function newPane(t: Awaited<ReturnType<typeof textures>>, exposure = 1, r
     name: t.meta.uri,
     glslVersion: T.GLSL3,
     side: T.DoubleSide,
+    // The shader already composites glass and its room into one opaque
+    // sample. Queue it with glass so unrelated transmissive panes cannot
+    // force the ray marcher through a second full-screen refraction pass.
+    transparent: true,
+    forceSinglePass: true,
+    depthWrite: true,
     toneMapped: false,
     uniforms: {
       roomColour: { value: t.colourMap },
