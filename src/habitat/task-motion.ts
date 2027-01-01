@@ -107,6 +107,7 @@ export function taskMotion(env: Environment) {
   let arrived = false
   let surface: WorkSurface | undefined
   let reachStarted: number | undefined
+  let reachedExtension = false
   let nearest = Infinity
   let touches = 0
   function closeSurface() {
@@ -115,6 +116,7 @@ export function taskMotion(env: Environment) {
     surface = undefined
     if (pose) delete pose.touch
     reachStarted = undefined
+    reachedExtension = false
     nearest = Infinity
     touches = 0
     destination = lastAnchor = undefined
@@ -122,7 +124,10 @@ export function taskMotion(env: Environment) {
   }
   function reach(now: number) {
     if (!surface || !pose || reachStarted === undefined) return false
-    const elapsed = now - reachStarted
+    // Present full extension at least once even if a slow draw skipped the
+    // entire contact window. The actual fingertip must still hit the target.
+    const age = now - reachStarted
+    const elapsed = age > 1570 && !reachedExtension ? 990 : age
     const t = THREE.MathUtils.smoothstep(elapsed, 530, 1450)
     const weight =
       THREE.MathUtils.smoothstep(elapsed, 0, 460) *
@@ -130,6 +135,7 @@ export function taskMotion(env: Environment) {
     const target = surface.scan(t)
     pose.touch = { target, weight }
     env.apply(pose)
+    if (weight === 1) reachedExtension = true
     const tip = env.fingertip?.()
     if (tip && weight === 1) {
       const gap = tip.distanceTo(target)
@@ -250,7 +256,9 @@ export function taskMotion(env: Environment) {
     const at = new THREE.Vector3(...pose.position),
       delta = destination!.clone().sub(at).setY(0)
     const distance = delta.length(),
-      dt = last === undefined ? 0 : Math.min(0.05, Math.max(0, (now - last) / 1000))
+      // This is a straight, clamped segment, not an integration step. Capping
+      // the elapsed time at 50 ms made the approach speed depend on draw FPS.
+      dt = last === undefined ? 0 : Math.max(0, (now - last) / 1000)
     last = now
     if (distance > 0.012) {
       const direction = delta.normalize(),
@@ -282,6 +290,7 @@ export function taskMotion(env: Environment) {
     if (!arrived) {
       arrived = true
       if (surface) {
+        reachedExtension = false
         reachStarted = now
         return reach(now)
       }

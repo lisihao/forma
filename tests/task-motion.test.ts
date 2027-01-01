@@ -203,3 +203,43 @@ test('only measured fingertip contact moves a task tool, which expires on lease 
   assert.equal(releases, 1)
   assert.equal(pose, undefined)
 })
+
+test('sparse paints cover the elapsed approach and still require a measured fingertip', () => {
+  const owner = {},
+    target = new THREE.Vector3(0, 1, 1.8)
+  let samples = 0
+  const machine = taskMotion({
+    owner: () => owner,
+    actor: () => owner,
+    lease: () => owner,
+    position: () => new THREE.Vector3(),
+    home: () => new THREE.Vector3(),
+    target: () => target,
+    table: () => undefined,
+    apply() {},
+    point() {
+      assert.fail('unexpected point')
+    },
+    clear() {},
+    request() {},
+    mount: (create) => create(new THREE.Scene(), new THREE.Box3(), new THREE.Vector3()),
+    fingertip: () => target.clone(),
+  })
+  machine.set({ id: 'touch', targetId: 'radio', phase: 'started' }, () => ({
+    standing: new THREE.Vector3(0, 0, 1.4),
+    facing: 0,
+    target,
+    scan: () => target,
+    sample() {
+      samples++
+    },
+    dispose() {},
+  }))
+  for (const t of [0, 1000, 2000, 3000]) machine.step(t)
+  assert.equal(samples, 0)
+  machine.step(5500)
+  assert.equal(samples, 1)
+  machine.step(6700)
+  assert.equal(machine.active(), false)
+  machine.dispose()
+})

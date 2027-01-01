@@ -7,7 +7,10 @@ import assert from 'node:assert/strict'
 
 test('Pilot → two mounted seats, gestures, swap, cancel, undo, offline and release to devices', () => {
   const run = (...args: string[]) =>
-    execFileSync(process.execPath, args, { stdio: 'inherit', timeout: 180_000 })
+    execFileSync(process.execPath, args, {
+      stdio: 'inherit',
+      timeout: process.env.FORMA_CI_SWIFTSHADER === '1' ? 420_000 : 180_000,
+    })
   const dir = process.env.FORMA_MOTION_OUTPUT
   const deliver = !!dir && !process.env.CI
   if (deliver) process.env.OUT = dir

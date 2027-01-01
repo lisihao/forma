@@ -17,7 +17,14 @@ const local = process.argv.includes('--deliver')
 const out = resolve((local && process.env.OUT) || '.local/motion')
 await mkdir(out, { recursive: true })
 const site = await servePages()
-const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+const software = process.env.FORMA_CI_SWIFTSHADER === '1'
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: [
+    '--mute-audio',
+    ...(software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+  ],
+})
 const capture = {
   chrome: browser.version(),
   source: 'host_controls',
@@ -27,7 +34,10 @@ const capture = {
   network: [],
   quiet: [],
 }
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 800 },
+  deviceScaleFactor: software ? 0.375 : 1,
+})
 const click = (id) => page.click('#' + id)
 const read = () => page.evaluate(() => window.__habitat.stage.motion)
 const shot = async (name) => {
@@ -120,7 +130,7 @@ async function probe(key, start) {
   const samples = await page.evaluate(() => window.endSample())
   if (local) await writeFile(join(out, key + '.json'), JSON.stringify(samples))
   const mm = (a, b) => 1000 * Math.hypot(...a.map((x, i) => x - b[i]))
-  const anchors = [null, null]
+  const anchors = [new Map(), new Map()]
   let drift = 0,
     lockFrames = 0,
     wristStep = 0,
@@ -142,10 +152,14 @@ async function probe(key, start) {
     }
     for (const j of [0, 1]) {
       if (key === 'walk' && v.support[j]) {
-        anchors[j] ??= v.feet[j]
-        drift = Math.max(drift, mm(v.feet[j], anchors[j]))
+        // SwiftShader can skip the entire swing. Compare each lock against
+        // the first sample of the *same* footfall, never the next footprint.
+        const footfall = Math.floor(v.turn + (v.base === 'mesh-walk-female' ? 0.5 : 0) + j * 0.5)
+        if (!anchors[j].has(footfall)) anchors[j].set(footfall, v.feet[j])
+        drift = Math.max(drift, mm(v.feet[j], anchors[j].get(footfall)))
+        assert.ok(Math.abs(v.soleMm[j]) <= 3)
         lockFrames++
-      } else anchors[j] = null
+      }
       if (
         prev &&
         prev.phase === 'approach' &&
@@ -168,6 +182,7 @@ async function probe(key, start) {
   const result = {
     samples: samples.length,
     lockFrames,
+    footfalls: anchors[0].size + anchors[1].size,
     stanceDriftMm: drift,
     cycleBoundaryFrameStepMm: cycleStep,
     maxWristFrameMm: wristStep,
@@ -192,7 +207,7 @@ try {
     if (/\.fpm|\.vrma|motion-director|pose-clips|\/motion\//.test(r.url()))
       capture.requests.push(r.url().split('/').at(-1))
   })
-  page.setDefaultTimeout(20000)
+  page.setDefaultTimeout(software ? 60_000 : 20_000)
   await page.goto(site.url + 'habitat.html?diagnostics#seaside-residence')
   await page.waitForFunction(() => window.__habitat?.stage?.guide?.ready)
   await waitForHabitat(page)
@@ -331,7 +346,19 @@ try {
   })
   await page.context().setOffline(true)
   await page.goto(pathToFileURL(file).href + '?diagnostics')
-  await page.waitForFunction(() => window.__habitat?.stage?.motion?.frame?.phase === 'seated')
+  // A fresh file:// context compiles the scene and actor programs again before
+  // the first pose can be painted. The saved specification alone isn't a frame.
+  await page.waitForFunction(() => window.__habitat?.stage?.guide?.ready)
+  await page.waitForFunction(() => {
+    const m = window.__habitat?.stage?.motion
+    return (
+      m?.frame?.phase === 'seated' &&
+      m.frame.pose === 'crossR' &&
+      !m.pending &&
+      !m.active &&
+      m.report?.epoch === m.frame.epoch
+    )
+  })
   const reopened = await save('reopened')
   assert.deepEqual(reopened.posture, right.posture)
   await click('room-apps-open')
