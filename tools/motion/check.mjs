@@ -247,6 +247,18 @@ try {
     await save('changing')
   }
   await settled()
+  await page.waitForFunction(() => {
+    const { events, frame, posture, report } = window.__habitat.stage.motion
+    const end = events.at(-1)
+    return (
+      end?.event === 'settled' &&
+      end.id === frame?.requestId &&
+      end.epoch === report?.epoch &&
+      frame.phase === 'seated' &&
+      frame.pose === 'crossR' &&
+      posture?.pose === 'crossR'
+    )
+  })
   await probe('swap', false)
   const right = await save('crossR')
   assert.equal(right.posture.pose, 'crossR')
@@ -261,12 +273,46 @@ try {
     await save('detail-' + v)
   }
   capture.quiet.push(await measureQuiet(page))
-  await begin('swap')
-  await phase('release')
-  await click('motion-cancel')
-  await settled()
-  assert.deepEqual((await read()).posture, right.posture)
-  capture.cancelled = (await read()).events.at(-1)
+  // On software GL even one Playwright round-trip can outlast the entire
+  // release. Observe and press Stop in the same browser frame, on the real UI.
+  const interrupted = await page.evaluate(async () => {
+    const motion = () => window.__habitat.stage.motion
+    const previous = motion().events.at(-1)?.id
+    document.querySelector('#motion-swap').click()
+    const deadline = performance.now() + 15000
+    while (performance.now() < deadline) {
+      await new Promise(requestAnimationFrame)
+      const { pending, frame, events } = motion()
+      if (
+        pending &&
+        pending !== previous &&
+        frame?.requestId === pending &&
+        frame.phase === 'release'
+      ) {
+        document.querySelector('#motion-cancel').click()
+        return pending
+      }
+      if (!pending && events.at(-1)?.id !== previous) break
+    }
+    throw Error('Swap did not expose a cancellable release frame')
+  })
+  await page.waitForFunction((id) => {
+    const m = window.__habitat.stage.motion,
+      end = m.events.at(-1)
+    return (
+      end?.id === id &&
+      end.event === 'cancelled' &&
+      m.frame?.epoch === end.epoch &&
+      m.frame.phase === 'seated' &&
+      m.report?.epoch === end.epoch &&
+      !m.active &&
+      !m.pending
+    )
+  }, interrupted)
+  const stopped = await read()
+  assert.deepEqual(stopped.posture, right.posture)
+  capture.cancelled = stopped.events.at(-1)
+  assert.equal(capture.cancelled.reason, 'cancelled')
   await click('apps-hide')
   await click('undo')
   await page.waitForFunction(() => window.__habitat.stage.motion?.posture?.pose === 'crossL')
