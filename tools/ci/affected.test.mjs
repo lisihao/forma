@@ -274,13 +274,22 @@ test('a garment folder alone runs fitting and room replay; mixed changes keep th
   assert.ok(ids(folder, 'src/studio-apps/panel.ts').includes('studio'))
 })
 
-test('walking has a dedicated WebGL room, no unrelated desktop or home tasks, and mixed changes keep their own route', () => {
+test('walking splits routing and offline replay across two independent WebGL lanes', () => {
   const port = 'plugins/nav-raysynapse/provider.ts'
   const lanes = plan([port, 'src/navigation/room.ts'])
-  const room = lanes.find((l) => l.name === 'navigation-room')
-  assert.deepEqual(room?.tasks[0].tests, ['tests/navigation-room.test.ts'])
-  assert.ok(room.needsDist)
+  for (const [name, file] of [
+    ['navigation-room', 'tests/navigation-room.test.ts'],
+    ['navigation-offline', 'tests/navigation-offline-room.test.ts'],
+  ]) {
+    const lane = lanes.find((l) => l.name === name)
+    assert.ok(lane?.needsDist)
+    assert.deepEqual(
+      lane.tasks.map((t) => t.tests),
+      [[file]],
+    )
+  }
   assert.deepEqual(lanes.flatMap((l) => l.tasks.flatMap((t) => t.tests ?? [])).sort(), [
+    'tests/navigation-offline-room.test.ts',
     'tests/navigation-room.test.ts',
     'tests/navigation.test.ts',
   ])

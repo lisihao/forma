@@ -17,6 +17,15 @@ import {
 
 const software = process.env.FORMA_CI_SWIFTSHADER === '1'
 const delivery = !software && !process.env.CI && process.argv.includes('--deliver')
+// Each CI lane runs on a fresh machine. Keep the real export, its source
+// obstacle data and the offline recipient together. Direct also tests closure.
+const groups = {
+  all: ['static', 'dynamic', 'direct', 'disabled', 'offline'],
+  routes: ['dynamic', 'direct', 'disabled'],
+  offline: ['static', 'offline'],
+}
+const lane = process.argv.find((arg) => arg.startsWith('--lane='))?.slice(7) ?? 'all'
+assert.ok(Object.hasOwn(groups, lane), 'Unknown navigation lane: ' + lane)
 const out = resolve(process.env.OUT || '.local/navigation')
 const file = join(out, 'Forma-Studio.html')
 await mkdir(out, { recursive: true })
@@ -372,7 +381,7 @@ async function track(p, kind) {
 }
 let active
 try {
-  if (!software) await room('seaside-residence')
+  if (!software && lane !== 'offline') await room('seaside-residence')
   const files = await readdir('dist/assets')
   assert.ok(!files.some((f) => renderer.test(f)))
   const bytes = await Promise.all(
@@ -393,7 +402,7 @@ try {
     rendererWasm: files.filter((f) => renderer.test(f)),
     raySynapse: '0.1.0-alpha.14',
   }
-  for (const kind of ['static', 'dynamic', 'direct', 'disabled', 'offline']) {
+  for (const kind of groups[lane]) {
     const { p, requests } = await room('dusk-showcase', kind === 'offline')
     active = p
     if (kind === 'static') {
@@ -455,7 +464,7 @@ try {
   assert.deepEqual(log.offlineHttp, [])
   assert.deepEqual(log.errors, [])
   log.passed = true
-  console.log('passed', Object.keys(log.cases), 'offline bytes', log.portableBytes)
+  console.log('passed', lane, Object.keys(log.cases), log.portableBytes ?? '')
 } catch (error) {
   if (active && !active.isClosed()) {
     console.log(

@@ -250,9 +250,9 @@ const showcasePath =
 const garmentPath =
   /^(?:tools\/garment\/|public\/plugins\/garment-packs\/|plugins\/actor-gnm-real\/(?:garment(?:-contact)?|sections|shoulders|inertia|gown)\.ts$|tests\/garment(?:-room)?\.test\.ts$)/
 const navigationPath =
-  /^(?:(?:src|tools)\/navigation\/|plugins\/nav-raysynapse\/|src\/motion\/route\.ts$|src\/showcase\/route-panel\.ts$|tests\/navigation(?:-room)?\.test\.ts$)/
+  /^(?:(?:src|tools)\/navigation\/|plugins\/nav-raysynapse\/|src\/motion\/route\.ts$|src\/showcase\/route-panel\.ts$|tests\/navigation(?:-room|-offline-room)?\.test\.ts$)/
 const testsForAssets = [
-  [navigationPath, /^navigation(?:-room)?$/],
+  [navigationPath, /^navigation(?:-room|-offline-room)?$/],
   [garmentPath, /^garment(?:-room)?$/],
   [showcasePath, /^showcase(?:-room)?$/],
   [/^src\/habitat\/motion-director\.ts$/, /^motion-community$/],
@@ -490,7 +490,11 @@ function walkingChange(paths, refs) {
 }
 export function plan(paths, full = false, refs = []) {
   const walking = !full && walkingChange(paths, refs)
-  const walkingTests = new Set(['tests/navigation.test.ts', 'tests/navigation-room.test.ts'])
+  const walkingTests = new Set([
+    'tests/navigation.test.ts',
+    'tests/navigation-room.test.ts',
+    'tests/navigation-offline-room.test.ts',
+  ])
   if (walking) {
     if (paths.some((p) => p.startsWith('src/motion/') || p.startsWith('src/habitat/')))
       for (const key of ['motion', 'motion-room', 'motion-gnm-room', 'motion-fullbody', 'task-motion'])
@@ -642,6 +646,7 @@ export function plan(paths, full = false, refs = []) {
     // at six lanes, additional tasks on that runner execute in series.
     const rooms = new Map([
       ['tests/navigation-room.test.ts', 'navigation-room'],
+      ['tests/navigation-offline-room.test.ts', 'navigation-offline'],
       ['tests/motion-room.test.ts', 'motion-pilot'],
       ['tests/motion-gnm-room.test.ts', 'motion-gnm'],
       ['tests/motion-fullbody-room.test.ts', 'motion-fullbody'],
