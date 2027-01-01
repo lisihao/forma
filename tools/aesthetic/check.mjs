@@ -15,6 +15,7 @@ import {
 import { gnrBinding, viewsForReview } from '../../plugins/actor-gnm-real/finish.ts'
 import installed from './installed.ts'
 import { calibrate } from './calibrate.mjs'
+import { lipProfile } from './lip-profile.mjs'
 import { verdict } from '../../src/aesthetic/core.ts'
 import { finishSpec } from '../../plugins/actor-gnm-real/finish.ts'
 
@@ -48,6 +49,7 @@ const evidence = {
   bytes: asset.length,
   sha256: sha(asset),
   frames: [],
+  lipFinishes: [],
   errors: [],
   offlineRequests: [],
   unsupported: ['independent-nail-bed', 'full-open-back'],
@@ -122,8 +124,8 @@ const sample = async (label) => {
   return snapshots.at(-1)
 }
 const names = viewsForReview.map((x) => x.id)
-async function images(which) {
-  for (const view of names) {
+async function images(which, views = names) {
+  for (const view of views) {
     await click('apps-view-' + view)
     await p.waitForFunction((v) => window.__habitat.stage.guide.aesthetic.review?.view === v, view)
     await waitForHabitat(p)
@@ -222,6 +224,14 @@ async function images(which) {
       ...(view === 'oblique' && { rimContinuity: 'unknown' }),
     }
     if (view === 'lip') {
+      const { metrics, zoom } = await p.evaluate(lipProfile, bytes.toString('base64'))
+      data.lipProfile = metrics
+      console.log('lip profile', which, metrics)
+      assert.ok(metrics.pass, 'Separate lip crease or lost mouth contrast: ' + JSON.stringify(metrics))
+      const enlarged = Buffer.from(zoom, 'base64')
+      if (which !== 'before')
+        await writeFile(join(out, 'lip-zoom-' + s.values.lipFinish + '.png'), enlarged)
+      if (which === 'after') await writeFile(join(out, 'lip-zoom-after.png'), enlarged)
       const gate = finishSpec().assertions[0]
       const reading = {
         view,
@@ -246,7 +256,8 @@ async function images(which) {
       for (const k of ['camera', 'projection', 'size', 'light', 'exposure'])
         assert.deepEqual(data[k], prev[k], view + ' ' + k + ' changed')
     }
-    evidence.frames.push(data)
+    if (views === names) evidence.frames.push(data)
+    else evidence.lipFinishes.push(data)
     console.log(filename, poseKey.slice(0, 12), pixels.meanLuma.toFixed(1))
   }
 }
@@ -303,6 +314,16 @@ try {
     const current = await sample(id)
     assert.deepEqual(current.values, expected.values)
     assert.deepEqual(current.ref, expected.ref)
+  }
+  // Keep the adopted pigment fixed and change only the finish film.
+  for (const style of ['matte', 'satin', 'gloss']) {
+    if (style === adopted.values.lipFinish) continue
+    await finish('finish-' + style)
+    const film = await sample(style)
+    assert.deepEqual(film.values, { ...adopted.values, lipFinish: style })
+    await images(style, ['lip'])
+    await finish('discard', 'idle')
+    assert.deepEqual((await sample('discard-' + style)).ref, adopted.ref)
   }
   assert.deepEqual(Object.keys(adopted.ref).sort(), ['specSha256', 'specUri'])
   const delta = Object.fromEntries(

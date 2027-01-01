@@ -95,16 +95,31 @@ uniform float fine;
 `
 const skinColor = `
   vec3 tint = texture2D(referenceFace,vAtlas).rgb;
-  float lip=smoothstep(.56,.89,vDermis.a);
-  float cavity=smoothstep(.05,.46,vDermis.a);
   float imageMask = vDermis.b;
+  // GNR1 stores skin / vermilion / mouth lining as (A,B) = (128,255),
+  // (245,255), (0,0). A alone cannot distinguish the two sides of the rim.
+  // Decode their barycentric weights in the neutral mouth patch (mm).
+  vec3 oral=(vTemplate-vec3(0.,1.533,.12))*1000.;
+  float mouth=smoothstep(-13.,-5.,oral.z)*(1.-smoothstep(21.5,27.,abs(oral.x)))
+    *(1.-smoothstep(10.,14.,abs(oral.y)));
+  float red=clamp((255.*vDermis.a-128.*imageMask)/117.,0.,1.);
+  float corner=smoothstep(16.,21.5,abs(oral.x));
+  float coverage=mouth*smoothstep(.01,.97,red+1.-imageMask)*(1.-.47*corner);
+  float cavity=mix(smoothstep(.05,.46,vDermis.a),smoothstep(.03,1.,imageMask),mouth);
+  // The measured cavity channel follows the inner roll as the mouth moves.
+  float fold=1.-smoothstep(.14,.87,vDermis.r);
+  float lip=coverage*cavity*(1.-fold)*(1.-.52*corner);
   // The original portrait supplies detailed albedo. Suppress broad baked
   // illumination before re-lighting it; preserve eyelash, brow and lip detail.
   vec3 intrinsic = clamp(tint / vec3(.753,.516,.440),.012,1.65);
   intrinsic = mix(intrinsic,pow(intrinsic,vec3(.78)),.30);
   vec3 base = complexion*mix(vec3(1.),intrinsic,imageMask);
-  vec3 lipAlbedo=lipstick*clamp(tint/max(vec3(.37,.099,.104),vec3(.01)),.32,2.25);
-  base=mix(base,lipAlbedo,lip*finishFilm.z);
+  // The flat portrait has a different smile. Remove its baked crease and
+  // colour boundary together, keeping the shape, pore field and live light.
+  base=mix(base,complexion*vec3(.885,.782,.728),mouth);
+  vec3 tissue=complexion*vec3(.78,.23,.225);
+  vec3 pigment=mix(tissue,lipstick,finishFilm.z);
+  base=mix(base,pigment*(1.-.49*fold)*(1.-.16*corner),coverage);
   // Rest-space zones stay attached to the same tissue through identity,
   // blink and head movement. The lid crease is above the curved lash line.
   vec3 zone=1000.*(vTemplate-vec3(0.,1.6,.034));
@@ -129,10 +144,16 @@ const skinColor = `
   // Rest metric, two overlapping oblique projections with different periods.
   vec2 dermalUv=(vRest.xy+vec2(vRest.z*.37,-vRest.z*.31))*27.;
   vec4 pore=texture2D(micro,dermalUv);
-  vec4 grain=texture2D(micro,mat2(.72,.64,-.64,.72)*dermalUv*.62);
+  // Stretch the existing micro field along the lip roll. The template
+  // coordinate pins fine creases to tissue through smiles and speech.
+  vec2 creaseUv=oral.xy*vec2(.012,.0021);
+  creaseUv.x+=.0023*sin(oral.x*.91+oral.y*.5)+oral.x*oral.y*.00013;
+  vec4 grain=texture2D(micro,mix(mat2(.72,.64,-.64,.72)*dermalUv*.62,creaseUv,mouth));
+  base*=1.+fine*coverage*((grain.a-.97)*.31+(grain.b-.48)*.26);
   base*=1.+fine*((grain.b-.48)*.072+(pore.a-.979)*.43);
   base*=mix(vec3(1.),vec3(1.036,.886,.86),blush*fine);
-  diffuseColor.rgb=mix(vec3(.10,.032,.024),base,cavity)*mix(1.,ambientCavity,fine);
+  vec3 lining=mix(vec3(.10,.032,.024),vec3(.042,.005,.008),mouth);
+  diffuseColor.rgb=mix(lining,base,cavity)*mix(1.,ambientCavity,fine);
   // Pigmented vellus roots on the actual scalp, tangent to the sweep.
   vec3 q=(vTemplate-vec3(0.,1.60,.034))*1000.;
   float az=atan(abs(q.x)*1.25,q.z);
@@ -217,6 +238,7 @@ export function complexion(
           vec3 lipH=normalize(lipV+normalize(vec3(-.38,.48,.94)));
           float lobe=pow(max(0.,dot(normal,lipH)),mix(30.,108.,finishFilm.y));
           float glaze=(.8+.2*grain.b)*lobe+.22*pow(1.-clamp(dot(normal,lipV),0.,1.),3.);
+          outgoingLight*=1.-coverage*(.42*fold+.33*(1.-cavity));
           outgoingLight+=vec3(1.,.86,.8)*lip*finishFilm.y*fine*glaze;
           #include <opaque_fragment>
         `,
