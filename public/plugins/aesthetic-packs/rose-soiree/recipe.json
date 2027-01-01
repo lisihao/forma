@@ -1,0 +1,13 @@
+{
+  "format": "forma.aesthetic-recipe/1",
+  "id": "rose-soiree",
+  "title": "晚宴玫瑰",
+  "description": "玫瑰红水光唇、15D 轻透黑丝和珠光发束。",
+  "author": "Forma contributors",
+  "changes": {
+    "lipFinish": "gloss",
+    "tint": "#ae3150",
+    "hosiery": "sheer15",
+    "lustre": "pearl"
+  }
+}
