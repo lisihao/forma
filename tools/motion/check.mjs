@@ -597,12 +597,26 @@ try {
         } else await page.waitForFunction(accepted, { before, id })
         checkpoint('device-' + id)
       }
+      // A contact receipt precedes the 1.5 s release timer and the walk back.
+      // Resuming here would queue a full-rate burst of SwiftShader draws ahead
+      // of the browser frames Playwright needs to check the real close button.
+      if (software) {
+        const returned = () => {
+          const { workTask, animated, metrics } = window.__habitat.stage
+          return workTask === null && !animated && !metrics.queued
+        }
+        for (let i = 0; i < 50 && !(await page.evaluate(returned)); i++)
+          await page.clock.fastForward(300)
+        assert.ok(await page.evaluate(returned), 'Actor did not return after device contact')
+        checkpoint('device-return')
+      }
     } finally {
       if (software) await page.clock.resume()
     }
     capture.deviceActions = await page.evaluate(() => window.__habitat.roomApps.log.map((l) => l.tool))
   }
   await click('apps-close')
+  checkpoint('apps-close')
   capture.quiet.push(await measureQuiet(page))
   capture.network = offline
   assert.deepEqual(offline, [])
