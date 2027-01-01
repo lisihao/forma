@@ -8,6 +8,7 @@ import { eyes } from './eyes'
 import { realize } from './customize'
 import { groom } from './groom'
 import { rig } from './rig'
+import { realPoise } from './poise'
 import { attention } from './motion'
 import { portraitKit } from './studio'
 
@@ -24,7 +25,7 @@ async function albedo(bytes: Uint8Array) {
   }
 }
 export async function loadActor(ctx: ActorContext, resources: readonly string[]) {
-  const [data, face, cloth] = await Promise.all(resources.map(readWorldResource))
+  const [data, face, cloth] = await Promise.all(resources.slice(0, 3).map(readWorldResource))
   ctx.signal.throwIfAborted()
   const pack = decodePack(data)
   const maps = await Promise.all([albedo(face), albedo(cloth)])
@@ -63,6 +64,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
   const strands = groom(pack, body.bones[5])
   mesh.material = skin.materials(optics.materials)
   const motion = attention()
+  const poise = realPoise(pack, mesh, body, ctx)
   let studio: ReturnType<typeof portraitKit> | undefined
   let id = '',
     model = projectIdentity(pack, {}),
@@ -84,6 +86,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     model = projectIdentity(pack, edited)
     body.fit(model.rest, model.joints, value.garments.cut !== 'day')
     xyz.set(model.rest)
+    poise.fit(model.rest, value.garments.cut !== 'day')
     skin.repaint(look)
     optics.paint(value.iris)
     strands.fit(model.rest, body.joints[5], value.hair)
@@ -113,7 +116,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     const aim = ctx.root
       .worldToLocal(eyed.clone())
       .sub(body.joints[6].clone().lerp(body.joints[7], 0.5))
-    const frame = motion.sample(t, cue, aim, portrait, lastLight, !!walk?.walking)
+    const frame = motion.sample(t, cue, aim, portrait, lastLight, !!walk?.walking || poise.walking())
     const reach =
       walk?.touch ?? (cue?.intent === 'point' ? { target: eyed, weight: frame.strength } : undefined)
     const next = Object.values(frame.expressions)
@@ -126,7 +129,11 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
       geo.computeVertexNormals()
       optics.update(xyz, body.joints[5], frame.blink)
     }
-    body.pose(frame, t, !!walk?.walking, eyed, reach)
+    body.pose(frame, eyed, reach, poise.apply)
+    if (poise.drape()) {
+      pos.needsUpdate = true
+      geo.computeVertexNormals()
+    }
     blink = frame.blink
     blinkPeak = Math.max(blinkPeak, blink)
     gaze = [frame.ex, frame.ey]
@@ -134,6 +141,11 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
   }
   return {
     root: mesh,
+    caps: poise.caps,
+    prepareMotion: poise.prepare,
+    setMotion: poise.setMotion,
+    motionReport: poise.report,
+    travel: poise.travel,
     paint,
     tick,
     head: body.focus,
@@ -150,6 +162,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
       ready: true,
       phase: 'ready',
       format: 'GNR1',
+      motionBinding: poise.diagnostics(),
       bones: body.bones.length,
       vertexCount: pack.h.vertices,
       triangleCount: pack.triangles.length / 3,

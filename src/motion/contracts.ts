@@ -127,6 +127,7 @@ export type MotionCaps = {
   poses: readonly Pose[]
   gestures: readonly string[]
   gaits: readonly ('captured' | 'styled')[]
+  gripHands?: readonly Side[]
   rigVersion: string
   stack: boolean
 }

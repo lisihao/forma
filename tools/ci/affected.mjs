@@ -313,7 +313,7 @@ function providerChange(paths, refs) {
 // every changed hunk in each shared file is motion wiring. Mixed edits take
 // the ordinary dependency walk, including unrelated consumers as required.
 const motionPath =
-  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-room)?\.test\.ts$)/
+  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/actor-gnm-real\/(?:poise|drape|rig|runtime|index)\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-gnm)?(?:-room)?\.test\.ts$)/
 const motionPorts = [
   [
     /^plugins\/actor-anime-code\/(?:index|motion|resources|runtime)\.ts$/,
@@ -375,6 +375,21 @@ export function plan(paths, full = false, refs = []) {
       motionTests.add('tests/actor-customize-contact.test.ts')
       motionTests.add('plugins/actor-anime-code/selftest.test.ts')
     }
+    if (
+      surfaces.some((p) =>
+        /^(?:plugins\/actor-gnm-real\/|tests\/motion-gnm|src\/motion\/pose\/|tools\/motion\/(?:gnm-|check\.mjs))/.test(
+          p,
+        ),
+      )
+    ) {
+      for (const test of [
+        'tests/motion-gnm-room.test.ts',
+        'tests/motion-gnm.test.ts',
+        'tests/actor-gnm-real.test.ts',
+        'plugins/actor-gnm-real/selftest.test.ts',
+      ])
+        motionTests.add(test)
+    }
     if (surfaces.includes('tests/pilot-resources.test.ts'))
       motionTests.add('tests/pilot-resources.test.ts')
     if (surfaces.includes('src/habitat/stage.ts')) motionTests.add('tests/task-motion.test.ts')
@@ -409,7 +424,7 @@ export function plan(paths, full = false, refs = []) {
     // The optical GPU checks have a real Vite/Chrome dependency. Ordinary
     // unit tests stay independent, and a focused push never opens every test.
     const browser =
-      /\/(?:a5-(?:previews|interior-gpu)|field-labels|motion-room|simready-(?:runtime|lazy)|companion-lifecycle)\.test\.ts$/
+      /\/(?:a5-(?:previews|interior-gpu)|field-labels|motion(?:-gnm)?-room|simready-(?:runtime|lazy)|companion-lifecycle)\.test\.ts$/
     for (const [id, tests] of [
       ['units', units.filter((f) => !browser.test(f))],
       ['browser-units', units.filter((f) => browser.test(f))],

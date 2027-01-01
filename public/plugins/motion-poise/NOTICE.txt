@@ -1,0 +1,44 @@
+# Attribution / 动作与代码授权
+
+## ACCAD / The Ohio State University
+
+Open Motion Project — Female 1. Source motion capture data by ACCAD / The Ohio State University.
+[Project & license](https://accad.osu.edu/research/motion-lab/mocap-system-and-data) ·
+[Original Female1_bvh.zip](https://accad.osu.edu/sites/accad.osu.edu/files/Female1_bvh.zip) ·
+[Action index](https://accad.osu.edu/sites/accad.osu.edu/files/ACCAD_mocap_Data_Female_1.pdf).
+Licensed under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/).
+
+Forma ships four normalized Female 1 excerpts and their retargeted Pilot caches. Modified with frame selection, centimetre to metre conversion, ZXY to quaternions, ToSpine consolidation, XZ origin adjustment and selected heading correction, optional removal of linear travel for the walk cycle, rig retargeting and quaternion packing. The derived ACCAD motion data remains CC BY 3.0. Retain the credit, links and modification notice when distributing a selection. No endorsement is implied.
+
+## Mesh2Motion
+
+[Mesh2Motion human animations](https://github.com/Mesh2Motion/mesh2motion-app/tree/342da14956893dab0d2a4687588c2ce09f423e01/static/assets/human/animations) and [asset license](https://github.com/Mesh2Motion/mesh2motion-app/blob/342da14956893dab0d2a4687588c2ce09f423e01/LICENSE-CC0.MD). Eight clips converted to VRMA and retargeted to Pilot. The corresponding normalized motion tracks use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) to the extent permitted. Source platform code uses MIT. The cache and character-specific data must also preserve their applicable notices.
+
+## Additional pose references
+
+The DevKit reference files (excluded here) are offline design examples. Static lower-body cues from [MakeHuman Community poses01](https://static.makehumancommunity.org/assets/assetpacks/poses01.html), Anrico (anrico_sitting03 and anrico_sitting10), Milkman (milkman_sit_01a), Mindfront (mindfront_sitting_in_armchair_holding_wine_glass), CC0. [Quaternius Woman](https://poly.pizza/m/AQsd9ngvKU) CC0, sitting and standing comparison curves. No original character assets included. Procedural adaptations and reference files are separate from the 12 source clips.
+
+## Code and rig credits
+
+Original reference tools and new adapters in this package are offered under licenses/LICENSE-code.txt. Preserve the Pilot notice in licenses/PILOT-LICENSE.txt for the target rig reference and idle-pose fallback data. Third-party dependencies are installed separately under their own licenses. Character assets are supplied by the user's existing checkout, outside this package. Retain Forma project notices and GNM / apparel / actor licenses as applicable when exporting the full product. No model, source avatar geometry, textures or third-party packages are included.
+MIT License
+
+Copyright (c) 2027 Forma Motion Kit contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

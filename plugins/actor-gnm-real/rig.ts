@@ -3,6 +3,8 @@ import { twoBonePoints } from '../../src/plugins/arm-ik'
 import type { MotionFrame } from './motion'
 import type { Pack } from './pack'
 
+export const pumpPitch = 0.563
+
 const V = THREE.Vector3,
   Q = THREE.Quaternion
 const axis = (a: THREE.Vector3, b: THREE.Vector3) => b.clone().sub(a).normalize()
@@ -44,6 +46,7 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
   }
   let grounded = false
   const planted = [0, 0]
+  const plantedRoot = new V()
   function plant() {
     // Set the base at the actual lowest sole sample of each shoe. Resolve
     // each ankle once per identity/outfit so an asymmetric stance still
@@ -67,6 +70,7 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
       bones[leg].position.y -= min[i] + lift
       planted[i] = min[i] + lift
     }
+    plantedRoot.copy(bones[0].position)
   }
   const eyeAxis = [new V(), new V()]
   const errorDegrees = [0, 0]
@@ -191,29 +195,54 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
       )
     }
   }
-  function pose(m: MotionFrame, t: number, walking: boolean, focal: THREE.Vector3, reach?: Reach) {
-    const gait = walking ? Math.sin(t * 7.5) : 0
+  function pose(m: MotionFrame, focal: THREE.Vector3, reach?: Reach, apply?: () => void) {
+    // Reset to the fitted standing height, never yesterday's animated pelvis.
+    if (grounded) bones[0].position.copy(plantedRoot)
     for (const bone of bones) bone.quaternion.identity()
     // Weight over the left foot, hip high on that side. Counter-rotate
     // the thorax and let the lumbar curve carry the head over the pelvis.
-    const still = walking ? 0 : 1
-    bones[0].position.x = joints[0].x + 0.027 * still
-    bones[0].rotation.set(0.057 * still, 0.124 * still + gait * 0.036, 0.082 * still)
-    bones[1].rotation.set(-0.193 * still, -0.043 * still, 0.032 * still)
-    bones[2].rotation.set(0.046 * still + m.breathing, -0.06 * still, -0.107 * still)
-    bones[3].rotation.set(
-      0.124 * still - m.breathing * 1.6,
-      m.headYaw * 0.18 - 0.092 * still,
-      -0.082 * still,
-    )
-    bones[4].rotation.set(-0.046 * still - m.headPitch * 0.29, m.headYaw * 0.29, 0.059 * still)
+    bones[0].position.x = joints[0].x + 0.027
+    bones[0].rotation.set(0.057, 0.124, 0.082)
+    bones[1].rotation.set(-0.193, -0.043, 0.032)
+    bones[2].rotation.set(0.046 + m.breathing, -0.06, -0.107)
+    bones[3].rotation.set(0.124 - m.breathing * 1.6, m.headYaw * 0.18 - 0.092, -0.082)
+    bones[4].rotation.set(-0.046 - m.headPitch * 0.29, m.headYaw * 0.29, 0.059)
     bones[5].rotation.set(
       0.087 - m.headPitch * 0.71,
-      m.headYaw * 0.53 + 0.026 * still,
-      0.086 * still - m.strength * 0.034,
+      m.headYaw * 0.53 + 0.026,
+      0.086 - m.strength * 0.034,
       'YXZ',
     )
     for (let i = 0; i <= 5; i++) local(i)
+    for (const [side, b] of [
+      [1, 9],
+      [-1, 33],
+    ]) {
+      const right = side > 0
+      const collar = b - 1
+      bones[collar].rotation.set(0.023, side * 0.085, side * (right ? 0.123 : 0.094))
+      local(collar)
+      const upper = new V(right ? -0.187 : 0.155, -1, right ? -0.118 : -0.004)
+      const lower = new V(right ? -0.079 : 0.125, -1, right ? 0.467 : 0.556)
+      absolute(b, new Q().setFromUnitVectors(bindAxis(b), upper.normalize()))
+      absolute(b + 1, new Q().setFromUnitVectors(bindAxis(b + 1), lower.normalize()))
+      relaxHand(b + 2, side, right ? (reach?.weight ?? 0) : 0)
+
+      // One soft knee and staggered feet. Foot and toe frames are solved
+      // independently of hip tilt so a heel and its sole share the floor.
+      const thigh = right ? 56 : 60
+      const femur = new V(right ? 0.071 : -0.115, -1, right ? 0.226 : -0.046)
+      const shin = new V(right ? -0.005 : -0.064, -1, right ? -0.11 : -0.119)
+      absolute(thigh, new Q().setFromUnitVectors(bindAxis(thigh), femur.normalize()))
+      absolute(thigh + 1, new Q().setFromUnitVectors(bindAxis(thigh + 1), shin.normalize()))
+      const pitch = heels ? pumpPitch : 0
+      const foot = new Q().setFromEuler(new THREE.Euler(pitch, right ? -0.129 : 0.23, 0, 'YXZ'))
+      absolute(thigh + 2, foot)
+      bones[thigh + 3].rotation.x = -pitch
+    }
+    plant()
+    apply?.()
+    mesh.updateWorldMatrix(true, true)
     // Each optical axis is measured from that identity's pupil ring.
     // Intersect both gaze rays at the *same* finite fixation point.
     const fixation = bones[5].worldToLocal(focal.clone())
@@ -239,43 +268,9 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
         visual.clone().applyQuaternion(bones[i].quaternion).angleTo(target),
       )
     }
-    for (const [side, b] of [
-      [1, 9],
-      [-1, 33],
-    ]) {
-      const right = side > 0
-      const collar = b - 1
-      bones[collar].rotation.set(0.023, side * 0.085, side * (right ? 0.123 : 0.094))
-      local(collar)
-      const upper = new V(right ? -0.187 : 0.155, -1, (right ? -0.118 : -0.004) - gait * 0.21 * side)
-      const lower = new V(right ? -0.079 : 0.125, -1, (right ? 0.467 : 0.556) - gait * 0.21 * side)
-      absolute(b, new Q().setFromUnitVectors(bindAxis(b), upper.normalize()))
-      absolute(b + 1, new Q().setFromUnitVectors(bindAxis(b + 1), lower.normalize()))
-      relaxHand(b + 2, side, right ? (reach?.weight ?? 0) : 0)
 
-      // One soft knee and staggered feet. Foot and toe frames are solved
-      // independently of hip tilt so a heel and its sole share the floor.
-      const thigh = right ? 56 : 60
-      const femur = new V(
-        (right ? 0.071 : -0.115) * still - 0.065 * gait * side,
-        -1,
-        (right ? 0.226 : -0.046) * still + gait * 0.33 * side,
-      )
-      const shin = new V(
-        (right ? -0.005 : -0.064) * still,
-        -1,
-        (right ? -0.11 : -0.119) * still + gait * 0.26 * side - Math.max(0, gait * side) * 0.37,
-      )
-      absolute(thigh, new Q().setFromUnitVectors(bindAxis(thigh), femur.normalize()))
-      absolute(thigh + 1, new Q().setFromUnitVectors(bindAxis(thigh + 1), shin.normalize()))
-      const pitch = heels ? 0.563 : 0
-      const foot = new Q().setFromEuler(new THREE.Euler(pitch, right ? -0.129 : 0.23, 0, 'YXZ'))
-      absolute(thigh + 2, foot)
-      bones[thigh + 3].rotation.x = -pitch
-    }
-    plant()
-    mesh.updateWorldMatrix(true, true)
     if (reach && reach.weight > 0) pointHand(reach)
+    // Resolve all twist followers only after pose, contact and pointing IK.
     for (let i = 64; i < 88; i++) {
       const f = h.fraction[i]
       bones[i].quaternion.copy(

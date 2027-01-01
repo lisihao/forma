@@ -7,6 +7,8 @@ import type {
   ActorLocomotion,
   FormaPlugin,
 } from '../../src/plugins/types'
+import catalog from '../../src/motion/catalog.json'
+import type { MotionFrame } from '../../src/motion/contracts'
 import { customize } from './customize'
 import type { DressedActor } from './runtime'
 import manifest from './plugin.json'
@@ -15,6 +17,8 @@ export const resources = [
   '/plugins/actor-gnm-real/gnm-bg3-pack.bin',
   '/habitat/lin.webp',
   '/habitat/wardrobe.webp',
+  ...catalog.clips.map((c) => '/plugins/motion-poise/' + c.vrma),
+  '/plugins/motion-poise/NOTICE.txt',
 ]
 type State = { phase: 'loading' | 'disposed' | 'failed' } | { phase: 'ready'; actor: DressedActor }
 export function mountReal(
@@ -31,8 +35,14 @@ export function mountReal(
     walk: ActorLocomotion | undefined
   const start = new THREE.Vector3()
   let heading = 0
+  let motion: MotionFrame | null = null
   const actor = () => (state.phase === 'ready' ? state.actor : undefined)
   const moveRoot = () => {
+    if (motion) {
+      ctx.root.position.fromArray(motion.root)
+      ctx.root.rotation.y = motion.yaw
+      return
+    }
     if (walk) ctx.root.position.fromArray(walk.position)
     else ctx.root.position.copy(start)
     ctx.root.rotation.y = walk?.yaw ?? heading
@@ -104,7 +114,20 @@ export function mountReal(
         ctx.request({ shadow: true })
       }
     },
+    motionCaps: () => actor()?.caps,
+    async prepareMotion(ids, signal) {
+      const live = actor()
+      if (!live) throw Error('写实角色尚未就绪')
+      await live.prepareMotion(ids, AbortSignal.any([ctx.signal, signal]))
+    },
+    setMotion(frame) {
+      motion = frame
+      actor()?.setMotion(frame)
+      moveRoot()
+    },
+    motionReport: () => actor()?.motionReport(),
     locomote(pose) {
+      actor()?.travel(pose)
       walk = pose
       moveRoot()
       if (!pose?.walking) tick(performance.now() / 1000)

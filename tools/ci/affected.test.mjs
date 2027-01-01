@@ -172,3 +172,16 @@ test('motion touches the seat runtime and its browser pass, without hiding mixed
   assert.ok(motionWiring('src/habitat/stage.ts', patch))
   assert.ok(!motionWiring('src/habitat/stage.ts', patch + '\n@@ -9 +9 @@\n+handleClick()'))
 })
+
+test('a fitted role runs its motion evidence and keeps the shader and unrelated actors out', () => {
+  const selected = tasks('plugins/actor-gnm-real/poise.ts', 'src/motion/pose/player.ts')
+  const tests = selected.flatMap((t) => t.tests ?? [])
+  assert.ok(
+    tests.includes('tests/motion-gnm-room.test.ts') && tests.includes('tests/motion-room.test.ts'),
+  )
+  assert.deepEqual(
+    selected.flatMap((t) => t.plugins ?? []),
+    ['actor-gnm-real'],
+  )
+  assert.ok(!selected.some((t) => ['customize', 'home', 'skills'].includes(t.id)))
+})

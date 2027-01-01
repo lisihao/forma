@@ -14,7 +14,8 @@ import {
 import { servePages } from '../pages-static.mjs'
 
 const local = process.argv.includes('--deliver')
-const out = resolve((local && process.env.OUT) || '.local/motion')
+const real = process.argv.includes('--gnm')
+const out = resolve((local && process.env.OUT) || (real ? '.local/motion-gnm' : '.local/motion'))
 await mkdir(out, { recursive: true })
 const site = await servePages()
 const software = process.env.FORMA_CI_SWIFTSHADER === '1'
@@ -28,6 +29,7 @@ const browser = await chromium.launch({
 const capture = {
   chrome: browser.version(),
   source: 'host_controls',
+  actor: real ? 'gnm-real' : 'anime-code',
   requests: [],
   errors: [],
   poses: {},
@@ -37,7 +39,7 @@ const capture = {
 const createPage = () =>
   browser.newPage({
     viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: software ? 0.375 : 1,
+    deviceScaleFactor: software ? 0.375 : local && real ? 1.5 : 1,
   })
 let page = await createPage()
 const click = (id) => page.click('#' + id)
@@ -77,11 +79,11 @@ const phase = (name) =>
 const record = async (on) => {
   if (!local) return
   if (on === true)
-    await page.evaluate(() => {
+    await page.evaluate((real) => {
       const stream = document.querySelector('#scene').captureStream(30)
       const recorder = new MediaRecorder(stream, {
         mimeType: 'video/webm;codecs=vp8',
-        videoBitsPerSecond: 6800000,
+        videoBitsPerSecond: real ? 12_000_000 : 6_800_000,
       })
       const chunks = []
       recorder.ondataavailable = (e) => chunks.push(e.data)
@@ -96,7 +98,7 @@ const record = async (on) => {
           recorder.stop()
         })
       recorder.start(1000)
-    })
+    }, real)
   else
     await writeFile(
       join(out, on === 'stand' ? 'stand.webm' : 'performance.webm'),
@@ -214,6 +216,16 @@ try {
   await waitForHabitat(page)
   capture.bootMotion = [...capture.requests]
   assert.deepEqual(capture.bootMotion, [])
+  if (real) {
+    await click('companion')
+    await click('select-gnm-real')
+    await page.waitForFunction(
+      () => window.__habitat?.stage?.guide?.format === 'GNR1' && window.__habitat.stage.guide.ready,
+    )
+    await click('companion-close')
+    await waitForHabitat(page)
+    assert.equal(capture.requests.filter((x) => x.endsWith('.vrma')).length, 0)
+  }
   await click('room-apps-open')
   await click('apps-motion')
   await page.waitForSelector('#motion-sit')
@@ -224,6 +236,7 @@ try {
         '.studio-dock,#design-tools,#atelier,.room-tools,#tour,#home-shots,.tool-strip,#shape-open,#world-open,#apps-status,#studio-apps{opacity:0!important}',
     })
   }
+  if (real) capture.before = await page.evaluate(() => window.__habitat.stage.guide.motionBinding)
   await record(true)
   await probe('walk', true)
   await begin('sit')
@@ -239,7 +252,7 @@ try {
   await probe('walk', false)
   const closed = await save('closed')
   assert.equal(closed.posture.pose, 'closed')
-  if (local) {
+  if (local || real) {
     await doMove('sideL')
     await doMove('anklesL')
   }
@@ -280,13 +293,36 @@ try {
   assert.equal(right.posture.pose, 'crossR')
   if (local) {
     await page.waitForTimeout(300)
-    await record(false)
+    if (real) {
+      // A continuous take including standing up. Restore the preceding
+      // seated state with a real undo for the detail views and offline test.
+      await begin('stand')
+      await phase('rise')
+      await page.waitForTimeout(700)
+      await save('rise-live')
+      await settled()
+      await save('standing-live')
+      await record(false)
+      await click('apps-hide')
+      await click('undo')
+      await page.waitForFunction(() => window.__habitat.stage.motion?.posture?.pose === 'crossR')
+      await settled()
+      await click('room-apps-open')
+      await click('apps-motion')
+      await click('motion-full')
+    } else await record(false)
   }
   for (const v of ['side', 'hands', 'feet', 'full']) {
     if (!local) break
     await click('motion-' + v)
     await page.waitForTimeout(160)
     await save('detail-' + v)
+  }
+  if (real) {
+    capture.liveBinding = await page.evaluate(() => window.__habitat.stage.guide.motionBinding)
+    assert.ok(capture.liveBinding.clips.includes('mesh-walk-female'))
+    assert.equal(capture.liveBinding.grip, false)
+    assert.equal(capture.requests.filter((x) => x.endsWith('.fpm')).length, 0)
   }
   capture.quiet.push(await measureQuiet(page))
   // The second swap is the interruption probe. Software GL can skip all
@@ -388,6 +424,20 @@ try {
   })
   const reopened = await save('reopened')
   assert.deepEqual(reopened.posture, right.posture)
+  if (real) {
+    assert.equal(await page.evaluate(() => window.__habitat.stage.guide.format), 'GNR1')
+    assert.ok(
+      await page.evaluate(() => {
+        const files = JSON.parse(document.getElementById('forma-world-resources').textContent)
+        const keys = Object.keys(files)
+        return (
+          keys.filter((k) => k.endsWith('.vrma')).length === 12 &&
+          !keys.some((k) => k.endsWith('.fpm')) &&
+          keys.includes('/plugins/motion-poise/NOTICE.txt')
+        )
+      }),
+    )
+  }
   await click('room-apps-open')
   await click('apps-motion')
   await page.waitForSelector('#motion-stand')
@@ -412,15 +462,45 @@ try {
   assert.notEqual(other.frame.seat.originWorldM[1], left.frame.seat.originWorldM[1])
   assert.notDeepEqual(other.frame.seat.front, left.frame.seat.front)
   await doMove('stand', 'other-standing')
-  await click('apps-devices')
-  await click('apps-play')
-  await page.waitForFunction(() => window.__habitat.roomApps.device?.on)
-  await click('apps-off')
-  await click('apps-browse')
-  await page.waitForFunction(() =>
-    window.__habitat.roomApps.log.some((l) => l.tool === 'desktop.browser'),
-  )
-  capture.deviceActions = await page.evaluate(() => window.__habitat.roomApps.log.map((l) => l.tool))
+  if (!real) {
+    await click('apps-devices')
+    // Two separate C1 transactions. Wait for each invocation receipt, including
+    // radio shutdown, before lending the actor to the next device. Under software
+    // GL advance the recipient clock in bounded steps so shader compilation cannot
+    // exhaust the 12.8 s reach window. The original fingertip gate still applies.
+    await page.waitForSelector('#apps-play')
+    if (software) {
+      const now = Date.now()
+      await page.clock.install({ time: new Date(now) })
+      await page.clock.pauseAt(new Date(now + 4000))
+    }
+    try {
+      for (const id of ['play', 'off', 'browse']) {
+        const before = await page.evaluate(() => window.__habitat.roomApps.log.length)
+        await page.locator('#apps-' + id).click({ force: software })
+        const accepted = ({ before, id }) => {
+          const { log, device, observation } = window.__habitat.roomApps
+          if (document.querySelector('#studio-apps').dataset.phase !== 'idle') return false
+          const receipt = log
+            .slice(before)
+            .find((l) => l.tool === (id === 'browse' ? 'desktop.browser' : 'desktop.radio'))
+          if (!receipt) return false
+          if (id === 'off') return !device.on
+          return observation?.contact && (id === 'play' ? device.on : observation.device === 'browser')
+        }
+        if (software) {
+          for (let i = 0; i < 50; i++) {
+            await page.clock.fastForward(300)
+            if (await page.evaluate(accepted, { before, id })) break
+          }
+          assert.ok(await page.evaluate(accepted, { before, id }), 'Unacknowledged device action ' + id)
+        } else await page.waitForFunction(accepted, { before, id })
+      }
+    } finally {
+      if (software) await page.clock.resume()
+    }
+    capture.deviceActions = await page.evaluate(() => window.__habitat.roomApps.log.map((l) => l.tool))
+  }
   await click('apps-close')
   capture.quiet.push(await measureQuiet(page))
   capture.network = offline
@@ -430,6 +510,11 @@ try {
     dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
     return { ...window.liveGL }
   })
+  assert.equal(Object.keys(capture.handlesAfterDisposal).length, 10)
+  assert.ok(
+    Object.values(capture.handlesAfterDisposal).every((v) => v === 0),
+    JSON.stringify(capture.handlesAfterDisposal),
+  )
   console.log('Done', JSON.stringify(capture.quiet))
 } catch (e) {
   console.error(
@@ -438,6 +523,7 @@ try {
       document.querySelector('#apps-status')?.textContent,
       window.__habitat?.stage?.motion?.events?.slice(-2),
       window.__habitat?.spec.character.posture,
+      window.__habitat?.roomApps?.observation,
     ]),
   )
   await page.screenshot({ path: join(out, 'problem.png') })

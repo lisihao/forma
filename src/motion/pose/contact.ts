@@ -56,7 +56,15 @@ export function weights(f: MotionFrame) {
   const mix = (k: string) => lerp(amount(f.pose, k), amount(f.goal, k), f.swing)
   return { side: mix('side'), ankles: mix('ankles'), cross: mix('cross') }
 }
-export function solveLeg(r: Rig, leg: Chain, s: number, f: MotionFrame, sole: number): Leg {
+export type Footwear = { pitch: number; toe: Q; kneeLift?: number; stanceZ?: number; toeOut?: number }
+export function solveLeg(
+  r: Rig,
+  leg: Chain,
+  s: number,
+  f: MotionFrame,
+  sole: number,
+  shoe?: Footwear,
+): Leg {
   const { side, ankles, cross } = weights(f)
   const [up, low, foot, toe] = leg,
     hip = r.here(up)
@@ -75,21 +83,21 @@ export function solveLeg(r: Rig, leg: Chain, s: number, f: MotionFrame, sole: nu
   kx = lerp(kx, s * 0.012, under)
   kx = lerp(kx, -s * 0.021, ease(over, 0.16, 1)) + s * 0.057 * flight
   let x = lerp(s * 0.069, s * 0.063, f.seated)
-  let z = lerp(0.038 + 0.016 * s, 0.116 + 0.028 * s, f.seated)
+  let z = lerp(0.038 + 0.016 * s, (shoe?.stanceZ ?? 0.116) + 0.028 * s, f.seated)
   x = lerp(x, s * 0.066 - 0.242 * side, lateral)
   z = lerp(z, 0.058 + 0.03 * s * side, lateral)
   const lead = s * ankles > 0
   x = lerp(x, -s * 0.044, angle)
   z = lerp(z, lead ? 0.244 : 0.006, angle) + (lead ? 0.077 : -0.01) * tap
   let y = sole + tap * (lead ? 0.093 : 0.014) + 0.026 * Math.sin(Math.PI * lateral)
-  let yaw = lerp(0.07, 0.022, f.seated) * s - 0.32 * side - 0.045 * ankles
+  let yaw = lerp(0.07, shoe?.toeOut ?? 0.022, f.seated) * s - 0.32 * side - 0.045 * ankles
   const R = Math.sqrt(Math.max(0.0001, upper * upper - (kx - hip.x) ** 2))
   const radius = Math.sqrt(Math.max(0.0001, lower * lower - (x - kx) ** 2))
   const plane = twoBonePoints(new V(0, hip.y, hip.z), new V(0, y, z), new V(0, 0, 1), R, radius)!
   const knee = plane.elbow.clone().setX(kx)
   let ankle = new V(x, y, z)
   if (over > 0) {
-    const ky = lerp(knee.y, hip.y + 0.29 * upper, over) + 0.118 * flight
+    const ky = lerp(knee.y, hip.y + (shoe?.kneeLift ?? 0.29) * upper, over) + 0.118 * flight
     knee.set(
       kx,
       ky,
@@ -108,9 +116,9 @@ export function solveLeg(r: Rig, leg: Chain, s: number, f: MotionFrame, sole: nu
       -0.08,
       Math.min(0.38, 0.276 + 0.12 * flight - Math.atan2(ankle.z - knee.z, knee.y - ankle.y)),
     ) * ease(over, 0, 0.32)
-  r.axis(foot, pitch, yaw, -s * 0.23 * over)
+  r.axis(foot, pitch + (shoe?.pitch ?? 0), yaw, -s * 0.23 * over)
   // Restore the toe roll relative to the boot in the original bind pose.
-  toe.quaternion.copy(r.rotation(foot).invert().multiply(r.rotation(toe)))
+  toe.quaternion.copy(shoe?.toe ?? r.rotation(foot).invert().multiply(r.rotation(toe)))
   return {
     hip,
     knee: r.here(low),

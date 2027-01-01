@@ -4,9 +4,10 @@ import { Vector3 as V, Quaternion as Q } from 'three'
 import { basis, dir, reach, type Rig, type Chain, type Leg } from './contact'
 import type { MotionFrame } from '../contracts'
 
-function calibrate(r: Rig, arm: Chain, s: number) {
+function calibrate(r: Rig, arm: Chain, s: number, profile: HandSurface) {
   const [, , hand, mid] = arm
-  const child = (name: string) => hand.children.find((o) => o.name.startsWith(name + '_01'))!
+  const child = (name: string) =>
+    profile.finger?.(hand, name) ?? hand.children.find((o) => o.name.startsWith(name + '_01'))!
   const f = dir(r.rest(hand), r.rest(mid)),
     side = dir(r.rest(child('pinky')), r.rest(child('index')))
   const n = f.clone().cross(side).normalize().multiplyScalar(s),
@@ -60,23 +61,29 @@ function calibrate(r: Rig, arm: Chain, s: number) {
     return { chain, a: sample(0), b: sample(1) }
   })
   return (wrist: V, along: V, across: V, weight: number, curl: number) => {
-    const reachable = reach(r, arm, wrist, new V(0.83 * s, -0.9, -0.69), weight)
+    const reachable = reach(r, arm, wrist, new V((profile.elbowOut ?? 0.83) * s, -0.9, -0.69), weight)
     r.aim(hand, basis(along, across).multiply(offset), weight)
     for (const d of curves)
       d.chain.forEach((j, k) => j.quaternion.slerp(d.a[k].clone().slerp(d.b[k], curl), weight))
     const pt = r.here(hand)
-    const palm = pt.clone().lerp(r.here(mid), 0.73)
+    const palm = pt.clone().lerp(r.here(mid), profile.palmAlong ?? 0.73)
     return { pt, palm, reachable }
   }
 }
 export type HandSurface = {
+  finger?: (hand: Chain[2], name: string) => Chain[2]
+  elbowOut?: number
+  palmAlong?: number
+  armReach?: number
+  wristSpread?: number
+  handLift?: number
   kneeRadius: number
   glovePad: number
   back: number
   overlap: readonly [number, number, number]
 }
 export function lapSolver(r: Rig, arms: Chain[], profile: HandSurface) {
-  const solve = arms.map((a, i) => calibrate(r, a, 1 - 2 * i))
+  const solve = arms.map((a, i) => calibrate(r, a, 1 - 2 * i, profile))
   return (f: MotionFrame, legs: Leg[], weight: number) => {
     const layer = f.stack
     const lower = layer?.lower === 'R' ? 1 : 0,
@@ -117,13 +124,15 @@ export function lapSolver(r: Rig, arms: Chain[], profile: HandSurface) {
         .lerp(side.hip, 0.3)
         .add(new V(s * 0.024, 0.119, -0.037))
       const raised = new V(
-        s * 0.16,
-        0.81 + 0.059 * Math.sin(f.swing * Math.PI) + (f.seat!.originWorldM[1] - f.root[1] - 0.46),
+        s * (profile.wristSpread ?? 0.16),
+        (profile.handLift ?? 0.81) +
+          0.059 * Math.sin(f.swing * Math.PI) +
+          (f.seat!.originWorldM[1] - f.root[1] - 0.46),
         0.006,
       )
       wait.lerp(raised, f.clearance)
       const centre = reachPoint.clone().addScaledVector(normal, profile.glovePad)
-      const target = wait.lerp(centre.addScaledVector(handLine, -0.049), a)
+      const target = wait.lerp(centre.addScaledVector(handLine, -(profile.armReach ?? 0.049)), a)
       target.y += (first ? 0.012 : 0.037) * Math.sin(Math.PI * a)
       const result = solve[i](target, handLine, bank, weight, 0.33 * (1 - f.clearance) + 0.73 * lift)
       wrists[i] = result.pt
