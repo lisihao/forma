@@ -56,8 +56,6 @@ async function open(name, offline = false) {
       if (r.url().includes('/motion-packs/ajian-')) row.requests.push(new URL(r.url()).pathname)
     }
   })
-  // Install before the lifetime probe so its rAF counter wraps the clock too.
-  if (software) await p.clock.install()
   await instrumentGL(p)
   await instrumentLifetime(p)
   await p.goto(offline ? pathToFileURL(file).href + '?diagnostics' : url)
@@ -103,6 +101,23 @@ async function open(name, offline = false) {
   row.startedWithAssets = row.requests.slice()
   assert.deepEqual(row.startedWithAssets, [])
   console.log('ready', name, row.gpu)
+  if (software) {
+    // Never let the Playwright clock replay overdue opening frames while
+    // SwiftShader is still compiling the world or switching companions.
+    await waitForHabitat(p)
+    const origin = await p.evaluate(() => performance.timeOrigin)
+    await p.clock.install({ time: new Date(origin) })
+    await p.clock.pauseAt(new Date(Date.now() + 4000))
+    // install() replaced the instrumented rAF. Count its requests as well,
+    // without resetting the lifetime counters collected during startup.
+    await p.evaluate(() => {
+      const request = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (cb) => {
+        window.frameRequests++
+        return request(cb)
+      }
+    })
+  }
   return p
 }
 async function close(p, name) {
@@ -143,7 +158,6 @@ function drift(samples) {
 async function play(p, role, key, shots = []) {
   const pack = packages[key],
     tool = 'motion-' + pack.id + '.play'
-  if (software) await p.clock.pauseAt(new Date((await p.evaluate(() => Date.now())) + 4000))
   const cursor = await p.evaluate((id) => {
     const samples = (window.fullBodySamples = [])
     window.sampling = true
@@ -188,18 +202,22 @@ async function play(p, role, key, shots = []) {
     let playing = false
     for (;;) {
       await p.clock.fastForward(playing ? step : 32)
-      const { done, count } = await p.evaluate(
-        (n) => ({
-          done: window.__habitat.showcase.attempts.length > n,
+      const { done, count } = await p.evaluate((n) => {
+        const { showcase, stage } = window.__habitat
+        const completed = showcase.attempts.length > n
+        if (completed) window.sampling = false
+        return {
+          done: completed && !stage.animated && !stage.metrics.queued,
           count: window.fullBodySamples.length,
-        }),
-        cursor,
-      )
+        }
+      }, cursor)
       if (done) break
       playing = count > 0
       assert.ok(performance.now() < until, role + ' ' + key + ' timed out after ' + count + ' frames')
     }
-    await p.clock.resume()
+    // All clips in this room share one controlled clock. Only release it
+    // after the final pose and garment have settled, before export/idle checks.
+    if (role === 'recipient' || key === keys.at(-1)) await p.clock.resume()
   }
   if (delivery) {
     for (const [ts, label] of shots) {
