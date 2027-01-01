@@ -1,4 +1,5 @@
 import installed, { collect } from './motion/installed'
+import finishes, { collectRecipes } from './aesthetic/installed'
 import { toolset } from '../src/plugins/ai-manifest'
 import { delivery } from './browser-delivery'
 import type { ExtensionEntry } from '../src/plugins/selection'
@@ -16,6 +17,8 @@ export function browserPlugins(): Plugin[] {
       name: 'forma-motion-manifests',
       enforce: 'pre',
       load(id) {
+        if (id === resolve('tools/aesthetic/installed.ts'))
+          return 'export default ' + JSON.stringify(collectRecipes())
         if (id === resolve('tools/motion/installed.ts'))
           return 'export default ' + JSON.stringify(collect())
       },
@@ -35,6 +38,11 @@ export function browserPlugins(): Plugin[] {
         const entries: ExtensionEntry[] = []
         const rows = enabled.map((p) => {
           const ports = p.extensions.map((e) => e.port + ':' + e.id)
+          const collection = installed.some((d) => 'motion-' + d.id === p.id)
+            ? 'motion-poise'
+            : finishes.some((d) => 'finish-' + d.id === p.id)
+              ? 'actor-gnm-real'
+              : undefined
           const requires = new Set<string>()
           for (const e of p.extensions) {
             if (e.port === 'widgets')
@@ -78,8 +86,10 @@ export function browserPlugins(): Plugin[] {
                 }),
             ) +
             ',load:()=>' +
-            (installed.some((d) => 'motion-' + d.id === p.id)
-              ? "import('./motion-poise/bundled').then(m=>({default:m.default.find(p=>p.id===" +
+            (collection
+              ? "import('./" +
+                collection +
+                "/bundled').then(m=>({default:m.default.find(p=>p.id===" +
                 JSON.stringify(p.id) +
                 ')}))'
               : 'import(' + JSON.stringify('./' + p.id + '/index.ts') + ')') +

@@ -1,5 +1,6 @@
 // Application composition root. Only reviewed modules are shipped to the browser
 // and offline player. A declaration can name a contribution, never import code.
+import communityFinishes from './actor-gnm-real/bundled'
 import communityMotions from './motion-poise/bundled'
 import poise from './motion-poise'
 import gpu3d from './compute-gpu3d'
@@ -49,6 +50,7 @@ export default [
   gpu3d,
   poise,
   ...communityMotions,
+  ...communityFinishes,
   facade,
   assembly,
   photoSolid,

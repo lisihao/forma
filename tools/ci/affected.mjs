@@ -354,8 +354,40 @@ function motionChange(paths, refs) {
     return motionWiring(f, git('diff', '--no-ext-diff', '--unified=0', ...refs, '--', f))
   })
 }
+const finishPath =
+  /^(?:(?:src|tools)\/aesthetic\/|plugins\/actor-gnm-real\/(?:bundled|recipes|finish|inspection)\.ts$|public\/plugins\/aesthetic-packs\/|tests\/aesthetic(?:-room)?\.test\.ts$)/
+// Bound the camera / appearance wiring by hunk. Mixed changes keep the
+// ordinary consumer walk as well as the appearance editor's own checks.
+const finishPorts = [
+  [/^plugins\/index\.ts$/, /communityFinishes/],
+  [/^src\/composer\/appearance\.ts$/, /assetUri|aesthetic|pinned/i],
+  [/^src\/habitat\/stage\.ts$|^src\/plugins\/types\.ts$/, /reviewShot|reviewAppearance/],
+  [/^src\/plugins\/ai-manifest\.ts$|^src\/studio-apps\/planner\.ts$/, /enumFields|enums|t\.plan/],
+  [/^src\/studio-apps\/panel\.(?:css|ts)$/, /finish|camera|mirror|aesthetic/i],
+  [/^tools\/(?:browser-plugins|player)\.ts$/, /collection|aesthetic|finishes/],
+  [/^plugins\/actor-gnm-real\/rig\.ts$/, /support\(evening/],
+]
+function finishChange(paths, refs) {
+  return (
+    paths.some((f) => finishPath.test(f)) &&
+    paths.every((f) => {
+      if (finishPath.test(f) || f.endsWith('.md') || suites.find(([id]) => id === 'routing')[1].test(f))
+        return true
+      if (/^plugins\/actor-gnm-real\/(?:index|runtime|complexion|groom)\.ts$/.test(f)) return true
+      const port = finishPorts.find(([re]) => re.test(f))
+      if (!port || !refs.length || !existsSync(f)) return false
+      const changes = git('diff', '--no-ext-diff', '--unified=0', ...refs, '--', f)
+        .split(/^@@ .*@@.*$/m)
+        .slice(1)
+      return changes.length > 0 && changes.every((h) => port[1].test(h))
+    })
+  )
+}
 export function plan(paths, full = false, refs = []) {
-  const motion = !full && motionChange(paths, refs)
+  const finish = !full && finishChange(paths, refs)
+  const legacyAppearance = paths.includes('src/composer/appearance.ts')
+  if (finish) paths = paths.filter((f) => !finishPorts.some(([re]) => re.test(f)))
+  const motion = !full && !finish && motionChange(paths, refs)
   const surfaces = motion ? paths : []
   if (motion)
     paths = paths.filter(
@@ -409,18 +441,22 @@ export function plan(paths, full = false, refs = []) {
     if (surfaces.includes('src/habitat/stage.ts')) motionTests.add('tests/task-motion.test.ts')
     if (surfaces.some((p) => p.startsWith('plugins/world-coastal-valley/')))
       motionTests.add('plugins/world-coastal-valley/selftest.test.ts')
-    const affected = motion
-      ? (f) => motionTests.has(f)
-      : full
-        ? () => true
-        : scoped
-          ? (f) =>
-              f === 'tests/compute-providers.test.ts' || f === 'plugins/compute-gpu3d/selftest.test.ts'
-          : affectedBy(paths)
+    const affected = finish
+      ? (f) => finishPath.test(f) || (legacyAppearance && f === 'tests/actor-appearance.test.ts')
+      : motion
+        ? (f) => motionTests.has(f)
+        : full
+          ? () => true
+          : scoped
+            ? (f) =>
+                f === 'tests/compute-providers.test.ts' ||
+                f === 'plugins/compute-gpu3d/selftest.test.ts'
+            : affectedBy(paths)
     const units = unitFiles().filter(
       (file) =>
         affected(file) ||
-        (!full && hit(motionPath) && /^tests\/motion(?:-room)?\.test\.ts$/.test(file)) ||
+        (!full && hit(finishPath) && finishPath.test(file)) ||
+        (!full && !finish && hit(motionPath) && /^tests\/motion(?:-room)?\.test\.ts$/.test(file)) ||
         testsForAssets.some(([re, t]) => hit(re) && t.test(posix.basename(file, '.test.ts'))),
     )
     const plugins = pluginNames().filter(
@@ -441,6 +477,7 @@ export function plan(paths, full = false, refs = []) {
     const rooms = new Map([
       ['tests/motion-room.test.ts', 'motion-pilot'],
       ['tests/motion-gnm-room.test.ts', 'motion-gnm'],
+      ['tests/aesthetic-room.test.ts', 'aesthetic-room'],
     ])
     for (const [file, name] of rooms) {
       if (!units.includes(file)) continue

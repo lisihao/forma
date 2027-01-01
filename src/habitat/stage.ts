@@ -442,6 +442,30 @@ export async function mountHabitat(
   const stage = rendererView
   const { scene, camera, renderer } = stage
   const portrait = portraitCamera(camera)
+  let reviewShot: ReturnType<NonNullable<ActorInstance['reviewAppearance']>>
+  let previousNear = camera.near
+  function reviewAppearance(id?: string) {
+    if (!reviewShot && !id) return false
+    if (
+      id &&
+      (split ||
+        portrait.active() ||
+        director?.active() ||
+        performanceState.active() ||
+        taskPerformance?.active())
+    )
+      return false
+    const frame = actor?.call('reviewAppearance', (a) => a.reviewAppearance?.(id))
+    if (id && !frame) return false
+    if (!reviewShot) previousNear = camera.near
+    reviewShot = frame
+    camera.near = frame ? 0.008 : previousNear
+    shot = undefined
+    if (id) resetNavigation()
+    pose()
+    stage.request()
+    return !!frame
+  }
   let actorRoot: THREE.Group | undefined
   let exterior: ReturnType<typeof createWeather>
   let tree: ReturnType<RoomAssets['createTree']> | undefined
@@ -713,6 +737,15 @@ export async function mountHabitat(
     if (pane) camera.aspect = pane.width / pane.height
     else if (canvas.clientWidth && canvas.clientHeight)
       camera.aspect = canvas.clientWidth / canvas.clientHeight
+    if (!pane && reviewShot) {
+      camera.position.copy(reviewShot.eye)
+      camera.lookAt(reviewShot.at)
+      camera.fov = reviewShot.fov
+      camera.zoom = 1
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      return
+    }
     if (!pane && portrait.active() && single) return portrait.place(portraitReference())
     const vertical = THREE.MathUtils.smoothstep(camera.aspect, 0.57, 0.86)
     // Beyond the original overview range, ease the optical axis down onto
@@ -1265,6 +1298,7 @@ export async function mountHabitat(
       file !== actorFile ||
       (awaiting ? !!actor || actorLoading : !actor?.active && !actorLoading)
     if (actorChanged) {
+      if (reviewShot) reviewAppearance()
       releaseMotion()
       starting = undefined
       if (performanceState.manipulating()) interrupt()
@@ -1691,6 +1725,7 @@ export async function mountHabitat(
     },
     visitingInterior: navigation.visiting,
     interiorPose: navigation.visitPose,
+    reviewAppearance,
     previewAppearance(draft: ActorAppearance | undefined) {
       return (
         actor?.call('previewAppearance', (a) => {

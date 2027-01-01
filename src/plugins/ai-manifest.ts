@@ -15,6 +15,8 @@ export type StudioTool = {
   slots: string[]
   scope: ToolScope
   params: z.ZodType
+  /** Use only finite string choices, validated again at invocation. */
+  plan?: 'enums'
   run?: (input: unknown, host: ToolHost, signal: AbortSignal) => unknown | Promise<unknown>
   /** The full schema is available locally. The planner receives a bounded index. */
   inputSchema?: Record<string, unknown>
@@ -67,7 +69,16 @@ export function describeTools(entries: AffordanceExtension[], query: ToolQuery =
       if (!query.detail && t.inputSchema) return []
       const schema = t.inputSchema ?? z.toJSONSchema(t.params, { io: 'input', unrepresentable: 'any' })
       const { $schema: _dialect, ...inputSchema } = schema
-      return [{ id: t.id, description: t.description, slots: t.slots, scope: t.scope, inputSchema }]
+      return [
+        {
+          id: t.id,
+          description: t.description,
+          slots: t.slots,
+          scope: t.scope,
+          ...(t.plan && { plan: t.plan }),
+          inputSchema,
+        },
+      ]
     })
     if (!tools.length) return []
     const assets = (g.assets?.() ?? []).filter((a) => !a.private || query.local).slice(0, 48)
@@ -87,3 +98,19 @@ export function describeTools(entries: AffordanceExtension[], query: ToolQuery =
   })
 }
 export type AIManifest = ReturnType<typeof describeTools>
+export function enumFields(schema: Record<string, unknown>) {
+  const props = schema.properties as
+    Record<string, { enum?: unknown[]; description?: string }> | undefined
+  if (!props || !Object.keys(props).length || Object.keys(props).length > 8)
+    throw Error('工具缺少有限选项')
+  return Object.entries(props).map(([key, f]) => {
+    if (
+      !Array.isArray(f.enum) ||
+      !f.enum.length ||
+      f.enum.length > 32 ||
+      f.enum.some((x) => typeof x !== 'string' || !x.trim())
+    )
+      throw Error('参数不属于枚举 ' + key)
+    return { key, guide: f.description || key, choices: f.enum as string[] }
+  })
+}

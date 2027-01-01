@@ -9,6 +9,8 @@ import type {
 } from '../../src/plugins/types'
 import catalog from '../../src/motion/catalog.json'
 import type { MotionFrame } from '../../src/motion/contracts'
+import { resolveFinish } from './finish'
+import { exposeFinishes, finishProvider } from './recipes'
 import { customize } from './customize'
 import type { DressedActor } from './runtime'
 import manifest from './plugin.json'
@@ -31,6 +33,7 @@ export function mountReal(
 ): ActorInstance {
   let state: State = { phase: 'loading' }
   let current: ActorAppearance | undefined, draft: ActorAppearance | undefined
+  let releaseFinishes: (() => void) | undefined
   let cue: ActorPerformance | null = null,
     walk: ActorLocomotion | undefined
   const start = new THREE.Vector3()
@@ -52,17 +55,25 @@ export function mountReal(
     const a = actor()
     state = { phase: 'disposed' }
     ctx.signal.removeEventListener('abort', dispose)
+    releaseFinishes?.()
     a?.dispose()
   }
   if (ctx.signal.aborted) dispose()
   else {
     ctx.signal.addEventListener('abort', dispose, { once: true })
     void load()
-      .then((a) => {
+      .then(async (a) => {
+        try {
+          await resolveFinish(draft ?? current)
+        } catch (e) {
+          a.dispose()
+          throw e
+        }
         if (state.phase !== 'loading') return a.dispose()
         state = { phase: 'ready', actor: a }
         a.paint(draft ?? current)
         ctx.root.add(a.root)
+        releaseFinishes = exposeFinishes(() => (actor() ? { evening: actor()!.evening() } : undefined))
         a.wake()
         tick(performance.now() / 1000)
         ctx.ready?.()
@@ -114,6 +125,7 @@ export function mountReal(
         ctx.request({ shadow: true })
       }
     },
+    reviewAppearance: (id) => actor()?.reviewAppearance(id),
     motionCaps: () => actor()?.caps,
     async prepareMotion(ids, signal) {
       const live = actor()
@@ -161,7 +173,11 @@ const plugin: FormaPlugin = {
       customize,
       mount: mountReal,
     })
-    return () => lease.dispose()
+    const tools = finishProvider(host)
+    return () => {
+      tools.dispose()
+      lease.dispose()
+    }
   },
 }
 export default plugin

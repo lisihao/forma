@@ -218,3 +218,14 @@ test('SwiftShader rooms get separate runners and single-file invocations even at
   const onlyPilot = plan([pilot]).flatMap((l) => l.tasks.flatMap((t) => t.tests ?? []))
   assert.ok(onlyPilot.includes(pilot) && !onlyPilot.includes(gnm))
 })
+
+test('an aesthetic recipe reaches the schema and room without running motion or home suites', () => {
+  const p = 'public/plugins/aesthetic-packs/berry/recipe.json'
+  assert.deepEqual(
+    tasks(p)
+      .flatMap((item) => item.tests ?? [])
+      .sort(),
+    ['tests/aesthetic-room.test.ts', 'tests/aesthetic.test.ts'],
+  )
+  assert.ok(ids(p, 'tools/world-skills-check.mjs').includes('skills'))
+})

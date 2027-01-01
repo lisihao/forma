@@ -337,6 +337,8 @@ export type ActorInstance = Instance<HabitatView> &
     fingertip?(): THREE.Vector3 | undefined
     /** Ephemeral, including while loading. Undefined returns to the last update. */
     previewAppearance?(draft: ActorAppearance | undefined): void
+    /** Lock one fitted pose for multiple observation cameras. Undefined releases the lock. */
+    reviewAppearance?(view?: string): { eye: THREE.Vector3; at: THREE.Vector3; fov: number } | undefined
     capabilities?(): ActorCustomizationCapabilities
     /** A support for a truncated model, measured in actor-local metres. */
     pedestal?(): Readonly<{ height: number; visible: boolean }> | undefined

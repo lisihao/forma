@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { finishValues } from './finish'
 import type { ActorLook } from '../../src/composer/appearance'
 import { realize } from './customize'
 import type { Pack } from './pack'
@@ -88,6 +89,7 @@ uniform sampler2D referenceFace;
 uniform sampler2D micro;
 uniform vec3 complexion;
 uniform vec3 lipstick;
+uniform vec3 finishFilm;
 uniform vec3 roots;
 uniform float fine;
 `
@@ -102,7 +104,7 @@ const skinColor = `
   intrinsic = mix(intrinsic,pow(intrinsic,vec3(.78)),.30);
   vec3 base = complexion*mix(vec3(1.),intrinsic,imageMask);
   vec3 lipAlbedo=lipstick*clamp(tint/max(vec3(.37,.099,.104),vec3(.01)),.32,2.25);
-  base=mix(base,lipAlbedo,lip*.76);
+  base=mix(base,lipAlbedo,lip*finishFilm.z);
   // Rest-space zones stay attached to the same tissue through identity,
   // blink and head movement. The lid crease is above the curved lash line.
   vec3 zone=1000.*(vTemplate-vec3(0.,1.6,.034));
@@ -153,7 +155,13 @@ const tangent = `
   vec3 b=orthoA*texDx.y+orthoB*texDy.y;
   float il=inversesqrt(max(1.e-18,max(dot(t,t),dot(b,b))));
   vec2 grad=(pore.xy-.5)*.63+(grain.xy-.5)*.24;
-  normal=normalize(normal+fine*1.85*(t*grad.x+b*grad.y)*il);
+  // A shallow clavicular furrow in template metres follows the fitted shoulders.
+  float collar=abs(vTemplate.x);
+  float clav=1000.*(vTemplate.y-1.365-.245*collar+.009*sin(collar*27.));
+  float ridge=clav*exp(-.009*clav*clav)*smoothstep(.015,.042,collar)*(1.-smoothstep(.125,.169,collar))*smoothstep(.01,.059,vTemplate.z);
+  float shoulder=smoothstep(1.24,1.34,vTemplate.y)*(1.-smoothstep(1.41,1.49,vTemplate.y));
+  grad.y+=.012*ridge;
+  normal=normalize(normal+fine*(1.85+shoulder*.38)*(t*grad.x+b*grad.y)*il);
 `
 // Integrate the red channel over a wider angle than blue. This is a
 // thickness-dependent wrapped lobe, not screen-space diffusion or a blur.
@@ -181,6 +189,7 @@ export function complexion(
     fine,
     complexion: { value: new THREE.Color() },
     lipstick: { value: new THREE.Color() },
+    finishFilm: { value: new THREE.Vector3(0.37, 0.19, 0.76) },
     roots: { value: new THREE.Color() },
     micro: { value: micro },
     referenceFace: { value: portrait },
@@ -196,9 +205,22 @@ export function complexion(
           '#include <roughnessmap_fragment>',
           `
    float roughnessFactor=mix(roughness,
-     clamp(.493+.28*(pore.b-.46)+.117*(1.-imageMask)-.119*lip-.072*oilZone-.045*cheek,.25,.76),fine);`,
+     clamp(.493+.28*(pore.b-.46)+.117*(1.-imageMask)-.119*lip-.072*oilZone-.045*cheek,.25,.76),fine);
+   roughnessFactor=mix(roughnessFactor,finishFilm.x,lip*fine);`,
         )
         .replace('#include <normal_fragment_maps>', tangent)
+        .replace(
+          '#include <opaque_fragment>',
+          `
+          // A second wet lobe follows surface normals, never a screen-space stripe.
+          vec3 lipV=normalize(vViewPosition);
+          vec3 lipH=normalize(lipV+normalize(vec3(-.38,.48,.94)));
+          float lobe=pow(max(0.,dot(normal,lipH)),mix(30.,108.,finishFilm.y));
+          float glaze=(.8+.2*grain.b)*lobe+.22*pow(1.-clamp(dot(normal,lipV),0.,1.),3.);
+          outgoingLight+=vec3(1.,.86,.8)*lip*finishFilm.y*fine*glaze;
+          #include <opaque_fragment>
+        `,
+        )
         .replace('#include <lights_physical_pars_fragment>', skinLighting),
     skinUniforms,
   )
@@ -280,6 +302,7 @@ export function complexion(
    `,
         ),
   )
+  const yarn = { value: new THREE.Vector2(1.42, 0.08) }
   const nylon = patch(
     new THREE.MeshPhysicalMaterial({
       roughness: 0.49,
@@ -290,11 +313,12 @@ export function complexion(
       side: THREE.DoubleSide,
     }),
     'stocking',
-    { bindHead: paint.bindHead, complexion: paint.complexion },
+    { bindHead: paint.bindHead, complexion: paint.complexion, yarn },
     (s) =>
-      s.replace(
-        '#include <normal_fragment_maps>',
-        `
+      s
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
       // Millimetre chart follows the skinned surface. Finer features only
       // change the lighting normal, never the garment or support geometry.
       vec2 chart=vAtlas*vec2(96.,220.)-vec2(48.,40.);
@@ -322,12 +346,22 @@ export function complexion(
       float cosine=max(.065,abs(dot(normal,normalize(vViewPosition))));
       // Longer optical path towards the limb silhouette. No transparent
       // sorting or bare leg mesh: the hosiery itself carries the skin tint.
-      float transmissionYarn=exp(-1.42/cosine);
+      // Artistic optical-depth presets. Denier is not a measured transmission.
+      float transmissionYarn=exp(-yarn.x/max(.08,cosine));
       float weave=sin(vRest.y*2740.+sin(vRest.x*290.))*(1.-smoothstep(.0009,.0026,fwidth(vRest.y)));
       diffuseColor.rgb=(vec3(.009,.006,.009)+complexion*(1.-dye*vec3(.151,.054,.018))*transmissionYarn*.69)*(.95+.04*weave);
     `,
-      ),
-    'uniform vec3 complexion;',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+        vec3 yarnV=normalize(vViewPosition);
+        float shine=pow(max(0.,dot(normal,normalize(yarnV+vec3(.46,.42,.79)))),22.);
+        outgoingLight+=yarn.y*(shine*.5+.21*pow(max(0.,1.-cosine),2.))*vec3(.94,.863,.82);
+        #include <opaque_fragment>
+      `,
+        ),
+    'uniform vec3 complexion; uniform vec2 yarn;',
   )
   // Let the curved upper reflect the room. The facing and sole are matte.
   const patent = new THREE.MeshPhysicalMaterial({
@@ -360,10 +394,18 @@ export function complexion(
     juniper: 0x33514c,
     ink: 0x24354c,
   }
-  function repaint(look: ActorLook) {
+  function repaint(look: ActorLook, finish: ReturnType<typeof finishValues>) {
+    const film = { gloss: [0.195, 0.83, 0.93], satin: [0.37, 0.19, 0.76], matte: [0.63, 0.02, 0.95] }[
+      finish.lipFinish
+    ]
+    paint.finishFilm.value.fromArray(film)
+    yarn.value.set(
+      { sheer15: 0.83, sheer20: 1.42, silk40: 2.14, opaque80: 3.85 }[finish.hosiery],
+      finish.lustre === 'pearl' ? 0.115 : 0.047,
+    )
     const resolved = realize(look)
     paint.complexion.value.set(resolved.skin)
-    paint.lipstick.value.set(resolved.lips)
+    paint.lipstick.value.set(look.lips ?? finish.tint)
     paint.roots.value.set(resolved.hair)
     knit.color.setHex(colors[resolved.garments.knit] ?? colors.flax)
     const palette: Record<string, number> = {

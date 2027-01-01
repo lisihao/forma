@@ -283,3 +283,22 @@
 .studio-dock nav svg {
   width: 15px;
 }
+.studio-dock .finish-cameras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.studio-dock .finish-cameras[hidden] {
+  display: none;
+}
+.studio-dock .finish-cameras button,
+.studio-dock button[id^='apps-finish-'] {
+  padding-inline: 6px;
+  flex: 1;
+}
+.studio-dock .finish-cameras [aria-pressed='true'],
+.studio-dock button[id^='apps-finish-'][aria-pressed='true'] {
+  background: var(--positive);
+  color: var(--accent);
+  font-weight: 650;
+}

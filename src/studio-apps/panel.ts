@@ -27,6 +27,8 @@ import type { Approval } from '../composer/studio'
 import { plugins } from '../plugins/runtime'
 import { ensureCatalog, ensureTools } from '../plugins/activation'
 import type { ToolAsset } from '../plugins/ai-manifest'
+import { finishPlan, finishSpec, finishValues } from '../../plugins/actor-gnm-real/finish'
+import { activeRecipes } from '../../plugins/actor-gnm-real/recipes'
 import { glassSlots, attachRoom, type Pane } from './windows'
 import { desktop, type Desktop, type Grant } from './desktop'
 import { hasCompanionService, totals, type Decision } from './bridge'
@@ -53,7 +55,16 @@ type Job =
   | {
       kind: 'preview'
       approval: Approval
-      proposal: Preview
+      proposal:
+        | Preview
+        | {
+            spec: Preview['spec']
+            ir: Preview['ir']
+            finish: true
+            tool: string
+            uri: string
+            lease: unknown
+          }
       before: NonNullable<ReturnType<Host['source']>>
     }
 type Tab = 'window' | 'devices' | 'mirror' | 'motion'
@@ -172,8 +183,34 @@ export function studioApps(
   const accept = action('adopt', '采用窗景', adopt, undefined, true)
   const abandon = action('discard', '取消预览', cancel)
   const controls = row(accept, abandon, stop)
+  const cameras = el('div', undefined, 'finish-cameras')
+  let cameraView = ''
+  function observe(id = '') {
+    if (!id) {
+      stage.reviewAppearance()
+      cameraView = ''
+    } else if (stage.reviewAppearance(id)) cameraView = id
+    else {
+      notify('请等动作停稳，再进入同姿对比。')
+      return false
+    }
+    for (const b of cameras.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(!!id && b.id === 'apps-view-' + id))
+    return true
+  }
+  for (const [id, label] of Object.entries({
+    lip: '唇妆',
+    neckline: '肩颈',
+    dorsal: '背部',
+    hands: '双手',
+    oblique: '鞋口',
+    room: '回到房间',
+  })) {
+    cameras.append(action('view-' + id, label, () => observe(id === 'room' ? '' : id)))
+  }
+  cameras.hidden = true
   review.append(status, controls)
-  root.append(head, command, tabs, content, review)
+  root.append(head, command, tabs, cameras, content, review)
   byId('room').append(root)
   for (const name of ['window', 'motion', 'devices', 'mirror'] as const) {
     const b = action(
@@ -212,6 +249,8 @@ export function studioApps(
     content.inert = tabs.inert = active || preview
     text.disabled = send.disabled = active || preview
     root.dataset.phase = current.kind
+    accept.textContent =
+      current.kind === 'preview' && 'finish' in current.proposal ? '采用造型' : '采用窗景'
     if (preview) {
       content.hidden = true
       tabs.hidden = true
@@ -235,6 +274,7 @@ export function studioApps(
       slots.map((s) => ({ value: s.id, label: s.label })),
     )
     if (tab === 'window') drawWindows()
+    if (tab === 'mirror') drawMirror()
   }
   function cancel() {
     const last = current
@@ -255,6 +295,22 @@ export function studioApps(
     if (current.kind !== 'preview') return
     const { approval, proposal, before } = current
     current = { kind: 'idle' }
+    if ('finish' in proposal) {
+      if (plugins.affordances.get(proposal.tool.split('.')[0]) !== proposal.lease) {
+        session.cancel()
+        host.refresh()
+        notify('配方已停用，已撤回预览。')
+        lock()
+        refresh()
+        return
+      }
+      host.adopt(session, approval, proposal, before)
+      record({ type: 'adopt', uri: proposal.uri, tool: proposal.tool })
+      notify('造型已采用。可一次撤销全部改动。')
+      lock()
+      refresh()
+      return
+    }
     host.adopt(session, approval, proposal, before)
     record({ type: 'adopt', uri: proposal.uri, target: proposal.slot.id })
     notify('已应用到' + proposal.slot.floor + ' 层窗面。可以撤销，或进屋查看。')
@@ -262,6 +318,7 @@ export function studioApps(
     refresh()
   }
   function hide() {
+    if (cameraView) observe()
     root.hidden = true
     toggle.setAttribute('aria-expanded', 'false')
     byId('room').removeAttribute('data-studio-tools')
@@ -437,6 +494,43 @@ export function studioApps(
         allows: (_, id) =>
           id === tool || (id === 'depth-interior.lumen-pt' && quality.value === 'lumen-pt' && local),
         async effect(id, input, lifetime) {
+          if (id === 'aesthetic.preview') {
+            const before = source()
+            const next = structuredClone(spec())
+            if (next.character.actor !== 'gnm-real') throw Error('当前角色不支持这套造型。')
+            const plan = await finishPlan(next.character.appearance, input)
+            valid(lifetime)
+            if (plan.unchanged) {
+              notify('当前已经是这套妆效。')
+              return { unchanged: true }
+            }
+            next.character.appearance = plan.appearance
+            const ir = structuredClone(before)
+            ir.world.character.appearance = plan.appearance
+            change('mirror')
+            if (!cameraView && !observe(plan.patch.set[0].section === 'finishes' ? 'lip' : 'oblique'))
+              throw Error('请先停稳再试妆。')
+            const proposal = {
+              finish: true as const,
+              spec: next,
+              ir,
+              tool,
+              uri: plan.ref.specUri,
+              lease: plugins.affordances.get(tool.split('.')[0]),
+            }
+            const approval = session.preview(session.begin(), habitatProject(next))
+            current = { kind: 'preview', proposal, before, approval }
+            host.refresh()
+            lock()
+            notify(
+              '正在试妆 · ' +
+                lipNames[plan.values.lipFinish] +
+                '唇妆 · ' +
+                hoseNames[plan.values.hosiery] +
+                '。可切换机位检查。',
+            )
+            return { patch: plan.patch, reference: plan.ref }
+          }
           if (id.startsWith('motion.') && motions) return motions.effect(id, input)
 
           if (id.startsWith('gpu3d.')) {
@@ -748,6 +842,36 @@ export function studioApps(
     content.append(bake)
     if (room.options.length) content.append(row(edit, exportRoom))
   }
+  const lipNames = { gloss: '水光', satin: '缎光', matte: '柔雾' }
+  const hoseNames = { sheer15: '15D', sheer20: '20D', silk40: '40D', opaque80: '80D' }
+  function drawFinishes() {
+    const person = spec().character
+    const available =
+      person.actor === 'gnm-real' && plugins.aiManifest({ ids: ['aesthetic.paint'] }).length > 0
+    cameras.hidden = !available
+    if (!available) return
+    const v = finishValues(finishSpec(person.appearance))
+    const options = (key: string, values: Record<string, string>, selected: string) =>
+      row(
+        ...Object.entries(values).map(([id, title]) => {
+          const b = action('finish-' + id, title, () =>
+            id === selected
+              ? observe(key === 'lipFinish' ? 'lip' : 'oblique')
+              : run('aesthetic.paint', { lipFinish: 'keep', hosiery: 'keep', [key]: id }),
+          )
+          b.setAttribute('aria-pressed', String(id === selected))
+          return b
+        }),
+      )
+    content.append(el('h3', '唇妆'), options('lipFinish', lipNames, v.lipFinish))
+    if (person.appearance?.adapterData?.['gnm-real']?.garments?.cut !== 'day')
+      content.append(el('h3', '黑色丝袜 · 厚度'), options('hosiery', hoseNames, v.hosiery))
+    for (const recipe of activeRecipes())
+      content.append(
+        action('finish-pack-' + recipe.id, recipe.title, () => run(recipe.tool, {}), Shirt, true),
+      )
+    content.append(el('small', '试妆仅供预览，确认后才会保存。切换机位时保持姿态。'))
+  }
   function drawMirror() {
     const upload = action('private', '从本机导入 Rigged GLB', () => {
       dispose()
@@ -755,7 +879,9 @@ export function studioApps(
       const hook = document.getElementById('private-import-vrm')
       if (hook) hook.click()
     })
-    content.replaceChildren(
+    content.replaceChildren()
+    drawFinishes()
+    content.append(
       el('h3', '私人造型工作台'),
       el('p', '设计脸型、发型和穿搭。同步后保存在这台设备，公开分享使用内置伴侣。'),
     )
@@ -767,6 +893,10 @@ export function studioApps(
     content.append(upload)
   }
   function change(name: Tab) {
+    if (name !== 'mirror') {
+      if (cameraView) observe()
+      cameras.hidden = true
+    }
     if (name !== 'devices') {
       devices?.dispose()
       devices = undefined
@@ -779,7 +909,10 @@ export function studioApps(
     }
     if (name === 'window') drawWindows()
     if (name === 'devices') drawDesktop()
-    if (name === 'mirror') drawMirror()
+    if (name === 'mirror') {
+      drawMirror()
+      if (!cameras.hidden) notify('切换特写对照妆效，或选择整套造型试用。')
+    }
   }
   function reveal() {
     toggle.setAttribute('aria-expanded', 'true')

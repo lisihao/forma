@@ -450,10 +450,11 @@ function hairSurface(scalp: Uint16Array) {
 function rndWidth(i: number) {
   return 1.45 + 1.3 * sin(i * 5.93)
 }
-function hairMaterial() {
+function hairMaterial(lustre: { value: number }) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.82 })
   m.customProgramCacheKey = () => 'gnr1-groom'
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.fibreGloss = lustre
     const vary = 'varying vec4 vFibre; varying vec3 vAxis;\n'
     shader.vertexShader =
       vary +
@@ -464,6 +465,7 @@ function hairMaterial() {
        vFibre=fibre; vAxis=normalize(normalMatrix*lockAxis);`,
       )
     shader.fragmentShader =
+      'uniform float fibreGloss;\n' +
       vary +
       shader.fragmentShader
         .replace(
@@ -484,11 +486,12 @@ function hairMaterial() {
           `
      vec3 T=normalize(vAxis);
      vec3 key=normalize(vec3(-.62,.74,.56)+normalize(vViewPosition));
-     float tangentHighlight=dot(T,key)+.107+.017*sin(seed);
-     float sheen=exp(-24.*tangentHighlight*tangentHighlight);
-     float soft=exp(-9.*pow(abs(dot(T,key)-.3),2.));
+     float glint=dot(normalize(T+(.09+.017*sin(seed))*normal),key);
+     float scatter=dot(normalize(T-.16*normal),key);
+     float sheen=pow(max(0.,1.-glint*glint),28.);
+     float soft=pow(max(0.,1.-scatter*scatter),9.);
      float visibility=.2+.8*max(0.,dot(normal,key));
-     outgoingLight+=visibility*(sheen*.027+soft*.007)*vec3(1.,.854,.71)*vFibre.w*
+     outgoingLight+=fibreGloss*visibility*(sheen*.048*vec3(1.,.89,.78)+soft*.078*sqrt(diffuseColor.rgb))*vFibre.w*
        (.57+.51*strands)*(.65+.35*lock);
      #include <opaque_fragment>
    `,
@@ -500,7 +503,8 @@ function hairMaterial() {
 /** Hair is a head-local accessory. Scale/translate from deformed skull
  * landmarks rather than guessing the displacement of a particular preset. */
 export function groom(pack: Pack, head: THREE.Bone) {
-  const hair = new THREE.Mesh(hairSurface(pack.scalp), hairMaterial())
+  const gloss = { value: 1 }
+  const hair = new THREE.Mesh(hairSurface(pack.scalp), hairMaterial(gloss))
   hair.name = 'Chestnut waves'
   hair.castShadow = true
   hair.receiveShadow = true
@@ -542,6 +546,11 @@ export function groom(pack: Pack, head: THREE.Bone) {
   }
   return {
     fit,
+    hair,
+    repaint(color: string, pearl: boolean) {
+      hair.material.color.set(color)
+      gloss.value = pearl ? 1.48 : 1
+    },
     dispose() {
       hair.removeFromParent()
       hair.geometry.dispose()

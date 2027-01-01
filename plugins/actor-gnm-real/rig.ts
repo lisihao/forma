@@ -301,6 +301,10 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
     bones,
     joints,
     fit,
+    support(evening: boolean) {
+      heels = evening
+      grounded = false
+    },
     pose,
     tip,
     focus,

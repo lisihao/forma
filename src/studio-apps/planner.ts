@@ -1,4 +1,5 @@
 import { plugins } from '../plugins/runtime'
+import { enumFields } from '../plugins/ai-manifest'
 import { componentRegistry } from '../world-planner/components'
 import { buildContext } from '../world-planner/context'
 import type { WorldIR } from '../world-ir/ir'
@@ -52,6 +53,17 @@ export async function planTools(
       args: await (await import('../motion/planner')).planMotion(tool, request, turns, signal),
     }
   const desc = tools.find((t) => t.id === tool)!
+  if (desc.plan === 'enums') {
+    const fields = enumFields(desc.inputSchema)
+    const args = await selectLocal(
+      desc.description + '\n' + fields.map((f) => f.key + ' ' + f.guide).join('\n'),
+      request,
+      fields,
+      turns,
+      signal,
+    )
+    return { tool, args }
+  }
   if (tool.startsWith('gpu3d.')) {
     const choices = (desc.inputSchema as { properties: { primitive: { enum: string[] } } }).properties
       .primitive.enum

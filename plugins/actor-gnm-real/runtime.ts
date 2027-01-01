@@ -1,5 +1,7 @@
 import * as THREE from 'three'
-import { readLook, type ActorAppearance } from '../../src/composer/appearance'
+import { inspection } from './inspection'
+import { finishSpec, finishValues, gnrBinding } from './finish'
+import { readLook, readAesthetic, type ActorAppearance } from '../../src/composer/appearance'
 import { readWorldResource } from '../../src/composer/world-resources'
 import type { ActorContext, ActorLocomotion, ActorPerformance } from '../../src/plugins/types'
 import { decodePack, express, projectIdentity, type Pack } from './pack'
@@ -28,6 +30,11 @@ export async function loadActor(ctx: ActorContext, resources: readonly string[])
   const [data, face, cloth] = await Promise.all(resources.slice(0, 3).map(readWorldResource))
   ctx.signal.throwIfAborted()
   const pack = decodePack(data)
+  if (crypto.subtle) {
+    const bytes = await crypto.subtle.digest('SHA-256', data.slice())
+    const digest = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+    if (digest !== gnrBinding.meshDigest) throw Error('GNR1 资产变化，请重新标定造型绑定。')
+  }
   const maps = await Promise.all([albedo(face), albedo(cloth)])
   try {
     ctx.signal.throwIfAborted()
@@ -66,8 +73,16 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
   const motion = attention()
   const poise = realPoise(pack, mesh, body, ctx)
   let studio: ReturnType<typeof portraitKit> | undefined
-  let id = '',
-    model = projectIdentity(pack, {}),
+  const review = inspection(mesh, strands.hair, ctx)
+  const primaryAim = new THREE.Vector3()
+  const counts = { projectIdentity: 0, bodyFit: 0, poiseFit: 0, groomFit: 0, repaint: 0 }
+  let bindKey = '',
+    paintKey = '',
+    groomKey = '',
+    supportKey = '',
+    lastTime = 0
+  let finish = finishValues(finishSpec())
+  let model: ReturnType<typeof projectIdentity>,
     edited: Record<string, number> = {}
   let lastLight = -1,
     portrait = false,
@@ -78,23 +93,55 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     breath = 0
   function paint(appearance?: ActorAppearance) {
     const look = readLook(appearance, 'gnm-real')
-    const key = JSON.stringify(look)
-    if (key === id) return false
-    id = key
     const value = realize(look)
-    edited = value.morphs
-    model = projectIdentity(pack, edited)
-    body.fit(model.rest, model.joints, value.garments.cut !== 'day')
-    xyz.set(model.rest)
-    poise.fit(model.rest, value.garments.cut !== 'day')
-    skin.repaint(look)
-    optics.paint(value.iris)
-    strands.fit(model.rest, body.joints[5], value.hair)
-    lastFrame = ''
+    const nextBind = JSON.stringify(pack.dials.map((d) => value.morphs[d.name] ?? 0))
+    const evening = value.garments.cut !== 'day'
+    const nextSupport = nextBind + ':' + evening
+    const nextGroom = nextBind
+    const nextPaint = JSON.stringify([
+      value.hair,
+      value.iris,
+      value.skin,
+      value.lips,
+      value.garments,
+      readAesthetic(appearance),
+    ])
+    const updatePose = supportKey !== nextSupport
+    if (!updatePose && nextPaint === paintKey) return false
+    finish = finishValues(finishSpec(appearance))
+    if (look.lips) finish.tint = look.lips
+    if (nextBind !== bindKey) {
+      edited = value.morphs
+      model = projectIdentity(pack, edited)
+      counts.projectIdentity++
+      body.fit(model.rest, model.joints, evening)
+      counts.bodyFit++
+      xyz.set(model.rest)
+      bindKey = nextBind
+    } else if (updatePose) body.support(evening)
+    if (updatePose) {
+      poise.fit(model.rest, evening)
+      counts.poiseFit++
+      supportKey = nextSupport
+      lastFrame = ''
+    }
+    if (nextGroom !== groomKey) {
+      strands.fit(model.rest, body.joints[5], value.hair)
+      counts.groomFit++
+      groomKey = nextGroom
+    }
+    if (nextPaint !== paintKey) {
+      skin.repaint(look, finish)
+      optics.paint(value.iris)
+      strands.repaint(value.hair, finish.lustre === 'pearl')
+      counts.repaint++
+      paintKey = nextPaint
+    }
     return true
   }
   const cam = new THREE.Vector3()
   function syncLighting() {
+    if (review.active()) return false
     const light = ctx.lighting?.()
     const irradiance = light?.irradiance ?? [1, 1, 1]
     const level = THREE.MathUtils.clamp(
@@ -111,8 +158,11 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     return true
   }
   function tick(t: number, cue: ActorPerformance | null, walk?: ActorLocomotion) {
+    if (review.active()) return
+    lastTime = t
     syncLighting()
     const eyed = cue?.target?.() ?? walk?.touch?.target ?? ctx.camera.position
+    primaryAim.copy(eyed)
     const aim = ctx.root
       .worldToLocal(eyed.clone())
       .sub(body.joints[6].clone().lerp(body.joints[7], 0.5))
@@ -147,6 +197,8 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     motionReport: poise.report,
     travel: poise.travel,
     paint,
+    reviewAppearance: (id?: string) => review.choose(id, lastTime, primaryAim),
+    evening: () => skin.colors.satin.visible,
     tick,
     head: body.focus,
     portraitStudio: () => (studio ??= portraitKit()),
@@ -162,6 +214,13 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
       ready: true,
       phase: 'ready',
       format: 'GNR1',
+      aesthetic: {
+        counts: { ...counts },
+        values: finish,
+        meshDigest: gnrBinding.meshDigest,
+        programs: ctx.renderer?.info.programs?.length,
+        review: review.diagnostics(),
+      },
       motionBinding: poise.diagnostics(),
       bones: body.bones.length,
       vertexCount: pack.h.vertices,

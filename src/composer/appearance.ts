@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { assetUri } from '../assets-hub/uri'
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 const id = z
@@ -29,13 +30,23 @@ const lookSchema = z.strictObject({
   profileId: id.optional(),
 })
 
+export const aestheticRef = z.strictObject({
+  specUri: assetUri,
+  specSha256: z.string().regex(/^[0-9a-f]{64}$/),
+})
+const pinned = z.strictObject({ parameters: aestheticRef })
 export const appearanceSchema = lookSchema.extend({
   version: z.literal(1).optional(),
   adapterData: fields(
     lookSchema.extend({
       parameters: fields(z.union([z.boolean(), z.number(), z.string().max(256)])).optional(),
     }),
-  ).optional(),
+  )
+    .refine(
+      (bag) => !Object.hasOwn(bag, 'aesthetic-v1') || pinned.safeParse(bag['aesthetic-v1']).success,
+      '美学引用仅接受版本 URI 和 SHA-256',
+    )
+    .optional(),
 })
 
 export type ActorAppearance = z.infer<typeof appearanceSchema>
@@ -67,4 +78,19 @@ export function writeLook(
         }
       : { ...look, version: 1, ...(a?.adapterData && { adapterData: a.adapterData }) },
   )
+}
+
+export function readAesthetic(a?: ActorAppearance) {
+  const ref = a?.adapterData?.['aesthetic-v1']
+  return ref ? Object.freeze(pinned.parse(ref).parameters) : undefined
+}
+export function pinAesthetic(
+  a: ActorAppearance | undefined,
+  reference: z.infer<typeof aestheticRef>,
+): ActorAppearance {
+  return appearanceSchema.parse({
+    ...a,
+    version: 1,
+    adapterData: { ...a?.adapterData, 'aesthetic-v1': { parameters: aestheticRef.parse(reference) } },
+  })
 }
