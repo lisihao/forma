@@ -1,0 +1,7 @@
+{
+  "id": "motion-poise",
+  "title": "人形动作与仪态",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "description": "可发现的席位与仪态指令。按需加载动作，原有表演在坐姿上叠加。"
+}

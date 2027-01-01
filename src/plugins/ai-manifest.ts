@@ -24,6 +24,7 @@ export type Toolset = {
   title: string
   forWidgets: string[]
   guidance: string
+  resources?: readonly string[]
   /** Public, JSON-only provider metadata. Never include local settings or credentials. */
   metadata?: () => Record<string, unknown> | undefined
   assets?: () => ToolAsset[]
@@ -37,6 +38,7 @@ export function registerAI(host: PluginHost, group: Toolset) {
     id: group.id,
     title: group.title,
     world: toolNamespace,
+    ...(group.resources && { resources: group.resources }),
     install: () => group,
   })
 }

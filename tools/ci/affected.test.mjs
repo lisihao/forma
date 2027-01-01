@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changes, plan, suites, providerWiring } from './affected.mjs'
+import { changes, plan, suites, providerWiring, motionWiring } from './affected.mjs'
 import { taskIds } from './run.mjs'
 
 const tasks = (...paths) => plan(paths).flatMap((l) => l.tasks)
@@ -157,4 +157,18 @@ test('push, new ref and PR respect the true base; moved and deleted files keep b
     process.chdir(original)
     rmSync(folder, { recursive: true, force: true })
   }
+})
+
+test('motion touches the seat runtime and its browser pass, without hiding mixed edits', () => {
+  const paths = ['src/motion/contracts.ts', 'plugins/motion-poise/index.ts']
+  const selected = tasks(...paths)
+  assert.deepEqual(selected.flatMap((t) => t.tests ?? []).sort(), [
+    'tests/motion-room.test.ts',
+    'tests/motion.test.ts',
+  ])
+  assert.ok(!selected.some((t) => ['lantern', 'home', 'customize'].includes(t.id)))
+  assert.ok(ids(...paths, 'tools/world-skills-check.mjs').includes('skills'))
+  const patch = '@@ -1 +1 @@\n+const director = await motionRoom()'
+  assert.ok(motionWiring('src/habitat/stage.ts', patch))
+  assert.ok(!motionWiring('src/habitat/stage.ts', patch + '\n@@ -9 +9 @@\n+handleClick()'))
 })

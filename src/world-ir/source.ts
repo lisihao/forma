@@ -30,6 +30,8 @@ export function liveWorldIR(source: WorldIR, spec: HabitatSpec, skin: string) {
     ir.world.character.actor = spec.character.actor
   if (spec.character.appearance === undefined) delete ir.world.character.appearance
   else ir.world.character.appearance = structuredClone(spec.character.appearance)
+  if (spec.character.posture) ir.world.character.posture = { ...spec.character.posture }
+  else delete ir.world.character.posture
   ir.domain.ledger = spec.ledger
   ir.domain.tasks = spec.tasks
   if (spec.board) ir.domain.board = spec.board

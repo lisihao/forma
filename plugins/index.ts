@@ -1,5 +1,6 @@
 // Application composition root. Only reviewed modules are shipped to the browser
 // and offline player. A declaration can name a contribution, never import code.
+import poise from './motion-poise'
 import gpu3d from './compute-gpu3d'
 import matsynth from './material-matsynth'
 import forge from './forge-sculta'
@@ -45,6 +46,7 @@ export default [
   keepsake,
   localCompute,
   gpu3d,
+  poise,
   facade,
   assembly,
   photoSolid,

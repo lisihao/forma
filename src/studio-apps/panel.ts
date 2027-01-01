@@ -6,6 +6,7 @@ import {
   Radio,
   Monitor,
   Shirt,
+  Armchair,
   X,
   ArrowUpRight,
   ArrowUp,
@@ -55,8 +56,8 @@ type Job =
       proposal: Preview
       before: NonNullable<ReturnType<Host['source']>>
     }
-type Tab = 'window' | 'devices' | 'mirror'
-const tabNames = { window: '窗景', devices: '桌面设备', mirror: '更衣镜' }
+type Tab = 'window' | 'devices' | 'mirror' | 'motion'
+const tabNames = { motion: '仪态', window: '窗景', devices: '桌面设备', mirror: '更衣镜' }
 const action = (
   id: string,
   title: string,
@@ -104,6 +105,7 @@ export function studioApps(
     if (!ir) throw Error('请在可改作的世界打开。')
     return ir
   }
+  let motions: ReturnType<typeof import('../motion/controls').motionControls> | undefined
   const session = host.current()
   const spec = () => readHabitat(session.current).spec
   const anchor = () => spec().widgets!.find((w) => w.type === 'assembly' && !w.shared && !w.asset)!.id
@@ -173,12 +175,18 @@ export function studioApps(
   review.append(status, controls)
   root.append(head, command, tabs, content, review)
   byId('room').append(root)
-  for (const name of ['window', 'devices', 'mirror'] as const) {
+  for (const name of ['window', 'motion', 'devices', 'mirror'] as const) {
     const b = action(
       name,
       tabNames[name],
       () => change(name),
-      name === 'window' ? PanelsTopLeft : name === 'devices' ? Radio : Shirt,
+      name === 'window'
+        ? PanelsTopLeft
+        : name === 'devices'
+          ? Radio
+          : name === 'motion'
+            ? Armchair
+            : Shirt,
     )
     tabs.append(b)
   }
@@ -260,6 +268,7 @@ export function studioApps(
   }
   function dispose() {
     if (life.signal.aborted) return
+    motions?.close()
     life.abort()
     if (current.kind !== 'idle') cancel()
     devices?.dispose()
@@ -412,6 +421,7 @@ export function studioApps(
     postBake?: string[],
   ) {
     valid(signal)
+    if (tool.startsWith('motion.')) change('motion')
     if (tool.startsWith('desktop.')) change('devices')
     if (tool.startsWith('depth-interior.')) change('window')
     if (tool.startsWith('humanoit.')) change('mirror')
@@ -427,6 +437,8 @@ export function studioApps(
         allows: (_, id) =>
           id === tool || (id === 'depth-interior.lumen-pt' && quality.value === 'lumen-pt' && local),
         async effect(id, input, lifetime) {
+          if (id.startsWith('motion.') && motions) return motions.effect(id, input)
+
           if (id.startsWith('gpu3d.')) {
             window.dispatchEvent(
               new CustomEvent('forma-compute-open', { detail: { method: id, ...(input as object) } }),
@@ -760,6 +772,10 @@ export function studioApps(
       devices = undefined
     }
     nameTab(name)
+    if (name === 'motion') {
+      content.replaceChildren(motions?.group ?? el('p', '当前角色或场景未提供可用座椅。'))
+      if (motions) notify('可以点选，也可以直接说出你想要的姿态。')
+    }
     if (name === 'window') drawWindows()
     if (name === 'devices') drawDesktop()
     if (name === 'mirror') drawMirror()
@@ -773,6 +789,11 @@ export function studioApps(
     reveal()
     if (current.kind !== 'idle') return
     await ensureTools(['assembly'])
+    if (!motions) {
+      const director = await stage.motionRoom()
+      if (director && !life.signal.aborted)
+        motions = (await import('../motion/controls')).motionControls(director, stage, run, notify)
+    }
     await hydrateRooms()
     await list()
     if (life.signal.aborted) return

@@ -259,3 +259,27 @@
     padding: 4px;
   }
 }
+
+.studio-dock .motion-controls {
+  display: grid;
+  gap: 8px;
+}
+.studio-dock .motion-controls .apps-row > button {
+  padding-inline: 5px;
+  font-size: 13px;
+}
+.studio-dock .motion-controls select {
+  flex: 1;
+}
+.studio-dock .motion-controls small {
+  line-height: 1.55;
+  color: var(--muted);
+}
+.studio-dock nav button {
+  gap: 4px;
+  padding-inline: 4px;
+  font-size: 13px;
+}
+.studio-dock nav svg {
+  width: 15px;
+}

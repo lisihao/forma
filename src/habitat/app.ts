@@ -2267,6 +2267,15 @@ async function start() {
         if (!future && view.projects && id !== board.selected()) board.attend(view, id)
       },
       widget: widgetAction,
+      savePosture: (p) => {
+        if (future || current().status !== 'idle') return
+        if (JSON.stringify(view.spec.character.posture) === JSON.stringify(p)) return
+        editHabitat(current(), (draft) => {
+          if (p) draft.character.posture = p
+          else delete draft.character.posture
+        })
+        refresh()
+      },
       owner: (pane) =>
         pane === undefined ? current() : (future?.fork.branches[pane].session ?? current()),
       orient: audio.orient,

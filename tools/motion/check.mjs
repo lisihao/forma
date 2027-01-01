@@ -1,0 +1,349 @@
+// One production-room pass. --deliver records the canvas without changing the
+// actor clock; CI never asks a model, reaches a bridge or writes outside .local.
+import assert from 'node:assert/strict'
+import { mkdir, writeFile, stat } from 'node:fs/promises'
+import { resolve, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium } from 'playwright-core'
+import {
+  instrumentGL,
+  instrumentLifetime,
+  measureQuiet,
+  waitForHabitat,
+} from '../habitat-gpu-check.mjs'
+import { servePages } from '../pages-static.mjs'
+
+const local = process.argv.includes('--deliver')
+const out = resolve((local && process.env.OUT) || '.local/motion')
+await mkdir(out, { recursive: true })
+const site = await servePages()
+const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+const capture = {
+  chrome: browser.version(),
+  source: 'host_controls',
+  requests: [],
+  errors: [],
+  poses: {},
+  network: [],
+  quiet: [],
+}
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+const click = (id) => page.click('#' + id)
+const read = () => page.evaluate(() => window.__habitat.stage.motion)
+const shot = async (name) => {
+  if (!local) return
+  const data = await page.evaluate(() => document.querySelector('#scene').toDataURL('image/png'))
+  if (data.length < 40000) await page.locator('#scene').screenshot({ path: join(out, name + '.png') })
+  else await writeFile(join(out, name + '.png'), Buffer.from(data.split(',')[1], 'base64'))
+}
+const save = async (name) => {
+  const m = await read()
+  capture.poses[name] = { ...m, events: undefined }
+  console.log(name, m.frame?.phase, m.posture?.pose, m.report?.gapsMm, m.report?.soleMm)
+  await shot(name)
+  return m
+}
+const settled = async () => {
+  await page.waitForFunction(() => {
+    const m = window.__habitat.stage.motion
+    return !!m?.frame && !m.pending && !m.active && m.report?.epoch === m.frame.epoch
+  })
+}
+const begin = async (key) => {
+  const n = await page.evaluate(() => window.__habitat.stage.motion.events.at(-1)?.id)
+  await click('motion-' + key)
+  await page.waitForFunction((last) => window.__habitat.stage.motion.events.at(-1)?.id !== last, n)
+  const m = await read()
+  assert.ok(!m.events.at(-1).reason, JSON.stringify(m.events.at(-1)))
+}
+const doMove = async (key, name = key) => {
+  await begin(key)
+  await settled()
+  return save(name)
+}
+const phase = (name) =>
+  page.waitForFunction((name) => window.__habitat.stage.motion.frame?.phase === name, name)
+const record = async (on) => {
+  if (!local) return
+  if (on === true)
+    await page.evaluate(() => {
+      const stream = document.querySelector('#scene').captureStream(30)
+      const recorder = new MediaRecorder(stream, {
+        mimeType: 'video/webm;codecs=vp8',
+        videoBitsPerSecond: 6800000,
+      })
+      const chunks = []
+      recorder.ondataavailable = (e) => chunks.push(e.data)
+      window.stopRecording = () =>
+        new Promise((done) => {
+          recorder.onstop = async () => {
+            stream.getTracks().forEach((t) => t.stop())
+            const reader = new FileReader()
+            reader.onload = () => done(reader.result.split(',')[1])
+            reader.readAsDataURL(new Blob(chunks))
+          }
+          recorder.stop()
+        })
+      recorder.start(1000)
+    })
+  else
+    await writeFile(
+      join(out, on === 'stand' ? 'stand.webm' : 'performance.webm'),
+      Buffer.from(await page.evaluate(() => window.stopRecording()), 'base64'),
+    )
+}
+async function probe(key, start) {
+  if (start)
+    return page.evaluate(() => {
+      const frames = []
+      let next
+      const frame = (t) => {
+        const m = window.__habitat.stage.motion
+        if (m.frame && m.report)
+          frames.push({
+            t,
+            ...m.report,
+            base: m.frame.base?.id,
+            turn: m.frame.travel / m.frame.stride || 0,
+            goal: m.frame.goal,
+            u: m.frame.u,
+            layers: m.frame.layers.length,
+          })
+        next = requestAnimationFrame(frame)
+      }
+      window.endSample = () => {
+        cancelAnimationFrame(next)
+        return frames
+      }
+      next = requestAnimationFrame(frame)
+    })
+  const samples = await page.evaluate(() => window.endSample())
+  if (local) await writeFile(join(out, key + '.json'), JSON.stringify(samples))
+  const mm = (a, b) => 1000 * Math.hypot(...a.map((x, i) => x - b[i]))
+  const anchors = [null, null]
+  let drift = 0,
+    lockFrames = 0,
+    wristStep = 0,
+    maxSpeed = 0,
+    kneeDrift = 0,
+    cycleStep = 0,
+    maxGap = 0
+  let movingHands = 0
+  const order = []
+  for (const [i, v] of samples.entries()) {
+    const prev = samples[i - 1]
+    if (key === 'walk' && v.phase !== 'approach') continue
+    if (key === 'swap' && v.stack) {
+      const s = v.stack
+      if (v.phase === 'release') assert.ok(s.upperW <= s.lowerW + 1e-6)
+      if (v.phase === 'settle') assert.ok(s.lowerW >= s.upperW - 1e-6)
+      if ((s.upperW > 0 && s.upperW < 1) || (s.lowerW > 0 && s.lowerW < 1)) movingHands++
+      if (order.at(-1) !== v.phase) order.push(v.phase)
+    }
+    for (const j of [0, 1]) {
+      if (key === 'walk' && v.support[j]) {
+        anchors[j] ??= v.feet[j]
+        drift = Math.max(drift, mm(v.feet[j], anchors[j]))
+        lockFrames++
+      } else anchors[j] = null
+      if (
+        prev &&
+        prev.phase === 'approach' &&
+        v.phase === 'approach' &&
+        Math.floor(v.turn) !== Math.floor(prev.turn)
+      )
+        cycleStep = Math.max(cycleStep, mm(v.feet[j], prev.feet[j]))
+      if (prev && v.t > prev.t) {
+        const dx = mm(v.wrists[j], prev.wrists[j])
+        wristStep = Math.max(wristStep, dx)
+        maxSpeed = Math.max(maxSpeed, dx / (v.t - prev.t))
+      }
+      if (key === 'talk') {
+        kneeDrift = Math.max(kneeDrift, mm(v.knees[j], samples[0].knees[j]))
+        assert.equal(v.phase, 'seated')
+      }
+      maxGap = Math.max(maxGap, Math.abs(v.gapsMm[j] ?? 0))
+    }
+  }
+  const result = {
+    samples: samples.length,
+    lockFrames,
+    stanceDriftMm: drift,
+    cycleBoundaryFrameStepMm: cycleStep,
+    maxWristFrameMm: wristStep,
+    maxWristMps: maxSpeed,
+    maxKneeDriftMm: kneeDrift,
+    maxProxyGapMm: maxGap,
+    movingHands,
+    order,
+  }
+  console.log(key, JSON.stringify(result))
+  if (key === 'walk' && lockFrames) assert.ok(drift <= 5, JSON.stringify(result))
+  if (key === 'talk') assert.ok(kneeDrift <= 5 && maxGap <= 5, JSON.stringify(result))
+  if (key === 'swap' && local)
+    assert.ok(order.includes('release') && order.includes('transfer') && order.includes('settle'))
+  capture[key] = result
+}
+try {
+  await instrumentGL(page)
+  await instrumentLifetime(page)
+  page.on('pageerror', (e) => capture.errors.push(e.message))
+  page.on('request', (r) => {
+    if (/\.fpm|\.vrma|motion-director|pose-clips|\/motion\//.test(r.url()))
+      capture.requests.push(r.url().split('/').at(-1))
+  })
+  page.setDefaultTimeout(20000)
+  await page.goto(site.url + 'habitat.html?diagnostics#seaside-residence')
+  await page.waitForFunction(() => window.__habitat?.stage?.guide?.ready)
+  await waitForHabitat(page)
+  capture.bootMotion = [...capture.requests]
+  assert.deepEqual(capture.bootMotion, [])
+  await click('room-apps-open')
+  await click('apps-motion')
+  await page.waitForSelector('#motion-sit')
+  if (local) {
+    await page.screenshot({ path: join(out, 'controls.png') })
+    await page.addStyleTag({
+      content:
+        '.studio-dock,#design-tools,#atelier,.room-tools,#tour,#home-shots,.tool-strip,#shape-open,#world-open,#apps-status,#studio-apps{opacity:0!important}',
+    })
+  }
+  await record(true)
+  await probe('walk', true)
+  await begin('sit')
+  if (local) {
+    await phase('approach')
+    await page.waitForTimeout(750)
+    await save('approach')
+    await phase('descent')
+    await page.waitForTimeout(1030)
+    await save('descent')
+  }
+  await settled()
+  await probe('walk', false)
+  const closed = await save('closed')
+  assert.equal(closed.posture.pose, 'closed')
+  if (local) {
+    await doMove('sideL')
+    await doMove('anklesL')
+  }
+  const left = await doMove('crossL')
+  assert.equal(left.posture.pose, 'crossL')
+  assert.equal(left.report.stack.upperW, 1)
+  await probe('talk', true)
+  await begin('talk')
+  if (local) {
+    await page.waitForTimeout(1070)
+    await save('conversation')
+  }
+  await settled()
+  await probe('talk', false)
+  assert.deepEqual((await read()).posture, left.posture)
+  await probe('swap', true)
+  await begin('swap')
+  if (local) {
+    await phase('transfer')
+    await page.waitForTimeout(1000)
+    await save('changing')
+  }
+  await settled()
+  await probe('swap', false)
+  const right = await save('crossR')
+  assert.equal(right.posture.pose, 'crossR')
+  if (local) {
+    await page.waitForTimeout(300)
+    await record(false)
+  }
+  for (const v of ['side', 'hands', 'feet', 'full']) {
+    if (!local) break
+    await click('motion-' + v)
+    await page.waitForTimeout(160)
+    await save('detail-' + v)
+  }
+  capture.quiet.push(await measureQuiet(page))
+  await begin('swap')
+  await phase('release')
+  await click('motion-cancel')
+  await settled()
+  assert.deepEqual((await read()).posture, right.posture)
+  capture.cancelled = (await read()).events.at(-1)
+  await click('apps-hide')
+  await click('undo')
+  await page.waitForFunction(() => window.__habitat.stage.motion?.posture?.pose === 'crossL')
+  await click('redo')
+  await page.waitForFunction(() => window.__habitat.stage.motion?.posture?.pose === 'crossR')
+  capture.undoRedo = true
+  const file = join(out, 'Forma-Studio.html')
+  await click('export')
+  const [download] = await Promise.all([page.waitForEvent('download'), click('share-download')])
+  await download.saveAs(file)
+  capture.bytes = (await stat(file)).size
+  console.log('Saved HTML', capture.bytes)
+  const offline = []
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url())) offline.push(r.url())
+  })
+  await page.context().setOffline(true)
+  await page.goto(pathToFileURL(file).href + '?diagnostics')
+  await page.waitForFunction(() => window.__habitat?.stage?.motion?.frame?.phase === 'seated')
+  const reopened = await save('reopened')
+  assert.deepEqual(reopened.posture, right.posture)
+  await click('room-apps-open')
+  await click('apps-motion')
+  await page.waitForSelector('#motion-stand')
+  if (local) {
+    await page.addStyleTag({
+      content:
+        '.studio-dock,#design-tools,#atelier,.room-tools,#tour,#home-shots,.tool-strip,#shape-open,#world-open,#apps-status,#studio-apps{opacity:0!important}',
+    })
+    await record(true)
+  }
+  await begin('stand')
+  if (local) {
+    await phase('rise')
+    await page.waitForTimeout(640)
+    await save('rising')
+  }
+  await settled()
+  assert.equal((await save('standing')).frame.phase, 'standing')
+  if (local) await record('stand')
+  await page.selectOption('#motion-seat', 'bay-chair')
+  const other = await doMove('sit', 'other-seat')
+  assert.notEqual(other.frame.seat.originWorldM[1], left.frame.seat.originWorldM[1])
+  assert.notDeepEqual(other.frame.seat.front, left.frame.seat.front)
+  await doMove('stand', 'other-standing')
+  await click('apps-devices')
+  await click('apps-play')
+  await page.waitForFunction(() => window.__habitat.roomApps.device?.on)
+  await click('apps-off')
+  await click('apps-browse')
+  await page.waitForFunction(() =>
+    window.__habitat.roomApps.log.some((l) => l.tool === 'desktop.browser'),
+  )
+  capture.deviceActions = await page.evaluate(() => window.__habitat.roomApps.log.map((l) => l.tool))
+  await click('apps-close')
+  capture.quiet.push(await measureQuiet(page))
+  capture.network = offline
+  assert.deepEqual(offline, [])
+  assert.deepEqual(capture.errors, [])
+  capture.handlesAfterDisposal = await page.evaluate(() => {
+    dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
+    return { ...window.liveGL }
+  })
+  console.log('Done', JSON.stringify(capture.quiet))
+} catch (e) {
+  console.error(
+    e,
+    await page.evaluate(() => [
+      document.querySelector('#apps-status')?.textContent,
+      window.__habitat?.stage?.motion?.events?.slice(-2),
+      window.__habitat?.spec.character.posture,
+    ]),
+  )
+  await page.screenshot({ path: join(out, 'problem.png') })
+  process.exitCode = 1
+} finally {
+  await writeFile(join(out, 'host.json'), JSON.stringify(capture, null, 2))
+  await browser.close()
+  await site.close()
+}

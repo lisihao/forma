@@ -1,3 +1,4 @@
+import type { MotionFrame, MotionReport } from '../../src/motion/contracts'
 import * as THREE from 'three'
 import { easeIn, expressionAt } from '../../src/plugins/actor-expression'
 import { activePerformance, targetAngles } from '../../src/plugins/actor-pose'
@@ -127,7 +128,9 @@ export function choreography(
   const shoulder = world(joint('upperarm_r'))
   // PropertyMixer skips writes for unchanged keys. Restore the pre-IK pose
   // before it runs, including the 15 finger tracks and pelvis translation.
-  const animated = clips[0].tracks
+  const animated = [
+    ...new Map(clips.flatMap((c) => c.tracks.map((t) => [t.name, t] as const))).values(),
+  ]
     .filter((t) => t.name.endsWith('.quaternion'))
     .map((t) => {
       const bone = joint(t.name.split('.')[0])
@@ -163,6 +166,15 @@ export function choreography(
     })
   }
 
+  let motion: MotionFrame | null = null,
+    report: MotionReport | undefined
+  let driver: ReturnType<typeof import('./poise').poise> | undefined
+  async function prepareMotion(ids: readonly string[], s: AbortSignal) {
+    const { poise } = await import('./poise')
+    s.throwIfAborted()
+    driver ??= poise(model)
+    await driver.prepare(ids, s)
+  }
   function pose(
     now: number,
     current: ActorPerformance | null,
@@ -204,6 +216,7 @@ export function choreography(
     hipBase.copy(hips.position)
     root.updateWorldMatrix(true, true)
 
+    report = motion && driver && !grip && !touch ? driver.apply(motion) : undefined
     const target = touch?.target ?? cue?.target?.()
     const angles = targetAngles(root, () => target, root.localToWorld(new V(0, 1.5, 0)))
     const remaining = grip
@@ -320,6 +333,11 @@ export function choreography(
   }
   return {
     pose,
+    prepareMotion,
+    setMotion: (f: MotionFrame | null) => {
+      motion = f
+    },
+    motionReport: () => report,
     eyePosition,
     fingertip: hand.fingertip,
     gaze,

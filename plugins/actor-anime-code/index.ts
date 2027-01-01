@@ -1,3 +1,4 @@
+import type { MotionFrame } from '../../src/motion/contracts'
 import * as THREE from 'three'
 import { ensureCatalog } from '../../src/plugins/activation'
 import type { Mount as ActorLease } from '../../src/plugins/registry'
@@ -49,9 +50,15 @@ export function mountPilot(
   let yaw = 0
   let sampledAt = 0
   let locomotion: ActorLocomotion | undefined
+  let motion: MotionFrame | null = null
   const body = () => (state.phase === 'ready' ? state.body : undefined)
   const fallback = () => (state.phase === 'failed' ? state.fallback : undefined)
   const setBase = () => {
+    if (motion) {
+      ctx.root.position.fromArray(motion.root)
+      ctx.root.rotation.y = motion.yaw
+      return
+    }
     if (locomotion) ctx.root.position.fromArray(locomotion.position)
     else ctx.root.position.copy(base)
     ctx.root.rotation.y = locomotion?.yaw ?? yaw
@@ -80,6 +87,7 @@ export function mountPilot(
         state = { phase: 'ready', body: next }
         ctx.root.add(next.model)
         next.paint(preview ?? appearance)
+        ctx.ready?.()
         frame(performance.now() / 1000)
         ctx.request({ shadow: true })
       })
@@ -126,6 +134,28 @@ export function mountPilot(
         ctx.request({ shadow: true })
       }
     },
+    motionCaps: () =>
+      body()
+        ? {
+            v: 1,
+            poses: ['closed', 'sideL', 'sideR', 'anklesL', 'anklesR', 'crossL', 'crossR'],
+            gestures: ['talk', 'greet', 'nod', 'listen'],
+            stack: true,
+            gaits: ['captured', 'styled'],
+            rigVersion: 'pilot-1',
+          }
+        : undefined,
+    async prepareMotion(ids, signal) {
+      const current = body()
+      if (!current) throw Error('伴侣还未就绪')
+      await current.prepareMotion(ids, AbortSignal.any([ctx.signal, signal]))
+    },
+    setMotion(f) {
+      motion = f
+      body()?.setMotion(f)
+      setBase()
+    },
+    motionReport: () => body()?.motionReport(),
     fingertip: () => body()?.fingertip(),
     locomote(pose) {
       if (state.phase === 'disposed') return

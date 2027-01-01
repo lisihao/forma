@@ -1,4 +1,4 @@
-import { taskMotion, type StageWorkTask, type SurfaceFactory } from './task-motion'
+import type { taskMotion, StageWorkTask, SurfaceFactory } from './task-motion'
 import type { ActorAppearance } from '../composer/appearance'
 import type { ActorSource } from './splat-package'
 import * as THREE from 'three'
@@ -38,6 +38,7 @@ import type { PhysicsCommand, PhysicsObservation, PhysicsState } from '../physic
 import type { Snapshot } from '../ecs/transfer'
 
 type Hooks = {
+  savePosture?: (posture?: import('../motion/state').Posture) => void
   frame: () => void
   actorReady?: (source: ActorSource | undefined, grip: boolean) => void
   mode: (value: NavigationMode) => void
@@ -489,43 +490,127 @@ export async function mountHabitat(
     skin: WorldSkinId
   let kit: ReturnType<typeof furnish> | undefined, single: RoomState
   let world: Mount<WorldInstance> | undefined
-  const taskPerformance = taskMotion({
-    owner: () => hooks.owner(),
-    reframe: () => {
-      pose()
+  let director: import('./motion-director').MotionDirector | undefined
+  let postureKey: string | undefined
+  const releaseMotion = () => {
+    director?.dispose()
+    director = undefined
+    postureKey = undefined
+  }
+  function syncPosture() {
+    const wanted = actorView?.spec.character.posture,
+      key = JSON.stringify(wanted)
+    if (postureKey === key || !actor?.call('motionCaps', (a) => a.motionCaps?.())) return
+    postureKey = key
+    void motionRoom()
+      .then(async (room) => {
+        if (!room || postureKey !== key) return
+        await room.restore(wanted)
+        if (director !== room || postureKey !== key || !wanted || room.follow) return
+        const f = room.frame
+        if (!f || !f.seat) return
+        const [x, h, z] = f.seat.originWorldM
+        focusPoint = { point: new V(x, h + 0.32, z + 0.11), owner: hooks.owner() }
+        subject = undefined
+        orbit(f.yaw + 0.32, 0.12, 1.16)
+      })
+      .catch((e) => {
+        hooks.error(String(e))
+      })
+  }
+  async function motionRoom() {
+    if (director) return director
+    const instance = actor,
+      source = plugins.worlds.get(skin)?.seats
+    if (!source || !instance?.call('motionCaps', (a) => a.motionCaps?.())) return
+    const [{ MotionDirector }, seats] = await Promise.all([import('./motion-director'), source()])
+    if (
+      disposed ||
+      instance !== actor ||
+      !instance.active ||
+      plugins.worlds.get(skin)?.seats !== source
+    )
+      return
+    if (!director) {
+      director = new MotionDirector(
+        {
+          scene,
+          actor: instance,
+          reduced,
+          position: () => ({
+            at: actorRoot!.getWorldPosition(new V()).toArray(),
+            yaw: actorRoot!.rotation.y,
+          }),
+          request: () => {
+            stage.shadow()
+            stage.request()
+          },
+          busy: () =>
+            !!split ||
+            !!starting ||
+            !!taskPerformance?.diagnostics() ||
+            performanceState.manipulating(),
+          cue: (id, seconds) =>
+            performanceState.cue({ id, intent: 'speak', mood: 'happy', durationMs: seconds * 1000 }),
+          changed: (p) => {
+            postureKey = JSON.stringify(p)
+            const source = hooks.owner()
+            queueMicrotask(() => {
+              if (instance === actor && source === hooks.owner() && hooks.canEdit())
+                hooks.savePosture?.(p)
+            })
+          },
+          clear: () => performanceState.clear(),
+        },
+        seats,
+      )
       stage.shadow()
-    },
-    fingertip: () => actor?.call('fingertip', (a) => a.fingertip?.()),
-    mount: (factory) => {
-      const top = kit?.table.group
-      const from = actorRoot?.getWorldPosition(new V())
-      if (!top || !from || !actor?.call('fingertip', (a) => !!a.fingertip)) return
-      const bounds = new THREE.Box3().setFromObject(top)
-      bounds.max.y = desk.top
-      return factory(scene, bounds, from)
-    },
-    actor: () => (actor?.active && actor.call('locomote', (a) => !!a.locomote) ? actor : undefined),
-    position: () => actorRoot?.getWorldPosition(new V()),
-    home: () => new V(single.view.guide.pose.x, 0, single.view.guide.pose.z),
-    target: (id, part) => widgets[0].target(id, part),
-    lease: (id) => widgets[0].anchorLease(id),
-    table: () => (kit?.table.group ? new THREE.Box3().setFromObject(kit.table.group) : undefined),
-    apply: (value) => {
-      actor?.call('locomote', (a) => a.locomote?.(value))
-      stage.shadow()
-    },
-    point: (task) =>
-      performanceState.cue({
-        id: 'work:' + task.id + ':' + (task.partName ?? ''),
-        intent: 'point',
-        targetId: task.targetId,
-        partName: task.partName,
-        mood: 'focused',
-        durationMs: 2600,
-      }),
-    clear: () => performanceState.clear(),
-    request: () => stage.request(),
-  })
+      stage.request()
+    }
+    return director
+  }
+  // The new seat timeline and existing work timeline share a single actor
+  // root. Neither driver needs to be in the landing-page bundle.
+  let taskPerformance: ReturnType<typeof taskMotion> | undefined
+  let starting: { task: StageWorkTask; surface?: SurfaceFactory; owner: object } | undefined
+  const createWorkMotion = (create: typeof taskMotion) =>
+    create({
+      owner: () => hooks.owner(),
+      reframe: () => {
+        pose()
+        stage.shadow()
+      },
+      fingertip: () => actor?.call('fingertip', (a) => a.fingertip?.()),
+      mount: (factory) => {
+        const top = kit?.table.group
+        const from = actorRoot?.getWorldPosition(new V())
+        if (!top || !from || !actor?.call('fingertip', (a) => !!a.fingertip)) return
+        const bounds = new THREE.Box3().setFromObject(top)
+        bounds.max.y = desk.top
+        return factory(scene, bounds, from)
+      },
+      actor: () => (actor?.active && actor.call('locomote', (a) => !!a.locomote) ? actor : undefined),
+      position: () => actorRoot?.getWorldPosition(new V()),
+      home: () => new V(single.view.guide.pose.x, 0, single.view.guide.pose.z),
+      target: (id, part) => widgets[0].target(id, part),
+      lease: (id) => widgets[0].anchorLease(id),
+      table: () => (kit?.table.group ? new THREE.Box3().setFromObject(kit.table.group) : undefined),
+      apply: (value) => {
+        actor?.call('locomote', (a) => a.locomote?.(value))
+        stage.shadow()
+      },
+      point: (task) =>
+        performanceState.cue({
+          id: 'work:' + task.id + ':' + (task.partName ?? ''),
+          intent: 'point',
+          targetId: task.targetId,
+          partName: task.partName,
+          mood: 'focused',
+          durationMs: 2600,
+        }),
+      clear: () => performanceState.clear(),
+      request: () => stage.request(),
+    })
   let modern = false,
     lightmap: string | undefined
   let actorUntil = 0,
@@ -574,7 +659,8 @@ export async function mountHabitat(
     (split ? split.rooms.some((r) => r.moving) : !!single?.moving) ||
     !!actorUntil ||
     performanceState.active() ||
-    taskPerformance.active()
+    !!taskPerformance?.active() ||
+    !!director?.active()
   // Waiting for an async render receipt is distinct from requesting the
   // next animation frame. Spark will wake the host on its final sort.
   const settling = () =>
@@ -743,7 +829,7 @@ export async function mountHabitat(
       const close = camera.aspect < 0.93 ? 2.42 : grip.stance === 'rear' ? 1.92 : 1.96
       camera.zoom = THREE.MathUtils.lerp(camera.zoom, close, k)
     }
-    const surface = !pane && taskPerformance.surface()
+    const surface = !pane && taskPerformance?.surface()
     if (surface) {
       const wide = camera.aspect >= 1
       target.copy(surface.target)
@@ -913,13 +999,15 @@ export async function mountHabitat(
       !!world?.call('advance', (w) =>
         w.advance?.(now, camera, navigation.mode() === 'walk' && !navigation.transitioning()),
       )
-    const taskMoving = taskPerformance.step(now)
+    const taskMoving = taskPerformance?.step(now)
+    const motion = director?.step(now / 1000)
+    if (motion?.needsPose) stage.shadow()
     performanceState.step(now / 1000, widgets[0].moving())
     if (followHand) {
       pose()
       if (!performanceState.manipulating()) followHand = false
     }
-    if (actorUntil || performanceState.active() || taskMoving) {
+    if (actorUntil || performanceState.active() || taskMoving || motion?.needsPose) {
       actor?.call('tick', (a) => a.tick?.(now / 1000))
       if (actorUntil && now >= actorUntil) actorUntil = 0
     }
@@ -928,10 +1016,62 @@ export async function mountHabitat(
     return moving()
   }
   function canManipulate() {
-    return !!actor?.active && !!actor.call('canManipulate', (a) => a.canManipulate?.() && !!a.perform)
+    return (
+      !starting &&
+      !director?.owned &&
+      !!actor?.active &&
+      !!actor.call('canManipulate', (a) => a.canManipulate?.() && !!a.perform)
+    )
+  }
+  function workTask(task: StageWorkTask | null, surface?: SurfaceFactory): boolean {
+    if (performanceState.manipulating() || (task && director?.owned)) return false
+    if (!taskPerformance) {
+      if (!task || task.phase === 'completed' || task.phase === 'cancelled') {
+        if (!task || starting?.task.id === task.id) starting = undefined
+        return true
+      }
+      if (starting?.task.id === task.id && starting.owner === hooks.owner()) {
+        starting.task = task
+        if (surface) starting.surface = surface
+        return true
+      }
+      const ticket = (starting = { task, surface, owner: hooks.owner() })
+      void import('./task-motion')
+        .then(({ taskMotion }) => {
+          if (ticket !== starting) return
+          starting = undefined
+          if (disposed || ticket.owner !== hooks.owner()) return
+          taskPerformance = createWorkMotion(taskMotion)
+          workTask(ticket.task, ticket.surface)
+        })
+        .catch((e) => {
+          if (starting === ticket) {
+            starting = undefined
+            hooks.error(String(e))
+          }
+        })
+      return true
+    }
+    if (task) director?.yieldRoot()
+    taskPerformance.set(task, surface)
+    if (
+      !taskPerformance?.surface() &&
+      task?.phase === 'started' &&
+      widgets[0].target(task.targetId, task.partName)
+    )
+      performanceState.cue({
+        id: 'observe:' + task.id,
+        intent: 'look',
+        targetId: task.targetId,
+        partName: task.partName,
+        mood: 'focused',
+        durationMs: 5000,
+      })
+    return true
   }
   function interrupt() {
-    taskPerformance.set(null)
+    starting = undefined
+    taskPerformance?.set(null)
     if (performanceState.manipulating()) widgets[0].interrupt()
     performanceState.clear()
     if (followHand) {
@@ -1007,6 +1147,7 @@ export async function mountHabitat(
       pose()
     }
     if (switched) {
+      releaseMotion()
       if (world) interrupt()
       focusPoint = undefined
       navigation.configure(style.navigation)
@@ -1124,6 +1265,8 @@ export async function mountHabitat(
       file !== actorFile ||
       (awaiting ? !!actor || actorLoading : !actor?.active && !actorLoading)
     if (actorChanged) {
+      releaseMotion()
+      starting = undefined
       if (performanceState.manipulating()) interrupt()
       const epoch = ++actorEpoch
       actorLoading = false
@@ -1153,7 +1296,10 @@ export async function mountHabitat(
               splatRig: local?.splat?.rig,
               splatLimit: local?.splat && local.splat.count > 250000 ? 1000000 : undefined,
               ready: () => {
-                if (!signal.aborted) hooks.actorReady?.(local, canManipulate())
+                if (!signal.aborted) {
+                  hooks.actorReady?.(local, canManipulate())
+                  syncPosture()
+                }
               },
               request: ({ animate = 0, shadow } = {}) => {
                 if (signal.aborted) return
@@ -1198,6 +1344,7 @@ export async function mountHabitat(
         }
       }
     } else actor?.call('update', (a) => a.update(structuredClone(next)))
+    syncPosture()
     const primary = widgets[0].sync(pair?.views[0] ?? next, hooks.owner(pair ? 0 : undefined))
     if (
       subject &&
@@ -1585,24 +1732,8 @@ export async function mountHabitat(
         shadow: () => stage.shadow(),
       }
     },
-    workTask(task: StageWorkTask | null, surface?: SurfaceFactory) {
-      if (performanceState.manipulating()) return false
-      taskPerformance.set(task, surface)
-      if (
-        !taskPerformance.surface() &&
-        task?.phase === 'started' &&
-        widgets[0].target(task.targetId, task.partName)
-      )
-        performanceState.cue({
-          id: 'observe:' + task.id,
-          intent: 'look',
-          targetId: task.targetId,
-          partName: task.partName,
-          mood: 'focused',
-          durationMs: 5000,
-        })
-      return true
-    },
+    motionRoom,
+    workTask,
     interrupt,
     manipulating: performanceState.manipulating,
     cueLine: performanceState.line,
@@ -1655,6 +1786,7 @@ export async function mountHabitat(
         if (hands) {
           if (navigation.mode() !== 'orbit') orbit(0.205, 0.092, 1.47)
           followHand = true
+          director?.yieldRoot()
           performanceState.manipulate(hands)
         }
       }
@@ -1680,6 +1812,7 @@ export async function mountHabitat(
         if (hands) {
           if (navigation.mode() !== 'orbit') orbit(0.205, 0.092, 1.47)
           followHand = true
+          director?.yieldRoot()
           performanceState.manipulate(hands)
         }
       }
@@ -1771,14 +1904,17 @@ export async function mountHabitat(
         zoom,
         settledMs,
         animated: settling(),
-        workTask: taskPerformance.diagnostics(),
+        workTask: taskPerformance?.diagnostics(),
+        motion: director?.diagnostics(),
         guide: actor?.call('diagnostics', (a) => a.diagnostics?.()),
         tilt: selected().tilt,
       }
     },
     dispose() {
       if (disposed) return
-      taskPerformance.dispose()
+      releaseMotion()
+      starting = undefined
+      taskPerformance?.dispose()
       performanceState.clear()
       disposed = true
       pendingWorld = undefined

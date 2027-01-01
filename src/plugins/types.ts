@@ -219,6 +219,7 @@ export type WorldExtension = Extension &
      * full legacy room, including both switchable interior lightmaps. */
     furnishing?: { kind: 'desk' | 'room'; lightmap?: string; environment?: string }
     navigation?: WorldNavigation
+    seats?(): Promise<import('../motion/contracts').SeatDefinition[]>
     exposure?: number
     reflection?: number
     audio?: { air: number; rain: number; birds: number; wind: number }
@@ -329,36 +330,37 @@ export type ActorLocomotion = {
   walking: boolean
   touch?: ActorTouch
 }
-export type ActorInstance = Instance<HabitatView> & {
-  locomote?(pose: ActorLocomotion | undefined): void
-  /** Current index tip in world metres. A missing sample never counts as contact. */
-  fingertip?(): THREE.Vector3 | undefined
-  /** Ephemeral, including while loading. Undefined returns to the last update. */
-  previewAppearance?(draft: ActorAppearance | undefined): void
-  capabilities?(): ActorCustomizationCapabilities
-  /** A support for a truncated model, measured in actor-local metres. */
-  pedestal?(): Readonly<{ height: number; visible: boolean }> | undefined
-  /** Change the existing support without starting an animation loop. */
-  setPedestal?(visible: boolean): void
-  /** Apply the current lighting sample. True means a cached image is stale. */
-  syncLighting?(): boolean
-  /** Replace the current performance, or synchronously return to rest on null. */
-  perform?(cue: ActorPerformance | null): void
-  canManipulate?(): boolean
-  /** Async work that can request another paint. The host must wait for its
-   * callback before declaring rest, without polling it in an rAF loop. */
-  pendingFrame?(): boolean
-  head?(): THREE.Vector3 | undefined
-  /** World bounds for framing actors without a standard humanoid scale. */
-  portraitBounds?(): THREE.Box3 | undefined
-  /** An optional camera-relative light rig for the fitted actor. Owned and
-   * disposed by the actor. The world lighting is unaffected. */
-  portraitStudio?(): { background: THREE.Texture; lights: THREE.Group } | undefined
-  pick?(ray: THREE.Raycaster): boolean
-  speak?(seconds: number): void
-  tick?(seconds: number): void
-  diagnostics?(): unknown
-}
+export type ActorInstance = Instance<HabitatView> &
+  import('../motion/contracts').MotionActorExtension & {
+    locomote?(pose: ActorLocomotion | undefined): void
+    /** Current index tip in world metres. A missing sample never counts as contact. */
+    fingertip?(): THREE.Vector3 | undefined
+    /** Ephemeral, including while loading. Undefined returns to the last update. */
+    previewAppearance?(draft: ActorAppearance | undefined): void
+    capabilities?(): ActorCustomizationCapabilities
+    /** A support for a truncated model, measured in actor-local metres. */
+    pedestal?(): Readonly<{ height: number; visible: boolean }> | undefined
+    /** Change the existing support without starting an animation loop. */
+    setPedestal?(visible: boolean): void
+    /** Apply the current lighting sample. True means a cached image is stale. */
+    syncLighting?(): boolean
+    /** Replace the current performance, or synchronously return to rest on null. */
+    perform?(cue: ActorPerformance | null): void
+    canManipulate?(): boolean
+    /** Async work that can request another paint. The host must wait for its
+     * callback before declaring rest, without polling it in an rAF loop. */
+    pendingFrame?(): boolean
+    head?(): THREE.Vector3 | undefined
+    /** World bounds for framing actors without a standard humanoid scale. */
+    portraitBounds?(): THREE.Box3 | undefined
+    /** An optional camera-relative light rig for the fitted actor. Owned and
+     * disposed by the actor. The world lighting is unaffected. */
+    portraitStudio?(): { background: THREE.Texture; lights: THREE.Group } | undefined
+    pick?(ray: THREE.Raycaster): boolean
+    speak?(seconds: number): void
+    tick?(seconds: number): void
+    diagnostics?(): unknown
+  }
 export type ActorExtension = Extension &
   ResourceOwner & {
     customize?: ActorCustomizationDescriptor
@@ -428,10 +430,11 @@ export type PhysicsExtension = Extension &
     | { tier?: 'kinematic' | 'browser-rigid'; create(): LocalPhysicsProvider }
     | { tier: 'simulation-bridge'; create(): PhysicsProvider }
   )
-export type AffordanceExtension = Extension & {
-  world: string
-  install(registry: AffordanceRegistry): void
-}
+export type AffordanceExtension = Extension &
+  ResourceOwner & {
+    world: string
+    install(registry: AffordanceRegistry): void
+  }
 
 export type ComputeExtension = Extension & {
   run(request: ComputeRequest, signal: AbortSignal): Promise<ComputeResult>

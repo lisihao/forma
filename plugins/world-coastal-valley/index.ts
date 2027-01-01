@@ -27,6 +27,7 @@ const plugin: FormaPlugin = {
       resources: [...scans, '/plugins/world-coastal-valley/reflection-32.f16z'],
       reflection: 0.3,
       audio: { air: 0.35, rain: 0, birds: 0.38, wind: 0.3 },
+      seats: async () => (await import('./seats')).seating,
       navigation: {
         bird: { eye: [19, 17.4, 29], target: [2, 1.3, -10] },
         walk: { eye: [15.3, 0, 5.4], target: [8.5, 2.5, -11] },

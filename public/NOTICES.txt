@@ -1309,3 +1309,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Human motion · Forma Motion DevKit
+Four Female 1 excerpts from ACCAD / The Ohio State University, CC BY 3.0
+https://accad.osu.edu/research/motion-lab/mocap-system-and-data
+https://creativecommons.org/licenses/by/3.0/
+Selected, converted to metres, normalized to VRMA, retargeted and packed for Pilot.
+Eight Mesh2Motion skeleton clips, CC0 1.0. Only Walk_Female is labelled a feminine gait.
+https://github.com/Mesh2Motion/mesh2motion-app/tree/342da14956893dab0d2a4687588c2ce09f423e01
+https://creativecommons.org/publicdomain/zero/1.0/
+Motion DevKit reference algorithms adapted under MIT. Full notices and changes:
+plugins/actor-anime-code/motion/NOTICE.txt

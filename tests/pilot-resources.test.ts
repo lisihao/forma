@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import personal from '../examples/habitat/personal-study.json'
+import catalog from '../src/motion/catalog.json'
 import { pilotResources } from '../plugins/actor-anime-code/resources'
 import { plugins } from '../src/plugins/catalog'
 import { habitatResourcePaths, readWorldResource } from '../src/composer/world-resources'
@@ -15,9 +16,15 @@ import {
 } from '../src/composer/portable'
 import { openHabitat, saveHabitat } from '../src/composer/habitat-session'
 
-const paths = ['pilot.glb', 'coat.webp', 'legs.png', 'clear.png', 'pistol.glb'].map(
-  (name) => '/plugins/actor-anime-code/' + name,
-)
+const paths = [
+  'pilot.glb',
+  'coat.webp',
+  'legs.png',
+  'clear.png',
+  'pistol.glb',
+  ...catalog.clips.map((c) => 'motion/' + c.id + '.fpm'),
+  'motion/NOTICE.txt',
+].map((name) => '/plugins/actor-anime-code/' + name)
 const extract = (html: string) =>
   JSON.parse(html.match(/id="forma-world-resources">([^<]*)<\/script>/)![1]) as Record<string, string>
 

@@ -30,6 +30,7 @@ import type { ApplicationView } from './studio'
 import type { Project } from './application'
 import { distanceFormula } from './measure'
 import { verifyRule, type RuleDomains, type RuleDomain } from './behavior'
+import { postureSchema } from '../motion/state'
 import { appearanceSchema } from './appearance'
 
 const text = (n: number) =>
@@ -125,6 +126,7 @@ export const habitatSchema = z
       .extend({
         actor: actor.optional(),
         appearance: appearanceSchema.optional(),
+        posture: postureSchema.optional(),
         pose: characterSpecSchema.shape.pose.optional(),
       }),
     widgets: z.array(widget).optional(),

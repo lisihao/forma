@@ -72,7 +72,11 @@ export const componentPrograms = z
   .max(8)
 
 const contracts = {
-  affordances: common.extend({ world: extensionId, install: callable }),
+  affordances: common.extend({
+    world: extensionId,
+    install: callable,
+    resources: mountable.shape.resources,
+  }),
   physics: common.extend({
     tier: z.enum(['kinematic', 'browser-rigid', 'simulation-bridge']).optional(),
     create: callable,

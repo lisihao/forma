@@ -309,7 +309,54 @@ function providerChange(paths, refs) {
     }
   })
 }
+// A motion adapter touches several registration barrels. Narrow only when
+// every changed hunk in each shared file is motion wiring. Mixed edits take
+// the ordinary dependency walk, including unrelated consumers as required.
+const motionPath =
+  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-room)?\.test\.ts$)/
+const motionPorts = [
+  [
+    /^plugins\/actor-anime-code\/(?:index|motion|resources|runtime)\.ts$/,
+    /motion|poise|ctx\.ready|clips\.flatMap|\.tracks\.map|accad-|\.fpm/i,
+  ],
+  [/^plugins\/world-coastal-valley\/index\.ts$/, /seats/],
+  [/^plugins\/index\.ts$/, /poise/],
+  [
+    /^src\/habitat\/(?:app|stage)\.ts$/,
+    /motion|posture|taskPerformance|director|starting\s*=|workTask/i,
+  ],
+  [/^src\/composer\/habitat\.ts$|^src\/world-ir\/source\.ts$/, /posture/i],
+  [
+    /^src\/plugins\/(?:types|ai-manifest|registry)\.ts$/,
+    /affordances?|resources|resourceOwner|motion|seats/i,
+  ],
+  [/^src\/studio-apps\/(?:panel|planner)\.(?:css|ts)$/, /motion|仪态|Armchair|\.studio-dock nav/],
+  [/^examples\/habitat\/seaside-residence\.world\.json$/, /cropped-jacket/],
+  [/^public\/NOTICES\.txt$|^tests\/pilot-resources\.test\.ts$/, /motion|ACCAD/i],
+]
+export function motionWiring(file, patch) {
+  const matcher = motionPorts.find(([re]) => re.test(file))?.[1]
+  const hunks = patch.split(/^@@ .*@@.*$/m).slice(1)
+  return !!matcher && !!hunks.length && hunks.every((h) => matcher.test(h))
+}
+function motionChange(paths, refs) {
+  if (!paths.some((f) => motionPath.test(f))) return false
+  return paths.every((f) => {
+    if (motionPath.test(f) || f.endsWith('.md') || suites.find(([id]) => id === 'routing')[1].test(f))
+      return true
+    if (!refs.length || !existsSync(f) || !motionPorts.some(([path]) => path.test(f))) return false
+    return motionWiring(f, git('diff', '--no-ext-diff', '--unified=0', ...refs, '--', f))
+  })
+}
 export function plan(paths, full = false, refs = []) {
+  const motion = !full && motionChange(paths, refs)
+  const surfaces = motion ? paths : []
+  if (motion)
+    paths = paths.filter(
+      (f) =>
+        !motionPorts.some(([path]) => path.test(f)) &&
+        !/^(?:public\/)?plugins\/actor-anime-code\//.test(f),
+    )
   const scoped = !full && providerChange(paths, refs)
   if (scoped) paths = paths.filter((f) => !computeSeams.some(([p]) => p.test(f)))
   const hit = (re) => paths.some((f) => re.test(f))
@@ -318,15 +365,33 @@ export function plan(paths, full = false, refs = []) {
     .map(([id, , weight]) => ({ id, weight }))
   const inspect = full || hit(/\.(?:[cm]?[tj]sx?|json|css|wasm|glb|fdi|bin|png|html|webp)$/)
   if (inspect) {
-    const affected = full
-      ? () => true
-      : scoped
-        ? (f) =>
-            f === 'tests/compute-providers.test.ts' || f === 'plugins/compute-gpu3d/selftest.test.ts'
-        : affectedBy(paths)
+    const motionTests = new Set(['tests/motion.test.ts', 'tests/motion-room.test.ts'])
+    if (
+      surfaces.some(
+        (p) =>
+          p.startsWith('plugins/actor-anime-code/') || p.startsWith('public/plugins/actor-anime-code/'),
+      )
+    ) {
+      motionTests.add('tests/actor-customize-contact.test.ts')
+      motionTests.add('plugins/actor-anime-code/selftest.test.ts')
+    }
+    if (surfaces.includes('tests/pilot-resources.test.ts'))
+      motionTests.add('tests/pilot-resources.test.ts')
+    if (surfaces.includes('src/habitat/stage.ts')) motionTests.add('tests/task-motion.test.ts')
+    if (surfaces.some((p) => p.startsWith('plugins/world-coastal-valley/')))
+      motionTests.add('plugins/world-coastal-valley/selftest.test.ts')
+    const affected = motion
+      ? (f) => motionTests.has(f)
+      : full
+        ? () => true
+        : scoped
+          ? (f) =>
+              f === 'tests/compute-providers.test.ts' || f === 'plugins/compute-gpu3d/selftest.test.ts'
+          : affectedBy(paths)
     const units = unitFiles().filter(
       (file) =>
         affected(file) ||
+        (!full && hit(motionPath) && /^tests\/motion(?:-room)?\.test\.ts$/.test(file)) ||
         testsForAssets.some(([re, t]) => hit(re) && t.test(posix.basename(file, '.test.ts'))),
     )
     const plugins = pluginNames().filter(
@@ -344,7 +409,7 @@ export function plan(paths, full = false, refs = []) {
     // The optical GPU checks have a real Vite/Chrome dependency. Ordinary
     // unit tests stay independent, and a focused push never opens every test.
     const browser =
-      /\/(?:a5-(?:previews|interior-gpu)|field-labels|simready-(?:runtime|lazy)|companion-lifecycle)\.test\.ts$/
+      /\/(?:a5-(?:previews|interior-gpu)|field-labels|motion-room|simready-(?:runtime|lazy)|companion-lifecycle)\.test\.ts$/
     for (const [id, tests] of [
       ['units', units.filter((f) => !browser.test(f))],
       ['browser-units', units.filter((f) => browser.test(f))],

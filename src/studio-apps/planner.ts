@@ -46,6 +46,11 @@ export async function planTools(
     turns,
     signal,
   )
+  if (tool.startsWith('motion.'))
+    return {
+      tool,
+      args: await (await import('../motion/planner')).planMotion(tool, request, turns, signal),
+    }
   const desc = tools.find((t) => t.id === tool)!
   if (tool.startsWith('gpu3d.')) {
     const choices = (desc.inputSchema as { properties: { primitive: { enum: string[] } } }).properties

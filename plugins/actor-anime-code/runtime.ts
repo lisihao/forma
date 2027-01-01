@@ -208,6 +208,9 @@ export function dress({ scene: model, animations }: GLTF, textures: Sheets, extr
       model,
       mesh,
       look,
+      prepareMotion: flow.prepareMotion,
+      setMotion: flow.setMotion,
+      motionReport: flow.motionReport,
       eyePosition: flow.eyePosition,
       paint(next?: ActorAppearance) {
         style = look.paint(next)
