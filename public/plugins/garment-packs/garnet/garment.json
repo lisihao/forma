@@ -1,0 +1,9 @@
+{
+  "format": "forma.garment-pack/1",
+  "id": "garnet",
+  "title": "绯红夜曲",
+  "author": "Forma contributors",
+  "description": "换上酒红色短礼服，收腰丝缎、细密褶裥和金色绣边",
+  "color": "#891838",
+  "cut": { "lengthMm": 532, "flareMm": 157, "folds": 16, "depthMm": 19, "trainMm": 18 }
+}
