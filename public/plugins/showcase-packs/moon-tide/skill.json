@@ -1,0 +1,8 @@
+{
+  "format": "forma.showcase-skill/1",
+  "id": "moon-tide",
+  "title": "月潮星环",
+  "description": "让十二道青蓝色星芒在地面旋转，像月光落在潮水上。",
+  "author": "Forma contributors",
+  "effect": { "palette": "glacier", "rays": 12, "twist": -1.45, "seed": 4831 }
+}
