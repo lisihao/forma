@@ -2,6 +2,7 @@
 // cache is the fast path. Other rig adapters can supply a calibrated T-basis
 // and reuse the exact same track sampler, with no loader in the boot bundle.
 import { Quaternion as Q, Vector3 as V, LoadingManager, type Matrix4 } from 'three'
+import { calibrateThumbs } from './thumb'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { sample, verifiedClipBytes, type Clip, type Track, mapping, maskAllows } from './clips'
 import { currentPack, packFile, type MotionPack } from '../community'
@@ -10,7 +11,7 @@ import { splitHeading } from './full-body'
 import { readWorldResource } from '../../composer/world-resources'
 
 export type HumanoidBasis = {
-  bones: ReadonlyMap<string, { target: string; parentWorld: Q; world: Q }>
+  bones: ReadonlyMap<string, { target: string; parentWorld: Q; world: Q; offset?: V }>
   restHip: V
   parentInverse: Matrix4
 }
@@ -129,6 +130,7 @@ export async function loadStandardClip(id: string) {
 /** A missing upperChest on the target is contracted into each first child.
  * An absent *source* track never synthesizes a rest rotation over live fingers. */
 export function retarget(m: StandardMotion, basis: HumanoidBasis): Clip {
+  const thumbs = calibrateThumbs(m, basis)
   const upper =
     !basis.bones.has('upperChest') && m.tracks.find((t) => t.bone === 'upperChest' && t.rotation)
   const tracks: Track[] = []
@@ -139,24 +141,26 @@ export function retarget(m: StandardMotion, basis: HumanoidBasis): Clip {
       : undefined
   for (const src of m.tracks) {
     const t = hipRotation && src.bone === 'hips' && src.rotation ? hipRotation : src
+    const thumb = thumbs.get(t.bone)
     const ref = basis.bones.get(t.bone)
     if (!ref) continue
     const fold = upper && ['neck', 'leftShoulder', 'rightShoulder'].includes(t.bone) ? upper : undefined
     const times = fold ? Float32Array.from(new Set([...fold.times, ...t.times])).sort() : t.times
     const values = new Float32Array(times.length * (t.rotation ? 4 : 3))
-    const pre = ref.parentWorld.clone().invert(),
+    const pre = (thumb?.parentWorld ?? ref.parentWorld).clone().invert(),
       q = new Q(),
       torso = new Q(),
       v = new V()
     for (const [i, time] of times.entries()) {
       if (t.rotation) {
         sample(t, time, q)
+        thumb?.limit?.(q)
         if (fold) {
           sample(fold, time, torso)
           q.premultiply(torso)
         }
         q.premultiply(pre)
-          .multiply(ref.world)
+          .multiply(thumb?.world ?? ref.world)
           .normalize()
           .toArray(values, 4 * i)
       } else {

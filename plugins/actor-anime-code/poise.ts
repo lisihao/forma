@@ -40,7 +40,7 @@ export function poise(model: Object3D) {
       world.set(node, new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m)))
     for (const [i, [upper, , wrist]] of arms.entries()) {
       const q = new Quaternion().setFromUnitVectors(
-        r.rest(wrist).sub(r.rest(upper)).normalize(),
+        r.rest(wrist).clone().sub(r.rest(upper)).normalize(),
         new Vector3(i ? -1 : 1, 0, 0),
       )
       upper.traverse((n) => world.get(n)?.premultiply(q))
@@ -57,6 +57,14 @@ export function poise(model: Object3D) {
                 target: key,
                 parentWorld: world.get(node.parent!) ?? new Quaternion(),
                 world: world.get(node)!,
+                // Derive parent-local rest axes from the skin, never a posed hand.
+                offset: bind.has(node.parent!)
+                  ? r
+                      .rest(node)
+                      .clone()
+                      .sub(r.rest(node.parent!))
+                      .applyQuaternion(r.rotation(node.parent!).invert())
+                  : undefined,
               },
             ] as const,
           ]

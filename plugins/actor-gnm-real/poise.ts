@@ -70,7 +70,16 @@ function calibration(body: Body): HumanoidBasis {
       Object.entries(joints).map(([name, i]) => {
         const b = body.bones[i],
           parent = body.bones.indexOf(b.parent as typeof b)
-        return [name, { target: b.name, world: world[i], parentWorld: world[parent] ?? new Q() }]
+        return [
+          name,
+          {
+            target: b.name,
+            world: world[i],
+            parentWorld: world[parent] ?? new Q(),
+            // The hand opens differently for each fitted identity.
+            offset: parent >= 0 ? body.joints[i].clone().sub(body.joints[parent]) : undefined,
+          },
+        ]
       }),
     ),
     restHip: body.joints[0].clone(),

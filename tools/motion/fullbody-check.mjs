@@ -56,6 +56,8 @@ async function open(name, offline = false) {
       if (r.url().includes('/motion-packs/ajian-')) row.requests.push(new URL(r.url()).pathname)
     }
   })
+  // Install before the lifetime probe so its rAF counter wraps the clock too.
+  if (software) await p.clock.install()
   await instrumentGL(p)
   await instrumentLifetime(p)
   await p.goto(offline ? pathToFileURL(file).href + '?diagnostics' : url)
@@ -141,6 +143,7 @@ function drift(samples) {
 async function play(p, role, key, shots = []) {
   const pack = packages[key],
     tool = 'motion-' + pack.id + '.play'
+  if (software) await p.clock.pauseAt(new Date((await p.evaluate(() => Date.now())) + 4000))
   const cursor = await p.evaluate((id) => {
     const samples = (window.fullBodySamples = [])
     window.sampling = true
@@ -176,6 +179,28 @@ async function play(p, role, key, shots = []) {
   }, pack.id)
   await p.fill('#dusk input', pack.title)
   await p.press('#dusk input', 'Enter')
+  if (software) {
+    // A slow GPU can skip the whole flight, joining two different foot plants
+    // into one false slip. Advance one rendered frame per step, including
+    // asset loading and the final handoff. Keep the timeout on Node time.
+    const step = pack.mask === 'fullBody' ? 144 : 256
+    const until = performance.now() + 70000
+    let playing = false
+    for (;;) {
+      await p.clock.fastForward(playing ? step : 32)
+      const { done, count } = await p.evaluate(
+        (n) => ({
+          done: window.__habitat.showcase.attempts.length > n,
+          count: window.fullBodySamples.length,
+        }),
+        cursor,
+      )
+      if (done) break
+      playing = count > 0
+      assert.ok(performance.now() < until, role + ' ' + key + ' timed out after ' + count + ' frames')
+    }
+    await p.clock.resume()
+  }
   if (delivery) {
     for (const [ts, label] of shots) {
       await p.waitForFunction((t) => window.fullBodySamples.at(-1)?.time >= t, ts)
@@ -224,9 +249,26 @@ async function play(p, role, key, shots = []) {
       maxSlipMm: Math.max(...intervals.map((v) => v.maxSlipMm)),
     })
     assert.ok(summary.minimumSoleMm >= -0.01 && summary.landedSoleMm.every((h) => Math.abs(h) < 0.01))
-    assert.ok(intervals.length >= 2 && summary.maxSlipMm < 0.1)
+    assert.ok(
+      intervals.length >= 2 && summary.maxSlipMm < 0.1,
+      JSON.stringify({ role, key, intervals }),
+    )
+    if (software) {
+      const gaps = samples.slice(1).map((s, i) => s.time - samples[i].time)
+      summary.maxSampleGapMs = Math.max(...gaps) * 1000
+      assert.ok(summary.maxSampleGapMs < 150, role + ' ' + key + ' missed a clock step')
+    }
     if (key === 'turn') assert.ok(Math.abs(Math.abs(summary.endAngleDeg) - 180) < 5)
-    if (key === 'jump') assert.ok(summary.peakClearanceCm > 10)
+    if (key === 'jump') {
+      assert.ok(summary.peakClearanceCm > 10)
+      for (const side of ['L', 'R']) {
+        const plants = intervals.filter((s) => s.side === side && s.startS < s.endS)
+        assert.ok(
+          plants.some((s) => s.endS < air.time) && plants.some((s) => s.startS > air.time),
+          role + ' missing pre/post-flight support for ' + side,
+        )
+      }
+    }
   }
   if (role !== 'pilot') {
     summary.minSignedClearanceMm = Math.min(...samples.map((s) => s.min))
@@ -243,10 +285,15 @@ async function play(p, role, key, shots = []) {
     role,
     key,
     summary.samples,
-    summary.endAngleDeg,
-    summary.peakClearanceCm,
-    summary.maxSlipMm,
-    summary.minSignedClearanceMm,
+    full
+      ? {
+          yaw: summary.endAngleDeg,
+          airCm: summary.peakClearanceCm,
+          slipMm: summary.maxSlipMm,
+          maxGapMs: summary.maxSampleGapMs,
+        }
+      : { fingers: summary.fingers, peakDeg: summary.peakFingerDeg },
+    summary.minSignedClearanceMm ?? '',
   )
 }
 let p

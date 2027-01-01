@@ -1,7 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Scene, Vector3 as V, Quaternion as Q } from 'three'
+import { Group, Scene, Texture, Vector3 as V, Quaternion as Q } from 'three'
+import { mountedPilot } from '../plugins/actor-anime-code/fixture'
+import { createActor } from '../plugins/actor-gnm-real/runtime'
+import { decodePack } from '../plugins/actor-gnm-real/pack'
+import { resources } from '../plugins/actor-gnm-real'
+import type { MotionFrame } from '../src/motion/contracts'
 import '../src/plugins/catalog'
 import { clipKey, packSchema, eligible } from '../src/motion/community'
 import { MotionDirector } from '../src/habitat/motion-director'
@@ -64,6 +69,83 @@ test('Ajian dense rows preserve signed axes, time endpoints, T basis and 51 fini
     assert.throws(() => convertAjian({ duration: 2, poses: [row(0, 1), bad] }))
   assert.throws(() => convertAjian({ ...src, duration: 21 }))
 })
+test('both fitted hands keep the thumb forward, opposed and on the index side through the wave', async (t) => {
+  const pilot = await mountedPilot()
+  t.after(() => pilot.dispose())
+  const real = createActor(
+    { ...pilot.ctx, root: new Group() },
+    decodePack(readFileSync('public' + resources[0])),
+    new Texture(),
+    new Texture(),
+  )
+  t.after(() => real.dispose())
+  real.paint()
+  for (const [name, value] of Object.entries({
+    location: new URL('http://127.0.0.1'),
+    __formaResource: (path: string) => readFileSync('public' + path),
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous)
+      else Reflect.deleteProperty(globalThis, name)
+    })
+  }
+
+  const id = clipKey(pack('ajian-wave'))
+  for (const actor of [real, pilot.actor]) {
+    const gnm = actor === real
+    const root = gnm ? real.root : pilot.root
+    await actor.prepareMotion!([id], pilot.ctx.signal)
+    for (const tS of [1.5, 62 / 30, 2.45]) {
+      const frame: MotionFrame = {
+        epoch: 1,
+        requestId: 'wave',
+        phase: 'standing',
+        phaseS: tS,
+        u: 1,
+        rootOwner: 'stand',
+        root: [0, 0, 0],
+        yaw: 0,
+        hands: 'free',
+        seated: 0,
+        clearance: 0,
+        swing: 0,
+        travel: 0,
+        stride: 0,
+        mode: 'live',
+        layers: [{ id, tS, weight: 1, mask: 'upperBody' }],
+      }
+      actor.setMotion!(frame)
+      actor.tick!(tS, null)
+      root.updateMatrixWorld(true)
+      for (const side of ['left', 'right']) {
+        const joint = (part: string, pilotName: string) =>
+          root
+            .getObjectByName(gnm ? side + '_hand' + part : pilotName + '_' + side[0])!
+            .getWorldPosition(new V())
+        const wrist = joint('', 'hand')
+        const forward = joint('_middle_1', 'middle_01').sub(wrist).normalize()
+        const radial = joint('_index_1', 'index_01').sub(joint('_pinky_1', 'pinky_01'))
+        radial.addScaledVector(forward, -forward.dot(radial)).normalize()
+        const inward = forward
+          .clone()
+          .cross(radial)
+          .multiplyScalar(side === 'left' ? 1 : -1)
+        const tip = joint('_thumb_4', 'thumb_04_leaf').sub(wrist)
+        const metacarpal = joint('_thumb_2', 'thumb_02').sub(joint('_thumb_1', 'thumb_01'))
+        const degrees = (metacarpal.angleTo(forward) * 180) / Math.PI
+        const label = [gnm ? 'GNM' : 'Pilot', side, tS, degrees].join(' ')
+        assert.ok(degrees > 10 && degrees < 50, 'thumb spread ' + label)
+        assert.ok(
+          tip.dot(forward) > 0 && tip.dot(radial) > 0 && tip.dot(inward) > 0,
+          'thumb reversed ' + label,
+        )
+      }
+    }
+  }
+})
+
 test('old masks stay narrow, fingers are explicit and translation is opt-in for standing full body only', async () => {
   const { sha256, rootMotion, ...legacy } = pack('horizon')
   assert.ok(sha256)
