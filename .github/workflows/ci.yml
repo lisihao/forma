@@ -5,152 +5,121 @@ on:
     branches: [main, 'feat/**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Run every regression instead of checks for the last commit'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.route.outputs.matrix }}
+      count: ${{ steps.route.outputs.count }}
+      started: ${{ steps.start.outputs.time }}
     steps:
+      - id: start
+        run: echo "time=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
         with:
-          node-version: '22.14.0'
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install dependencies
-        run: npm ci
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-
-      - name: Verify CPU-only companion packaging and loopback worker
-        run: |
-          python -m pip install numpy==1.26.4
-          python -m unittest discover -s tools/splat-companion/tests
-          python tools/splat-companion/test_worker.py
-
-      - name: Typecheck
-        run: npm run check
-
-      # Some CLI integration tests exercise dist and otherwise skip on a clean runner.
-      - name: Production build
-        run: npm run build
-
-      - name: Verify shipped plugins and pre-forged geometry without a native modeler
-        run: |
-          for manifest in plugins/*/plugin.json; do
-            node tools/habitat.mjs check-plugin "${manifest%/*}"
-          done
-          node tools/sculta-examples.mjs --check
-
-      - name: Require full Forma geometry, editable parts and two offline round trips
-        run: npm run accept
-
-      - name: TypeScript unit tests with Chrome
-        shell: bash
-        env:
-          FORMA_GPU_TEST: '1'
-          FORMA_CI_SWIFTSHADER: '1'
-          FORMA_PREVIEW_TEST: '1'
-          FORMA_FIELD_TOUCH_TEST: '1'
-          FORMA_URL: http://127.0.0.1:5527
-        run: |
-          set -euo pipefail
-          CHROME_PATH="$(command -v google-chrome)"
-          export CHROME_PATH
-          "$CHROME_PATH" --version
-          node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5527 --strictPort &
-          vite_pid=$!
-          trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
-          curl -fs --max-time 5 --retry-connrefused --retry 10 --retry-delay 1 "$FORMA_URL/@vite/client" -o /dev/null || {
-            echo "Vite failed to start at $FORMA_URL" >&2
-            exit 1
-          }
-          kill -0 "$vite_pid"
-          # Large TAP bursts from the browser suite can hit EAGAIN on the
-          # runner's stdout pipe. Keep the entire result in a regular file.
-          log="$RUNNER_TEMP/forma-tests.log"
-          result=0
-          npm test >"$log" 2>&1 || result=$?
-          if (( result != 0 )); then
-            grep -A 40 -E '^(not ok |✖)' "$log" || true
-            tail -n 100 "$log"
-            exit "$result"
-          fi
-          grep -E '^(#|ℹ) GPU renderer:' "$log"
-          tail -n 12 "$log"
-          # A missing browser or dist fixture must not silently reduce coverage.
-          grep -Eq '^(#|ℹ) skipped 0$' "$log"
-
-      - name: Replay the static forge and offline exports with Chrome
-        run: npm run test:habitat:sculta -- --ci
-
-      - name: Verify the recorded AI object, Workspace rules and offline interaction without Sculta
-        run: npm run test:habitat:ai-forge -- --ci
-
-      - name: Play both home cartridges, review the night rule and replay disconnected exports
-        run: node tools/co-built-home-check.mjs --ci
-
-      - name: Account for every byte of the downloaded home
-        run: node tools/bundle-report.mjs test-results/co-built-home/CoBuilt-Home.html
-
-      - name: Query and edit the furnished home, then replay the downloaded file offline
-        run: node tools/world-query-check.mjs --ci
-
-      - name: Preview scoped room intents, verify local assembly and replay offline
-        run: node tools/world-planner-check.mjs --ci
-
-      - name: Trigger saved room skills, verify guarded undo and replay two offline generations
-        run: node tools/world-skills-check.mjs --ci
-
-      - name: Sculpt, fit, serve tea and reopen private and public looks with Chrome
-        run: node tools/actor-customize-check.mjs --ci
-
-      - name: Interrupt companion chores, return from the ferry and verify night reading offline
-        run: node tools/world-companion-check.mjs --ci
-
-      - name: Assemble and verify bounded Wasm capability solvers from source
-        run: node plugins/compute-wasm-local/solvers/build.mjs
-
-      - name: Verify archived capabilities and offline browser Wasm compute
-        run: node tools/world-capabilities-check.mjs --ci
-
-      - name: Verify reusable R10 spatial queries
-        run: node tools/world-spatial-check.mjs
-
-      - name: Play hide-and-seek with the window lantern and verify offline replay
-        run: node tools/star-lantern-hide-check.mjs --ci
-
-      - name: Verify local capability dev service, bounded repairs and privacy boundary
-        run: node tools/capability-dev-check.mjs
-
-      - name: Exercise in-room capability development, replay adoption and offline recompute
-        run: node tools/p1d-in-room-dev-check.mjs --ci
-
-      - name: Rust renderer tests
-        run: npm run test:render
-
-      - name: Check all Matsynth solid boundaries offline
-        run: cargo test --locked --offline --manifest-path third_party/matsynth/Cargo.toml
-
-  field:
-    runs-on: ubuntu-latest
-    env:
-      FORMA_CI_SWIFTSHADER: '1'
-    steps:
-      - uses: actions/checkout@v6
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '22.14.0'
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - name: Check the mobile probe in desktop Chrome and touch emulation
-        run: node tools/mobile-probe-check.mjs
-      - name: Verify public author workflows and offline re-export
-        run: node tools/author-kit.mjs verify all
-      - name: Check the static site and both offline replays
-        run: node tools/pages-check.mjs
+      - name: Select tests for this change
+        id: route
+        env:
+          FORMA_FULL: ${{ github.event_name == 'workflow_dispatch' && inputs.full }}
+        run: node tools/ci/affected.mjs --github
+      # The build includes npm run check. Typecheck and bundle only once.
+      - name: Typecheck and production build
+        run: npm run build
+      - name: Share the exact build with its browser and CLI checks
+        if: steps.route.outputs.dist == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: forma-dist-${{ github.run_id }}
+          path: dist/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+          compression-level: 1
+          overwrite: true
+
+  affected:
+    needs: verify
+    if: needs.verify.outputs.count != '0'
+    name: Check / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.verify.outputs.matrix) }}
+    env:
+      FORMA_CI_SWIFTSHADER: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.14.0'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        if: matrix.needsDist
+        with:
+          name: forma-dist-${{ github.run_id }}
+          path: dist/
+      - uses: dtolnay/rust-toolchain@stable
+        if: contains(matrix.tasks.*.id, 'renderer') || contains(matrix.tasks.*.id, 'matsynth')
+      - uses: actions/setup-python@v6
+        if: contains(matrix.tasks.*.id, 'splat')
+        with:
+          python-version: '3.12'
+      - name: Install CPU packaging dependency
+        if: contains(matrix.tasks.*.id, 'splat')
+        run: python -m pip install numpy==1.26.4
+      - name: Run the selected checks
+        env:
+          FORMA_LANE: ${{ toJSON(matrix) }}
+        run: node tools/ci/run.mjs
+
+  # Keep the existing field check name. A skipped matrix is valid only for
+  # a successful build with an explicitly empty affected set.
+  field:
+    needs: [verify, affected]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check outcomes and report elapsed time
+        env:
+          BUILD: ${{ needs.verify.result }}
+          COUNT: ${{ needs.verify.outputs.count }}
+          TESTS: ${{ needs.affected.result }}
+          STARTED: ${{ needs.verify.outputs.started }}
+        run: |
+          set -euo pipefail
+          if [[ "$STARTED" =~ ^[0-9]+$ ]]; then
+            seconds=$(( $(date +%s) - STARTED ))
+            echo "Elapsed since first runner start: ${seconds}s (budget 900s)" >> "$GITHUB_STEP_SUMMARY"
+            if (( seconds > 900 )); then
+              echo "::warning::CI exceeded 15 minutes. Inspect the slowest selected checks."
+            fi
+          fi
+          [[ "$BUILD" == success ]]
+          if [[ "$COUNT" == 0 ]]; then
+            [[ "$TESTS" == skipped ]]
+          else
+            [[ "$COUNT" =~ ^[1-6]$ && "$TESTS" == success ]]
+          fi

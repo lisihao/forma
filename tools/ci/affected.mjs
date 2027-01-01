@@ -1,0 +1,335 @@
+// One plan for local development and Actions. Paths are data, never shell code.
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, appendFileSync } from 'node:fs'
+import { posix, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import ts from 'typescript'
+import { runLane, run } from './run.mjs'
+
+const git = (...args) =>
+  execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).trimEnd()
+const rev = (ref) => git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}')
+const files = (...args) =>
+  git(...args)
+    .split('\0')
+    .filter(Boolean)
+export function range(base, head, merge = false) {
+  const a = rev(base),
+    b = rev(head)
+  return files(
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '-z',
+    merge ? git('merge-base', a, b) : a,
+    b,
+    '--',
+  )
+}
+export function changes(argv, env = process.env) {
+  const base = argv.indexOf('--base')
+  if (env.GITHUB_ACTIONS === 'true' && argv.includes('--github')) {
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))
+    if (env.GITHUB_EVENT_NAME === 'pull_request')
+      return range(event.pull_request.base.sha, event.pull_request.head.sha, true)
+    if (env.GITHUB_EVENT_NAME === 'push') {
+      if (event.before && !/^0+$/.test(event.before)) return range(event.before, env.GITHUB_SHA)
+      return range('refs/remotes/origin/' + event.repository.default_branch, env.GITHUB_SHA, true)
+    }
+    if (env.GITHUB_EVENT_NAME !== 'workflow_dispatch') throw Error('Unknown CI event')
+    return range('HEAD^', 'HEAD')
+  }
+  let start = 'HEAD'
+  if (base >= 0) start = rev(argv[base + 1])
+  else {
+    // Include committed but unpushed changes as well as the working tree.
+    const upstream = git(
+      'for-each-ref',
+      '--format=%(upstream)',
+      'refs/heads/' + git('branch', '--show-current'),
+    )
+    if (upstream) start = git('merge-base', upstream, 'HEAD')
+    else if (git('branch', '--list', '--remotes', 'origin/main'))
+      start = git('merge-base', 'origin/main', 'HEAD')
+  }
+  return [
+    ...new Set([
+      ...files('diff', '--name-only', '--no-renames', '-z', start, '--'),
+      ...files('ls-files', '-z', '--others', '--exclude-standard'),
+    ]),
+  ]
+}
+
+// Ignore fan-in at registration barrels. Installing a sibling provider does
+// not make it a consumer of each of the other plugins. Follow real imports,
+// including the existing in-browser dynamic imports and relative fixtures.
+const barrels = new Set([
+  'plugins/index.ts',
+  'src/habitat/presets.ts',
+  'src/plugins/authoring-entries.ts',
+  'src/composer/habitat.ts',
+  'src/composer/habitat-session.ts',
+  'src/plugins/catalog.ts',
+  'src/plugins/runtime.ts',
+  'src/world-ir/ir.ts',
+])
+const rootName = (p) => p.replace(/\.(?:[cm]?[tj]sx?)$/, '').replace(/\/index$/, '')
+const unitFiles = () =>
+  readdirSync('tests')
+    .filter((f) => f.endsWith('.test.ts'))
+    .map((f) => 'tests/' + f)
+    .sort()
+const pluginNames = () =>
+  readdirSync('plugins')
+    .filter((n) => existsSync('plugins/' + n + '/plugin.json'))
+    .sort()
+function affectedBy(paths) {
+  const dirty = new Set(paths.map(rootName)),
+    reverse = new Map(),
+    seen = new Set()
+  function visit(path) {
+    if (seen.has(path) || barrels.has(path) || !/[.][cm]?[tj]sx?$/.test(path)) return
+    seen.add(path)
+    const code = readFileSync(path, 'utf8')
+    // Types are covered by tsc. A lazy import in the product is not an
+    // unconditional caller: follow it at the test boundary, route UI via suites.
+    const executable = code.replace(
+      /\b(?:import|export)\s+type\s+(?:\{[^}]*\}|[\w$]+)\s+from\s+['"][^'"]+['"]/g,
+      '',
+    )
+    const scan =
+      path.startsWith('tests/') || path.endsWith('.test.ts')
+        ? executable
+        : executable.replace(/\bimport\s*\(/g, 'lazy(')
+    const refs = ts.preProcessFile(scan, true, true).importedFiles.map((t) => t.fileName)
+    for (const match of code.matchAll(
+      /(?:new URL\(|\bload\(|\breadFileSync\(|\breadFile\()\s*['"]((?:\.\.?\/|\/?(?:src|examples|plugins|tools|public)\/)[^'"]+)['"]/g,
+    ))
+      refs.push(match[1])
+    for (const ref of refs) {
+      const name = ref.startsWith('.') ? posix.join(posix.dirname(path), ref) : ref.replace(/^\//, '')
+      if (!/^(src|tools|native|tests|plugins|examples|public|renderer|third_party)\//.test(name))
+        continue
+      const key = rootName(name.split('?')[0])
+      const parents = reverse.get(key) ?? new Set()
+      parents.add(rootName(path))
+      reverse.set(key, parents)
+      const target = [name, key + '.ts', key + '/index.ts', key + '.mjs', key + '.js'].find(
+        (v) => /\.[cm]?[tj]sx?$/.test(v) && existsSync(v),
+      )
+      if (target) visit(target)
+    }
+  }
+  for (const file of unitFiles()) visit(file)
+  for (const plugin of pluginNames()) {
+    const path = 'plugins/' + plugin + '/selftest.test.ts'
+    if (existsSync(path)) visit(path)
+  }
+  // Limit implicit propagation across the application's registration boundaries.
+  // Explicit integration paths below own cross-system checks.
+  const topics = new Set(paths.map((p) => p.split('/').slice(0, 2).join('/')))
+  for (const key of dirty)
+    for (const parent of reverse.get(key) ?? []) {
+      if (
+        parent.startsWith('tests/') ||
+        parent.endsWith('/selftest.test') ||
+        topics.has(parent.split('/').slice(0, 2).join('/'))
+      )
+        dirty.add(parent)
+    }
+  return (path) => dirty.has(rootName(path))
+}
+
+// Only these runtime integrations cannot be inferred reliably from imports.
+// The last column is an approximate weight in seconds from completed CI runs.
+export const suites = [
+  [
+    'routing',
+    /^(?:[.]github\/workflows\/ci\.yml$|tools\/ci\/(?:affected(?:\.test)?\.mjs|run\.mjs|units\.sh)$)/,
+    2,
+  ],
+  ['renderer', /^(?:renderer\/|tools\/(?:wasm\.sh|verify-wasm\.mjs)|public\/forma\.wasm)/, 8],
+  [
+    'matsynth',
+    /^(?:third_party\/matsynth\/|plugins\/material-matsynth\/|tools\/(?:matsynth\.sh|verify-matsynth\.mjs))/,
+    8,
+  ],
+  ['splat', /^(?:tools\/splat-companion\/|plugins\/actor-splat-gnm\/|src\/habitat\/splat-)/, 22],
+  ['sculta-assets', /^(?:tools\/sculta-examples|plugins\/forge-sculta\/|examples\/sculta\/)/, 4],
+  [
+    'geometry',
+    /^(?:tools\/(?:acceptance|design)\/|src\/world-ir\/photo-design|src\/habitat\/(?:design-dialog|design-review)|src\/assets-hub\/visual-match|plugins\/(?:widget-photo-solid|forge-sculta)\/|examples\/design\/)/,
+    405,
+  ],
+  ['sculta', /^(?:tools\/sculta-check\.|plugins\/forge-sculta\/|examples\/sculta\/)/, 285],
+  ['ai-forge', /^(?:tools\/ai-forge|plugins\/forge-sculta\/ai|src\/.*\/sculta-ai)/, 490],
+  [
+    'home',
+    /^(?:plugins\/world-co-built-home\/|examples\/habitat\/co-built-home\.|src\/habitat\/(?:ferry|home-room|home-profile|home-save)|tools\/(?:co-built-home-check|bundle-report)\.)/,
+    435,
+  ],
+  ['query', /^(?:src\/world-query\/|src\/habitat\/world-query|tools\/world-query-check\.)/, 285],
+  [
+    'planner',
+    /^(?:src\/world-planner\/|src\/habitat\/(?:intent-panel|component-intent)|tools\/world-planner-check\.)/,
+    210,
+  ],
+  ['skills', /^(?:src\/world-skills\/|src\/habitat\/skills-panel|tools\/world-skills-check\.)/, 535],
+  [
+    'customize',
+    /^(?:plugins\/actor-anime-code\/|public\/plugins\/actor-anime-code\/|src\/composer\/appearance\.|src\/habitat\/companion-(?:looks|panel|editor)|tools\/actor-customize-check\.)/,
+    500,
+  ],
+  [
+    'companion',
+    /^(?:src\/world-companion\/|src\/habitat\/home-runtime\.|tools\/world-companion-check\.)/,
+    510,
+  ],
+  ['solvers', /^(?:plugins\/compute-wasm-local\/solvers\/|src\/world-capabilities\/builtins\.)/, 2],
+  [
+    'capabilities',
+    /^(?:src\/world-capabilities\/|plugins\/compute-wasm-local\/|src\/habitat\/capabilities-panel|tools\/world-capabilities-check\.)/,
+    310,
+  ],
+  ['spatial', /^(?:src\/world-spatial\/|tools\/world-spatial-check\.)/, 3],
+  [
+    'lantern',
+    /^(?:src\/world-spatial\/|src\/habitat\/hide-seek-panel|tools\/star-lantern-hide-check\.)/,
+    195,
+  ],
+  ['dev-service', /^(?:tools\/capability-dev(?:\/|-check\.)|native\/CapabilitySchema\.)/, 4],
+  [
+    'dev-room',
+    /^(?:tools\/(?:capability-dev\/|p1d-in-room-dev-check\.)|src\/habitat\/capability-dev-|native\/CapabilitySchema\.)/,
+    96,
+  ],
+  [
+    'touch',
+    /^(?:src\/mobile-probe\/|tools\/mobile-probe-|src\/habitat\/(?:touch\.|habitat\.css|layout\.)|habitat\.html$)/,
+    185,
+  ],
+  ['author', /^(?:tools\/author-kit|examples\/author|docs\/stranger-author|tools\/q5-field)/, 205],
+  [
+    'pages',
+    /^(?:tools\/pages-(?:check|actor-check|import-check|static)\.|\.github\/workflows\/pages\.yml$)/,
+    980,
+  ],
+  [
+    'studio',
+    /^(?:src\/studio-apps\/|plugins\/(?:app-humanoit|app-studio-devices|material-depth-interior|widget-assembly)\/|public\/plugins\/material-depth-interior\/|tools\/(?:studio-apps|depth-interior|humanoit)\/|src\/plugins\/ai-manifest\.|native\/StudioToolPlanner\.|src\/habitat\/(?:app|stage)\.ts$|tools\/browser-plugins\.|vite\.config\.)/,
+    100,
+  ],
+]
+const testsForAssets = [
+  [/^(?:plugins|public\/plugins)\/actor-gnm-real\//, /^actor-gnm-real$/],
+  [/^src\/world-skills\//, /^world-skills(?:-|$)/],
+  [/^src\/world-companion\//, /^world-companion(?:-|$)/],
+  [/^src\/world-capabilities\//, /^world-capabilities(?:-|$)/],
+  [/^src\/plugins\/ai-manifest\./, /^plugin-registry$/],
+  [/^(?:public\/plugins\/actor-gnm-real\/|tools\/gnm\/)/, /^actor-gnm-real$/],
+  [/^tools\/humanoit\//, /^(humanoit-setup|rigged-private)$/],
+  [/^(?:src\/entry\/|index\.html|public\/entry\/|public\/llms\.txt)/, /^entry-(pages|setup)$/],
+  [/^src\/spatial\/(?:interior-gpu|interior|previews|upholstery)\./, /^a5-(interior-gpu|previews)$/],
+  [
+    /^src\/world-ir\/(?:design-change|design-template|template-placement)\./,
+    /^(design-change|design-template)$/,
+  ],
+  [
+    /^(?:plugins\/index\.ts|src\/plugins\/(?:registry|runtime|activation)\.)/,
+    /^(plugin-registry|startup-selection|plugin-habitat)$/,
+  ],
+  [
+    /^tools\/(?:browser-(?:delivery|plugins)|player)\.ts|^vite\.config\.ts/,
+    /^(portable-dependencies|startup-selection|entry-pages)$/,
+  ],
+]
+export function plan(paths, full = false) {
+  const hit = (re) => paths.some((f) => re.test(f))
+  const tasks = suites
+    .filter(([, pattern]) => full || hit(pattern))
+    .map(([id, , weight]) => ({ id, weight }))
+  const inspect = full || hit(/\.(?:[cm]?[tj]sx?|json|css|wasm|glb|fdi|bin|png|html|webp)$/)
+  if (inspect) {
+    const affected = full ? () => true : affectedBy(paths)
+    const units = unitFiles().filter(
+      (file) =>
+        affected(file) ||
+        testsForAssets.some(([re, t]) => hit(re) && t.test(posix.basename(file, '.test.ts'))),
+    )
+    const plugins = pluginNames().filter(
+      (name) =>
+        full ||
+        (paths.includes('src/plugins/ai-manifest.ts') &&
+          existsSync('plugins/' + name + '/index.ts') &&
+          readFileSync('plugins/' + name + '/index.ts', 'utf8').includes('registerAI(')) ||
+        paths.some(
+          (p) => p.startsWith('plugins/' + name + '/') || p.startsWith('public/plugins/' + name + '/'),
+        ) ||
+        affected('plugins/' + name + '/selftest.test.ts'),
+    )
+    if (plugins.length) tasks.push({ id: 'plugins', plugins, weight: plugins.length * 2 })
+    // The optical GPU checks have a real Vite/Chrome dependency. Ordinary
+    // unit tests stay independent, and a focused push never opens every test.
+    const browser =
+      /\/(?:a5-(?:previews|interior-gpu)|field-labels|simready-(?:runtime|lazy)|companion-lifecycle)\.test\.ts$/
+    for (const [id, tests] of [
+      ['units', units.filter((f) => !browser.test(f))],
+      ['browser-units', units.filter((f) => browser.test(f))],
+    ]) {
+      if (tests.length)
+        tasks.push({ id, tests, weight: id === 'units' ? Math.min(380, tests.length * 3) : 420 })
+    }
+  }
+  const lanes = []
+  for (const task of tasks.sort((a, b) => b.weight - a.weight)) {
+    if (lanes.length < 6) lanes.push({ name: task.id, tasks: [], seconds: 0 })
+    lanes.sort((a, b) => a.seconds - b.seconds)
+    lanes[0].tasks.push(task)
+    lanes[0].seconds += task.weight
+  }
+  for (const lane of lanes)
+    lane.needsDist = lane.tasks.some(
+      (t) => !['routing', 'renderer', 'matsynth', 'splat', 'spatial', 'solvers'].includes(t.id),
+    )
+  return lanes
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const args = process.argv.slice(2)
+  const github = args.includes('--github')
+  const full =
+    github && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.FORMA_FULL === 'true'
+  const paths = full ? [] : changes(args)
+  const lanes = plan(paths, full)
+  const summary = [
+    '### ' + (full ? 'Manual full regression' : 'Affected checks'),
+    paths.length + ' changed paths · ' + lanes.length + ' lanes · typecheck included in build',
+    ...lanes.flatMap((l) =>
+      l.tasks.map(
+        (t) =>
+          '- ' +
+          t.id +
+          (t.tests ? ' (' + t.tests.length + ' files)' : '') +
+          (t.plugins ? ' (' + t.plugins.join(', ') + ')' : ''),
+      ),
+    ),
+  ].join('\n')
+  console.log(summary)
+  if (github) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n')
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      'matrix=' +
+        JSON.stringify({ include: lanes }) +
+        '\ncount=' +
+        lanes.length +
+        '\ndist=' +
+        lanes.some((l) => l.needsDist) +
+        '\n',
+    )
+  } else if (args.includes('--plan')) console.log(JSON.stringify(lanes, null, 2))
+  else {
+    run('npm', ['run', 'build'])
+    for (const lane of lanes) await runLane(lane)
+  }
+}

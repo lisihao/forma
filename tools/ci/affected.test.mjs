@@ -1,0 +1,134 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { changes, plan, suites } from './affected.mjs'
+import { taskIds } from './run.mjs'
+
+const tasks = (...paths) => plan(paths).flatMap((l) => l.tasks)
+const ids = (...paths) =>
+  tasks(...paths)
+    .map((t) => t.id)
+    .sort()
+test('CI edits check this router only; docs cannot start a browser suite', () => {
+  assert.deepEqual(ids('AGENTS.md', '.github/workflows/ci.yml', 'tools/ci/run.mjs'), ['routing'])
+  assert.deepEqual(ids('docs/development-plan.md'), [])
+  assert.deepEqual(ids('src/studio-apps/panel.ts'), ['studio'])
+})
+test('follow consumers, plugin and own unit tests without waking independent apps', () => {
+  const active = tasks('plugins/app-studio-devices/sound.ts')
+  assert.deepEqual(active.find((t) => t.id === 'plugins').plugins, ['app-studio-devices'])
+  assert.deepEqual(active.map((t) => t.id).sort(), ['plugins', 'studio'])
+  const one = tasks('tests/world-planner.test.ts')
+  assert.deepEqual(
+    one.map((t) => t.tests),
+    [['tests/world-planner.test.ts']],
+  )
+  const changed = tasks('src/world-planner/context.ts')
+  assert.ok(changed.some((t) => t.tests?.includes('tests/world-planner.test.ts')))
+  assert.ok(changed.some((t) => t.id === 'planner'))
+  assert.ok(!changed.some((t) => ['companion', 'lantern', 'customize', 'capabilities'].includes(t.id)))
+})
+test('merge overlapping routes once, with at most six parallel lanes', () => {
+  const p = plan([
+    'tools/world-skills-check.mjs',
+    'src/world-skills/schema.ts',
+    'src/habitat/skills-panel.css',
+    'src/world-capabilities/registry.ts',
+    'src/world-planner/planner.ts',
+    'src/world-query/schema.ts',
+    'tools/ci/units.sh',
+  ])
+  const jobs = p.flatMap((l) => l.tasks.map((t) => t.id))
+  assert.equal(jobs.length, new Set(jobs).size)
+  assert.ok(p.length <= 6 && p.length >= 4)
+  assert.ok(
+    jobs.includes('skills') &&
+      jobs.includes('query') &&
+      jobs.includes('planner') &&
+      jobs.includes('capabilities'),
+  )
+})
+test('a manual full plan retains every original suite, plugin and TS file exactly once, without running them', () => {
+  const lanes = plan([], true),
+    all = lanes.flatMap((l) => l.tasks)
+  assert.equal(lanes.length, 6)
+  assert.deepEqual(
+    all
+      .filter((t) => !t.tests && !t.plugins)
+      .map((t) => t.id)
+      .sort(),
+    [...taskIds].sort(),
+  )
+  assert.equal(new Set(taskIds).size, suites.length)
+  assert.deepEqual(
+    all.flatMap((t) => t.tests ?? []).sort(),
+    readdirSync('tests')
+      .filter((t) => t.endsWith('.test.ts'))
+      .map((t) => 'tests/' + t)
+      .sort(),
+  )
+  assert.deepEqual(
+    all.flatMap((t) => t.plugins ?? []),
+    readdirSync('plugins', { withFileTypes: true })
+      .filter((x) => x.isDirectory() && readdirSync('plugins/' + x.name).includes('plugin.json'))
+      .map((x) => x.name)
+      .sort(),
+  )
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+  assert.ok(ci.includes("github.event_name == 'workflow_dispatch' && inputs.full"))
+  assert.ok(!ci.includes('npm test'))
+})
+test('push, new ref and PR respect the true base; moved and deleted files keep both impacts', () => {
+  const original = process.cwd(),
+    folder = mkdtempSync(join(tmpdir(), 'forma-routing-'))
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
+  try {
+    process.chdir(folder)
+    git('init', '-q', '-b', 'main')
+    git('config', 'user.name', 'Local routing test')
+    git('config', 'user.email', 'test@example.invalid')
+    git('config', 'commit.gpgSign', 'false')
+    git('config', 'core.hooksPath', '/dev/null')
+    writeFileSync('a', 'a')
+    writeFileSync('deleted', 'b')
+    git('add', '.')
+    git('commit', '-qm', 'base')
+    const before = git('rev-parse', 'HEAD')
+    git('switch', '-qc', 'feature')
+    git('mv', 'a', 'moved')
+    git('rm', '-q', 'deleted')
+    git('commit', '-qm', 'feature')
+    const head = git('rev-parse', 'HEAD')
+    git('switch', '-q', 'main')
+    writeFileSync('other', 'c')
+    git('add', 'other')
+    git('commit', '-qm', 'unrelated')
+    const base = git('rev-parse', 'HEAD')
+    git('update-ref', 'refs/remotes/origin/main', base)
+    const event = {
+      before,
+      repository: { default_branch: 'main' },
+      pull_request: { base: { sha: base }, head: { sha: head } },
+    }
+    const check = (kind) => {
+      writeFileSync('event.json', JSON.stringify(event))
+      return changes(['--github'], {
+        GITHUB_ACTIONS: 'true',
+        GITHUB_EVENT_NAME: kind,
+        GITHUB_EVENT_PATH: 'event.json',
+        GITHUB_SHA: head,
+      }).sort()
+    }
+    const expected = ['a', 'deleted', 'moved']
+    assert.deepEqual(check('push'), expected)
+    event.before = '0'.repeat(40)
+    assert.deepEqual(check('push'), expected)
+    assert.deepEqual(check('pull_request'), expected)
+  } finally {
+    process.chdir(original)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
