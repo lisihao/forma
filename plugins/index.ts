@@ -6,6 +6,7 @@ import luminous from './vfx-nixie'
 import communityFinishes from './actor-gnm-real/bundled'
 import communityMotions from './motion-poise/bundled'
 import poise from './motion-poise'
+import navigation from './nav-raysynapse'
 import gpu3d from './compute-gpu3d'
 import matsynth from './material-matsynth'
 import forge from './forge-sculta'
@@ -55,6 +56,7 @@ export default [
   localCompute,
   gpu3d,
   poise,
+  navigation,
   ...communityMotions,
   ...communityFinishes,
   facade,

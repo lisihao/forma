@@ -4,6 +4,7 @@ export type MotionContext = {
   posture?: Posture
   busy: boolean
   vrma?: boolean
+  navigation?: string
 }
 let read: (() => MotionContext | undefined) | undefined
 export const motionContext = () => read?.()

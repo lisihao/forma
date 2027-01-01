@@ -1,0 +1,7 @@
+{
+  "id": "nav-raysynapse",
+  "title": "连续步行导航",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "description": "按需构建步行网格，绕开移动的家具。路径由动作导演执行。"
+}

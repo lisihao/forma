@@ -171,6 +171,11 @@ export function habitatChunks() {
         priority: 2,
         test: /\/plugins\/material-matsynth\/(?:architectural|finish|library|index|worker|kernel)\.ts$/,
       },
+      {
+        name: 'walkmesh',
+        priority: 4,
+        test: /\/(?:node_modules\/raysynapse\/dist|plugins\/nav-raysynapse\/provider\.ts)/,
+      },
       { name: 'mesh-readers', priority: 1, test: /\/(?:GLTFLoader\.js|meshopt_decoder\.mjs)$/ },
     ],
   }

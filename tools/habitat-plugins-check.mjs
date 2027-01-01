@@ -303,6 +303,7 @@ async function run(mode) {
         'actors',
         'importers',
         'physics',
+        'navigation',
         'affordances',
       ]),
     )

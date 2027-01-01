@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion as Q, Vector3 as V, type SkinnedMesh, type Object3D } from 'three'
 import { twoBonePoints } from '../../src/plugins/arm-ik'
+import { stanceTarget } from '../../src/motion/route'
 import type { ActorContext, ActorLocomotion } from '../../src/plugins/types'
 import {
   ease,
@@ -147,11 +148,13 @@ function walkSolver(r: Rig, legs: Chain[], pelvis: Object3D, sole: number[], pit
     const height = (sole[0] + sole[1]) * 0.5 - (r.rest(legs[0][2]).y + r.rest(legs[1][2]).y) * 0.5
     const rise = height * w
     hips.y += rise
+    const plantedYaw = [0, 0]
     const goals = legs.map(([, , foot], i) => {
       const side = 1 - 2 * i,
         p = phases[i],
         a = r.here(foot)
-      const heel = new V(0.046 * side, sole[i], (0.205 - p) * f.stride - 0.032)
+      const heel = new V(0.046 * side, sole[i], (f.footholds ? 0 : (0.205 - p) * f.stride) - 0.032)
+      plantedYaw[i] = stanceTarget(f, i, heel)
       a.y = Math.max(sole[i], a.y + rise)
       a.x = a.x * 0.87 + side * 0.008
       a.lerp(heel, stance[i])
@@ -182,7 +185,7 @@ function walkSolver(r: Rig, legs: Chain[], pelvis: Object3D, sole: number[], pit
       r.align(up, low, sol.elbow, w)
       r.align(low, foot, sol.wrist, w)
       const flex = 0.18 * swing * ease(goal.y - sole[i], 0.005, 0.105)
-      r.axis(foot, pitch + flex, 0.045 * s, 0, w)
+      r.axis(foot, pitch + flex, 0.045 * s + plantedYaw[i] * stance[i], 0, w)
       toe.quaternion.slerp(turn(-pitch, 0, 0), w)
       return w > 0.99999 && stance[i] > 0.99999 && sol.reachable
     })

@@ -94,6 +94,17 @@ export function chair(scene: T.Scene, d: SeatDefinition) {
   }
   return {
     d,
+    // Read the mounted furniture, including edits to position and heading.
+    current(): SeatDefinition {
+      const at = group.getWorldPosition(new T.Vector3())
+      const front = group.getWorldDirection(new T.Vector3())
+      return {
+        ...d,
+        origin: [at.x, at.y + height, at.z],
+        ground: at.y,
+        yaw: Math.atan2(front.x, front.z),
+      }
+    },
     sample,
     reserve(holder: string) {
       const seat = sample(holder)

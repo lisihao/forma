@@ -77,6 +77,7 @@ const contracts = {
     install: callable,
     resources: mountable.shape.resources,
   }),
+  navigation: common.extend({ create: callable }),
   physics: common.extend({
     tier: z.enum(['kinematic', 'browser-rigid', 'simulation-bridge']).optional(),
     create: callable,
@@ -124,6 +125,7 @@ const contracts = {
           bird: z.strictObject({ eye: point, target: point }),
           walk: z.strictObject({ eye: point, target: point }).optional(),
           groundHeight: callable.optional(),
+          pedestrian: callable.optional(),
           bounds: walkBounds,
           paths: z.array(walkBounds).max(32).optional(),
         })
@@ -409,6 +411,7 @@ export class PluginRegistry implements Disposable {
   readonly lenses = new ExtensionPort('lenses')
   readonly actors = new ExtensionPort('actors')
   readonly physics = new ExtensionPort('physics')
+  readonly navigation = new ExtensionPort('navigation')
   private readonly installed = new Map<string, Installed>()
   private readonly failures: PluginError[] = []
   get errors(): readonly PluginError[] {
@@ -511,6 +514,7 @@ export class PluginRegistry implements Disposable {
         lenses: bind(this.lenses),
         actors: bind(this.actors),
         physics: bind(this.physics),
+        navigation: bind(this.navigation),
       }
       const cleanup: unknown = item.plugin.register(host)
       if (cleanup instanceof Promise) {

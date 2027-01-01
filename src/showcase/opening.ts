@@ -10,6 +10,7 @@ export function installGesture(
   root: HTMLElement,
   signal: AbortSignal,
   notice: (s: string) => void,
+  onReady?: () => Promise<void>,
 ) {
   let evidence: unknown
   async function begin() {
@@ -21,6 +22,8 @@ export function installGesture(
         continue
       }
       if (signal.aborted || root.hidden) return
+      await onReady?.()
+      if (signal.aborted) return
       const pack = motionPacks().find((p) => p.id === clip)
       if (!pack) throw Error('远眺动作未安装。')
       const light = surface.sunDirection()

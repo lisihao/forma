@@ -112,6 +112,8 @@ export type MotionFrame = {
   seated: number
   travel: number
   stride: number
+  /** Planned ground contact in metres, fixed for a whole support phase. */
+  footholds?: { step: number; at: Vec3; yaw: number }[]
   mode: 'live' | 'reduced'
 }
 export type MotionReport = {

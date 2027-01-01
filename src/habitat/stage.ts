@@ -494,7 +494,7 @@ export async function mountHabitat(
     () => stage.request(),
   )
   let subject: { id: string; owner: object; parts?: boolean } | undefined
-  let focusPoint: { point: THREE.Vector3; owner: object } | undefined
+  let focusPoint: { point: THREE.Vector3; owner: object; distance?: number } | undefined
   const widgets = [0, 1].map((i) =>
     widgetSurface(
       stage,
@@ -548,6 +548,7 @@ export async function mountHabitat(
       source = plugins.worlds.get(skin)?.seats
     if (!source || !instance?.call('motionCaps', (a) => a.motionCaps?.())) return
     const [{ MotionDirector }, seats] = await Promise.all([import('./motion-director'), source()])
+    const pedestrian = plugins.worlds.get(skin)?.navigation?.pedestrian
     if (
       disposed ||
       instance !== actor ||
@@ -560,6 +561,7 @@ export async function mountHabitat(
         {
           scene,
           actor: instance,
+          navigation: pedestrian && actorView ? () => pedestrian(actorView!) : undefined,
           reduced,
           position: () => ({
             at: actorRoot!.getWorldPosition(new V()).toArray(),
@@ -835,23 +837,27 @@ export async function mountHabitat(
       viewYaw = THREE.MathUtils.lerp(yaw, side, k)
       pitch = THREE.MathUtils.lerp(elevation, pot ? 0.09 : door ? 0.22 : 0.29, k)
     }
-    if (!pane && !center && focusPoint?.owner === hooks.owner()) target.copy(focusPoint.point)
+    const focus = !pane && !center && focusPoint?.owner === hooks.owner() ? focusPoint : undefined
+    if (focus) target.copy(focus.point)
     const angle = Math.min(
       96,
       Math.max(38, THREE.MathUtils.radToDeg(2 * Math.atan(0.537 / camera.aspect))),
     )
     camera.fov = angle
-    const radius = 3.18
-    const across = Math.min(
-      radius * Math.cos(pitch),
-      (Math.sin(viewYaw) > 0 ? 6.35 - target.x : target.x - 0.05) /
-        Math.max(0.001, Math.abs(Math.sin(viewYaw))),
-      (Math.cos(viewYaw) > 0 ? 5.94 - target.z : target.z - 0.06) /
-        Math.max(0.001, Math.abs(Math.cos(viewYaw))),
-    )
+    // Explicit world-scale shots frame a whole path, beyond the tabletop orbit.
+    const radius = focus?.distance ?? 3.18
+    const across = focus?.distance
+      ? radius * Math.cos(pitch)
+      : Math.min(
+          radius * Math.cos(pitch),
+          (Math.sin(viewYaw) > 0 ? 6.35 - target.x : target.x - 0.05) /
+            Math.max(0.001, Math.abs(Math.sin(viewYaw))),
+          (Math.cos(viewYaw) > 0 ? 5.94 - target.z : target.z - 0.06) /
+            Math.max(0.001, Math.abs(Math.cos(viewYaw))),
+        )
     camera.position.set(
       target.x + Math.sin(viewYaw) * across,
-      Math.min(3.37, target.y + radius * Math.sin(pitch)),
+      Math.min(focus?.distance ? Infinity : 3.37, target.y + radius * Math.sin(pitch)),
       target.z + Math.cos(viewYaw) * across,
     )
     camera.zoom = zoom * (1 - 0.09 * (split ? 1 - Math.abs(split.position) : 0))
@@ -1888,11 +1894,17 @@ export async function mountHabitat(
       subject = { id, owner: hooks.owner() }
       orbit(0.36, 0.29, magnification)
     },
-    frameAt(point: [number, number, number], ...angle: Angle) {
+    frameAt(
+      point: [number, number, number],
+      yaw: number,
+      pitch: number,
+      zoom: number,
+      distance?: number,
+    ) {
       if (split) return
       subject = undefined
-      focusPoint = { point: new V(...point), owner: hooks.owner() }
-      orbit(...angle)
+      focusPoint = { point: new V(...point), owner: hooks.owner(), distance }
+      orbit(yaw, pitch, zoom)
     },
     angle,
     travel,

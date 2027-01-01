@@ -209,6 +209,7 @@ export type WorldNavigation = {
   bird: { eye: [number, number, number]; target: [number, number, number] }
   walk?: WorldNavigation['bird']
   groundHeight?(x: number, z: number): number
+  pedestrian?(view: HabitatView): import('../navigation/types').NavigationProfile
   bounds: WalkBounds
   paths?: WalkBounds[]
 }
@@ -455,6 +456,7 @@ export type Extensions = {
   models: ModelExtension
   lenses: LensExtension
   physics: PhysicsExtension
+  navigation: import('../navigation/types').NavigationProvider
 }
 export type Port = keyof Extensions
 export type PluginHost = {

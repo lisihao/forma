@@ -164,13 +164,15 @@ export function motionControls(
     )
     if (result.reason && result.reason !== 'cancelled')
       throw Error(
-        result.reason === 'standRequired'
-          ? '播放全身动作请先起身。'
-          : result.reason === 'busy'
-            ? '动作还在进行，请稍候或先停下。'
-            : result.reason === 'assetMissing'
-              ? '动作资源未就绪，请检查本机资源。'
-              : '当前状态无法执行这项动作。',
+        result.reason === 'unreachable'
+          ? '通道被挡住了。请先移开障碍物。'
+          : result.reason === 'standRequired'
+            ? '播放全身动作请先起身。'
+            : result.reason === 'busy'
+              ? '动作还在进行，请稍候或先停下。'
+              : result.reason === 'assetMissing'
+                ? '动作资源未就绪，请检查本机资源。'
+                : '当前状态无法执行这项动作。',
       )
     reframeClip = op === 'clip'
     if (op === 'pose' || op === 'swap') look(view === 'wide' ? 'full' : view)

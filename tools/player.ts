@@ -67,6 +67,20 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
       {
         name: 'optional-splat-actor',
         setup(builder) {
+          // esbuild does not relocate package-relative new URL() assets.
+          // Inline only the navigation entry's own Wasm into the file:// bundle.
+          // The normal Vite build serves this asset on first route request.
+          builder.onLoad({ filter: /\/raysynapse\/dist\/navigation\.js$/ }, ({ path }) => {
+            const source = readFileSync(path, 'utf8')
+            const location = "new URL('./raysynapse-navigation.wasm', import.meta.url)"
+            if (!source.includes(location)) throw Error('Navigation Wasm location changed')
+            const bytes = readFileSync(resolve(path, '../raysynapse-navigation.wasm'))
+            const contents = source.replace(
+              location,
+              "new URL('data:application/wasm;base64," + bytes.toString('base64') + "')",
+            )
+            return { contents, loader: 'js' }
+          })
           builder.onLoad({ filter: /tools\/showcase\/installed\.ts$/ }, () => ({
             contents: JSON.stringify(circles),
             loader: 'json',

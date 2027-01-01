@@ -24,7 +24,19 @@ export const skillSchema = z.strictObject({
   effect: design,
 })
 export type Skill = z.infer<typeof skillSchema>
+export const furnishing = z.strictObject({
+  id,
+  center: z.tuple([
+    z.number().min(-100).max(100),
+    z.number().min(-10).max(10),
+    z.number().min(-100).max(100),
+  ]),
+  size: z.tuple([z.number().min(0.1).max(30), z.number().min(0.1).max(2), z.number().min(0.1).max(30)]),
+  yaw: z.number().min(-Math.PI).max(Math.PI),
+})
+export type Furnishing = z.infer<typeof furnishing>
 export const showcaseSchema = z.strictObject({
+  furnishings: z.array(furnishing).max(8).optional(),
   minutes: z.number().int().min(0).max(1439),
   greeting: id,
   recipe: id,

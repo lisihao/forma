@@ -17,6 +17,7 @@ const names: Record<Port, string> = {
   affordances: '物件能力',
   worlds: '世界',
   physics: '物理引擎',
+  navigation: '步行导航',
   widgets: '空间控件',
   importers: '数据导入',
   models: '规划模型',

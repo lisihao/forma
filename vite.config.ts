@@ -77,6 +77,7 @@ const headers = {
 }
 export default defineConfig({
   base: './',
+  optimizeDeps: { exclude: ['raysynapse'] },
   server: {
     headers,
     fs: {

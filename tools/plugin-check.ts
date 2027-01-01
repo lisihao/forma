@@ -14,6 +14,7 @@ const ports: Port[] = [
   'lenses',
   'actors',
   'physics',
+  'navigation',
   'affordances',
 ]
 const dir = resolve(process.argv[2] ?? '')

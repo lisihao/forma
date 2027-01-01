@@ -11,6 +11,7 @@ import { outdoorWeather } from './weather'
 import { addChannel } from './channel'
 import { landmarks } from './pavilion'
 import { coastalInventory } from './inventory'
+const deckBounds: [number, number, number, number] = [-0.8, 8.8, -7.8, 4.8]
 
 // One host clock for the entire coast: generated geometry is owned here; furnished objects remain host-owned.
 const plugin: FormaPlugin = {
@@ -32,7 +33,18 @@ const plugin: FormaPlugin = {
         bird: { eye: [19, 17.4, 29], target: [2, 1.3, -10] },
         walk: { eye: [15.3, 0, 5.4], target: [8.5, 2.5, -11] },
         groundHeight,
-        bounds: [-0.8, 8.8, -7.8, 4.8],
+        bounds: deckBounds,
+        pedestrian(view) {
+          const [desk] = coastalInventory(view, seaLevel)
+          const [x, y, z] = desk.position
+          const [w, h, d] = desk.bounds
+          return {
+            provider: 'raysynapse',
+            body: { radius: 0.32, height: 1.88 },
+            floor: deckBounds,
+            obstacles: [{ id: desk.id, center: [x, y - h / 2, z], size: [w, h, d] }],
+          }
+        },
         paths: [
           [0.4, 8.45, 4.5, 7],
           [-15, 23, 5.4, 23],

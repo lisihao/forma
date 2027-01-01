@@ -1,5 +1,6 @@
 import {
   ArrowUp,
+  Route,
   Aperture,
   Armchair,
   Wind,
@@ -195,6 +196,33 @@ export async function enterShowcase(
   const widget = () =>
     readHabitat(host.current().current).spec.widgets?.find((w) => w.type === 'showcase')
   const learned = () => showcaseSchema.safeParse(widget()?.config).data?.learned
+  let routes: Awaited<ReturnType<typeof import('./route-panel').arrange>> | undefined
+  let arranging: Promise<void> | undefined
+  async function arrange(show = true) {
+    try {
+      if (!routes)
+        await (arranging ??= import('./route-panel')
+          .then(async ({ arrange }) => {
+            routes = await arrange(
+              stage,
+              surface!,
+              root,
+              config.furnishings ?? [],
+              signal,
+              (id, args) => run(id, '', args),
+            )
+          })
+          .finally(() => {
+            arranging = undefined
+          }))
+      if (show) {
+        camera.leave()
+        routes?.open()
+      }
+    } catch (err) {
+      if (!signal.aborted) notice(message(err))
+    }
+  }
   function paintChips() {
     const stored = learned()
     const first = [
@@ -250,6 +278,9 @@ export async function enterShowcase(
                   run('motion.sit', '', { seat: seat.ref.objectId, pose: 'closed', hands: 'separate' }),
                 Armchair,
               ),
+              ...(motionContext()?.navigation
+                ? [make('routes', '行走路线', () => arrange(), Route)]
+                : []),
               back,
             ]
           : [back]
@@ -273,6 +304,13 @@ export async function enterShowcase(
     cancel()
     try {
       await prepare()
+      const furnishings = routes?.furniture()
+      if (
+        furnishings &&
+        JSON.stringify(furnishings) !==
+          JSON.stringify(showcaseSchema.parse(widget()?.config).furnishings ?? [])
+      )
+        await commitLookOrSkill(host, prepare, { furnishings }, signal)
       await host.studioAction?.('author')
       notice('这一切，都可以由你自己开发。')
       const note = el('small', 'MIT + NO CLAUDE License (MITNC-1.0) · LicenseRef-MITNC-1.0')
@@ -366,6 +404,8 @@ export async function enterShowcase(
     notice(text ? '正在听…' : '')
     reflect()
     try {
+      if (text && motionContext()?.navigation)
+        await ensureCatalog(['navigation:' + motionContext()!.navigation])
       if (text) id = await selectAction(text, look, turns, live)
       if (id.startsWith('vfx-nixie.') || id.startsWith('circle-') || id === 'showcase.recall')
         await vfxPort()
@@ -384,7 +424,15 @@ export async function enterShowcase(
               if (name.startsWith('motion.')) {
                 root.dataset.phase = 'moving'
                 notice('')
-                const receipt = await perform(stage, camera, surface!, name, input, lease)
+                const receipt = await perform(
+                  stage,
+                  camera,
+                  surface!,
+                  name,
+                  input,
+                  lease,
+                  routes?.visible() ? routes.watch : undefined,
+                )
                 if (name === 'motion.stand') {
                   seating = false
                   page = 0
@@ -446,6 +494,7 @@ export async function enterShowcase(
     } finally {
       if (action === turn && root.dataset.phase !== 'drawing') {
         root.dataset.phase = 'idle'
+        routes?.update()
         paintChips()
       }
     }
@@ -478,10 +527,21 @@ export async function enterShowcase(
   await ensureCatalog(communityPorts)
   wardrobeChanges.addEventListener('change', paintChips, { signal })
   paintChips()
-  const introduction = installGesture(stage, surface, config.greeting, root, life.signal, notice)
+  // Hydrate saved blockers once the actor and the mounted seat set exist,
+  // before accepting a command, even if the route palette is never opened.
+  const introduction = installGesture(
+    stage,
+    surface,
+    config.greeting,
+    root,
+    life.signal,
+    notice,
+    config.furnishings?.length ? () => arrange(false) : undefined,
+  )
   return {
     diagnostics: () => ({
       app: controller.phase,
+      arrangement: routes?.inspect(),
       attempts,
       learned: learned(),
       last,

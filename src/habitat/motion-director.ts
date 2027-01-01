@@ -1,3 +1,6 @@
+import type { NavigationProfile, NavigationMesh, Route } from '../navigation/types'
+import type { WalkingRoom } from '../navigation/room'
+import { polyline } from '../motion/route'
 import { currentPack, eligible, type MotionPack } from '../motion/community'
 import { exposeMotion } from '../motion/scope'
 import { Vector3 as V, type Scene } from 'three'
@@ -27,6 +30,7 @@ type Actor = Mount<ActorInstance>
 type Model = ReturnType<typeof chair>
 type Env = {
   scene: Scene
+  navigation?: () => NavigationProfile
   actor: Actor
   position: () => { at: Vec3; yaw: number }
   busy(): boolean
@@ -38,7 +42,26 @@ type Env = {
 }
 type Place = { at: Vec3; yaw: number; seat?: SeatSample; pose?: Pose; hands: HandMode }
 type Segment = { phase: Phase; seconds: number; at: (f: MotionFrame, t: number) => void }
-type Job = { id: string; start: number; from: Place; to: Place; segments: Segment[]; target?: Model }
+type Journey = {
+  origin: Place
+  end: Place
+  gait: string
+  prefix: number
+  after: Segment[]
+  mesh?: NavigationMesh
+  revision: number
+  dock: string[]
+  remaining: Vec3[]
+}
+type Job = {
+  walk?: Journey
+  id: string
+  start: number
+  from: Place
+  to: Place
+  segments: Segment[]
+  target?: Model
+}
 type Layer = {
   id: string
   clip: string
@@ -121,11 +144,14 @@ function shift(segments: Segment[], from: Place, to: Place) {
   add(to.pose === 'closed' ? 'uncross' : 'transfer', across ? 2.56 : 1.44)
   if (lift) add('settle', 0.89)
 }
-function path(segments: Segment[], start: Place, end: Place, gait: string, load: Set<string>) {
-  const a = new V(...start.at),
-    b = new V(...end.at)
-  const dist = a.distanceTo(b),
-    heading = dist > 0.04 ? Math.atan2(b.x - a.x, b.z - a.z) : start.yaw
+function path(walk: Journey, waypoints: Vec3[], prior?: MotionFrame) {
+  const segments: Segment[] = []
+  const { origin: start, end, gait } = walk
+  const line = polyline(waypoints),
+    dist = line.length
+  const heading = dist > 0.04 ? line.heading(0) : start.yaw
+  const continuing = prior?.phase === 'approach'
+  walk.remaining = line.remaining(0)
   const turn = (pt: Vec3, from: number, to: number) => {
     const d = Math.abs(angle(from, to, 1) - from)
     if (d < 0.04) return
@@ -139,11 +165,11 @@ function path(segments: Segment[], start: Place, end: Place, gait: string, load:
       },
     })
   }
-  turn(start.at, start.yaw, heading)
+  if (!continuing) turn(start.at, start.yaw, heading)
   if (dist > 0.04) {
     const id = gait === 'captured' ? 'accad-walk-cycle' : 'mesh-walk-female'
-    load.add(id)
-    const stride = dist / Math.max(1, Math.round(dist / (gait === 'captured' ? 1.22 : 1.08)))
+    const stride =
+      prior?.stride || dist / Math.max(1, Math.round(dist / (gait === 'captured' ? 1.22 : 1.08)))
     const seconds = Math.max(0.65, dist / (gait === 'captured' ? 1.01 : 0.9) + 0.2)
     segments.push({
       phase: 'approach',
@@ -152,20 +178,27 @@ function path(segments: Segment[], start: Place, end: Place, gait: string, load:
         const ramp = Math.min(0.24, 0.22 / seconds)
         const g = (u: number) => (u < ramp ? (u * u) / (2 * ramp) : u - ramp / 2)
         const u = t < 0.5 ? g(t) / (1 - ramp) : 1 - g(1 - t) / (1 - ramp)
-        f.root = a.clone().lerp(b, u).toArray()
-        f.yaw = heading
+        const distance = u * dist
+        f.root = line.point(distance).toArray()
+        walk.remaining = line.remaining(distance)
+        const facing = line.heading(distance)
+        f.yaw = continuing ? angle(start.yaw, facing, ease(t * seconds, 0, 0.38)) : facing
         f.rootOwner = 'navigation'
-        f.travel = u * dist
+        f.travel = (prior?.travel ?? 0) + distance
         f.stride = stride
         f.base = {
           id,
           tS: duration(id) * ((f.travel / stride) % 1),
-          weight: ease(t, 0, ramp) * (1 - ease(t, 1 - ramp, 1)),
+          weight:
+            (continuing ? Math.max(prior.base?.weight ?? 0, ease(t, 0, ramp)) : ease(t, 0, ramp)) *
+            (1 - ease(t, 1 - ramp, 1)),
         }
+        if (walk.mesh) f.footholds = line.footholds(f, prior)
       },
     })
   }
-  turn(end.at, heading, end.yaw)
+  turn(end.at, dist > 0.04 ? line.heading(dist) : heading, end.yaw)
+  return segments
 }
 function lower(segments: Segment[], place: Place, rise: boolean, load: Set<string>) {
   const id = rise ? 'mesh-sitting-exit' : 'mesh-sitting-enter'
@@ -197,6 +230,14 @@ export class MotionDirector {
   readonly events: MotionResult[] = []
   readonly #env: Env
   #job?: Job
+  #room?: WalkingRoom
+  #route?: Route & {
+    provider: string
+    revision: number
+    replans: number
+    previousInvalid: boolean
+    startTravelM: number
+  }
   #layer?: Layer
   #loading?: { id: string; controller: AbortController }
   #place?: Place
@@ -214,6 +255,7 @@ export class MotionDirector {
             seats: this.seats.map((t) => t.d),
             posture: this.snapshot(),
             busy: !!this.pending,
+            navigation: env.navigation?.().provider,
             vrma: env.actor.call('motionCaps', (a) => a.motionCaps?.()?.vrma),
           }
         : undefined,
@@ -230,6 +272,80 @@ export class MotionDirector {
     this.events.push(e)
     if (this.events.length > 32) this.events.shift()
     return e
+  }
+  get navigationProfile() {
+    return this.#env.navigation?.()
+  }
+  get route() {
+    return this.#route
+  }
+  async #prepareRoute(walk: Journey, signal: AbortSignal) {
+    const profile = this.#env.navigation
+    if (profile) {
+      const { WalkingRoom } = await import('../navigation/room')
+      signal.throwIfAborted()
+      this.#room ??= new WalkingRoom(this.#env.scene, profile, () => this.seats.map((s) => s.current()))
+      walk.mesh = await this.#room.acquire()
+      signal.throwIfAborted()
+      if (walk.mesh) this.#room.sync(walk.mesh, walk.dock)
+    }
+    return this.#plan(walk)
+  }
+  #plan(walk: Journey, prior?: MotionFrame) {
+    const { origin, end, mesh } = walk
+    const line = [origin.at, end.at]
+    const route = mesh
+      ? mesh.path(origin.at, end.at)
+      : { reachable: true, waypoints: line, lengthM: polyline(line).length }
+    const replans = walk.revision < 0 ? 0 : (this.#route?.replans ?? 0) + 1
+    walk.revision = mesh?.revision ?? 0
+    this.#route = {
+      ...route,
+      provider: mesh ? this.#env.navigation!().provider : 'direct',
+      revision: walk.revision,
+      replans,
+      previousInvalid: replans > 0,
+      startTravelM: prior?.travel ?? 0,
+    }
+    return route.reachable ? path(walk, route.waypoints, prior) : undefined
+  }
+  // Re-check only the untraversed corridor. Replace the walking phase, never
+  // the actor, current root, seat lease, or the final sit/pose sequence.
+  #refresh(job: Job, now: number) {
+    const walk = job.walk
+    if (!walk?.mesh) return
+    const mesh = walk.mesh
+    if (mesh.disposed) {
+      this.interrupt('cancelled')
+      return
+    }
+    this.#room!.sync(mesh, walk.dock)
+    if (mesh.revision === walk.revision) return
+    const last = this.#last?.requestId === job.id ? this.#last : undefined
+    const moving = last && (last.phase === 'align' || last.phase === 'approach') ? last : undefined
+    const at = moving?.root ?? walk.origin.at
+    if (mesh.isPathValid([at, ...walk.remaining])) {
+      walk.revision = mesh.revision
+      return
+    }
+    if (moving) walk.origin = { at, yaw: moving.yaw, hands: neutral }
+    const next = this.#plan(walk, moving)
+    if (!next) {
+      this.#job = undefined
+      if (moving) {
+        this.#place = walk.origin
+        this.#env.changed?.(undefined)
+      }
+      this.#releaseExcept(this.seated ? this.#place?.seat : undefined)
+      this.#event(job.id, 'blocked', 'unreachable')
+      return
+    }
+    if (moving) {
+      job.start = now
+      job.from = walk.origin
+      walk.prefix = 0
+    }
+    job.segments = [...job.segments.slice(0, walk.prefix), ...next, ...walk.after]
   }
   get pending() {
     return this.#loading?.id ?? this.#job?.id ?? this.#layer?.id
@@ -263,6 +379,13 @@ export class MotionDirector {
     const id = this.pending
     this.#loading?.controller.abort()
     this.#loading = undefined
+    if (
+      this.#job?.walk &&
+      this.#last &&
+      this.#last.requestId === id &&
+      (this.#last.phase === 'approach' || this.#last.phase === 'align')
+    )
+      this.#place = { at: this.#last.root, yaw: this.#last.yaw, hands: neutral }
     this.#job = undefined
     if (this.#layer?.body && this.#last?.rootOwner === 'clip' && this.#last.requestId === id)
       this.#place = { at: this.#last.root, yaw: this.#last.yaw, hands: neutral }
@@ -285,6 +408,7 @@ export class MotionDirector {
   }
   dispose() {
     this.#release()
+    this.#room?.dispose()
     this.yieldRoot()
     this.#disposed = true
     this.seats.forEach((s) => s.dispose())
@@ -346,7 +470,7 @@ export class MotionDirector {
       target: Model | undefined
     const load = new Set<string>(),
       segments: Segment[] = []
-    let layer: Layer | undefined
+    let layer: Layer | undefined, walk: Journey | undefined
     const getUp = () => {
       const sit = { ...from, pose: 'closed' as const, hands: neutral }
       shift(segments, from, sit)
@@ -419,7 +543,21 @@ export class MotionDirector {
         yaw: Math.atan2(seat.front[0], seat.front[2]),
         hands: neutral,
       }
-      if (!to.pose) path(segments, to, next, intent.op === 'walk' ? intent.gait : 'styled', load)
+      if (!to.pose) {
+        const gait = intent.op === 'walk' ? intent.gait : 'styled'
+        if (new V(...to.at).distanceTo(new V(...next.at)) > 0.04)
+          load.add(gait === 'captured' ? 'accad-walk-cycle' : 'mesh-walk-female')
+        walk = {
+          origin: to,
+          end: next,
+          gait,
+          prefix: segments.length,
+          after: [],
+          revision: -1,
+          remaining: [],
+          dock: [key, ...(from.seat ? [from.seat.ref.objectId] : [])],
+        }
+      }
       if (intent.op === 'sit') {
         const seated = { ...next, pose: 'closed' as const }
         if (!to.pose) lower(segments, seated, false, load)
@@ -447,11 +585,23 @@ export class MotionDirector {
     try {
       const prepare = env.actor.call('prepareMotion', (a) => a.prepareMotion?.bind(a))
       if (!prepare) throw Error('当前演员不支持动作')
-      const drive = await prepare([...load], controller.signal)
+      const [drive, approach] = await Promise.all([
+        prepare([...load], controller.signal),
+        walk ? this.#prepareRoute(walk, controller.signal) : undefined,
+      ])
       if (controller.signal.aborted)
         return this.events.findLast((e) => e.id === id && e.event === 'cancelled')!
       if (layer?.pack && currentPack(layer.clip) !== layer.pack) return this.interrupt('cancelled')!
       if (!env.actor.active || this.#disposed) return this.interrupt('rigChanged')!
+      if (walk) {
+        if (!approach) {
+          this.#loading = undefined
+          this.#releaseExcept(this.seated ? this.#place?.seat : undefined)
+          return this.#event(id, 'blocked', 'unreachable')
+        }
+        walk.after = segments.slice(walk.prefix)
+        segments.splice(walk.prefix, 0, ...approach)
+      }
       if (layer?.pack?.mask === 'fullBody') {
         if (typeof drive !== 'function') {
           this.#loading = undefined
@@ -464,7 +614,7 @@ export class MotionDirector {
       if (layer) {
         this.#layer = { ...layer, start }
         if (layer.talk) env.cue(id, layer.length)
-      } else this.#job = { from, to, segments, start, id, target }
+      } else this.#job = { from, to, segments, start, id, target, walk }
       this.#request()
       return this.#event(id, 'started')
     } catch {
@@ -481,6 +631,7 @@ export class MotionDirector {
     const env = this.#env
     if (this.#layer?.pack && currentPack(this.#layer.clip) !== this.#layer.pack)
       this.interrupt('cancelled')
+    if (this.#job?.walk) this.#refresh(this.#job, now)
     let f = this.#place ? stable(this.#place, this.#last?.requestId ?? 'rest', this.#epoch) : undefined
     if (this.#job) {
       const job = this.#job
@@ -491,6 +642,7 @@ export class MotionDirector {
         return false
       })
       if (section) {
+        if (job.walk?.after.includes(section)) job.walk = undefined
         f = stable(
           section.phase === 'align' || section.phase === 'approach'
             ? { ...job.from, pose: undefined, hands: neutral }
@@ -562,6 +714,7 @@ export class MotionDirector {
   diagnostics() {
     return {
       pending: this.pending,
+      route: this.#route,
       active: this.active(),
       frame: this.#last,
       posture: this.snapshot(),

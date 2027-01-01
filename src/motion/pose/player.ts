@@ -5,6 +5,7 @@ import { groundClip } from './ground-clip'
 import { lerp, weights, solveLeg, type Chain, type Rig, type Footwear } from './contact'
 import { lapSolver, type HandSurface } from './hands'
 import { twoBonePoints } from '../../plugins/arm-ik'
+import { stanceTarget } from '../route'
 
 /** The director supplies intent, travel and time. A fitted rig supplies bone
  * identity, motion source, garment contact patches and shoe measurements. */
@@ -77,14 +78,15 @@ export function posePlayer(binding: RigBinding) {
       const phase = (cycle + offset + i * 0.5) % 1
       const hold = ease(phase, 0, 0.084) * (1 - ease(phase, 0.355, 0.49)) * ease(f.base!.weight, 0.6, 1)
       if (!hold) return false
-      const anchor = new V((1 - 2 * i) * 0.042, sole[i], (0.205 - phase) * f.stride)
+      const anchor = new V((1 - 2 * i) * 0.042, sole[i], f.footholds ? 0 : (0.205 - phase) * f.stride)
+      const yaw = stanceTarget(f, i, anchor)
       const a = r.here(thigh),
         l = r.rest(thigh).distanceTo(r.rest(shin)),
         m = r.rest(shin).distanceTo(r.rest(boot))
       const sol = twoBonePoints(a, anchor, new V(0.03 * (1 - 2 * i), 0, 1), l, m)!
       r.align(thigh, shin, sol.elbow, hold)
       r.align(shin, boot, sol.wrist, hold)
-      r.axis(boot, 0, 0, 0, hold)
+      r.axis(boot, 0, yaw, 0, hold)
       toe.quaternion.slerp(r.rotation(boot).invert().multiply(r.rotation(toe)), hold)
       return hold > 0.999 && sol.reachable
     })

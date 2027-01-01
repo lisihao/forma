@@ -249,7 +249,10 @@ const showcasePath =
   /^(?:src\/showcase\/|tools\/showcase\/|plugins\/(?:vfx-nixie|showcase-stage)\/|public\/plugins\/showcase-packs\/|examples\/habitat\/dusk-showcase\.world\.json|showcase\.html|tests\/showcase(?:-room)?\.test\.ts$)/
 const garmentPath =
   /^(?:tools\/garment\/|public\/plugins\/garment-packs\/|plugins\/actor-gnm-real\/(?:garment(?:-contact)?|sections|shoulders|inertia|gown)\.ts$|tests\/garment(?:-room)?\.test\.ts$)/
+const navigationPath =
+  /^(?:(?:src|tools)\/navigation\/|plugins\/nav-raysynapse\/|src\/motion\/route\.ts$|src\/showcase\/route-panel\.ts$|tests\/navigation(?:-room)?\.test\.ts$)/
 const testsForAssets = [
+  [navigationPath, /^navigation(?:-room)?$/],
   [garmentPath, /^garment(?:-room)?$/],
   [showcasePath, /^showcase(?:-room)?$/],
   [/^src\/habitat\/motion-director\.ts$/, /^motion-community$/],
@@ -446,7 +449,76 @@ function garmentChange(paths, refs) {
     })
   )
 }
+// New optional ports cross a few high fan-in barrels. Narrow those only when
+// each shared hunk belongs to the walking surface, otherwise keep the graph.
+const walkingPorts = [
+  [
+    /^(?:package(?:-lock)?\.json|vite\.config\.ts|tools\/(?:browser-plugins|player)\.ts|public\/NOTICES\.txt)$/,
+    /raysynapse/i,
+  ],
+  [
+    /^(?:src\/plugins\/(?:registry|types)|plugins\/index|src\/habitat\/plugin-panel|tools\/plugin-check)\.ts$|^tools\/habitat-plugins-check\.mjs$/,
+    /navigation|pedestrian/i,
+  ],
+  [/^src\/habitat\/stage\.ts$/, /pedestrian|focusPoint|focus\?\.distance|frameAt/],
+  [/^plugins\/world-coastal-valley\/index\.ts$/, /deckBounds|pedestrian/],
+  [/^src\/motion\/(?:scope|controls|seats)\.ts$/, /navigation|unreachable|current\(\)/],
+  [
+    /^src\/motion\/contracts\.ts$|^src\/motion\/pose\/player\.ts$|^plugins\/actor-gnm-real\/poise\.ts$/,
+    /footholds|stanceTarget|plantedYaw|r\.axis\(boot, 0, yaw/,
+  ],
+  [
+    /^src\/showcase\/(?:companion|actions|contracts|opening|shell)\.(?:ts|css)$/,
+    /navigation|route|motionContext|furnishing|unreachable|watch|onReady|director\.submit|arrange/i,
+  ],
+  [
+    /^src\/habitat\/motion-director\.ts$/,
+    /navigation|route|journey|walk|polyline|remaining|approach|continuing|heading|prior|#room|line\.|turn\(end/i,
+  ],
+]
+function walkingChange(paths, refs) {
+  if (!paths.some((p) => navigationPath.test(p))) return false
+  return paths.every((p) => {
+    if (navigationPath.test(p) || p.endsWith('.md') || p.startsWith('tools/ci/')) return true
+    const match = walkingPorts.find(([path]) => path.test(p))?.[1]
+    if (!match || !refs.length || !existsSync(p)) return false
+    const hunks = git('diff', '--no-ext-diff', '--unified=0', ...refs, '--', p)
+      .split(/^@@ .*@@.*$/m)
+      .slice(1)
+    return hunks.length > 0 && hunks.every((h) => match.test(h))
+  })
+}
 export function plan(paths, full = false, refs = []) {
+  const walking = !full && walkingChange(paths, refs)
+  const walkingTests = new Set(['tests/navigation.test.ts', 'tests/navigation-room.test.ts'])
+  if (walking) {
+    if (paths.some((p) => p.startsWith('src/motion/') || p.startsWith('src/habitat/')))
+      for (const key of ['motion', 'motion-room', 'motion-gnm-room', 'motion-fullbody', 'task-motion'])
+        walkingTests.add('tests/' + key + '.test.ts')
+    if (paths.some((p) => p.startsWith('src/showcase/'))) {
+      walkingTests.add('tests/showcase.test.ts')
+      walkingTests.add('tests/showcase-room.test.ts')
+    }
+    if (paths.includes('plugins/world-coastal-valley/index.ts')) {
+      walkingTests.add('tests/coastal-valley.test.ts')
+      walkingTests.add('tests/coastal-inventory.test.ts')
+    }
+    // Preserve asset/registry-specific checks below, without running the
+    // independent editor and remote tool suites for a lazy import declaration.
+    if (paths.some((p) => /^(?:tools\/(?:browser-plugins|player)|vite\.config)\.ts$/.test(p))) {
+      walkingTests.add('tests/startup-selection.test.ts')
+      walkingTests.add('tests/portable-dependencies.test.ts')
+    }
+    paths = paths.filter(
+      (p) =>
+        ![
+          'src/habitat/stage.ts',
+          'tools/browser-plugins.ts',
+          'tools/player.ts',
+          'vite.config.ts',
+        ].includes(p),
+    )
+  }
   const garment = !full && garmentChange(paths, refs)
   const fittedActor = garment && paths.some((f) => f.startsWith('plugins/actor-gnm-real/'))
   const dressedShell = garment && paths.some((f) => f.startsWith('src/showcase/'))
@@ -525,25 +597,27 @@ export function plan(paths, full = false, refs = []) {
     if (surfaces.includes('src/habitat/stage.ts')) motionTests.add('tests/task-motion.test.ts')
     if (surfaces.some((p) => p.startsWith('plugins/world-coastal-valley/')))
       motionTests.add('plugins/world-coastal-valley/selftest.test.ts')
-    const affected = garment
-      ? (f) =>
-          garmentPath.test(f) ||
-          (fittedActor &&
-            /^(?:tests\/(?:aesthetic|actor-gnm-real|motion-gnm)|plugins\/actor-gnm-real\/selftest)\.test\.ts$/.test(
-              f,
-            )) ||
-          (dressedShell && f === 'tests/showcase.test.ts')
-      : finish
-        ? (f) => finishPath.test(f) || (legacyAppearance && f === 'tests/actor-appearance.test.ts')
-        : motion
-          ? (f) => motionTests.has(f)
-          : full
-            ? () => true
-            : scoped
-              ? (f) =>
-                  f === 'tests/compute-providers.test.ts' ||
-                  f === 'plugins/compute-gpu3d/selftest.test.ts'
-              : affectedBy(paths)
+    const affected = walking
+      ? (f) => walkingTests.has(f)
+      : garment
+        ? (f) =>
+            garmentPath.test(f) ||
+            (fittedActor &&
+              /^(?:tests\/(?:aesthetic|actor-gnm-real|motion-gnm)|plugins\/actor-gnm-real\/selftest)\.test\.ts$/.test(
+                f,
+              )) ||
+            (dressedShell && f === 'tests/showcase.test.ts')
+        : finish
+          ? (f) => finishPath.test(f) || (legacyAppearance && f === 'tests/actor-appearance.test.ts')
+          : motion
+            ? (f) => motionTests.has(f)
+            : full
+              ? () => true
+              : scoped
+                ? (f) =>
+                    f === 'tests/compute-providers.test.ts' ||
+                    f === 'plugins/compute-gpu3d/selftest.test.ts'
+                : affectedBy(paths)
     const units = unitFiles().filter(
       (file) =>
         affected(file) ||
@@ -567,6 +641,7 @@ export function plan(paths, full = false, refs = []) {
     // SwiftShader room its own runner before balancing the remaining jobs. Even
     // at six lanes, additional tasks on that runner execute in series.
     const rooms = new Map([
+      ['tests/navigation-room.test.ts', 'navigation-room'],
       ['tests/motion-room.test.ts', 'motion-pilot'],
       ['tests/motion-gnm-room.test.ts', 'motion-gnm'],
       ['tests/motion-fullbody-room.test.ts', 'motion-fullbody'],

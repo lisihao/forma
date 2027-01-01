@@ -6,13 +6,18 @@ import recipes from '../../tools/aesthetic/installed'
 import motions from '../../tools/motion/installed'
 import { wear } from '../../plugins/actor-gnm-real/garment'
 import { finishPlan } from '../../plugins/actor-gnm-real/finish'
-import { showcaseSchema, type Circle } from './contracts'
+import { showcaseSchema, type Circle, type Furnishing } from './contracts'
+import { motionContext } from '../motion/scope'
 import type { Decision } from '../studio-apps/bridge'
 
 export async function commitLookOrSkill(
   host: Host,
   prepare: () => Promise<void>,
-  change: { look: unknown } | { dress: unknown } | { learned: Circle | undefined },
+  change:
+    | { look: unknown }
+    | { dress: unknown }
+    | { learned: Circle | undefined }
+    | { furnishings: Furnishing[] },
   signal: AbortSignal,
 ) {
   const owner = host.current(),
@@ -38,7 +43,10 @@ export async function commitLookOrSkill(
     const obj = ir.objects.find((o) => o.id === item?.id)
     if (!item || obj?.kind !== 'widget') throw Error('找不到当前体验台。')
     const recipe = showcaseSchema.parse(item.config)
-    if (change.learned) recipe.learned = change.learned
+    if ('furnishings' in change) {
+      if (change.furnishings.length) recipe.furnishings = change.furnishings
+      else delete recipe.furnishings
+    } else if (change.learned) recipe.learned = change.learned
     else delete recipe.learned
     obj.config = item.config = recipe
   }
@@ -77,6 +85,7 @@ export async function selectAction(text: string, look: string, turns: Decision[]
       (t) =>
         t.id === look ||
         t.id.startsWith('showcase.') ||
+        t.id.startsWith('navigation.') ||
         order(t.id) >= 0 ||
         t.id === 'vfx-nixie.draw' ||
         t.id === 'vfx-nixie.cast',
@@ -108,7 +117,15 @@ export async function selectAction(text: string, look: string, turns: Decision[]
     [/特写|近一点|拉近/, 'showcase.portrait'],
     [/全景|退后|拉远|回到海边/, 'showcase.wide'],
   ]
-  const id = pack?.tools[0]?.id ?? commands.find(([p]) => p.test(text))?.[1]
+  const destination = tools.find(
+    (t) =>
+      t.id.startsWith('navigation.') &&
+      t.slots.some((seat) => {
+        const item = motionContext()?.seats.find((s) => s.ref.objectId === seat)
+        return item && text.includes(item.title)
+      }),
+  )
+  const id = destination?.id ?? pack?.tools[0]?.id ?? commands.find(([p]) => p.test(text))?.[1]
   if (!tools.some((t) => t.id === id) || !id)
     throw Error('试试「晚宴玫瑰」「画圈施法」或「黄昏特写」。')
   return id

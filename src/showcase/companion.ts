@@ -21,6 +21,7 @@ export async function perform(
   name: string,
   data: unknown,
   signal: AbortSignal,
+  watch?: (director: import('../habitat/motion-director').MotionDirector) => void,
 ) {
   const director = await stage.motionRoom()
   signal.throwIfAborted()
@@ -41,17 +42,29 @@ export async function perform(
   }
   signal.addEventListener('abort', stop, { once: true })
   try {
-    const result = await director.submit(request)
+    const result = await director.submit(
+      request,
+      op === 'sit' && fields.pose
+        ? {
+            pose: fields.pose as import('../motion/contracts').Pose,
+            hands: fields.hands as import('../motion/contracts').HandMode,
+          }
+        : undefined,
+    )
+    watch?.(director)
+    if (result.reason === 'unreachable') throw Error('通道被挡住了。请先移开障碍物。')
     signal.throwIfAborted()
     if (result.reason) throw Error('动作未执行。请等伴侣停稳后再试。')
-    const follow = op === 'clip' ? undefined : camera.track()
+    const follow = op === 'clip' || watch ? undefined : camera.track()
     while (director.pending === id) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
       signal.throwIfAborted()
+      watch?.(director)
       const f = director.frame
       if (f && f.requestId === id) follow?.(f)
     }
     const receipt = director.events.findLast((e) => e.id === id)
+    if (receipt?.reason === 'unreachable') throw Error('通道被挡住了。已停在原地。')
     if (!receipt || !['settled', 'completed'].includes(receipt.event)) throw Error('动作已中断。')
     // Project subsequent shots and hand-drawn spells at the new position.
     const origin = stage.workSurface()?.from
