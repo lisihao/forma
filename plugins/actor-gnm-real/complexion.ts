@@ -295,12 +295,36 @@ export function complexion(
       s.replace(
         '#include <normal_fragment_maps>',
         `
+      // Millimetre chart follows the skinned surface. Finer features only
+      // change the lighting normal, never the garment or support geometry.
+      vec2 chart=vAtlas*vec2(96.,220.)-vec2(48.,40.);
+      float u=chart.x, s=chart.y;
+      float detail=vDermis.b*(1.-smoothstep(1.45,4.,length(fwidth(chart))));
+      float distal=smoothstep(24.,141.,s);
+      float extensor=exp(-.5*pow(abs(u+6.+9.*distal)/3.15,2.))
+                     +.76*exp(-.5*pow(abs(u-1.-10.*distal)/2.6,2.))
+                     +.43*exp(-.5*pow(abs(u-5.-15.*distal)/2.5,2.));
+      // A shallow bifurcation, asymmetric between the two feet. The wider
+      // subsurface colour lobe is filtered by skin and the nylon layer.
+      float trunk=-16.+.147*(s-28.)+2.45*sin(.087*s+sign(vTemplate.x)*.72);
+      float fork=trunk+.47*(s-78.)+1.2*sin(.108*(s-78.));
+      float distA=abs(u-trunk),distB=abs(u-fork);
+      float fadeA=smoothstep(29.,56.,s)*(1.-smoothstep(104.,131.,s));
+      float fadeB=smoothstep(74.,87.,s)*(1.-smoothstep(102.,121.,s));
+      float venous=fadeA*exp(-.5*distA*distA/2.65)+.72*fadeB*exp(-.5*distB*distB/1.87);
+      float dye=detail*(fadeA*exp(-.5*distA*distA/8.41)+.6*fadeB*exp(-.5*distB*distB/6.25));
+      float relief=.00055*extensor+.00034*venous;
+      vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+      vec3 a=cross(dy,normal),b=cross(normal,dx);
+      float det=dot(dx,a);
+      vec3 grad=(a*dFdx(relief)+b*dFdy(relief))*sign(det)/max(1.e-12,abs(det));
+      normal=normalize(normal-detail*grad*min(1.,.19/max(1.e-6,length(grad))));
       float cosine=max(.065,abs(dot(normal,normalize(vViewPosition))));
       // Longer optical path towards the limb silhouette. No transparent
       // sorting or bare leg mesh: the hosiery itself carries the skin tint.
       float transmissionYarn=exp(-1.42/cosine);
       float weave=sin(vRest.y*2740.+sin(vRest.x*290.))*(1.-smoothstep(.0009,.0026,fwidth(vRest.y)));
-      diffuseColor.rgb=(vec3(.009,.006,.009)+complexion*transmissionYarn*.69)*(.95+.04*weave);
+      diffuseColor.rgb=(vec3(.009,.006,.009)+complexion*(1.-dye*vec3(.151,.054,.018))*transmissionYarn*.69)*(.95+.04*weave);
     `,
       ),
     'uniform vec3 complexion;',

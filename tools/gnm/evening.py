@@ -7,6 +7,7 @@ from scipy.interpolate import PchipInterpolator, CubicSpline
 from scipy.spatial import cKDTree
 from bake import smooth
 import style
+from limb_field import chart, landmark, ridge, unbend
 
 PI = np.pi
 SATIN = [235,216,187]
@@ -179,15 +180,28 @@ def hose(points, pivots):
     u-=np.sign(u)*(excess-fringe*np.tanh(excess/fringe))
     worn=np.stack([u,up-ANKLE_Y,along],1)
     target=raw+(worn-raw)*blend[:,None]
+    # Fit anatomy in a mirror-consistent frame, before inverse skinning.
+    # Stagger the malleoli and taper the Achilles into the heel counter.
+    target[:,0]*=side
+    for sign,centre in [(1,[25,-3,-6]),(-1,[-27,6,4])]:
+        target[:,0]+=sign*2.9*landmark(target,centre,[9,11,12])
+        target[:,0]-=sign*1.15*landmark(target,[centre[0],18,-17],[11,16,9])
+    target[:,2]-=1.7*landmark(target,[0,22,-33],[7,22,9])
+    coord,normal=chart(target,[0,0,0],[0,-1,1],[0,1,1])
+    u,s,n=coord.T
+    # Skin can rise only within the exposed saddle of the pump. In particular
+    # the sole, toe box and contact patches retain their fitted coordinates.
+    mask=smooth(-5,7,n)*smooth(11,38,s)*smooth(146,116,s)*smooth(28,17,abs(u))
+    relief=(ridge(coord[:,:2],[[6,-6],[59,-8],[113,-13],[154,-17]],5.2,1.65)
+            +ridge(coord[:,:2],[[18,1],[78,4],[149,12]],4.2,1.05)
+            +ridge(coord[:,:2],[[43,5],[83,13],[147,22]],4.,.81)
+            +landmark(coord,[-9,76,13],[13,17,14])*1.38)
+    target+=normal*(relief*mask)[:,None]
+    target[:,0]*=side
+    atlas=np.stack([.5+u/96.,(s+40.)/220.,mask],1)
     # Invert the *same* lower-leg / ankle skin blend used at runtime. Simply
     # blending two inverse poses pinches the Achilles above the heel cup.
-    w=ankle_weight(points[:,1])
-    c=1+w*(np.cos(PITCH)-1)
-    s=w*np.sin(PITCH)
-    yy,zz=target[:,1:].T.copy()
-    target[:,1]=(c*yy+s*zz)/(c*c+s*s)
-    target[:,2]=(c*zz-s*yy)/(c*c+s*s)
-    return pivots+target*.001
+    return pivots+unbend(target,ankle_weight(points[:,1]),PITCH)*.001,atlas
 
 
 def pumps(mesh,j,side):

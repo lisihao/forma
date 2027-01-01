@@ -105,10 +105,14 @@ def dressed(m,p,j,g):
     # Keep the original, continuous skin topology through the instep and toes.
     foot = y[ids] < .163
     ankles = np.where(exposed[:,0]<0,58,62)
-    exposed[foot] = evening.hose(exposed[foot],j[ankles[foot]])
+    exposed[foot],instep = evening.hose(exposed[foot],j[ankles[foot]])
     _,uv=bake.surface(p,j,g)
     uv=uv[ids]
     uv[:,:2]*=[2278/1254,1536/1254]
+    # Separate hosiery material. Its existing UV/weight slots can carry the
+    # metric dorsal chart without adding a texture or a new mesh stream.
+    uv[stocking[ids]]=0
+    uv[foot]=instep
     surface = np.zeros(len(p),np.int32)
     for name,k in [('eye_interiors',1),('eye_exteriors',2),('tongue',3),('gums',3),('teeth',4)]:
         surface[g[name]>.5]=k
