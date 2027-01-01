@@ -16,3 +16,34 @@ node tools/gnm-real-check.mjs --photos
 ```
 
 The last command uses Chrome and the actual Forma player. It captures the four looks from multiple angles, compares two shading modes, checks the privacy of the rigged import, and exercises offline editing across two generations. Local evidence is written to `deliverables/Companion-Real/`. The mobile viewport is an emulation. The [private rig test](../../tools/humanoit/README.md) uses a synthetic fixture.
+
+## Flowing dresses
+
+Choose **写实伴侣（GNM）**, open **更衣镜**, preview a dress, then adopt it.
+Use **海风** for a gust, and turn wind off to let the hem and hair settle.
+Undo, redo and portable HTML use the same appearance record. In the dusk
+showcase you can type a dress title. Development planning can use the
+local Apple model. The built title matcher runs without inference.
+
+The L1 solver samples the fitted rig in metres. It follows live shoulder
+triangles, projects the skirt against tapered body capsules and a finite
+seat with a rounded front edge, and integrates a damped response on the
+stage clock. The GNR1 pack intentionally omits skin under clothing. Those
+sections use the fitted cut and joint envelopes as proxies. Measured
+clearance is relative to this representation at sampled poses. It does
+not guarantee continuous collision detection or cloth self-contact.
+Changing cut or tint reuses the skeleton, fitted sections and material
+programs. The +10 mm fitting control expands the fitted radial profile
+without scaling the skeleton or changing the source pack.
+
+Each installed folder under `public/plugins/garment-packs/` contains a
+strict `forma.garment-pack/1` declaration. Optional `bakedMotion` identifies
+a future L2 cache by asset ID and digest. This implementation runs only L1.
+It never loads an external cache or invokes Blender or Physika.
+
+Run `node --import tsx --test tests/garment.test.ts` for fitting probes.
+After building, `node --import tsx tools/garment/check.mjs --deliver`
+records the room and disconnected recipient. On a Mac with an enabled local
+Apple planner and a running Forma dev server, opt in to
+`node --import tsx tools/garment/apple.mjs --apple`. Set
+`FORMA_DEV_ORIGIN` for a different loopback port. CI uses no model.

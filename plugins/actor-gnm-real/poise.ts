@@ -184,6 +184,7 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
   let basis: HumanoidBasis, player: ReturnType<typeof posePlayer>
   let current: MotionFrame | null = null,
     report: MotionReport | undefined
+  let lapAllowance = 0
   let depth = 0,
     generation = 0
   let task: ActorLocomotion | undefined,
@@ -237,10 +238,15 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
         finger: (hand, name) => hand.children.find((b) => b.name.endsWith('_' + name + '_1'))!,
         palmAlong: fraction,
         armReach: r.rest(mid).distanceTo(r.rest(arms[0][2])) * fraction,
-        elbowOut: 0.51,
+        // Leave the side seam clear when the near hand reaches the far knee.
+        get elbowOut() {
+          return lapAllowance ? 1.18 : 0.51
+        },
         wristSpread: 0.138,
         handLift: 0.844,
-        kneeRadius: 0.0537,
+        get kneeRadius() {
+          return 0.0537 + lapAllowance
+        },
         glovePad: 0.016,
         back: 0.014,
         overlap: [0.011, -0.003, -0.013],
@@ -320,6 +326,10 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
     },
     travel: move,
     drape: () => hem.update(depth, current),
+    garmentPose: () => ({ depth, frame: current }),
+    lapAllowance(mm: number) {
+      lapAllowance = mm * 0.001
+    },
     diagnostics: () => ({
       generation,
       clips: [...clips.keys()],

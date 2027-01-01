@@ -27,6 +27,7 @@ import type { Approval } from '../composer/studio'
 import { plugins } from '../plugins/runtime'
 import { ensureCatalog, ensureTools } from '../plugins/activation'
 import type { ToolAsset } from '../plugins/ai-manifest'
+import { dresses, wear } from '../../plugins/actor-gnm-real/garment'
 import { finishPlan, finishSpec, finishValues } from '../../plugins/actor-gnm-real/finish'
 import { activeRecipes } from '../../plugins/actor-gnm-real/recipes'
 import { glassSlots, attachRoom, type Pane } from './windows'
@@ -494,6 +495,31 @@ export function studioApps(
         allows: (_, id) =>
           id === tool || (id === 'depth-interior.lumen-pt' && quality.value === 'lumen-pt' && local),
         async effect(id, input, lifetime) {
+          if (id === 'garment.preview') {
+            const before = source(),
+              next = structuredClone(spec())
+            if (next.character.actor !== 'gnm-real') throw Error('请先选择写实伴侣。')
+            if (cameraView) observe()
+            const appearance = wear(next.character.appearance, input)
+            const ir = structuredClone(before)
+            ir.world.character.appearance = next.character.appearance = appearance
+            valid(lifetime)
+            change('mirror')
+            const proposal = {
+              finish: true as const,
+              spec: next,
+              ir,
+              tool,
+              uri: 'garment:' + input,
+              lease: plugins.affordances.get(tool.split('.')[0]),
+            }
+            const approval = session.preview(session.begin(), habitatProject(next))
+            current = { kind: 'preview', proposal, before, approval }
+            host.refresh()
+            lock()
+            notify('试穿中。采用后可一步撤销。')
+            return { garment: input }
+          }
           if (id === 'aesthetic.preview') {
             const before = source()
             const next = structuredClone(spec())
@@ -850,6 +876,20 @@ export function studioApps(
       person.actor === 'gnm-real' && plugins.aiManifest({ ids: ['aesthetic.paint'] }).length > 0
     cameras.hidden = !available
     if (!available) return
+    const rack = dresses()
+    if (rack.length) {
+      const rail = row(...rack.map((g) => action(g.id, g.label, () => run(g.tool, {}), Shirt)))
+      if (stage.outdoor()) {
+        const wind = action('breeze', '海风', () => {
+          if (cameraView) observe()
+          const next = stage.outdoor({ breeze: !stage.outdoor()?.breeze })
+          wind.setAttribute('aria-pressed', String(!!next?.breeze))
+        })
+        wind.setAttribute('aria-pressed', String(!!stage.outdoor()?.breeze))
+        rail.append(wind)
+      }
+      content.append(el('h3', '流动礼服'), rail)
+    }
     const v = finishValues(finishSpec(person.appearance))
     const options = (key: string, values: Record<string, string>, selected: string) =>
       row(

@@ -670,6 +670,7 @@ export async function mountHabitat(
   )
   let shot: Shot | undefined
   let worldMoving = false
+  let secondaryMoving = false
   // A short cut-in follows the contact, never the character's solver. Manual
   // orbit or zoom immediately returns control to the user.
   let followHand = false
@@ -677,6 +678,7 @@ export async function mountHabitat(
     !!shot ||
     portrait.moving() ||
     worldMoving ||
+    secondaryMoving ||
     navigation.moving() ||
     widgets.some((layer) => layer.moving()) ||
     (!!split && split.motion.kind !== 'open') ||
@@ -1044,6 +1046,12 @@ export async function mountHabitat(
       actor?.call('tick', (a) => a.tick?.(now / 1000))
       if (actorUntil && now >= actorUntil) actorUntil = 0
     }
+    secondaryMoving = !!actor?.call('secondary', (a) =>
+      a.secondary?.(
+        now / 1000,
+        !reduced && worldMoving && !!world?.call('outdoor', (w) => w.outdoor?.()?.breeze),
+      ),
+    )
     if (portrait.active()) portrait.step(now, portraitReference())
     if (!split) syncLighting()
     return moving()

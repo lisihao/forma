@@ -14,6 +14,9 @@ import { exposeFinishes, finishProvider } from './recipes'
 import { customize } from './customize'
 import type { DressedActor } from './runtime'
 import manifest from './plugin.json'
+import { ensureCatalog } from '../../src/plugins/activation'
+import gowns from '../../tools/garment/installed'
+import { garmentId, wardrobeChanges } from './garment'
 
 export const resources = [
   '/plugins/actor-gnm-real/gnm-bg3-pack.bin',
@@ -26,7 +29,10 @@ type State = { phase: 'loading' | 'disposed' | 'failed' } | { phase: 'ready'; ac
 export function mountReal(
   ctx: ActorContext,
   load = async () => {
-    const { loadActor } = await import('./runtime')
+    const [{ loadActor }] = await Promise.all([
+      import('./runtime'),
+      ensureCatalog(gowns.map((g) => 'affordances:' + garmentId(g))),
+    ])
     ctx.signal.throwIfAborted()
     return loadActor(ctx, resources)
   },
@@ -73,7 +79,18 @@ export function mountReal(
         state = { phase: 'ready', actor: a }
         a.paint(draft ?? current)
         ctx.root.add(a.root)
+        wardrobeChanges.addEventListener(
+          'change',
+          () => {
+            if (actor()?.paint(draft ?? current)) {
+              tick(performance.now() / 1000)
+              ctx.request({ shadow: true })
+            }
+          },
+          { signal: ctx.signal },
+        )
         releaseFinishes = exposeFinishes(() => (actor() ? { evening: actor()!.evening() } : undefined))
+        wardrobeChanges.dispatchEvent(new Event('change'))
         a.wake()
         tick(performance.now() / 1000)
         ctx.ready?.()
@@ -115,6 +132,7 @@ export function mountReal(
       if (actor()) ctx.request({ shadow: true })
     },
     tick,
+    secondary: (t, breeze) => actor()?.secondary(t, breeze) ?? false,
     dispose,
     perform,
     previewAppearance(a) {

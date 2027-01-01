@@ -242,3 +242,14 @@ test('a declared skill replays the portable showcase; mixed host changes still u
   assert.ok(!showcaseWiring('src/habitat/app.ts', patch + '\n@@ -9 +9 @@\n+changeLibrary()'))
   assert.ok(ids(folder, 'src/studio-apps/panel.ts').includes('studio'))
 })
+
+test('a garment folder alone runs fitting and room replay; mixed changes keep the studio checks', () => {
+  const folder = 'public/plugins/garment-packs/guest/garment.json'
+  assert.deepEqual(
+    tasks(folder)
+      .flatMap((t) => t.tests ?? [])
+      .sort(),
+    ['tests/garment-room.test.ts', 'tests/garment.test.ts'],
+  )
+  assert.ok(ids(folder, 'src/studio-apps/panel.ts').includes('studio'))
+})

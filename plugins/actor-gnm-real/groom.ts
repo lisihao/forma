@@ -506,6 +506,34 @@ export function groom(pack: Pack, head: THREE.Bone) {
   const gloss = { value: 1 }
   const hair = new THREE.Mesh(hairSurface(pack.scalp), hairMaterial(gloss))
   hair.name = 'Chestnut waves'
+  // Positions are millimetres in the fitted scalp chart. Roots and the
+  // shoulder contact zone are fixed. Only the free part of each lock moves.
+  const position = hair.geometry.getAttribute('position') as THREE.BufferAttribute
+  let still: Float32Array | undefined,
+    lastShift = 0,
+    tipMm = 0
+  function sway(metres: number) {
+    const offset = metres * 1000
+    if (lastShift === offset) return tipMm
+    lastShift = offset
+    still ??= Float32Array.from(position.array)
+    tipMm = 0
+    for (let i = 0; i < position.count; i++) {
+      const k = i * 3,
+        y = still[k + 1]
+      if (y >= -183) continue
+      const x = still[k],
+        z = still[k + 2],
+        w = shaped((-y - 183) / 243)
+      const shift = w * offset * (0.94 + 0.14 * Math.cos(z * 0.021 + x * 0.008))
+      // Locks slide out along the chest and back as they swing sideways.
+      const out = Math.sign(z) * Math.abs(shift) * 0.32
+      position.setXYZ(i, x + shift, y + shift * shift * 0.00155, z + out)
+      if (Math.abs(shift) > Math.abs(tipMm)) tipMm = shift
+    }
+    position.needsUpdate = true
+    return tipMm
+  }
   hair.castShadow = true
   hair.receiveShadow = true
   head.add(hair)
@@ -547,6 +575,7 @@ export function groom(pack: Pack, head: THREE.Bone) {
   return {
     fit,
     hair,
+    sway,
     repaint(color: string, pearl: boolean) {
       hair.material.color.set(color)
       gloss.value = pearl ? 1.48 : 1

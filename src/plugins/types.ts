@@ -363,6 +363,8 @@ export type ActorInstance = Instance<HabitatView> &
     pick?(ray: THREE.Raycaster): boolean
     speak?(seconds: number): void
     tick?(seconds: number): void
+    /** Finite secondary motion on the shared frame clock, after pose solving. */
+    secondary?(seconds: number, breeze: boolean): boolean
     diagnostics?(): unknown
   }
 export type ActorExtension = Extension &

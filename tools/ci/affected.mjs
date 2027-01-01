@@ -247,7 +247,10 @@ export const suites = [
 ]
 const showcasePath =
   /^(?:src\/showcase\/|tools\/showcase\/|plugins\/(?:vfx-nixie|showcase-stage)\/|public\/plugins\/showcase-packs\/|examples\/habitat\/dusk-showcase\.world\.json|showcase\.html|tests\/showcase(?:-room)?\.test\.ts$)/
+const garmentPath =
+  /^(?:tools\/garment\/|public\/plugins\/garment-packs\/|plugins\/actor-gnm-real\/(?:garment(?:-contact)?|sections|shoulders|inertia|gown)\.ts$|tests\/garment(?:-room)?\.test\.ts$)/
 const testsForAssets = [
+  [garmentPath, /^garment(?:-room)?$/],
   [showcasePath, /^showcase(?:-room)?$/],
   [/^src\/habitat\/motion-director\.ts$/, /^motion-community$/],
   [/^plugins\/showcase-stage\/index\.ts$/, /^(?:plugin-registry|plugin-habitat|startup-selection)$/],
@@ -403,7 +406,46 @@ export function showcaseWiring(file, patch) {
   const hunks = patch.split(/^@@ .*@@.*$/m).slice(1)
   return !!match && hunks.length > 0 && hunks.every((h) => match.test(h))
 }
+// A dress declaration exercises the fitter and the mounted room. Only narrow
+// the shared ports if every hunk is clothing wiring. Other GNM or host edits
+// retain the normal dependency walk.
+const garmentWires = [
+  [/^src\/(?:plugins\/types|habitat\/stage)\.ts$/, /secondary/],
+  [/^src\/studio-apps\/panel\.ts$/, /garment|dresses|wear\(/i],
+  [/^src\/showcase\/(?:actions|shell)\.ts$/, /garment|wardrobeChanges|dress|wear\(/i],
+  [/^tools\/(?:browser-plugins|player)\.ts$/, /garment/i],
+]
+function garmentChange(paths, refs) {
+  return (
+    paths.some((p) => garmentPath.test(p)) &&
+    paths.every((p) => {
+      if (
+        garmentPath.test(p) ||
+        p.endsWith('.md') ||
+        suites.find(([id]) => id === 'routing')[1].test(p)
+      )
+        return true
+      if (
+        /^plugins\/actor-gnm-real\/(?:bundled|complexion|customize|groom|index|inspection|poise|recipes|rig|runtime)\.ts$/.test(
+          p,
+        )
+      )
+        return true
+      const re = garmentWires.find(([file]) => file.test(p))?.[1]
+      if (!re || !refs.length || !existsSync(p)) return false
+      const hunks = git('diff', '--no-ext-diff', '--unified=0', ...refs, '--', p)
+        .split(/^@@ .*@@.*$/m)
+        .slice(1)
+      return hunks.length > 0 && hunks.every((h) => re.test(h))
+    })
+  )
+}
 export function plan(paths, full = false, refs = []) {
+  const garment = !full && garmentChange(paths, refs)
+  const fittedActor = garment && paths.some((f) => f.startsWith('plugins/actor-gnm-real/'))
+  const dressedShell = garment && paths.some((f) => f.startsWith('src/showcase/'))
+  if (garment) paths = paths.filter((f) => garmentPath.test(f) || f.startsWith('tools/ci/'))
+
   if (!full && refs.length && paths.some((f) => showcasePath.test(f)))
     paths = paths.filter(
       (f) =>
@@ -468,17 +510,25 @@ export function plan(paths, full = false, refs = []) {
     if (surfaces.includes('src/habitat/stage.ts')) motionTests.add('tests/task-motion.test.ts')
     if (surfaces.some((p) => p.startsWith('plugins/world-coastal-valley/')))
       motionTests.add('plugins/world-coastal-valley/selftest.test.ts')
-    const affected = finish
-      ? (f) => finishPath.test(f) || (legacyAppearance && f === 'tests/actor-appearance.test.ts')
-      : motion
-        ? (f) => motionTests.has(f)
-        : full
-          ? () => true
-          : scoped
-            ? (f) =>
-                f === 'tests/compute-providers.test.ts' ||
-                f === 'plugins/compute-gpu3d/selftest.test.ts'
-            : affectedBy(paths)
+    const affected = garment
+      ? (f) =>
+          garmentPath.test(f) ||
+          (fittedActor &&
+            /^(?:tests\/(?:aesthetic|actor-gnm-real|motion-gnm)|plugins\/actor-gnm-real\/selftest)\.test\.ts$/.test(
+              f,
+            )) ||
+          (dressedShell && f === 'tests/showcase.test.ts')
+      : finish
+        ? (f) => finishPath.test(f) || (legacyAppearance && f === 'tests/actor-appearance.test.ts')
+        : motion
+          ? (f) => motionTests.has(f)
+          : full
+            ? () => true
+            : scoped
+              ? (f) =>
+                  f === 'tests/compute-providers.test.ts' ||
+                  f === 'plugins/compute-gpu3d/selftest.test.ts'
+              : affectedBy(paths)
     const units = unitFiles().filter(
       (file) =>
         affected(file) ||
@@ -506,6 +556,7 @@ export function plan(paths, full = false, refs = []) {
       ['tests/motion-gnm-room.test.ts', 'motion-gnm'],
       ['tests/aesthetic-room.test.ts', 'aesthetic-room'],
       ['tests/showcase-room.test.ts', 'showcase-room'],
+      ['tests/garment-room.test.ts', 'garment-room'],
     ])
     for (const [file, name] of rooms) {
       if (!units.includes(file)) continue

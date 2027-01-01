@@ -11,7 +11,12 @@ import type { ActorContext } from '../../src/plugins/types'
 
 // Change only the observation frustum. The actor continues to own its original
 // clock, eye target, expression vertices and solved clothing during inspection.
-export function inspection(mesh: SkinnedMesh, hair: Object3D, ctx: ActorContext) {
+export function inspection(
+  mesh: SkinnedMesh,
+  hair: Object3D,
+  ctx: ActorContext,
+  fitting = () => false,
+) {
   const bones = mesh.skeleton.bones
   const point = (i: number) => bones[i].getWorldPosition(new V())
   let view = '',
@@ -46,6 +51,10 @@ export function inspection(mesh: SkinnedMesh, hair: Object3D, ctx: ActorContext)
         ),
       )
       height = id === 'dorsal' ? 0.407 : 0.34
+      if (id === 'neckline' && fitting()) {
+        at.y += 0.052
+        height = 0.448
+      }
     } else if (id === 'hands') {
       const right = hand(11),
         left = hand(35)

@@ -198,7 +198,13 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
       )
     }
   }
-  function pose(m: MotionFrame, focal: THREE.Vector3, reach?: Reach, apply?: () => void) {
+  function pose(
+    m: MotionFrame,
+    focal: THREE.Vector3,
+    reach?: Reach,
+    apply?: () => void,
+    sleeveEase = 0,
+  ) {
     // Reset to the fitted standing height, never yesterday's animated pelvis.
     if (grounded) bones[0].position.copy(plantedRoot)
     for (const bone of bones) bone.quaternion.identity()
@@ -227,6 +233,10 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
       local(collar)
       const upper = new V(right ? -0.187 : 0.155, -1, right ? -0.118 : -0.004)
       const lower = new V(right ? -0.079 : 0.125, -1, right ? 0.467 : 0.556)
+      // Make room at the relaxed wrist for a flared cut. Gesture/hand IK
+      // still owns the final pose and neither bind pivot is moved.
+      upper.x -= side * sleeveEase
+      lower.x -= side * sleeveEase
       absolute(b, new Q().setFromUnitVectors(bindAxis(b), upper.normalize()))
       absolute(b + 1, new Q().setFromUnitVectors(bindAxis(b + 1), lower.normalize()))
       relaxHand(b + 2, side, right ? (reach?.weight ?? 0) : 0)

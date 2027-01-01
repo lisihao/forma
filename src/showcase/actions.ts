@@ -2,6 +2,7 @@ import { habitatProject, readHabitat } from '../composer/habitat'
 import type { Host } from '../habitat/design-dialog'
 import { plugins } from '../plugins/runtime'
 import { ensureCatalog } from '../plugins/activation'
+import { wear } from '../../plugins/actor-gnm-real/garment'
 import { finishPlan } from '../../plugins/actor-gnm-real/finish'
 import { showcaseSchema, type Circle } from './contracts'
 import type { Decision } from '../studio-apps/bridge'
@@ -9,7 +10,7 @@ import type { Decision } from '../studio-apps/bridge'
 export async function commitLookOrSkill(
   host: Host,
   prepare: () => Promise<void>,
-  change: { look: unknown } | { learned: Circle | undefined },
+  change: { look: unknown } | { dress: unknown } | { learned: Circle | undefined },
   signal: AbortSignal,
 ) {
   const owner = host.current(),
@@ -19,7 +20,13 @@ export async function commitLookOrSkill(
   if (!previous) throw Error('请先打开可编辑的世界。')
   const ir = structuredClone(previous),
     spec = structuredClone(readHabitat(owner.current).spec)
-  if ('look' in change) {
+  if ('dress' in change) {
+    if (spec.character.actor !== 'gnm-real') throw Error('请切回写实伴侣。')
+    ir.world.character.appearance = spec.character.appearance = wear(
+      spec.character.appearance,
+      change.dress,
+    )
+  } else if ('look' in change) {
     if (spec.character.actor !== 'gnm-real') throw Error('请切回写实伴侣。')
     const plan = await finishPlan(spec.character.appearance, change.look)
     if (plan.unchanged) return
@@ -40,9 +47,18 @@ export async function commitLookOrSkill(
   host.adopt(owner, approval, { spec, ir }, previous)
 }
 export const catalogue = () =>
-  plugins.aiManifest({ widgets: ['showcase'] }).filter((g) => g.id.startsWith('circle-'))
+  plugins
+    .aiManifest({ widgets: ['showcase'] })
+    .filter((g) => g.id.startsWith('circle-') || g.id.startsWith('dress-'))
+    .sort((a, b) => Number(a.id.startsWith('dress-')) - Number(b.id.startsWith('dress-')))
 export const vfxPort = () => ensureCatalog(['affordances:vfx-nixie'])
 export async function selectAction(text: string, look: string, turns: Decision[], signal: AbortSignal) {
+  // Locally matched dresses need no VFX chunk. Development still gives
+  // the full manifest to the local planner, even for an exact title.
+  if (!import.meta.env?.DEV || document.getElementById('portable')) {
+    const dress = catalogue().find((g) => g.id.startsWith('dress-') && text.includes(g.title))
+    if (dress?.tools[0]) return dress.tools[0].id
+  }
   await vfxPort()
   const tools = plugins
     .aiManifest({ widgets: ['showcase'] })
@@ -52,6 +68,7 @@ export async function selectAction(text: string, look: string, turns: Decision[]
         t.id === look ||
         t.id.startsWith('showcase.') ||
         t.id.startsWith('circle-') ||
+        t.id.startsWith('dress-') ||
         t.id === 'vfx-nixie.draw' ||
         t.id === 'vfx-nixie.cast',
     )

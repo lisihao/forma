@@ -303,6 +303,20 @@ export function complexion(
      float drape=sin(7.*warp+weft*2.)*(1.-smoothstep(.19,.95,weft));
      float bias=sin(28.*weft+2.2*sin(warp*1.8+.23))*gather;
      diffuseColor.rgb*=.955+.045*vDermis.r+.01*bias+.012*drape;
+     // Only the live cloth chart uses the high green channel. The original
+     // fitted sheet keeps its exact finish. Edge lines are filtered in UV.
+     float edging=0.;
+     if(vDermis.g>.9){
+       float fiber=sin(21.*warp+weft*5.5)*.024+sin(72.*weft+sin(warp)*2.)*.009;
+       diffuseColor.rgb*=.79+.24*smoothstep(.02,.8,weft)+fiber;
+       float aa=max(fwidth(weft),.00015);
+       float borders=min(abs(weft-.016),abs(weft-.031));
+       float stitch=abs(weft-.051-.009*cos(warp*19.));
+       edging=(1.-smoothstep(.00055,.00155+aa,borders))*.85+
+         (1.-smoothstep(.0001,.0013+aa,stitch))*.54;
+       edging*=min(1.,.0028/aa);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.57,.24),edging*.76);
+     }
    `,
         )
         .replace(
@@ -318,7 +332,8 @@ export function complexion(
       vec3 V=normalize(vViewPosition);
       float alignment=dot(normalize(vec3(-.53,.37,.77)+V),normal);
       float bloom=pow(max(0.,alignment),12.)*(.78+.22*drape);
-      float hemLight=pow(1.-abs(dot(normal,V)),2.);
+      float hemLight=pow(max(0.,1.-abs(dot(normal,V))),2.);
+      outgoingLight+=vec3(.24,.17,.08)*edging;
       outgoingLight += (.102*bloom+.055*hemLight)*mix(vec3(1.,.96,.88),diffuseColor.rgb,.62);
       #include <opaque_fragment>
    `,

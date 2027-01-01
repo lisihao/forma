@@ -26,6 +26,7 @@ import { cameraDirector } from './camera'
 import { drawOnDeck } from './ground'
 import type { Decision } from '../studio-apps/bridge'
 import { installGesture } from './opening'
+import { wardrobeChanges } from '../../plugins/actor-gnm-real/garment'
 
 export async function enterShowcase(
   stage: HabitatStage,
@@ -279,7 +280,10 @@ export async function enterShowcase(
           {
             allows: (_, candidate) => candidate === tool,
             async effect(name, input, lease): Promise<unknown> {
-              if (name === 'aesthetic.preview') {
+              if (name === 'garment.preview') {
+                await commitLookOrSkill(host, prepare, { dress: input }, lease)
+                notice('已换上' + catalogue().find((g) => g.id === input)?.title)
+              } else if (name === 'aesthetic.preview') {
                 await commitLookOrSkill(host, prepare, { look: input }, lease)
                 notice('晚宴玫瑰已换好')
               } else if (name === 'showcase.portrait' || name === 'showcase.wide') {
@@ -362,6 +366,8 @@ export async function enterShowcase(
     state: { page },
   })
   await ensureCatalog(['affordances:motion-' + config.greeting, 'affordances:finish-' + config.recipe])
+  wardrobeChanges.addEventListener('change', paintChips, { signal })
+  paintChips()
   const introduction = installGesture(stage, surface, config.greeting, root, life.signal, notice)
   return {
     diagnostics: () => ({

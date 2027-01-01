@@ -1,4 +1,5 @@
 import installed from './motion/installed'
+import garments from './garment/installed'
 import finishes from './aesthetic/installed'
 import circles from './showcase/installed'
 import { readFileSync } from 'node:fs'
@@ -68,6 +69,10 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
         setup(builder) {
           builder.onLoad({ filter: /tools\/showcase\/installed\.ts$/ }, () => ({
             contents: JSON.stringify(circles),
+            loader: 'json',
+          }))
+          builder.onLoad({ filter: /tools\/garment\/installed\.ts$/ }, () => ({
+            contents: JSON.stringify(garments),
             loader: 'json',
           }))
           builder.onLoad({ filter: /tools\/aesthetic\/installed\.ts$/ }, () => ({

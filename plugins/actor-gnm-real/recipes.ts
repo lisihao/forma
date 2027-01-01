@@ -31,6 +31,7 @@ export function exposeFinishes(read: NonNullable<typeof context>) {
     if (context === read) context = undefined
   }
 }
+export const hasRealActor = () => !!context?.()
 export function finishProvider(host: PluginHost) {
   return registerAI(host, {
     id: 'aesthetic',

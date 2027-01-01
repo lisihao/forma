@@ -13,6 +13,10 @@ import { rig } from './rig'
 import { realPoise } from './poise'
 import { attention } from './motion'
 import { portraitKit } from './studio'
+import { flowingGown } from './gown'
+import { installedGarment } from './garment'
+import { expandRadially } from './sections'
+import { inertia } from './inertia'
 
 async function albedo(bytes: Uint8Array) {
   const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'image/webp' }))
@@ -71,9 +75,17 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
   const strands = groom(pack, body.bones[5])
   mesh.material = skin.materials(optics.materials)
   const motion = attention()
+  const breeze = inertia()
+  let dress: ReturnType<typeof flowingGown> | undefined
+  let equipped = false,
+    changed = false,
+    settling = false,
+    tipMm = 0,
+    drifting = false
+  let installed: ReturnType<typeof installedGarment>
   const poise = realPoise(pack, mesh, body, ctx)
   let studio: ReturnType<typeof portraitKit> | undefined
-  const review = inspection(mesh, strands.hair, ctx)
+  const review = inspection(mesh, strands.hair, ctx, () => equipped)
   const primaryAim = new THREE.Vector3()
   const counts = { projectIdentity: 0, bodyFit: 0, poiseFit: 0, groomFit: 0, repaint: 0 }
   let bindKey = '',
@@ -82,7 +94,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     supportKey = '',
     lastTime = 0
   let finish = finishValues(finishSpec())
-  let model: ReturnType<typeof projectIdentity>,
+  let model: ReturnType<typeof expandRadially>,
     edited: Record<string, number> = {}
   let lastLight = -1,
     portrait = false,
@@ -94,7 +106,9 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
   function paint(appearance?: ActorAppearance) {
     const look = readLook(appearance, 'gnm-real')
     const value = realize(look)
-    const nextBind = JSON.stringify(pack.dials.map((d) => value.morphs[d.name] ?? 0))
+    const radial = look.garments?.radial === 'plus10' ? 0.01 : 0
+    const garment = installedGarment(value.garments.cut)
+    const nextBind = JSON.stringify([radial, ...pack.dials.map((d) => value.morphs[d.name] ?? 0)])
     const evening = value.garments.cut !== 'day'
     const nextSupport = nextBind + ':' + evening
     const nextGroom = nextBind
@@ -104,6 +118,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
       value.skin,
       value.lips,
       value.garments,
+      garment,
       readAesthetic(appearance),
     ])
     const updatePose = supportKey !== nextSupport
@@ -112,7 +127,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     if (look.lips) finish.tint = look.lips
     if (nextBind !== bindKey) {
       edited = value.morphs
-      model = projectIdentity(pack, edited)
+      model = expandRadially(pack, projectIdentity(pack, edited), radial)
       counts.projectIdentity++
       body.fit(model.rest, model.joints, evening)
       counts.bodyFit++
@@ -132,6 +147,28 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     }
     if (nextPaint !== paintKey) {
       skin.repaint(look, finish)
+      const satin = skin.colors.satin as THREE.MeshPhysicalMaterial
+      if (garment) dress ??= flowingGown(mesh, pack, satin, skin.colors.shoeMetal)
+      if (installed && !garment && !installedGarment('dress-' + installed.id)) {
+        dress?.dispose()
+        dress = undefined
+      }
+      if (garment !== installed || updatePose) {
+        if (!garment || !installed) {
+          breeze.reset()
+          tipMm = strands.sway(0)
+          settling = false
+        }
+        installed = garment
+      }
+      equipped = !!garment
+      poise.lapAllowance(garment ? 15 + radial * 1000 : 0)
+      dress?.fit(
+        model,
+        garment,
+        look.garments?.knit && look.garments.knit !== 'original' ? satin.color : undefined,
+      )
+      changed = true
       optics.paint(value.iris)
       strands.repaint(value.hair, finish.lustre === 'pearl')
       counts.repaint++
@@ -179,8 +216,9 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
       geo.computeVertexNormals()
       optics.update(xyz, body.joints[5], frame.blink)
     }
-    body.pose(frame, eyed, reach, poise.apply)
-    if (poise.drape()) {
+    body.pose(frame, eyed, reach, poise.apply, installed ? 0.035 + 0.00015 * installed.cut.flareMm : 0)
+    changed = true
+    if (!equipped && poise.drape()) {
       pos.needsUpdate = true
       geo.computeVertexNormals()
     }
@@ -189,8 +227,21 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     gaze = [frame.ex, frame.ey]
     breath = frame.breathing
   }
+  function secondary(t: number, wind: boolean) {
+    if (!equipped || !dress || review.active()) return false
+    if (!changed && !wind && !settling) return false
+    const sway = breeze.step(t, mesh, body.bones[5], wind)
+    const { frame, depth } = poise.garmentPose()
+    dress.update(sway, depth, frame)
+    tipMm = strands.sway(sway.tip)
+    drifting = wind
+    settling = sway.active
+    changed = false
+    return settling
+  }
   return {
     root: mesh,
+    secondary,
     caps: poise.caps,
     prepareMotion: poise.prepare,
     setMotion: poise.setMotion,
@@ -221,6 +272,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
         programs: ctx.renderer?.info.programs?.length,
         review: review.diagnostics(),
       },
+      garment: equipped ? { ...dress?.diagnostics(), breeze: drifting, tipMm, settling } : undefined,
       motionBinding: poise.diagnostics(),
       bones: body.bones.length,
       vertexCount: pack.h.vertices,
@@ -244,6 +296,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
     dispose() {
       studio?.dispose()
       mesh.removeFromParent()
+      dress?.dispose()
       strands.dispose()
       optics.dispose()
       body.dispose()

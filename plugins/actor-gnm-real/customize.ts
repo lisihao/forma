@@ -1,6 +1,7 @@
 import type { ActorLook } from '../../src/composer/appearance'
 import type { ActorCustomizationDescriptor } from '../../src/plugins/types'
 
+import { dresses } from './garment'
 const firstLook: Record<string, number> = {
   faceWidth: -0.16,
   faceLength: -0.19,
@@ -212,13 +213,30 @@ export const customize = {
       id: 'cut',
       label: '造型',
       default: 'evening',
-      options: options({ evening: '缎面礼服', day: '休闲针织' }),
+      get options() {
+        return [
+          ...options({ evening: '缎面礼服', day: '休闲针织' }),
+          ...dresses().map(({ id, label }) => ({ id, label })),
+        ]
+      },
+    },
+    {
+      id: 'radial',
+      label: '体型校样',
+      default: 'standard',
+      options: options({ standard: '原比例', plus10: '丰盈 +10 mm' }),
     },
     {
       id: 'knit',
       label: '衣料',
       default: 'flax',
-      options: options({ flax: '珍珠白', clay: '酒红', juniper: '松绿', ink: '墨蓝' }),
+      options: options({
+        original: '原色',
+        flax: '珍珠白',
+        clay: '酒红',
+        juniper: '松绿',
+        ink: '墨蓝',
+      }),
     },
     {
       id: 'finish',
