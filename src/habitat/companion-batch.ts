@@ -2,12 +2,12 @@ import { splatRigStem } from './splat-rig-name'
 
 /** Match sidecars by basename. Never attach one rig to several point orders. */
 export function companionFiles(files: File[]) {
-  const models = files.filter((file) => /\.(?:vrm|spz)$/i.test(file.name))
-  if (!models.length) throw Error('请选择 SPZ 或 VRM 模型。')
+  const models = files.filter((file) => /\.(?:vrm|spz|glb)$/i.test(file.name))
+  if (!models.length) throw Error('请选择 SPZ、VRM 或绑骨 GLB。')
   const splats = models.filter((file) => /\.spz$/i.test(file.name))
   const pairs = new Map<File, File>()
   for (const file of files) {
-    if (/\.(?:vrm|spz)$/i.test(file.name)) continue
+    if (/\.(?:vrm|spz|glb)$/i.test(file.name)) continue
     const stem = splatRigStem(file.name)
     if (stem === undefined) throw Error('不支持的文件：' + file.name)
     const matches = stem

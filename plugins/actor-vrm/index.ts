@@ -52,7 +52,21 @@ export async function releasePreparedVrm(file: File) {
   }
 }
 
+// Keep the simple remote GLB display path separate. Only a successfully
+// validated local File may mount a skeleton; the file is never a URL.
+const privateMounts = new WeakMap<File, typeof import('./rigged-glb').mountRigged>()
+async function preparePrivate(file: File, signal: AbortSignal) {
+  const { validateRigged, mountRigged } = await import('./rigged-glb')
+  await validateRigged(file, signal)
+  signal.throwIfAborted()
+  privateMounts.set(file, mountRigged)
+}
 function mount(ctx: ActorContext): ActorInstance {
+  if (ctx.privateFile) {
+    const selected = ctx.file && privateMounts.get(ctx.file)
+    if (!selected) throw Error('需重新校验本机绑骨 GLB。')
+    return selected(ctx)
+  }
   let rig: Rig | undefined
   let staticModel: StaticModel | undefined
   let disposed = false
@@ -193,7 +207,19 @@ const plugin: FormaPlugin = {
       legacyAssets: false,
       title: 'VRM 开源虚拟人（@pixiv/three-vrm）',
       resources: [resource],
-      file: { accept: '.vrm', resource, validate },
+      file: {
+        accept: '.vrm',
+        resource,
+        validate,
+        privateImport: {
+          accept: '.glb',
+          label: '导入 Humanoit 绑骨 GLB',
+          validate: preparePrivate,
+          async guidance(host, signal) {
+            ;(await import('./private-panel')).guidance(host, signal)
+          },
+        },
+      },
       mount,
     })
     return () => registration.dispose()

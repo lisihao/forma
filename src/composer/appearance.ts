@@ -18,6 +18,8 @@ const fields = <T extends z.ZodType>(value: T) =>
 const lookSchema = z.strictObject({
   preset: z.enum(['ocean', 'amber', 'mint']).optional(),
   iris: color.optional(),
+  skin: color.optional(),
+  lips: color.optional(),
   hair: color.optional(),
   highlight: color.optional(),
   outfit: z.enum(['tide', 'maple', 'breeze']).optional(),

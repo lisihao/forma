@@ -135,7 +135,9 @@ export class CompanionLibrary {
         (item) => item.remote?.url === remote.url && item.remote.rigUrl === remote.rigUrl,
       )
     const key = previous?.key ?? uniqueKey()
-    const format = file.name.split('.').at(-1)!.toLowerCase() as CompanionInfo['format']
+    const format = source.private
+      ? 'rigged-glb'
+      : (file.name.split('.').at(-1)!.toLowerCase() as CompanionInfo['format'])
     const info: CompanionInfo = {
       key,
       actor: id,
@@ -143,7 +145,9 @@ export class CompanionLibrary {
       format,
       bytes: file.size,
       points: splat?.count,
-      grip: grip ?? (format === 'glb' || (splat && !splat.rig) ? false : undefined),
+      grip:
+        grip ??
+        (format === 'glb' || format === 'rigged-glb' || (splat && !splat.rig) ? false : undefined),
       pedestal: previous?.pedestal,
       ...(remote ? { remote: { url: remote.url, rigUrl: remote.rigUrl } } : {}),
     }

@@ -195,8 +195,9 @@ export function packageHabitat(
   const { archive, paths } = prepareHabitatPackage(value, runtimeHtml)
   return embed(archive, runtimeHtml, paths, resources)
 }
-type ResourceFile = { resource: string; file: Blob; remote?: never }
+type ResourceFile = { resource: string; file: Blob; remote?: never; private?: boolean }
 async function collectResources(paths: readonly string[], asset?: ResourceFile) {
+  if (asset?.private) asset = undefined
   if (asset && !paths.includes(asset.resource)) throw Error('未注册的本地资源')
   const entries = await Promise.all(
     paths.map(

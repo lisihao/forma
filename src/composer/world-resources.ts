@@ -64,10 +64,20 @@ const pilotPrefix = '/plugins/actor-anime-code/'
 export function isPilotResource(path: string): boolean {
   return path.startsWith(pilotPrefix)
 }
+// Optional stock packs contribute size metadata, without being eagerly
+// downloaded by old players that still embed the whole shared dictionary.
+export function selectedActorAssets(actor?: string) {
+  return plugins.actors
+    .list()
+    .flatMap((a) => (a.selectionOnly && a.id !== actor ? (a.resources ?? []) : []))
+    .filter((path) => !habitatPaths.some((x) => x === path))
+}
 export function habitatResourcePaths(omitActor?: string, actor?: string): readonly string[] {
   const unused = omitActor && plugins.actors.get(omitActor)?.file?.resource
+  const deferred = new Set(selectedActorAssets(actor))
   return [...new Set([...habitatPaths, ...plugins.resources()])].filter(
-    (path) => path !== unused && (actor === 'anime-code' || !isPilotResource(path)),
+    (path) =>
+      !deferred.has(path) && path !== unused && (actor === 'anime-code' || !isPilotResource(path)),
   )
 }
 /** Assets required by one declared world and its selected actors and widgets.

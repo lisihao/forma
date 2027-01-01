@@ -11,6 +11,7 @@ export type PortraitReference = {
   /** Include the supporting floor in a full portrait, without moving face framing. */
   pedestal?: boolean
   style?: 'stylized' | 'vrm'
+  studio?: { background: THREE.Texture; lights: THREE.Group }
 }
 type Shot = {
   center: THREE.Vector3
@@ -28,10 +29,21 @@ const shortest = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(
 /** A neutral fitting room sharing the mounted actor and the demand clock. */
 export function portraitCamera(camera: THREE.PerspectiveCamera) {
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0xdce9ec)
+  const neutral = new THREE.Color(0xdce9ec)
+  scene.background = neutral
   const key = new THREE.DirectionalLight(0xfff4e2, 2.18)
   key.position.set(-2, 4, 4)
-  scene.add(key, new THREE.HemisphereLight(0xfafaff, 0xf8dbd2, 1.94))
+  const fill = new THREE.HemisphereLight(0xfafaff, 0xf8dbd2, 1.94)
+  scene.add(key, fill)
+  let lighting: THREE.Group | undefined
+  function setup(studio?: PortraitReference['studio']) {
+    if (lighting === studio?.lights) return
+    lighting?.removeFromParent()
+    lighting = studio?.lights
+    key.visible = fill.visible = !lighting
+    scene.background = studio?.background ?? neutral
+    if (lighting) scene.add(lighting)
+  }
   let framing: Framing | undefined
   let angle = 0,
     pitch = 0,
@@ -138,6 +150,11 @@ export function portraitCamera(camera: THREE.PerspectiveCamera) {
     camera.lookAt(s.center)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    setup(ref.studio)
+    if (lighting) {
+      lighting.quaternion.copy(camera.quaternion)
+      lighting.position.copy(s.center)
+    }
   }
   function step(now: number, ref: PortraitReference) {
     if (!framing) return false
@@ -194,6 +211,7 @@ export function portraitCamera(camera: THREE.PerspectiveCamera) {
       framing = next
       manual = false
       if (!next) {
+        setup()
         motion = undefined
         current = undefined
         hadBounds = false

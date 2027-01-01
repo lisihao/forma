@@ -21,7 +21,7 @@ function description(item: CompanionInfo) {
         ? (bytes / 1024).toFixed(1) + ' KB'
         : (bytes / 1048576).toFixed(2) + ' MB'
   return [
-    item.format.toUpperCase(),
+    item.format === 'rigged-glb' ? '绑骨 GLB · 本机私有' : item.format.toUpperCase(),
     item.points && item.points.toLocaleString('zh-CN') + ' 点',
     (item.remote ? '下载 ' : '') + size,
   ]
@@ -170,7 +170,7 @@ export function companionShelf(actions: LibraryActions) {
     if (host.isConnected) draw()
   }
   return (asset: ActorSource | undefined, begin: () => AbortController) => {
-    input.accept = plugins.actors.get('splat-gnm') ? '.vrm,.spz,.json' : '.vrm'
+    input.accept = plugins.actors.get('splat-gnm') ? '.vrm,.glb,.spz,.json' : '.vrm,.glb'
     start = begin
     active = asset
     result.textContent = ''

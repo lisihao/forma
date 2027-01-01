@@ -116,10 +116,9 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
   // Resource sizes are metadata only. They let each export choose its own
   // world/actor/widget closure and still estimate the exact encoded output.
   const resourceSizes: Record<string, number> = Object.fromEntries(
-    [...new Set([...habitatPaths, ...pilotPaths])].map((key) => [
-      key,
-      resourceStorageBytes(readFileSync('public' + key), true),
-    ]),
+    [...new Set([...habitatPaths, ...pilotPaths, ...(composer?.selectedActorAssets() ?? [])])].map(
+      (key) => [key, resourceStorageBytes(readFileSync('public' + key), true)],
+    ),
   )
   const entryBytes = (n: number, key: string) =>
     n + Buffer.byteLength(inlineJson(key)) + 4 + resourceSizes[key]

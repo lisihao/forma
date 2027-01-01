@@ -242,6 +242,8 @@ export type ActorContext = Omit<MountContext, 'request'> & {
   /** Report the final capabilities of an asynchronously decoded model. */
   ready?(): void
   file?: File
+  /** Local-only import. The public portable player uses stock assets. */
+  privateFile?: boolean
   /** Reuse the host context. An actor never owns the animation loop or canvas. */
   renderer?: THREE.WebGLRenderer
   readonly lighting?: () => ActorLighting
@@ -304,7 +306,7 @@ export type ActorCustomizationDescriptor = Readonly<{
   })[]
   garmentSlots?: readonly (ActorOption & { default: string; options: readonly ActorOption[] })[]
   colors?: readonly {
-    id: 'iris' | 'hair' | 'highlight'
+    id: 'iris' | 'hair' | 'highlight' | 'skin' | 'lips'
     label: string
     options: readonly ActorOption[]
   }[]
@@ -313,6 +315,8 @@ export type ActorCustomizationDescriptor = Readonly<{
   toggle?: { id: 'pistol'; label: string }
   /** Optional, finite gesture to check the fit without a room target. */
   fittingCue?: { label: string; cue: ActorCue }
+  /** Short-lived expression previews use the existing stage performance clock. */
+  expressions?: readonly { label: string; cue: ActorCue }[]
   /** Resolve effective defaults including implicit versus explicit presets. */
   resolve?(look: ActorLook): ActorLook
 }>
@@ -347,6 +351,9 @@ export type ActorInstance = Instance<HabitatView> & {
   head?(): THREE.Vector3 | undefined
   /** World bounds for framing actors without a standard humanoid scale. */
   portraitBounds?(): THREE.Box3 | undefined
+  /** An optional camera-relative light rig for the fitted actor. Owned and
+   * disposed by the actor. The world lighting is unaffected. */
+  portraitStudio?(): { background: THREE.Texture; lights: THREE.Group } | undefined
   pick?(ray: THREE.Raycaster): boolean
   speak?(seconds: number): void
   tick?(seconds: number): void
@@ -357,12 +364,21 @@ export type ActorExtension = Extension &
     customize?: ActorCustomizationDescriptor
     /** Omitted keeps compatibility with extensions consuming legacy GNM data. */
     legacyAssets?: boolean
+    /** Keep private stock assets out of legacy all-world packs unless selected. */
+    selectionOnly?: boolean
     /** Optional registered actor IDs that this actor may mount as fallbacks. */
     fallback?: readonly string[]
     /** A user-selected file may replace one of this actor's declared portable assets. */
     file?: {
       accept: string
       resource: string
+      /** Optional local-only format. It must never become a resource override. */
+      privateImport?: {
+        accept: string
+        label: string
+        guidance?(host: HTMLElement, signal: AbortSignal): Promise<void>
+        validate(file: File, signal: AbortSignal): Promise<void>
+      }
       /** Point-based actors return the checked count for the import budget. */
       validate(file: File, signal: AbortSignal, pointLimit?: number): Promise<void | number>
     }

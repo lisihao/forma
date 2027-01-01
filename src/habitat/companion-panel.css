@@ -116,6 +116,12 @@
   border-top: 1px solid var(--rule);
   padding-top: 16px;
 }
+.companion-presets.look-profiles {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: none;
+  padding: 0 0 12px;
+}
 .companion-presets button::before,
 .companion-colors button::before {
   content: '';
@@ -179,7 +185,7 @@
     padding-top: 4px;
   }
   #companion-panel .companion-options {
-    grid-template-columns: 1.3fr 1.25fr 0.8fr 1.22fr;
+    grid-template-columns: 1fr 1.34fr 1fr;
   }
   #companion-panel .companion-options button {
     padding-inline: 0;
@@ -722,4 +728,42 @@
     flex: none;
     overflow: visible;
   }
+}
+
+.private-actor {
+  display: grid;
+  gap: 8px;
+  padding-block: 14px;
+  border-block: 1px solid var(--rule);
+}
+#companion-panel .private-actor button {
+  padding-inline: 12px;
+  border: 1px solid var(--rule);
+}
+.private-actor-help {
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.private-actor-help summary {
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--accent);
+}
+.private-actor-help code {
+  display: block;
+  padding: 10px;
+  background: var(--pale);
+  border-radius: var(--round);
+  user-select: all;
+}
+.private-actor-help input,
+.private-actor-help button {
+  margin: 6px 0;
+  width: 100%;
+}
+.private-actor-help a {
+  color: var(--accent);
+  text-underline-offset: 3px;
 }

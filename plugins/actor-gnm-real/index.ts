@@ -1,0 +1,144 @@
+import * as THREE from 'three'
+import type { ActorAppearance } from '../../src/composer/appearance'
+import type {
+  ActorContext,
+  ActorInstance,
+  ActorPerformance,
+  ActorLocomotion,
+  FormaPlugin,
+} from '../../src/plugins/types'
+import { customize } from './customize'
+import type { DressedActor } from './runtime'
+import manifest from './plugin.json'
+
+export const resources = [
+  '/plugins/actor-gnm-real/gnm-bg3-pack.bin',
+  '/habitat/lin.webp',
+  '/habitat/wardrobe.webp',
+]
+type State = { phase: 'loading' | 'disposed' | 'failed' } | { phase: 'ready'; actor: DressedActor }
+export function mountReal(
+  ctx: ActorContext,
+  load = async () => {
+    const { loadActor } = await import('./runtime')
+    ctx.signal.throwIfAborted()
+    return loadActor(ctx, resources)
+  },
+): ActorInstance {
+  let state: State = { phase: 'loading' }
+  let current: ActorAppearance | undefined, draft: ActorAppearance | undefined
+  let cue: ActorPerformance | null = null,
+    walk: ActorLocomotion | undefined
+  const start = new THREE.Vector3()
+  let heading = 0
+  const actor = () => (state.phase === 'ready' ? state.actor : undefined)
+  const moveRoot = () => {
+    if (walk) ctx.root.position.fromArray(walk.position)
+    else ctx.root.position.copy(start)
+    ctx.root.rotation.y = walk?.yaw ?? heading
+  }
+  const tick = (seconds: number) => actor()?.tick(seconds, cue, walk)
+  function dispose() {
+    const a = actor()
+    state = { phase: 'disposed' }
+    ctx.signal.removeEventListener('abort', dispose)
+    a?.dispose()
+  }
+  if (ctx.signal.aborted) dispose()
+  else {
+    ctx.signal.addEventListener('abort', dispose, { once: true })
+    void load()
+      .then((a) => {
+        if (state.phase !== 'loading') return a.dispose()
+        state = { phase: 'ready', actor: a }
+        a.paint(draft ?? current)
+        ctx.root.add(a.root)
+        a.wake()
+        tick(performance.now() / 1000)
+        ctx.ready?.()
+        ctx.request({ animate: 2.2, shadow: true })
+      })
+      .catch((error) => {
+        if (state.phase === 'disposed') return
+        actor()?.dispose()
+        state = { phase: 'failed' }
+        ctx.error(
+          '写实伴侣载入失败，请重新选择形象。' +
+            (error instanceof Error ? error.message : String(error)),
+        )
+        ctx.ready?.()
+        ctx.request({ shadow: true })
+      })
+  }
+  const perform = (next: ActorPerformance | null) => {
+    if (state.phase === 'disposed') return
+    cue =
+      next?.id === customize.fittingCue.cue.id && !next.target
+        ? { ...next, target: () => ctx.root.localToWorld(new THREE.Vector3(-0.41, 1.62, 0.43)) }
+        : next
+    actor()?.wake()
+    tick(performance.now() / 1000)
+    ctx.request({ shadow: true, animate: next ? (next.durationMs ?? 2200) / 1000 : 0.48 })
+  }
+  return {
+    update(view) {
+      if (state.phase === 'disposed') return
+      const { x, z, yaw } = view.guide.pose
+      start.set(x, 0, z)
+      heading = Math.PI - yaw
+      moveRoot()
+      current = view.spec.character.appearance
+      draft = undefined
+      actor()?.paint(current)
+      tick(performance.now() / 1000)
+      if (actor()) ctx.request({ shadow: true })
+    },
+    tick,
+    dispose,
+    perform,
+    previewAppearance(a) {
+      draft = a
+      const instance = actor()
+      if (instance?.paint(draft ?? current)) {
+        tick(performance.now() / 1000)
+        ctx.request({ shadow: true })
+      }
+    },
+    locomote(pose) {
+      walk = pose
+      moveRoot()
+      if (!pose?.walking) tick(performance.now() / 1000)
+    },
+    canManipulate: () => false,
+    speak: (seconds) =>
+      perform({ id: 'voice', intent: 'speak', mood: 'happy', startedAt: seconds, durationMs: 1500 }),
+    pendingFrame: () => state.phase === 'loading',
+    capabilities: () =>
+      state.phase === 'failed' || state.phase === 'disposed'
+        ? { preview: false, morphs: false, garments: false, colors: false, presets: false }
+        : customize.capabilities,
+    head: () => actor()?.head(),
+    portraitStudio: () => actor()?.portraitStudio(),
+    fingertip: () => actor()?.fingertip(),
+    pick: (ray) => actor()?.pick(ray) ?? false,
+    syncLighting: () => actor()?.syncLighting() ?? false,
+    diagnostics: () => actor()?.diagnostics() ?? { ready: false, phase: state.phase },
+  }
+}
+const plugin: FormaPlugin = {
+  ...manifest,
+  apiVersion: 1,
+  register(host) {
+    const lease = host.actors.register({
+      id: 'gnm-real',
+      title: manifest.title,
+      legacyAssets: false,
+      resources,
+      selectionOnly: true,
+      customize,
+      mount: mountReal,
+    })
+    return () => lease.dispose()
+  },
+}
+export default plugin

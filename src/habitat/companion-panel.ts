@@ -28,6 +28,7 @@ const initialScope =
 
 const actorLabels: Record<string, string> = {
   'anime-code': '赛璐璐 3D',
+  'gnm-real': '写实伴侣（GNM）',
   turntable: '360° 转盘',
   vrm: 'VRM',
   lin: '经典 GNM',
@@ -95,8 +96,14 @@ export function companionPanel(
   }
   function stopGesture() {
     const preview = stage()
-    const cue = lastActor && plugins.actors.get(lastActor)?.customize?.fittingCue
-    if (cue && preview?.metrics().presence?.id === cue.cue.id) preview.cue(null)
+    const descriptor = plugins.actors.get(lastActor)?.customize
+    const current = preview?.metrics().presence?.id
+    if (
+      current &&
+      (current === descriptor?.fittingCue?.cue.id ||
+        descriptor?.expressions?.some((item) => item.cue.id === current))
+    )
+      preview?.cue(null)
   }
   function indicateCamera() {
     for (const b of panel.querySelectorAll<HTMLButtonElement>('[data-frame],[data-angle]')) {
@@ -268,7 +275,12 @@ export function companionPanel(
     const keys = Object.keys(actorLabels)
     for (const actor of actors.sort((a, b) => keys.indexOf(a.id) - keys.indexOf(b.id))) {
       const key = actor.id
-      const label = id === key && staticGlb ? 'GLB 静态' : (actorLabels[key] ?? actor.title)
+      const label =
+        id === key && asset?.private
+          ? '绑骨 GLB'
+          : id === key && staticGlb
+            ? 'GLB 静态'
+            : (actorLabels[key] ?? actor.title)
       const b = button(label, () => useActor(key))
       if (!actorResourcePaths(key).every(supportsWorldResource)) {
         b.disabled = true
@@ -329,6 +341,12 @@ export function companionPanel(
             current,
             close,
             frameAt,
+            emote: (cue) => {
+              const view = stage()
+              if (!view || view.manipulating()) return
+              if (frame !== 'face') frameAt('face', angle)
+              view.cue(cue)
+            },
             frame: () => frame,
             angle: () => angle,
           })
@@ -350,6 +368,37 @@ export function companionPanel(
         status.textContent = message(error)
         panel.append(status)
       }
+    }
+    for (const ext of actors) {
+      const spec = ext.file?.privateImport
+      if (!spec) continue
+      const host = el('section', undefined, 'private-actor')
+      const input = el('input')
+      input.type = 'file'
+      input.hidden = true
+      input.accept = spec.accept
+      input.dataset.privateActor = ext.id
+      const pick = button(spec.label, () => input.click(), Upload)
+      pick.id = 'private-import-' + ext.id
+      const result = el('p', '仅存此浏览器的伴侣库。分享时使用内置形象。', 'companion-note')
+      result.setAttribute('role', 'status')
+      input.onchange = async () => {
+        const file = input.files?.[0]
+        if (!file || !input.isConnected) return
+        input.value = ''
+        pick.disabled = true
+        result.textContent = '正在本机检查蒙皮、骨骼与材质…'
+        try {
+          await useActor(ext.id, file, { signal: begin().signal })
+        } catch (err) {
+          if (input.isConnected) result.textContent = message(err)
+        } finally {
+          pick.disabled = false
+        }
+      }
+      host.append(input, pick, result)
+      models.append(host)
+      void spec.guidance?.(host, owner.signal).catch(failed)
     }
     models.append(shelf(asset, begin))
     if (id === 'splat-gnm') {
@@ -428,15 +477,17 @@ export function companionPanel(
     }
     status.textContent = document.body.hasAttribute('data-home')
       ? '外观和本机模型仅供自己使用。分享房间使用内置赛璐璐形象。'
-      : asset?.remote
-        ? staticGlb
-          ? '静态 GLB 仅供展示，不支持骨骼动作和抓握。'
-          : '只在本次会话中保留下载的 VRM。'
-        : source
-          ? fileName
-            ? '导出将包含 ' + fileName
-            : '文件仅在本机读取，分享前请确认使用权。'
-          : '拖动环视，双指或滚轮缩放。改动可撤销。'
+      : asset?.private
+        ? '已载入本机私有绑骨模型，导出时自动剥离。'
+        : asset?.remote
+          ? staticGlb
+            ? '静态 GLB 仅供展示，不支持骨骼动作和抓握。'
+            : '只在本次会话中保留下载的 VRM。'
+          : source
+            ? fileName
+              ? '导出将包含 ' + fileName
+              : '文件仅在本机读取，分享前请确认使用权。'
+            : '拖动环视，双指或滚轮缩放。改动可撤销。'
     models.append(status)
     if (fitting) {
       fitting.body.scrollTop = previousScroll

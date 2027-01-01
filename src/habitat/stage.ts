@@ -614,7 +614,10 @@ export async function mountHabitat(
     const facing = !gnm && forward ? Math.atan2(forward.x, forward.z) : Math.PI - guide.yaw
     const style = actorId === 'anime-code' ? 'stylized' : actorId === 'vrm' ? 'vrm' : undefined
     const pedestal = !!actor?.call('pedestal', (a) => a.pedestal?.())
-    return { origin, yaw: facing, head, bounds, style, pedestal } as const
+    const studio = portrait.active()
+      ? actor?.call('portraitStudio', (a) => a.portraitStudio?.())
+      : undefined
+    return { origin, yaw: facing, head, bounds, style, pedestal, studio } as const
   }
   function pose(pane?: Viewport) {
     if (!pane && (navigation.mode() !== 'orbit' || navigation.moving())) return
@@ -1146,6 +1149,7 @@ export async function mountHabitat(
               desk,
               signal,
               file,
+              privateFile: !!local?.private,
               splatRig: local?.splat?.rig,
               splatLimit: local?.splat && local.splat.count > 250000 ? 1000000 : undefined,
               ready: () => {

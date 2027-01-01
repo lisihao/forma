@@ -1,7 +1,12 @@
 // Bound both network input and the work requested of the loader.
 export const MAX_GLB_BYTES = 32 * 1024 * 1024
 
-export function inspectGlb(buffer: ArrayBuffer, maxBytes = MAX_GLB_BYTES, limit = 100_000) {
+export function inspectGlb(
+  buffer: ArrayBuffer,
+  maxBytes = MAX_GLB_BYTES,
+  limit = 100_000,
+  totalLimit = 1_000_000,
+) {
   if (buffer.byteLength < 24 || buffer.byteLength > maxBytes) throw Error('GLB 文件大小无效')
   const view = new DataView(buffer)
   if (
@@ -97,7 +102,7 @@ export function inspectGlb(buffer: ArrayBuffer, maxBytes = MAX_GLB_BYTES, limit 
       !Number.isSafeInteger(a.count) ||
       a.count < 0 ||
       a.count > limit ||
-      (totalElements += a.count) > 1_000_000
+      (totalElements += a.count) > totalLimit
     )
       throw Error('GLB 几何数据过大或无效')
   }

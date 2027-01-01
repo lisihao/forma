@@ -12,6 +12,7 @@ export type SplatOptions = {
 export type SplatAsset = { count: number; rig?: SplatRig }
 export type LocalActor = {
   id: string
+  private?: true
   remote?: never
   resource: string
   file: File
@@ -22,6 +23,7 @@ export type LocalActor = {
  * current session. Reopened references stay unmounted until explicitly loaded. */
 export type RemoteActor = {
   id: string
+  private?: never
   remote: RemoteReference
   sizeDelta: number
   file?: File

@@ -29,6 +29,18 @@ export async function prepareActor(
     if (source.id !== id) throw Error('远程引用与角色类型不符。')
     return source
   }
+  if (asset.privateImport && file.name.toLowerCase().endsWith(asset.privateImport.accept)) {
+    // File objects are immutable. Snapshot before decode so a later disk
+    // change cannot replace a verified rig. Never read the stock asset here.
+    if (!file.size || file.size > 128_000_000) throw Error('私有角色文件需在 128 MB 以内。')
+    const copy = new File([await file.arrayBuffer()], file.name, { type: file.type })
+    signal.throwIfAborted()
+    await plugins.actors.run(id, (actor, owner) =>
+      actor.file!.privateImport!.validate(copy, AbortSignal.any([owner, signal])),
+    )
+    signal.throwIfAborted()
+    return { id, private: true, file: copy, resource: asset.resource, sizeDelta: 0 }
+  }
   if (id === 'splat-gnm') {
     const { splatAsset } = await import('./splat-package')
     signal.throwIfAborted()
@@ -85,7 +97,7 @@ export async function prepareBatch(files: File[], signal: AbortSignal, high = fa
   const result: { source: ActorSource; grip?: boolean }[] = []
   for (const { file, sidecar } of groups) {
     signal.throwIfAborted()
-    const id = /\.vrm$/i.test(file.name) ? 'vrm' : 'splat-gnm'
+    const id = /\.(?:vrm|glb)$/i.test(file.name) ? 'vrm' : 'splat-gnm'
     const rig = sidecar
       ? (await (await import('./splat-package')).readSplatFiles([file, sidecar])).rig
       : undefined

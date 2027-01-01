@@ -1,0 +1,7 @@
+{
+  "id": "actor-gnm-real",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "title": "写实伴侣（GNM）",
+  "description": "全身骨骼与衣物联动，支持连续塑形、肤色、虹膜、唇色和眼神表情。"
+}

@@ -5,7 +5,7 @@ export type CompanionInfo = {
   key: string
   actor: 'splat-gnm' | 'vrm'
   name: string
-  format: 'spz' | 'vrm' | 'glb' | 'ply' | 'splat' | 'sog' | 'rad'
+  format: 'spz' | 'vrm' | 'glb' | 'rigged-glb' | 'ply' | 'splat' | 'sog' | 'rad'
   bytes: number
   points?: number
   grip?: boolean
@@ -15,7 +15,7 @@ export type CompanionInfo = {
 export type CompanionRecord = { info: CompanionInfo; file?: Blob; rig?: unknown }
 export type CompanionSnapshot = { items: CompanionInfo[]; selected?: string }
 
-const formats = new Set(['spz', 'vrm', 'glb', 'ply', 'splat', 'sog', 'rad'])
+const formats = new Set(['spz', 'vrm', 'glb', 'rigged-glb', 'ply', 'splat', 'sog', 'rad'])
 const id = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 200 && !/[\u0000-\u001f]/.test(value)
 const validName = (value: unknown): value is string =>
@@ -28,7 +28,8 @@ function cleanInfo(input: CompanionInfo): CompanionInfo {
   if (!formats.has(input.format) || !['splat-gnm', 'vrm'].includes(input.actor))
     throw Error('伴侣条目的格式无效。')
   if (
-    (input.actor === 'vrm') !== (input.format === 'vrm' || input.format === 'glb') ||
+    (input.actor === 'vrm') !==
+      (input.format === 'vrm' || input.format === 'glb' || input.format === 'rigged-glb') ||
     !Number.isSafeInteger(input.bytes) ||
     input.bytes < 0 ||
     (input.format !== 'vrm' && input.bytes > 128_000_000) ||
@@ -53,8 +54,13 @@ function cleanInfo(input: CompanionInfo): CompanionInfo {
       rigUrl = rig.url
     }
     remote = { url: model.url, ...(rigUrl ? { rigUrl } : {}) }
-  } else if ((input.format !== 'spz' && input.format !== 'vrm') || !input.bytes)
-    throw Error('本地伴侣需为非空的 SPZ 或 VRM 文件。')
+  } else if (
+    (input.format !== 'spz' &&
+      input.format !== 'vrm' &&
+      !(input.format === 'rigged-glb' && /\.glb$/i.test(input.name))) ||
+    !input.bytes
+  )
+    throw Error('本地伴侣需要有效的 SPZ、VRM 或私有绑骨 GLB。')
   return {
     key: input.key,
     actor: input.actor,

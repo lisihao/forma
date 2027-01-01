@@ -10,6 +10,7 @@ import { scultaMiddleware } from './tools/sculta-forge.mjs'
 import { aiForgeMiddleware } from './tools/sculta-ai.mjs'
 import { worldMiddleware } from './tools/world.mjs'
 import { designMiddleware } from './tools/design/middleware'
+import { humanoitPreviewMiddleware } from './tools/humanoit/setup-private.mjs'
 import { capabilityDevMiddleware } from './tools/capability-dev/middleware'
 import { createCapabilityDevService } from './tools/capability-dev/service'
 import { compactRuntime } from './tools/design/compact-runtime'
@@ -18,6 +19,7 @@ import { protectSimreadyCache, simreadyLocal } from './tools/simready-local.mjs'
 function connect(server: ViteDevServer | PreviewServer) {
   if ('transformRequest' in server) {
     server.middlewares.use(designMiddleware())
+    server.middlewares.use(humanoitPreviewMiddleware())
     server.middlewares.use(simreadyLocal())
     server.middlewares.use(
       protectSimreadyCache({ root: server.config.root, publicDir: server.config.publicDir }),

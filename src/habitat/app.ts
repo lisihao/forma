@@ -643,6 +643,11 @@ let choosing: AbortController | undefined
 function activeFile() {
   return actorFiles.get(world().session)?.get(view.spec.character.actor ?? 'lin')
 }
+// Public and customer exports share only the actor's stock resource.
+function shareableActor() {
+  const selected = activeFile()
+  return isHome() || selected?.private ? undefined : selected
+}
 function setActor(session: StudioSession, id: string) {
   if (id === (readHabitat(session.current).spec.character.actor ?? 'lin')) return false
   editHabitat(session, (s) => {
@@ -1368,9 +1373,25 @@ function isHome() {
 }
 function archive(embed = true, stripBusiness = false) {
   const source = embed ? currentSource() : undefined
-  return isHome()
-    ? editing().shareHome(current(), skinInView(), source)
-    : saveHabitat(current(), skinInView(), { worldIR: source, stripBusiness })
+  if (isHome()) return editing().shareHome(current(), skinInView(), source)
+  let author = current()
+  const local = activeFile()
+  // In a scoped offline player a private rig can be tried without the
+  // adapter's stock model. Re-export a packaged stock appearance only.
+  if (local?.private && !actorResourcePaths(local.id).every(supportsWorldResource)) {
+    const stock = plugins.actors
+      .list()
+      .find(
+        (a) =>
+          a.id !== local.id &&
+          actorResourcePaths(a.id).length > 0 &&
+          actorResourcePaths(a.id).every(supportsWorldResource),
+      )
+    if (!stock) throw Error('此离线文件缺少可分享的内置形象。')
+    author = author.fork()
+    setActor(author, stock.id)
+  }
+  return saveHabitat(author, skinInView(), { worldIR: source, stripBusiness })
 }
 // A selected file is an immutable snapshot. Do not recompress it on every
 // edit in the inspector or keep it alive after the companion is removed.
@@ -1388,7 +1409,7 @@ async function estimateExport() {
     return
   }
   try {
-    const asset = isHome() ? undefined : activeFile()
+    const asset = shareableActor()
     const pilot = isHome() || view.spec.character.actor === 'anime-code'
     const splat = !isHome() && view.spec.character.actor === 'splat-gnm'
     const [
@@ -1410,7 +1431,7 @@ async function estimateExport() {
       ticket !== estimateRevision ||
       s !== current() ||
       s.status !== 'idle' ||
-      (!isHome() && asset !== activeFile()) ||
+      asset !== shareableActor() ||
       !inspector.open()
     )
       return
@@ -1538,7 +1559,8 @@ function shareSettings() {
       : '文件将包含 ' + ledger.length + ' 条账目、' + tasks.length + ' 项待办。'
     if (localModels) summary.textContent += ' 包含已装入的 NVIDIA SimReady GLB 和 CC BY 4.0 署名。'
     const asset = activeFile()
-    if (asset?.remote)
+    if (asset?.private) summary.textContent += ' 绑骨 GLB 仅保存在本机，导出会替换为内置形象。'
+    else if (asset?.remote)
       summary.textContent +=
         ' 伴侣为远程引用。只保存公开链接，接收者需联网加载，不包含下载的模型或骨骼。'
     else if (asset?.splat)
@@ -1614,7 +1636,7 @@ async function exportApp(
   if (target.hasAttribute('aria-busy')) return
   target.setAttribute('aria-busy', 'true')
   try {
-    const asset = isHome() ? undefined : activeFile()
+    const asset = shareableActor()
     if (customer && asset?.remote) throw Error('客户查看版需要内嵌伴侣，请先更换本地角色。')
     const [{ packageHabitatWithResources, packageCustomerViewerWithResources }, base] =
       await Promise.all([import('../composer/portable'), templateHtml(includeSplat)])
@@ -1657,7 +1679,7 @@ async function exportApp(
     if (
       current() !== s ||
       s.revision !== rev ||
-      (!isHome() && asset !== activeFile()) ||
+      asset !== shareableActor() ||
       skin !== skinInView() ||
       s.status !== 'idle'
     )

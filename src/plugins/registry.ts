@@ -85,11 +85,20 @@ const contracts = {
   actors: mountable
     .extend({
       legacyAssets: z.boolean().optional(),
+      selectionOnly: z.boolean().optional(),
       fallback: z.array(extensionId).max(8).optional(),
       file: z
         .strictObject({
           accept: label,
           resource: z.string().startsWith('/plugins/'),
+          privateImport: z
+            .strictObject({
+              accept: z.string().regex(/^\.[a-z0-9]+$/),
+              label,
+              guidance: callable.optional(),
+              validate: callable,
+            })
+            .optional(),
           validate: callable,
         })
         .optional(),

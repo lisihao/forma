@@ -1,4 +1,5 @@
 import { Check, RotateCcw, Trash2 } from 'lucide'
+import type { ActorCue } from '../plugins/types'
 import type { ActorLook } from '../composer/appearance'
 import type { StudioSession } from '../composer/studio'
 import type { Framing } from './portrait'
@@ -17,6 +18,7 @@ type EditorContext = {
   refresh: () => void
   close: () => void
   frameAt: (frame: Framing, angle?: number) => void
+  emote: (cue: ActorCue) => void
   frame: () => Framing
   angle: () => number
 }
@@ -136,6 +138,45 @@ export function editor(
   }
   if (desc.morphGroups.length) {
     const sculpt = section('sculpt', '塑形')
+    // A preset may describe the whole silhouette. Present it before
+    // detailed dials; palette-only adapters keep their existing layout.
+    if (desc.presets.some((item) => item.value.morphs)) {
+      const profiles = row('companion-presets', '起始造型')
+      profiles.classList.add('look-profiles')
+      for (const item of desc.presets) {
+        const b = button(item.label, () => {
+          draft.change(structuredClone(item.value))
+          update()
+          frameAt('face', context.angle())
+        })
+        b.id = 'companion-preset-' + item.id
+        b.dataset.preset = item.id
+        if (item.sample) b.style.setProperty('--sample', item.sample)
+        sync.push((_, style) => {
+          const m = style.morphs ?? {},
+            baseline = item.value.morphs ?? {}
+          b.setAttribute(
+            'aria-pressed',
+            String(
+              [...new Set([...Object.keys(m), ...Object.keys(baseline)])].every(
+                (id) => (m[id] ?? 0) === (baseline[id] ?? 0),
+              ) && desc.colors.every((c) => style[c.id] === item.value[c.id]),
+            ),
+          )
+        })
+        profiles.append(b)
+      }
+      sculpt.append(profiles)
+    }
+    if (desc.expressions?.length) {
+      const emotes = row('companion-outfits', '试演表情')
+      for (const { cue, label } of desc.expressions) {
+        const b = button(label, () => context.emote(cue))
+        b.dataset.expression = cue.id
+        emotes.append(b)
+      }
+      sculpt.append(emotes)
+    }
     for (const group of desc.morphGroups) {
       const set = row('look-sliders', group.label)
       for (const field of group.sliders) {
@@ -181,7 +222,8 @@ export function editor(
       for (const item of slot.options) {
         const pick = button(item.label, () => {
           change({ garments: { ...draft.look.garments, [slot.id]: item.id } })
-          if (slot.id === 'outerwear' && context.frame() === 'face') frameAt('full', context.angle())
+          if ((slot.id === 'outerwear' || slot.id === 'cut') && context.frame() === 'face')
+            frameAt('full', context.angle())
         })
         pick.id = 'garment-' + item.id
         pick.dataset.slot = slot.id
@@ -227,7 +269,7 @@ export function editor(
   if (desc.colors.length || desc.presets.length) {
     const colors = section('colors', '配色')
     const presets = row('companion-presets', '整套预设')
-    for (const item of desc.presets) {
+    for (const item of desc.presets.filter((item) => !item.value.morphs)) {
       const b = button(item.label, () => {
         const next = { ...draft.look }
         for (const c of desc.colors) delete next[c.id]
@@ -242,7 +284,7 @@ export function editor(
       if (item.sample) b.style.setProperty('--sample', item.sample)
       presets.append(b)
     }
-    if (desc.presets.length) colors.append(presets)
+    if (presets.childElementCount) colors.append(presets)
     const hint = el('p', undefined, 'companion-note')
     for (const { id, label, options } of desc.colors) {
       const group = row('companion-colors', label)
