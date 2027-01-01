@@ -40,7 +40,7 @@ const channel =
 export async function settings(data: unknown = { op: 'read' }, signal?: AbortSignal) {
   const state = await send<PanelState>(data, signal)
   setAvailability(projection(state))
-  if ((data as { op: string }).op !== 'read') {
+  if (!['read', 'agy-models'].includes((data as { op: string }).op)) {
     channel?.postMessage('changed')
     window.dispatchEvent(new Event('forma-compute-updated'))
   }
@@ -100,7 +100,12 @@ export async function authorize(
   const dest =
     scope === 'gpu'
       ? new URL(state.gpu!.base).host
-      : providerNames[id!] + (model && model.base ? ' · ' + new URL(model.base).host : '')
+      : providerNames[id!] +
+        (model && model.base
+          ? ' · ' + new URL(model.base).host
+          : id === 'agy' && model
+            ? ' · ' + (model.model || 'CLI 默认模型')
+            : '')
   const budget = model
     ? '本次预算提醒 ' +
       model.budget.toLocaleString() +

@@ -1,3 +1,4 @@
+import { findAgy, invokeAgy, probeAgy } from './agy'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { access, stat } from 'node:fs/promises'
@@ -106,6 +107,7 @@ export async function probeModel(
   key: string | undefined,
   signal: AbortSignal,
 ) {
+  if (id === 'agy') return probeAgy(profile.model, signal)
   if (id === 'apple' || id === 'codex') return probeNative(id)
   const list = await json(
     profile.base,
@@ -137,6 +139,11 @@ export async function complete(
   signal: AbortSignal,
 ): Promise<Completion> {
   const { prompt, instruction, schema, image } = req
+  if (id === 'agy') {
+    const command = await findAgy()
+    if (!command) throw Error('未找到本机命令行工具。')
+    return invokeAgy(command, model.model, req, signal)
+  }
   if (id === 'codex') {
     const command = await findCodexExecutable()
     if (!command || image) throw Error('当前 CLI 仅接受文字。')

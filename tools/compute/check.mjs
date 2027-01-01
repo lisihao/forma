@@ -1,4 +1,4 @@
-// One browser flow. No third-party requests, no paid model, no user browser profile.
+// One isolated browser flow. Optional agy discovery lists models only. Never run agy inference.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer as createHttp } from 'node:http'
@@ -61,7 +61,8 @@ const local = createHttp((req, res) => {
 })
 local.listen(0, '127.0.0.1')
 await once(local, 'listening')
-const privateValues = [token, code, note, custom, endpoint]
+const cloudKey = 'private-cloud-' + randomUUID()
+const privateValues = [token, cloudKey, code, note, custom, endpoint, config]
 const noLeaks = (bytes) => {
   for (const v of privateValues)
     assert.ok(
@@ -129,6 +130,39 @@ try {
   at('configuration')
   await click('compute-open')
   await p.waitForSelector('#compute-row-apple')
+  assert.equal(await p.locator('#compute-row-codex + #compute-row-agy').count(), 1)
+  assert.equal(await p.locator('#compute-row-agy input[type=password]').count(), 0)
+  if (process.env.FORMA_VERIFY_AGY === '1' && !process.env.CI && !process.env.GITHUB_ACTIONS) {
+    at('agy models only · no print requests')
+    await p.click('#compute-row-agy summary')
+    await p.waitForFunction(
+      () => document.querySelector('#compute-model-agy')?.options.length > 1,
+      null,
+      { timeout: 20000 },
+    )
+    const choices = (await p.locator('#compute-model-agy option').count()) - 1
+    await p.selectOption('#compute-model-agy', { index: 1 })
+    await p.locator('#compute-enable-agy').scrollIntoViewIfNeeded()
+    await snap('09-agy')
+    await click('compute-enable-agy')
+    await p.waitForSelector('#compute-row-agy [data-live="true"]', { timeout: 20000 })
+    for (const use of ['planning', 'vision', 'design']) {
+      assert.equal(await p.locator('#compute-route-' + use + ' option[value=agy]').count(), 1)
+    }
+    // Exercise discovery and route changes only. Keep inference on Apple or loopback.
+    await p.selectOption('#compute-route-design', 'agy')
+    await p.waitForFunction(() =>
+      document.querySelector('.cp-status')?.textContent.includes('分工已保存'),
+    )
+    const active = (await getManifest()).find((g) => g.id === 'compute')?.metadata
+    assert.equal(active.routes.design, 'agy')
+    stats.agy = {
+      models: choices,
+      design: active.routes.design,
+      eligible: ['planning', 'design', 'vision'],
+      printRequests: 0,
+    }
+  }
   await snap('01-models')
   const apple = (await p.locator('#compute-row-apple .cp-mark').getAttribute('data-live')) === 'true'
   await p.click('#compute-row-local summary')
@@ -138,6 +172,18 @@ try {
   await click('compute-enable-local')
   await p.waitForSelector('#compute-row-local [data-live="true"]')
   assert.ok(authorized)
+  await p.click('#compute-row-openai summary')
+  await set('base-openai', 'http://127.0.0.1:' + local.address().port + '/v1')
+  await set('model-openai', 'loopback-demo')
+  await set('key-openai', cloudKey)
+  await click('compute-enable-openai')
+  await p.waitForSelector('#compute-row-openai [data-live="true"]')
+  await p.click('#compute-row-openai summary')
+  await p.locator('#compute-enable-openai').scrollIntoViewIfNeeded()
+  stats.keyStorage = await p.locator('#compute-key-openai').getAttribute('placeholder')
+  assert.equal(await p.inputValue('#compute-key-openai'), '')
+  await snap('10-keychain')
+  await p.click('#compute-row-openai summary')
   const real = (process.argv.includes('--apple') || process.env.FORMA_VERIFY_APPLE === '1') && apple
   if (!real) {
     await p.selectOption('#compute-route-planning', 'local')
@@ -277,7 +323,7 @@ try {
     }
   }
   const persisted = await readFile(join(config, 'profile-v1.json'), 'utf8')
-  assert.ok(!persisted.includes(token) && !persisted.includes(code))
+  assert.ok(!persisted.includes(token) && !persisted.includes(cloudKey) && !persisted.includes(code))
   stats.privateChecks = { html: privateValues.length, credentialDiskLeaks: 0 }
   at('revoke + clear + offline')
   await click('compute-open')
@@ -326,6 +372,16 @@ try {
   }
   throw error
 } finally {
+  if (vite) {
+    // Also release isolated keychain records if the browser stopped before the Clear step.
+    const base = 'http://127.0.0.1:' + vite.httpServer.address()?.port
+    if (!stats.revoked)
+      await fetch(base + '/api/compute', {
+        method: 'POST',
+        headers: { Origin: base, 'Content-Type': 'application/json', 'X-Forma-Studio': '1' },
+        body: JSON.stringify({ op: 'clear' }),
+      }).catch(() => {})
+  }
   await browser?.close()
   await vite?.close()
   local.close()

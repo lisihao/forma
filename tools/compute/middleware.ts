@@ -19,6 +19,7 @@ import {
 
 const uuid = z.string().uuid()
 const command = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('agy-models') }),
   z.strictObject({ op: z.literal('read'), refresh: z.boolean().optional() }),
   z.strictObject({
     op: z.literal('model'),
@@ -52,6 +53,8 @@ const command = z.discriminatedUnion('op', [
 async function handle(c: ComputeCenter, raw: unknown, signal: AbortSignal) {
   const r = command.parse(raw)
   switch (r.op) {
+    case 'agy-models':
+      return c.agyModels()
     case 'read':
       return c.state()
     case 'model':

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-export const vendors = ['apple', 'local', 'codex', 'openai', 'gemini', 'claude'] as const
+export const vendors = ['apple', 'local', 'codex', 'agy', 'openai', 'gemini', 'claude'] as const
 export const tools = ['humanoit', 'lumen', 'blender', 'angelo'] as const
 export const uses = ['planning', 'design', 'vision'] as const
 export const primitives = [
@@ -35,6 +35,7 @@ export const providerNames: Record<Vendor, string> = {
   apple: 'Apple Foundation Models',
   local: '本地 OpenAI 兼容',
   codex: 'Codex CLI',
+  agy: 'Antigravity CLI (agy)',
   openai: 'OpenAI 兼容',
   gemini: 'Gemini',
   claude: 'Claude',
@@ -53,6 +54,8 @@ export const routeNames: Record<Purpose, string> = {
 export const canUse = (id: Vendor, use: Purpose) =>
   !((id === 'codex' && use === 'vision') || (id === 'apple' && use === 'design'))
 export const isOnline = (id: Vendor) => !['apple', 'local'].includes(id)
+export const keyVendors = ['local', 'openai', 'gemini', 'claude'] as const
+export const usesKey = (id: Vendor) => keyVendors.some((v) => v === id)
 export const idSchema = z.enum(vendors)
 export const toolSchema = z.enum(tools)
 export const routesSchema = z
@@ -176,6 +179,7 @@ export const defaults: Record<Vendor, string> = {
   apple: '',
   local: 'http://127.0.0.1:11434/v1',
   codex: '',
+  agy: '',
   openai: 'https://api.openai.com/v1',
   gemini: 'https://generativelanguage.googleapis.com/v1beta',
   claude: 'https://api.anthropic.com/v1',
@@ -200,9 +204,10 @@ export function fresh(): Profile {
     usage: [],
   })
 }
-export type Probe = { ready: boolean; detail: string }
+export type Probe = { ready: boolean; detail: string; options?: { id: string; title: string }[] }
 export type PanelState = Profile & {
   revision: string
+  keyStorage: 'keychain' | 'memory'
   checks: Record<Vendor, Probe & { hasKey: boolean }>
   installed: Record<LocalTool, Probe>
   worker?: { caps: Capabilities; expires: number }

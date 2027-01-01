@@ -20,6 +20,7 @@ import { ask, settings } from './client'
 import { readReference, submitJob, type Draft, type Room } from './jobs'
 import {
   canUse,
+  usesKey,
   methodNames,
   operations,
   projection,
@@ -106,6 +107,7 @@ const guide = (id: LocalTool) =>
       ? '私有资产根目录，自动读取环境变量'
       : '可执行文件的绝对路径'
 function callback(id: Vendor) {
+  if (id === 'agy') return '沿用 agy 登录，无需 API Key。支持规划、造物和看图，调用前确认发送范围。'
   return id === 'codex'
     ? '沿用本机 CLI 登录。调用前单独确认。'
     : id === 'apple'
@@ -159,7 +161,7 @@ export async function openCompute(room: Room, draft?: Draft) {
       if (
         !(await ask(
           '清空本机配置？',
-          '撤销模型与 GPU 授权，并清除工具路径、节点备注和用量记录。已入库的作品会保留。',
+          '撤销模型与 GPU 授权，并删除本配置的密钥、工具路径、节点备注和用量记录。已入库的作品会保留。',
           '清空并撤权',
         ))
       )
@@ -280,7 +282,7 @@ export async function openCompute(room: Room, draft?: Draft) {
     for (const id of vendors) {
       const c = state.models[id],
         r = state.checks[id],
-        builtin = id === 'apple' || id === 'codex'
+        builtin = !usesKey(id)
       const row = disclosure(
         id,
         providerNames[id],
@@ -290,18 +292,50 @@ export async function openCompute(room: Room, draft?: Draft) {
       )
       const group = el('div', undefined, 'cp-fields')
       const base = input('base-' + id, c.base, 'https://…', 'url')
-      const model = input(
-        'model-' + id,
-        c.model,
-        id === 'codex' ? '留空使用 CLI 默认模型' : '填写完整模型名',
-      )
+      const model =
+        id === 'agy'
+          ? el('select')
+          : input('model-' + id, c.model, id === 'codex' ? '留空使用 CLI 默认模型' : '填写完整模型名')
+      if (model instanceof HTMLSelectElement) {
+        model.id = 'compute-model-agy'
+        const populate = (check: PanelState['checks']['agy']) => {
+          model.replaceChildren(new Option('沿用 CLI 默认模型', ''))
+          for (const o of check.options ?? []) model.add(new Option(o.title, o.id))
+          if (c.model && !(check.options ?? []).some((o) => o.id === c.model))
+            model.add(new Option(c.model + ' · 当前不可用', c.model))
+          model.value = c.model
+          row.querySelector('small')!.textContent = check.detail
+        }
+        populate(r)
+        row.ontoggle = () => {
+          if (!row.open || state.checks.agy.options?.length) return
+          void run(async (s) => {
+            notice('正在通过 agy 读取本机账号可用的模型…')
+            const latest = await settings({ op: 'agy-models' }, s)
+            if (latest.revision !== state.revision) {
+              state = latest
+              draw()
+              return
+            }
+            state = latest
+            populate(state.checks.agy)
+            notice(state.checks.agy.detail, !state.checks.agy.ready)
+          })
+        }
+      }
       const budget = input('budget-' + id, String(c.budget), '', 'number')
       budget.min = '128'
       budget.max = '1000000'
       const key = input(
         'key-' + id,
         '',
-        r.hasKey ? '•••••••• · 本次服务有效' : '密钥仅保留在内存',
+        state.keyStorage === 'keychain'
+          ? r.hasKey
+            ? '•••••••• · 已存入钥匙串'
+            : '验证通过后存入 macOS 钥匙串'
+          : r.hasKey
+            ? '•••••••• · 仅本次服务有效'
+            : '密钥仅保留在内存',
         'password',
       )
       if (!builtin) group.append(field('Base URL', base))
@@ -341,7 +375,12 @@ export async function openCompute(room: Room, draft?: Draft) {
             ),
           ),
         )
-      row.append(group, el('p', callback(id) + ' 预算用于提醒，不是账单上限。', 'cp-note'), actions)
+      const retention = builtin
+        ? ''
+        : state.keyStorage === 'keychain'
+          ? ' 验证后由 macOS 钥匙串保管，停用即删除。'
+          : ' 密钥只保留至服务重启。'
+      row.append(group, el('p', callback(id) + retention + ' 预算仅作提醒。', 'cp-note'), actions)
       content.append(row)
     }
   }

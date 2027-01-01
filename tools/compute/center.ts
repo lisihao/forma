@@ -21,6 +21,8 @@ import {
   vendors,
   uses,
   canUse,
+  keyVendors,
+  usesKey,
   type PanelState,
   type Vendor,
   type Purpose,
@@ -30,6 +32,8 @@ import {
 } from '../../src/compute/contract'
 import { setAvailability } from '../../src/compute/availability'
 import { complete, probeNative, probeTool, probeModel, type RequestSpec } from './providers'
+import { defaultHome, KeyStore } from './keychain'
+import { probeAgy } from './agy'
 import { endpoint, secret } from './transport'
 import { pairWorker, type WorkerSession } from './worker'
 export const fingerprint = (data: unknown) =>
@@ -56,6 +60,7 @@ function homePath(dir: string) {
 const off = () => ({ ready: false, detail: '未检测' })
 export class ComputeCenter {
   readonly #path: string
+  readonly #store: KeyStore
   readonly #keys = new Map<Vendor, string>()
   readonly #grants = new Map<string, Approval>()
   #worker?: WorkerSession
@@ -63,17 +68,34 @@ export class ComputeCenter {
   #s: PanelState
   #origin = ''
   #probing?: Promise<void>
-  constructor(dir = process.env.FORMA_COMPUTE_HOME || join(homedir(), '.config/forma/compute')) {
+  constructor(dir = process.env.FORMA_COMPUTE_HOME || defaultHome) {
     this.#path = homePath(dir)
-    const config =
+    this.#store = new KeyStore(dir)
+    const raw =
       existsSync(this.#path) && lstatSync(this.#path).isFile()
-        ? profileSchema.parse(JSON.parse(readFileSync(this.#path, 'utf8')))
+        ? JSON.parse(readFileSync(this.#path, 'utf8'))
         : fresh()
+    // Existing v1 profiles predate agy. Preserve all other vendor and route choices.
+    const config = profileSchema.parse({ ...raw, models: { agy: fresh().models.agy, ...raw.models } })
     this.#s = this.#empty(config)
+    for (const id of keyVendors) {
+      const entry = config.models[id]
+      if (!entry.enabled) continue
+      try {
+        const key = this.#store.restore(id, entry)
+        if (key) {
+          this.#keys.set(id, key)
+          this.#s.checks[id] = { ready: true, hasKey: true, detail: '已从钥匙串恢复 · 上次验证通过' }
+        }
+      } catch {
+        this.#s.checks[id] = { ready: false, hasKey: false, detail: '钥匙串不可用，请解锁后重新启动' }
+      }
+    }
   }
   #empty(profile: Profile): PanelState {
     return {
       ...profile,
+      keyStorage: this.#store.mode,
       revision: randomUUID(),
       checks: Object.fromEntries(
         vendors.map((id) => [id, { ...off(), hasKey: false }]),
@@ -124,6 +146,7 @@ export class ComputeCenter {
           const r = await probeNative(id)
           if (rev === this.#s.revision) s.checks[id] = { ...r, hasKey: false }
         }),
+        this.agyModels(s.models.agy.enabled || force),
         ...tools.map(async (id) => {
           const r = await probeTool(id, s.tools[id], origin)
           if (rev === this.#s.revision) s.installed[id] = r
@@ -132,6 +155,12 @@ export class ComputeCenter {
       this.state()
     }
     return (this.#probing = detect())
+  }
+  async agyModels(load = true) {
+    const rev = this.#s.revision
+    const next = await probeAgy(this.#s.models.agy.model, this.#life.signal, load)
+    if (rev === this.#s.revision) this.#s.checks.agy = { ...next, hasKey: false }
+    return this.state()
   }
   async model(
     id: Vendor,
@@ -143,12 +172,14 @@ export class ComputeCenter {
     this.#check(originRevision)
     const old = this.#s.models[id]
     let next: PanelState['checks'][Vendor] = { ...off(), hasKey: false }
-    const builtIn = id === 'codex' || id === 'apple'
+    const builtIn = !usesKey(id)
     if (builtIn) {
+      if (key) throw Error('本机模型与命令行工具不接收密钥。')
       entry.base = ''
       if (id === 'apple') entry.model = ''
     }
     if (!entry.enabled) {
+      if (!builtIn) this.#store.remove(id)
       this.#keys.delete(id)
       entry = { ...old, enabled: false }
       next = { ...this.#s.checks[id], hasKey: false }
@@ -169,8 +200,14 @@ export class ComputeCenter {
       const r = await probeModel(id, entry, k, AbortSignal.any([this.#life.signal, signal]))
       this.#check(originRevision)
       signal.throwIfAborted()
-      if (k) this.#keys.set(id, k)
-      else this.#keys.delete(id)
+      if (!r.ready) throw Error('未检测到所选模型，请核对登录、地址和模型名。')
+      if (k) {
+        this.#store.save(id, entry, k)
+        this.#keys.set(id, k)
+      } else if (!builtIn) {
+        this.#store.remove(id)
+        this.#keys.delete(id)
+      }
       next = { ...r, hasKey: !!k }
     }
     this.#s.models[id] = entry
@@ -230,7 +267,17 @@ export class ComputeCenter {
     this.#s = this.#empty(p)
     this.#life = new AbortController()
     rmSync(this.#path, { force: true })
-    return this.#mutate()
+    const cleared = this.#mutate()
+    let failed = false
+    for (const id of keyVendors) {
+      try {
+        this.#store.remove(id)
+      } catch {
+        failed = true
+      }
+    }
+    if (failed) throw Error('已停用所有服务，部分钥匙串记录未删除，请解锁后再清空。')
+    return cleared
   }
   close() {
     this.#life.abort()
