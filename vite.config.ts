@@ -1,3 +1,4 @@
+import { studioMiddleware } from './tools/studio-apps/middleware'
 import { browserPlugins, habitatChunks } from './tools/browser-plugins'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -18,6 +19,9 @@ import { playerTemplate } from './tools/player.ts'
 import { protectSimreadyCache, simreadyLocal } from './tools/simready-local.mjs'
 function connect(server: ViteDevServer | PreviewServer) {
   if ('transformRequest' in server) {
+    const studio = studioMiddleware()
+    server.middlewares.use(studio.handle)
+    server.httpServer?.once('close', studio.close)
     server.middlewares.use(designMiddleware())
     server.middlewares.use(humanoitPreviewMiddleware())
     server.middlewares.use(simreadyLocal())

@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { shotSchema } from './lumen-scene.ts'
 import { localLumen, renderLumen } from './lumen-bridge.ts'
 
 /** Called only behind the design service's same-origin / loopback gate.
@@ -26,7 +27,30 @@ export function lumenEndpoint() {
         if (count > 64 * 1024 * 1024) return json(413, { error: 'GLB 超过 64 MiB，请从命令行渲染。' })
         parts.push(chunk)
       }
-      const { data, receipt } = await renderLumen(Buffer.concat(parts), {}, signal)
+      const shot = req.headers['x-forma-interior-camera']
+      const options =
+        typeof shot === 'string'
+          ? shotSchema
+              .pick({
+                width: true,
+                height: true,
+                camera: true,
+                samples: true,
+                bounces: true,
+                denoise: true,
+              })
+              .parse(JSON.parse(shot))
+          : undefined
+      if (
+        options &&
+        (!options.camera ||
+          options.width > 1024 ||
+          options.height > 1024 ||
+          options.samples > 64 ||
+          options.bounces > 8)
+      )
+        return json(400, { error: '内景相机超出工作台限制。' })
+      const { data, receipt } = await renderLumen(Buffer.concat(parts), options, signal)
       if (signal.aborted || res.destroyed) return
       res.writeHead(200, {
         'Content-Type': 'image/png',

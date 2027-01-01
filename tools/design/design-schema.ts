@@ -49,6 +49,8 @@ const piece = {
 const parts = {
   anyOf: [
     object(piece),
+    object({ ...piece, finish: choice('glass'), interior: text }),
+    object({ ...piece, finish: choice('glass'), interior: text, rotate: vector }),
     object({ ...piece, rotate: vector }),
     object({ ...piece, repeat: term, offset: vector }),
     object({ ...piece, rotate: vector, repeat: term, offset: vector }),

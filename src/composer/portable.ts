@@ -163,6 +163,13 @@ function prepareHabitatPackage(value: unknown, runtimeHtml: string) {
   const { session, skin, worldIR } = openHabitat(value)
   if (!runtimeHtml.includes('name="forma-habitat" content="1"')) throw Error('需要活体应用播放器')
   const { spec } = readHabitat(session.current)
+  const interiorPacks = new Set<string>()
+  for (const widget of spec.widgets ?? []) {
+    if (widget.type !== 'assembly') continue
+    const config = widget.config as import('./assembly').AssemblyConfig
+    for (const step of config.design.steps)
+      for (const p of step.pieces) if (p.interior) interiorPacks.add(p.interior)
+  }
   const pins = simreadyResources(spec)
   const archive = saveHabitat(session, skin, { worldIR })
   if (runtimeHtml.includes('<meta name="forma-assembly-ref" content="1">'))
@@ -176,6 +183,7 @@ function prepareHabitatPackage(value: unknown, runtimeHtml: string) {
         widgets: (spec.widgets ?? []).map((item) => item.type),
       }),
       ...pins.keys(),
+      ...interiorPacks,
     ],
     pins,
   }
@@ -206,7 +214,9 @@ async function collectResources(paths: readonly string[], asset?: ResourceFile) 
           path,
           path === asset?.resource
             ? new Uint8Array(await asset.file.arrayBuffer())
-            : await readWorldResource(path),
+            : path.startsWith('depth-interior://')
+              ? await (await import('../../plugins/material-depth-interior/store')).readPack(path)
+              : await readWorldResource(path),
         ] as const,
     ),
   )

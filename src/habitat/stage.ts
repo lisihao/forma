@@ -1570,6 +1570,21 @@ export async function mountHabitat(
       stage.request()
     },
     cue: performanceState.cue,
+    // C1 applications borrow the live work surface, never a route-specific scene.
+    workSurface() {
+      if (!kit?.table.group || !actorRoot || disposed) return
+      const table = new THREE.Box3().setFromObject(kit.table.group)
+      table.max.y = desk.top
+      return {
+        scene,
+        camera,
+        canvas: renderer.domElement,
+        table,
+        from: actorRoot.getWorldPosition(new V()),
+        request: () => stage.request(),
+        shadow: () => stage.shadow(),
+      }
+    },
     workTask(task: StageWorkTask | null, surface?: SurfaceFactory) {
       if (performanceState.manipulating()) return false
       taskPerformance.set(task, surface)

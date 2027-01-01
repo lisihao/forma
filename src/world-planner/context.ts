@@ -1,3 +1,5 @@
+import { plugins } from '../plugins/runtime'
+import { ensureTools } from '../plugins/activation'
 import { z } from 'zod'
 import type { AssetHub } from '../assets-hub/store'
 import type { WorldIR } from '../world-ir/ir'
@@ -96,7 +98,11 @@ export async function buildContext(
   })
   const assets = [...new Map([...candidates.values()].flat().map((e) => [e.uri, e])).values()]
   const unavailable = [...candidates].filter(([, rows]) => !rows.length).map(([name]) => name)
+  const widgets = reference.objects.flatMap((o) => (o.kind === 'widget' ? [o.type] : []))
+  await ensureTools(widgets)
+  const aiManifest = plugins.aiManifest({ widgets })
   const slice = {
+    ...(aiManifest.length && { aiManifest }),
     actor: world.actor,
     entities,
     capabilities,

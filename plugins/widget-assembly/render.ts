@@ -11,10 +11,15 @@ import {
 import { addContactAmbient, ambientOccluders, overheadSpans, shadeOverhang } from './contact-ambient'
 import { addApertureDaylight, daylightBlockers, daylightReceiver } from './aperture-daylight'
 
-type Batch = { key: string; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material> }
+type Batch = {
+  cancel?: AbortController
+  key: string
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>
+}
 type Stage = { id: string; signature: string; group: THREE.Group; batches: Batch[]; triangles: number }
 type MaterialLease = { material: THREE.Material; references: number; dispose(): void }
 
+declare const __FORMA_COMPACT_VIEW__: boolean
 const ordinary = new Set<string>(architecturalKeys)
 
 /** Geometry UVs are projected in local metres before a piece is transformed. */
@@ -84,7 +89,7 @@ function shape(piece: AssemblyPiece) {
   if (
     piece.shape === 'box' &&
     piece.finish === 'glass' &&
-    Math.min(width, height, depth) <= Math.max(width, height, depth) * 0.05
+    (piece.interior || Math.min(width, height, depth) <= Math.max(width, height, depth) * 0.05)
   ) {
     if (depth <= width && depth <= height) geometry = new THREE.PlaneGeometry(width, height)
     else if (width <= height && width <= depth) {
@@ -154,7 +159,7 @@ function shape(piece: AssemblyPiece) {
     geometry = new THREE.SphereGeometry(0.5, 32, 20)
     geometry.scale(width, height, depth)
   }
-  if (piece.finish !== 'brick' && !piece.ridge) {
+  if (piece.finish !== 'brick' && !piece.ridge && !piece.interior) {
     metreUV(geometry)
     if (piece.finish === 'oak' || piece.finish === 'metal') {
       // Carry grain along the member, not across a post. Break repeated
@@ -186,6 +191,7 @@ function shape(piece: AssemblyPiece) {
 }
 
 function keyFor(piece: AssemblyPiece) {
+  if (piece.interior) return [piece.interior, piece.exposure, piece.glassReflectivity].join('/')
   return piece.finish + '/' + (piece.tint ?? '')
 }
 
@@ -280,7 +286,8 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
 
   function destroy(stage: Stage) {
     stage.group.removeFromParent()
-    for (const { key, mesh } of stage.batches) {
+    for (const { key, mesh, cancel } of stage.batches) {
+      cancel?.abort()
       for (const child of [...mesh.children]) {
         if (!(child instanceof THREE.LineSegments) || !child.userData.assemblyHighlight) continue
         child.removeFromParent()
@@ -350,7 +357,24 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
         mesh.receiveShadow = entry.piece.finish !== 'glow'
         mesh.renderOrder = entry.piece.finish === 'glass' ? 1 : 0
         group.add(mesh)
-        batches.push({ key, mesh })
+        const batch: Batch = { key, mesh }
+        batches.push(batch)
+        const { interior, exposure, glassReflectivity } = entry.piece
+        if ((typeof __FORMA_COMPACT_VIEW__ === 'undefined' || !__FORMA_COMPACT_VIEW__) && interior) {
+          const cancel = (batch.cancel = new AbortController())
+          mesh.userData.interior = { uri: interior, status: 'loading' }
+          void import('../material-depth-interior/material')
+            .then((m) => m.cover(mesh, interior, exposure, glassReflectivity, cancel.signal))
+            .then(() => {
+              if (!cancel.signal.aborted) ctx.request()
+            })
+            .catch((e) => {
+              if (cancel.signal.aborted) return
+              mesh.userData.interior = { uri: interior, status: 'error' }
+              ctx.error?.(e instanceof Error ? e.message : '无法装入窗景')
+              ctx.request()
+            })
+        }
         triangles += geometry.getAttribute('position').count / 3
       }
       buildMs = performance.now() - start
@@ -358,7 +382,8 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
       generation++
       return { id, group, batches, triangles, signature }
     } catch (error) {
-      for (const { key, mesh } of batches) {
+      for (const { key, mesh, cancel } of batches) {
+        cancel?.abort()
         mesh.geometry.dispose()
         release(key)
       }
@@ -479,6 +504,9 @@ export function mountAssembly(ctx: WidgetContext): WidgetInstance<AssemblyConfig
     diagnostics() {
       const active = visibleIds.map((id) => stages.get(id)!).filter(Boolean)
       return {
+        windows: active.flatMap((s) =>
+          s.batches.flatMap((b) => (b.mesh.userData.interior ? [b.mesh.userData.interior] : [])),
+        ),
         progress: visibleIds.length,
         total: current?.design.steps.length ?? 0,
         parts: [...visibleIds],

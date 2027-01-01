@@ -28,6 +28,15 @@ export const assetEntry = z
     license: text,
     attribution: text,
     simready: simreadyDescriptor.optional(),
+    interior: z
+      .strictObject({
+        packUri: z.string().regex(/^depth-interior:\/\/[a-z][a-z0-9-]{0,55}$/),
+        sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        sourceWorldIrDigest: z.string().regex(/^[0-9a-f]{64}$/),
+        windowAspect: z.number().positive(),
+        quality: z.enum(['fast', 'lumen-pt']),
+      })
+      .optional(),
     preview: z
       .string()
       .regex(/^[a-z][a-z0-9-]{0,63}$/)
@@ -48,16 +57,18 @@ export const assetEntry = z
   })
   .refine(
     (e) =>
-      e.simready
-        ? e.type === 'object' &&
-          !e.widget &&
-          !e.extension &&
-          e.uri === 'asset://nvidia-simready/' + e.simready.id.toLowerCase() + '@1' &&
-          e.license === SIMREADY_LICENSE &&
-          e.attribution === SIMREADY_ATTRIBUTION
-        : e.type === 'world' || e.type === 'actor'
-          ? !!e.extension && !e.widget
-          : !!e.widget && !e.extension,
+      e.interior
+        ? e.type === 'material' && !e.widget && !e.simready && e.extension === 'material-depth-interior'
+        : e.simready
+          ? e.type === 'object' &&
+            !e.widget &&
+            !e.extension &&
+            e.uri === 'asset://nvidia-simready/' + e.simready.id.toLowerCase() + '@1' &&
+            e.license === SIMREADY_LICENSE &&
+            e.attribution === SIMREADY_ATTRIBUTION
+          : e.type === 'world' || e.type === 'actor'
+            ? !!e.extension && !e.widget
+            : !!e.widget && !e.extension,
     '资产类型、来源或 S0 扩展不匹配',
   )
 export type AssetEntry = z.infer<typeof assetEntry>

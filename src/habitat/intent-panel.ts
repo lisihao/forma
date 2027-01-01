@@ -22,6 +22,7 @@ export type IntentContext = {
   stage(): HabitatStage | undefined
   refresh(): void
   source(): WorldIR | undefined
+  useRoomTools?(request: string): void
   reviseDesign?(request: string, target: string): Promise<void>
   portable: boolean
 }
@@ -400,6 +401,15 @@ export function intentPanel(
         })
         edit.id = 'intent-revise-design'
         output.prepend(edit)
+        if (ctx.useRoomTools) {
+          const tools = button('交给房间应用', () => {
+            const request = prompt.value.trim()
+            close(false)
+            ctx.useRoomTools!(request)
+          })
+          tools.id = 'intent-room-apps'
+          output.append(tools)
+        }
       }
       const develop = button('开发新能力', () =>
         capabilityDev.open(prompt.value, components.model()?.id, true),

@@ -397,6 +397,15 @@ export function companionPanel(
         }
       }
       host.append(input, pick, result)
+      const mirror = document.getElementById('room-apps-open')
+      if (mirror && !mirror.hidden) {
+        const visit = button('打开本机更衣镜', () => {
+          close()
+          mirror.dispatchEvent(new CustomEvent('mirror'))
+        })
+        visit.id = 'companion-mirror'
+        host.append(visit)
+      }
       models.append(host)
       void spec.guidance?.(host, owner.signal).catch(failed)
     }

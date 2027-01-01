@@ -440,6 +440,7 @@ function loadRoomTools() {
         refresh,
         source: sourceForView,
         reviseDesign: design.change,
+        useRoomTools: (request) => void useRoomApps(request),
         portable: !!embedded,
       })
     })
@@ -495,7 +496,7 @@ function renderRoomTools(visible: boolean, worldVisible: boolean) {
     starter.disabled = !stage || current().status !== 'idle'
   } else if (starter) starter.hidden = true
 }
-const design = designTools({
+const designHost: import('./design-dialog').Host = {
   light: (minutes) => stage?.outdoor(minutes === undefined ? undefined : { minutes })?.minutes,
   async studioAction(action) {
     if (customerView || current().status !== 'idle' || future) return
@@ -586,7 +587,43 @@ const design = designTools({
     byId('integrity').textContent = ''
     refresh()
   },
-})
+}
+const design = designTools(designHost)
+type StudioApps = ReturnType<typeof import('../studio-apps/panel').studioApps>
+let studioApps: StudioApps | undefined
+let studioOpening = false
+const appsOpen = document.createElement('button')
+appsOpen.id = 'room-apps-open'
+appsOpen.type = 'button'
+appsOpen.textContent = '房间应用'
+appsOpen.hidden = true
+appsOpen.setAttribute('aria-expanded', 'false')
+byId('design-tools').insertBefore(appsOpen, byId('design-view'))
+async function useRoomApps(request?: string, mirror?: boolean) {
+  if (!stage || future || customerView || studioOpening) return
+  if (studioApps) return studioApps.show(request, mirror)
+  const session = current()
+  if (session.status !== 'idle') return
+  studioOpening = true
+  try {
+    const [{ studioApps: mount }] = await Promise.all([
+      import('../studio-apps/panel'),
+      prepareEditing(),
+    ])
+    if (session !== current() || session.status !== 'idle' || ended || !stage) return
+    designHost.prepare()
+    studioApps = mount(designHost, stage, appsOpen, useActor, () => {
+      studioApps = undefined
+    })
+    await studioApps.show(request, mirror)
+  } catch (e) {
+    report(e)
+  } finally {
+    studioOpening = false
+  }
+}
+appsOpen.onclick = () => (studioApps?.visible() ? studioApps.hide() : void useRoomApps())
+appsOpen.addEventListener('mirror', () => void useRoomApps('', true))
 async function buildWorld() {
   const { openWorldPanel } = await import('../world-ir/panel')
   const owner = current()
@@ -982,6 +1019,12 @@ function renderView(adopted?: number) {
   mechanics?.render(view, space && !future && !parts.active())
   if (!customerView)
     design.render(view, !!stage && space && !future && !parts.active() && current().status === 'idle')
+  appsOpen.hidden =
+    customerView || !view.spec.widgets?.some((w) => w.type === 'assembly' && !w.shared && !w.asset)
+  if (studioApps) {
+    if (!space || future || appsOpen.hidden || current() !== studioApps.session) studioApps.dispose()
+    else studioApps.refresh()
+  }
   atelier.render(
     view,
     space &&
@@ -2224,6 +2267,7 @@ async function start() {
           mode,
           plugins: plugins.list(),
           pluginErrors: plugins.errors,
+          roomApps: studioApps?.diagnostic(),
           domain,
           integrity,
           status: s.status,
@@ -2265,6 +2309,7 @@ async function start() {
     }
   }
   window.addEventListener('pagehide', (e) => {
+    studioApps?.dispose()
     if (!e.persisted) {
       choosing?.abort()
       ended = true

@@ -48,6 +48,8 @@ export async function exportAssemblyGLB(
   if (isCustomerViewer()) throw Error('客户查看版不能导出模型。')
   const config = assemblySchema.parse(input)
   const compiled = compileAssembly(config)
+  if (compiled.steps.some((step) => step.pieces.some((p) => p.interior)))
+    throw Error('GLB 无法保存可编辑的多视差窗景，请使用完整 HTML 或先取消窗景。')
   const root = new THREE.Group()
   root.name = identity.title
   root.userData = { formaId: identity.id, kind: 'assembly', progress: compiled.progress }

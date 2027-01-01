@@ -1,3 +1,4 @@
+import { describeTools, toolset, type ToolHost, type ToolQuery } from './ai-manifest'
 import { PluginRegistry } from './registry'
 import type { ComputeExtension, FormaPlugin, PluginHost } from './types'
 import type { ComputeRequest } from '../world-capabilities/contract'
@@ -35,6 +36,26 @@ export class PluginRuntime extends PluginRegistry {
       },
       options,
     )
+  }
+  aiManifest(query: ToolQuery = {}) {
+    return describeTools(this.affordances.list(), query)
+  }
+  async invokeTool(id: string, input: unknown, host: ToolHost, signal?: AbortSignal) {
+    const prefix = id.split('.')[0]
+    signal?.throwIfAborted()
+    return this.affordances.run(prefix, async (slot, lifetime) => {
+      const turn = signal ? AbortSignal.any([signal, lifetime]) : lifetime
+      const t = toolset(slot)
+        ?.tools()
+        .find((t) => t.id === id)
+      if (!t) throw Error('未安装或已停用的工具')
+      if (!host.allows(t.scope, id)) throw Error('请先授权本次操作')
+      const args = t.params.parse(input)
+      turn.throwIfAborted()
+      const result = await (t.run ? t.run(args, host, turn) : host.effect(t.id, args, turn))
+      turn.throwIfAborted()
+      return result
+    })
   }
   readonly compute = {
     get: (id: string) => provider(this.affordances.get(id)),

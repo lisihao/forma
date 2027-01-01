@@ -18,6 +18,9 @@ import keepsake from './widget-keepsake'
 import localCompute from './compute-wasm-local'
 import facade from './widget-facade'
 import assembly from './widget-assembly'
+import studioDevices from './app-studio-devices'
+import humanoit from './app-humanoit'
+import interiors from './material-depth-interior'
 import photoSolid from './widget-photo-solid'
 
 // A plain offline player can omit the Spark runtime altogether.
@@ -43,4 +46,7 @@ export default [
   facade,
   assembly,
   photoSolid,
+  studioDevices,
+  humanoit,
+  interiors,
 ]

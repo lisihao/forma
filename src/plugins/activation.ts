@@ -6,6 +6,7 @@ import { presetFor } from '../habitat/presets'
 type ActorAssets = { id: string; resources?: string[]; fallback?: string[]; legacyAssets?: boolean }
 export type ReviewedEntry = ExtensionEntry & {
   actors?: ActorAssets[]
+  aiFor?: string[]
   load: () => Promise<{ default: FormaPlugin }>
 }
 let pending: ReviewedEntry[] = []
@@ -49,4 +50,10 @@ export async function ensureCatalog(ports?: readonly string[]) {
       acquiring = undefined
     })
   return acquiring
+}
+
+// Read only matching providers. Their heavy drivers and assets remain lazy.
+export async function ensureTools(widgets: readonly string[]) {
+  const wanted = pending.filter((e) => e.aiFor?.some((x) => widgets.includes(x)))
+  if (wanted.length) await ensureCatalog(wanted.flatMap((e) => e.ports))
 }

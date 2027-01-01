@@ -15,7 +15,7 @@ export async function compactRuntime() {
     minify: true,
     write: false,
     legalComments: 'inline',
-    define: { 'import.meta.env.DEV': 'false' },
+    define: { 'import.meta.env.DEV': 'false', __FORMA_COMPACT_VIEW__: 'true' },
   })
   const pack = (bytes: Uint8Array) => gzipSync(bytes, { level: 9 }).toString('base64')
   const js = pack(bundle.outputFiles[0].contents)

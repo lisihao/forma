@@ -1,0 +1,261 @@
+/* The scene stays on the left. Selection and approval always share one surface. */
+.studio-dock {
+  position: absolute;
+  z-index: 18;
+  right: var(--pad);
+  top: 20px;
+  width: min(356px, calc(100% - 28px));
+  max-height: calc(100% - 42px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 15px;
+  box-shadow: 0 14px 42px #14241c20;
+}
+.studio-dock header,
+.studio-dock nav,
+.apps-row,
+.studio-mirror header,
+.mirror-controls,
+.mirror-tools,
+.studio-visit > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio-dock header strong,
+.studio-mirror header strong,
+.studio-visit strong {
+  margin-right: auto;
+  font-size: 18px;
+  letter-spacing: 0.03em;
+}
+.studio-dock button,
+.studio-mirror button,
+.studio-visit button,
+.studio-dock select,
+.studio-mirror input {
+  min-height: 45px;
+  min-width: 45px;
+  font: inherit;
+  padding-inline: 12px;
+  justify-content: center;
+}
+.studio-dock nav {
+  border-block: 1px solid var(--rule);
+  padding-block: 4px;
+}
+.studio-dock nav button {
+  background: none;
+  border: none;
+  padding-inline: 6px;
+  font-weight: 550;
+  flex: auto;
+  white-space: nowrap;
+}
+.studio-dock nav button[aria-pressed='true'] {
+  background: var(--positive);
+  color: var(--accent);
+}
+.studio-dock form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 8px;
+  align-items: end;
+}
+.studio-dock form small {
+  grid-column: 1/-1;
+}
+.studio-dock textarea {
+  border: 1px solid var(--edge);
+  resize: vertical;
+  width: 100%;
+  min-width: 0;
+  max-height: 160px;
+  background: white;
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.45;
+  color: inherit;
+  padding: 9px;
+}
+.studio-dock small {
+  color: var(--faint);
+  font-size: 12px;
+}
+.studio-dock section {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.studio-dock section > * {
+  min-width: 0;
+}
+.studio-dock p,
+.studio-dock h3,
+.studio-dock output,
+.studio-visit p {
+  margin: 0;
+}
+.studio-dock h3 {
+  font-size: 15px;
+}
+.studio-dock select {
+  width: 100%;
+  border-radius: 7px;
+  border: 1px solid var(--rule);
+  background: #fff;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+.studio-dock .apps-review {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.studio-dock output,
+.studio-mirror output {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-size: 13px;
+  color: #365549;
+}
+.studio-dock summary,
+.studio-mirror summary {
+  cursor: pointer;
+  min-height: 45px;
+  line-height: 45px;
+}
+.studio-dock details > button,
+.studio-dock details > select {
+  margin: 5px 0;
+  width: 100%;
+}
+.apps-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.apps-choices label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+.apps-row > button {
+  flex: auto;
+  padding-inline: 8px;
+}
+#apps-send {
+  background: #174a3d;
+  color: white;
+  border-radius: 50%;
+  height: 45px;
+  width: 45px;
+}
+.studio-mirror,
+.studio-visit {
+  border: 0;
+  border-radius: 14px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--sheet);
+  width: min(97vw, 1820px);
+  height: 94dvh;
+  max-width: 98vw;
+  max-height: 96dvh;
+}
+.studio-mirror[open],
+.studio-visit[open] {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+}
+.studio-mirror::backdrop,
+.studio-visit::backdrop {
+  background: #0e1b1dc4;
+}
+.studio-mirror header,
+.mirror-controls,
+.studio-visit > div,
+.studio-visit p {
+  padding: 9px 18px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.studio-visit p {
+  font-size: 13px;
+}
+.studio-mirror input[type='checkbox'] {
+  min-width: 0;
+  vertical-align: middle;
+  min-height: 0;
+}
+.mirror-tools input {
+  width: min(29vw, 430px);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.mirror-controls label {
+  margin-left: auto;
+}
+.mirror-tools details pre {
+  position: absolute;
+  bottom: 65px;
+  right: 20px;
+  max-width: min(70vw, 500px);
+  max-height: 40vh;
+  padding: 16px;
+  background: white;
+  font-size: 12px;
+  overflow: auto;
+}
+.mirror-embed {
+  overflow: hidden;
+  min-height: 0;
+}
+.mirror-embed iframe,
+.studio-visit canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: none;
+}
+@media (max-width: 850px) {
+  .studio-dock {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    top: auto;
+    bottom: 12px;
+    max-height: 52dvh;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .studio-dock header strong {
+    font-size: 16px;
+  }
+  .studio-dock textarea {
+    font-size: 16px;
+  }
+  .studio-dock nav button {
+    font-size: 13px;
+  }
+  .studio-dock nav button svg {
+    display: none;
+  }
+  #room[data-studio-tools]
+    :is(#atelier, #design-tools, #part-panel, #shape-open, #home-shots, #tour, #world-open) {
+    display: none;
+  }
+  .mirror-controls,
+  .mirror-tools,
+  .studio-mirror header {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+  }
+}

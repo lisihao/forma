@@ -57,7 +57,14 @@ const parameter = z.strictObject({
     .regex(/^[^\x00-\x1f\x7f]*$/),
   initial: bounded,
 })
+export const interiorUri = z.string().regex(/^depth-interior:\/\/[a-z][a-z0-9-]{0,55}$/)
+const interiorFields = {
+  interior: interiorUri.optional(),
+  exposure: z.number().min(0.2).max(4).optional(),
+  glassReflectivity: z.number().min(0).max(1).optional(),
+}
 const piece = z.strictObject({
+  ...interiorFields,
   component: key.optional(),
   shape: shape.optional(),
   size: vector,
@@ -123,6 +130,9 @@ export const templateBlueprint = coreSchema.pick({ scale: true, angle: true, des
 type Parsed = z.infer<typeof coreSchema>
 
 export type AssemblyPiece = {
+  interior?: string
+  exposure?: number
+  glassReflectivity?: number
   component?: string
   shape: z.infer<typeof shape>
   size: [number, number, number]
@@ -253,6 +263,8 @@ function makeCompilation(c: Parsed): Compilation {
   const result = ordered.map((s) => {
     const pieces: AssemblyPiece[] = []
     for (const p of s.pieces) {
+      if (p.interior && (p.finish !== 'glass' || (p.shape ?? 'box') !== 'box'))
+        throw Error('窗景只能用于平面玻璃构件')
       const size = vec(p.size)
       if (size.some((v) => v <= 0)) throw Error('构件尺寸必须为正数')
       const at = vec(p.at),
@@ -296,6 +308,11 @@ function makeCompilation(c: Parsed): Compilation {
           at: position,
           rotate: [...rotate],
           finish: p.finish,
+          ...(p.interior && {
+            interior: p.interior,
+            exposure: p.exposure ?? 1,
+            glassReflectivity: p.glassReflectivity ?? 0.17,
+          }),
           ...(p.tint === undefined ? {} : { tint: p.tint }),
           ...(p.light ? { light: { ...p.light } } : {}),
           radius,

@@ -1,3 +1,4 @@
+import { toolset } from '../src/plugins/ai-manifest'
 import { delivery } from './browser-delivery'
 import type { ExtensionEntry } from '../src/plugins/selection'
 import type { PluginRuntime } from '../src/plugins/runtime'
@@ -45,6 +46,14 @@ export function browserPlugins(): Plugin[] {
             JSON.stringify(ports) +
             ',requires:' +
             JSON.stringify([...requires]) +
+            ',aiFor:' +
+            JSON.stringify(
+              p.extensions.flatMap((e) =>
+                e.port === 'affordances'
+                  ? (toolset(plugins.affordances.get(e.id))?.forWidgets ?? [])
+                  : [],
+              ),
+            ) +
             ',actors:' +
             JSON.stringify(
               p.extensions
@@ -117,6 +126,13 @@ export function habitatChunks() {
           }
           if (groups.has(id)) return groups.get(id)
         },
+      },
+      {
+        // Keep the installed widget and its shared runtime together. Exports
+        // and the parallax renderer remain separate, first-use-only imports.
+        name: 'widget-assembly',
+        priority: 3,
+        test: /\/plugins\/widget-assembly\/(?:index|render|contact-ambient|aperture-daylight|screen)\.ts$/,
       },
       {
         name: 'surfaces',

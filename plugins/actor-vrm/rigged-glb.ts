@@ -132,7 +132,15 @@ export async function loadRiggedGlb(bytes: ArrayBuffer) {
     axis = new THREE.Group()
   scene.add(axis)
   axis.add(decoded.scene)
+  // Play a supplied idle take once, then let the normal stage take control.
+  // No generated gait or per-skeleton retargeting is involved.
+  const take = decoded.animations.find(
+    (a) => /^idle(?:[._ -]\d+)?$/i.test(a.name) && a.duration > 0 && a.duration <= 30,
+  )
+  let mixer: THREE.AnimationMixer | undefined
   const dispose = () => {
+    mixer?.stopAllAction()
+    mixer?.uncacheRoot(decoded.scene)
     release(scene)
     for (const other of decoded.scenes) if (other !== decoded.scene) release(other)
   }
@@ -226,6 +234,23 @@ export async function loadRiggedGlb(bytes: ArrayBuffer) {
       track(lower, hand, plan.wrist.clone().sub(plan.elbow))
       track(hand, index, dir)
     }
+    let clipTime = 0,
+      playedFrames = 0
+    function previewClip(age: number) {
+      if (!take) return
+      const end = Math.min(3, take.duration)
+      if (age >= end || age < 0) {
+        mixer?.stopAllAction()
+        return
+      }
+      mixer ??= new THREE.AnimationMixer(decoded.scene)
+      const track = mixer.clipAction(take)
+      track.setEffectiveWeight(Math.min(1, age * 5, (end - age) * 5))
+      track.play()
+      mixer.setTime(age)
+      clipTime = age
+      playedFrames++
+    }
     let breath = 0,
       focus = 0,
       pointing = 0
@@ -262,6 +287,8 @@ export async function loadRiggedGlb(bytes: ArrayBuffer) {
     return {
       scene,
       apply,
+      previewClip,
+      hasClip: !!take,
       dispose,
       portraitBounds: () => normalized.clone().applyMatrix4(scene.matrixWorld),
       head: () =>
@@ -275,6 +302,13 @@ export async function loadRiggedGlb(bytes: ArrayBuffer) {
         format: 'rigged-glb',
         private: true,
         mapped: [...map.keys()].sort(),
+        clips: decoded.animations.map((c) => ({
+          name: c.name,
+          seconds: c.duration,
+          tracks: c.tracks.length,
+        })),
+        playedFrames,
+        clipTime,
         height: normalized.max.y - normalized.min.y,
         footY: normalized.min.y,
         breath,
@@ -307,6 +341,7 @@ export function mountRigged(ctx: ActorContext): ActorInstance {
   let cue: ActorPerformance | null = null,
     walk: ActorLocomotion | undefined
   let wake = performance.now() / 1000
+  let arrived: number | undefined
   const base = new V(),
     camera = new V()
   let yaw = 0
@@ -322,6 +357,11 @@ export function mountRigged(ctx: ActorContext): ActorInstance {
     pose()
     const target = cue?.target?.() ?? walk?.touch?.target ?? ctx.camera.position
     a.apply(target, cue, seconds, Math.max(0, seconds - wake), walk)
+    if (arrived !== undefined) {
+      const age = cue || walk ? 3 : Math.max(0, seconds - arrived)
+      a.previewClip(age)
+      if (age >= 3) arrived = undefined
+    }
   }
   const dispose = () => {
     const a = live()
@@ -343,9 +383,10 @@ export function mountRigged(ctx: ActorContext): ActorInstance {
         state = { phase: 'live', actor }
         ctx.root.add(actor.scene)
         wake = performance.now() / 1000
+        if (actor.hasClip) arrived = wake
         tick(wake)
         ctx.ready?.()
-        ctx.request({ shadow: true, animate: 2.35 })
+        ctx.request({ shadow: true, animate: actor.hasClip ? 3.17 : 2.35 })
       })
       .catch((error) => {
         if (state.phase === 'disposed') return

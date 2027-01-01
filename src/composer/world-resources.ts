@@ -230,3 +230,16 @@ export async function readWorldResource(path: string): Promise<Uint8Array> {
   if (!bytes.length) throw Error('本机资源为空：' + path)
   return bytes
 }
+
+/** An interior URI can only name a bundled record. It is never a URL to fetch. */
+export function embeddedInterior(uri: string) {
+  if (
+    !/^depth-interior:\/\/[a-z][a-z0-9-]{0,55}$/.test(uri) ||
+    typeof document === 'undefined' ||
+    !usesEmbeddedFiles()
+  )
+    return
+  const data = embeddedFiles()
+  if (!data || !Object.hasOwn(data, uri)) return
+  return decodeResource(embeddedValue(uri), uri, 12 * 1024 * 1024)
+}

@@ -1,3 +1,4 @@
+import { plugins } from '../../src/plugins/catalog'
 import { z } from 'zod'
 import { hasPrivateText } from '../capability-dev/contract'
 import { findCodexExecutable, invokeCodexJson } from '../capability-dev/strong-model'
@@ -56,7 +57,7 @@ export function creationPrompt(raw: unknown) {
   const { publicBrief } = designRequest.parse(raw)
   return [
     'Create a fresh, polished forma.design-template/1 assembly. Host adds identity, credit and metering. Aim for 5-9 ordered steps and 4-8 useful editable parameters with narrow practical ranges. Provide matching numeric slots with key equal to parameter key. Use 25-50 carefully composed primitives for architecture, fewer for product designs. Get detail cheaply via repeat. Give intentional depth, silhouette, tactile detail and a restrained coherent colour script. Keep structures robust for edits.',
-    JSON.stringify({ publicBrief }),
+    JSON.stringify({ publicBrief, aiManifest: plugins.aiManifest({ widgets: ['assembly'] }) }),
   ].join('\n')
 }
 export async function buildStrongTemplate(
@@ -85,7 +86,11 @@ export function revisionPrompt(raw: unknown) {
   const clean = projection(blueprint)
   const prompt = [
     'Return only a forma.design-change/1 delta for the public geometry. No whole replacement. Change as little as possible to satisfy the request. Each steps, components or parameters entry replaces the ENTIRE existing record of that ID (key for parameters), or appends a new one. Use empty arrays for unchanged sections. Leave unrelated items intact by omission. Do not delete then add the same ID. Retain attachment to the existing building; unobstructed front entrance and editable structure. New components need their own ID, title, and parameters:[] if shared. Use at least one meaningful new dimension when creating new structure. 80 characters maximum for the Chinese summary. Existing keys are shown in place of private labels. Use a small set of new steps; retain existing IDs. Never delete a referenced component or leave a parameter unused.',
-    JSON.stringify({ publicBrief, blueprint: clean }),
+    JSON.stringify({
+      publicBrief,
+      blueprint: clean,
+      aiManifest: plugins.aiManifest({ widgets: ['assembly'] }),
+    }),
   ].join('\n')
   if (prompt.length > 110000) throw Error('蓝图过大，请选择一个独立物件。')
   return { clean, prompt }

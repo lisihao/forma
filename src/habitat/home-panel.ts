@@ -60,6 +60,7 @@ type Context = {
   stage(): HabitatStage | undefined
   refresh(): void
   source(): WorldIR | undefined
+  useRoomTools?(request: string): void
   reviseDesign?(request: string, target: string): Promise<void>
   portable: boolean
 }

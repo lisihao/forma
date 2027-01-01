@@ -54,11 +54,12 @@
   font-size: var(--small);
   overflow-wrap: anywhere;
 }
-#capabilities-panel :is(button, select, textarea, input[type='file']),
-#capabilities-open,
+/* Keep the full 44 CSS px usable after a fractional panel translation. */
+#world-query-panel #capabilities-panel :is(button, select, textarea, input[type='file']),
+#world-query-panel #capabilities-open,
 #world-query-panel #world-query-close {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 45px;
+  min-height: 45px;
 }
 #capabilities-panel select {
   flex: 1;

@@ -5,6 +5,8 @@ import { inlineJson } from './resource-encoding'
 // never the archive, private history, other assets or reference attachment.
 export function fillCompact(shell: string, widget: { id: string; title?: string; config?: unknown }) {
   const config = assemblySchema.parse(widget.config)
+  if (config.design.steps.some((s) => s.pieces.some((p) => p.interior)))
+    throw Error('轻览播放器不包含多视差窗景。请导出完整客户查看版。')
   if (!compileAssembly(config).progress) throw Error('没有可见的装配步骤')
   if (typeof widget.id !== 'string' || typeof widget.title !== 'string')
     throw Error('物件缺少身份或名称')
