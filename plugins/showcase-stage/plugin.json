@@ -1,0 +1,7 @@
+{
+  "id": "showcase-stage",
+  "title": "沉浸体验台",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "description": "Declarative room entrance, camera and reusable gesture skills."
+}

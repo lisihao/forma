@@ -245,7 +245,12 @@ export const suites = [
     100,
   ],
 ]
+const showcasePath =
+  /^(?:src\/showcase\/|tools\/showcase\/|plugins\/(?:vfx-nixie|showcase-stage)\/|public\/plugins\/showcase-packs\/|examples\/habitat\/dusk-showcase\.world\.json|showcase\.html|tests\/showcase(?:-room)?\.test\.ts$)/
 const testsForAssets = [
+  [showcasePath, /^showcase(?:-room)?$/],
+  [/^src\/habitat\/motion-director\.ts$/, /^motion-community$/],
+  [/^plugins\/showcase-stage\/index\.ts$/, /^(?:plugin-registry|plugin-habitat|startup-selection)$/],
   [/^(?:plugins|public\/plugins)\/actor-gnm-real\//, /^actor-gnm-real$/],
   [/^src\/world-skills\//, /^world-skills(?:-|$)/],
   [/^src\/world-companion\//, /^world-companion(?:-|$)/],
@@ -383,7 +388,29 @@ function finishChange(paths, refs) {
     })
   )
 }
+// An opt-in room can add a route, a stylesheet and a work surface without
+// editing other studios. Retain normal consumer routing for any mixed hunk.
+const showcaseWires = [
+  [/^plugins\/index\.ts$/, /showcase|communityCircles|vfx-nixie/],
+  [/^src\/habitat\/(?:app\.ts|habitat\.css|presets\.ts)$/, /showcase/i],
+  [/^src\/habitat\/stage\.ts$/, /sunDirection|stage\.setCamera/],
+  [/^src\/plugins\/types\.ts$/, /haze\?:/],
+  [/^(?:tools\/(?:browser-plugins|player)|vite\.config)\.ts$/, /showcase|circles/i],
+  [/^public\/NOTICES\.txt$/, /NixieFX/],
+]
+export function showcaseWiring(file, patch) {
+  const match = showcaseWires.find(([pattern]) => pattern.test(file))?.[1]
+  const hunks = patch.split(/^@@ .*@@.*$/m).slice(1)
+  return !!match && hunks.length > 0 && hunks.every((h) => match.test(h))
+}
 export function plan(paths, full = false, refs = []) {
+  if (!full && refs.length && paths.some((f) => showcasePath.test(f)))
+    paths = paths.filter(
+      (f) =>
+        !showcaseWires.some(([p]) => p.test(f)) ||
+        !existsSync(f) ||
+        !showcaseWiring(f, git('diff', '--no-ext-diff', '--unified=0', ...refs, '--', f)),
+    )
   const finish = !full && finishChange(paths, refs)
   const legacyAppearance = paths.includes('src/composer/appearance.ts')
   if (finish) paths = paths.filter((f) => !finishPorts.some(([re]) => re.test(f)))
@@ -478,6 +505,7 @@ export function plan(paths, full = false, refs = []) {
       ['tests/motion-room.test.ts', 'motion-pilot'],
       ['tests/motion-gnm-room.test.ts', 'motion-gnm'],
       ['tests/aesthetic-room.test.ts', 'aesthetic-room'],
+      ['tests/showcase-room.test.ts', 'showcase-room'],
     ])
     for (const [file, name] of rooms) {
       if (!units.includes(file)) continue

@@ -91,6 +91,7 @@ const plugin: FormaPlugin = {
           standard(0xb3afaa, { map: grain, roughness: 0.89 }),
           'deck-and-path',
         )
+        decking.userData.walkable = true
         const uv = decking.geometry.getAttribute('uv'),
           pos = decking.geometry.getAttribute('position')
         for (let i = 0; i < uv.count; i++)

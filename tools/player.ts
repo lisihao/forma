@@ -1,5 +1,6 @@
 import installed from './motion/installed'
 import finishes from './aesthetic/installed'
+import circles from './showcase/installed'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { tsImport } from 'tsx/esm/api'
@@ -65,6 +66,10 @@ export async function playerTemplate(surface: 'studio' | 'habitat' = 'studio', s
       {
         name: 'optional-splat-actor',
         setup(builder) {
+          builder.onLoad({ filter: /tools\/showcase\/installed\.ts$/ }, () => ({
+            contents: JSON.stringify(circles),
+            loader: 'json',
+          }))
           builder.onLoad({ filter: /tools\/aesthetic\/installed\.ts$/ }, () => ({
             contents: JSON.stringify(finishes),
             loader: 'json',

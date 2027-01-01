@@ -15,6 +15,7 @@ export const studios = [
 ]
 export const homeId = 'co-built-home'
 export const linkedWorlds = [
+  { id: 'dusk-showcase', load: () => import('../../examples/habitat/dusk-showcase.world.json') },
   ...studios,
   workshop,
   { id: homeId, load: () => import('../../examples/habitat/co-built-home.world.json') },

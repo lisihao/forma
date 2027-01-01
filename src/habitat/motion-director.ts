@@ -46,6 +46,7 @@ type Layer = {
   talk: boolean
   pack?: MotionPack
   strength?: number
+  look?: { toward: number; rest: number }
 }
 const duration = (id: string) => catalog.clips.find((c) => c.id === id)!.durationS
 const angle = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
@@ -317,7 +318,7 @@ export class MotionDirector {
       if (this.#loading?.controller === controller) this.#loading = undefined
     }
   }
-  async submit(raw: MotionIntent, finish?: { pose: Pose; hands: HandMode }) {
+  async submit(raw: MotionIntent, finish?: { pose: Pose; hands: HandMode }, lookYaw?: number) {
     const intent = motionIntent.parse(raw)
     const { id } = intent,
       env = this.#env
@@ -359,6 +360,11 @@ export class MotionDirector {
         talk: false,
         pack,
         strength: intent.strength,
+        ...(!from.pose &&
+          lookYaw !== undefined &&
+          Number.isFinite(lookYaw) && {
+            look: { toward: lookYaw, rest: from.yaw },
+          }),
       }
     } else if (intent.op === 'gesture') {
       const clip =
@@ -497,7 +503,12 @@ export class MotionDirector {
         f ??= stable({ ...env.position(), hands: neutral }, id, this.#epoch)
         const mask =
           pack?.mask ?? (clip === 'mesh-head-nod' ? 'neckHead' : f.pose ? 'torsoHead' : 'torsoArms')
-        const w = ease(t, 0, 0.2) * (1 - ease(t, length - 0.27, length))
+        // An oriented standing clip releases the arms before turning to the
+        // original heading. Always interpolate from the captured pose.
+        const look = this.#layer.look
+        const release = look ? length * 0.68 : length
+        if (look) f.yaw = angle(look.toward, look.rest, ease(t, release, length))
+        const w = ease(t, 0, 0.2) * (1 - ease(t, release - 0.27, release))
         f.layers.push({
           id: clip,
           tS: t,

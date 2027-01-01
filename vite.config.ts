@@ -176,6 +176,7 @@ export default defineConfig({
         objects: 'objects.html',
         field: 'field.html',
         habitat: 'habitat.html',
+        showcase: 'showcase.html',
         'mobile-probe': 'mobile-probe.html',
         composer: 'src/composer/index.ts',
         spatial: 'src/spatial/index.ts',

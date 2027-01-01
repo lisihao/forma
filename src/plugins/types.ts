@@ -180,6 +180,8 @@ export type WorldFrame = {
 export type OutdoorSettings = {
   /** Optional tight light frustum while inspecting a desk-scale object. */
   deskShadows?: boolean
+  /** Additional warm aerial scattering at low solar elevations (0–1). */
+  haze?: number
   minutes: number
   breeze: boolean
   lightning: boolean

@@ -7,6 +7,7 @@
 @import './outdoor.css';
 @import './atelier.css';
 @import './design.css';
+@import '../showcase/shell.css';
 html[data-preparing] {
   --face: 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
 }

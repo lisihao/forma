@@ -43,6 +43,8 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
     const flash = uFlash()
     u.uSun.value.copy(direction)
     u.uGold.value = gold
+    const amber = (settings.haze ?? 0) * gold * day * (1 - storm)
+    u.uHaze.value = amber
     u.uDay.value = day
     u.uStorm.value = storm
     u.uFlash.value = flash
@@ -52,6 +54,7 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
       .lerp(tint.setHex(0xc5c0b9), gold * 0.19)
       .lerp(tint.setHex(0x4b5c71), storm * 0.86)
       .multiplyScalar(1 + flash * 0.63)
+      .lerp(tint.setHex(0xfab184), amber * 0.68)
     sky.copy(u.uMist.value)
     fog.color.copy(sky)
     fog.near = 10
@@ -64,6 +67,10 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
     hemi.intensity = (0.19 + day * 1.32) * (1 - 0.55 * storm) + 1.98 * flash
     fill.color.setHex(0xc0d9e1)
     fill.intensity = 0.08 + 0.39 * day + 0.64 * flash
+    sun.color.lerp(tint.setHex(0xffad65), amber)
+    hemi.color.lerp(tint.setHex(0xffd4bf), amber * 0.52)
+    hemi.intensity *= 1 - amber * 0.18
+    fill.color.lerp(tint.setHex(0xffded2), amber)
     lamp.intensity = 0
     ctx.atmosphere?.(day * (1 - 0.84 * storm), 0)
   }
@@ -91,6 +98,8 @@ export function outdoorWeather(ctx: WorldContext, u: CoastalUniforms, mobile: bo
           settings.minutes = next.minutes
           solar = solarTime(next.minutes)
         }
+        if (next.haze !== undefined && Number.isFinite(next.haze))
+          settings.haze = THREE.MathUtils.clamp(next.haze, 0, 1)
         if (typeof next.breeze === 'boolean') settings.breeze = next.breeze
         if (typeof next.lightning === 'boolean') {
           settings.lightning = next.lightning

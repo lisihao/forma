@@ -2332,6 +2332,7 @@ async function start() {
           plugins: plugins.list(),
           pluginErrors: plugins.errors,
           roomApps: studioApps?.diagnostic(),
+          showcase: showcase?.diagnostics(),
           domain,
           integrity,
           status: s.status,
@@ -2355,6 +2356,12 @@ async function start() {
       },
     })
   }
+  const experience = !customerView && view.spec.widgets?.find((w) => w.type === 'showcase')
+  const showcase = experience
+    ? await (
+        await import('../showcase/shell')
+      ).enterShowcase(stage, designHost, experience.config, prepareEditing)
+    : undefined
   // The static front door links to the same actions used inside Habitat.
   // Portable players always open the saved application without a tour or sheet.
   if (!embedded) {
@@ -2377,6 +2384,7 @@ async function start() {
     if (!e.persisted) {
       choosing?.abort()
       ended = true
+      showcase?.dispose()
       starter?.remove()
       roomTools?.capabilities.dispose()
       roomTools?.home.dispose()

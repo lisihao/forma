@@ -1,5 +1,8 @@
 // Application composition root. Only reviewed modules are shipped to the browser
 // and offline player. A declaration can name a contribution, never import code.
+import showcase from './showcase-stage'
+import communityCircles from './showcase-stage/bundled'
+import luminous from './vfx-nixie'
 import communityFinishes from './actor-gnm-real/bundled'
 import communityMotions from './motion-poise/bundled'
 import poise from './motion-poise'
@@ -31,6 +34,9 @@ import photoSolid from './widget-photo-solid'
 declare const __FORMA_SPLAT_PLAYER__: boolean
 
 export default [
+  showcase,
+  luminous,
+  ...communityCircles,
   matsynth,
   forge,
   focusDial,

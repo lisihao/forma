@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changes, plan, suites, providerWiring, motionWiring } from './affected.mjs'
+import { changes, plan, suites, providerWiring, motionWiring, showcaseWiring } from './affected.mjs'
 import { taskIds } from './run.mjs'
 
 const tasks = (...paths) => plan(paths).flatMap((l) => l.tasks)
@@ -228,4 +228,17 @@ test('an aesthetic recipe reaches the schema and room without running motion or 
     ['tests/aesthetic-room.test.ts', 'tests/aesthetic.test.ts'],
   )
   assert.ok(ids(p, 'tools/world-skills-check.mjs').includes('skills'))
+})
+
+test('a declared skill replays the portable showcase; mixed host changes still use their own routes', () => {
+  const folder = 'public/plugins/showcase-packs/new-pack/skill.json'
+  const selected = tasks(folder)
+  assert.deepEqual(selected.flatMap((t) => t.tests ?? []).sort(), [
+    'tests/showcase-room.test.ts',
+    'tests/showcase.test.ts',
+  ])
+  const patch = '@@ -1 +1 @@\n+showcase?.dispose()'
+  assert.ok(showcaseWiring('src/habitat/app.ts', patch))
+  assert.ok(!showcaseWiring('src/habitat/app.ts', patch + '\n@@ -9 +9 @@\n+changeLibrary()'))
+  assert.ok(ids(folder, 'src/studio-apps/panel.ts').includes('studio'))
 })

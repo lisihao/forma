@@ -1,0 +1,216 @@
+/* Hallmark · custom · shape: app screen · signature: trace a constellation on the deck */
+/* The shot is the surface. Solid translucent controls keep WebGL's frame budget. */
+:root {
+  --dusk-paper: #fff9ee;
+  --dusk-ink: #251d25;
+  --dusk-sun: #ffd7a3;
+  --dusk-veil: rgba(23, 20, 30, 0.85);
+  --dusk-chip: rgba(27, 24, 34, 0.77);
+  --dusk-stroke: rgba(255, 242, 222, 0.36);
+  --dusk-muted: #e1d6d0;
+}
+body.in-showcase {
+  grid-template-rows: minmax(0, 1fr);
+}
+.in-showcase > header,
+.in-showcase #work > aside,
+.in-showcase main > footer,
+.in-showcase #room > :not(#scene, #loading),
+.in-showcase main > #ledger {
+  display: none !important;
+}
+.in-showcase #work,
+.in-showcase main,
+.in-showcase #room {
+  height: 100dvh;
+}
+.dusk-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  color: var(--dusk-paper);
+  font: 15px/1.4 var(--face);
+}
+.dusk-controls form,
+.dusk-toolbar {
+  pointer-events: auto;
+  position: absolute;
+}
+.dusk-toolbar {
+  top: max(env(safe-area-inset-top), 22px);
+  right: clamp(16px, 3vw, 42px);
+  display: flex;
+  gap: 10px;
+}
+.dusk-controls button,
+.dusk-controls input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.dusk-controls button svg {
+  width: 18px;
+  height: 18px;
+}
+.dusk-controls button {
+  min-height: 44px;
+  border-radius: 100px;
+  padding: 0 17px;
+  gap: 7px;
+  border: 1px solid var(--dusk-stroke);
+  background: var(--dusk-chip);
+  font-weight: 500;
+}
+.dusk-controls button:hover,
+.dusk-controls button[aria-pressed='true'] {
+  color: var(--dusk-ink);
+  background: var(--dusk-sun);
+}
+.dusk-controls :is(input, button):focus-visible {
+  outline: 2px solid var(--dusk-sun);
+  outline-offset: 3px;
+}
+.dusk-controls form {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(env(safe-area-inset-bottom), clamp(18px, 4vh, 46px));
+  width: min(560px, calc(100% - 30px));
+}
+.dusk-chips {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.dusk-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--dusk-veil);
+  padding: 8px 9px 8px 21px;
+  color: var(--dusk-sun);
+  border: 1px solid var(--dusk-stroke);
+  border-radius: 34px;
+}
+#dusk .dusk-field input {
+  background: transparent;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 2px;
+  border: none;
+  box-shadow: none;
+  font-size: 16px;
+  color: var(--dusk-paper);
+}
+.dusk-field input::placeholder {
+  color: var(--dusk-muted);
+}
+.dusk-field button {
+  padding: 0;
+  width: 44px;
+  flex-shrink: 0;
+  color: var(--dusk-ink);
+  background: var(--dusk-sun);
+}
+.dusk-field button:hover {
+  background: var(--dusk-paper);
+}
+.dusk-controls output:not(:empty) {
+  display: block;
+  margin: 0 auto 12px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--dusk-veil);
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .dusk-chips {
+    gap: 5px;
+  }
+  .dusk-chips button {
+    padding: 0 10px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .dusk-controls .dusk-toolbar button {
+    padding: 0 12px;
+  }
+  .dusk-toolbar {
+    top: 15px;
+  }
+  .dusk-field {
+    padding-left: 15px;
+  }
+}
+@media (max-width: 355px) {
+  .dusk-chips svg {
+    display: none;
+  }
+}
+#dusk .dusk-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+#dusk .dusk-hint output:empty {
+  display: none;
+}
+#dusk .dusk-hint output {
+  font-size: 14px;
+  margin: 0;
+}
+#dusk .dusk-hint small {
+  display: block;
+  font-size: 12px;
+  color: var(--dusk-muted);
+}
+#dusk #dusk-more {
+  width: 32px;
+  background: none;
+  color: var(--dusk-sun);
+  padding: 0;
+  border: none;
+  min-width: 32px;
+}
+#dusk #dusk-more:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#dusk #dusk-more svg {
+  width: 23px;
+  height: 23px;
+}
+#dusk #dusk-more[aria-pressed='true'] {
+  color: var(--dusk-paper);
+}
+#dusk .dusk-toolbar button:not(#dusk-workbench) {
+  width: 44px;
+  padding: 0;
+}
+#dusk .dusk-field {
+  padding-left: 14px;
+}
+#dusk #dusk-teach {
+  color: var(--dusk-ink);
+  background: var(--dusk-sun);
+}
+#dusk[data-phase='drawing'] .dusk-chips {
+  display: none;
+}
+#dusk form {
+  pointer-events: none;
+}
+#dusk :is(button, input, .dusk-field) {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .in-showcase #scene {
+    animation: none;
+  }
+}

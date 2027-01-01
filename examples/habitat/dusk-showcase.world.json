@@ -1,0 +1,61 @@
+{
+  "version": "forma.world.v1",
+  "world": {
+    "id": "dusk-showcase",
+    "title": "山海谷的黄昏",
+    "skin": "coastal-valley",
+    "camera": "clean",
+    "character": {
+      "name": "林岚",
+      "role": "海边的搭档",
+      "greeting": "海边的灯亮了。一起画一道光吧。",
+      "actor": "gnm-real",
+      "pose": {
+        "x": 3.58,
+        "z": -5.83,
+        "yaw": 2.57
+      },
+      "lines": []
+    }
+  },
+  "domain": {
+    "budget": 100,
+    "ledger": [],
+    "tasks": []
+  },
+  "laws": [
+    {
+      "id": "beacon",
+      "title": "点亮灯塔",
+      "metric": "pending",
+      "op": "==",
+      "threshold": 0,
+      "when": "pending == 0",
+      "target": "lampGlow",
+      "value": "1"
+    },
+    {
+      "id": "clear",
+      "title": "晴空",
+      "metric": "pending",
+      "op": "==",
+      "threshold": 0,
+      "when": "pending == 0",
+      "target": "weather",
+      "value": "1"
+    }
+  ],
+  "objects": [
+    {
+      "kind": "widget",
+      "type": "showcase",
+      "id": "evening",
+      "title": "海边光绘",
+      "config": {
+        "minutes": 1169,
+        "greeting": "horizon",
+        "recipe": "rose-soiree"
+      }
+    }
+  ]
+}

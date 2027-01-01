@@ -1,4 +1,5 @@
 import installed, { collect } from './motion/installed'
+import circles, { collectSkills } from './showcase/installed'
 import finishes, { collectRecipes } from './aesthetic/installed'
 import { toolset } from '../src/plugins/ai-manifest'
 import { delivery } from './browser-delivery'
@@ -17,6 +18,8 @@ export function browserPlugins(): Plugin[] {
       name: 'forma-motion-manifests',
       enforce: 'pre',
       load(id) {
+        if (id === resolve('tools/showcase/installed.ts'))
+          return 'export default ' + JSON.stringify(collectSkills())
         if (id === resolve('tools/aesthetic/installed.ts'))
           return 'export default ' + JSON.stringify(collectRecipes())
         if (id === resolve('tools/motion/installed.ts'))
@@ -42,7 +45,9 @@ export function browserPlugins(): Plugin[] {
             ? 'motion-poise'
             : finishes.some((d) => 'finish-' + d.id === p.id)
               ? 'actor-gnm-real'
-              : undefined
+              : circles.some((d) => 'circle-' + d.id === p.id)
+                ? 'showcase-stage'
+                : undefined
           const requires = new Set<string>()
           for (const e of p.extensions) {
             if (e.port === 'widgets')

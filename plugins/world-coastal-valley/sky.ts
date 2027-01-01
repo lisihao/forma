@@ -83,7 +83,7 @@ const vertex = `
 `
 const common = `
   uniform vec3 uSun;
-  uniform float uDay, uGold, uStorm, uFlash, uTime,uStrike;
+  uniform float uDay, uGold, uStorm, uFlash, uTime,uStrike,uHaze;
   uniform vec3 uMist;
   varying vec3 vWorld;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -249,6 +249,13 @@ export function addSky(
                      +texture2D(cloudLight,uv-b)+texture2D(cloudLight,uv+b))*.25;
           vec3 clouds=light.rgb*light.rgb*8.;
           col=mix(col,clouds+col*light.a,smoothstep(.056,.174,d.y));
+          // Long paths through warm aerosols attenuate blue most. Scatter
+          // the forward lobe towards the same sun that casts deck shadows.
+          float horizon=exp(-2.6*d.y);
+          float facing=max(dot(d,uSun),0.);
+          vec3 glow=vec3(1.0,.31,.085)*horizon*(.27+1.6*pow(facing,15.));
+          vec3 late=col*mix(vec3(.75,.35,.23),vec3(.86,.65,.84),smoothstep(.1,.66,d.y));
+          col=mix(col,late+glow,uHaze);
           vec2 plane=vec2(d.x/max(.16,1.+d.y),d.y);
           if(uFlash>0. && d.z<0.)col+=(vec3(9.,12.,19.)*bolt(plane)+vec3(.23,.38,.68)*exp(-length(plane-vec2(originX(),.25))*10.))*uFlash;
         }

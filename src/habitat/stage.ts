@@ -1763,6 +1763,11 @@ export async function mountHabitat(
         canvas: renderer.domElement,
         table,
         from: actorRoot.getWorldPosition(new V()),
+        sunDirection: () => exterior.sun.position.clone().sub(exterior.sun.target.position).normalize(),
+        lens(id: string) {
+          const lens = plugins.lenses.get(id)
+          if (lens && stage.atmosphere) stage.setCamera(lens.id, lens)
+        },
         request: () => stage.request(),
         shadow: () => stage.shadow(),
       }

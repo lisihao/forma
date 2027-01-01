@@ -1,0 +1,7 @@
+{
+  "id": "vfx-nixie",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "title": "光绘法阵",
+  "description": "Ground projection and seeded NixieFX particle spells. No user scripts or external textures."
+}
