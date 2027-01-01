@@ -4,10 +4,11 @@ import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
+import { center } from '../compute/center'
 import { studioDevices } from './devices'
 const run = promisify(execFile)
 const sentence = z.string().trim().min(1).max(620)
-const planning = z.strictObject({
+export const planning = z.strictObject({
   request: sentence,
   instructions: z.string().max(7000),
   fields: z
@@ -89,12 +90,17 @@ export function studioMiddleware() {
         if (modelBusy) return reply({ error: '本机模型正在忙，请稍后重试。' }, 409)
         modelBusy = true
         try {
-          return reply(await localSelection(args, abort.signal))
+          await center().initialize(req.headers.origin!)
+          if (center().state().routes.planning !== 'apple') throw Error('请通过当前规划路由调用。')
+          return reply(
+            await center().run('planning', 'apple', abort.signal, (s) => localSelection(args, s)),
+          )
         } finally {
           modelBusy = false
         }
       }
       if (op === 'mirror') {
+        if (!center().state().tools.humanoit.enabled) throw Error('更衣镜已在算力配置中停用。')
         const r = await fetch('http://127.0.0.1:5872/forma-status', {
           signal: AbortSignal.timeout(1600),
           redirect: 'error',

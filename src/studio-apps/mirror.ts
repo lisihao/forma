@@ -11,6 +11,9 @@ type Hooks = {
 }
 const toolsOrigin = 'humanoit.'
 export async function mirror(signal: AbortSignal, hooks: Hooks) {
+  const { settings } = await import('../compute/client')
+  if (!(await settings(undefined, signal)).tools.humanoit.enabled)
+    throw Error('请先在「AI 与算力」启用 Humanoit。')
   const body = el('dialog', undefined, 'studio-mirror')
   body.id = 'studio-mirror'
   const top = el('header'),
@@ -216,6 +219,7 @@ export async function mirror(signal: AbortSignal, hooks: Hooks) {
   bar.append(pair, unlock, tools, label, sync)
   body.append(top, mount, bar)
   document.body.append(body)
+  window.addEventListener('forma-compute-invalidated', () => body.close(), { signal: abort.signal })
   body.addEventListener('close', close, { once: true })
   signal.addEventListener('abort', close, { once: true, signal: abort.signal })
   c1.open({

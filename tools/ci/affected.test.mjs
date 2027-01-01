@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changes, plan, suites } from './affected.mjs'
+import { changes, plan, suites, providerWiring } from './affected.mjs'
 import { taskIds } from './run.mjs'
 
 const tasks = (...paths) => plan(paths).flatMap((l) => l.tasks)
@@ -16,6 +16,15 @@ test('CI edits check this router only; docs cannot start a browser suite', () =>
   assert.deepEqual(ids('AGENTS.md', '.github/workflows/ci.yml', 'tools/ci/run.mjs'), ['routing'])
   assert.deepEqual(ids('docs/development-plan.md'), [])
   assert.deepEqual(ids('src/studio-apps/panel.ts'), ['studio'])
+})
+test('compute checks stay focused while mixed work retains independent checks', () => {
+  const c = ['src/compute/client.ts', 'tools/compute/middleware.ts', 'tools/compute/check.mjs']
+  assert.deepEqual(ids(...c), ['compute', 'plugins', 'units'])
+  assert.ok(ids(...c, 'tools/star-lantern-hide-check.mjs').includes('lantern'))
+  assert.ok(ids('src/habitat/app.ts').includes('studio'))
+  const patch = "@@ -1 +1 @@\n+import('../compute/client')"
+  assert.ok(providerWiring('src/habitat/app.ts', patch))
+  assert.ok(!providerWiring('src/habitat/app.ts', patch + '\n@@ -8 +8 @@\n+refresh()'))
 })
 test('follow consumers, plugin and own unit tests without waking independent apps', () => {
   const active = tasks('plugins/app-studio-devices/sound.ts')
@@ -127,6 +136,23 @@ test('push, new ref and PR respect the true base; moved and deleted files keep b
     event.before = '0'.repeat(40)
     assert.deepEqual(check('push'), expected)
     assert.deepEqual(check('pull_request'), expected)
+    git('update-ref', 'refs/remotes/origin/feature', head)
+    git('switch', '-qc', 'next', head)
+    writeFileSync('new', 'new')
+    git('add', 'new')
+    git('commit', '-qm', 'new dev branch')
+    const next = git('rev-parse', 'HEAD')
+    git('update-ref', 'refs/remotes/origin/next', next)
+    writeFileSync('event.json', JSON.stringify({ ...event, ref: 'refs/heads/next' }))
+    assert.deepEqual(
+      changes(['--github'], {
+        GITHUB_ACTIONS: 'true',
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_EVENT_PATH: 'event.json',
+        GITHUB_SHA: next,
+      }),
+      ['new'],
+    )
   } finally {
     process.chdir(original)
     rmSync(folder, { recursive: true, force: true })

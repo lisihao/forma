@@ -8,6 +8,7 @@ import {
   Play,
   Shirt,
   Library,
+  SlidersHorizontal,
   Orbit,
   Plus,
   Box,
@@ -599,6 +600,60 @@ appsOpen.textContent = '房间应用'
 appsOpen.hidden = true
 appsOpen.setAttribute('aria-expanded', 'false')
 byId('design-tools').insertBefore(appsOpen, byId('design-view'))
+// Private resources live only on this origin's developer service. The portable player has no bridge.
+if (
+  import.meta.env?.DEV === true &&
+  !embedded &&
+  !customerView &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+) {
+  const open = document.createElement('button')
+  open.id = 'compute-open'
+  open.type = 'button'
+  open.title = 'AI 与算力'
+  open.setAttribute('aria-label', open.title)
+  open.setAttribute('aria-haspopup', 'dialog')
+  const label = document.createElement('span')
+  label.textContent = open.title
+  open.append(icon(SlidersHorizontal), label)
+  byId('assets-open').before(open)
+  const show = async (draft?: import('../compute/panel').Draft) => {
+    const { openCompute } = await import('../compute/panel')
+    await openCompute(
+      {
+        capture: () => {
+          const session = current(),
+            revision = session.revision
+          return async (loaded, signal) => {
+            const { placeAsset } = await import('../assets-hub/objects')
+            signal.throwIfAborted()
+            if (
+              current() !== session ||
+              future ||
+              !stage ||
+              session.status !== 'idle' ||
+              session.revision !== revision
+            )
+              return false
+            editHabitat(session, (d) => {
+              placeAsset(d, loaded)
+            })
+            refresh()
+            return true
+          }
+        },
+      },
+      draft,
+    )
+  }
+  open.onclick = () => void show().catch(report)
+  window.addEventListener(
+    'forma-compute-open',
+    (event) => void show((event as CustomEvent).detail).catch(report),
+  )
+  // This is local discovery only. No cloud probe runs until invoked by the user.
+  void import('../compute/client').then((m) => m.settings()).catch(() => {})
+}
 async function useRoomApps(request?: string, mirror?: boolean) {
   if (!stage || future || customerView || studioOpening) return
   if (studioApps) return studioApps.show(request, mirror)

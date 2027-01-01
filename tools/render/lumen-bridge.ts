@@ -15,7 +15,8 @@ import {
 } from './lumen-scene.ts'
 
 const run = promisify(execFile)
-export async function localLumen(root = resolve('.local/lumen')) {
+export const trustedLumenRoot = () => resolve(process.env.FORMA_LUMEN_HOME || '.local/lumen')
+export async function localLumen(root = trustedLumenRoot()) {
   if (process.platform !== 'darwin' || process.arch !== 'arm64') return
   const parent = join(root, 'node_modules/@lumiscia')
   const cli = join(parent, 'lumen-cli/bin/lumen.js')

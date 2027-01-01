@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { FormaPlugin } from '../../src/plugins/types'
 import { registerAI, type StudioTool } from '../../src/plugins/ai-manifest'
+import { localToolReady } from '../../src/compute/availability'
 import manifest from './plugin.json'
 
 const slots = ['character', 'mirror']
@@ -60,7 +61,7 @@ const plugin: FormaPlugin = {
       title: manifest.title,
       forWidgets: ['assembly'],
       guidance: '通过更衣镜打开本机编辑器，先配对和授权再调用原生 MCP 工具。同步只留在本机。',
-      tools: () => [...primary, ...[...live.values()].flat()],
+      tools: () => (localToolReady('humanoit') ? [...primary, ...[...live.values()].flat()] : []),
     })
     return () => live.clear()
   },

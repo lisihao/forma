@@ -1,4 +1,6 @@
 import './panel.css'
+import { availability } from '../compute/availability'
+import { providerNames } from '../compute/contract'
 import {
   PanelsTopLeft,
   Radio,
@@ -150,7 +152,7 @@ export function studioApps(
   send.setAttribute('aria-label', '让搭档执行')
   const models = el(
     'small',
-    local ? 'Apple 本机模型 · 只在这台电脑处理' : '离线工具 · 可直接选用或烘焙',
+    local ? '按「AI 与算力」选择模型，外部请求逐次确认' : '离线工具 · 可直接选用或烘焙',
   )
   command.append(text, send, models)
   if (!local) command.replaceChildren(models)
@@ -374,7 +376,8 @@ export function studioApps(
         .catch(() => {})
     return withTurn(async (signal) => {
       const turns: Decision[] = []
-      notify('正在本机查找合适的工具…')
+      const provider = availability()?.routes.planning
+      notify((provider ? providerNames[provider] + ' · ' : '') + '正在查找合适的工具…')
       const plan = await planTools(
         spec(),
         source(),
@@ -424,6 +427,13 @@ export function studioApps(
         allows: (_, id) =>
           id === tool || (id === 'depth-interior.lumen-pt' && quality.value === 'lumen-pt' && local),
         async effect(id, input, lifetime) {
+          if (id.startsWith('gpu3d.')) {
+            window.dispatchEvent(
+              new CustomEvent('forma-compute-open', { detail: { method: id, ...(input as object) } }),
+            )
+            notify('请检查节点和本次内容，确认后才会提交。')
+            return { phase: 'awaiting-consent' }
+          }
           if (id === 'depth-interior.attach') {
             const before = source()
             const proposal = await attachRoom(spec(), before, input, turns)
@@ -502,6 +512,18 @@ export function studioApps(
     if (tool === 'depth-interior.list') {
       await list()
       notify('已找到 ' + packs.length + ' 套可选窗景。')
+    }
+    if (tool === 'compute.inventory') {
+      const inventory = result as import('../compute/contract').Availability
+      notify(
+        '可用模型 ' +
+          inventory.models.length +
+          ' 个，本机工具 ' +
+          inventory.tools.length +
+          ' 项' +
+          (inventory.gpu ? '，GPU 已连接。' : '。'),
+      )
+      return
     }
     if (tool === 'depth-interior.bake') {
       const baked = result as {

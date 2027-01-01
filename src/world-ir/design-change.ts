@@ -110,7 +110,7 @@ export async function changedPackage(
   const { revised, change } = reviseDesign(raw, proposal.patch)
   const template = revisedTemplate(revised, title, {
     source: 'ai_generated',
-    attribution: 'Forma · Codex CLI',
+    attribution: 'Forma · ' + proposal.generation.model,
     generation: proposal.generation,
   })
   return { pkg: await packTemplate(template), change }

@@ -26,18 +26,39 @@ export function range(base, head, merge = false) {
     '--',
   )
 }
-export function changes(argv, env = process.env) {
+export function changes(argv, env = process.env, inspect = () => {}) {
+  const compare = (left, right, merge = false) => {
+    const base = merge ? git('merge-base', rev(left), rev(right)) : rev(left)
+    inspect([base, rev(right)])
+    return range(base, right)
+  }
   const base = argv.indexOf('--base')
   if (env.GITHUB_ACTIONS === 'true' && argv.includes('--github')) {
     const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))
     if (env.GITHUB_EVENT_NAME === 'pull_request')
-      return range(event.pull_request.base.sha, event.pull_request.head.sha, true)
+      return compare(event.pull_request.base.sha, event.pull_request.head.sha, true)
     if (env.GITHUB_EVENT_NAME === 'push') {
-      if (event.before && !/^0+$/.test(event.before)) return range(event.before, env.GITHUB_SHA)
-      return range('refs/remotes/origin/' + event.repository.default_branch, env.GITHUB_SHA, true)
+      if (event.before && !/^0+$/.test(event.before)) return compare(event.before, env.GITHUB_SHA)
+      // A stacked feature may branch from an already tested development branch.
+      // Count commits unique to this new ref, never skip the initial commit on main.
+      const branch = (event.ref ?? env.GITHUB_REF ?? '').replace(/^refs\/heads\//, '')
+      if (branch && branch !== event.repository.default_branch) {
+        const others = git('for-each-ref', '--format=%(refname)', 'refs/remotes/origin/')
+          .split('\n')
+          .filter((r) => r && r !== 'refs/remotes/origin/' + branch && r !== 'refs/remotes/origin/HEAD')
+        const head = rev(env.GITHUB_SHA)
+        if (others.length) {
+          const first = git('rev-list', '--first-parent', head, '--not', ...others)
+            .split('\n')
+            .at(-1)
+          if (first && git('rev-list', '--parents', '-n', '1', first).includes(' '))
+            return compare(first + '^1', head)
+        }
+      }
+      return compare('refs/remotes/origin/' + event.repository.default_branch, env.GITHUB_SHA, true)
     }
     if (env.GITHUB_EVENT_NAME !== 'workflow_dispatch') throw Error('Unknown CI event')
-    return range('HEAD^', 'HEAD')
+    return compare('HEAD^', 'HEAD')
   }
   let start = 'HEAD'
   if (base >= 0) start = rev(argv[base + 1])
@@ -52,6 +73,7 @@ export function changes(argv, env = process.env) {
     else if (git('branch', '--list', '--remotes', 'origin/main'))
       start = git('merge-base', 'origin/main', 'HEAD')
   }
+  inspect([start])
   return [
     ...new Set([
       ...files('diff', '--name-only', '--no-renames', '-z', start, '--'),
@@ -142,7 +164,10 @@ function affectedBy(paths) {
 
 // Only these runtime integrations cannot be inferred reliably from imports.
 // The last column is an approximate weight in seconds from completed CI runs.
+const computePath =
+  /^(?:(?:src|tools)\/compute\/|plugins\/compute-gpu3d\/|tools\/colab\/|tests\/compute-providers\.test\.ts$)/
 export const suites = [
+  ['compute', computePath, 44],
   [
     'routing',
     /^(?:[.]github\/workflows\/ci\.yml$|tools\/ci\/(?:affected(?:\.test)?\.mjs|run\.mjs|units\.sh)$)/,
@@ -243,14 +268,62 @@ const testsForAssets = [
     /^(portable-dependencies|startup-selection|entry-pages)$/,
   ],
 ]
-export function plan(paths, full = false) {
+// Inspect the changed hunks, not just the path of a shared adapter. Mixed edits
+// or missing git evidence always retain the ordinary consumer graph.
+const computeSeams = [
+  [
+    /^(?:plugins\/index|plugins\/app-humanoit\/index|vite\.config)\.ts$/,
+    /compute|gpu3d|localToolReady/i,
+  ],
+  [/^src\/plugins\/(?:activation|ai-manifest)\.ts$/, /metadata|aiFor|forWidgets/],
+  [
+    /^src\/composer\/(?:portable|world-resources)\.ts$/,
+    /compute\/models|modelPins|readModel|gpu-|asset:\/\/nvidia-simready/,
+  ],
+  [/^src\/habitat\/(?:app|template-panel)\.ts$/, /compute|SlidersHorizontal|Codex|provider/i],
+  [
+    /^src\/studio-apps\/(?:bridge|panel|planner|mirror|windows)\.ts$/,
+    /compute|gpu3d|routes\.planning|provider|Apple|usage|cached|nullable\(/i,
+  ],
+  [/^src\/world-ir\/design-change\.ts$/, /generation\.model/],
+  [
+    /^tools\/(?:studio-apps\/middleware|design\/(?:strong-template|middleware)|render\/lumen-(?:bridge|middleware))\.ts$/,
+    /compute|center\(|ticket|provider|localLumen|renderLumen|designCall|planning =|usage|FORMA_LUMEN_HOME/,
+  ],
+]
+export function providerWiring(file, patch) {
+  const test = computeSeams.find(([path]) => path.test(file))?.[1]
+  const hunks = patch.split(/^@@ .*@@.*$/m).slice(1)
+  return !!test && hunks.length > 0 && hunks.every((h) => test.test(h))
+}
+function providerChange(paths, refs) {
+  if (!paths.some((f) => computePath.test(f))) return false
+  return paths.every((f) => {
+    if (computePath.test(f) || f.endsWith('.md') || suites.find(([id]) => id === 'routing')[1].test(f))
+      return true
+    if (!refs.length || !existsSync(f) || !computeSeams.some(([path]) => path.test(f))) return false
+    try {
+      return providerWiring(f, git('diff', '--no-ext-diff', '--unified=0', ...refs, '--', f))
+    } catch {
+      return false
+    }
+  })
+}
+export function plan(paths, full = false, refs = []) {
+  const scoped = !full && providerChange(paths, refs)
+  if (scoped) paths = paths.filter((f) => !computeSeams.some(([p]) => p.test(f)))
   const hit = (re) => paths.some((f) => re.test(f))
   const tasks = suites
     .filter(([, pattern]) => full || hit(pattern))
     .map(([id, , weight]) => ({ id, weight }))
   const inspect = full || hit(/\.(?:[cm]?[tj]sx?|json|css|wasm|glb|fdi|bin|png|html|webp)$/)
   if (inspect) {
-    const affected = full ? () => true : affectedBy(paths)
+    const affected = full
+      ? () => true
+      : scoped
+        ? (f) =>
+            f === 'tests/compute-providers.test.ts' || f === 'plugins/compute-gpu3d/selftest.test.ts'
+        : affectedBy(paths)
     const units = unitFiles().filter(
       (file) =>
         affected(file) ||
@@ -299,8 +372,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const github = args.includes('--github')
   const full =
     github && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.FORMA_FULL === 'true'
-  const paths = full ? [] : changes(args)
-  const lanes = plan(paths, full)
+  let refs = []
+  const paths = full
+    ? []
+    : changes(args, process.env, (r) => {
+        refs = r
+      })
+  const lanes = plan(paths, full, refs)
   const summary = [
     '### ' + (full ? 'Manual full regression' : 'Affected checks'),
     paths.length + ' changed paths · ' + lanes.length + ' lanes · typecheck included in build',

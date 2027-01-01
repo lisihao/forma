@@ -187,7 +187,9 @@ export function supportsFurnishing(skin: string) {
 /** Read a key from this document only. No URL is constructed for embedded assets. */
 export function readEmbeddedModel(key: string, bytes: number) {
   if (
-    !/^asset:\/\/nvidia-simready\/[a-z0-9][a-z0-9_-]{0,79}@1#[a-f0-9]{64}$/.test(key) ||
+    !/^asset:\/\/(?:nvidia-simready\/[a-z0-9][a-z0-9_-]{0,79}|local\/gpu-[a-f0-9]{64})@1#[a-f0-9]{64}$/.test(
+      key,
+    ) ||
     !Number.isSafeInteger(bytes) ||
     bytes <= 0 ||
     bytes > 256 * 1024 * 1024

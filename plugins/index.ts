@@ -1,5 +1,6 @@
 // Application composition root. Only reviewed modules are shipped to the browser
 // and offline player. A declaration can name a contribution, never import code.
+import gpu3d from './compute-gpu3d'
 import matsynth from './material-matsynth'
 import forge from './forge-sculta'
 import focusDial from './widget-focus-dial'
@@ -43,6 +44,7 @@ export default [
   coBuiltHome,
   keepsake,
   localCompute,
+  gpu3d,
   facade,
   assembly,
   photoSolid,

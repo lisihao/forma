@@ -373,13 +373,7 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
       context.append(
         el(
           'p',
-          (created
-            ? g.model.startsWith('Codex CLI')
-              ? '本次生成'
-              : '本机生成'
-            : imported
-              ? '原作者声明的生成记录'
-              : '原始生成记录') +
+          (created ? '本次生成' : imported ? '原作者声明的生成记录' : '原始生成记录') +
             '　' +
             g.model +
             '　' +
@@ -540,7 +534,7 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
     brief.placeholder = '描述物件、结构、材质和想调整的尺寸'
     const provider = select('provider', {
       apple: 'Apple 本机 · 快速草稿',
-      codex: 'Codex CLI · 精细设计',
+      configured: '强模型造物 · 按算力配置',
     })
     const style = input('ai-style', '自定义'),
       author = input('ai-author', '本机作者', 160)
@@ -557,12 +551,12 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
       '生成并试用',
       () =>
         run(
-          provider.value === 'codex'
-            ? 'Codex 正在设计结构，可能需要几分钟。'
+          provider.value === 'configured'
+            ? '正在按算力配置设计结构，可能需要几分钟。'
             : '正在本机设计部件和参数…',
           async (job) => {
             if (!consent.checked || !brief.value.trim()) throw Error('请填写要求并确认处理范围。')
-            const remote = provider.value === 'codex'
+            const remote = provider.value === 'configured'
             const image = remote ? undefined : ((await photo(file.files?.[0])) ?? start.reference?.data)
             live(job)
             const raw = await request(
@@ -570,7 +564,7 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
               remote
                 ? {
                     op: 'create-template',
-                    input: { provider: 'codex', approved: true, publicBrief: brief.value },
+                    input: { provider: 'configured', approved: true, publicBrief: brief.value },
                     attribution: author.value,
                   }
                 : {
@@ -594,13 +588,13 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
     const reference = row(start.reference ? '使用委托附件，也可另选' : '参考图片（可选）', file),
       styleField = row('风格标签', style)
     const reset = () => {
-      const remote = provider.value === 'codex'
+      const remote = provider.value === 'configured'
       reference.hidden = styleField.hidden = remote
       consent.checked = false
       file.value = ''
       submit.disabled = true
       disclosure.textContent = remote
-        ? '仅发送上述公开文字要求和声明格式给 Codex，可能消耗账号额度。不会发送图片、署名或仓库文件。'
+        ? '仅发送上述公开文字要求和声明格式给所选模型，可能消耗账号额度。不会发送图片、署名或仓库文件。'
         : '允许 Apple 本机模型读取本次要求和所选图片。通过验证后存入本机库。'
     }
     provider.onchange = reset
@@ -621,6 +615,18 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
   }
   async function request(job: AbortController, body: unknown) {
     live(job)
+    const op = body as { op: string; input: unknown }
+    if (op.op === 'create-template' || op.op === 'change-template') {
+      const { authorize, settings } = await import('../compute/client')
+      const ticket = await authorize(
+        await settings(undefined, job.signal),
+        'design',
+        op.input,
+        job.signal,
+        '本次仅发送公开设计要求、适用工具和所需的几何描述，不含照片与邮件。',
+      )
+      body = { ...op, ticket }
+    }
     const response = await fetch('/api/design', {
       method: 'POST',
       credentials: 'omit',
@@ -723,7 +729,7 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
         consent,
         el(
           'span',
-          '仅将可公开的修改要求、当前几何与参数发给 Codex CLI，可能消耗账号额度。照片和邮件留在本机。',
+          '仅将可公开的修改要求、当前几何与参数发给所选模型，可能消耗账号额度。照片和邮件留在本机。',
         ),
       )
       const shape = projection(original)
@@ -732,13 +738,18 @@ export function openTemplates(host: Host, allowModel: boolean, start: TemplateSt
       details.append(el('summary', '核对将发送的几何数据'), data)
       const submit = action(
         'revise-ai',
-        '让 Codex 改结构',
+        '让 AI 改结构',
         () =>
           run('正在设计局部改动。可以随时取消。', async (job) => {
             if (!consent.checked || !brief.value.trim()) throw Error('请填写修改要求并确认发送范围。')
             const delta = await request(job, {
               op: 'change-template',
-              input: { provider: 'codex', approved: true, publicBrief: brief.value, blueprint: shape },
+              input: {
+                provider: 'configured',
+                approved: true,
+                publicBrief: brief.value,
+                blueprint: shape,
+              },
             })
             const { pkg, change } = await changedPackage(original, model.title, delta)
             await review(job, { pkg, via: 'ai_generated' }, false, true, change.summary)

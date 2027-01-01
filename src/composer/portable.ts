@@ -1,3 +1,4 @@
+import { modelPins, readModel, prefix } from '../compute/models'
 import { readSimreadyModel, simreadyResources } from '../assets-hub/simready-glb'
 export { simreadyResources } from '../assets-hub/simready-glb'
 import { encodeResource, supportsResourceGzip, inlineJson as json } from './resource-encoding'
@@ -83,7 +84,7 @@ export function habitatRuntimeBytes(runtimeHtml: string, resourceDelta = 0) {
 export function estimateHabitatBytes(base: number, snapshot: ReturnType<typeof saveHabitat>) {
   const project = snapshot.app.project
   if (project.kind === 'script' && project.plan.habitat) {
-    for (const [key, pin] of simreadyResources(project.plan.habitat))
+    for (const [key, pin] of modelPins(project.plan.habitat, simreadyResources(project.plan.habitat)))
       base += bytes(json(key)) + 4 + 4 * Math.ceil(pin.bytes / 3)
   }
   return base + bytes(json(snapshot))
@@ -120,8 +121,7 @@ export function estimateScopedHabitatBytes(
     const add = bytes(json(path)) + 3 + size + (replacement?.path === path ? replacement.delta : 0)
     if (add <= 0) throw Error('播放器资源大小无效：' + path)
     total += add + (count++ ? 1 : 0)
-    if (!isPilotResource(path) && !path.startsWith('asset://nvidia-simready/'))
-      base += add + (baseCount++ ? 1 : 0)
+    if (!isPilotResource(path) && !path.startsWith('asset://')) base += add + (baseCount++ ? 1 : 0)
   }
   if (replacement && !paths.includes(replacement.path)) throw Error('本地资源不属于当前作品')
   return (
@@ -170,7 +170,7 @@ function prepareHabitatPackage(value: unknown, runtimeHtml: string) {
     for (const step of config.design.steps)
       for (const p of step.pieces) if (p.interior) interiorPacks.add(p.interior)
   }
-  const pins = simreadyResources(spec)
+  const pins = modelPins(spec, simreadyResources(spec))
   const archive = saveHabitat(session, skin, { worldIR })
   if (runtimeHtml.includes('<meta name="forma-assembly-ref" content="1">'))
     compactAssemblyConfigs(archive.app, archive.worldIR)
@@ -251,7 +251,9 @@ async function packageHabitatResources(value: unknown, runtimeHtml: string, asse
     asset,
   )
   for (const [key, pin] of pins) {
-    const file = await readSimreadyModel(pin.source, pin)
+    const file = pin.source.startsWith(prefix)
+      ? await readModel(pin)
+      : await readSimreadyModel(pin.source, pin)
     resources[key] = new Uint8Array(file.bytes)
   }
   return embed(archive, runtimeHtml, paths, resources)
@@ -261,7 +263,7 @@ export function baseResourceBytes(files: Record<string, unknown>) {
   let size = 2,
     count = 0
   for (const [key, value] of Object.entries(files)) {
-    if (isPilotResource(key) || key.startsWith('asset://nvidia-simready/')) continue
+    if (isPilotResource(key) || key.startsWith('asset://')) continue
     if (typeof value !== 'string') throw Error('内嵌资源数据无效：' + key)
     size += bytes(json(key)) + 3 + value.length + (count++ ? 1 : 0)
   }
@@ -287,7 +289,7 @@ function embed(
     const bytes = Object.hasOwn(resources, path) ? resources[path] : undefined
     if (!(bytes instanceof Uint8Array) || !bytes.length) throw Error('离线应用缺少资源：' + path)
     // Pinned SimReady entries have a synchronous reader and an exact raw size contract.
-    files[path] = encodeResource(bytes, gzip && !path.startsWith('asset://nvidia-simready/'))
+    files[path] = encodeResource(bytes, gzip && !path.startsWith('asset://'))
   }
   const baseSize = baseResourceBytes(files)
   if (required.length && runtimeHtml.split(resourceMarker).length !== 2)

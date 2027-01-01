@@ -1,3 +1,4 @@
+import { center } from '../compute/center'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { lumenEndpoint } from '../render/lumen-middleware'
@@ -29,10 +30,11 @@ const command = z.discriminatedUnion('op', [
   }),
   z.strictObject({
     op: z.literal('create-template'),
+    ticket: z.string().uuid(),
     input: z.unknown(),
     attribution: z.string().trim().min(1).max(160),
   }),
-  z.strictObject({ op: z.literal('change-template'), input: z.unknown() }),
+  z.strictObject({ op: z.literal('change-template'), ticket: z.string().uuid(), input: z.unknown() }),
   z.strictObject({ op: z.literal('revise-brief'), input: z.unknown() }),
 ])
 type Lease = { source: ReturnType<typeof createGmailSource>; expires: number; abort: AbortController }
@@ -124,13 +126,21 @@ export function designMiddleware(options: Dependencies = {}) {
         if (active >= 2) return reply({ error: '设计模型正忙，请稍后再试。' }, 429)
         active++
         try {
+          if (body.op === 'create-template' || body.op === 'change-template')
+            center().consume('design', body.ticket, body.input)
           if (body.op === 'create-template')
             return reply(await generateStrongTemplate(body.input, body.attribution, signal))
           if (body.op === 'change-template') return reply(await proposeRevision(body.input, signal))
           if (body.op === 'template') {
-            const { config, title, category, tags, evidence } = await generateTemplateDesign(
-              body.input,
+            await center().initialize(req.headers.origin!)
+            const { config, title, category, tags, evidence } = await center().run(
+              'design',
+              'apple',
               signal,
+              async (s) => {
+                const data = await generateTemplateDesign(body.input, s)
+                return { ...data, usage: data.evidence.usage }
+              },
             )
             signal.throwIfAborted()
             const template = captureTemplate(

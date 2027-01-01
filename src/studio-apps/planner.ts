@@ -19,13 +19,18 @@ export async function planTools(
   turns: Decision[],
   signal: AbortSignal,
 ) {
+  const { settings } = await import('../compute/client')
+  const config = await settings(undefined, signal)
   const { registry } = componentRegistry(spec, minutes)
   const { slice } = await buildContext(registry, request, ir)
   const catalogue = slice.aiManifest
   if (!catalogue?.length) throw Error('没有适用此物件的扩展。')
   // Resolve private catalogue entries only for this machine's local selector.
   const manifest = plugins
-    .aiManifest({ local: true, widgets: spec.widgets?.map((w) => w.type) })
+    .aiManifest({
+      local: config.routes.planning === 'apple',
+      widgets: spec.widgets?.map((w) => w.type),
+    })
     .filter((g) => catalogue.some((a) => a.id === g.id))
   const tools = manifest.flatMap((g) => g.tools)
   const assets = manifest.flatMap((g) => g.assets)
@@ -42,6 +47,23 @@ export async function planTools(
     signal,
   )
   const desc = tools.find((t) => t.id === tool)!
+  if (tool.startsWith('gpu3d.')) {
+    const choices = (desc.inputSchema as { properties: { primitive: { enum: string[] } } }).properties
+      .primitive.enum
+    const primitive =
+      choices.length === 1
+        ? choices[0]
+        : (
+            await selectLocal(
+              desc.description,
+              request,
+              [{ key: 'primitive', guide: '三维算力节点已启用的任务原语', choices }],
+              turns,
+              signal,
+            )
+          ).primitive
+    return { tool, args: { description: request, primitive } }
+  }
   if (tool === 'desktop.radio' || tool === 'desktop.browser') {
     const fields = Object.entries(
       (desc.inputSchema as { properties: Record<string, { enum?: string[] }> }).properties,

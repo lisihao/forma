@@ -1,3 +1,4 @@
+import { idSchema, providerNames } from '../compute/contract'
 import { z } from 'zod'
 
 export const hasCompanionService = () =>
@@ -23,14 +24,16 @@ export async function local<T>(operation: string, args: unknown, signal?: AbortS
 }
 const answer = z.strictObject({
   result: z.record(z.string(), z.string()),
-  provider: z.literal('apple'),
+  provider: idSchema,
   source: z.literal('real_model'),
   elapsedMs: z.number().nonnegative(),
-  usage: z.strictObject({
-    input: z.int().nonnegative(),
-    output: z.int().nonnegative(),
-    cached: z.int().nonnegative(),
-  }),
+  usage: z
+    .strictObject({
+      input: z.int().nonnegative(),
+      output: z.int().nonnegative(),
+      cached: z.int().nonnegative(),
+    })
+    .nullable(),
 })
 type Field = { key: string; guide: string; choices?: string[] }
 export type Decision = z.infer<typeof answer> & { candidates: string[] }
@@ -41,7 +44,17 @@ export async function selectLocal(
   turns: Decision[],
   signal: AbortSignal,
 ) {
-  const a = answer.parse(await local('select', { instructions, request, fields }, signal))
+  const { planWithRoute } = await import('../compute/client')
+  const input = {
+    instructions,
+    request: request.trim(),
+    fields: fields.map((f) => ({
+      key: f.key,
+      guide: f.guide.trim(),
+      ...(f.choices ? { choices: f.choices.map((s) => s.trim()) } : {}),
+    })),
+  }
+  const a = answer.parse(await planWithRoute(input, signal))
   for (const f of fields)
     if (!a.result[f.key]?.trim() || (f.choices && !f.choices.includes(a.result[f.key])))
       throw Error('未匹配当前的选项。')
@@ -50,15 +63,15 @@ export async function selectLocal(
 }
 export function totals(turns: Decision[]) {
   return {
-    model: 'Apple Foundation Models',
+    model: [...new Set(turns.map((t) => providerNames[t.provider]))].join(' + ') || 'Forma',
     vision: false,
     calls: turns.length,
     elapsedMs: turns.reduce((n, v) => n + v.elapsedMs, 0),
     usage: turns.reduce(
       (s, { usage: u }) => ({
-        input: s.input + u.input,
-        output: s.output + u.output,
-        cached: s.cached + u.cached,
+        input: s.input + (u?.input ?? 0),
+        output: s.output + (u?.output ?? 0),
+        cached: s.cached + (u?.cached ?? 0),
       }),
       { input: 0, output: 0, cached: 0 },
     ),

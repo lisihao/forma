@@ -1,7 +1,8 @@
 import { plugins } from '../../src/plugins/catalog'
 import { z } from 'zod'
 import { hasPrivateText } from '../capability-dev/contract'
-import { findCodexExecutable, invokeCodexJson } from '../capability-dev/strong-model'
+import { center } from '../compute/center'
+import { providerNames } from '../../src/compute/contract'
 import { packTemplate, verifyTemplatePackage } from '../../src/world-ir/design-template'
 import { assemblySchema, templateBlueprint } from '../../src/composer/assembly'
 import { projection, reviseDesign } from '../../src/world-ir/design-change'
@@ -22,7 +23,7 @@ const publicBrief = z
 export const designRequest = z.strictObject({
   publicBrief,
   approved: z.literal(true),
-  provider: z.literal('codex'),
+  provider: z.enum(['codex', 'configured']),
 })
 const creativeKeys = z.strictObject({
   format: z.literal('forma.design-template/1'),
@@ -35,21 +36,19 @@ const creativeKeys = z.strictObject({
 })
 
 export async function designCall(prompt: string, schema: object, signal: AbortSignal) {
-  const command = await findCodexExecutable()
-  if (!command) throw Error('本机未检测到 Codex CLI。')
-  const start = performance.now()
-  const result = await invokeCodexJson(
-    { command, signal, prompt, instruction: designInstructions, secrets: [], timeoutMs: 360000 },
-    schema,
+  const result = await center().infer(
+    'design',
+    { prompt, instruction: designInstructions, schema },
+    signal,
   )
   signal.throwIfAborted()
   if (!result.usage) throw Error('未取得本次模型用量记录，未注册模板。')
   const generation = {
-    model: result.model === 'codex-cli-default' ? 'Codex CLI (default)' : 'Codex CLI / ' + result.model,
+    model: providerNames[result.provider],
     vision: false,
     calls: 1,
-    elapsedMs: Math.round(performance.now() - start),
-    usage: { ...result.usage, cached: result.cached },
+    elapsedMs: result.elapsedMs,
+    usage: result.usage,
   }
   return { data: result.data, generation }
 }
@@ -97,8 +96,10 @@ export function revisionPrompt(raw: unknown) {
 }
 export async function proposeRevision(raw: unknown, signal: AbortSignal) {
   const { clean, prompt } = revisionPrompt(raw)
-  const base = await templateHash(clean)
-  const result = await designCall(prompt, revisionSchema, signal)
+  const [result, base] = await Promise.all([
+    designCall(prompt, revisionSchema, signal),
+    templateHash(clean),
+  ])
   const { change, revised } = reviseDesign(assemblySchema.parse(clean), result.data)
   inspectTemplateGeometry(revised)
   return { base, patch: change, generation: result.generation }

@@ -1,6 +1,8 @@
+import { resolve } from 'node:path'
+import { center } from '../compute/center'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { shotSchema } from './lumen-scene.ts'
-import { localLumen, renderLumen } from './lumen-bridge.ts'
+import { localLumen, renderLumen, trustedLumenRoot } from './lumen-bridge.ts'
 
 /** Called only behind the design service's same-origin / loopback gate.
  * The browser can supply a self-contained model; never a path or node graph. */
@@ -12,7 +14,12 @@ export function lumenEndpoint() {
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       res.end(JSON.stringify(body))
     }
-    const installed = await localLumen()
+    const cfg = center().state().tools.lumen
+    // A user-entered path can be probed, never launched by a browser request.
+    const installed =
+      cfg.enabled && (!cfg.path || resolve(cfg.path) === trustedLumenRoot())
+        ? await localLumen()
+        : undefined
     const op = req.headers['x-forma-operation']
     if (op === 'availability') return json(200, { available: !!installed, oidn: !!installed?.denoiser })
     if (!installed) return json(503, { error: '本机未安装 Lumen 0.9.0。' })

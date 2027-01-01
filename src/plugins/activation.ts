@@ -54,6 +54,6 @@ export async function ensureCatalog(ports?: readonly string[]) {
 
 // Read only matching providers. Their heavy drivers and assets remain lazy.
 export async function ensureTools(widgets: readonly string[]) {
-  const wanted = pending.filter((e) => e.aiFor?.some((x) => widgets.includes(x)))
+  const wanted = pending.filter((e) => e.aiFor?.some((x) => x === '*' || widgets.includes(x)))
   if (wanted.length) await ensureCatalog(wanted.flatMap((e) => e.ports))
 }

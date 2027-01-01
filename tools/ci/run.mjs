@@ -11,6 +11,7 @@ export function run(command, args) {
 const node = (...args) => run(process.execPath, args)
 const check = (file) => () => node('tools/' + file + '-check.mjs', '--ci')
 const actions = {
+  compute: () => node('tools/compute/check.mjs'),
   routing: () => node('--test', 'tools/ci/affected.test.mjs'),
   renderer: () => run('npm', ['run', 'test:render']),
   matsynth: () =>

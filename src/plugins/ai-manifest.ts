@@ -24,6 +24,8 @@ export type Toolset = {
   title: string
   forWidgets: string[]
   guidance: string
+  /** Public, JSON-only provider metadata. Never include local settings or credentials. */
+  metadata?: () => Record<string, unknown> | undefined
   assets?: () => ToolAsset[]
   tools: () => StudioTool[]
 }
@@ -51,7 +53,8 @@ export type ToolQuery = {
 export function describeTools(entries: AffordanceExtension[], query: ToolQuery = {}) {
   return entries.flatMap((entry) => {
     const g = toolset(entry)
-    if (!g || (query.widgets && !g.forWidgets.some((x) => query.widgets!.includes(x)))) return []
+    if (!g || (query.widgets && !g.forWidgets.some((x) => x === '*' || query.widgets!.includes(x))))
+      return []
     const seen = new Set<string>()
     const available = g.tools()
     const tools = available.flatMap((t) => {
@@ -67,10 +70,12 @@ export function describeTools(entries: AffordanceExtension[], query: ToolQuery =
     if (!tools.length) return []
     const assets = (g.assets?.() ?? []).filter((a) => !a.private || query.local).slice(0, 48)
     const native = available.filter((t) => !!t.inputSchema).map((t) => t.id)
+    const metadata = g.metadata?.()
     const data = {
       id: g.id,
       title: g.title,
       guidance: g.guidance,
+      ...(metadata && { metadata }),
       assets,
       tools,
       ...(native.length && !query.detail && !query.ids ? { native } : {}),

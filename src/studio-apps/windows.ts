@@ -107,7 +107,7 @@ export async function attachRoom(spec: HabitatSpec, ir: WorldIR, raw: unknown, t
   const credit = turns.length
     ? {
         source: 'ai_generated' as const,
-        attribution: 'Forma · Apple Foundation Models',
+        attribution: 'Forma · ' + totals(turns).model,
         generation: totals(turns),
       }
     : { source: 'author_supplied' as const, attribution: 'Forma · 现场选用' }
