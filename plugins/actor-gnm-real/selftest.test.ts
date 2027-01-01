@@ -52,6 +52,40 @@ test('both outfits omit the underlying trunk and keep a covered hosiery surface'
   assert.deepEqual([pack.h.lower.length, pack.h.upper.length], [2, 2])
   assert.equal(pack.deltas.length, pack.dials.length * 64 * 3)
 })
+test('the open throat exposes continuous hosiery, while the toe box covers the stocking', () => {
+  const actor = scene().make()
+  actor.paint({})
+  actor.tick(1, null)
+  const mesh = actor.root
+  const ankle = mesh.skeleton.bones[62]
+  const pivot = ankle.getWorldPosition(new THREE.Vector3())
+  const level = new THREE.Quaternion()
+    .setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.563)
+    .multiply(ankle.getWorldQuaternion(new THREE.Quaternion()).invert())
+  const local = (i: number) =>
+    mesh.localToWorld(mesh.getVertexPosition(i, new THREE.Vector3())).sub(pivot).applyQuaternion(level)
+  // Probe the actual skinned instep along the length of the shoe.
+  // Checking only the lowest shoe vertex would accept a solid lid.
+  const top = (name: string, z: number) => {
+    const [, start, count] = pack.h.ranges.find((r) => r[0] === name)!
+    const ray = new THREE.Ray(new THREE.Vector3(0, 0.08, z), new THREE.Vector3(0, -1, 0))
+    const hit = new THREE.Vector3()
+    let h = -Infinity
+    for (let i = start; i < start + count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((n) => local(pack.triangles[i + n]))
+      if (ray.intersectTriangle(a, b, c, false, hit)) h = Math.max(h, hit.y)
+    }
+    return h
+  }
+  for (const z of [0.045, 0.055, 0.08, 0.1]) {
+    const instep = top('hosiery', z)
+    assert.ok(Number.isFinite(instep) && instep > top('insole', z) + 0.01 && instep > top('patent', z))
+  }
+  const toe = top('hosiery', 0.132)
+  assert.ok(Number.isFinite(toe) && top('patent', 0.132) > toe && toe > top('insole', 0.132))
+  actor.dispose()
+})
+
 test('each semantic identity updates mirrored vertices and its own joint projection, including both eye pivots', () => {
   const shell = ids('cornea')
   const list = pack.dials.map((d) => d.name)
@@ -217,15 +251,26 @@ test('the clothed actor always renders exactly one silhouette and preserves both
         mesh.material[pack.h.ranges.findIndex((r) => r[0] === name)].visible
       assert.equal(visible('satin'), cut === 'evening')
       assert.equal(visible('patent'), visible('hosiery'))
+      assert.equal(visible('insole'), visible('patent'))
       assert.equal(visible('knit'), !visible('satin'))
       assert.equal(visible('slacks'), visible('knit'))
-      const shoes = cut === 'evening' ? [...ids('patent'), ...ids('shoeMetal')] : ids('leather')
+      const shoes =
+        cut === 'evening' ? [...ids('patent'), ...ids('insole'), ...ids('shoeMetal')] : ids('leather')
       const floors = [Infinity, Infinity]
+      const patches = Array(4).fill(Infinity)
+      const ankles = [58, 62].map((k) => mesh.skeleton.bones[k].getWorldPosition(new THREE.Vector3()))
       for (const i of shoes) {
         const side = pos.getX(i) < 0 ? 0 : 1
         const v = mesh.applyBoneTransform(i, new THREE.Vector3().fromBufferAttribute(pos, i))
         floors[side] = Math.min(floors[side], v.y)
+        const patch = 2 * side + Number(v.z - ankles[side].z > 0.035)
+        patches[patch] = Math.min(patches[patch], v.y)
       }
+      if (cut === 'evening')
+        assert.ok(
+          patches.every((y) => Math.abs(y) < 0.00001),
+          JSON.stringify([item.id, patches]),
+        )
       assert.ok(
         floors.every((y) => Math.abs(y) < 0.001),
         JSON.stringify([item.id, cut, floors]),

@@ -87,7 +87,7 @@ function soles(pack: Pack, rest: Float32Array, body: Body, pitch: number, mesh: 
   const q = turn(pitch, 0, 0),
     d = new V()
   for (const [mat, offset, count] of pack.h.ranges) {
-    if (!(pitch ? ['patent', 'shoeMetal'] : ['leather']).includes(mat)) continue
+    if (!(pitch ? ['patent', 'insole', 'shoeMetal'] : ['leather']).includes(mat)) continue
     for (const i of new Set(pack.triangles.subarray(offset, offset + count))) {
       if (pack.positions[i * 3 + 1] > 0.28) continue
       const k = pack.positions[i * 3] > 0 ? 0 : 1

@@ -12,7 +12,7 @@ PI = np.pi
 SATIN = [235,216,187]
 PATENT = [33,26,24]
 HARDWARE = [198,149,76]
-PITCH = .576
+PITCH = .563
 DRESS_COLUMNS = 96
 STATIONS = np.r_[613,614.5,617,621,np.linspace(648,1288,45),1294,1302,1311,1322,1330,1334,1336,1338]
 DRESS_ROWS = len(STATIONS)
@@ -108,37 +108,150 @@ def dress(mesh,body):
         style.oval(mesh,ends[0]+[0,.003,.001],[.0055,.004,.003],HARDWARE,3,10,6)
 
 
+# All sections share the same ankle frame as the runtime. Millimetres in
+# the worn pose, +Z towards the toe. The throat removes the crown between
+# the heel cup and the front of the vamp, leaving a continuous rolled rim.
+ANKLE_Y = 144.
+# length, half breadth, outsole, crown, angle from the side up to the edge
+_LAST = np.array([
+    [-46, 0, 82, 135, 90], [-43, 14, 81, 140, 90], [-41, 18, 81, 140, 90],
+    [-36, 24, 80, 141, 71], [-26, 30, 79, 141, 56], [-13, 32, 77, 140, 38],
+    [  1, 32, 73, 142, 22], [ 17, 31, 66, 130, 13], [ 35, 30, 54, 110, 11],
+    [ 52, 30, 39,  91, 12], [ 69, 32, 23,  74, 17], [ 83, 35, 11,  62, 23],
+    [ 97, 39,  3,  51, 31], [108, 41, .6,  44, 42], [114, 42, 0,  41, 56],
+    [117, 42,  0,  40, 70], [118, 42,  0,  40, 90], [127, 41, 0,  39, 90],
+    [142, 38, .6,  37, 90], [159, 32,  2,  33, 90], [177, 22, 5,  27, 90],
+    [187, 14,  8,  23, 90], [192,  8, 10,  20, 90], [194,  0, 12,  16, 90],
+],float)
+_profile = PchipInterpolator(_LAST[:,0],_LAST[:,1:])
+# Interpolate the square of the breadth near the ends for a rounded toe.
+_breadth = PchipInterpolator(_LAST[:,0],_LAST[:,1]**2)
+LINING = [15,12,14]
+
+
+def shoe_rotation():
+    c,s=np.cos(PITCH),np.sin(PITCH)
+    return np.array([[1.,0,0],[0,c,-s],[0,s,c]])
+
+
+def ankle_weight(height):
+    # Spread flexion over the malleoli and the lower Achilles. The shoe
+    # itself and the covered toes stay rigidly attached to the foot.
+    return smooth(.163,.049,height)
+
+
+def hose(points, pivots):
+    '''Fit the complete GNM foot into the same last as the pump.
+
+    The heel, metatarsals and toes are continuous with the shin. The last
+    rolls the ball onto the footbed while the toe stays inside the vamp.
+    '''
+    raw=(points-pivots)*1000
+    side=np.sign(pivots[:,0])
+    x,y,z=raw.T
+    h=points[:,1]*1000
+    # Neutral foot stations, worn length, anatomical centre, sole and dorsal
+    # height of the source cross section, then its fitted instep height.
+    guide=np.array([
+        [-53,-40, 1,17, 76,145],[-40,-35, 2,10, 80,145],[-21,-22, 4, 8, 80,145],
+        [  0, -4, 3, 9, 80,145],[ 24, 19, 6,10, 84,141],[ 42, 37, 9,10, 87,126],
+        [ 60, 54,14, 9, 71,107],[ 80, 72,18, 6, 61, 87],[100, 89,22, 5, 49, 65],
+        [120,105,23, 5, 42, 46],[136,118,23, 4, 36, 36],[150,130,23, 3, 29, 30],
+        [174,150,18, 2, 23, 24],[202,166, 9, 5, 22, 19],
+    ],float)
+    along,centre,bottom,top,dorsal=PchipInterpolator(guide[:,0],guide[:,1:])(np.clip(z,-53,202)).T
+    w,base,crown,angle=_profile(along).T
+    local=np.clip((h-bottom)/(top-bottom),0,1)
+    # Smoothly preserve the ankle above the counter. Below it the whole
+    # stocking is attached to the shoe, including the flexed toe joints.
+    blend=smooth(145,53,h)
+    lift=np.maximum(0,h-top)
+    up=base+7+(dorsal-base-7)*local+lift
+    u=(x-side*centre)*(.89-.11*smooth(30,105,along))
+    # Fit the sides and roof with a clearance to the actual curved shell.
+    arc=np.sin(np.radians(angle))
+    v=np.clip((up-base-4)/(crown-base-4),0,1)
+    cap=w*np.sqrt(np.maximum(.01,1-np.minimum(v,arc)**2))
+    limit=np.maximum(.6,cap-2.35)
+    # Soften the flanks rather than shearing them off at the edge of the last.
+    fringe=np.maximum(1.,limit*.18)
+    excess=np.maximum(0,abs(u)-limit+fringe)
+    u-=np.sign(u)*(excess-fringe*np.tanh(excess/fringe))
+    worn=np.stack([u,up-ANKLE_Y,along],1)
+    target=raw+(worn-raw)*blend[:,None]
+    # Invert the *same* lower-leg / ankle skin blend used at runtime. Simply
+    # blending two inverse poses pinches the Achilles above the heel cup.
+    w=ankle_weight(points[:,1])
+    c=1+w*(np.cos(PITCH)-1)
+    s=w*np.sin(PITCH)
+    yy,zz=target[:,1:].T.copy()
+    target[:,1]=(c*yy+s*zz)/(c*c+s*s)
+    target[:,2]=(c*zz-s*yy)/(c*c+s*s)
+    return pivots+target*.001
+
+
 def pumps(mesh,j,side):
-    # Draft genuine stiletto geometry in the worn pose. Inverse-pitch the
-    # pattern into bind space. The rig re-applies ankle pitch at dressing.
     ankle=58 if side<0 else 62
-    pivot=j[ankle]
-    co,si=np.cos(PITCH),np.sin(PITCH)
-    def to_rest(points):
-        local=points*.001-[0.,.144,0.]
-        return pivot+local@np.array([[1,0,0],[0,co,-si],[0,si,co]])
-    pattern=np.array([
-        [-44,5,72,153],[-41,22,71,154],[-30,30,70,146],[-13,33,70,126],
-        [5,34,66,104],[26,32,56,87],[53,30,36,67],[75,32,18,53],
-        [98,39,6,42],[116,45,3,45],[138,45,2,49],[154,39,2,43],
-        [179,27,4,36],[202,15,7,26],[223,3,12,18],[224,.2,14,15]],float)
-    t,along=style.grid(np.linspace(-44,224,34),26)
-    width,base,vamp=PchipInterpolator(pattern[:,0],pattern[:,1:])(along[:,0]).T
-    high=smooth(-.35,.64,np.cos(t))
-    p=np.stack([np.sin(t)*width[:,None],base[:,None]+high*(vamp-base)[:,None],along],-1)
-    p[:,:,1]+=(np.maximum(0.,np.cos(t))*5.)*smooth(93,157,along)
-    style.sheet(mesh,to_rest(p),PATENT,ankle,reverse=True)
-    # Outsole, heel stem and a small metal heel tip.
-    angle,z=style.grid(np.linspace(-43,223,31),28)
-    w,b,_=PchipInterpolator(pattern[:,0],pattern[:,1:])(z[:,0]).T
-    rim=np.stack([np.sin(angle)*(w[:,None]+.8),b[:,None]+np.cos(angle)*3.5,z],-1)
-    style.sheet(mesh,to_rest(rim),PATENT,ankle,reverse=True)
-    for seq,color in [([(1,3.4),(6,3.4),(29,4.1),(52,5.9),(64,11),(68,17),(72,22)],PATENT),
-                      ([(0,3.5),(3,3.7),(5,3.6)],HARDWARE)]:
+    rot=shoe_rotation()
+    def rest(points):
+        # Slight counter roll behind the heel and an inward curl at its lip.
+        points=points.copy()
+        y,z=points[...,1],points[...,2]
+        points[...,2]+=smooth(8,-42,z)*(4.1*smooth(102,141,y)-1.6*np.exp(-((y-99)/16)**2))
+        return j[ankle]+(points-[0,ANKLE_Y,0])@rot*.001
+
+    # A pair of partial arches shares the centre seam only at the heel
+    # counter and toe box. No face bridges the opening above the instep.
+    z=np.unique(np.r_[_LAST[:,0],-45,-44,-40,-39,-37,-31,-19,
+                      np.arange(4,110,7),111,115.5,117.7,122,133,149,166,182,190,193.5])
+    width=np.sqrt(np.maximum(_breadth(z),0))
+    _,base,top,angle=_profile(z).T
+    arc=np.radians(angle)
+    rows=len(z)
+    def surface(x,y):
+        return np.stack([x,y,np.broadcast_to(z[:,None],x.shape)],-1)
+    a=arc[:,None]*np.linspace(0,1,9)
+    shell=surface(width[:,None]*np.cos(a), (base+4)[:,None]+(top-base-4)[:,None]*np.sin(a))
+    # Share the centre vertices at the closed part of the vamp, so its
+    # normals flow across the toe rather than showing a seam in the leather.
+    n=shell.shape[1]
+    ix=np.arange(rows*n).reshape(rows,n)
+    right=ix.copy()
+    left=ix+ix.size
+    closed=angle>=89.999
+    left[closed,-1]=right[closed,-1]
+    xyz=np.r_[shell.reshape(-1,3),shell.reshape(-1,3)*[-1,1,1]]
+    def strip(k):
+        a,b,c,d=k[:-1,:-1],k[:-1,1:],k[1:,:-1],k[1:,1:]
+        return np.stack([a,b,c,b,d,c],-1).reshape(-1,3)
+    tri=np.r_[strip(right),strip(left)[:,::-1]]
+    used,inverse=np.unique(tri.ravel(),return_inverse=True)
+    mesh.add(rest(xyz[used]),inverse.reshape(-1,3),PATENT,ankle)
+
+    # Roll the topline back into a dark inner facing. Give the footbed and
+    # thin outsole real thickness, with a small bevel along the lower edge.
+    opening=(z>=-41)&(z<=118)
+    lip=shell[opening,-1]
+    inner=lip.copy()
+    inner[:,0]*=.95
+    inner[:,1]-=1.8
+    inner[:,2]+=1.3-2.6*smooth(0,105,inner[:,2])
+    lining=np.stack([lip,(lip+inner)/2+[0,.38,0],inner,inner-[0,4,0]],1)
+    for sign in [-1,1]:
+        style.sheet(mesh,rest(lining*[sign,1,1]),LINING,ankle,reverse=sign<0,close=False)
+    x=np.array([0,.93,1.002,1.008,.94,0])
+    y=np.array([0,0,1.1,3.65,5.25,5.25])
+    edge=surface(width[:,None]*x,base[:,None]+y)
+    for sign in [-1,1]:
+        style.sheet(mesh,rest(edge*[sign,1,1]),LINING,ankle,reverse=sign<0,close=False)
+    # A flared seat flows into the stem below the calcaneus, with a
+    # short brass ferrule at the floor. Both landing patches share Y=0.
+    for seq,color in [([(2,3.25),(8,3.3),(34,3.85),(58,5.2),(68,7.8),(74,12),(78,18),(82,23)],PATENT),
+                      ([(0,3.25),(2.5,3.35),(3.4,3.3)],HARDWARE)]:
         h,rad=np.array(seq).T
-        a,y=style.grid(h,18)
-        pole=np.stack([np.sin(a)*rad[:,None],y,np.cos(a)*rad[:,None]-12-y*.1],axis=-1)
-        style.sheet(mesh,to_rest(pole),color,ankle)
+        a,y=style.grid(h,16)
+        pole=np.stack([np.sin(a)*rad[:,None],y,np.cos(a)*rad[:,None]-12-y*.112],-1)
+        style.sheet(mesh,rest(pole),color,ankle)
 
 
 def make(mesh,body,j):
@@ -151,5 +264,6 @@ def make(mesh,body,j):
     for side in [-1,1]:
         pumps(mesh,j,side)
     for k in range(n,len(mesh.parts)):
-        tags.append('shoeMetal' if mesh.parts[k][2][0,0]==HARDWARE[0] else 'patent')
+        code=mesh.parts[k][2][0,0]
+        tags.append('shoeMetal' if code==HARDWARE[0] else 'insole' if code==LINING[0] else 'patent')
     return tags

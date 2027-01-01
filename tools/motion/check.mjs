@@ -384,10 +384,41 @@ try {
   capture.cancelled = stopped.events.at(-1)
   assert.equal(capture.cancelled.reason, 'cancelled')
   await click('apps-hide')
-  await click('undo')
-  await page.waitForFunction(() => window.__habitat.stage.motion?.posture?.pose === 'crossL')
-  await click('redo')
-  await page.waitForFunction(() => window.__habitat.stage.motion?.posture?.pose === 'crossR')
+  // History commits the document before the asynchronous seat restore paints.
+  // Do not start the next operation on an old report or require an idle
+  // demand-rendered scene to deliver another animation callback.
+  let epoch = stopped.frame.epoch
+  for (const [action, target] of [
+    ['undo', left.posture],
+    ['redo', right.posture],
+  ]) {
+    await click(action)
+    const restored = await page.waitForFunction(
+      ({ epoch, target }) => {
+        const { stage, spec } = window.__habitat
+        const m = stage.motion
+        const matches = (p) =>
+          p?.pose === target.pose && p.seat === target.seat && p.hands === target.hands
+        if (
+          !m ||
+          m.active ||
+          m.pending ||
+          !matches(spec.character.posture) ||
+          !matches(m.posture) ||
+          m.frame?.phase !== 'seated' ||
+          m.frame.pose !== target.pose ||
+          m.frame.epoch <= epoch ||
+          m.report?.epoch !== m.frame.epoch
+        )
+          return false
+        return m.frame.epoch
+      },
+      { epoch, target },
+      { polling: 80 },
+    )
+    epoch = await restored.jsonValue()
+    await restored.dispose()
+  }
   capture.undoRedo = true
   const file = join(out, 'Forma-Studio.html')
   await click('export')
@@ -523,6 +554,8 @@ try {
       document.querySelector('#apps-status')?.textContent,
       window.__habitat?.stage?.motion?.events?.slice(-2),
       window.__habitat?.spec.character.posture,
+      window.__habitat?.stage?.motion?.frame,
+      window.__habitat?.stage?.motion?.report?.epoch,
       window.__habitat?.roomApps?.observation,
     ]),
   )

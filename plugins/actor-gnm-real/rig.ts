@@ -38,7 +38,7 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
   let heels = false
   const stance = { evening: [] as number[], day: [] as number[] }
   for (const [name, start, count] of h.ranges) {
-    if (!['patent', 'leather', 'shoeMetal'].includes(name)) continue
+    if (!['patent', 'insole', 'leather', 'shoeMetal'].includes(name)) continue
     const set = name === 'leather' ? stance.day : stance.evening
     for (const i of new Set(pack.triangles.subarray(start, start + count))) {
       if (pack.positions[3 * i + 1] < 0.28) set.push(i)
@@ -65,9 +65,12 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
     }
     const lift = -(min[0] + min[1]) * 0.5
     bones[0].position.y += lift
+    // The hips are tilted. Convert deck-up into the hip frame before
+    // offsetting each leg so the correction is truly vertical.
+    const up = new V(0, 1, 0).applyQuaternion(bones[0].quaternion.clone().invert())
     for (let i = 0; i < 2; i++) {
       const leg = 56 + 4 * i
-      bones[leg].position.y -= min[i] + lift
+      bones[leg].position.addScaledVector(up, -(min[i] + lift))
       planted[i] = min[i] + lift
     }
     plantedRoot.copy(bones[0].position)

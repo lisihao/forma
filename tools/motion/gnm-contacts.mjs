@@ -90,7 +90,7 @@ try {
     catalog.clips.map((c) => c.id),
     controller.signal,
   )
-  for (const key of ['closed', 'sideL', 'anklesL', 'crossL', 'crossR', 'other-seat']) {
+  for (const key of ['closed', 'sideL', 'anklesL', 'crossL', 'crossR', 'other-seat', 'standing']) {
     if (!poses[key]) continue
     const f = poses[key].frame
     actor.setMotion(f)
@@ -99,22 +99,26 @@ try {
     const m = actor.motionReport()
     const legs = [62, 58]
     const shoes = legs.map((ankle, side) => {
-      if (!m.support[side]) return null
+      if (f.phase !== 'standing' && !m.support[side]) return null
       const off = bones[ankle].getWorldPosition(new V())
       const worldToAnkle = (v) =>
         v
           .clone()
           .sub(off)
           .applyAxisAngle(new V(0, 1, 0), -f.yaw)
-      const foot = [...ids('patent'), ...ids('shoeMetal')]
+      const foot = [...ids('patent'), ...ids('insole'), ...ids('shoeMetal')]
         .filter((i) => control(i) === ankle)
         .map(vertex)
-      const low = (patch) => mm(Math.min(...patch.map((v) => v.y - f.seat.groundY)))
+      const low = (patch) => mm(Math.min(...patch.map((v) => v.y - (f.seat?.groundY ?? f.root[1]))))
       return {
         heelMm: low(foot.filter((p) => worldToAnkle(p).z < 0.035)),
         forefootMm: low(foot.filter((p) => worldToAnkle(p).z >= 0.035)),
       }
     })
+    if (f.phase === 'standing') {
+      trace.poses[key] = { shoes }
+      continue
+    }
     const under = f.stack?.lower === 'L' ? 0 : 1
     const hands = [35, 11]
     const hem = ids('satin')

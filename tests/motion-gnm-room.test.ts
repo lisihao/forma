@@ -19,6 +19,10 @@ test('the same room and director seat a fitted GNM actor and reopen the VRMA arc
   assert.deepEqual(d.canGrip, false)
   assert.equal(d.binding.clips.length, 12)
   assert.equal(d.binding.heelPitch, 0.563)
+  for (const shoe of d.poses.standing.shoes) {
+    for (const y of [shoe.heelMm, shoe.forefootMm])
+      assert.ok(Number.isFinite(y) && Math.abs(y) <= 0.01, JSON.stringify(shoe))
+  }
   for (const key of ['closed', 'sideL', 'anklesL', 'crossL', 'crossR', 'other-seat']) {
     const p = d.poses[key]
     assert.ok(p.reachable)
@@ -31,7 +35,7 @@ test('the same room and director seat a fitted GNM actor and reopen the VRMA arc
     for (const shoe of p.shoes)
       if (shoe)
         for (const y of [shoe.heelMm, shoe.forefootMm])
-          assert.ok(Number.isFinite(y) && Math.abs(y) <= 3, JSON.stringify(p))
+          assert.ok(Number.isFinite(y) && Math.abs(y) <= 0.01, JSON.stringify(p))
     if (key.startsWith('cross'))
       for (const gap of [p.palmOnKnee, p.palmOnHand])
         assert.ok(

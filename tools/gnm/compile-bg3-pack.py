@@ -72,7 +72,7 @@ def dressed(m,p,j,g):
     arm=((arm_weights[9:32].sum(0)+arm_weights[33:56].sum(0))>.054)&(abs(x)>.133)&(y>.8)
     arm|=(abs(x)>.18)&(y>.80)&(y>1.33-(abs(x)-.168)*1.67)
     upper = (y>1.266)|arm
-    stocking = (y<.695)&(y>.037)&((y>.11)|(z<.078))
+    stocking = y<.695
     mask = upper|stocking
     mask &= mask[m['mirror_indices']]
     cut = 1.337+.070*smooth(.002,.098,abs(x))+.053*smooth(.04,-.05,z)
@@ -102,17 +102,10 @@ def dressed(m,p,j,g):
     # Bring the masked leg ends inside the hem.
     exposed[:,0]*=1.-.082*smooth(.62,.705,y[ids])*stocking[ids]
     exposed[:,2]*=1.-.12*smooth(.62,.705,y[ids])*stocking[ids]
-    # Fit the back of the hose into the counter of each tilted pump.
-    # The v4 heel cap is wider than a shoe at the calcaneus.
-    heel = smooth(.124,.042,y[ids])*stocking[ids]
-    co,si=np.cos(evening.PITCH),np.sin(evening.PITCH)
-    piv=j[np.where(exposed[:,0]<0,58,62)]
-    off=exposed-piv
-    along=si*off[:,1]+co*off[:,2]
-    shift=np.maximum(-.032-along,0.)*heel
-    exposed[:,1]+=si*shift
-    exposed[:,2]+=co*shift
-    exposed[:,0]-=off[:,0]*heel*.21
+    # Keep the original, continuous skin topology through the instep and toes.
+    foot = y[ids] < .163
+    ankles = np.where(exposed[:,0]<0,58,62)
+    exposed[foot] = evening.hose(exposed[foot],j[ankles[foot]])
     _,uv=bake.surface(p,j,g)
     uv=uv[ids]
     uv[:,:2]*=[2278/1254,1536/1254]
@@ -178,7 +171,14 @@ def dressed(m,p,j,g):
         valid=part.sum(1)>.008
         sub=part[valid]
         cw[np.ix_(valid,bones)] = cw[valid,k,None]*sub/sub.sum(1,keepdims=True)
-    sk,sw=normalized_top4(np.concatenate([dw[ids],cw]))
+    # The stocking inside a pump follows the last, with a smooth transition
+    # to the original GNM lower-leg weights above the collar.
+    body_weights=dw[ids].copy()
+    weight=evening.ankle_weight(y[ids][foot])
+    body_weights[foot]=0
+    body_weights[foot,ankles[foot]]=weight
+    body_weights[foot,ankles[foot]-1]=1-weight
+    sk,sw=normalized_top4(np.concatenate([body_weights,cw]))
     return (ids,np.concatenate([exposed,xyz]),np.concatenate(target_indices),ranges,
         np.concatenate([uv,cloth_uv]),np.concatenate([detail,*grain]),sk,sw,nbr,influence)
 
@@ -244,11 +244,23 @@ def compile_pack(m):
     assert np.all(mirror>=0) and np.array_equal(mirror[mirror],np.arange(len(ids)))
     unique=np.flatnonzero(np.arange(len(ids))<=mirror)
     pack.put('pairs',np.column_stack([unique,mirror[unique]]),'u2')
+    # Use the ankle translation for both halves of the fitted pair. Independent
+    # nearest skin deltas would pull a rigid shoe apart when changing height.
+    shoe=np.zeros(len(nbr),dtype=bool)
+    for material,start,count in ranges:
+        if material in ('patent','insole','shoeMetal'):
+            shoe[faces.reshape(-1)[start:start+count]-len(ids)]=True
+    shoe&=xyz[len(ids):,1]<.28
+    shoe_bone=keys[len(ids):,0][shoe]
+    inside=smooth(.178,.062,p[ids[unique],1])[:,None]
+    attach=np.where(p[ids[unique],0]<0,58,62)
     dials=[]
     for i,name in enumerate(controls):
         shape=delta[i,ids[unique]].copy()
         if name in ('height','shoulderWidth','waistCurve','hipWidth','posture','legLength'):
             cloth = np.einsum('nk,nkj->nj',influence,delta[i,nbr])
+            shape+=(jd[i,attach]-shape)*inside
+            cloth[shoe]=jd[i,shoe_bone]
             # The silhouette needs the low-frequency fit of the body, not
             # individual nearest-neighbour changes across each silk panel.
             start,count=next((a,b) for k,a,b in ranges if k=='satin')

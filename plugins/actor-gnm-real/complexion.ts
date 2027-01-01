@@ -305,32 +305,21 @@ export function complexion(
       ),
     'uniform vec3 complexion;',
   )
-  const patent = patch(
-    new THREE.MeshPhysicalMaterial({
-      color: 0x151219,
-      roughness: 0.205,
-      clearcoat: 1,
-      clearcoatRoughness: 0.11,
-      side: THREE.DoubleSide,
-    }),
-    'patent',
-    { bindHead: paint.bindHead },
-    (s) =>
-      s.replace(
-        '#include <opaque_fragment>',
-        `
-     vec3 reflectDir=reflect(-normalize(vViewPosition),normal);
-     float strip=abs(reflectDir.x+.35*reflectDir.y+.28);
-     outgoingLight+=vec3(.55,.56,.62)*(.31*(1.-smoothstep(.02,.085,strip))+.05*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.));
-     #include <opaque_fragment>
-  `,
-      ),
-  )
+  // Let the curved upper reflect the room. The facing and sole are matte.
+  const patent = new THREE.MeshPhysicalMaterial({
+    color: 0x100f15,
+    roughness: 0.32,
+    specularIntensity: 0.31,
+    clearcoat: 0.54,
+    clearcoatRoughness: 0.22,
+    side: THREE.DoubleSide,
+  })
   const body: Record<string, THREE.Material> = {
     satin,
     shoulders,
     hosiery: nylon,
     patent,
+    insole: lit(0x161319, 0.57),
     shoeMetal: lit(0xce9747, 0.21, 0.59),
     skin,
     knit,
@@ -361,7 +350,7 @@ export function complexion(
     }
     satin.color.setHex(palette[resolved.garments.knit] ?? palette.flax)
     const gala = resolved.garments.cut !== 'day'
-    for (const name of ['satin', 'patent', 'shoeMetal', 'hosiery', 'shoulders'])
+    for (const name of ['satin', 'patent', 'insole', 'shoeMetal', 'hosiery', 'shoulders'])
       body[name].visible = gala
     for (const name of ['knit', 'slacks', 'leather', 'brass', 'jade']) body[name].visible = !gala
     fine.value = look.garments?.finish === 'plain' ? 0 : 1
