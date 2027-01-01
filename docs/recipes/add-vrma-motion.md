@@ -1,15 +1,21 @@
 # 十分钟给 Forma 添加一段 VRMA 动作
 
-十分钟是上手目标。陌生作者与轻量模型独立完成的时间和成功率待测。
-准备好可再分发的标准 VRMA 后，只在一个新目录里放三个文件。无需写 TypeScript 或重烘 Pilot 缓存。
+十分钟是上手目标。陌生真人与外部轻量模型的独立盲测仍待测。
+Forma 自身采用 [MIT + NO CLAUDE License (MITNC-1.0)](../../LICENSE)（`LicenseRef-MITNC-1.0`）。第三方素材沿用[各自许可](../../public/NOTICES.txt)。
+请先完成[环境准备](../community-quickstart.md)，在仓库根目录操作。
 
-## 1. 放动作与署名
+## 1. 建立文件夹
 
-在 `public/plugins/motion-packs/<id>/` 放入 `clip.vrma` 和 `NOTICE.txt`。
-署名写明创作者、授权或原创依据、修改记录。不要放私有模型、外部脚本或纹理。
-示例见 [horizon](../../public/plugins/motion-packs/horizon)。它由程序原创了 97 个时刻的 13 条旋转轨道。
+先用仓内[原创 CC0 动作](../../public/plugins/motion-packs/horizon/NOTICE.txt)练习。复制动作时同时保留来源记录。
+```sh
+mkdir -p public/plugins/motion-packs/my-lookout
+cp public/plugins/motion-packs/horizon/horizon.vrma public/plugins/motion-packs/my-lookout/clip.vrma
+cp public/plugins/motion-packs/horizon/NOTICE.txt public/plugins/motion-packs/my-lookout/NOTICE.txt
+```
 
-## 2. 在同目录写 motion.json
+## 2. 写声明
+
+把下面的 JSON 保存为 `public/plugins/motion-packs/my-lookout/motion.json`。目录名必须与 `id` 完全相同。
 
 ```json
 {
@@ -21,34 +27,23 @@
   "mask": "torsoArms",
   "file": "clip.vrma",
   "seconds": 4.8,
-  "credit": "填写文件的实际作者及许可"
+  "credit": "Forma contributors · Horizon · CC0-1.0 · 仅改文件名与展示名称"
 }
 ```
 
-把目录名和 `id` 改成相同的小写英文短名，时长填真实秒数。只写你这段动作的意图。
-`phase` 可选 `standing`、`seated`、`both`。骨区选 `neckHead`、`torsoHead` 或 `torsoArms`。
-通用参数 `strength` 范围 0.35–1，省略时为 1。坐姿的叠手接触优先于上肢动画。
-这些片段是上半身叠加层。行走、骨盆位移、席位和下肢支撑继续由宿主控制。
-
-## 3. 在仓库根目录验一次
+## 3. 校验、构建与试用
 
 ```sh
-node --import tsx --test tests/motion-community.test.ts
+node tools/community/check-pack.mjs public/plugins/motion-packs/my-lookout
+npx --no-install vite build
 ```
 
-检查输出里有你的标题、时长、轨道数和摘要。重启开发服务或重新构建后打开山海谷的「房间应用 → 仪态」。
-角色处于允许的姿态时可以直接点标题。已配置本机模型的开发工作室还可输入一句自然语言。
-例如对样例说“阳光有点刺眼，抬手挡一挡，看看远处的海面吧”。
-要获得与示例相同的无遮挡机位，先点「走近」，停稳后再做动作。
-在「检查器 → 插件」停用可撤下动作。删除目录并重启或重建可卸载它。
-导出的单文件包含已启用的动作与署名，接收人断网用按钮操作。
+打开[山海谷工作室](../community-quickstart.md#试玩)，在「房间应用 → 仪态」点「举手望远」。
+看角色是否在站立时抬手，动作结束后交还控制。新包复用的是示例动作，换成自有动作后需如实改署名与时长。
 
-| 现象 | 处理 |
-| --- | --- |
-| 找不到文件或目录名不匹配 | 使用同目录的单个英文文件名，不能使用网址、上级目录或软链接。 |
-| 动作格式或时长不匹配 | 使用单动画、无模型与外链、归一化 T 姿态的 VRMA。时长误差不超过 0.035 秒，文件不超过 4 MiB。 |
-| 骨区内没有轨道 | 保留标准人形骨骼的旋转轨道，选择覆盖这些骨骼的掩码。 |
-| 页面看不到动作 | 检查插件开关、角色能力、忙闲和坐立条件。换了资源请重启后再导出。 |
+`phase` 可选 `standing`、`seated`、`both`，`mask` 可选 `neckHead`、`torsoHead`、`torsoArms`。
+文件必须是归一化 T 姿态的单动画 VRMA，不能包含几何或外链，最大 4 MiB。
+时长为 0.6–15 秒，声明与文件的误差不超过 0.035 秒。骨区内至少要有一条有效旋转轨道。
+`motion.json` 上限 8 KiB，`NOTICE.txt` 上限 64 KiB。
 
-实测口径请分开记录。上述命令核对声明、解码、启停与卸载。按钮回放不算模型调用。
-本机规划已选择 Apple 时，可用 `node tools/motion/community-check.mjs --apple` 复核仓内示例的双角色真实选用。
+删除自己新增的文件夹后重新构建并刷新网页即可卸载。已导出的离线文件保留当时的版本。

@@ -1,6 +1,8 @@
 import {
   ArrowUp,
   Aperture,
+  Armchair,
+  Wind,
   Shirt,
   PanelsTopLeft,
   Orbit,
@@ -21,10 +23,12 @@ import { ObjectAppController } from '../composer/object-app'
 import { ensureCatalog } from '../plugins/activation'
 import { readHabitat } from '../composer/habitat'
 import { showcaseSchema, design, signature, solar, type Circle } from './contracts'
-import { catalogue, commitLookOrSkill, selectAction, vfxPort } from './actions'
+import { catalogue, communityPorts, commitLookOrSkill, selectAction, vfxPort } from './actions'
 import { cameraDirector } from './camera'
 import { drawOnDeck } from './ground'
 import type { Decision } from '../studio-apps/bridge'
+import { motionContext } from '../motion/scope'
+import { perform, nextSeat } from './companion'
 import { installGesture } from './opening'
 import { wardrobeChanges } from '../../plugins/actor-gnm-real/garment'
 
@@ -45,6 +49,7 @@ export async function enterShowcase(
   const status = el('output')
   status.setAttribute('aria-live', 'polite')
   const notice = (text: string) => {
+    delete root.dataset.shared
     status.value = text
   }
   const bar = el('form')
@@ -74,6 +79,7 @@ export async function enterShowcase(
     'more',
     '其他灵感',
     () => {
+      seating = false
       page++
       paintChips()
     },
@@ -126,14 +132,48 @@ export async function enterShowcase(
   const exit = make('workbench', '工作台', () => controller.pause(), PanelsTopLeft)
   const share = make('share', '分享离线作品', () => shareFile(), Archive, true)
   const toolbar = el('div', undefined, 'dusk-toolbar')
-  toolbar.append(home, opt, stop, share, exit)
+  let seating = false
+  const poses = make(
+    'poses',
+    '坐姿与动作',
+    () => {
+      seating = !seating
+      page = 0
+      paintChips()
+    },
+    Armchair,
+    true,
+  )
+  const breeze = make(
+    'breeze',
+    '海风',
+    () => {
+      const wind = stage.outdoor({ breeze: !stage.outdoor()?.breeze })
+      breeze.setAttribute('aria-pressed', String(!!wind?.breeze))
+    },
+    Wind,
+    true,
+  )
+  breeze.setAttribute('aria-pressed', String(!!stage.outdoor()?.breeze))
+  toolbar.append(home, opt, stop, breeze, poses, share, exit)
   const hint = el('div', undefined, 'dusk-hint')
   hint.append(status, teach)
   field.append(more, input, arrow)
   bar.append(hint, chips, field)
   const back = button('回到海边', () => controller.resume(), Orbit)
   back.id = 'showcase-return'
-  root.append(toolbar, bar)
+  const credits = el('details', undefined, 'dusk-credits')
+  const brand = el('summary', 'Forma')
+  brand.setAttribute('aria-label', 'Forma 许可与署名')
+  credits.append(
+    brand,
+    el('p', 'MIT + NO CLAUDE License (MITNC-1.0) · LicenseRef-MITNC-1.0'),
+    el(
+      'p',
+      '第三方各依原许可使用。Three.js 与 NixieFX 采用 MIT，Google GNM 采用 Apache-2.0。ACCAD 与 Mesh2Motion 动作分别采用 CC BY 3.0 与 CC0。',
+    ),
+  )
+  root.append(credits, toolbar, bar)
   document.body.append(root)
   document.querySelector('header .tools')!.prepend(back)
   const look = 'finish-' + config.recipe + '.preview'
@@ -152,17 +192,62 @@ export async function enterShowcase(
       make('draw', '画圈施法', () => run('vfx-nixie.draw'), CircleDashed),
       make('portrait', '黄昏特写', () => run('showcase.portrait'), Aperture),
     ]
-    const other = catalogue().map((g) => make(g.id, g.title, () => run(g.tools[0].id), Sparkles))
+    const other = catalogue()
+      .filter((g) => g.tools[0].id !== look)
+      .map((g) =>
+        make(g.id, g.title, () => run(g.tools[0].id), g.id.startsWith('dress-') ? Shirt : Sparkles),
+      )
     if (stored)
       other.unshift(
         make('recall', '再放一次星潮', () => run('showcase.recall'), Repeat2),
         make('forget', '忘记星潮', () => run('showcase.forget'), RotateCcw),
       )
     page %= 1 + Math.ceil(other.length / 3)
-    chips.replaceChildren(...(page === 0 ? first : other.slice(3 * (page - 1), 3 * page)))
+    let options = page === 0 ? first : other.slice(3 * (page - 1), 3 * page)
+    poses.setAttribute('aria-pressed', String(seating))
+    if (seating) {
+      const pose = motionContext()?.posture?.pose
+      const seat = nextSeat(surface!)
+      const back = make(
+        'ideas',
+        '返回灵感',
+        () => {
+          seating = false
+          page = 0
+          paintChips()
+        },
+        ChevronLeft,
+      )
+      options = pose
+        ? [
+            pose.startsWith('cross')
+              ? make('swap', '换腿', () => run('motion.swap'), Repeat2)
+              : make(
+                  'cross',
+                  '跷腿叠手',
+                  () => run('motion.pose', '', { pose: 'crossL', hands: 'stack' }),
+                  Armchair,
+                ),
+            make('stand', '起身', () => run('motion.stand'), ArrowUp),
+            back,
+          ]
+        : seat
+          ? [
+              make(
+                'sit',
+                '走近落座',
+                () =>
+                  run('motion.sit', '', { seat: seat.ref.objectId, pose: 'closed', hands: 'separate' }),
+                Armchair,
+              ),
+              back,
+            ]
+          : [back]
+    }
+    chips.replaceChildren(...options)
     more.disabled = !other.length
     more.setAttribute('aria-pressed', String(page > 0))
-    more.title = page ? '基础灵感' : '更多灵感'
+    more.title = page ? '下一组灵感' : '更多灵感'
     reflect()
   }
   function reflect() {
@@ -180,8 +265,9 @@ export async function enterShowcase(
       await prepare()
       await host.studioAction?.('author')
       notice('这一切，都可以由你自己开发。')
-      const note = el('small', 'LicenseRef-MITNC-1.0')
+      const note = el('small', 'MIT + NO CLAUDE License (MITNC-1.0) · LicenseRef-MITNC-1.0')
       status.append(note)
+      root.dataset.shared = 'true'
     } catch (e) {
       notice(message(e))
     }
@@ -202,6 +288,7 @@ export async function enterShowcase(
       stage.outdoor({ minutes: config.minutes, haze: 1 })
       void camera.go('shore', 0)
       page = 0
+      seating = false
       paintChips()
     } else {
       camera.leave()
@@ -273,6 +360,10 @@ export async function enterShowcase(
       if (id.startsWith('vfx-nixie.') || id.startsWith('circle-') || id === 'showcase.recall')
         await vfxPort()
       live.throwIfAborted()
+      // A saved seat can restore after the shell opens. Camera, picking and
+      // replay must share the actor's current origin, not the arrival point.
+      const actor = stage.workSurface()?.from
+      if (actor) surface!.from.copy(actor)
       const invoke = (tool: string, args: unknown): Promise<unknown> =>
         plugins.invokeTool(
           tool,
@@ -280,12 +371,21 @@ export async function enterShowcase(
           {
             allows: (_, candidate) => candidate === tool,
             async effect(name, input, lease): Promise<unknown> {
-              if (name === 'garment.preview') {
+              if (name.startsWith('motion.')) {
+                root.dataset.phase = 'moving'
+                notice('')
+                const receipt = await perform(stage, camera, surface!, name, input, lease)
+                if (name === 'motion.stand') {
+                  seating = false
+                  page = 0
+                }
+                return { completed: true, receipt }
+              } else if (name === 'garment.preview') {
                 await commitLookOrSkill(host, prepare, { dress: input }, lease)
                 notice('已换上' + catalogue().find((g) => g.id === input)?.title)
               } else if (name === 'aesthetic.preview') {
                 await commitLookOrSkill(host, prepare, { look: input }, lease)
-                notice('晚宴玫瑰已换好')
+                notice((catalogue().find((g) => g.tools[0]?.id === tool)?.title ?? '造型') + '已换好')
               } else if (name === 'showcase.portrait' || name === 'showcase.wide') {
                 notice('')
                 await camera.go(name === 'showcase.portrait' ? 'face' : 'shore')
@@ -365,7 +465,7 @@ export async function enterShowcase(
     controller: 'userAvatar',
     state: { page },
   })
-  await ensureCatalog(['affordances:motion-' + config.greeting, 'affordances:finish-' + config.recipe])
+  await ensureCatalog(communityPorts)
   wardrobeChanges.addEventListener('change', paintChips, { signal })
   paintChips()
   const introduction = installGesture(stage, surface, config.greeting, root, life.signal, notice)

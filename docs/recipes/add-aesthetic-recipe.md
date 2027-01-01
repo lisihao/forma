@@ -1,14 +1,19 @@
 # 十分钟添加一套社区造型
 
-十分钟是上手目标。陌生作者与轻量模型独立盲测仍待测。
-B1 对应 GNM Real 的礼服造型。现有角色档案和社区配方可以分开保存。
+十分钟是上手目标。陌生真人与外部轻量模型的独立盲测仍待测。
+Forma 自身采用 [MIT + NO CLAUDE License (MITNC-1.0)](../../LICENSE)（`LicenseRef-MITNC-1.0`）。第三方素材沿用[各自许可](../../public/NOTICES.txt)。
+请先完成[环境准备](../community-quickstart.md)，在仓库根目录操作。
 
-## 1. 新建目录
+## 1. 建立文件夹
 
-只新增 `public/plugins/aesthetic-packs/berry-dusk/recipe.json`。
-目录名和 id 一致，使用小写英文短名。文件上限 8 KiB。
+小写英文短名，文件上限 8 KiB。
+```sh
+mkdir -p public/plugins/aesthetic-packs/berry-dusk
+```
 
-## 2. 写一份声明
+## 2. 写声明
+
+把下面的 JSON 保存为 `public/plugins/aesthetic-packs/berry-dusk/recipe.json`。目录名必须与 `id` 完全相同。
 
 ```json
 {
@@ -26,29 +31,18 @@ B1 对应 GNM Real 的礼服造型。现有角色档案和社区配方可以分�
 }
 ```
 
-至少填一项变化，省略的项目保持原样。不要加入脚本、网址或私有模型。
-
-| 字段 | 允许值 |
-| --- | --- |
-| lipFinish | gloss 水光、satin 缎光、matte 柔雾 |
-| tint | 六位十六进制唇色 |
-| hosiery | sheer15、sheer20、silk40、opaque80 |
-| lustre | natural、pearl |
-
-厚度是外观预设，未按真实织物透射率校准。
-插件经 S0 声明到 AI 工具目录，AI 只能提出预览。使用者确认一次才能落档。
-
-## 3. 校验并试用
+## 3. 校验、构建与试用
 
 ```sh
-node --import tsx --test tests/aesthetic.test.ts
+node tools/community/check-pack.mjs public/plugins/aesthetic-packs/berry-dusk
+npx --no-install vite build
 ```
 
-重新启动开发服务或重新构建。进入山海谷，选择写实伴侣和缎面礼服。
-在「房间应用 → 更衣镜」试用「暮色莓果」。也可以向已启用的本机模型说“试用整套暮色莓果”。
-选特写查看，再取消或采用。采用后可一次撤销整套变化。
-导出的 HTML 用按钮离线试妆。停用插件会撤下该配方，已采用的材料状态按摘要恢复。
-要卸载，删除自己的目录并重建。不要改角色、规划器或宿主。
+打开 [山海谷工作室](../community-quickstart.md#试玩)，选择「写实伴侣（GNM）」和礼服。
+在「房间应用 → 更衣镜」点「暮色莓果」，查看唇部或鞋口，再点「采用造型」。可一次撤销。
 
-如果没有看到配方，检查目录和 id、角色类型、礼服槽位及插件开关。
-声明校验失败时检查枚举值和色号。不能用未注册的字段添加新几何。
+在 `changes` 中至少填写一项，其余项目沿用当前值。厚度是视觉预设。
+`lipFinish` 可选 `gloss`、`satin`、`matte`，`tint` 是六位十六进制色号。
+`hosiery` 可选 `sheer15`、`sheer20`、`silk40`、`opaque80`，`lustre` 可选 `natural`、`pearl`。
+
+删除自己新增的文件夹后重新构建并刷新网页即可卸载。已导出的离线文件保留当时的版本。

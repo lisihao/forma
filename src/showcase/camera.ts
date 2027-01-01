@@ -1,3 +1,4 @@
+import type { MotionFrame } from '../motion/contracts'
 import { MathUtils, Vector3 } from 'three'
 import type { HabitatStage } from '../habitat/stage'
 export type Surface = NonNullable<ReturnType<HabitatStage['workSurface']>>
@@ -54,7 +55,9 @@ export function cameraDirector(stage: HabitatStage, surface: Surface, life: Abor
     last = s
     stage.frameAt(s.at, s.yaw, s.pitch, s.zoom)
   }
+  let manualRevision = 0
   const manual = () => {
+    manualRevision++
     stop()
     if (optics) lens(false)
   }
@@ -116,6 +119,36 @@ export function cameraDirector(stage: HabitatStage, surface: Surface, life: Abor
     go,
     stop,
     leave: manual,
+    track() {
+      stop()
+      view = 'shore'
+      if (optics) lens(false)
+      const started = performance.now(),
+        rev = manualRevision
+      const [yaw, pitch, zoom] = stage.angle()
+      const start = last?.at ?? shots.shore(false).at
+      return (f: MotionFrame) => {
+        if (manualRevision !== rev) return
+        // Only the camera follows the actor. All placement and contact
+        // come from the shared seat solver, including its transition phases.
+        const t = reduced ? 1 : MathUtils.smootherstep(performance.now() - started, 0, 830)
+        const blend = (a: number, b: number) => MathUtils.lerp(a, b, t)
+        const narrow = canvas.clientWidth < 700
+        const front = f.seat?.front
+        const angle = front ? Math.atan2(front[0], front[2]) + 0.36 : yaw
+        const at: [number, number, number] = [
+          f.root[0],
+          f.root[1] + 0.76 - 0.12 * f.seated,
+          f.root[2] + 0.12 * f.seated,
+        ]
+        set({
+          at: [blend(start[0], at[0]), blend(start[1], at[1]), blend(start[2], at[2])],
+          yaw: blend(yaw, angle),
+          pitch: blend(pitch, 0.08 + 0.05 * f.seated),
+          zoom: blend(zoom, (narrow ? 1.29 : 0.83) + 0.15 * f.seated),
+        })
+      }
+    },
     optics(on: boolean) {
       requested = on
       lens(on && view === 'face')

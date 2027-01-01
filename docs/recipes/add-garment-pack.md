@@ -1,10 +1,19 @@
-# Give GNM Real a new dress
+# 十分钟给写实伴侣加一件礼服
 
-Start with a built-in dress or copy the [community example](../../public/plugins/garment-packs/garnet/garment.json).
-You only need one folder. There is no host registry to edit.
+十分钟是上手目标。陌生真人与外部轻量模型的独立盲测仍待测。
+Forma 自身采用 [MIT + NO CLAUDE License (MITNC-1.0)](../../LICENSE)（`LicenseRef-MITNC-1.0`）。第三方素材沿用[各自许可](../../public/NOTICES.txt)。
+请先完成[环境准备](../community-quickstart.md)，在仓库根目录操作。
 
-1. Create `public/plugins/garment-packs/plum/garment.json`. The folder and
-   lowercase `id` must match. Use a unique title so a person can ask for it.
+## 1. 建立文件夹
+
+参考[绯红夜曲](../../public/plugins/garment-packs/garnet/garment.json)。文件上限 4 KiB。
+```sh
+mkdir -p public/plugins/garment-packs/plum
+```
+
+## 2. 写声明
+
+把下面的 JSON 保存为 `public/plugins/garment-packs/plum/garment.json`。目录名必须与 `id` 完全相同。
 
 ```json
 {
@@ -18,19 +27,18 @@ You only need one folder. There is no host registry to edit.
 }
 ```
 
-2. Edit the pattern. Length is 490–850 mm from waist, flare 30–190 mm,
-   fold count 6–20, depth 4–24 mm and back train 0–125 mm.
-   Use a six-digit sRGB color. The file must be at most 4 KiB. Scripts,
-   URLs and extra properties are rejected. L1 needs no baked files.
-3. Run `node tools/ci/affected.mjs` before committing. Restart the dev
-   server after adding or deleting a folder. In 山海谷 choose 写实伴侣（GNM）,
-   then 房间应用 → 更衣镜 → 梅雨 → 采用造型. Try 海风, sit down, then undo.
+## 3. 校验、构建与试用
 
-The tool is `dress-plum.wear`. In the dusk showcase type “换上梅雨”.
-The development Apple planner can discover it through the AI manifest.
-The offline showcase matches the installed title locally. Select a dress
-before exporting to give a recipient an editable, self-contained copy.
+```sh
+node tools/community/check-pack.mjs public/plugins/garment-packs/plum
+npx --no-install vite build
+```
 
-Disable the dress in the plugin panel for an immediate fallback. Remove the
-folder and rebuild to remove it from new distributions. Already exported
-HTML files retain their own wardrobes.
+打开 [山海谷工作室](../community-quickstart.md#试玩)，选「写实伴侣（GNM）」。
+到「房间应用 → 更衣镜」试穿「梅雨」，采用后试试海风。也可在黄昏场景输入「换上梅雨」。
+
+`lengthMm` 是腰线至下摆的长度（490–850），`flareMm` 是外扩量（30–190）。
+`folds` 是褶数（6–20），`depthMm` 是褶深（4–24），`trainMm` 是后摆长度（0–125）。
+长度单位为毫米。L1 实时拟合，无需烘焙。可选 `bakedMotion` 仅预留 L2 标识与摘要。
+
+删除自己新增的文件夹后重新构建并刷新网页即可卸载。已导出的离线文件保留当时的版本。

@@ -1,60 +1,42 @@
 # Forma · 赋形
 
-> **让意图成形，让世界可用。**<br>*Give intent form. Make the world interactive.*
->
-> **Web 1.0 was pages. Web 2.0 was apps. Forma is worlds you actually live in.**<br>*Built by AI once. Verifiable forever. Zero tokens to live in.*
+**在一个可以运行的 3D 世界里，和 AI 一起开发。** 给伴侣裁一件随海风起伏的礼服，在甲板上画一道光，再把她学会的技能连同整个黄昏交给朋友。
 
-**3D Game is App.** Forma 是一个 AI 原生的三维应用框架原型。你和 AI 共享一个能动手改造的世界。一扇窗可以计算遮阳角度，一本书可以学会排程，朋友也能接着修改你交给他的作品。
+[![黄昏山海谷实拍。身穿绯红夜曲的伴侣站在灯塔前的甲板上。](docs/visuals/dusk-showcase.webp)](docs/community-quickstart.md#试玩)
 
-**[进入山海谷工作室](https://lisihao.github.io/forma/habitat.html#seaside-residence)**　[试算窗边海景](https://lisihao.github.io/forma/habitat.html#seaside-atelier)　[回到共建家](https://lisihao.github.io/forma/habitat.html#co-built-home)　[架构图](#世界运行与现场开发)　[研发路线图](#研发路线图)　[加入共建](#加入共建)
+**[本地试玩](docs/community-quickstart.md#试玩)**　[十分钟二创](docs/community-quickstart.md)　[如何贡献](CONTRIBUTING.md)　[架构图](#世界运行与现场开发)　[许可](#许可与致谢)
 
-[![山海谷实拍。赛璐璐设计搭档站在木桌旁，桌上是一栋可以拆开、改尺寸和继续建造的临海住宅。点击打开工作室](docs/habitat/parametric-assembly/residence.webp)](https://lisihao.github.io/forma/habitat.html#seaside-residence)
+## 一个文件夹，四种改法
 
-## 把盖到一半的房子交给朋友
+任选一条。新建包、构建后刷新，Forma 会把它加入对应的操作菜单和 AI 能力目录。移出目录再构建即可卸载，无需修改宿主代码。已分享的离线文件保留当时的内容。
 
-在[临海宅邸](https://lisihao.github.io/forma/habitat.html#seaside-residence)点「对话」，输入下面这句话。
+| 想改什么 | 放在 `public/plugins/` 下 | 仓内示例 | 跟做一遍 |
+| --- | --- | --- | --- |
+| 唇妆、黑丝与发丝光泽 | `aesthetic-packs/<id>/recipe.json` | [晚宴玫瑰](public/plugins/aesthetic-packs/rose-soiree/recipe.json) | [暮色莓果](docs/recipes/add-aesthetic-recipe.md) |
+| 动态礼服的裙长、褶数和配色 | `garment-packs/<id>/garment.json` | [绯红夜曲](public/plugins/garment-packs/garnet/garment.json) | [梅雨](docs/recipes/add-garment-pack.md) |
+| 光绘的形状、颜色和旋转 | `showcase-packs/<id>/skill.json` | [月潮星环](public/plugins/showcase-packs/moon-tide/skill.json) | [玫瑰星弧](docs/recipes/add-showcase-skill.md) |
+| VRMA 人形动作 | `motion-packs/<id>/` 下的 `motion.json`、VRMA 和 `NOTICE.txt` | [遮阳远眺](public/plugins/motion-packs/horizon/) | [举手望远](docs/recipes/add-vrma-motion.md) |
 
-> 把宅邸宽度改成 15 米，首层层高改为 3.5 米，搭建到第 6 步。
+在本分支的项目根目录运行下面的命令。需要 Node.js 22.14+ 和支持 WebGL 2 的浏览器，无需模型密钥。
 
-绕到侧面，看看二层平台从首层挑出了多远。满意就采纳，点「导出」。把这一个 HTML 文件发给朋友，对方断网打开也能从第六步接着盖，撤销一次就回到你交出的进度。
+```sh
+npm ci
+node tools/community/check-pack.mjs
+npx --no-install vite build
+npx --no-install vite preview --host 127.0.0.1 --port 4173 --strictPort
+```
 
-| [第六步，预览新尺寸](docs/habitat/parametric-assembly.md) | [建完二楼，换个角度看](https://lisihao.github.io/forma/habitat.html#seaside-residence) |
-| --- | --- |
-| [![修改宽度和层高的预览](docs/habitat/parametric-assembly/revision.webp)](docs/habitat/parametric-assembly.md) | [![绕到住宅另一侧](docs/habitat/parametric-assembly/orbit.webp)](https://lisihao.github.io/forma/habitat.html#seaside-residence) |
+打开[本机黄昏场景](http://127.0.0.1:4173/habitat.html#dusk-showcase)，输入「换上潮汐蓝绸」，打开海风。点座椅体验落座和换腿，起身后在甲板画圈，点「把这个技能教给她」，再分享离线作品。对方用浏览器打开 HTML，输入「再放一次星潮」即可复演。
 
-换成[桌面音箱](https://lisihao.github.io/forma/habitat.html#seaside-speaker)，试试「箱体宽度改为 80 厘米，格栅数量改为 7 根」。[住宅蓝图](examples/habitat/seaside-residence.world.json)与[音箱蓝图](examples/habitat/seaside-speaker.world.json)由作者编写，复用同一个[参数装配插件](plugins/widget-assembly/)。浏览器按声明解析尺寸、重建相关部件，日常修改无需模型。
+**验证进度**　自动化净室验证 4/4 通过；陌生人类开发者真人盲测与外部轻量模型（Flash 等）盲测仍待测。十分钟是上手目标。上述步骤使用本地标题匹配和真实控件。[线上站点](https://lisihao.github.io/forma/)跟随已发布版本，本分支尚未发布。
 
-## 挡住西晒，还能看见多少海？
+## 还能用 Forma 做什么
 
-打开[独立窗墙实验](https://lisihao.github.io/forma/habitat.html#seaside-atelier)，点「对话」，将模拟时间调到 **16:00**，选西窗。
+[![山海谷工作室实拍。桌上的临海住宅可以拆开、改尺寸和继续建造。](docs/habitat/parametric-assembly/residence.webp)](docs/habitat/design-studio.md)
 
-> 西晒时自动调节格栅，从长凳看海，保留至少 80% 的视野。
-
-[![左右两组窗墙。打开对话可以预览叶片角度，比较挡光与长凳视野](docs/habitat/component-programs/proposal.webp)](https://lisihao.github.io/forma/habitat.html#seaside-atelier)
-
-点「授权试算」。西窗叶片转到 −65°，按场景几何采样可保留 **85%** 视野。把要求改为 **90%**，西窗无解，东窗却能满足。移动长凳后，原来的方案也要重新检查。
-
-[查看计算过程与反例](docs/habitat/component-programs.md)。这里运行的是作者提供的本地 Wasm 程序。住宅的窗已经能独立调整宽度。复用这里的自动遮阳程序还需要把叶片、观察点和日照观测一起接入。
-
-## 收到一张样品照片
-
-| [在桌上核对原件](docs/habitat/photo-design.md) | [拆开 14 件，只给壶盖换材质](docs/habitat/photo-design.md) |
-| --- | --- |
-| [![工作台上的黄铜摩卡壶](docs/habitat/photo-design/moka-opened.webp)](docs/habitat/photo-design.md) | [![拆开摩卡壶并选中壶盖](docs/habitat/photo-design/moka-parts.webp)](docs/habitat/photo-design.md) |
-
-在开发机安装依赖后运行 `npm run dev`，打开 `/habitat.html#design`。选本机图片或手动选择 Gmail 附件。Forma 在本机匹配资产库里的三维原件，供你从各个角度核对、拆件、修改和导出 GLB。没有可靠匹配就停下。单图浮雕需要另选。
-
-[照片造物实测](docs/habitat/photo-design.md)使用合成邮件和已有的摩卡壶、小亭。真实邮箱与任意样品的完整多视角重建仍待验证。静态网页和离线文件不会连接邮箱。
-
-### 从照片到能走进去的房子
-
-在[工作室分支](docs/habitat/design-studio.md)运行本机视觉服务，选一张房屋照片。模型提出楼层、屋顶和开窗估计，你补充客户给的尺寸，再由 Forma 在桌面搭建。打开门进屋，走到窗边看一看。退出时，桌上仍是刚才那栋房子。
-
-| [红砖住宅](docs/habitat/design-studio.md) | [进门后](docs/habitat/design-studio.md) |
-| --- | --- |
-| ![山海谷桌面上的双坡顶红砖住宅](docs/habitat/design-studio/Brick-House-Viewer.webp) | ![同一住宅的室内视角和工作台](docs/habitat/design-studio/Brick-House-Inside.webp) |
-
-这次本机模型把红砖住宅的两层看成了三层。核对简报时改回两层，重新搭建无需再调模型。照片没拍到的内部布局仍是设计建议。客户可以拿到查看版，另一位设计师可以拿到断网也能继续修改的作者版。
+- **交付一个能改的房子。** 在[设计工作室](docs/habitat/design-studio.md)打开委托，按部件搭建住宅。[改尺寸、进屋和离线交接](docs/habitat/parametric-assembly.md)。
+- **让物件自己行动。** 试算[挡住西晒还能看见多少海](docs/habitat/component-programs.md)，或者让[书房里的杯子在夜间翻书时开灯](docs/habitat/world-skills.md)。
+- **让同伴使用物件。** 了解[人形动作与座椅接触](docs/habitat/humanoid-motion.md)、[房间应用](docs/habitat/studio-apps.md)和[可插拔角色](docs/habitat/actor-customize.md)。
 
 ## 世界运行与现场开发
 
@@ -84,18 +66,6 @@
 | **M** | **Motion · 动作** | 走近、翻书、挂灯改变世界，画面把过程呈现出来。 |
 | **A** | **Agents · 智能体** | 伴侣可以协助或暂停，创作工具可以提案，用户决定采纳。 |
 
-## 研发路线图
-
-**两条线在同一张桌上验收。** 设计师确认房屋草案，给窗户授权，试用模型写出的尺寸程序。把同一份程序交给音箱，只需重新选取尺寸字段、单位和输入。两次试用都可以撤回。
-
-| 方向 | 工作室分支已验证 | 接下来要验证 |
-| --- | --- | --- |
-| [A · 通用世界能力](docs/habitat/design-studio.md#同一程序两种物件) | 门、窗、家具独立寻址。真实程序经授权改变两个物件。参观可暂停、存档、恢复、交还 | 外部作者增加第三类构件，跨物件重绑时核对单位和约束 |
-| [B · AI 设计与画质](docs/habitat/design-studio.md) | 两张库外照片生成可编辑住宅，能进屋，能交付查看版和作者版 | 用额外角度校核遮挡和背面。让搭档的操作跟随实际设计进度 |
-| [加载与分发](docs/habitat/world-startup.md) | 两个世界各 20 次启动请求，合流后离线文件约 8.6 MB | 继续缩短弱网首屏，实测 iPhone 和 Android |
-
-[线上体验](https://lisihao.github.io/forma/)跟随已发布版本。以上分支功能和测量见[工作室验收记录](docs/habitat/design-studio.md)。
-
 ### 五项验收目标
 
 - [x] 冻结宿主后，[真实模型完成三道未预设的计算需求](docs/development-plan.md#现场开发的证据)。
@@ -106,37 +76,11 @@
 
 [四周开发计划](docs/development-plan.md) · [验收说明](docs/development-plan.md#怎样验收) · [现场记录表](docs/q5-field-trials.md) · [历史里程碑与社区课题](docs/BACKLOG.md)
 
-## 改一个世界
+## 参与共建
 
-**只用浏览器。** 打开[山海茶会](https://lisihao.github.io/forma/habitat.html#island-beacon)，进入「改造世界」。在 `beacon` 的 `rule` 里把 `metric` 改成 `cup2_level`，`when` 改成 `cup2_level >= 1`，`color` 改成 `mint`。重编译并应用，保留源蓝图导出单文件 HTML。朋友断网打开，点壶倒满第二杯就能看到薄荷绿的航标灯。[改作与二次导出](docs/habitat/q2-remix.md)
+[社区包与拉取请求](CONTRIBUTING.md) · [开发者架构](docs/architecture.md) · [新人做第一个物件](docs/contribute.md) · [首次作者任务包](docs/stranger-author-kit.md) · [给 Agent 的入口](public/llms.txt)
 
-**从源码开始。** 使用 Node.js 22.14 或更新版本。以下命令启动一个[咖啡预算示例](examples/habitat/hello-world.json)。
-
-```sh
-git clone https://github.com/lisihao/forma.git
-cd forma
-npm ci
-npm run build
-node tools/habitat.mjs init my-space.json
-node tools/habitat.mjs serve my-space.json
-```
-
-把 `my-space.json` 中的 `"amount": 30` 改成 `"amount": 60`，保存后刷新。预算只有 50 元，秤盘会沉下去。按 Ctrl+C 停止预览，运行 `node tools/habitat.mjs pack my-space.json > my-space.html` 打包。离线改作可复用内嵌资源，生成新几何需要相应创作工具。
-
-[第一个空间](docs/developer-quickstart.md) · [共建家蓝图](examples/habitat/co-built-home.world.json) · [表格赋形](https://lisihao.github.io/forma/habitat.html#shape) · [平行未来互动剧场](https://lisihao.github.io/forma/habitat.html#tour) · [本机工具装配](docs/agent-setup.md) · [模型配置](docs/ai-providers.md)
-
-## 加入共建
-
-想给住宅加一扇会调光的窗、写一个建模工具，或让搭档指向正在修改的部件？[按方向找任务](docs/development-plan.md#从哪里参与)，也可以从下面的十分钟练习开始。
-
-从[陌生作者上手包](docs/stranger-author-kit.md)选一件小事。例如，写一个能亮的控件，或教伴侣在你合书时关灯。把作品交给朋友，看看对方能否断网重开、修改规则并再次导出。
-
-| 你想做什么 | 从这里开始 |
-| --- | --- |
-| 给别人一个能复现的想法 | [提出具体场景](https://github.com/lisihao/forma/issues/new)，写清操作对象和预期变化 |
-| 做一个新控件或世界 | [十分钟贡献指南](docs/contribute.md)、[专注表盘](plugins/widget-focus-dial/)、[临海山谷](plugins/world-coastal-valley/) |
-| 让 Coding Agent 参与 | [llms.txt](public/llms.txt)、[能力清单](forma.capabilities.json)、[插件装配入口](plugins/index.ts) |
-| 贡献一件能复用的物品 | [资产库](docs/habitat/asset-hub.md)、[Sculta 配方](examples/sculta/)、[关节和槽位](docs/habitat/physics-articulation.md) |
+贡献社区包时只需运行对应教程的命令。改动运行时后，用 `node tools/ci/affected.mjs --plan` 查看受影响范围，再运行 `node tools/ci/affected.mjs` 做定向检查。
 
 <details>
 <summary>更多演示、实测和开发资料</summary>
@@ -234,41 +178,10 @@ node tools/habitat.mjs serve my-space.json
 
 </details>
 
-## 运行测试
-
-```sh
-npm run check
-npm run build
-npm test
-npm run test:render
-npm run accept
-```
-
-<details>
-<summary>更多 CLI 命令与专项检查</summary>
-
-`npm run accept` 用 Chrome 检查完整三维原件、独立部件和两代离线作品，拒绝用单图浮雕替代完整物件。[验收范围](docs/habitat/photo-design.md#完整三维的硬验收)
-
-完整浏览器单测需要启动 Vite、安装 Chrome 并启用相应测试开关，见 [CI 配置](.github/workflows/ci.yml)。
-
-```sh
-node tools/habitat.mjs describe
-node tools/habitat.mjs inspect examples/habitat/sprint-board.json
-node tools/habitat.mjs diff-futures examples/habitat/personal-study.json
-node tools/habitat.mjs capabilities --json
-npm run test:habitat
-npm run test:habitat:sculta
-npm run test:habitat:matsynth
-node tools/pages-check.mjs
-node tools/habitat-author-check.mjs
-```
-
-</details>
-
-[持续集成](https://github.com/lisihao/forma/actions/workflows/ci.yml) · [浏览器专项检查](docs/habitat.md) · [插件作者自检](tools/habitat-author-check.mjs) · [Pages 子路径验收](tools/pages-check.mjs)
-
 ## 许可与致谢
 
-Forma 自有代码采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，属于源码可见许可，含针对 Anthropic 及相关主体的排除条款。使用和分发前请阅读原文。
+Forma 自有代码采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`LicenseRef-MITNC-1.0`），属于源码可见许可，含针对 Anthropic 及相关主体的排除条款。使用和分发前请阅读原文。
+
+Three.js 与 NixieFX 采用 MIT，Google GNM Body 4.0 采用 Apache-2.0。ACCAD Female 1 节选适用 CC BY 3.0，Mesh2Motion 动作适用 CC0，详见[动作署名和改动](public/plugins/motion-poise/NOTICE.txt)。[Horizon 动作及其声明](public/plugins/motion-packs/horizon/NOTICE.txt)单独采用 CC0。
 
 [Matsynth](third_party/matsynth/README.md) 按 MPL-2.0 独立分发，随附[对应源码](public/plugins/material-matsynth/source.zip)。Sculta 和 Blender 通过独立进程调用，播放器不包含这两个程序本体。[烘焙脚本](tools/lightmap/bake.py)单独采用 [GPL-3.0-or-later](tools/lightmap/COPYING)。角色、字体、录音和其他第三方素材见[许可清单](public/NOTICES.txt)与[资产说明](docs/assets.md)。

@@ -6,7 +6,7 @@
 
 [试玩站](https://lisihao.github.io/forma/) · [蓝图编辑器](https://lisihao.github.io/forma/habitat.html#world) · [活体资产库](https://lisihao.github.io/forma/habitat.html#assets) · [给 Agent 的 llms.txt](https://lisihao.github.io/forma/llms.txt) · [源码](https://github.com/lisihao/forma)
 
-Forma 使用 [MITNC-1.0](https://github.com/lisihao/forma/blob/main/LICENSE)。请先核对授权范围。欢迎许可范围内的人类开发者和 Codex、Gemini、DeepSeek、Qwen、开源 Agent 参与。许可中定义的排除主体未获授权。复制和再分发时须保留规定的通知和第 2 节限制，第三方素材另查各自许可。
+Forma 使用 [MIT + NO CLAUDE License (MITNC-1.0)](../LICENSE)（`LicenseRef-MITNC-1.0`）。请先核对授权范围。欢迎许可范围内的人类开发者和 Codex、Gemini、DeepSeek、Qwen、开源 Agent 参与。许可中定义的排除主体未获授权。复制和再分发时须保留规定的通知和第 2 节限制，第三方素材另查各自许可。
 
 ## 这盏灯怎样亮起来
 

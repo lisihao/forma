@@ -2,6 +2,8 @@ import { habitatProject, readHabitat } from '../composer/habitat'
 import type { Host } from '../habitat/design-dialog'
 import { plugins } from '../plugins/runtime'
 import { ensureCatalog } from '../plugins/activation'
+import recipes from '../../tools/aesthetic/installed'
+import motions from '../../tools/motion/installed'
 import { wear } from '../../plugins/actor-gnm-real/garment'
 import { finishPlan } from '../../plugins/actor-gnm-real/finish'
 import { showcaseSchema, type Circle } from './contracts'
@@ -46,17 +48,25 @@ export async function commitLookOrSkill(
   const approval = owner.preview(owner.begin(), habitatProject(spec))
   host.adopt(owner, approval, { spec, ir }, previous)
 }
+// Discover declarative packs without fetching their lazy assets.
+export const communityPorts = [
+  'affordances:motion',
+  ...recipes.map((p) => 'affordances:finish-' + p.id),
+  ...motions.map((p) => 'affordances:motion-' + p.id),
+]
+const prefixes = ['circle-', 'dress-', 'finish-', 'motion-']
+const order = (id: string) => prefixes.findIndex((prefix) => id.startsWith(prefix))
 export const catalogue = () =>
   plugins
     .aiManifest({ widgets: ['showcase'] })
-    .filter((g) => g.id.startsWith('circle-') || g.id.startsWith('dress-'))
-    .sort((a, b) => Number(a.id.startsWith('dress-')) - Number(b.id.startsWith('dress-')))
+    .filter((g) => order(g.id) >= 0)
+    .sort((a, b) => order(a.id) - order(b.id))
 export const vfxPort = () => ensureCatalog(['affordances:vfx-nixie'])
 export async function selectAction(text: string, look: string, turns: Decision[], signal: AbortSignal) {
-  // Locally matched dresses need no VFX chunk. Development still gives
+  // An exact match needs only its own plugin. Development still gives
   // the full manifest to the local planner, even for an exact title.
   if (!import.meta.env?.DEV || document.getElementById('portable')) {
-    const dress = catalogue().find((g) => g.id.startsWith('dress-') && text.includes(g.title))
+    const dress = catalogue().find((g) => text.includes(g.title))
     if (dress?.tools[0]) return dress.tools[0].id
   }
   await vfxPort()
@@ -67,8 +77,7 @@ export async function selectAction(text: string, look: string, turns: Decision[]
       (t) =>
         t.id === look ||
         t.id.startsWith('showcase.') ||
-        t.id.startsWith('circle-') ||
-        t.id.startsWith('dress-') ||
+        order(t.id) >= 0 ||
         t.id === 'vfx-nixie.draw' ||
         t.id === 'vfx-nixie.cast',
     )

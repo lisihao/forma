@@ -214,3 +214,106 @@ body.in-showcase {
     animation: none;
   }
 }
+
+/* Keep the live action in frame, with Esc and manual camera control available. */
+#dusk[data-phase='moving'] .dusk-chips {
+  visibility: hidden;
+}
+#dusk[data-phase='moving'] .dusk-field {
+  opacity: 0.36;
+}
+#dusk[data-phase='drawing'] #dusk-poses,
+#dusk[data-phase='drawing'] #dusk-breeze {
+  display: none;
+}
+@media (max-width: 540px) {
+  #dusk .dusk-toolbar {
+    gap: 5px;
+    right: 10px;
+  }
+  #dusk .dusk-toolbar #dusk-workbench {
+    padding: 0 12px;
+  }
+  #dusk .dusk-chips button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 374px) {
+  #dusk .dusk-toolbar #dusk-workbench svg {
+    display: none;
+  }
+}
+#dusk .dusk-credits {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 22px);
+  left: clamp(16px, 3vw, 42px);
+  z-index: 1;
+  pointer-events: auto;
+}
+.dusk-credits summary {
+  list-style: none;
+  font:
+    italic 600 26px/44px Georgia,
+    serif;
+  text-shadow: 0 1px 9px #311424c7;
+  cursor: pointer;
+  width: fit-content;
+}
+.dusk-credits summary::-webkit-details-marker {
+  display: none;
+}
+.dusk-credits[open] {
+  background: #211c25f5;
+  max-width: min(340px, 90vw);
+  padding: 0 18px 12px;
+  border-radius: 16px;
+  font: 14px/1.6 var(--face);
+}
+.dusk-credits p {
+  margin: 0 0 8px;
+  color: var(--dusk-paper);
+}
+#dusk[data-shared] {
+  background: linear-gradient(transparent 48%, rgba(17, 10, 18, 0.8));
+}
+#dusk[data-shared] form {
+  width: min(760px, 95%);
+}
+#dusk[data-shared] .dusk-hint output {
+  font:
+    500 clamp(20px, 2.5vw, 42px)/1.6 'Songti SC',
+    'STSong',
+    serif;
+  background: none;
+  color: var(--dusk-paper);
+  text-align: center;
+  text-shadow: 0 2px 10px #251615;
+  padding: 0;
+  border: none;
+  margin-bottom: 12px;
+}
+#dusk[data-shared] .dusk-field {
+  max-width: 560px;
+  margin: auto;
+}
+#dusk[data-shared] .dusk-hint small {
+  font: 12px/1.6 var(--face);
+}
+@media (max-width: 540px) {
+  #dusk .dusk-credits {
+    top: 15px;
+    left: 10px;
+  }
+  .dusk-credits summary {
+    font-size: 20px;
+  }
+  #dusk .dusk-toolbar {
+    gap: 4px;
+  }
+}
+@media (max-width: 445px) {
+  #dusk:has(#dusk-wide:not([hidden])) .dusk-credits {
+    top: 64px;
+  }
+}
