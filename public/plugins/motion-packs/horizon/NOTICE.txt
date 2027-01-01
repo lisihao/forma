@@ -1,0 +1,9 @@
+Horizon / 遮阳远眺
+2027 Forma contributors. CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+horizon.vrma is an original programmatically authored motion created for this example.
+Normalized T-pose joint offsets and rotations were constructed from scratch.
+It uses a five-part reach, a held look across the horizon, and a smooth return.
+No motion capture, third-party animation, character, photograph or texture is included.
+The dedication applies only to this motion and its declaration.

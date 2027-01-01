@@ -1,0 +1,11 @@
+{
+  "format": "forma.motion/1",
+  "id": "horizon",
+  "title": "遮阳远眺",
+  "description": "站在原地抬起右手遮住阳光，另一侧手臂舒展，转头远望海面。",
+  "phase": "standing",
+  "mask": "torsoArms",
+  "file": "horizon.vrma",
+  "seconds": 4.8,
+  "credit": "Forma contributors · original procedural motion · CC0-1.0"
+}
