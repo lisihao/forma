@@ -1,3 +1,4 @@
+import installed, { collect } from './motion/installed'
 import { toolset } from '../src/plugins/ai-manifest'
 import { delivery } from './browser-delivery'
 import type { ExtensionEntry } from '../src/plugins/selection'
@@ -11,6 +12,14 @@ import type { Plugin } from 'vite'
 export function browserPlugins(): Plugin[] {
   let manifest: { plugins: PluginRuntime; entries: ExtensionEntry[] }
   return [
+    {
+      name: 'forma-motion-manifests',
+      enforce: 'pre',
+      load(id) {
+        if (id === resolve('tools/motion/installed.ts'))
+          return 'export default ' + JSON.stringify(collect())
+      },
+    },
     {
       name: 'forma-browser-plugins',
       apply: 'build',
@@ -68,9 +77,13 @@ export function browserPlugins(): Plugin[] {
                   }
                 }),
             ) +
-            ',load:()=>import(' +
-            JSON.stringify('./' + p.id + '/index.ts') +
-            ')}'
+            ',load:()=>' +
+            (installed.some((d) => 'motion-' + d.id === p.id)
+              ? "import('./motion-poise/bundled').then(m=>({default:m.default.find(p=>p.id===" +
+                JSON.stringify(p.id) +
+                ')}))'
+              : 'import(' + JSON.stringify('./' + p.id + '/index.ts') + ')') +
+            '}'
           )
         })
         manifest = { plugins, entries }

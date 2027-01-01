@@ -107,6 +107,9 @@ export function scopedHabitatResources(selection: HabitatResourceSelection, omit
     for (const path of Object.values(habitatLights)) result.add(path)
   }
   add('worlds', selection.skin)
+  if (world?.seats)
+    for (const a of plugins.affordances.list())
+      if (a.world === 'ai-tools' && a.id.startsWith('motion-')) add('affordances', a.id)
   // Matsynth is a host-wide material service. Its source archive accompanies its WASM.
   add('widgets', 'matsynth-swatch')
   for (const id of selection.widgets) add('widgets', id)

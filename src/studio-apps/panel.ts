@@ -421,7 +421,7 @@ export function studioApps(
     postBake?: string[],
   ) {
     valid(signal)
-    if (tool.startsWith('motion.')) change('motion')
+    if (tool.startsWith('motion.') || tool.startsWith('motion-')) change('motion')
     if (tool.startsWith('desktop.')) change('devices')
     if (tool.startsWith('depth-interior.')) change('window')
     if (tool.startsWith('humanoit.')) change('mirror')
@@ -773,6 +773,7 @@ export function studioApps(
     }
     nameTab(name)
     if (name === 'motion') {
+      motions?.draw()
       content.replaceChildren(motions?.group ?? el('p', '当前角色或场景未提供可用座椅。'))
       if (motions) notify('可以点选，也可以直接说出你想要的姿态。')
     }

@@ -22,6 +22,7 @@ export const motionIntent = z.discriminatedUnion('op', [
     gait: z.enum(['captured', 'styled']),
   }),
   z.strictObject({ ...header, op: z.literal('gesture'), gesture }),
+  z.strictObject({ ...header, op: z.literal('clip'), key: id, strength: z.number().min(0.35).max(1) }),
   z.strictObject({ ...header, op: z.literal('cancel'), requestId: id }),
 ])
 export type MotionIntent = z.infer<typeof motionIntent>
@@ -127,6 +128,7 @@ export type MotionCaps = {
   poses: readonly Pose[]
   gestures: readonly string[]
   gaits: readonly ('captured' | 'styled')[]
+  vrma?: boolean
   gripHands?: readonly Side[]
   rigVersion: string
   stack: boolean

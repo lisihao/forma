@@ -1,3 +1,4 @@
+import { currentPack, eligible, type MotionPack } from '../motion/community'
 import { exposeMotion } from '../motion/scope'
 import { Vector3 as V, type Scene } from 'three'
 import { chair } from '../motion/seats'
@@ -37,7 +38,15 @@ type Env = {
 type Place = { at: Vec3; yaw: number; seat?: SeatSample; pose?: Pose; hands: HandMode }
 type Segment = { phase: Phase; seconds: number; at: (f: MotionFrame, t: number) => void }
 type Job = { id: string; start: number; from: Place; to: Place; segments: Segment[]; target?: Model }
-type Layer = { id: string; clip: string; start: number; length: number; talk: boolean }
+type Layer = {
+  id: string
+  clip: string
+  start: number
+  length: number
+  talk: boolean
+  pack?: MotionPack
+  strength?: number
+}
 const duration = (id: string) => catalog.clips.find((c) => c.id === id)!.durationS
 const angle = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
 const leg = (p?: Pose) => (p?.endsWith('R') ? 'R' : 'L')
@@ -192,7 +201,12 @@ export class MotionDirector {
     this.seats = definitions.map((d) => chair(env.scene, d))
     this.#release = exposeMotion(() =>
       env.actor.active && env.actor.call('motionCaps', (a) => a.motionCaps?.())
-        ? { seats: this.seats.map((t) => t.d), posture: this.snapshot(), busy: !!this.pending }
+        ? {
+            seats: this.seats.map((t) => t.d),
+            posture: this.snapshot(),
+            busy: !!this.pending,
+            vrma: env.actor.call('motionCaps', (a) => a.motionCaps?.()?.vrma),
+          }
         : undefined,
     )
   }
@@ -328,7 +342,25 @@ export class MotionDirector {
       lower(segments, sit, true, load)
       to = { ...sit, pose: undefined }
     }
-    if (intent.op === 'gesture') {
+    if (intent.op === 'clip') {
+      const pack = currentPack(intent.key)
+      if (
+        !pack ||
+        !eligible(pack, !!from.pose) ||
+        !env.actor.call('motionCaps', (a) => a.motionCaps?.()?.vrma)
+      )
+        return this.#event(id, 'blocked', 'unsupported')
+      load.add(intent.key)
+      layer = {
+        id,
+        clip: intent.key,
+        start: 0,
+        length: pack.seconds,
+        talk: false,
+        pack,
+        strength: intent.strength,
+      }
+    } else if (intent.op === 'gesture') {
       const clip =
         intent.gesture === 'talk'
           ? from.pose
@@ -401,6 +433,7 @@ export class MotionDirector {
       await prepare([...load], controller.signal)
       if (controller.signal.aborted)
         return this.events.findLast((e) => e.id === id && e.event === 'cancelled')!
+      if (layer?.pack && currentPack(layer.clip) !== layer.pack) return this.interrupt('cancelled')!
       if (!env.actor.active || this.#disposed) return this.interrupt('rigChanged')!
       const start = performance.now() / 1000
       this.#loading = undefined
@@ -422,6 +455,8 @@ export class MotionDirector {
     if (!this.active()) return { needsPose: false, frame: this.#last }
     this.#dirty = false
     const env = this.#env
+    if (this.#layer?.pack && currentPack(this.#layer.clip) !== this.#layer.pack)
+      this.interrupt('cancelled')
     let f = this.#place ? stable(this.#place, this.#last?.requestId ?? 'rest', this.#epoch) : undefined
     if (this.#job) {
       const job = this.#job
@@ -453,19 +488,20 @@ export class MotionDirector {
       }
     }
     if (this.#layer) {
-      const { id, start, clip, length, talk } = this.#layer
+      const { id, start, clip, length, talk, pack, strength } = this.#layer
       const t = now - start
       if (t >= length || env.reduced) {
         this.#layer = undefined
         this.#event(id, 'completed')
       } else {
         f ??= stable({ ...env.position(), hands: neutral }, id, this.#epoch)
-        const mask = clip === 'mesh-head-nod' ? 'neckHead' : f.pose ? 'torsoHead' : 'torsoArms'
+        const mask =
+          pack?.mask ?? (clip === 'mesh-head-nod' ? 'neckHead' : f.pose ? 'torsoHead' : 'torsoArms')
         const w = ease(t, 0, 0.2) * (1 - ease(t, length - 0.27, length))
         f.layers.push({
           id: clip,
           tS: t,
-          weight: w * (f.pose?.startsWith('cross') ? 0.47 : 0.81),
+          weight: w * (strength ?? (f.pose?.startsWith('cross') ? 0.47 : 0.81)),
           mask,
         })
         if (talk && t > 0.55 && t < 1.39)

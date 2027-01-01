@@ -28,6 +28,7 @@ const caps: MotionCaps = {
   poses,
   gestures: ['nod', 'talk', 'listen', 'greet'],
   gaits: ['styled', 'captured'],
+  vrma: true,
   gripHands: [],
   stack: true,
   rigVersion: 'gnr1-vrma',

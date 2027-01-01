@@ -478,6 +478,21 @@ try {
   })
   const reopened = await save('reopened')
   assert.deepEqual(reopened.posture, right.posture)
+  // Count built-in and independently registered clips separately. Both
+  // the clip and its credit must survive a trip through the real exporter.
+  const manifest = await page.evaluate(() => {
+    const keys = Object.keys(JSON.parse(document.getElementById('forma-world-resources').textContent))
+    const addons = window.__habitat.plugins
+      .filter((p) => p.enabled && p.id.startsWith('motion-') && p.id !== 'motion-poise')
+      .flatMap((p) => p.extensions.flatMap((e) => e.resources ?? []))
+      .filter((p) => p.startsWith('/plugins/motion-packs/'))
+    return {
+      files: keys.filter((k) => k.startsWith('/plugins/motion-packs/')).sort(),
+      expected: addons.sort(),
+    }
+  })
+  assert.deepEqual(manifest.files, manifest.expected)
+  capture.communityAssets = manifest.files
   if (real) {
     assert.equal(await page.evaluate(() => window.__habitat.stage.guide.format), 'GNR1')
     assert.ok(
@@ -485,7 +500,8 @@ try {
         const files = JSON.parse(document.getElementById('forma-world-resources').textContent)
         const keys = Object.keys(files)
         return (
-          keys.filter((k) => k.endsWith('.vrma')).length === 12 &&
+          keys.filter((k) => k.startsWith('/plugins/motion-poise/standard/') && k.endsWith('.vrma'))
+            .length === 12 &&
           !keys.some((k) => k.endsWith('.fpm')) &&
           keys.includes('/plugins/motion-poise/NOTICE.txt')
         )

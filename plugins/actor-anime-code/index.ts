@@ -142,6 +142,7 @@ export function mountPilot(
             gestures: ['talk', 'greet', 'nod', 'listen'],
             stack: true,
             gaits: ['captured', 'styled'],
+            vrma: true,
             rigVersion: 'pilot-1',
           }
         : undefined,

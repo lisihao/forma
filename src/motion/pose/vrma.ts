@@ -3,7 +3,9 @@
 // and reuse the exact same track sampler, with no loader in the boot bundle.
 import { Quaternion as Q, Vector3 as V, LoadingManager, type Matrix4 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { sample, verifiedClipBytes, type Clip, type Track } from './clips'
+import { sample, verifiedClipBytes, type Clip, type Track, mapping, maskAllows } from './clips'
+import { currentPack, packFile } from '../community'
+import { readWorldResource } from '../../composer/world-resources'
 
 export type HumanoidBasis = {
   bones: ReadonlyMap<string, { target: string; parentWorld: Q; world: Q }>
@@ -69,6 +71,24 @@ export async function decodeVrma(
   return { restHip, tracks, duration: clip.duration }
 }
 export async function loadStandardClip(id: string) {
+  if (id.startsWith('vrma:')) {
+    const pack = currentPack(id)
+    if (!pack) throw Error('该动作包已停用')
+    const data = await readWorldResource(packFile(pack))
+    const digest = Array.from(
+      new Uint8Array(await crypto.subtle.digest('SHA-256', data.slice())),
+      (n) => n.toString(16).padStart(2, '0'),
+    ).join('')
+    if (digest !== pack.sha256) throw Error('动作文件与登记版本不符')
+    const clip = await decodeVrma(data)
+    if (currentPack(id) !== pack || Math.abs(clip.duration - pack.seconds) > 0.035)
+      throw Error('动作时长或版本不符')
+    clip.tracks = clip.tracks.filter(
+      (t) => t.rotation && mapping[t.bone] && maskAllows(pack.mask, mapping[t.bone]),
+    )
+    if (!clip.tracks.length) throw Error('所选骨区没有可播放的旋转轨道')
+    return clip
+  }
   const { source, bytes } = await verifiedClipBytes(id, 'vrma')
   return decodeVrma(bytes, source.absentRotations)
 }

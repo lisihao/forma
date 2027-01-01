@@ -163,6 +163,7 @@ test('motion touches the seat runtime and its browser pass, without hiding mixed
   const paths = ['src/motion/contracts.ts', 'plugins/motion-poise/index.ts']
   const selected = tasks(...paths)
   assert.deepEqual(selected.flatMap((t) => t.tests ?? []).sort(), [
+    'tests/motion-community.test.ts',
     'tests/motion-room.test.ts',
     'tests/motion.test.ts',
   ])
@@ -184,4 +185,13 @@ test('a fitted role runs its motion evidence and keeps the shader and unrelated 
     ['actor-gnm-real'],
   )
   assert.ok(!selected.some((t) => ['customize', 'home', 'skills'].includes(t.id)))
+})
+
+test('a community VRMA alone validates the pack and both room adapters', () => {
+  const selected = tasks('public/plugins/motion-packs/new-clip/move.vrma')
+  const tests = selected.flatMap((t) => t.tests ?? [])
+  for (const name of ['community', 'room', 'gnm-room']) {
+    assert.ok(tests.includes(`tests/motion-${name}.test.ts`))
+  }
+  assert.ok(!selected.some((t) => ['home', 'skills', 'customize'].includes(t.id)))
 })

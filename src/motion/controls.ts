@@ -1,3 +1,4 @@
+import { eligible, playablePacks } from './community'
 import { el, button } from '../studio/controls'
 import type { MotionDirector } from '../habitat/motion-director'
 import type { HabitatStage } from '../habitat/stage'
@@ -72,6 +73,15 @@ export function motionControls(
     cmd(id, label, () => send('pose', { pose: id, hands }))
   const group = el('div', undefined, 'motion-controls')
   const subtitle = el('small', '落座后选坐姿。双手叠放时，可以交谈或换腿。')
+  const extras = el('div', undefined, 'apps-row')
+  const refreshPacks = () => {
+    const seated = !!director.snapshot()?.pose
+    const choices = playablePacks().filter((p) => eligible(p, seated))
+    extras.hidden = !choices.length
+    extras.replaceChildren(
+      ...choices.map((p) => cmd('pack-' + p.id, p.title, () => run('motion-' + p.id + '.play', {}))),
+    )
+  }
   const draw = () =>
     group.replaceChildren(
       row(
@@ -97,6 +107,7 @@ export function motionControls(
         cmd('stand', '起身', () => send('stand')),
         cmd('cancel', '停下', () => send('cancel')),
       ),
+      extras,
       el('small', '查看角度'),
       row(
         ...['全景', '正面', '侧面', '手部', '鞋底'].map((label, i) => {
@@ -106,7 +117,19 @@ export function motionControls(
       ),
     )
   draw()
+  refreshPacks()
+  let lastSeat = !!director.snapshot()?.pose,
+    reframeClip = false
   director.follow = (f) => {
+    if (lastSeat !== !!director.snapshot()?.pose) {
+      lastSeat = !lastSeat
+      refreshPacks()
+    }
+    if (reframeClip && f?.layers.some((l) => l.id.startsWith('vrma:'))) {
+      reframeClip = false
+      const y = f.seat && f.pose ? f.seat.originWorldM[1] + 0.53 : f.root[1] + 1.27
+      stage.frameAt([f.root[0], y, f.root[2]], f.yaw + 0.1, 0.06, 1.53)
+    }
     if (!f || !['approach', 'align', 'descent', 'rise'].includes(f.phase)) return
     const entry = place()
     if (!entry) return
@@ -142,6 +165,7 @@ export function motionControls(
             ? '动作资源未就绪，请检查本机资源。'
             : '当前状态无法执行这项动作。',
       )
+    reframeClip = op === 'clip'
     if (op === 'pose' || op === 'swap') look(view === 'wide' ? 'full' : view)
     notify(
       (
@@ -152,6 +176,7 @@ export function motionControls(
           stand: '收腿起身。',
           walk: '正在走近。',
           gesture: '正在回应。',
+          clip: '正在表演。',
           cancel: '已停下。',
         } as Record<string, string>
       )[op],
@@ -160,6 +185,7 @@ export function motionControls(
   }
   return {
     group,
+    draw: refreshPacks,
     effect,
     look,
     close: () => {

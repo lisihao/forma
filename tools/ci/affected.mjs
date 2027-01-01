@@ -313,14 +313,18 @@ function providerChange(paths, refs) {
 // every changed hunk in each shared file is motion wiring. Mixed edits take
 // the ordinary dependency walk, including unrelated consumers as required.
 const motionPath =
-  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/actor-gnm-real\/(?:poise|drape|rig|runtime|index)\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-gnm)?(?:-room)?\.test\.ts$)/
+  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/motion-packs\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/actor-gnm-real\/(?:poise|drape|rig|runtime|index)\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-gnm|-community)?(?:-room)?\.test\.ts$)/
 const motionPorts = [
   [
     /^plugins\/actor-anime-code\/(?:index|motion|resources|runtime)\.ts$/,
-    /motion|poise|ctx\.ready|clips\.flatMap|\.tracks\.map|accad-|\.fpm/i,
+    /motion|vrma|poise|ctx\.ready|clips\.flatMap|\.tracks\.map|accad-|\.fpm/i,
   ],
   [/^plugins\/world-coastal-valley\/index\.ts$/, /seats/],
-  [/^plugins\/index\.ts$/, /poise/],
+  [/^plugins\/index\.ts$/, /poise|communityMotions/],
+  [/^src\/composer\/world-resources\.ts$/, /motion-/],
+  [/^tools\/(?:browser-plugins|player)\.ts$/, /motion[-/]|motion\\\//],
+  [/^plugins\/actor-gnm-real\/complexion\.ts$/, /transmissionYarn|venous|extensor/],
+  [/^tools\/gnm\/(?:compile-bg3-pack|evening)\.py$/, /instep|limb_field|unbend|relief=/],
   [
     /^src\/habitat\/(?:app|stage)\.ts$/,
     /motion|posture|taskPerformance|director|starting\s*=|workTask/i,
@@ -342,6 +346,8 @@ export function motionWiring(file, patch) {
 function motionChange(paths, refs) {
   if (!paths.some((f) => motionPath.test(f))) return false
   return paths.every((f) => {
+    if (f === 'public/plugins/actor-gnm-real/gnm-bg3-pack.bin' || f === 'tools/gnm/limb_field.py')
+      return true
     if (motionPath.test(f) || f.endsWith('.md') || suites.find(([id]) => id === 'routing')[1].test(f))
       return true
     if (!refs.length || !existsSync(f) || !motionPorts.some(([path]) => path.test(f))) return false
@@ -363,9 +369,16 @@ export function plan(paths, full = false, refs = []) {
   const tasks = suites
     .filter(([, pattern]) => full || hit(pattern))
     .map(([id, , weight]) => ({ id, weight }))
-  const inspect = full || hit(/\.(?:[cm]?[tj]sx?|json|css|wasm|glb|fdi|bin|png|html|webp)$/)
+  const inspect = full || hit(/\.(?:[cm]?[tj]sx?|json|css|wasm|glb|vrma|fdi|bin|png|html|webp)$/)
   if (inspect) {
     const motionTests = new Set(['tests/motion.test.ts', 'tests/motion-room.test.ts'])
+    if (
+      surfaces.some((f) =>
+        /motion-packs|motion-community|motion-poise|motion\/|motion-director/.test(f),
+      )
+    ) {
+      motionTests.add('tests/motion-community.test.ts')
+    }
     if (
       surfaces.some(
         (p) =>
@@ -377,7 +390,7 @@ export function plan(paths, full = false, refs = []) {
     }
     if (
       surfaces.some((p) =>
-        /^(?:plugins\/actor-gnm-real\/|tests\/motion-gnm|src\/motion\/pose\/|tools\/motion\/(?:gnm-|check\.mjs))/.test(
+        /^(?:plugins\/actor-gnm-real\/|public\/plugins\/(?:actor-gnm-real|motion-packs)\/|tests\/motion-gnm|src\/motion\/(?:community|pose\/)|tools\/motion\/(?:gnm-|check\.mjs))/.test(
           p,
         ),
       )

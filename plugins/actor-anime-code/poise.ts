@@ -1,6 +1,6 @@
-import { Matrix4, type Object3D, type SkinnedMesh } from 'three'
+import { Matrix4, Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three'
 import { rigSpace, type Chain } from '../../src/motion/pose/contact'
-import { loadPilotClip } from '../../src/motion/pose/clips'
+import { loadPilotClip, mapping } from '../../src/motion/pose/clips'
 import { posePlayer } from '../../src/motion/pose/player'
 
 export function poise(model: Object3D) {
@@ -31,5 +31,44 @@ export function poise(model: Object3D) {
   }
   const pelvis = bone('pelvis')
   const spine = ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'].map(bone)
-  return posePlayer({ model, bone, r, legs, arms, pelvis, spine, surface, loadClip: loadPilotClip })
+  // Third-party packs ship a single standard T-pose clip. Derive the virtual
+  // reference from the immutable skin bind, never the live actor or camera.
+  const reference = () => {
+    const world = new Map<Object3D, Quaternion>()
+    for (const [node, m] of bind)
+      world.set(node, new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m)))
+    for (const [i, [upper, , wrist]] of arms.entries()) {
+      const q = new Quaternion().setFromUnitVectors(
+        r.rest(wrist).sub(r.rest(upper)).normalize(),
+        new Vector3(i ? -1 : 1, 0, 0),
+      )
+      upper.traverse((n) => world.get(n)?.premultiply(q))
+    }
+    return {
+      bones: new Map(
+        Object.entries(mapping).flatMap(([name, key]) => {
+          const node = nodes.get(key)
+          if (!node) return []
+          return [
+            [
+              name,
+              {
+                target: key,
+                parentWorld: world.get(node.parent!) ?? new Quaternion(),
+                world: world.get(node)!,
+              },
+            ] as const,
+          ]
+        }),
+      ),
+      restHip: r.rest(pelvis),
+      parentInverse: new Matrix4(),
+    }
+  }
+  async function loadClip(key: string) {
+    if (!key.startsWith('vrma:')) return loadPilotClip(key)
+    const { loadStandardClip, retarget } = await import('../../src/motion/pose/vrma')
+    return retarget(await loadStandardClip(key), reference())
+  }
+  return posePlayer({ model, bone, r, legs, arms, pelvis, spine, surface, loadClip })
 }
