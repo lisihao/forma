@@ -40,12 +40,13 @@ for (const [side, s] of [
 }
 export type Track = {
   bone: string
+  canonical?: string
   rotation: boolean
   times: Float32Array
   values: Float32Array
   step: boolean
 }
-export type Clip = { duration: number; tracks: Track[] }
+export type Clip = { duration: number; tracks: Track[]; path?: import('./full-body').BodyPath }
 export function decodeFpm(bytes: Uint8Array, name: string): Clip {
   const b = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   if (b.getUint32(0) !== 0x46504d31) throw Error('动作缓存格式不兼容')
@@ -96,10 +97,14 @@ export function decodeFpm(bytes: Uint8Array, name: string): Clip {
 export function maskAllows(mask: MotionMask, bone: string) {
   const head = bone === 'neck_01' || bone === 'Head'
   if (mask === 'base' || head) return true
+  if (mask === 'fullBody' && /^(pelvis|(thigh|calf|foot|ball)_[lr])$/.test(bone)) return true
   if (mask === 'neckHead') return false
   if (bone.startsWith('spine')) return true
-  return mask === 'torsoArms' && /^(clavicle|upperarm|lowerarm|hand)_/.test(bone)
+  if (mask === 'torsoHead') return false
+  if (/^(clavicle|upperarm|lowerarm|hand)_/.test(bone)) return true
+  return (mask === 'upperBody' || mask === 'fullBody') && isDigit(bone)
 }
+export const isDigit = (name: string) => /^(thumb|index|middle|ring|pinky)_0[123]_[lr]$/.test(name)
 const endQ = new Quaternion(),
   endV = new Vector3()
 export function sample(t: Track, time: number, target: Quaternion | Vector3) {

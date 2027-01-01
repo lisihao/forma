@@ -109,6 +109,7 @@ export function flowingGown(
     waistWidth = 0,
     hemX = 0,
     hemZ = 0,
+    lagMm = [0, 0],
     minGap = 0
   const toHip = new T.Matrix4(),
     local = new T.Matrix4()
@@ -163,6 +164,7 @@ export function flowingGown(
   function update(sway: Sway, depth: number, frame: MotionFrame | null) {
     if (!active || !identity) return
     const { cut } = active
+    lagMm = [sway.x * 1000, sway.z * 1000]
     const set = colliders(body, shape, frame)
     const sit = ease(depth, 0.04, 0.94)
     const { legs } = set
@@ -443,6 +445,7 @@ export function flowingGown(
             refits: refit.count,
             widthMm: { waist: waistWidth * 1000, hip: hipWidth * 1000 },
             hemMm: [hemX * 1000, hemZ * 1000],
+            lagMm,
             minSignedClearanceMm: minGap * 1000,
             gapMm: Object.fromEntries(
               Object.entries(min).map(([k, x]) => [k, Number.isFinite(x) ? x * 1000 : null]),

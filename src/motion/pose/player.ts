@@ -1,6 +1,7 @@
 import { Quaternion as Q, Vector3 as V, type Object3D } from 'three'
 import { ease, type MotionFrame, type MotionReport, type MotionMask, type Vec3 } from '../contracts'
-import { maskAllows, sample, type Clip } from './clips'
+import { maskAllows, sample, type Clip, isDigit } from './clips'
+import { groundClip } from './ground-clip'
 import { lerp, weights, solveLeg, type Chain, type Rig, type Footwear } from './contact'
 import { lapSolver, type HandSurface } from './hands'
 import { twoBonePoints } from '../../plugins/arm-ik'
@@ -20,6 +21,7 @@ export type RigBinding = {
   loadClip: (id: string) => Promise<Clip>
   allows?: (mask: MotionMask, bone: string) => boolean
   sole?: number[]
+  soleLift?: (side: number, pitch: number) => number
   shoe?: Footwear
   standingY?: number
   seatHeight?: number
@@ -35,16 +37,31 @@ export function posePlayer(binding: RigBinding) {
   const v = new V(),
     q = new Q()
   const pos = (o: V) => model.localToWorld(o.clone()).toArray() as Vec3
+  let profile: MotionReport['clip']
+  const initial = new Q()
   function layer(id: string, time: number, weight: number, mask: MotionMask) {
     const clip = clips.get(id)
     if (!clip || weight <= 0) return
+    if (id.startsWith('vrma:'))
+      profile = { id, timeS: time, mask, appliedBones: 0, fingers: 0, fingerDeltaDeg: 0 }
     for (const t of clip.tracks) {
       if (!(binding.allows ?? maskAllows)(mask, t.bone)) continue
       const node = bone(t.bone)
       if (t.rotation) {
         sample(t, time, q)
         node.quaternion.slerp(q, weight)
-      } else {
+        if (profile) {
+          profile.appliedBones++
+          if (isDigit(t.canonical ?? t.bone)) {
+            profile.fingers++
+            initial.fromArray(t.values).normalize()
+            profile.fingerDeltaDeg = Math.max(
+              profile.fingerDeltaDeg,
+              (node.quaternion.angleTo(initial) * 180) / Math.PI,
+            )
+          }
+        }
+      } else if (!clip.path) {
         sample(t, time, v)
         node.position.lerp(v, weight)
       }
@@ -72,7 +89,17 @@ export function posePlayer(binding: RigBinding) {
       return hold > 0.999 && sol.reachable
     })
   }
+  function diagnostics(feet: V[], fit?: ReturnType<ReturnType<typeof groundClip>>) {
+    if (!profile || !fit) return profile
+    return {
+      ...profile,
+      headingDeg: (fit.yaw * 180) / Math.PI,
+      contactPoints: feet.map((v, i) => pos(v.clone().setY(v.y - fit.soleHeights[i]))),
+    }
+  }
   function apply(f: MotionFrame): MotionReport {
+    profile = undefined
+    let fit: ReturnType<ReturnType<typeof groundClip>> | undefined
     if (f.base) layer(f.base.id, f.base.tS, f.base.weight, 'base')
     const seat = f.seat
     let ground = f.root[1],
@@ -132,11 +159,19 @@ export function posePlayer(binding: RigBinding) {
       }
     } else {
       if (f.phase === 'approach') support = lockWalk(f)
-      for (const a of f.layers) layer(a.id, a.tS, a.weight, a.mask)
+      for (const a of f.layers) {
+        const path = clips.get(a.id)?.path
+        const solve = a.mask === 'fullBody' && path && groundClip(binding, sole, path, a.tS, a.weight)
+        layer(a.id, a.tS, a.weight, a.mask)
+        if (solve) {
+          fit = solve()
+          support = fit.support
+        }
+      }
     }
     const feet = legs.map((c) => r.here(c[2]))
     const gaps = stacked?.gaps ?? []
-    const soleMm = feet.map((p, i) => (p.y - sole[i] + f.root[1] - ground) * 1000)
+    const soleMm = feet.map((p, i) => (p.y - (fit?.soleHeights ?? sole)[i] + f.root[1] - ground) * 1000)
     const aligned = !stacked || stacked.reachable
     return {
       epoch: f.epoch,
@@ -157,6 +192,7 @@ export function posePlayer(binding: RigBinding) {
         ...soleMm.filter((_, i) => support[i]).map((x) => -x),
       ),
       stack: f.stack,
+      clip: diagnostics(feet, fit),
     }
   }
   return {
@@ -172,6 +208,7 @@ export function posePlayer(binding: RigBinding) {
             clips.set(id, clip)
           }),
       )
+      if (ids.length === 1) return clips.get(ids[0])?.path?.drive
     },
   }
 }

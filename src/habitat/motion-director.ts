@@ -7,6 +7,7 @@ import {
   motionIntent,
   motionResult,
   type MotionFrame,
+  type RootCurve,
   type MotionIntent,
   type MotionResult,
   type MotionIssue,
@@ -47,9 +48,16 @@ type Layer = {
   pack?: MotionPack
   strength?: number
   look?: { toward: number; rest: number }
+  body?: { origin: Place; drive: RootCurve }
 }
 const duration = (id: string) => catalog.clips.find((c) => c.id === id)!.durationS
 const angle = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
+function rootAt(body: NonNullable<Layer['body']>, t: number): Place {
+  const { origin, drive } = body
+  const { x, z, yaw } = drive(t)
+  const delta = new V(x, 0, z).applyAxisAngle(new V(0, 1, 0), origin.yaw)
+  return { at: delta.add(new V(...origin.at)).toArray(), yaw: origin.yaw + yaw, hands: 'separate' }
+}
 const leg = (p?: Pose) => (p?.endsWith('R') ? 'R' : 'L')
 const neutral: HandMode = 'separate'
 const stable = (p: Place, id: string, epoch: number): MotionFrame => ({
@@ -256,6 +264,8 @@ export class MotionDirector {
     this.#loading?.controller.abort()
     this.#loading = undefined
     this.#job = undefined
+    if (this.#layer?.body && this.#last?.rootOwner === 'clip' && this.#last.requestId === id)
+      this.#place = { at: this.#last.root, yaw: this.#last.yaw, hands: neutral }
     if (this.#layer) this.#env.clear()
     this.#layer = undefined
     this.#releaseExcept(this.seated ? this.#place?.seat : undefined)
@@ -345,6 +355,7 @@ export class MotionDirector {
     }
     if (intent.op === 'clip') {
       const pack = currentPack(intent.key)
+      if (pack?.mask === 'fullBody' && from.pose) return this.#event(id, 'blocked', 'standRequired')
       if (
         !pack ||
         !eligible(pack, !!from.pose) ||
@@ -436,11 +447,18 @@ export class MotionDirector {
     try {
       const prepare = env.actor.call('prepareMotion', (a) => a.prepareMotion?.bind(a))
       if (!prepare) throw Error('当前演员不支持动作')
-      await prepare([...load], controller.signal)
+      const drive = await prepare([...load], controller.signal)
       if (controller.signal.aborted)
         return this.events.findLast((e) => e.id === id && e.event === 'cancelled')!
       if (layer?.pack && currentPack(layer.clip) !== layer.pack) return this.interrupt('cancelled')!
       if (!env.actor.active || this.#disposed) return this.interrupt('rigChanged')!
+      if (layer?.pack?.mask === 'fullBody') {
+        if (typeof drive !== 'function') {
+          this.#loading = undefined
+          return this.#event(id, 'failed', 'invalidAsset')
+        }
+        layer.body = { origin: from, drive }
+      }
       const start = performance.now() / 1000
       this.#loading = undefined
       if (layer) {
@@ -494,20 +512,32 @@ export class MotionDirector {
       }
     }
     if (this.#layer) {
-      const { id, start, clip, length, talk, pack, strength } = this.#layer
+      const { id, start, clip, length, talk, pack, strength, body } = this.#layer
       const t = now - start
       if (t >= length || env.reduced) {
+        if (body) {
+          this.#place = rootAt(body, length)
+          f = stable(this.#place, id, this.#epoch)
+          if (body.origin.seat) env.changed?.(undefined)
+        }
         this.#layer = undefined
         this.#event(id, 'completed')
       } else {
+        if (body) {
+          f = stable(rootAt(body, t), id, this.#epoch)
+          f.rootOwner = 'clip'
+          f.phaseS = t
+          f.u = t / length
+        }
         f ??= stable({ ...env.position(), hands: neutral }, id, this.#epoch)
+        f.requestId = id
         const mask =
           pack?.mask ?? (clip === 'mesh-head-nod' ? 'neckHead' : f.pose ? 'torsoHead' : 'torsoArms')
         // An oriented standing clip releases the arms before turning to the
         // original heading. Always interpolate from the captured pose.
         const look = this.#layer.look
         const release = look ? length * 0.68 : length
-        if (look) f.yaw = angle(look.toward, look.rest, ease(t, release, length))
+        if (look && !body) f.yaw = angle(look.toward, look.rest, ease(t, release, length))
         const w = ease(t, 0, 0.2) * (1 - ease(t, release - 0.27, release))
         f.layers.push({
           id: clip,

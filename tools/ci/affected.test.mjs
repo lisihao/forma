@@ -164,6 +164,8 @@ test('motion touches the seat runtime and its browser pass, without hiding mixed
   const selected = tasks(...paths)
   assert.deepEqual(selected.flatMap((t) => t.tests ?? []).sort(), [
     'tests/motion-community.test.ts',
+    'tests/motion-fullbody-room.test.ts',
+    'tests/motion-fullbody.test.ts',
     'tests/motion-room.test.ts',
     'tests/motion.test.ts',
   ])
@@ -190,12 +192,19 @@ test('a fitted role runs its motion evidence and keeps the shader and unrelated 
 test('a community VRMA alone validates the pack and both room adapters', () => {
   const selected = tasks('public/plugins/motion-packs/new-clip/move.vrma')
   const tests = selected.flatMap((t) => t.tests ?? [])
-  for (const name of ['community', 'room', 'gnm-room']) {
+  for (const name of ['community', 'room', 'gnm-room', 'fullbody', 'fullbody-room']) {
     assert.ok(tests.includes(`tests/motion-${name}.test.ts`))
   }
   assert.ok(!selected.some((t) => ['home', 'skills', 'customize'].includes(t.id)))
 })
 
+test('the full body browser check has its own lane on converter changes', () => {
+  const lanes = plan(['tools/motion/ajian-to-vrma.mjs'])
+  const clips = lanes.find((l) => l.name === 'motion-fullbody')
+  assert.deepEqual(clips?.tasks[0].tests, ['tests/motion-fullbody-room.test.ts'])
+  assert.ok(clips?.needsDist)
+  assert.ok(!lanes.some((l) => l.name === 'customize' || l.name === 'home'))
+})
 test('SwiftShader rooms get separate runners and single-file invocations even at the six-lane cap', () => {
   const pilot = 'tests/motion-room.test.ts'
   const gnm = 'tests/motion-gnm-room.test.ts'

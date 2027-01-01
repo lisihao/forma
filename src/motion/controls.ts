@@ -76,7 +76,12 @@ export function motionControls(
   const extras = el('div', undefined, 'apps-row')
   const refreshPacks = () => {
     const seated = !!director.snapshot()?.pose
-    const choices = playablePacks().filter((p) => eligible(p, seated))
+    const available = playablePacks()
+    subtitle.textContent =
+      seated && available.some((p) => p.mask === 'fullBody')
+        ? '双手叠放时可以交谈或换腿，播放全身动作请先起身。'
+        : '落座后选坐姿。双手叠放时，可以交谈或换腿。'
+    const choices = available.filter((p) => eligible(p, seated))
     extras.hidden = !choices.length
     extras.replaceChildren(
       ...choices.map((p) => cmd('pack-' + p.id, p.title, () => run('motion-' + p.id + '.play', {}))),
@@ -159,11 +164,13 @@ export function motionControls(
     )
     if (result.reason && result.reason !== 'cancelled')
       throw Error(
-        result.reason === 'busy'
-          ? '动作还在进行，请稍候或先停下。'
-          : result.reason === 'assetMissing'
-            ? '动作资源未就绪，请检查本机资源。'
-            : '当前状态无法执行这项动作。',
+        result.reason === 'standRequired'
+          ? '播放全身动作请先起身。'
+          : result.reason === 'busy'
+            ? '动作还在进行，请稍候或先停下。'
+            : result.reason === 'assetMissing'
+              ? '动作资源未就绪，请检查本机资源。'
+              : '当前状态无法执行这项动作。',
       )
     reframeClip = op === 'clip'
     if (op === 'pose' || op === 'swap') look(view === 'wide' ? 'full' : view)

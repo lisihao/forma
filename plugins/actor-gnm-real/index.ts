@@ -148,7 +148,7 @@ export function mountReal(
     async prepareMotion(ids, signal) {
       const live = actor()
       if (!live) throw Error('写实角色尚未就绪')
-      await live.prepareMotion(ids, AbortSignal.any([ctx.signal, signal]))
+      return live.prepareMotion(ids, AbortSignal.any([ctx.signal, signal]))
     },
     setMotion(frame) {
       motion = frame

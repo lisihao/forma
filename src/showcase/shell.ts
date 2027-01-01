@@ -120,6 +120,16 @@ export async function enterShowcase(
           },
           resume() {
             toggle(true)
+            // Switching companions in the workbench releases the old room
+            // and its motion catalogue. Register the new rig before paging.
+            void stage
+              .motionRoom()
+              .then(() => {
+                if (!signal.aborted && !root.hidden) paintChips()
+              })
+              .catch((e) => {
+                if (!signal.aborted) notice(message(e))
+              })
           },
           exit() {
             cancel()

@@ -126,6 +126,19 @@ export function choreography(
   mixer.update(0)
   model.updateMatrixWorld(true)
   const shoulder = world(joint('upperarm_r'))
+  // The authored frozen idle sits fractionally below the flat boot bind.
+  // Calibrate the base once in model metres, before any masked overlay.
+  const boots = (model.getObjectByName('Legs') as THREE.SkinnedMesh).skeleton
+  const offset = Math.max(
+    0,
+    ...legs.map(({ foot }) => {
+      const bind = boots.boneInverses[boots.bones.indexOf(foot)].clone().invert()
+      return new V().setFromMatrixPosition(bind).y - model.worldToLocal(world(foot)).y
+    }),
+  )
+  const idleLift = new V(0, offset, 0)
+    .applyQuaternion(model.getWorldQuaternion(new Q()))
+    .applyQuaternion(hips.parent!.getWorldQuaternion(new Q()).invert())
   // PropertyMixer skips writes for unchanged keys. Restore the pre-IK pose
   // before it runs, including the 15 finger tracks and pelvis translation.
   const animated = [
@@ -173,7 +186,7 @@ export function choreography(
     const { poise } = await import('./poise')
     s.throwIfAborted()
     driver ??= poise(model)
-    await driver.prepare(ids, s)
+    return driver.prepare(ids, s)
   }
   function pose(
     now: number,
@@ -214,6 +227,8 @@ export function choreography(
     mixer.update(0)
     for (const { bone, rotation } of animated) rotation.copy(bone.quaternion)
     hipBase.copy(hips.position)
+    if (!cue && !stride && !touch && (!motion || motion.phase === 'standing'))
+      hips.position.add(idleLift)
     root.updateWorldMatrix(true, true)
 
     report = motion && driver && !grip && !touch ? driver.apply(motion) : undefined

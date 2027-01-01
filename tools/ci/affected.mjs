@@ -321,11 +321,17 @@ function providerChange(paths, refs) {
 // every changed hunk in each shared file is motion wiring. Mixed edits take
 // the ordinary dependency walk, including unrelated consumers as required.
 const motionPath =
-  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/motion-packs\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/actor-gnm-real\/(?:poise|drape|rig|runtime|index)\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-gnm|-community)?(?:-room)?\.test\.ts$)/
+  /^(?:(?:src|tools)\/motion\/|(?:public\/)?plugins\/motion-poise\/|public\/plugins\/motion-packs\/|public\/plugins\/actor-anime-code\/motion\/|plugins\/actor-anime-code\/poise\.ts$|plugins\/actor-gnm-real\/(?:poise|drape|rig|runtime|index)\.ts$|plugins\/world-coastal-valley\/seats\.ts$|src\/habitat\/motion-director\.ts$|tests\/motion(?:-gnm|-community|-fullbody)?(?:-room)?\.test\.ts$)/
+const fullBodyPath =
+  /^(?:public\/plugins\/motion-packs\/|src\/motion\/(?:community|pose\/|contracts)|src\/habitat\/motion-director\.ts|tools\/motion\/(?:ajian-|fullbody-)|tests\/motion-fullbody)/
 const motionPorts = [
+  [/^tools\/community\/check-pack\.mjs$/, /[vV][rR][mM][aA]|selectPackTracks|rootMotion/],
+  [/^src\/showcase\/shell\.ts$/, /motionRoom\(/],
+  [/^plugins\/actor-gnm-real\/gown\.ts$/, /lagMm/],
+  [/^plugins\/actor-gnm-real\/inertia\.ts$/, /hip|lift|delta\.y/i],
   [
     /^plugins\/actor-anime-code\/(?:index|motion|resources|runtime)\.ts$/,
-    /motion|vrma|poise|ctx\.ready|clips\.flatMap|\.tracks\.map|accad-|\.fpm/i,
+    /motion|vrma|poise|ctx\.ready|clips\.flatMap|\.tracks\.map|accad-|\.fpm|driver\.prepare|idleLift/i,
   ],
   [/^plugins\/world-coastal-valley\/index\.ts$/, /seats/],
   [/^plugins\/index\.ts$/, /poise|communityMotions/],
@@ -474,6 +480,14 @@ export function plan(paths, full = false, refs = []) {
   const inspect = full || hit(/\.(?:[cm]?[tj]sx?|json|css|wasm|glb|vrma|fdi|bin|png|html|webp)$/)
   if (inspect) {
     const motionTests = new Set(['tests/motion.test.ts', 'tests/motion-room.test.ts'])
+    if (surfaces.some((p) => fullBodyPath.test(p))) {
+      motionTests.add('tests/motion-fullbody.test.ts')
+      motionTests.add('tests/motion-fullbody-room.test.ts')
+    }
+    if (surfaces.includes('tools/community/check-pack.mjs'))
+      motionTests.add('tests/community-pack.test.ts')
+    if (surfaces.some((p) => garmentPath.test(p))) motionTests.add('tests/garment.test.ts')
+    if (surfaces.includes('src/showcase/shell.ts')) motionTests.add('tests/showcase.test.ts')
     if (
       surfaces.some((f) =>
         /motion-packs|motion-community|motion-poise|motion\/|motion-director/.test(f),
@@ -554,6 +568,7 @@ export function plan(paths, full = false, refs = []) {
     const rooms = new Map([
       ['tests/motion-room.test.ts', 'motion-pilot'],
       ['tests/motion-gnm-room.test.ts', 'motion-gnm'],
+      ['tests/motion-fullbody-room.test.ts', 'motion-fullbody'],
       ['tests/aesthetic-room.test.ts', 'aesthetic-room'],
       ['tests/showcase-room.test.ts', 'showcase-room'],
       ['tests/garment-room.test.ts', 'garment-room'],

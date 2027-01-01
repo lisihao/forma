@@ -1,0 +1,36 @@
+Ajian Motion / 原地跳跃
+
+Source: https://github.com/Ajian-Motion/ajian-motion/blob/v6.5.0/Motions/JSON/jump/Spring.json
+Tag: v6.5.0
+Commit: bbd381aa89e019cecd084bd8466a87fe00a6977e
+Source file: Motions/JSON/jump/Spring.json
+Source SHA-256: aa8399b25cfe6a52027eeba092b7b94e332e26612f3b23f8bf562cfe78adea53
+clip.vrma SHA-256: b5e4f40f21a356b7d27a6942062162a39b9487ce082738f938aa5837dc81f4b9
+
+Converted by Forma contributors from the dense, equally spaced JSON pose rows.
+Changes: reflected X, changed rest basis to VRM T-pose, normalized quaternions,
+packed float32 tracks in a self-contained VRMC_vrm_animation 1.0 container.
+Only the motion is used. No Ajian character, viewer, props or textures.
+The following MIT license applies to the Ajian motion data, not to Forma.
+
+MIT License
+
+Copyright (c) 2026 Ajian Motion contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

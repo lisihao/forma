@@ -17,6 +17,7 @@ import {
 } from '../../src/motion/pose/vrma'
 import { closeWalkingCycle, maskAllows, mapping, type Clip } from '../../src/motion/pose/clips'
 import { rigSpace, dir, turn, type Rig, type Chain } from '../../src/motion/pose/contact'
+import { soleProfile } from '../../src/motion/pose/ground-clip'
 import { posePlayer, type RigBinding } from '../../src/motion/pose/player'
 import { pumpPitch, type rig } from './rig'
 import { lapDrape } from './drape'
@@ -80,7 +81,7 @@ function calibration(body: Body): HumanoidBasis {
 // Measure the dressed shoe after the one authored pitch, per identity.
 // The heel tip and forefoot are independent patches on the same rigid last.
 function soles(pack: Pack, rest: Float32Array, body: Body, pitch: number, mesh: SkinnedMesh) {
-  const patches: { i: number; k: number; patch: number; y: number }[] = []
+  const patches: { i: number; k: number; patch: number; y: number; z: number }[] = []
   const min = [
     [Infinity, Infinity],
     [Infinity, Infinity],
@@ -97,7 +98,7 @@ function soles(pack: Pack, rest: Float32Array, body: Body, pitch: number, mesh: 
         .applyQuaternion(q)
       const patch = d.z < 0.035 ? 0 : 1
       min[k][patch] = Math.min(min[k][patch], d.y)
-      patches.push({ i, k, patch, y: d.y })
+      patches.push({ i, k, patch, y: d.y, z: d.z })
     }
   }
   if (min.flat().some((x) => !Number.isFinite(x))) throw Error('鞋底标定缺少接触面')
@@ -107,13 +108,16 @@ function soles(pack: Pack, rest: Float32Array, body: Body, pitch: number, mesh: 
   if (pitch) {
     const pos = mesh.geometry.getAttribute('position')
     const up = new V(0, 1, 0).applyQuaternion(q.clone().invert())
-    for (const { i, k, patch, y } of patches) {
+    for (const point of patches) {
+      const { i, k, patch, y } = point
       const delta = support[k] - min[k][patch]
-      d.fromArray(rest, i * 3).addScaledVector(up, delta * (1 - ease(y - min[k][patch], 0.003, 0.027)))
+      const lift = delta * (1 - ease(y - min[k][patch], 0.003, 0.027))
+      d.fromArray(rest, i * 3).addScaledVector(up, lift)
+      point.y += lift
       pos.setXYZ(i, d.x, d.y, d.z)
     }
   }
-  return support.map((h) => -h)
+  return { sole: support.map((h) => -h), soleLift: soleProfile(patches) }
 }
 
 // Keep the VRMA swing and hip action, solve the stance against a world-space
@@ -202,7 +206,7 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
     return adapt(id, motion)
   }
   async function prepare(ids: readonly string[], signal: AbortSignal) {
-    await player.prepare(ids, signal)
+    return player.prepare(ids, signal)
   }
   function fit(rest: Float32Array, evening: boolean) {
     generation++
@@ -221,7 +225,7 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
     const legs = [chain(60, 61, 62, 63), chain(56, 57, 58, 59)]
     const arms = [chain(33, 34, 35, 44), chain(9, 10, 11, 20)]
     const pitch = evening ? pumpPitch : 0,
-      sole = soles(pack, rest, body, pitch, mesh)
+      { sole, soleLift } = soles(pack, rest, body, pitch, mesh)
     const mid = arms[0][3]
     const fraction = 0.55
     const height = body.joints[0].y
@@ -254,6 +258,7 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
       clips,
       loadClip,
       sole,
+      soleLift,
       shoe: { pitch, toe: turn(-pitch, 0, 0), toeOut: 0.073, stanceZ: 0.131, kneeLift: 0.32 },
       standingY: height + sole[0] - body.joints[62].y - 0.012,
       seatHeight: 0.103,

@@ -1,0 +1,12 @@
+{
+  "format": "forma.motion/1",
+  "id": "ajian-turn",
+  "title": "原地转身",
+  "description": "双腿交替支撑，在原地转身一百八十度，面向身后。",
+  "phase": "standing",
+  "mask": "fullBody",
+  "rootMotion": "inPlace",
+  "file": "clip.vrma",
+  "seconds": 3.2,
+  "credit": "Ajian Motion contributors · v6.5.0 · Motions/JSON/move/p180.json · MIT · Forma VRMA conversion"
+}

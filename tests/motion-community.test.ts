@@ -28,8 +28,14 @@ test('every declared clip validates through the live S0 allowlist and the common
     const anim = await loadStandardClip(clipKey(p))
     assert.ok(
       anim.tracks.length > 0 &&
-        anim.tracks.every((k) => k.rotation && maskAllows(p.mask, mapping[k.bone])),
+        anim.tracks.every((k) =>
+          k.rotation
+            ? maskAllows(p.mask, mapping[k.bone])
+            : k.bone === 'hips' && p.mask === 'fullBody' && p.rootMotion !== 'none',
+        ),
     )
+    if (p.mask === 'fullBody')
+      assert.equal(anim.tracks.filter((t) => !t.rotation).length, p.rootMotion === 'none' ? 0 : 1)
     assert.ok(Math.abs(anim.duration - p.seconds) < 0.035)
     console.log(p.title, anim.duration.toFixed(2) + 's', anim.tracks.length, 'tracks', p.sha256)
   }

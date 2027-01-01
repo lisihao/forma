@@ -62,8 +62,7 @@ async function check(folder) {
   const allowed = new Set([file, '.DS_Store'])
   let extra = ''
   if (schema === packSchema) {
-    const { decodeVrma } = await import('../../src/motion/pose/vrma.ts')
-    const { mapping, maskAllows } = await import('../../src/motion/pose/clips.ts')
+    const { decodeVrma, selectPackTracks } = await import('../../src/motion/pose/vrma.ts')
     allowed.add(pack.file).add('NOTICE.txt')
     if (!read(dir, 'NOTICE.txt', 65536).toString('utf8').trim())
       throw Error('NOTICE.txt 请填写作者、许可和改动说明。')
@@ -76,11 +75,16 @@ async function check(folder) {
     }
     if (Math.abs(clip.duration - pack.seconds) > 0.035)
       throw Error('seconds 与实测时长不符，文件时长为 ' + clip.duration.toFixed(3) + ' 秒。')
-    const n = clip.tracks.filter(
-      (t) => t.rotation && mapping[t.bone] && maskAllows(pack.mask, mapping[t.bone]),
-    ).length
-    if (!n) throw Error('mask 选中的骨区没有可播放的旋转轨道。')
-    extra = ' · ' + clip.duration.toFixed(2) + ' 秒 · ' + n + ' 条旋转轨道'
+    const n = selectPackTracks(clip, pack).tracks.filter((t) => t.rotation).length
+    extra =
+      ' · ' +
+      clip.duration.toFixed(2) +
+      ' 秒 · ' +
+      n +
+      ' 条旋转轨道 · ' +
+      pack.mask +
+      ' / ' +
+      pack.rootMotion
   }
   const unknown = readdirSync(dir).filter((f) => !allowed.has(f))
   if (unknown.length) throw Error('请移出包内的额外文件或目录：' + unknown.join('、'))

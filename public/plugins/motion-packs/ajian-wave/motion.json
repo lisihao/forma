@@ -1,0 +1,12 @@
+{
+  "format": "forma.motion/1",
+  "id": "ajian-wave",
+  "title": "挥手问候",
+  "description": "站立时抬起右手向人挥手打招呼，手指随手腕舒展。",
+  "phase": "standing",
+  "mask": "upperBody",
+  "rootMotion": "none",
+  "file": "clip.vrma",
+  "seconds": 5.233333333333333,
+  "credit": "Ajian Motion contributors · v6.5.0 · examples/06-wave.json · MIT · Forma VRMA conversion"
+}

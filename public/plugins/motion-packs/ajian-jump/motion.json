@@ -1,0 +1,12 @@
+{
+  "format": "forma.motion/1",
+  "id": "ajian-jump",
+  "title": "原地跳跃",
+  "description": "站立屈膝、向上跳起，用双脚落地，再稳稳站好。",
+  "phase": "standing",
+  "mask": "fullBody",
+  "rootMotion": "vertical",
+  "file": "clip.vrma",
+  "seconds": 2.8,
+  "credit": "Ajian Motion contributors · v6.5.0 · Motions/JSON/jump/Spring.json · MIT · Forma VRMA conversion"
+}

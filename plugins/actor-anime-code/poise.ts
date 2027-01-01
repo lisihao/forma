@@ -1,6 +1,7 @@
 import { Matrix4, Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three'
 import { rigSpace, type Chain } from '../../src/motion/pose/contact'
 import { loadPilotClip, mapping } from '../../src/motion/pose/clips'
+import { soleProfile } from '../../src/motion/pose/ground-clip'
 import { posePlayer } from '../../src/motion/pose/player'
 
 export function poise(model: Object3D) {
@@ -70,5 +71,24 @@ export function poise(model: Object3D) {
     const { loadStandardClip, retarget } = await import('../../src/motion/pose/vrma')
     return retarget(await loadStandardClip(key), reference())
   }
-  return posePlayer({ model, bone, r, legs, arms, pelvis, spine, surface, loadClip })
+  // Lazily calibrate the actual boot and toe surfaces only for full-body playback.
+  let profile: ReturnType<typeof soleProfile> | undefined
+  function soleLift(side: number, pitch: number) {
+    if (!profile) {
+      const boots = model.getObjectByName('Legs') as SkinnedMesh
+      const { position, skinIndex } = boots.geometry.attributes
+      const points: { k: number; y: number; z: number }[] = [],
+        at = new Vector3()
+      for (let i = 0; i < position.count; i++) {
+        const b = boots.skeleton.bones[skinIndex.getX(i)].name
+        if (!/^(foot|ball)_[lr]$/.test(b)) continue
+        const k = b.endsWith('_l') ? 0 : 1
+        at.fromBufferAttribute(position, i).applyMatrix4(boots.bindMatrix).sub(r.rest(legs[k][2]))
+        points.push({ k, y: at.y, z: at.z })
+      }
+      profile = soleProfile(points)
+    }
+    return profile(side, pitch)
+  }
+  return posePlayer({ model, bone, r, legs, arms, pelvis, spine, surface, loadClip, soleLift })
 }

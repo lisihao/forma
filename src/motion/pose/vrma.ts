@@ -4,7 +4,9 @@
 import { Quaternion as Q, Vector3 as V, LoadingManager, type Matrix4 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { sample, verifiedClipBytes, type Clip, type Track, mapping, maskAllows } from './clips'
-import { currentPack, packFile } from '../community'
+import { currentPack, packFile, type MotionPack } from '../community'
+import type { RootPolicy } from '../contracts'
+import { splitHeading } from './full-body'
 import { readWorldResource } from '../../composer/world-resources'
 
 export type HumanoidBasis = {
@@ -12,7 +14,7 @@ export type HumanoidBasis = {
   restHip: V
   parentInverse: Matrix4
 }
-export type StandardMotion = Clip & { restHip: V }
+export type StandardMotion = Clip & { restHip: V; offsets?: Map<string, V>; rootMotion?: RootPolicy }
 
 /** A glTF animation-only profile. No dependency fetches or executable scene
  * extensions. Only normalized rotation and hip translation are authored. */
@@ -42,10 +44,14 @@ export async function decodeVrma(
   const restHip = new V().fromArray(j.nodes[map.hips.node].translation)
   if (!(restHip.y > 0.1)) throw Error('VRMA 缺少骨盆标定高度')
   const bones = new Map<number, string>()
+  const offsets = new Map<string, V>()
   for (const [name, ref] of Object.entries<{ node: number }>(map)) {
     if (!j.nodes[ref.node] || j.nodes[ref.node].matrix || j.nodes[ref.node].rotation)
       throw Error('动作需要规范化的 T 姿态')
     if (!absent.includes(name)) bones.set(ref.node, name)
+    const delta = new V().fromArray(j.nodes[ref.node].translation ?? [0, 0, 0])
+    if (!delta.toArray().every(Number.isFinite)) throw Error('无效的骨骼标定 ' + name)
+    offsets.set(name, delta)
   }
   const manager = new LoadingManager()
   manager.setURLModifier(() => {
@@ -68,7 +74,38 @@ export async function decodeVrma(
     const { times, values } = clip.tracks[i]
     tracks.push({ bone, rotation, step: curve === 'STEP', times, values })
   }
-  return { restHip, tracks, duration: clip.duration }
+  return { restHip, tracks, duration: clip.duration, offsets }
+}
+
+// Keep the command-line validator and both live actors on one selection rule.
+export function selectPackTracks(
+  clip: StandardMotion,
+  pack: Pick<MotionPack, 'mask' | 'rootMotion'>,
+): StandardMotion {
+  const full = pack.mask === 'fullBody'
+  const tracks = clip.tracks.filter((t) =>
+    t.rotation
+      ? mapping[t.bone] && maskAllows(pack.mask, mapping[t.bone])
+      : full && pack.rootMotion !== 'none' && t.bone === 'hips',
+  )
+  const bones = new Set(tracks.filter((t) => t.rotation).map((t) => t.bone))
+  if (!bones.size) throw Error('mask 选中的骨区没有可播放的旋转轨道。')
+  if (full) {
+    for (const b of [
+      'hips',
+      'leftUpperLeg',
+      'leftLowerLeg',
+      'leftFoot',
+      'rightUpperLeg',
+      'rightLowerLeg',
+      'rightFoot',
+    ]) {
+      if (!bones.has(b)) throw Error('fullBody 缺少旋转轨道 ' + b)
+    }
+    if (pack.rootMotion !== 'none' && !tracks.some((t) => !t.rotation))
+      throw Error('rootMotion 需要 hips 位移轨道')
+  }
+  return { ...clip, tracks, ...(full && { rootMotion: pack.rootMotion }) }
 }
 export async function loadStandardClip(id: string) {
   if (id.startsWith('vrma:')) {
@@ -83,11 +120,7 @@ export async function loadStandardClip(id: string) {
     const clip = await decodeVrma(data)
     if (currentPack(id) !== pack || Math.abs(clip.duration - pack.seconds) > 0.035)
       throw Error('动作时长或版本不符')
-    clip.tracks = clip.tracks.filter(
-      (t) => t.rotation && mapping[t.bone] && maskAllows(pack.mask, mapping[t.bone]),
-    )
-    if (!clip.tracks.length) throw Error('所选骨区没有可播放的旋转轨道')
-    return clip
+    return selectPackTracks(clip, pack)
   }
   const { source, bytes } = await verifiedClipBytes(id, 'vrma')
   return decodeVrma(bytes, source.absentRotations)
@@ -99,7 +132,13 @@ export function retarget(m: StandardMotion, basis: HumanoidBasis): Clip {
   const upper =
     !basis.bones.has('upperChest') && m.tracks.find((t) => t.bone === 'upperChest' && t.rotation)
   const tracks: Track[] = []
-  for (const t of m.tracks) {
+  const clip: Clip = { duration: m.duration, tracks }
+  const hipRotation =
+    m.rootMotion !== undefined
+      ? splitHeading(clip, m, m.rootMotion, basis.restHip.y / m.restHip.y)
+      : undefined
+  for (const src of m.tracks) {
+    const t = hipRotation && src.bone === 'hips' && src.rotation ? hipRotation : src
     const ref = basis.bones.get(t.bone)
     if (!ref) continue
     const fold = upper && ['neck', 'leftShoulder', 'rightShoulder'].includes(t.bone) ? upper : undefined
@@ -129,7 +168,7 @@ export function retarget(m: StandardMotion, basis: HumanoidBasis): Clip {
           .toArray(values, 3 * i)
       }
     }
-    tracks.push({ ...t, bone: ref.target, times, values })
+    tracks.push({ ...t, bone: ref.target, canonical: mapping[t.bone], times, values })
   }
-  return { duration: m.duration, tracks }
+  return clip
 }

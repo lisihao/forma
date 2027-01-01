@@ -38,6 +38,7 @@ export const issue = z.enum([
   'invalidAsset',
   'rigChanged',
   'unsafeContact',
+  'standRequired',
   'cancelled',
 ])
 export type MotionIssue = z.infer<typeof issue>
@@ -83,14 +84,20 @@ export type Phase =
   | 'uncross'
   | 'rise'
   | 'recover'
-export type MotionMask = 'neckHead' | 'torsoHead' | 'torsoArms' | 'base'
+export const packMask = z.enum(['neckHead', 'torsoHead', 'torsoArms', 'upperBody', 'fullBody'])
+export const rootMotion = z.enum(['none', 'inPlace', 'vertical', 'planar'])
+export type MotionMask = z.infer<typeof packMask> | 'base'
+export type RootPolicy = z.infer<typeof rootMotion>
+/** Displacement relative to the actor's starting frame. Only MotionDirector
+ * may commit this transform. Body sway and foot clearance stay in the rig. */
+export type RootCurve = (time: number) => { yaw: number; x: number; z: number }
 export type MotionFrame = {
   epoch: number
   requestId: string
   phase: Phase
   phaseS: number
   u: number
-  rootOwner: 'navigation' | 'alignment' | 'seat' | 'stand'
+  rootOwner: 'navigation' | 'alignment' | 'seat' | 'stand' | 'clip'
   root: Vec3
   yaw: number
   seat?: SeatSample
@@ -121,6 +128,16 @@ export type MotionReport = {
   support: boolean[]
   gapsMm: number[]
   maxPenetrationMm: number
+  clip?: {
+    id: string
+    timeS: number
+    mask: MotionMask
+    appliedBones: number
+    fingers: number
+    fingerDeltaDeg: number
+    headingDeg?: number
+    contactPoints?: Vec3[]
+  }
   stack?: MotionFrame['stack']
 }
 export type MotionCaps = {
@@ -135,7 +152,7 @@ export type MotionCaps = {
 }
 export interface MotionActorExtension {
   motionCaps?(): MotionCaps | undefined
-  prepareMotion?(clips: readonly string[], signal: AbortSignal): Promise<void>
+  prepareMotion?(clips: readonly string[], signal: AbortSignal): Promise<void | RootCurve>
   setMotion?(frame: MotionFrame | null): void
   motionReport?(): MotionReport | undefined
 }

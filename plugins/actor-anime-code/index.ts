@@ -149,7 +149,7 @@ export function mountPilot(
     async prepareMotion(ids, signal) {
       const current = body()
       if (!current) throw Error('伴侣还未就绪')
-      await current.prepareMotion(ids, AbortSignal.any([ctx.signal, signal]))
+      return current.prepareMotion(ids, AbortSignal.any([ctx.signal, signal]))
     },
     setMotion(f) {
       motion = f

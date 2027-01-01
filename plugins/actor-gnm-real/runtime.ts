@@ -230,8 +230,14 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
   function secondary(t: number, wind: boolean) {
     if (!equipped || !dress || review.active()) return false
     if (!changed && !wind && !settling) return false
-    const sway = breeze.step(t, mesh, body.bones[5], wind)
     const { frame, depth } = poise.garmentPose()
+    const sway = breeze.step(
+      t,
+      mesh,
+      body.bones[5],
+      wind,
+      frame?.rootOwner === 'clip' ? body.bones[0] : undefined,
+    )
     dress.update(sway, depth, frame)
     tipMm = strands.sway(sway.tip)
     drifting = wind
