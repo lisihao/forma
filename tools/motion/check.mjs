@@ -588,6 +588,39 @@ try {
       await page.clock.install({ time: new Date(now) })
       await page.clock.pauseAt(new Date(now + 4000))
     }
+    // A 300 ms clock jump submits a frame without waiting for SwiftShader
+    // to draw it. Limit outstanding work even on a two-core runner, so that
+    // the last action doesn't inherit the whole walk's GPU backlog.
+    let pendingFrames = 0
+    async function drain() {
+      if (!pendingFrames) return
+      const fence = await page.evaluateHandle(() => {
+        const gl = document.querySelector('#scene').getContext('webgl2')
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+        if (!sync) throw Error('Cannot fence device frames')
+        gl.flush()
+        return { gl, sync }
+      })
+      try {
+        await page.waitForFunction(
+          ({ gl, sync }) => {
+            const result = gl.clientWaitSync(sync, 0, 0)
+            if (result === gl.WAIT_FAILED) throw Error('Device frame fence failed')
+            return result === gl.ALREADY_SIGNALED || result === gl.CONDITION_SATISFIED
+          },
+          fence,
+          { polling: 50 },
+        )
+        pendingFrames = 0
+      } finally {
+        await fence.evaluate(({ gl, sync }) => gl.deleteSync(sync))
+        await fence.dispose()
+      }
+    }
+    async function step() {
+      await page.clock.fastForward(300)
+      if (++pendingFrames === 6) await drain()
+    }
     try {
       for (const id of ['play', 'off', 'browse']) {
         const before = await page.evaluate(() => window.__habitat.roomApps.log.length)
@@ -604,7 +637,7 @@ try {
         }
         if (software) {
           for (let i = 0; i < 50; i++) {
-            await page.clock.fastForward(300)
+            await step()
             if (await page.evaluate(accepted, { before, id })) break
           }
           assert.ok(await page.evaluate(accepted, { before, id }), 'Unacknowledged device action ' + id)
@@ -619,18 +652,40 @@ try {
           const { workTask, animated, metrics } = window.__habitat.stage
           return workTask === null && !animated && !metrics.queued
         }
-        for (let i = 0; i < 50 && !(await page.evaluate(returned)); i++)
-          await page.clock.fastForward(300)
+        for (let i = 0; i < 50 && !(await page.evaluate(returned)); i++) await step()
         assert.ok(await page.evaluate(returned), 'Actor did not return after device contact')
         checkpoint('device-return')
+        await drain()
+        checkpoint('device-drained')
+      }
+      capture.deviceActions = await page.evaluate(() =>
+        window.__habitat.roomApps.log.map((l) => l.tool),
+      )
+      // Closing the device panel queues a final shadow update. Keep the
+      // page clock paused until the normal click and its acknowledgement
+      // complete. Then paint that update before resuming real-time checks.
+      await click('apps-close')
+      assert.ok(
+        await page.evaluate(
+          () =>
+            !document.getElementById('studio-apps') &&
+            document.getElementById('room-apps-open')?.getAttribute('aria-expanded') === 'false' &&
+            !window.__habitat.roomApps,
+        ),
+        'Device panel did not hand back control',
+      )
+      checkpoint('apps-close')
+      if (software) {
+        await step()
+        await drain()
       }
     } finally {
       if (software) await page.clock.resume()
     }
-    capture.deviceActions = await page.evaluate(() => window.__habitat.roomApps.log.map((l) => l.tool))
+  } else {
+    await click('apps-close')
+    checkpoint('apps-close')
   }
-  await click('apps-close')
-  checkpoint('apps-close')
   capture.quiet.push(await measureQuiet(page))
   capture.network = offline
   assert.deepEqual(offline, [])

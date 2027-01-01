@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import { servePages } from '../pages-static.mjs'
+import { decodePng } from '../photoreal-ruler.mjs'
 import {
   instrumentGL,
   instrumentLifetime,
@@ -33,6 +34,7 @@ const metrics = {
   quiet: [],
   handles: [],
   gpu: [],
+  rimChecks: [],
 }
 const scripts = await Promise.all(
   (await readdir('dist/assets'))
@@ -87,6 +89,40 @@ async function open(offline = false, narrow = false) {
 const shot = async (name) => {
   if (report) await page.screenshot({ path: join(out, name + '.png') })
 }
+// Fixed floor shot, normalized to both test viewports. The band covers the
+// upper rim of both casts, excluding the actor's hair and the control bar.
+// A clipped additive veil must never leave a trail of pure-black pixels.
+function rimPixels(png) {
+  const { data, width, height } = decodePng(png)
+  const columns = new Set()
+  let black = 0
+  for (let y = Math.floor(height * 0.255); y < height * 0.615; y++) {
+    for (let x = Math.floor(width * 0.415); x < width * 0.835; x++) {
+      const i = (y * width + x) * 4
+      if ((data[i] | data[i + 1] | data[i + 2]) === 0) {
+        black++
+        columns.add(x)
+      }
+    }
+  }
+  return { black, columns: columns.size, width }
+}
+async function checkRim(name, at) {
+  await page.waitForFunction((at) => {
+    const s = window.__habitat.showcase.sample
+    return (
+      document.getElementById('dusk').dataset.phase === 'casting' && s?.elapsed >= at && s.energy > 0.95
+    )
+  }, at)
+  const image = await page.screenshot({ type: 'png' })
+  const pixel = rimPixels(image)
+  metrics.rimChecks.push({ name, ...pixel })
+  if (report) await writeFile(join(out, name + '.png'), image)
+  assert.ok(
+    pixel.columns < Math.max(5, pixel.width * 0.01),
+    name + ' black rim: ' + JSON.stringify(pixel),
+  )
+}
 async function close() {
   metrics.quiet.push(await measureQuiet(page))
   const handles = await page.evaluate(() => {
@@ -140,10 +176,7 @@ async function draw() {
     if (i === 43) await shot('ground-ring')
   }
   await page.mouse.up()
-  if (report) {
-    await page.waitForFunction(() => window.__habitat.showcase.sample?.elapsed > 1.36)
-    await shot('spell')
-  }
+  await checkRim('spell', 1.36)
   await phase('idle')
   const { sample, last } = await live()
   assert.ok(
@@ -252,10 +285,7 @@ try {
   console.log('offline ready', metrics.bytes)
   await shot('offline')
   const replay = command('再放一次星潮')
-  if (report) {
-    await page.waitForFunction(() => window.__habitat.showcase.sample?.elapsed > 1.2)
-    await shot('offline-replay')
-  }
+  if (report) await checkRim('offline-replay', 1.2)
   const result = await replay
   assert.equal(result.attempts.at(-1).source, 'local_rule')
   assert.deepEqual(result.last, learned.learned)
@@ -275,13 +305,7 @@ try {
     const option = '#dusk-' + extension.split('.')[0]
     assert.ok(await page.isVisible(option))
     const invocation = command(option)
-    if (report) {
-      await page.waitForFunction(() => {
-        const t = window.__habitat.showcase.sample?.elapsed
-        return document.querySelector('#dusk').dataset.phase === 'casting' && t > 1.1 && t < 3
-      })
-      await shot('community')
-    }
+    if (report) await checkRim('community', 1.1)
     const extended = await invocation
     assert.equal(extended.attempts.at(-1).id, extension)
     assert.ok(extended.sample.peak > 0 && extended.sample.energy === 0)

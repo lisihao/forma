@@ -29,7 +29,7 @@ const seal = /* glsl */ `
   float ring(float d,float w){return line(d,w)+.46*exp(-abs(d)*57.);}
   float wedge(float a,float k){return (fract(a*k/TAU+.5)-.5)*TAU/k;}
   void main(){
-    float r=length(v),a=atan(v.y,v.x);
+    float r=length(v),a=r>0.?atan(v.y,v.x):0.;
     float angle=a+t*spin*.26, inner=a-t*spin*.46;
     float sector=wedge(angle,n);
     float tips=cos(sector*n);
@@ -63,14 +63,15 @@ const sparkV = /* glsl */ `
   varying float brightness,pin;
   void main(){
     float life=clamp(age,0.,1.);
-    float a=atan(position.y,position.x)+now*spin*(.26+seed*.44)+life*1.64;
+    float azimuth=dot(position.xy,position.xy)>0.?atan(position.y,position.x):0.;
+    float a=azimuth+now*spin*(.26+seed*.44)+life*1.64;
     float r=length(position.xy)*(.48+.59*sin(life*3.14))*(1.-.35*life);
     vec3 at=vec3(cos(a)*r,.025+life*(.52+seed*1.24),sin(a)*r);
     vec4 p=modelViewMatrix*vec4(at,1.);
     gl_Position=projectionMatrix*p;
-    pin=seed;
+    pin=clamp(seed,0.,1.);
     brightness=sin(life*3.14159)*(.63+.37*sin(11.*now+seed*91.));
-    gl_PointSize=clamp(scale*(.034+.111*pow(seed,4.))*brightness/max(.1,-p.z),1.,72.);
+    gl_PointSize=clamp(scale*(.034+.111*pow(max(0.,seed),4.))*brightness/max(.1,-p.z),1.,72.);
   }`
 const sparkF = /* glsl */ `
   varying float brightness,pin;
@@ -163,13 +164,14 @@ export function constellation(surface: Surface, data: Circle) {
       uniform vec3 hue,fire;
       void main(){
         float a=at.x*6.2831853;
-        float h=at.y;
+        // Edge samples may extrapolate past the upper rim on MSAA targets.
+        float h=clamp(at.y,0.,1.);
         float m=sin(2.*a-12.*h+3.6*t*spin);
         float edge=exp(-31.*abs(m))+.23*exp(-3.*abs(m));
         float wavy=.5+.5*sin(39.*a-t*2.+.5*sin(7.*a));
-        float flame=pow(wavy,6.)*.11*exp(-h*4.);
-        float v=(.08*exp(-h*8.)+edge*.64+flame)*pow(1.-h,1.8);
-        gl_FragColor=vec4(mix(hue,fire,.15+h)*2.4,v*energy);
+        float flame=pow(max(0.,wavy),6.)*.11*exp(-h*4.);
+        float v=(.08*exp(-h*8.)+edge*.64+flame)*pow(max(0.,1.-h),1.8);
+        gl_FragColor=vec4(mix(hue,fire,min(1.,.15+h))*2.4,clamp(v*energy,0.,1.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
