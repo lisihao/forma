@@ -195,3 +195,26 @@ test('a community VRMA alone validates the pack and both room adapters', () => {
   }
   assert.ok(!selected.some((t) => ['home', 'skills', 'customize'].includes(t.id)))
 })
+
+test('SwiftShader rooms get separate runners and single-file invocations even at the six-lane cap', () => {
+  const pilot = 'tests/motion-room.test.ts'
+  const gnm = 'tests/motion-gnm-room.test.ts'
+  for (const lanes of [plan(['tools/motion/check.mjs']), plan([], true)]) {
+    assert.ok(lanes.length <= 6)
+    assert.equal(new Set(lanes.map((l) => l.name)).size, lanes.length)
+    const owners = [pilot, gnm].map((file) => {
+      const hits = lanes.flatMap((l) =>
+        l.tasks.filter((t) => t.tests?.includes(file)).map((t) => [l, t]),
+      )
+      assert.equal(hits.length, 1)
+      const [[lane, task]] = hits
+      assert.ok(lane.needsDist)
+      assert.equal(task.id, 'browser-units')
+      assert.deepEqual(task.tests, [file])
+      return lane.name
+    })
+    assert.notEqual(owners[0], owners[1])
+  }
+  const onlyPilot = plan([pilot]).flatMap((l) => l.tasks.flatMap((t) => t.tests ?? []))
+  assert.ok(onlyPilot.includes(pilot) && !onlyPilot.includes(gnm))
+})

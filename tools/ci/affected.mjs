@@ -369,6 +369,7 @@ export function plan(paths, full = false, refs = []) {
   const tasks = suites
     .filter(([, pattern]) => full || hit(pattern))
     .map(([id, , weight]) => ({ id, weight }))
+  const lanes = []
   const inspect = full || hit(/\.(?:[cm]?[tj]sx?|json|css|wasm|glb|vrma|fdi|bin|png|html|webp)$/)
   if (inspect) {
     const motionTests = new Set(['tests/motion.test.ts', 'tests/motion-room.test.ts'])
@@ -434,19 +435,29 @@ export function plan(paths, full = false, refs = []) {
         affected('plugins/' + name + '/selftest.test.ts'),
     )
     if (plugins.length) tasks.push({ id: 'plugins', plugins, weight: plugins.length * 2 })
-    // The optical GPU checks have a real Vite/Chrome dependency. Ordinary
-    // unit tests stay independent, and a focused push never opens every test.
+    // Node runs files within a test invocation concurrently. Give each selected
+    // SwiftShader room its own runner before balancing the remaining jobs. Even
+    // at six lanes, additional tasks on that runner execute in series.
+    const rooms = new Map([
+      ['tests/motion-room.test.ts', 'motion-pilot'],
+      ['tests/motion-gnm-room.test.ts', 'motion-gnm'],
+    ])
+    for (const [file, name] of rooms) {
+      if (!units.includes(file)) continue
+      const task = { id: 'browser-units', tests: [file], weight: 420 }
+      lanes.push({ name, tasks: [task], seconds: task.weight })
+    }
+    const other = units.filter((f) => !rooms.has(f))
     const browser =
-      /\/(?:a5-(?:previews|interior-gpu)|field-labels|motion(?:-gnm)?-room|simready-(?:runtime|lazy)|companion-lifecycle)\.test\.ts$/
+      /\/(?:a5-(?:previews|interior-gpu)|field-labels|simready-(?:runtime|lazy)|companion-lifecycle)\.test\.ts$/
     for (const [id, tests] of [
-      ['units', units.filter((f) => !browser.test(f))],
-      ['browser-units', units.filter((f) => browser.test(f))],
+      ['units', other.filter((f) => !browser.test(f))],
+      ['browser-units', other.filter((f) => browser.test(f))],
     ]) {
       if (tests.length)
         tasks.push({ id, tests, weight: id === 'units' ? Math.min(380, tests.length * 3) : 420 })
     }
   }
-  const lanes = []
   for (const task of tasks.sort((a, b) => b.weight - a.weight)) {
     if (lanes.length < 6) lanes.push({ name: task.id, tasks: [], seconds: 0 })
     lanes.sort((a, b) => a.seconds - b.seconds)
@@ -479,7 +490,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       l.tasks.map(
         (t) =>
           '- ' +
-          t.id +
+          (t.id === 'browser-units' && t.tests.length === 1 ? t.tests[0] : t.id) +
           (t.tests ? ' (' + t.tests.length + ' files)' : '') +
           (t.plugins ? ' (' + t.plugins.join(', ') + ')' : ''),
       ),

@@ -1,6 +1,7 @@
 // One production-room pass. --deliver records the canvas without changing the
 // actor clock; CI never asks a model, reaches a bridge or writes outside .local.
 import assert from 'node:assert/strict'
+import { appendFileSync } from 'node:fs'
 import { mkdir, writeFile, stat } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,6 +14,7 @@ import {
 } from '../habitat-gpu-check.mjs'
 import { servePages } from '../pages-static.mjs'
 
+const started = performance.now()
 const local = process.argv.includes('--deliver')
 const real = process.argv.includes('--gnm')
 const out = resolve((local && process.env.OUT) || (real ? '.local/motion-gnm' : '.local/motion'))
@@ -35,6 +37,20 @@ const capture = {
   poses: {},
   network: [],
   quiet: [],
+  stageMs: {},
+}
+// Measure real time in Node, independent of the paused/advanced page clock.
+// units.sh buffers TAP. Keep completed spans visible even if the child times out.
+let last = started
+function checkpoint(name) {
+  const now = performance.now()
+  const ms = Math.round(now - last)
+  last = now
+  capture.stageMs[name] = ms
+  const line = `[motion-time] ${capture.actor} ${name} ${ms} ms (total ${Math.round(now - started)} ms)`
+  console.log(line)
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- ' + line + '\n')
 }
 const createPage = () =>
   browser.newPage({
@@ -216,6 +232,7 @@ try {
   await waitForHabitat(page)
   capture.bootMotion = [...capture.requests]
   assert.deepEqual(capture.bootMotion, [])
+  checkpoint('boot')
   if (real) {
     await click('companion')
     await click('select-gnm-real')
@@ -237,6 +254,7 @@ try {
     })
   }
   if (real) capture.before = await page.evaluate(() => window.__habitat.stage.guide.motionBinding)
+  checkpoint('setup')
   await record(true)
   await probe('walk', true)
   await begin('sit')
@@ -252,6 +270,7 @@ try {
   await probe('walk', false)
   const closed = await save('closed')
   assert.equal(closed.posture.pose, 'closed')
+  checkpoint('approach-sit')
   if (local || real) {
     await doMove('sideL')
     await doMove('anklesL')
@@ -259,6 +278,7 @@ try {
   const left = await doMove('crossL')
   assert.equal(left.posture.pose, 'crossL')
   assert.equal(left.report.stack.upperW, 1)
+  checkpoint('seated-poses')
   await probe('talk', true)
   await begin('talk')
   if (local) {
@@ -268,6 +288,7 @@ try {
   await settled()
   await probe('talk', false)
   assert.deepEqual((await read()).posture, left.posture)
+  checkpoint('talk')
   await probe('swap', true)
   await begin('swap')
   if (local) {
@@ -291,6 +312,7 @@ try {
   await probe('swap', false)
   const right = await save('crossR')
   assert.equal(right.posture.pose, 'crossR')
+  checkpoint('swap')
   if (local) {
     await page.waitForTimeout(300)
     if (real) {
@@ -325,6 +347,7 @@ try {
     assert.equal(capture.requests.filter((x) => x.endsWith('.fpm')).length, 0)
   }
   capture.quiet.push(await measureQuiet(page))
+  checkpoint('quiet-online')
   // The second swap is the interruption probe. Software GL can skip all
   // 840 ms of release between two paints. Pin the page clock for this one
   // operation, retaining the actual controls, director, solver and rendering.
@@ -383,6 +406,7 @@ try {
   assert.deepEqual(stopped.posture, right.posture)
   capture.cancelled = stopped.events.at(-1)
   assert.equal(capture.cancelled.reason, 'cancelled')
+  checkpoint('cancel')
   await click('apps-hide')
   // History commits the document before the asynchronous seat restore paints.
   // Do not start the next operation on an old report or require an idle
@@ -436,6 +460,7 @@ try {
       ) {
         epoch = state.epoch
         console.log(action, 'restored', state.pose, 'epoch', epoch)
+        checkpoint(action)
         break
       }
       if (Date.now() >= until) throw Error(action + ' did not settle: ' + JSON.stringify(state))
@@ -449,6 +474,7 @@ try {
   await download.saveAs(file)
   capture.bytes = (await stat(file)).size
   console.log('Saved HTML', capture.bytes)
+  checkpoint('export')
   // Reopen in a fresh, disconnected recipient profile. No author clock,
   // cache, session, service worker or pending operation may carry across.
   await page.close()
@@ -478,6 +504,7 @@ try {
   })
   const reopened = await save('reopened')
   assert.deepEqual(reopened.posture, right.posture)
+  checkpoint('reopen-offline')
   // Count built-in and independently registered clips separately. Both
   // the clip and its credit must survive a trip through the real exporter.
   const manifest = await page.evaluate(() => {
@@ -527,11 +554,13 @@ try {
   await settled()
   assert.equal((await save('standing')).frame.phase, 'standing')
   if (local) await record('stand')
+  checkpoint('stand')
   await page.selectOption('#motion-seat', 'bay-chair')
   const other = await doMove('sit', 'other-seat')
   assert.notEqual(other.frame.seat.originWorldM[1], left.frame.seat.originWorldM[1])
   assert.notDeepEqual(other.frame.seat.front, left.frame.seat.front)
   await doMove('stand', 'other-standing')
+  checkpoint('second-seat')
   if (!real) {
     await click('apps-devices')
     // Two separate C1 transactions. Wait for each invocation receipt, including
@@ -539,6 +568,7 @@ try {
     // GL advance the recipient clock in bounded steps so shader compilation cannot
     // exhaust the 12.8 s reach window. The original fingertip gate still applies.
     await page.waitForSelector('#apps-play')
+    checkpoint('devices-open')
     if (software) {
       const now = Date.now()
       await page.clock.install({ time: new Date(now) })
@@ -565,6 +595,7 @@ try {
           }
           assert.ok(await page.evaluate(accepted, { before, id }), 'Unacknowledged device action ' + id)
         } else await page.waitForFunction(accepted, { before, id })
+        checkpoint('device-' + id)
       }
     } finally {
       if (software) await page.clock.resume()
@@ -586,6 +617,7 @@ try {
     JSON.stringify(capture.handlesAfterDisposal),
   )
   console.log('Done', JSON.stringify(capture.quiet))
+  checkpoint('quiet-dispose')
 } catch (e) {
   console.error(
     e,
