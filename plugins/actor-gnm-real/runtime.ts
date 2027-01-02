@@ -216,7 +216,7 @@ export function createActor(ctx: ActorContext, pack: Pack, face: THREE.Texture, 
       geo.computeVertexNormals()
       optics.update(xyz, body.joints[5], frame.blink)
     }
-    body.pose(frame, eyed, reach, poise.apply, installed ? 0.035 + 0.00015 * installed.cut.flareMm : 0)
+    body.pose(frame, eyed, reach, poise.apply, installed ? 0.021 + 0.00021 * installed.cut.flareMm : 0)
     changed = true
     if (!equipped && poise.drape()) {
       pos.needsUpdate = true

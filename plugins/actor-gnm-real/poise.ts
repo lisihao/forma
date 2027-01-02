@@ -1,10 +1,9 @@
 import { Matrix4, Quaternion as Q, Vector3 as V, type SkinnedMesh, type Object3D } from 'three'
-import { twoBonePoints } from '../../src/plugins/arm-ik'
-import { stanceTarget } from '../../src/motion/route'
-import type { ActorContext, ActorLocomotion } from '../../src/plugins/types'
+import { preferredGaits, taskStride } from '../../src/motion/gait'
+import type { ActorContext } from '../../src/plugins/types'
 import {
-  ease,
   poses,
+  ease,
   type MotionCaps,
   type MotionFrame,
   type MotionReport,
@@ -17,7 +16,7 @@ import {
   type StandardMotion,
 } from '../../src/motion/pose/vrma'
 import { closeWalkingCycle, maskAllows, mapping, type Clip } from '../../src/motion/pose/clips'
-import { rigSpace, dir, turn, type Rig, type Chain } from '../../src/motion/pose/contact'
+import { rigSpace, basis as handBasis, dir, turn, type Chain } from '../../src/motion/pose/contact'
 import { soleProfile } from '../../src/motion/pose/ground-clip'
 import { posePlayer, type RigBinding } from '../../src/motion/pose/player'
 import { pumpPitch, type rig } from './rig'
@@ -29,7 +28,7 @@ const caps: MotionCaps = {
   v: 1,
   poses,
   gestures: ['nod', 'talk', 'listen', 'greet'],
-  gaits: ['styled', 'captured'],
+  gaits: preferredGaits,
   vrma: true,
   gripHands: [],
   stack: true,
@@ -60,8 +59,21 @@ function calibration(body: Body): HumanoidBasis {
     [-1, 9, 56],
   ] as const) {
     const point = (from: number, to: number) => dir(body.joints[from], body.joints[to])
-    const shoulder = new Q().setFromUnitVectors(point(arm, arm + 2), new V(side, 0, 0))
-    for (let i = arm; i < arm + 23; i++) world[i].copy(shoulder)
+    // A single shoulder-to-wrist rotation leaves the rest elbow bend in
+    // both segments. Align the clavicle, humerus and forearm independently.
+    const x = new V(side, 0, 0)
+    for (let j = arm - 1; j <= arm + 1; j++) world[j].setFromUnitVectors(point(j, j + 1), x)
+    const hand = arm + 2
+    const palm = handBasis(point(hand, hand + 9), point(hand + 17, hand + 5))
+    world[hand].copy(handBasis(x, new V(0, 0, 1))).multiply(palm.invert())
+    for (let k = 1; k <= 20; k++) {
+      const i = hand + k
+      world[i].copy(world[hand])
+      // The thumb uses calibrateThumbs() and its own opposition cone.
+      if (k <= 4 || k % 4 === 0) continue
+      const direction = point(i, i + 1).applyQuaternion(world[hand])
+      world[i].premultiply(new Q().setFromUnitVectors(direction, x))
+    }
     const hip = new Q().setFromUnitVectors(point(leg, leg + 2), new V(0, -1, 0))
     world[leg].copy(hip)
     world[leg + 1].copy(hip)
@@ -130,67 +142,6 @@ function soles(pack: Pack, rest: Float32Array, body: Body, pitch: number, mesh: 
   return { sole: support.map((h) => -h), soleLift: soleProfile(patches) }
 }
 
-// Keep the VRMA swing and hip action, solve the stance against a world-space
-// foothold. The heel angle lives in the ankle frame, never in two parents.
-function walkSolver(r: Rig, legs: Chain[], pelvis: Object3D, sole: number[], pitch: number) {
-  const spans = legs.map(([up, low, foot]) => [
-    r.rest(up).distanceTo(r.rest(low)),
-    r.rest(low).distanceTo(r.rest(foot)),
-  ])
-  return (f: MotionFrame) => {
-    const cycle = f.travel / f.stride,
-      offset = f.base!.id === 'mesh-walk-female' ? 0.5 : 0
-    const w = f.base!.weight
-    const hips = r.here(pelvis)
-    const phases = legs.map((_, i) => (cycle + offset + i * 0.5) % 1)
-    const stance = phases.map((p) => ease(p, 0, 0.083) * (1 - ease(p, 0.355, 0.49)))
-    // Preserve the original vertical excursion; apply only the fitted shoe lift.
-    const height = (sole[0] + sole[1]) * 0.5 - (r.rest(legs[0][2]).y + r.rest(legs[1][2]).y) * 0.5
-    const rise = height * w
-    hips.y += rise
-    const plantedYaw = [0, 0]
-    const goals = legs.map(([, , foot], i) => {
-      const side = 1 - 2 * i,
-        p = phases[i],
-        a = r.here(foot)
-      const heel = new V(0.046 * side, sole[i], (f.footholds ? 0 : (0.205 - p) * f.stride) - 0.032)
-      plantedYaw[i] = stanceTarget(f, i, heel)
-      a.y = Math.max(sole[i], a.y + rise)
-      a.x = a.x * 0.87 + side * 0.008
-      a.lerp(heel, stance[i])
-      return a
-    })
-    const shift = Math.max(
-      0,
-      ...legs.map(([up], i) => {
-        const hip = r.here(up),
-          goal = goals[i]
-        const [a, b] = spans[i]
-        const length = Math.sqrt(
-          Math.max(0, (a + b - 0.003) ** 2 - (hip.x - goal.x) ** 2 - (hip.z - goal.z) ** 2),
-        )
-        return (hip.y + rise - goal.y - length) * stance[i]
-      }),
-    )
-    hips.y -= shift
-    r.move(pelvis, hips)
-    return legs.map(([up, low, foot, toe], i) => {
-      const goal = goals[i],
-        hip = r.here(up)
-      const [a, b] = spans[i]
-      const s = 1 - 2 * i
-      const sol = twoBonePoints(hip, goal, new V(0.035 * s, 0, 1), a, b)
-      if (!sol) return false
-      const swing = 1 - stance[i]
-      r.align(up, low, sol.elbow, w)
-      r.align(low, foot, sol.wrist, w)
-      const flex = 0.18 * swing * ease(goal.y - sole[i], 0.005, 0.105)
-      r.axis(foot, pitch + flex, 0.045 * s + plantedYaw[i] * stance[i], 0, w)
-      toe.quaternion.slerp(turn(-pitch, 0, 0), w)
-      return w > 0.99999 && stance[i] > 0.99999 && sol.reachable
-    })
-  }
-}
 export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorContext) {
   const { bones } = body
   const nodes = new Map(bones.slice(0, 64).map((b, i) => [b.name, i]))
@@ -200,12 +151,15 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
   let basis: HumanoidBasis, player: ReturnType<typeof posePlayer>
   let current: MotionFrame | null = null,
     report: MotionReport | undefined
-  let lapAllowance = 0
+  let lapAllowance = 0,
+    walkClearance = 0
   let depth = 0,
     generation = 0
-  let task: ActorLocomotion | undefined,
-    travel = 0
-  const defaultWalk = catalog.clips.find((c) => c.role === 'walkStyled')!
+  const task = taskStride(caps.gaits, (id) => {
+    void prepare([id], ctx.signal).catch((e) => {
+      if (!ctx.signal.aborted) ctx.error(String(e))
+    })
+  })
   function adapt(id: string, src: StandardMotion) {
     const clip = retarget(src, basis)
     return catalog.clips.find((c) => c.id === id)?.root === 'navigation'
@@ -253,6 +207,9 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
       surface: {
         finger: (hand, name) => hand.children.find((b) => b.name.endsWith('_' + name + '_1'))!,
         palmAlong: fraction,
+        get walkClearance() {
+          return walkClearance
+        },
         armReach: r.rest(mid).distanceTo(r.rest(arms[0][2])) * fraction,
         // Leave the side seam clear when the near hand reaches the far knee.
         get elbowOut() {
@@ -264,7 +221,9 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
           return 0.0537 + lapAllowance
         },
         glovePad: 0.016,
-        back: 0.014,
+        // Palm-down on a curved knee: the raised knuckles, rather than the
+        // centre of the metacarpals, support the other hand.
+        back: 0.0215,
         overlap: [0.011, -0.003, -0.013],
       },
       clips,
@@ -282,54 +241,15 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
       onSeated: (_f, d) => {
         depth = d
       },
-      stride: walkSolver(r, legs, bones[0], sole, pitch),
     }
     player = posePlayer(profile)
     hem.fit(rest, evening)
   }
-  // Ordinary workstation tasks also use the same walk. Integrate navigation
-  // distance, not wall time, so pausing a task also stops the clip.
-  function move(next?: ActorLocomotion) {
-    if (next?.walking && !task?.walking) {
-      travel = 0
-      void prepare([defaultWalk.id], ctx.signal).catch((e) => {
-        if (!ctx.signal.aborted) ctx.error(String(e))
-      })
-    } else if (task && next?.walking) {
-      travel += new V(...task.position).distanceTo(new V(...next.position))
-    }
-    task = next
-  }
-  function apply() {
+  function apply(clearance = 0) {
+    walkClearance = clearance
     depth = 0
-    report = undefined
-    if (current) report = player.apply(current)
-    else if (task?.walking && clips.has(defaultWalk.id)) {
-      const stride = 1.08
-      report = player.apply({
-        epoch: 0,
-        requestId: 'locomote',
-        phase: 'approach',
-        phaseS: 0,
-        u: 1,
-        rootOwner: 'navigation',
-        root: task.position,
-        yaw: task.yaw,
-        hands: 'free',
-        seated: 0,
-        base: {
-          id: defaultWalk.id,
-          tS: defaultWalk.durationS * ((travel / stride) % 1),
-          weight: ease(travel, 0, 0.18),
-        },
-        layers: [],
-        clearance: 0,
-        swing: 0,
-        travel,
-        stride,
-        mode: 'live',
-      })
-    }
+    const frame = current ?? task.frame(player.clipDuration(task.id))
+    report = frame ? player.apply(frame) : undefined
   }
   return {
     caps,
@@ -341,7 +261,7 @@ export function realPoise(pack: Pack, mesh: SkinnedMesh, body: Body, ctx: ActorC
     setMotion(frame: MotionFrame | null) {
       current = frame
     },
-    travel: move,
+    travel: task.advance,
     drape: () => hem.update(depth, current),
     garmentPose: () => ({ depth, frame: current }),
     lapAllowance(mm: number) {

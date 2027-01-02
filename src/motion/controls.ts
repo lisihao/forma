@@ -91,7 +91,7 @@ export function motionControls(
     group.replaceChildren(
       row(
         seats,
-        cmd('walk', '走近', () => send('walk', { targetId: seats.value, gait: 'styled' })),
+        cmd('walk', '走近', () => send('walk', { targetId: seats.value })),
         cmd(
           'sit',
           '落座',

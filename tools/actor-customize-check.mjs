@@ -2,6 +2,8 @@
  * grant a reward or inject an application state. Run after npm run build. */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
+import motionCatalog from '../src/motion/catalog.json' with { type: 'json' }
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -905,13 +907,24 @@ async function publish(p, name, privateId) {
   for (const value of [...names, privateId, '私藏离线造型'])
     assert.ok(!html.includes(value), 'leaked ' + value)
   const resources = JSON.parse(html.match(/id="forma-world-resources">([^<]+)</)[1])
-  const keys = Object.keys(resources)
-    .filter((k) => k.startsWith('/plugins/actor-anime-code/'))
-    .sort()
-  assert.deepEqual(
-    keys.map((k) => k.split('/').pop()),
-    ['clear.png', 'coat.webp', 'legs.png', 'pilot.glb', 'pistol.glb'],
-  )
+  // The five appearance assets and the separate, named motion cache
+  // must both survive export. Reject undeclared files in either directory.
+  const root = '/plugins/actor-anime-code/'
+  const keys = Object.keys(resources).filter((k) => k.startsWith(root)).sort()
+  const expected = [
+    ...pilotFiles,
+    ...motionCatalog.clips.map((c) => ({ file: 'motion/' + c.id + '.fpm', sha256: c.pilotSha256 })),
+    { file: 'motion/NOTICE.txt', sha256: sha(await readFile('public' + root + 'motion/NOTICE.txt')) },
+  ]
+  assert.deepEqual(keys, expected.map(({ file }) => root + file).sort())
+  for (const { file, sha256 } of expected) {
+    const value = resources[root + file]
+    const gzip = /^gzip:([1-9]\d*):/.exec(value)
+    const data = Buffer.from(value.slice(gzip?.[0].length ?? 0), 'base64')
+    const unpacked = gzip ? gunzipSync(data) : data
+    if (gzip) assert.equal(unpacked.length, Number(gzip[1]), file)
+    assert.equal(sha(unpacked), sha256, file)
+  }
   report.bytes[name] = { bytes: bytes.length, sha256: sha(bytes), resources: keys }
   return pathToFileURL(file).href + '?diagnostics'
 }

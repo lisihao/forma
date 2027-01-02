@@ -1,5 +1,18 @@
 import { selectLocal, type Decision } from '../studio-apps/bridge'
 import { motionContext } from './scope'
+import { selectGait, type Gait } from './gait'
+// The model chooses a destination. An omitted style is never an invitation
+// to guess a different clip. Only explicit style requests override the rig.
+export function plannedGait(request: string, available?: readonly Gait[]) {
+  const style = /风格化步态|合成步态|\bstyled\b|Mesh2Motion/i.test(request)
+    ? 'styled'
+    : /真人动捕|动捕步态|\bcaptured\b|ACCAD/i.test(request)
+      ? 'captured'
+      : undefined
+  const gait = selectGait(available, style)
+  if (!gait) throw Error('当前角色不支持这套步态。')
+  return gait
+}
 const options = {
   并膝正坐: 'closed',
   双膝向左侧坐: 'sideL',
@@ -27,10 +40,7 @@ export async function planMotion(
     tool === 'motion.gesture'
       ? [choose('gesture', '用户希望的动作', Object.keys(cues))]
       : tool === 'motion.walk'
-        ? [
-            choose('seat', '到哪一件家具前', where),
-            choose('gait', '走路风格', ['轻盈漫步', '动捕步态']),
-          ]
+        ? [choose('seat', '到哪一件家具前', where)]
         : [
             ...(tool === 'motion.sit' && seats.length > 1
               ? [choose('seat', '选择用户要求的实际座椅', where)]
@@ -48,7 +58,7 @@ export async function planMotion(
   if (tool === 'motion.gesture') return { gesture: cues[a.gesture as keyof typeof cues] }
   const seat = seats.find((s) => s.title === a.seat) ?? seats[0]
   if (tool === 'motion.walk')
-    return { targetId: seat.ref.objectId, gait: a.gait === '动捕步态' ? 'captured' : 'styled' }
+    return { targetId: seat.ref.objectId, gait: plannedGait(request, context.gaits) }
   return {
     ...(tool === 'motion.sit' && { seat: seat.ref.objectId }),
     pose: options[a.pose as keyof typeof options],

@@ -220,6 +220,18 @@ export function flowingGown(
     const femur = legs[0][0].distanceTo(legs[0][1])
     const mid = 0.5 * (shape.torsoAt(hip).rx + shape.torsoAt(hip + 0.028).rx)
     const top = shape.torsoAt(hip)
+    // Hands resting against a bias-cut skirt compress the folds. Use the
+    // current (post-IK) wrist, knuckles and fingertips as lateral guides.
+    // Fall off smoothly in the yz plane, then satisfy the leg contacts.
+    const guides = [11, 35].map((w, i) => {
+      const sign = i * 2 - 1
+      if (sit >= 0.97) return []
+      return [0, 3, 4, 5, 8, 10, 12, 16, 20].map((k) => {
+        const v = new V().setFromMatrixPosition(bones[w + k].matrixWorld).applyMatrix4(local)
+        const edge = sign * v.x - (k === 0 ? 0.037 : k <= 5 || k === 10 ? 0.024 : 0.014)
+        return { edge, y: v.y, z: v.z }
+      })
+    })
     const waistOffset = wa - hip
     const length = cut.lengthMm * 0.001 * (hip / 0.93)
     const phi = sit * PI * 0.5,
@@ -348,6 +360,19 @@ export function flowingGown(
           const off = anchor.subVectors(pt, c).dot(radial)
           if (off < need) pt.addScaledVector(radial, need - off)
           min.hip = Math.min(min.hip, anchor.subVectors(pt, c).dot(radial) - r0 * ht * (1 - sit * 0.33))
+        }
+        if (fall > waistOffset && sit < 0.97) {
+          const sign = side >= 0 ? 1 : -1
+          const reach = sign * pt.x
+          let bound = reach
+          for (const hand of guides[side >= 0 ? 1 : 0]) {
+            // Limit only an arm hanging next to this seam. A wrist crossing
+            // the centreline during a gesture must not pinch the opposite side.
+            const ceiling = hand.edge + 5 * (pt.y - hand.y) ** 2 + 5.5 * (pt.z - hand.z) ** 2
+            const load = ease(hand.edge, 0.106, 0.164) * (1 - ease(sit, 0.2, 0.97))
+            bound = Math.min(bound, lerp(reach, ceiling, load))
+          }
+          pt.x = sign * lerp(reach, bound, ease(fall - waistOffset, 0, 0.055))
         }
         // The chord across a bent knee lies inside its endpoint radius.
         // Allow for interpolation across neighbouring panel triangles.

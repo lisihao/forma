@@ -4,8 +4,7 @@ import { maskAllows, sample, type Clip, isDigit } from './clips'
 import { groundClip } from './ground-clip'
 import { lerp, weights, solveLeg, type Chain, type Rig, type Footwear } from './contact'
 import { lapSolver, type HandSurface } from './hands'
-import { twoBonePoints } from '../../plugins/arm-ik'
-import { stanceTarget } from '../route'
+import { walkingLegs } from './stride'
 
 /** The director supplies intent, travel and time. A fitted rig supplies bone
  * identity, motion source, garment contact patches and shoe measurements. */
@@ -29,7 +28,6 @@ export type RigBinding = {
   seatInset?: number
   sitProgress?: (frame: MotionFrame, position: V) => number
   onSeated?: (frame: MotionFrame, depth: number) => void
-  stride?: (frame: MotionFrame) => boolean[]
 }
 export function posePlayer(binding: RigBinding) {
   const { model, bone, r, legs, arms, pelvis, spine, surface } = binding
@@ -67,30 +65,10 @@ export function posePlayer(binding: RigBinding) {
         node.position.lerp(v, weight)
       }
     }
+    if (mask === 'upperBody' && profile?.fingers) hands.present(weight)
   }
   const sole = binding.sole ?? legs.map((l) => r.rest(l[2]).y)
-  function lockWalk(f: MotionFrame) {
-    if (!f.base || !f.stride) return [false, false]
-    if (binding.stride) return binding.stride(f)
-    const cycle = f.travel / f.stride,
-      offset = f.base.id === 'mesh-walk-female' ? 0.5 : 0
-    return legs.map(([thigh, shin, boot, toe], i) => {
-      const phase = (cycle + offset + i * 0.5) % 1
-      const hold = ease(phase, 0, 0.084) * (1 - ease(phase, 0.355, 0.49)) * ease(f.base!.weight, 0.6, 1)
-      if (!hold) return false
-      const anchor = new V((1 - 2 * i) * 0.042, sole[i], f.footholds ? 0 : (0.205 - phase) * f.stride)
-      const yaw = stanceTarget(f, i, anchor)
-      const a = r.here(thigh),
-        l = r.rest(thigh).distanceTo(r.rest(shin)),
-        m = r.rest(shin).distanceTo(r.rest(boot))
-      const sol = twoBonePoints(a, anchor, new V(0.03 * (1 - 2 * i), 0, 1), l, m)!
-      r.align(thigh, shin, sol.elbow, hold)
-      r.align(shin, boot, sol.wrist, hold)
-      r.axis(boot, 0, yaw, 0, hold)
-      toe.quaternion.slerp(r.rotation(boot).invert().multiply(r.rotation(toe)), hold)
-      return hold > 0.999 && sol.reachable
-    })
-  }
+  const stride = walkingLegs(binding, sole)
   function diagnostics(feet: V[], fit?: ReturnType<ReturnType<typeof groundClip>>) {
     if (!profile || !fit) return profile
     return {
@@ -102,11 +80,25 @@ export function posePlayer(binding: RigBinding) {
   function apply(f: MotionFrame): MotionReport {
     profile = undefined
     let fit: ReturnType<ReturnType<typeof groundClip>> | undefined
-    if (f.base) layer(f.base.id, f.base.tS, f.base.weight, 'base')
+    if (f.base) {
+      // A sparse recording can omit the upper chest. Leaving the standing
+      // contrapposto in that gap permanently tips one shoulder downward.
+      const chest = binding.spine[2]
+      if (
+        f.phase === 'approach' &&
+        chest &&
+        !clips.get(f.base.id)?.tracks.some((t) => t.bone === chest.name)
+      ) {
+        const neutral = r.rotation(binding.spine[1]).invert().multiply(r.rotation(chest))
+        chest.quaternion.slerp(neutral, f.base.weight)
+      }
+      layer(f.base.id, f.base.tS, f.base.weight, 'base')
+    }
     const seat = f.seat
     let ground = f.root[1],
-      stacked: ReturnType<typeof hands> | undefined
+      stacked: ReturnType<typeof hands.lap> | undefined
     let support = [false, false]
+    let step: ReturnType<typeof stride> | undefined
     const seated =
       seat &&
       ['descent', 'rise', 'seated', 'uncross', 'transfer', 'settle', 'release'].includes(f.phase)
@@ -157,10 +149,33 @@ export function posePlayer(binding: RigBinding) {
       binding.onSeated?.(f, depth)
       const weight = ease(depth, 0, 0.85)
       if (f.hands !== 'free' && weight > 0) {
-        stacked = hands(f, solved, weight)
+        stacked = hands.lap(f, solved, weight)
       }
     } else {
-      if (f.phase === 'approach') support = lockWalk(f)
+      if (f.phase === 'approach' && f.base && f.stride) {
+        // Retain the capture's timing without carrying a sideways bias
+        // from one performer's clavicles into a differently fitted rig.
+        const across = (a: Object3D, b: Object3D) => {
+          const line = r.here(a).sub(r.here(b))
+          return Math.atan2(-line.z, line.x)
+        }
+        const hipYaw = across(legs[0][0], legs[1][0])
+        const shoulderYaw = across(arms[0][0], arms[1][0])
+        const correction = Math.max(-0.21, Math.min(0.21, -0.68 * hipYaw - shoulderYaw))
+        const chest = spine[1]
+        r.aim(
+          chest,
+          r.poseQ(chest).premultiply(new Q().setFromAxisAngle(new V(0, 1, 0), correction)),
+          f.base.weight * 0.7,
+        )
+        step = stride(f)
+        support = step.support
+        hands.walk(
+          legs.map((c) => r.here(c[2])),
+          r.here(pelvis),
+          f.base.weight,
+        )
+      }
       for (const a of f.layers) {
         const path = clips.get(a.id)?.path
         const solve = a.mask === 'fullBody' && path && groundClip(binding, sole, path, a.tS, a.weight)
@@ -173,7 +188,9 @@ export function posePlayer(binding: RigBinding) {
     }
     const feet = legs.map((c) => r.here(c[2]))
     const gaps = stacked?.gaps ?? []
-    const soleMm = feet.map((p, i) => (p.y - (fit?.soleHeights ?? sole)[i] + f.root[1] - ground) * 1000)
+    const soleMm = feet.map(
+      (p, i) => (p.y - (step?.soleHeights ?? fit?.soleHeights ?? sole)[i] + f.root[1] - ground) * 1000,
+    )
     const aligned = !stacked || stacked.reachable
     return {
       epoch: f.epoch,
@@ -195,10 +212,12 @@ export function posePlayer(binding: RigBinding) {
       ),
       stack: f.stack,
       clip: diagnostics(feet, fit),
+      ...(step && { gait: { id: f.base!.id, pitch: step.pitch } }),
     }
   }
   return {
     apply,
+    clipDuration: (id: string) => clips.get(id)?.duration,
     async prepare(ids: readonly string[], signal: AbortSignal) {
       await Promise.all(
         [...new Set(ids)]

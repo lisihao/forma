@@ -3,6 +3,7 @@ import type { FormaPlugin } from '../../src/plugins/types'
 import { registerAI, type StudioTool } from '../../src/plugins/ai-manifest'
 import { pose, hands, gesture, id } from '../../src/motion/contracts'
 import { motionContext } from '../../src/motion/scope'
+import { preferredGaits } from '../../src/motion/gait'
 import catalog from '../../src/motion/catalog.json'
 import manifest from './plugin.json'
 const plugin: FormaPlugin = {
@@ -17,6 +18,7 @@ const plugin: FormaPlugin = {
       metadata: () => ({
         format: 'VRMA / FPM1',
         presets: pose.options,
+        gaits: motionContext()?.gaits ?? preferredGaits,
         hands: hands.options,
         clips: catalog.clips.map((c) => ({ id: c.id, role: c.role, source: c.sourceKind })),
       }),
@@ -42,7 +44,7 @@ const plugin: FormaPlugin = {
           add(
             'walk',
             '只步行到指定物件前停下，保持站立。',
-            z.strictObject({ targetId: id, gait: z.enum(['captured', 'styled']) }),
+            z.strictObject({ targetId: id, gait: z.enum(preferredGaits).optional() }),
             seats,
           )
         }

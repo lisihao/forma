@@ -1,6 +1,11 @@
 // Arc length, not the number of corners, sets gait phase and speed.
 import { Vector3 as V } from 'three'
+import { phaseOffset } from './gait'
 import type { Vec3, MotionFrame } from './contracts'
+export function swingProgress(phase: number) {
+  const t = Math.max(0, Math.min(1, (phase - 0.53) / 0.47))
+  return t * t * (3 - 2 * t)
+}
 export function polyline(waypoints: Vec3[]) {
   const points = waypoints.map((p) => new V(...p)),
     arc = [0]
@@ -23,13 +28,31 @@ export function polyline(waypoints: Vec3[]) {
   }
   function footholds(frame: MotionFrame, prior?: MotionFrame) {
     return [0, 1].map((i) => {
-      const offset = (frame.base?.id === 'mesh-walk-female' ? 0.5 : 0) + i * 0.5
-      const step = Math.floor(frame.travel / frame.stride + offset)
+      const offset = phaseOffset(frame.base?.id) + i * 0.5
+      const cycle = frame.travel / frame.stride + offset
+      const step = Math.floor(cycle)
       const planted = prior?.footholds?.[i]
-      // Keep the same world contact through a mid-stride replan.
-      if (planted?.step === step) return planted
-      const at = (step + 0.205 - offset) * frame.stride - (prior?.travel ?? 0)
-      return { step, at: point(at).toArray(), yaw: heading(at) }
+      const priorTravel = prior?.travel ?? 0
+      const contact = (step + 0.25 - offset) * frame.stride - priorTravel
+      // The same footprint is preserved until push-off. In flight, blend
+      // between two real ground contacts, even when they straddle a corner.
+      const sample = (s: number) => ({
+        at: point(s).toArray(),
+        yaw: heading(Math.max(0, Math.min(length, s))),
+      })
+      const anchor = planted?.step === step ? planted : sample(contact)
+      const u = swingProgress(cycle - step)
+      if (!u) return { step, at: anchor.at, yaw: anchor.yaw }
+      const v =
+        prior && planted?.step === step ? swingProgress(priorTravel / frame.stride + offset - step) : 0
+      const t = (u - v) / Math.max(1e-7, 1 - v)
+      const next = sample(contact + frame.stride)
+      const turn = next.yaw - anchor.yaw
+      return {
+        step,
+        at: new V(...anchor.at).lerp(new V(...next.at), t).toArray(),
+        yaw: anchor.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * t,
+      }
     })
   }
   return { length, point, heading, footholds, remaining: (s: number) => waypoints.slice(segment(s)) }

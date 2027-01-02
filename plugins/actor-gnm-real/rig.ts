@@ -159,24 +159,24 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
     // the knuckle line, not the world X axis. The index opens for pointing.
     const forward = axis(joints[hand], joints[hand + 9])
     const across = axis(joints[hand + 17], joints[hand + 5])
-    const along = new V(side > 0 ? 0.067 : -0.095, -1, side > 0 ? 0.092 : 0.152).normalize()
-    const thumbward = new V(side * 0.21, 0.06, 1).normalize()
+    const along = new V(-side * 0.097, -1, side > 0 ? 0.036 : 0.087).normalize()
+    const thumbward = new V(side * 0.22, 0.06, 1).normalize()
     absolute(hand, basis(along, thumbward).multiply(basis(forward, across).invert()))
     const normal = across.clone().cross(forward).normalize().multiplyScalar(side)
     const bendAxis = forward.clone().cross(normal).normalize()
     for (let finger = 0; finger < 4; finger++) {
       const start = hand + 5 + 4 * finger
-      const strength = (0.15 + 0.043 * finger) * (1 + weight * (finger === 0 ? -1 : 1.42))
+      const strength = (0.17 + 0.051 * finger) * (1 + weight * (finger === 0 ? -1 : 1.42))
       // Blend away the splay of the open bind pose. Give the outer digits
       // progressively more curl, with a small easing at the fingertips.
       const relaxed = forward
         .clone()
-        .addScaledVector(across, 0.012 * (1.5 - finger))
+        .addScaledVector(across, 0.033 * (finger - 1.5))
         .normalize()
       for (let k = 0; k < 3; k++) {
         const joint = start + k
         const base = new Q().setFromUnitVectors(bindAxis(joint), relaxed)
-        const flex = new Q().setFromAxisAngle(bendAxis, strength * [1, 2.34, 2.89][k])
+        const flex = new Q().setFromAxisAngle(bendAxis, strength * [1, 2.68, 3.32][k])
         absolute(joint, rotations[hand].clone().multiply(flex).multiply(base))
         if (finger === 0 && weight) {
           bones[joint].quaternion.slerp(new Q(), weight)
@@ -189,8 +189,8 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
       const joint = hand + 1 + k
       const dir = forward
         .clone()
-        .addScaledVector(across, [0.55, 0.17, -0.06][k])
-        .addScaledVector(normal, [0.27, 0.19, 0.25][k])
+        .addScaledVector(across, [0.42, 0.155, 0.035][k])
+        .addScaledVector(normal, [0.29, 0.235, 0.22][k])
         .normalize()
       absolute(
         joint,
@@ -202,8 +202,8 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
     m: MotionFrame,
     focal: THREE.Vector3,
     reach?: Reach,
-    apply?: () => void,
-    sleeveEase = 0,
+    apply?: (clearance: number) => void,
+    skirtClearance = 0,
   ) {
     // Reset to the fitted standing height, never yesterday's animated pelvis.
     if (grounded) bones[0].position.copy(plantedRoot)
@@ -231,12 +231,10 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
       const collar = b - 1
       bones[collar].rotation.set(0.023, side * 0.085, side * (right ? 0.123 : 0.094))
       local(collar)
-      const upper = new V(right ? -0.187 : 0.155, -1, right ? -0.118 : -0.004)
-      const lower = new V(right ? -0.079 : 0.125, -1, right ? 0.467 : 0.556)
-      // Make room at the relaxed wrist for a flared cut. Gesture/hand IK
-      // still owns the final pose and neither bind pivot is moved.
-      upper.x -= side * sleeveEase
-      lower.x -= side * sleeveEase
+      // A small shoulder drop, then distribute the fitted skirt offset
+      // over the forearm. Wider cuts no longer push both elbows sideways.
+      const upper = new V(-side * (right ? 0.095 : 0.102), -1, right ? -0.142 : -0.055)
+      const lower = new V(-side * (0.125 + skirtClearance * 3.3), -1, right ? 0.196 : 0.268)
       absolute(b, new Q().setFromUnitVectors(bindAxis(b), upper.normalize()))
       absolute(b + 1, new Q().setFromUnitVectors(bindAxis(b + 1), lower.normalize()))
       relaxHand(b + 2, side, right ? (reach?.weight ?? 0) : 0)
@@ -254,7 +252,7 @@ export function rig(pack: Pack, mesh: THREE.SkinnedMesh, bindHead: THREE.Matrix4
       bones[thigh + 3].rotation.x = -pitch
     }
     plant()
-    apply?.()
+    apply?.(skirtClearance)
     mesh.updateWorldMatrix(true, true)
     // Each optical axis is measured from that identity's pupil ring.
     // Intersect both gaze rays at the *same* finite fixation point.

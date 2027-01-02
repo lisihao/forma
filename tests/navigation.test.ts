@@ -123,6 +123,7 @@ test('an invalidated walk restarts at the last frame, keeps gait, and stops on a
   scene.getObjectByName(seating[0].ref.objectId)!.position.x += 0.35
   const a = director.step(time).frame!
   assert.equal(a.phase, 'approach')
+  assert.equal(a.base?.id, 'accad-walk-cycle')
   assert.equal(calls.length, 1, 'an unrelated obstacle did not require a new route')
   assert.equal(
     boxes.find((b) => b.id === 'seat:' + seating[0].ref.objectId)?.center[0],

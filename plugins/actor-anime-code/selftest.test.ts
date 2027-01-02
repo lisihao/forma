@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
 import { mountedPilot, pilotFixture } from './fixture'
 import { mountPilot } from './index'
@@ -252,8 +253,26 @@ test('a delayed load cannot resurrect a switched actor or request another frame'
 })
 
 test('host locomotion drives real leg animation and returns to the declared rest pose', async (t) => {
-  const { actor, root, mesh, pose, dispose } = await mountedPilot()
+  await import('../../src/plugins/catalog')
+  const { actor, root, mesh, pose, dispose, owner, errors } = await mountedPilot()
   t.after(dispose)
+  const loads: string[] = []
+  for (const [key, value] of Object.entries({
+    location: new URL('http://127.0.0.1/'),
+    __formaResource: (path: string) => {
+      loads.push(path)
+      return readFile('public' + path)
+    },
+  })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, key, old)
+      else Reflect.deleteProperty(globalThis, key)
+    })
+  }
+  assert.equal(actor.motionCaps!()?.gaits[0], 'captured')
+  await actor.prepareMotion!(['accad-walk-cycle'], owner.signal)
   const thigh = mesh.skeleton.getBoneByName('thigh_l')!
   actor.locomote!({ position: [1, 0, 2], yaw: 0.4, walking: true })
   pose(1)
@@ -261,6 +280,9 @@ test('host locomotion drives real leg animation and returns to the declared rest
   actor.locomote!({ position: [1.15, 0, 2.2], yaw: 0.4, walking: true })
   pose(1.25)
   assert.ok(first.angleTo(thigh.quaternion) > 0.01, 'walk animates the leg bones')
+  assert.equal(actor.motionReport!()?.gait?.id, 'accad-walk-cycle')
+  assert.deepEqual(loads, ['/plugins/actor-anime-code/motion/accad-walk-cycle.fpm'])
+  assert.deepEqual(errors, [])
   assert.deepEqual(root.position.toArray(), [1.15, 0, 2.2])
   actor.locomote!({ position: [1.15, 0, 2.2], yaw: 0.4, walking: false })
   actor.locomote!(undefined)

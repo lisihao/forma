@@ -1,6 +1,7 @@
 import type { NavigationProfile, NavigationMesh, Route } from '../navigation/types'
 import type { WalkingRoom } from '../navigation/room'
 import { polyline } from '../motion/route'
+import { fitStride, gaitProfile, selectGait, type Gait } from '../motion/gait'
 import { currentPack, eligible, type MotionPack } from '../motion/community'
 import { exposeMotion } from '../motion/scope'
 import { Vector3 as V, type Scene } from 'three'
@@ -45,7 +46,7 @@ type Segment = { phase: Phase; seconds: number; at: (f: MotionFrame, t: number) 
 type Journey = {
   origin: Place
   end: Place
-  gait: string
+  gait: Gait
   prefix: number
   after: Segment[]
   mesh?: NavigationMesh
@@ -167,10 +168,9 @@ function path(walk: Journey, waypoints: Vec3[], prior?: MotionFrame) {
   }
   if (!continuing) turn(start.at, start.yaw, heading)
   if (dist > 0.04) {
-    const id = gait === 'captured' ? 'accad-walk-cycle' : 'mesh-walk-female'
-    const stride =
-      prior?.stride || dist / Math.max(1, Math.round(dist / (gait === 'captured' ? 1.22 : 1.08)))
-    const seconds = Math.max(0.65, dist / (gait === 'captured' ? 1.01 : 0.9) + 0.2)
+    const { id, stride: nominal, speed } = gaitProfile(gait)
+    const stride = prior?.stride || fitStride(dist, nominal)
+    const seconds = Math.max(0.65, dist / speed + 0.2)
     segments.push({
       phase: 'approach',
       seconds,
@@ -256,6 +256,7 @@ export class MotionDirector {
             posture: this.snapshot(),
             busy: !!this.pending,
             navigation: env.navigation?.().provider,
+            gaits: env.actor.call('motionCaps', (a) => a.motionCaps?.()?.gaits),
             vrma: env.actor.call('motionCaps', (a) => a.motionCaps?.()?.vrma),
           }
         : undefined,
@@ -530,6 +531,11 @@ export class MotionDirector {
           (target.d.ref.partId !== intent.seat.partId || target.d.ref.slot !== intent.seat.slot))
       )
         return this.#event(id, 'blocked', 'unknown')
+      const gait = selectGait(
+        env.actor.call('motionCaps', (a) => a.motionCaps?.()?.gaits),
+        intent.op === 'walk' ? intent.gait : undefined,
+      )
+      if (!gait) return this.#event(id, 'blocked', 'unsupported')
       let seat: SeatSample
       try {
         seat = target.reserve(this.#lease)
@@ -544,9 +550,7 @@ export class MotionDirector {
         hands: neutral,
       }
       if (!to.pose) {
-        const gait = intent.op === 'walk' ? intent.gait : 'styled'
-        if (new V(...to.at).distanceTo(new V(...next.at)) > 0.04)
-          load.add(gait === 'captured' ? 'accad-walk-cycle' : 'mesh-walk-female')
+        if (new V(...to.at).distanceTo(new V(...next.at)) > 0.04) load.add(gaitProfile(gait).id)
         walk = {
           origin: to,
           end: next,

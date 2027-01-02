@@ -5,7 +5,15 @@ import { createHash } from 'node:crypto'
 import { Vector3, Matrix4, Quaternion, Scene } from 'three'
 import catalog from '../src/motion/catalog.json'
 import { motionIntent } from '../src/motion/contracts'
-import { closeWalkingCycle, decodeFpm, maskAllows, sample, type Clip } from '../src/motion/pose/clips'
+import {
+  closeWalkingCycle,
+  decodeFpm,
+  maskAllows,
+  sample,
+  isDigit,
+  mapping,
+  type Clip,
+} from '../src/motion/pose/clips'
 import { decodeVrma, retarget } from '../src/motion/pose/vrma'
 import { chair } from '../src/motion/seats'
 import { seating } from '../plugins/world-coastal-valley/seats'
@@ -49,7 +57,18 @@ test('all twelve VRMA and corresponding Pilot clips verify and sample without ab
     )
     const clip = decodeFpm(await file('actor-anime-code/motion/' + c.id + '.fpm', c.pilotSha256), c.id)
     if (c.root === 'navigation') {
+      const standard = closeWalkingCycle({
+        duration: motion.duration,
+        tracks: motion.tracks.map((t) => ({
+          ...t,
+          canonical: mapping[t.bone],
+          values: t.values.slice(),
+        })),
+      })
+      assert.equal(standard.tracks.filter((t) => t.canonical && isDigit(t.canonical)).length, 0)
+      assert.ok(standard.tracks.some((t) => t.canonical === 'hand_r'))
       for (const track of closeWalkingCycle(clip).tracks) {
+        assert.equal(isDigit(track.bone), false, 'the walk clip never controls the fingers')
         const width = track.rotation ? 4 : 3
         assert.deepEqual(track.values.slice(-width), track.values.slice(0, width))
       }
@@ -94,4 +113,81 @@ test('an absent target upperChest folds through neck and shoulders without manuf
     .normalize()
   for (const t of result.tracks)
     assert.ok(expected.angleTo(new Quaternion().fromArray(t.values).normalize()) < 1e-6)
+})
+
+test('walk, sitting approach, planner and task locomotion use the actor’s first available gait', async () => {
+  const { MotionDirector } = await import('../src/habitat/motion-director')
+  const { preferredGaits, taskStride } = await import('../src/motion/gait')
+  const { plannedGait } = await import('../src/motion/planner')
+  const { motionContext } = await import('../src/motion/scope')
+  for (const gaits of [preferredGaits, ['styled', 'captured'] as const]) {
+    const clip = gaits[0] === 'captured' ? 'accad-walk-cycle' : 'mesh-walk-female'
+    const loaded: string[] = []
+    const actor = {
+      motionCaps: () => ({ vrma: true, gaits }),
+      prepareMotion: async (names: string[]) => {
+        loaded.push(...names)
+      },
+    }
+    const d = new MotionDirector(
+      {
+        actor: {
+          active: true,
+          call: (_: string, fn: (a: typeof actor) => unknown) => fn(actor),
+        } as unknown as ConstructorParameters<typeof MotionDirector>[0]['actor'],
+        scene: new Scene(),
+        reduced: false,
+        position: () => ({ at: [0, 0, 2], yaw: 0 }),
+        busy: () => false,
+        request() {},
+        clear() {},
+        cue() {},
+      },
+      seating,
+    )
+    try {
+      assert.equal(plannedGait('走到窗边的椅子', motionContext()?.gaits), gaits[0])
+      assert.equal(plannedGait('用合成步态走过去', gaits), 'styled')
+      for (const op of ['walk', 'sit'] as const) {
+        loaded.length = 0
+        const target = seating[1].ref
+        const request = motionIntent.parse({
+          v: 1,
+          id: op,
+          op,
+          actorId: 'aiCompanion',
+          ...(op === 'walk' ? { targetId: target.objectId } : { seat: target, style: 'composed' }),
+        })
+        assert.equal((await d.submit(request)).event, 'started')
+        assert.equal(d.step(performance.now() / 1000 + 1.5).frame?.base?.id, clip)
+        assert.deepEqual(
+          loaded.filter((id) => id.includes('walk')),
+          [clip],
+        )
+        d.interrupt()
+        d.yieldRoot()
+      }
+      const task = taskStride(gaits, (id) => loaded.push(id))
+      task.advance({ position: [0, 0, 0], yaw: 0, walking: true })
+      assert.equal(task.frame(undefined), undefined)
+      task.advance({ position: [0.2, 0, 0], yaw: 0, walking: true })
+      assert.equal(task.frame(1)?.base?.id, clip)
+      assert.equal(loaded.at(-1), clip)
+    } finally {
+      d.dispose()
+    }
+  }
+  assert.throws(() => plannedGait('走过去', []))
+  assert.throws(() => plannedGait('合成步态', ['captured']))
+})
+
+test('heel strike, planted sole, push-off and free swing are separate phases', async () => {
+  const { rocker } = await import('../src/motion/pose/stride')
+  const { swingProgress } = await import('../src/motion/route')
+  assert.ok(rocker(0).pitch < 0)
+  assert.equal(rocker(0.2).pitch, 0)
+  assert.ok(rocker(0.48).pitch > 0 && rocker(0.48).flight === 0)
+  assert.equal(swingProgress(0.53), 0)
+  assert.ok(rocker(0.68).flight > 0.9)
+  assert.equal(swingProgress(1), 1)
 })

@@ -208,9 +208,10 @@ export function choreography(
     const location = world(root)
     // Ease out the walk before the hand enters the grip. A long full-speed
     // passing stride also puts the boot through the trailing coat.
-    const stride = walking
-      ? 0.65
-      : grip && lastPosition
+    // The model's short counterstep is only for a grip transfer. Normal
+    // locomotion uses the same distance-sampled FPM clip as the director.
+    const stride =
+      !walking && grip && lastPosition
         ? Math.min(0.42, location.distanceTo(lastPosition) / (dt * 1.45)) *
           (1 - easeIn(0.53, 0.76, weight))
         : 0
@@ -223,7 +224,7 @@ export function choreography(
     idle.setEffectiveWeight(1 - stride)
     walk.setEffectiveWeight(stride)
     idle.time = cue ? 0.53 * (1 - Math.cos(elapsed * 1.6)) : 0
-    walk.time = (walking ? now : elapsed) % walk.getClip().duration
+    walk.time = elapsed % walk.getClip().duration
     mixer.update(0)
     for (const { bone, rotation } of animated) rotation.copy(bone.quaternion)
     hipBase.copy(hips.position)
@@ -349,6 +350,7 @@ export function choreography(
   return {
     pose,
     prepareMotion,
+    clipDuration: (id: string) => driver?.clipDuration(id),
     setMotion: (f: MotionFrame | null) => {
       motion = f
     },

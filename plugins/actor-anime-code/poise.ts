@@ -79,7 +79,7 @@ export function poise(model: Object3D) {
     const { loadStandardClip, retarget } = await import('../../src/motion/pose/vrma')
     return retarget(await loadStandardClip(key), reference())
   }
-  // Lazily calibrate the actual boot and toe surfaces only for full-body playback.
+  // Calibrate the fitted boot once for locomotion and full-body playback.
   let profile: ReturnType<typeof soleProfile> | undefined
   function soleLift(side: number, pitch: number) {
     if (!profile) {

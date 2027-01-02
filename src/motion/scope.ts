@@ -3,6 +3,7 @@ export type MotionContext = {
   seats: SeatDefinition[]
   posture?: Posture
   busy: boolean
+  gaits?: readonly import('./gait').Gait[]
   vrma?: boolean
   navigation?: string
 }

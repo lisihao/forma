@@ -14,6 +14,7 @@ import type {
 import type { Pilot } from './runtime'
 import { customize } from './customize'
 import { pilotResources } from './resources'
+import { preferredGaits, taskStride } from '../../src/motion/gait'
 import manifest from './plugin.json'
 
 type Mount =
@@ -52,6 +53,13 @@ export function mountPilot(
   let locomotion: ActorLocomotion | undefined
   let motion: MotionFrame | null = null
   const body = () => (state.phase === 'ready' ? state.body : undefined)
+  const task = taskStride(preferredGaits, (id) => {
+    void body()
+      ?.prepareMotion([id], ctx.signal)
+      .catch((e) => {
+        if (!ctx.signal.aborted && state.phase === 'ready') ctx.error(String(e))
+      })
+  })
   const fallback = () => (state.phase === 'failed' ? state.fallback : undefined)
   const setBase = () => {
     if (motion) {
@@ -68,6 +76,7 @@ export function mountPilot(
     if (!actor) return fallback()?.call('tick', (a) => a.tick?.(seconds))
     sampledAt = seconds
     setBase()
+    if (!motion && locomotion) actor.setMotion(task.frame(actor.clipDuration(task.id)) ?? null)
     if (actor.pose(seconds, cue, ctx, !!locomotion?.walking, locomotion?.touch) && !cue?.grip)
       ctx.request({ animate: 0.035 })
   }
@@ -141,7 +150,7 @@ export function mountPilot(
             poses: ['closed', 'sideL', 'sideR', 'anklesL', 'anklesR', 'crossL', 'crossR'],
             gestures: ['talk', 'greet', 'nod', 'listen'],
             stack: true,
-            gaits: ['captured', 'styled'],
+            gaits: preferredGaits,
             vrma: true,
             rigVersion: 'pilot-1',
           }
@@ -160,6 +169,8 @@ export function mountPilot(
     fingertip: () => body()?.fingertip(),
     locomote(pose) {
       if (state.phase === 'disposed') return
+      task.advance(pose)
+      if (!motion && !pose?.walking) body()?.setMotion(null)
       locomotion = pose
       setBase()
       // A settled task does not schedule another frame. Apply the rest pose

@@ -54,6 +54,13 @@ test('each gait locks the supporting foot on GNM after a height change without d
   assert.equal(loads.length, 0)
   const ids = ['mesh-walk-female', 'accad-walk-cycle']
   await mounted.prepareMotion!(ids, controller.signal)
+  assert.equal(mounted.motionCaps!()?.gaits[0], 'captured')
+  mounted.locomote!({ position: [0, 0, 0], yaw: 0, walking: true })
+  mounted.tick!(1)
+  mounted.locomote!({ position: [0, 0, 0.24], yaw: 0, walking: true })
+  mounted.tick!(1.24)
+  assert.equal(mounted.motionReport!()?.gait?.id, 'accad-walk-cycle')
+  mounted.locomote!(undefined)
   const mesh = actor.root
   const before = actor.diagnostics()
   for (const [i, id] of ids.entries()) {
@@ -86,7 +93,7 @@ test('each gait locks the supporting foot on GNM after a height change without d
       const m = mounted.motionReport!()!
       assert.ok(m.support[0], id)
       if (x === 0.16) anchor.fromArray(m.feet[0])
-      assert.ok(anchor.distanceTo(new Vector3(...m.feet[0])) < 0.005)
+      assert.ok(anchor.distanceTo(new Vector3(...m.feet[0])) < 0.0001)
       const direction = new Vector3(0, 0, 1).applyQuaternion(
         mesh.skeleton.bones[62].getWorldQuaternion(new Quaternion()),
       )

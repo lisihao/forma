@@ -209,6 +209,7 @@ export function dress({ scene: model, animations }: GLTF, textures: Sheets, extr
       mesh,
       look,
       prepareMotion: flow.prepareMotion,
+      clipDuration: flow.clipDuration,
       setMotion: flow.setMotion,
       motionReport: flow.motionReport,
       eyePosition: flow.eyePosition,

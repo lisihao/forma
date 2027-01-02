@@ -324,13 +324,13 @@ async function track(p, kind) {
   assert.equal(route.provider, kind === 'disabled' ? 'direct' : 'raysynapse')
   assert.ok(
     samples.length >= 6 &&
-      samples.every((v) => v.owner === 'navigation' && v.base === 'mesh-walk-female'),
+      samples.every((v) => v.owner === 'navigation' && v.base === 'accad-walk-cycle'),
   )
   assert.equal(new Set(samples.map((v) => v.stride)).size, 1)
   result.footLock = footLock(samples)
   if (!software)
     assert.ok(
-      result.footLock.footfalls >= 2 && result.footLock.maxSlipMm <= 5,
+      result.footLock.footfalls >= 2 && result.footLock.maxSlipMm < 0.1,
       JSON.stringify(result.footLock),
     )
   const points = route.waypoints

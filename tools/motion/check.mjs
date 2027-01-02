@@ -212,7 +212,7 @@ async function probe(key, start) {
     order,
   }
   console.log(key, JSON.stringify(result))
-  if (key === 'walk' && lockFrames) assert.ok(drift <= 5, JSON.stringify(result))
+  if (key === 'walk' && lockFrames) assert.ok(drift < 0.1, JSON.stringify(result))
   if (key === 'talk') assert.ok(kneeDrift <= 5 && maxGap <= 5, JSON.stringify(result))
   if (key === 'swap' && local)
     assert.ok(order.includes('release') && order.includes('transfer') && order.includes('settle'))
@@ -342,7 +342,7 @@ try {
   }
   if (real) {
     capture.liveBinding = await page.evaluate(() => window.__habitat.stage.guide.motionBinding)
-    assert.ok(capture.liveBinding.clips.includes('mesh-walk-female'))
+    assert.ok(capture.liveBinding.clips.includes('accad-walk-cycle'))
     assert.equal(capture.liveBinding.grip, false)
     assert.equal(capture.requests.filter((x) => x.endsWith('.fpm')).length, 0)
   }

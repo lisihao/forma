@@ -150,6 +150,9 @@ export async function loadPilotClip(name: string) {
 // These are finite recordings. Bring the measured end-to-start offset to
 // zero gradually over the last part of a walking cycle, before foot locking.
 export function closeWalkingCycle(clip: Clip) {
+  // Neither a recording nor a styled gait owns the grip. Apply the same
+  // mask after VRMA retargeting and FPM decoding, including named GNM bones.
+  clip.tracks = clip.tracks.filter((t) => !isDigit(t.canonical ?? t.bone))
   const end = new Quaternion(),
     diff = new Quaternion(),
     q = new Quaternion(),

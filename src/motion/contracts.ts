@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { preferredGaits, type Gait } from './gait'
 import { id, pose, hands, type Pose, type HandMode } from './state'
 export { id, pose, hands, poses, type Pose, type HandMode, type Posture } from './state'
 export const gesture = z.enum(['greet', 'talk', 'nod', 'listen'])
@@ -19,7 +20,7 @@ export const motionIntent = z.discriminatedUnion('op', [
     ...header,
     op: z.literal('walk'),
     targetId: id,
-    gait: z.enum(['captured', 'styled']),
+    gait: z.enum(preferredGaits).optional(),
   }),
   z.strictObject({ ...header, op: z.literal('gesture'), gesture }),
   z.strictObject({ ...header, op: z.literal('clip'), key: id, strength: z.number().min(0.35).max(1) }),
@@ -117,6 +118,7 @@ export type MotionFrame = {
   mode: 'live' | 'reduced'
 }
 export type MotionReport = {
+  gait?: { id: string; pitch: number[] }
   epoch: number
   phase: Phase
   ok: boolean
@@ -146,7 +148,7 @@ export type MotionCaps = {
   v: 1
   poses: readonly Pose[]
   gestures: readonly string[]
-  gaits: readonly ('captured' | 'styled')[]
+  gaits: readonly Gait[]
   vrma?: boolean
   gripHands?: readonly Side[]
   rigVersion: string

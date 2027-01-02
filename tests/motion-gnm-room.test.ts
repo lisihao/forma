@@ -14,6 +14,10 @@ test('the same room and director seat a fitted GNM actor and reopen the VRMA arc
       timeout: process.env.FORMA_CI_SWIFTSHADER === '1' ? 420_000 : 180_000,
     })
   run('tools/motion/check.mjs', '--gnm', ...(deliver ? ['--deliver'] : []))
+  const host = JSON.parse(readFileSync(join(output, 'host.json'), 'utf8'))
+  assert.ok(host.liveBinding.clips.includes('accad-walk-cycle'))
+  assert.ok(!host.liveBinding.clips.includes('mesh-walk-female'))
+  assert.ok(host.walk.stanceDriftMm < 0.1)
   run('--import', 'tsx', 'tools/motion/gnm-contacts.mjs')
   const d = JSON.parse(readFileSync(join(output, 'contacts.json'), 'utf8'))
   assert.deepEqual(d.canGrip, false)
