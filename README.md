@@ -182,6 +182,41 @@ npx --no-install vite preview --host 127.0.0.1 --port 4173 --strictPort
 
 Forma 自有代码采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`LicenseRef-MITNC-1.0`），属于源码可见许可，含针对 Anthropic 及相关主体的排除条款。使用和分发前请阅读原文。
 
-Three.js 与 NixieFX 采用 MIT，Google GNM Body 4.0 采用 Apache-2.0。ACCAD Female 1 节选适用 CC BY 3.0，Mesh2Motion 动作适用 CC0，详见[动作署名和改动](public/plugins/motion-poise/NOTICE.txt)。[Horizon 动作及其声明](public/plugins/motion-packs/horizon/NOTICE.txt)单独采用 CC0。
+Three.js、NixieFX、RaySynapse（`raysynapse/navigation`）与 Ajian Motion 样本采用 MIT，Google GNM Body 4.0 采用 Apache-2.0。ACCAD Female 1 节选适用 CC BY 3.0，Mesh2Motion 动作适用 CC0，详见[动作署名和改动](public/plugins/motion-poise/NOTICE.txt)。[Horizon 动作及其声明](public/plugins/motion-packs/horizon/NOTICE.txt)单独采用 CC0。
 
 [Matsynth](third_party/matsynth/README.md) 按 MPL-2.0 独立分发，随附[对应源码](public/plugins/material-matsynth/source.zip)。Sculta 和 Blender 通过独立进程调用，播放器不包含这两个程序本体。[烘焙脚本](tools/lightmap/bake.py)单独采用 [GPL-3.0-or-later](tools/lightmap/COPYING)。角色、字体、录音和其他第三方素材见[许可清单](public/NOTICES.txt)与[资产说明](docs/assets.md)。
+
+### 开源项目、研究与创作者致谢
+
+Forma 的演进吸收了许多开源项目、图形学研究与独立创作者公开分享的工程思想。以下清单既作长期备忘，也向所有无私分享的作者致谢。**其中仅第一组为仓库直接集成或复用；其余项目均为公开调研、架构思路启发或仓外/远期候选，不包含其源码、权重或受限资产，各自许可保持独立。**
+
+#### 已集成或复用的开源项目与素材
+- **[Three.js](https://threejs.org/)**（MIT）· **[@pixiv/three-vrm](https://github.com/pixiv/three-vrm)**（MIT）· **[@sparkjsdev/spark](https://github.com/sparkjsdev/spark)**（MIT）· **[Niantic SPZ](https://github.com/nianticlabs/spz)**（MIT）
+- **[Google GNM Body 4.0](https://github.com/google-deepmind/gnm)**（Apache-2.0）· **[MatSynth](https://github.com/gvecchio/MatSynth)**（MPL-2.0）
+- **[NixieFX (`azakhary/nixie-fx`)](https://github.com/azakhary/nixie-fx)**（MIT）— 懒加载光绘与粒子特效运行时
+- **[RaySynapse (`georgevibing/raysynapse`)](https://github.com/georgevibing/raysynapse)**（MIT）— 独立 `raysynapse/navigation` 连续导航网格与动态避障模块（并借鉴其模块化设计、动画图、口型与二级运动思路）
+- **[Ajian Motion (`Ajian-Motion/ajian-motion`)](https://github.com/Ajian-Motion/ajian-motion)**（MIT）— v6.5.0 51 骨米制 JSON → VRMA 全身动作转换与 3 条代表性样本
+- **[Depth Interior Mapping (`janekm/depth-interior-mapping`)](https://github.com/janekm/depth-interior-mapping)**（MIT）— 实时深度视差窗内景与离轴烘焙工具
+- **[Humanoit (`azakhary/humanoit`)](https://github.com/azakhary/humanoit)**（MIT）— 数字人捏脸台与原生 MCP 桥接
+- **ACCAD Female 1**（CC BY 3.0）· **Mesh2Motion**（CC0-1.0）· **Horizon 原创动作**（CC0-1.0）
+
+#### 重点调研、思想借鉴与长期技术储备
+- **数字人、捏人、表情与 3DGS**：[LHM++ (`aigc3d/LHM-plusplus`)](https://github.com/aigc3d/LHM-plusplus) · [Gaussian-VRM (`naruya/gaussian-vrm`)](https://github.com/naruya/gaussian-vrm) · [Gaussian-Splat-Lite (`WilliamLiu-1997/Gaussian-Splat-Lite`)](https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite) · [Kara (`DashDashDesign/Kara`)](https://github.com/DashDashDesign/Kara) · [OpenPersonGS (`justianbuilds/OpenPersonGS`)](https://github.com/justianbuilds/OpenPersonGS) · [Sleepy Character Lab (`sleepy-zone/sleepy-character-lab`)](https://github.com/sleepy-zone/sleepy-character-lab) · [FigureCue Open Library (`pbvcity/figurecue-open-library`)](https://github.com/pbvcity/figurecue-open-library) · [Super-Real (`ddalcu/super-real`)](https://github.com/ddalcu/super-real) & [Claudia (`hidoba/claudia.actor`)](https://github.com/hidoba/claudia.actor)（仅参考眼/皮/发渲染思路，严格遵守 AGPL 隔离）· [Portrait Acting Studio](https://huggingface.co/spaces/rafaelcaricio/portrait-acting-studio) · [SAM 3D Body (`facebookresearch/sam-3d-body`)](https://github.com/facebookresearch/sam-3d-body) & [SAM 3D Objects (`facebookresearch/sam-3d-objects`)](https://github.com/facebookresearch/sam-3d-objects) · [Microsoft TRELLIS.3](https://microsoft.github.io/TRELLIS.3/) · [Kandinsky 3D (`ai-forever/Kandinsky3D`)](https://github.com/ai-forever/Kandinsky3D)
+- **布料物理、造物工具与服装研究**：[Physika (`voyager-so/physika`)](https://github.com/voyager-so/physika) · [Angelo (`call-me-sensei-app/angelo`)](https://github.com/call-me-sensei-app/angelo) · [Clay Engine](https://clayengine.com/) · [Lumen (`lumiscia/lumen`)](https://github.com/lumiscia/lumen) · [Tambora (`ZDisket/Tambora`)](https://github.com/ZDisket/Tambora) · [Honey Greenhouse (`azakhary/honey-greenhouse`)](https://github.com/azakhary/honey-greenhouse) · [DressAgent](https://arxiv.org/html/2610.15582v1) · [GarmentCode](https://igl.ethz.ch/projects/garmentcode/) · [TailorNet](https://arxiv.org/pdf/2003.04583) · [Roblox Layered Clothing](https://create.roblox.com/docs/avatar/layered-accessories/fitting-maps)
+- **世界生成、地形、草海与实时着色器**：[Talus 4.1 (`osfv/talus`)](https://github.com/osfv/talus) · [CliffGen (`eridervishi/cliffgen`)](https://github.com/eridervishi/cliffgen) · [Anime Meadow (`andrewtdiz/anime-meadow`)](https://github.com/andrewtdiz/anime-meadow) · [Mote (`3merillon/mote`)](https://github.com/3merillon/mote) & [3merillon](https://3merillon.com/en) · [Hull Lang Universe (`hull-lang/examples`)](https://github.com/hull-lang/examples/tree/main/universe) · [Flat Cobbles · POM](https://guillerming.es/blog/flat-cobbles) · [Alpine Sunrise (`mitte.ai/azer/alpine-sunrise`)](https://mitte.ai/azer/alpine-sunrise) · [Silverwood](https://silverwood.igorls1.chatgpt.site/) · [Island](https://island.davidbalzan.com/?seed=5) · [Anstap](https://anstap.pages.dev/) · [Hollow Light / Neural Network Playground](https://neural-network-playground.emmelleppi.me/hollow-light/) · [DeepMint Splat Model](https://splat-model.deepmint.studio) · [Winter Mail](https://gokayfem.github.io/winter-mail/)
+
+#### 致谢启发过 Forma 的 X 创作者与图形学分享者
+- [@iquilezles](https://x.com/iquilezles)（Inigo Quilez，SDF 与 [Shadertoy](https://iquilezles.org/articles/) 基础图形学文献）
+- [@ty_kra_lab](https://x.com/ty_kra_lab)（极简自然语言交互壳、高反差逆光与 WebGPU / SDF 实验）
+- [@3merillon](https://x.com/3merillon)（箱庭式 3D 游戏演示理念与 `mote`）
+- [@janekm](https://x.com/janekm)（深度视差光场室内映射）
+- [@jasteinerman](https://x.com/jasteinerman)（AI 辅助 3D 与 Web 图形工程实践梳理）
+- [@gokayfem](https://x.com/gokayfem)（Web 交互式 3D 体验与 Winter Mail）
+- [@eridots](https://x.com/eridots)（`cliffgen` 程序化侵蚀山海地形与俯冲镜头）
+- [@tabaga_](https://x.com/tabaga_)（数学建模微距树叶、26 条侧脉与绒毛细节思路）
+- [@toncijukic](https://x.com/toncijukic) & [@NedjoK](https://x.com/NedjoK)（Kapi Engine 共享物理状态场与确定性可观测仿真理念）
+- [@ravisparikh](https://x.com/ravisparikh) · [@startvoyager](https://x.com/startvoyager) · [@dhruvalgolakiya](https://x.com/dhruvalgolakiya)（Physika 实时与云端布料模拟展示）
+- [@theredpix](https://x.com/theredpix)（实时物理引擎演示）
+- [@juminoz](https://x.com/juminoz)（Angelo 3D 视口标注与 AI 协作交互）
+- [@owensbla](https://x.com/owensbla)（Hull Lang 宇宙可视化）
+- [@quietpartsx](https://x.com/quietpartsx) · [@wisdom1courag](https://x.com/wisdom1courag)（数字人与 3D 开源前沿动态分享）
